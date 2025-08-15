@@ -1,7 +1,9 @@
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.http import JsonResponse, Http404, HttpResponse
+from django.urls import reverse
 from django.views.decorators.csrf import csrf_exempt
+from django.core.cache import cache
 from urllib.parse import urlparse
 from math import ceil
 import json
@@ -11,6 +13,40 @@ from .models import FediFollower, FediActivity
 from .utils import HttpSignatureError, post_activity, verify_http_signature
 
 PAGE_SIZE = 10
+
+
+def nodeinfo_wellknown(request):
+    """Expose NodeInfo discovery document."""
+    href = request.build_absolute_uri(reverse("nodeinfo_2_1"))
+    data = {
+        "links": [
+            {
+                "rel": "http://nodeinfo.diaspora.software/ns/schema/2.1",
+                "href": href,
+            }
+        ]
+    }
+    return JsonResponse(data)
+
+
+def nodeinfo_2_1(request):
+    """Expose basic NodeInfo 2.1 metadata."""
+    if not settings.ACTIVITYPUB_ENABLED:
+        raise Http404
+    User = get_user_model()
+    data = {
+        "version": "2.1",
+        "software": {
+            "name": "MovieBuff",
+            "version": settings.MOVIEBUFF_VERSION,
+        },
+        "protocols": ["activitypub"],
+        "services": {"inbound": [], "outbound": []},
+        "openRegistrations": True,
+        "usage": {"users": {"total": User.objects.count()}},
+        "metadata": {},
+    }
+    return JsonResponse(data)
 
 
 def webfinger(request):
@@ -217,6 +253,17 @@ def inbox(request, username):
         raise Http404
     if request.method != "POST":
         return HttpResponse(status=405)
+    if request.content_type != "application/activity+json":
+        return HttpResponse(status=415)
+    if len(request.body) > settings.FEDI_INBOX_MAX_BODY:
+        return HttpResponse(status=413)
+    ip = request.META.get("REMOTE_ADDR", "")
+    if ip:
+        key = f"fedi:inbox:{ip}"
+        count = cache.get(key, 0)
+        if count >= settings.FEDI_INBOX_RATELIMIT:
+            return HttpResponse(status=429)
+        cache.set(key, count + 1, 60)
 
     User = get_user_model()
     try:

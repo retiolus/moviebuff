@@ -5,6 +5,8 @@ from . import views
 
 urlpatterns = [
     path(".well-known/webfinger", views.webfinger, name="webfinger"),
+    path(".well-known/nodeinfo", views.nodeinfo_wellknown, name="nodeinfo_wellknown"),
+    path("nodeinfo/2.1", views.nodeinfo_2_1, name="nodeinfo_2_1"),
     path("users/<str:username>", views.actor, name="actor"),
     path("users/<str:username>/outbox", views.outbox, name="outbox"),
     path("users/<str:username>/followers", views.followers, name="followers"),

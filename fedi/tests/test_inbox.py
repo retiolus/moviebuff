@@ -8,6 +8,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 from django.contrib.auth import get_user_model
 from django.test import RequestFactory, TestCase, override_settings
+from django.core.cache import cache
 
 from fedi.models import FediFollower
 from fedi.utils import build_signed_headers, parse_signature_header
@@ -21,6 +22,7 @@ from fedi.views import inbox
 )
 class InboxTests(TestCase):
     def setUp(self):
+        cache.clear()
         User = get_user_model()
         self.user = User.objects.create_user(username="alice", password="pwd")
         profile = self.user.userprofile
@@ -221,4 +223,88 @@ class InboxTests(TestCase):
         response = inbox(request, "alice")
         self.assertEqual(response.status_code, 202)
         self.assertEqual(FediFollower.objects.count(), 1)
+
+    def test_missing_signature_rejected(self):
+        rf = RequestFactory()
+        body = json.dumps({"type": "Ping"}).encode()
+        request = rf.post(
+            "/users/alice/inbox", body, content_type="application/activity+json"
+        )
+        response = inbox(request, "alice")
+        self.assertEqual(response.status_code, 401)
+
+    def test_missing_digest_rejected(self):
+        follow = {
+            "type": "Follow",
+            "actor": self.remote_actor,
+            "object": self.actor_id,
+        }
+        body = json.dumps(follow).encode()
+        headers = self._signed_headers(body)
+        headers.pop("HTTP_DIGEST", None)
+        rf = RequestFactory()
+        request = rf.post(
+            "/users/alice/inbox", body, content_type="application/activity+json"
+        )
+        request.META.update(headers)
+        response = inbox(request, "alice")
+        self.assertEqual(response.status_code, 401)
+
+    @patch("fedi.utils.requests.get")
+    def test_bad_content_type_rejected(self, mock_get):
+        mock_get.return_value.json.return_value = self.actor_json
+        mock_get.return_value.raise_for_status.return_value = None
+        follow = {
+            "type": "Follow",
+            "actor": self.remote_actor,
+            "object": self.actor_id,
+        }
+        body = json.dumps(follow).encode()
+        headers = self._signed_headers(body)
+        rf = RequestFactory()
+        request = rf.post(
+            "/users/alice/inbox", body, content_type="text/plain"
+        )
+        request.META.update(headers)
+        response = inbox(request, "alice")
+        self.assertEqual(response.status_code, 415)
+
+    @override_settings(FEDI_INBOX_MAX_BODY=10)
+    def test_body_too_large_rejected(self):
+        rf = RequestFactory()
+        body = b"{" + b"a" * 20 + b"}"
+        headers = {}
+        request = rf.post(
+            "/users/alice/inbox", body, content_type="application/activity+json"
+        )
+        request.META.update(headers)
+        response = inbox(request, "alice")
+        self.assertEqual(response.status_code, 413)
+
+    @override_settings(FEDI_INBOX_RATELIMIT=1)
+    @patch("fedi.utils.requests.post")
+    @patch("fedi.utils.requests.get")
+    def test_rate_limited(self, mock_get, mock_post):
+        mock_get.return_value.json.return_value = self.actor_json
+        mock_get.return_value.raise_for_status.return_value = None
+        follow = {
+            "type": "Follow",
+            "actor": self.remote_actor,
+            "object": self.actor_id,
+        }
+        body = json.dumps(follow).encode()
+        headers = self._signed_headers(body)
+        rf = RequestFactory()
+        request1 = rf.post(
+            "/users/alice/inbox", body, content_type="application/activity+json"
+        )
+        request1.META.update(headers)
+        response1 = inbox(request1, "alice")
+        self.assertEqual(response1.status_code, 202)
+        request2 = rf.post(
+            "/users/alice/inbox", body, content_type="application/activity+json"
+        )
+        request2.META.update(headers)
+        response2 = inbox(request2, "alice")
+        self.assertEqual(response2.status_code, 429)
 

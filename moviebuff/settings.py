@@ -68,6 +68,7 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'django.middleware.locale.LocaleMiddleware',
+    'moviebuff.middleware.SecurityHeadersMiddleware',
 ]
 
 ROOT_URLCONF = 'moviebuff.urls'
@@ -163,3 +164,6 @@ DOMAIN_NAME = "https://moviebuff.retiolus.net"
 ACTIVITYPUB_ENABLED = env.bool('ACTIVITYPUB_ENABLED', default=False)
 ACTIVITYPUB_DOMAIN = env('ACTIVITYPUB_DOMAIN', default='')
 ACTIVITYPUB_USER_AGENT = env('ACTIVITYPUB_USER_AGENT', default='moviebuff-activitypub')
+MOVIEBUFF_VERSION = env('MOVIEBUFF_VERSION', default='0.1.0')
+FEDI_INBOX_MAX_BODY = 64 * 1024
+FEDI_INBOX_RATELIMIT = env.int('FEDI_INBOX_RATELIMIT', default=30)
