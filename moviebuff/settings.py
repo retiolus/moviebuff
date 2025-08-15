@@ -74,6 +74,7 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'django.middleware.locale.LocaleMiddleware',
+    'moviebuff.middleware.RequestIdMiddleware',
     'moviebuff.middleware.SecurityHeadersMiddleware',
 ]
 
@@ -197,6 +198,35 @@ TMDB_API_KEY = env('TMDB_API_KEY')
 DOMAIN_NAME = env('DOMAIN_NAME')
 
 DOMAIN_NAME = "https://moviebuff.retiolus.net"
+
+
+# ActivityPub/Federation logging configuration
+FEDI_LOG_LEVEL = env('FEDI_LOG_LEVEL', default='INFO')
+FEDI_LOG_SIGNING_STRING = env.bool('FEDI_LOG_SIGNING_STRING', default=False)
+FEDI_LOG_BODY_SAMPLE_RATE = env.float('FEDI_LOG_BODY_SAMPLE_RATE', default=0.0)
+
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'fedi_json': {'()': 'fedi.log.FediJsonFormatter'},
+    },
+    'handlers': {
+        'fedi': {
+            'class': 'logging.StreamHandler',
+            'formatter': 'fedi_json',
+            'level': FEDI_LOG_LEVEL,
+        },
+    },
+    'loggers': {
+        'fedi': {'handlers': ['fedi'], 'level': FEDI_LOG_LEVEL, 'propagate': False},
+        'fedi.http': {
+            'handlers': ['fedi'],
+            'level': FEDI_LOG_LEVEL,
+            'propagate': False,
+        },
+    },
+}
 
 ACTIVITYPUB_ENABLED = env.bool('ACTIVITYPUB_ENABLED', default=False)
 ACTIVITYPUB_DOMAIN = env('ACTIVITYPUB_DOMAIN', default='')

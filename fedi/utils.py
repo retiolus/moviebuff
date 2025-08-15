@@ -7,6 +7,10 @@ from urllib.parse import urlparse
 
 import requests
 from django.conf import settings
+import logging
+import time
+from urllib.parse import urlparse
+from .log import log_event
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import padding
 from cryptography.hazmat.primitives.serialization import (
@@ -55,20 +59,13 @@ def parse_signature_header(header: str) -> dict:
     return params
 
 
-def verify_http_signature(request) -> dict:
+def verify_http_signature(request) -> tuple[dict, str]:
     """Verify the HTTP signature of an incoming request.
 
-    Returns the remote actor JSON on success.
+    Returns the remote actor JSON and ``keyId`` on success.
     """
-    logger = logging.getLogger("fedi.inbox")
     sig_header = request.headers.get("Signature")
     if not sig_header:
-        logger.info(json.dumps({
-            "actor": "",
-            "keyId": "",
-            "signatureResult": "missing",
-            "digestOK": False,
-        }))
         raise HttpSignatureError("Missing Signature header")
     params = parse_signature_header(sig_header)
     key_id = params.get("keyId")
@@ -85,12 +82,6 @@ def verify_http_signature(request) -> dict:
         else:
             value = request.headers.get(header)
             if value is None:
-                logger.info(json.dumps({
-                    "actor": "",
-                    "keyId": key_id or "",
-                    "signatureResult": "fail",
-                    "digestOK": False,
-                }))
                 raise HttpSignatureError(f"Missing header {header}")
         signed_parts.append(f"{header}: {value}")
     signed_string = "\n".join(signed_parts)
@@ -117,35 +108,17 @@ def verify_http_signature(request) -> dict:
 
     digest_header = request.headers.get("Digest")
     if not digest_header:
-        logger.info(json.dumps({
-            "actor": actor_id,
-            "keyId": key_id,
-            "signatureResult": "fail",
-            "digestOK": False,
-        }))
         raise HttpSignatureError("Missing Digest header")
     body_digest = base64.b64encode(hashlib.sha256(request.body).digest()).decode()
     expected = f"SHA-256={body_digest}"
     digest_ok = digest_header == expected
     if not digest_ok:
-        logger.info(json.dumps({
-            "actor": actor_id,
-            "keyId": key_id,
-            "signatureResult": "fail",
-            "digestOK": False,
-        }))
         raise HttpSignatureError("Bad digest")
 
-    logger.info(json.dumps({
-        "actor": actor_id,
-        "keyId": key_id,
-        "signatureResult": "pass",
-        "digestOK": True,
-    }))
-    return actor_data
+    return actor_data, key_id
 
 
-def build_signed_headers(actor, url: str, body: bytes) -> dict:
+def build_signed_headers(actor, url: str, body: bytes) -> tuple[dict, str]:
     """Build headers with HTTP signatures for an outgoing request."""
     parsed = urlparse(url)
     host = parsed.netloc
@@ -173,7 +146,7 @@ def build_signed_headers(actor, url: str, body: bytes) -> dict:
         "Content-Type": "application/activity+json",
         "User-Agent": settings.ACTIVITYPUB_USER_AGENT,
     }
-    return headers
+    return headers, signed_string
 
 
 def post_activity(actor, url: str, activity: dict):
@@ -183,6 +156,30 @@ def post_activity(actor, url: str, activity: dict):
     the status code and body.
     """
     body = json.dumps(activity).encode()
-    headers = build_signed_headers(actor, url, body)
-    return requests.post(url, data=body, headers=headers, timeout=10)
+    headers, _ = build_signed_headers(actor, url, body)
+    logger = logging.getLogger("fedi.http")
+    parsed = urlparse(url)
+    start = time.monotonic()
+    error_class = error_msg = None
+    try:
+        resp = requests.post(url, data=body, headers=headers, timeout=10)
+        status = resp.status_code
+    except Exception as exc:  # pragma: no cover - network errors
+        resp = None
+        status = None
+        error_class = exc.__class__.__name__
+        error_msg = str(exc)
+    elapsed_ms = int((time.monotonic() - start) * 1000)
+    log_event(
+        "http.post",
+        logger=logger,
+        target_host=parsed.netloc,
+        target_url=url,
+        http_status=status,
+        elapsed_ms=elapsed_ms,
+        key_id=f"{actor.actor_id}#main-key",
+        error_class=error_class,
+        error_msg=error_msg,
+    )
+    return resp
 

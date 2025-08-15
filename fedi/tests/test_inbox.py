@@ -58,7 +58,7 @@ class InboxTests(TestCase):
             actor_id = self.remote_actor
             private_key_pem = self.remote_private_pem
 
-        headers = build_signed_headers(
+        headers, _ = build_signed_headers(
             Dummy(), "http://testserver/users/alice/inbox", body
         )
         return {
