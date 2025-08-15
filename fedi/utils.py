@@ -15,6 +15,20 @@ from cryptography.hazmat.primitives.serialization import (
 )
 
 
+def absolute_url(path: str) -> str:
+    """Return an absolute HTTPS URL for ``path`` using ``ACTIVITYPUB_DOMAIN``.
+
+    Parameters
+    ----------
+    path: str
+        The path portion beginning with ``/``.
+    """
+    base = settings.ACTIVITYPUB_DOMAIN.rstrip("/")
+    if not path.startswith("/"):
+        path = "/" + path
+    return f"{base}{path}"
+
+
 class HttpSignatureError(Exception):
     """Raised when an HTTP signature cannot be verified."""
 
@@ -162,8 +176,13 @@ def build_signed_headers(actor, url: str, body: bytes) -> dict:
     return headers
 
 
-def post_activity(actor, url: str, activity: dict) -> None:
+def post_activity(actor, url: str, activity: dict):
+    """Send ``activity`` to ``url`` signed as ``actor``.
+
+    Returns the :class:`requests.Response` object so callers can inspect
+    the status code and body.
+    """
     body = json.dumps(activity).encode()
     headers = build_signed_headers(actor, url, body)
-    requests.post(url, data=body, headers=headers, timeout=10)
+    return requests.post(url, data=body, headers=headers, timeout=10)
 

@@ -51,6 +51,8 @@ class FediFollower(models.Model):
     display_name = models.CharField(max_length=255, blank=True)
     avatar_url = models.URLField(blank=True)
     state = models.CharField(max_length=10, choices=STATE_CHOICES, default=PENDING)
+    last_http_status = models.IntegerField(null=True, blank=True)
+    last_error = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

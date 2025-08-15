@@ -2,10 +2,12 @@ from django.conf import settings
 from django.db.models.signals import post_save, pre_save
 from django.dispatch import receiver
 from django.utils.html import escape
+from django.urls import reverse
 import uuid
 
 from .models import Watchlist, Watched
 from fedi.models import FediActivity, FediDelivery, FediFollower
+from fedi.utils import absolute_url
 
 PUBLIC = "https://www.w3.org/ns/activitystreams#Public"
 
@@ -17,8 +19,8 @@ def _create_note(user, content, url=None, attachment_url=None):
     if not profile or not profile.fedi_enabled:
         return
     actor = user.fediactor
-    base = settings.ACTIVITYPUB_DOMAIN.rstrip("/")
-    activity_id = f"{base}/activities/{uuid.uuid4()}"
+    activity_uuid = uuid.uuid4()
+    activity_id = absolute_url(reverse("activity", args=[activity_uuid]))
     note_id = f"{activity_id}/note"
     note = {
         "id": note_id,
@@ -34,7 +36,7 @@ def _create_note(user, content, url=None, attachment_url=None):
         note["attachment"] = [{"type": "Image", "url": attachment_url}]
 
     payload = {
-        "@context": "https://www.w3.org/ns/activitystreams",
+        "@context": ["https://www.w3.org/ns/activitystreams"],
         "id": activity_id,
         "type": "Create",
         "actor": actor.actor_id,
@@ -55,7 +57,7 @@ def watchlist_added(sender, instance, created, **kwargs):
     if not created:
         return
     movie = instance.movie
-    url = f"{settings.ACTIVITYPUB_DOMAIN.rstrip('/')}/movies/details/{movie.id}"
+    url = absolute_url(f"/movies/details/{movie.id}")
     content = f"added {movie.title} to watchlist"
     _create_note(
         instance.user,
@@ -83,7 +85,7 @@ def store_previous_watched(sender, instance, **kwargs):
 @receiver(post_save, sender=Watched)
 def watched_events(sender, instance, created, **kwargs):
     movie = instance.movie
-    url = f"{settings.ACTIVITYPUB_DOMAIN.rstrip('/')}/movies/details/{movie.id}"
+    url = absolute_url(f"/movies/details/{movie.id}")
     if created:
         date_str = instance.watched_date.date().isoformat()
         content = f"watched {movie.title} on {date_str}"

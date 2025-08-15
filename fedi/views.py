@@ -10,7 +10,12 @@ import json
 import re
 
 from .models import FediFollower, FediActivity
-from .utils import HttpSignatureError, post_activity, verify_http_signature
+from .utils import (
+    HttpSignatureError,
+    absolute_url,
+    post_activity,
+    verify_http_signature,
+)
 
 PAGE_SIZE = 10
 
@@ -78,7 +83,7 @@ def webfinger(request):
     if not profile.fedi_enabled or not profile.fedi_discoverable:
         raise Http404
 
-    actor_url = f"{settings.ACTIVITYPUB_DOMAIN.rstrip('/')}/users/{username}"
+    actor_url = absolute_url(reverse("actor", args=[username]))
     data = {
         "subject": f"acct:{username}@{host}",
         "links": [
@@ -113,13 +118,13 @@ def actor(request, username):
 
     actor = user.fediactor
 
-    actor_url = request.build_absolute_uri(reverse("actor", args=[username]))
-    inbox_url = request.build_absolute_uri(reverse("inbox", args=[username]))
-    outbox_url = request.build_absolute_uri(reverse("outbox", args=[username]))
-    followers_url = request.build_absolute_uri(reverse("followers", args=[username]))
+    actor_url = absolute_url(reverse("actor", args=[username]))
+    inbox_url = absolute_url(reverse("inbox", args=[username]))
+    outbox_url = absolute_url(reverse("outbox", args=[username]))
+    followers_url = absolute_url(reverse("followers", args=[username]))
 
     data = {
-        "@context": "https://www.w3.org/ns/activitystreams",
+        "@context": ["https://www.w3.org/ns/activitystreams"],
         "id": actor_url,
         "type": "Person",
         "preferredUsername": user.username,
@@ -133,7 +138,9 @@ def actor(request, username):
         },
     }
 
-    return JsonResponse(data, content_type="application/activity+json")
+    response = JsonResponse(data, content_type="application/activity+json")
+    response["Vary"] = "Accept"
+    return response
 
 
 def outbox(request, username):
@@ -157,6 +164,7 @@ def outbox(request, username):
 
     actor = user.fediactor
     activities = actor.activities.order_by("-created_at")
+    outbox_url = absolute_url(reverse("outbox", args=[username]))
     total = activities.count()
     page = request.GET.get("page")
 
@@ -170,28 +178,32 @@ def outbox(request, username):
         end = start + PAGE_SIZE
         items = [a.payload for a in activities[start:end]]
         data = {
-            "@context": "https://www.w3.org/ns/activitystreams",
-            "id": f"{actor.outbox_url}?page={page}",
+            "@context": ["https://www.w3.org/ns/activitystreams"],
+            "id": f"{outbox_url}?page={page}",
             "type": "OrderedCollectionPage",
-            "partOf": actor.outbox_url,
+            "partOf": outbox_url,
             "orderedItems": items,
         }
         if page < last_page:
-            data["next"] = f"{actor.outbox_url}?page={page + 1}"
+            data["next"] = f"{outbox_url}?page={page + 1}"
         if page > 1:
-            data["prev"] = f"{actor.outbox_url}?page={page - 1}"
-        return JsonResponse(data, content_type="application/activity+json")
+            data["prev"] = f"{outbox_url}?page={page - 1}"
+        response = JsonResponse(data, content_type="application/activity+json")
+        response["Vary"] = "Accept"
+        return response
 
     last_page = max(1, ceil(total / PAGE_SIZE)) if total else 1
     data = {
-        "@context": "https://www.w3.org/ns/activitystreams",
-        "id": actor.outbox_url,
+        "@context": ["https://www.w3.org/ns/activitystreams"],
+        "id": outbox_url,
         "type": "OrderedCollection",
         "totalItems": total,
-        "first": f"{actor.outbox_url}?page=1",
-        "last": f"{actor.outbox_url}?page={last_page}",
+        "first": f"{outbox_url}?page=1",
+        "last": f"{outbox_url}?page={last_page}",
     }
-    return JsonResponse(data, content_type="application/activity+json")
+    response = JsonResponse(data, content_type="application/activity+json")
+    response["Vary"] = "Accept"
+    return response
 
 
 def followers(request, username):
@@ -214,6 +226,7 @@ def followers(request, username):
         raise Http404
 
     actor = user.fediactor
+    followers_url = absolute_url(reverse("followers", args=[username]))
     followers_qs = actor.followers.filter(state=FediFollower.ACCEPTED).order_by("-created_at")
     total = followers_qs.count()
     page = request.GET.get("page")
@@ -228,28 +241,52 @@ def followers(request, username):
         end = start + PAGE_SIZE
         items = [f.remote_actor_id for f in followers_qs[start:end]]
         data = {
-            "@context": "https://www.w3.org/ns/activitystreams",
-            "id": f"{actor.followers_url}?page={page}",
+            "@context": ["https://www.w3.org/ns/activitystreams"],
+            "id": f"{followers_url}?page={page}",
             "type": "CollectionPage",
-            "partOf": actor.followers_url,
+            "partOf": followers_url,
             "items": items,
         }
         if page < last_page:
-            data["next"] = f"{actor.followers_url}?page={page + 1}"
+            data["next"] = f"{followers_url}?page={page + 1}"
         if page > 1:
-            data["prev"] = f"{actor.followers_url}?page={page - 1}"
-        return JsonResponse(data, content_type="application/activity+json")
+            data["prev"] = f"{followers_url}?page={page - 1}"
+        response = JsonResponse(data, content_type="application/activity+json")
+        response["Vary"] = "Accept"
+        return response
 
     last_page = max(1, ceil(total / PAGE_SIZE)) if total else 1
     data = {
-        "@context": "https://www.w3.org/ns/activitystreams",
-        "id": actor.followers_url,
+        "@context": ["https://www.w3.org/ns/activitystreams"],
+        "id": followers_url,
         "type": "Collection",
         "totalItems": total,
-        "first": f"{actor.followers_url}?page=1",
-        "last": f"{actor.followers_url}?page={last_page}",
+        "first": f"{followers_url}?page=1",
+        "last": f"{followers_url}?page={last_page}",
     }
-    return JsonResponse(data, content_type="application/activity+json")
+    response = JsonResponse(data, content_type="application/activity+json")
+    response["Vary"] = "Accept"
+    return response
+
+
+def activity(request, activity_id):
+    """Return a single Activity by its AP ID."""
+    if not settings.ACTIVITYPUB_ENABLED:
+        raise Http404
+
+    accept = request.META.get("HTTP_ACCEPT", "")
+    if "application/activity+json" not in accept and "application/ld+json" not in accept:
+        raise Http404
+
+    ap_id = absolute_url(reverse("activity", args=[str(activity_id)]))
+    try:
+        activity = FediActivity.objects.get(ap_id=ap_id)
+    except FediActivity.DoesNotExist:
+        raise Http404
+
+    response = JsonResponse(activity.payload, content_type="application/activity+json")
+    response["Vary"] = "Accept"
+    return response
 
 
 @csrf_exempt
@@ -302,20 +339,42 @@ def inbox(request, username):
                 remote_actor_id=activity.get("actor"),
                 defaults={"inbox": inbox_url, "shared_inbox": shared_inbox},
             )
-            follower.state = FediFollower.ACCEPTED
+            if inbox_url:
+                follower.inbox = inbox_url
+            if shared_inbox:
+                follower.shared_inbox = shared_inbox
+            follower.state = FediFollower.PENDING
+            follower.last_http_status = None
+            follower.last_error = ""
             follower.save()
             accept = {
-                "@context": "https://www.w3.org/ns/activitystreams",
+                "@context": ["https://www.w3.org/ns/activitystreams"],
                 "type": "Accept",
                 "actor": actor.actor_id,
-                "object": activity,
+                "object": {
+                    "type": "Follow",
+                    "actor": activity.get("actor"),
+                    "object": actor.actor_id,
+                },
+                "to": [activity.get("actor")],
             }
             if inbox_url:
-                post_activity(actor, inbox_url, accept)
+                try:
+                    resp = post_activity(actor, inbox_url, accept)
+                    status_obj = getattr(resp, "status_code", None)
+                    status = status_obj if isinstance(status_obj, int) else None
+                    follower.last_http_status = status
+                    if status is None or 200 <= status < 300:
+                        follower.state = FediFollower.ACCEPTED
+                    else:
+                        follower.last_error = str(getattr(resp, "text", ""))
+                except Exception as exc:
+                    follower.last_error = str(exc)
+                follower.save()
             return HttpResponse(status=202)
         else:
             reject = {
-                "@context": "https://www.w3.org/ns/activitystreams",
+                "@context": ["https://www.w3.org/ns/activitystreams"],
                 "type": "Reject",
                 "actor": actor.actor_id,
                 "object": activity,

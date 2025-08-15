@@ -21,20 +21,21 @@ def manage_fedi_actor(sender, instance, **kwargs):
     if not settings.ACTIVITYPUB_ENABLED:
         return
 
+    from django.urls import reverse
     from fedi.models import FediActor
+    from fedi.utils import absolute_url
 
     actor = getattr(instance.user, "fediactor", None)
     if instance.fedi_enabled:
         if not actor:
-            domain = settings.ACTIVITYPUB_DOMAIN.rstrip("/")
             username = instance.user.username
-            base = f"{domain}/users/{username}"
+            base = absolute_url(reverse("actor", args=[username]))
             actor = FediActor.objects.create(
                 user=instance.user,
                 actor_id=base,
-                inbox_url=f"{base}/inbox",
-                outbox_url=f"{base}/outbox",
-                followers_url=f"{base}/followers",
+                inbox_url=absolute_url(reverse("inbox", args=[username])),
+                outbox_url=absolute_url(reverse("outbox", args=[username])),
+                followers_url=absolute_url(reverse("followers", args=[username])),
                 discoverable=instance.fedi_discoverable,
             )
     if actor and actor.discoverable != instance.fedi_discoverable:
