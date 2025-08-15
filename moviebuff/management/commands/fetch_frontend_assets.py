@@ -2,9 +2,19 @@ from __future__ import annotations
 
 import hashlib
 import json
+import ssl
 from datetime import datetime
 from pathlib import Path
 from urllib.request import urlopen
+
+import certifi
+
+
+# Use the environment's trusted certificates and append certifi's bundle so that
+# corporate/self-signed CAs provided via SSL_CERT_FILE are still honored while
+# also including the standard root certificates from certifi.
+TLS_CONTEXT = ssl.create_default_context()
+TLS_CONTEXT.load_verify_locations(cafile=certifi.where())
 
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
@@ -62,7 +72,7 @@ class Command(BaseCommand):
         path = vendor_dir / asset["path"]
         path.parent.mkdir(parents=True, exist_ok=True)
         self.stdout.write(f"Downloading {name} from {asset['url']}")
-        with urlopen(asset["url"]) as resp:  # nosec: B310 - remote url is trusted
+        with urlopen(asset["url"], context=TLS_CONTEXT) as resp:  # nosec: B310 - remote url is trusted
             data = resp.read()
         checksum = hashlib.sha256(data).hexdigest()
         if checksum != asset["sha256"]:
