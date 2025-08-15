@@ -112,17 +112,23 @@ def actor(request, username):
         raise Http404
 
     actor = user.fediactor
+
+    actor_url = request.build_absolute_uri(reverse("actor", args=[username]))
+    inbox_url = request.build_absolute_uri(reverse("inbox", args=[username]))
+    outbox_url = request.build_absolute_uri(reverse("outbox", args=[username]))
+    followers_url = request.build_absolute_uri(reverse("followers", args=[username]))
+
     data = {
         "@context": "https://www.w3.org/ns/activitystreams",
-        "id": actor.actor_id,
+        "id": actor_url,
         "type": "Person",
         "preferredUsername": user.username,
-        "inbox": actor.inbox_url,
-        "outbox": actor.outbox_url,
-        "followers": actor.followers_url,
+        "inbox": inbox_url,
+        "outbox": outbox_url,
+        "followers": followers_url,
         "publicKey": {
-            "id": f"{actor.actor_id}#main-key",
-            "owner": actor.actor_id,
+            "id": f"{actor_url}#main-key",
+            "owner": actor_url,
             "publicKeyPem": actor.public_key_pem,
         },
     }

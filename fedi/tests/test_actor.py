@@ -6,6 +6,7 @@ from django.test import TestCase, override_settings
     ACTIVITYPUB_ENABLED=True,
     ACTIVITYPUB_DOMAIN="https://example.com",
     ROOT_URLCONF="moviebuff.urls",
+    ALLOWED_HOSTS=["example.com"],
 )
 class ActorTests(TestCase):
     def test_actor_success(self):
@@ -16,7 +17,10 @@ class ActorTests(TestCase):
         profile.save()
 
         response = self.client.get(
-            "/users/alice", HTTP_ACCEPT="application/activity+json"
+            "/users/alice",
+            HTTP_ACCEPT="application/activity+json",
+            HTTP_HOST="example.com",
+            HTTP_X_FORWARDED_PROTO="https",
         )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["Content-Type"], "application/activity+json")
@@ -39,6 +43,9 @@ class ActorTests(TestCase):
         User = get_user_model()
         User.objects.create_user(username="bob", password="pwd")
         response = self.client.get(
-            "/users/bob", HTTP_ACCEPT="application/activity+json"
+            "/users/bob",
+            HTTP_ACCEPT="application/activity+json",
+            HTTP_HOST="example.com",
+            HTTP_X_FORWARDED_PROTO="https",
         )
         self.assertEqual(response.status_code, 404)
