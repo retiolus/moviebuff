@@ -56,6 +56,7 @@ INSTALLED_APPS = [
     'users',
     'movies',
     'fedi',
+    'moviebuff',
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
@@ -80,6 +81,7 @@ ROOT_URLCONF = 'moviebuff.urls'
 
 STATICFILES_DIRS = [
     BASE_DIR / 'moviebuff/static',
+    BASE_DIR / 'static',
 ]
 
 TEMPLATES = [
@@ -152,6 +154,36 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/3.2/howto/static-files/
 
 STATIC_URL = '/static/'
+
+STATIC_VENDOR_DIR = BASE_DIR / 'static' / 'vendor'
+
+BOOTSTRAP_VERSION = "5.3.3"
+BOOTSTRAP_ICONS_VERSION = "1.11.3"
+
+FRONTEND_ASSETS = {
+    "bootstrap_css": {
+        "url": f"https://cdn.jsdelivr.net/npm/bootstrap@{BOOTSTRAP_VERSION}/dist/css/bootstrap.min.css",
+        "path": "bootstrap/bootstrap.min.css",
+        "sha256": "3c8f27e6009ccfd710a905e6dcf12d0ee3c6f2ac7da05b0572d3e0d12e736fc8",
+    },
+    "bootstrap_js": {
+        "url": f"https://cdn.jsdelivr.net/npm/bootstrap@{BOOTSTRAP_VERSION}/dist/js/bootstrap.bundle.min.js",
+        "path": "bootstrap/bootstrap.bundle.min.js",
+        "sha256": "0833b2e9c3a26c258476c46266e6877fc75218625162e0460be9a3a098a61c6c",
+    },
+    "bootstrap_icons_css": {
+        "url": f"https://cdn.jsdelivr.net/npm/bootstrap-icons@{BOOTSTRAP_ICONS_VERSION}/font/bootstrap-icons.css",
+        "path": "bootstrap-icons/bootstrap-icons.css",
+        "sha256": "4ffa6bea4304d2eda418683f56261685ed47bf00995039f27e5ad62d53938d2d",
+    },
+    "bootstrap_icons_woff2": {
+        "url": f"https://cdn.jsdelivr.net/npm/bootstrap-icons@{BOOTSTRAP_ICONS_VERSION}/font/fonts/bootstrap-icons.woff2",
+        "path": "bootstrap-icons/fonts/bootstrap-icons.woff2",
+        "sha256": "476adf42b40325098fcfa8b36ab3e769186bb4f6ce6a249753e2e1a9c22bf99e",
+    },
+}
+
+AUTO_FETCH_ASSETS = env.bool('AUTO_FETCH_ASSETS', default=True)
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/3.2/ref/settings/#default-auto-field
