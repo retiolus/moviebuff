@@ -6,6 +6,5 @@ class SecurityHeadersMiddleware:
 
     def __call__(self, request):
         response = self.get_response(request)
-        response.setdefault("Content-Security-Policy", "default-src 'self'")
         response.setdefault("Referrer-Policy", "same-origin")
         return response
