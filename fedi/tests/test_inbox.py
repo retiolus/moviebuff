@@ -133,6 +133,30 @@ class InboxTests(TestCase):
 
     @patch("fedi.utils.requests.post")
     @patch("fedi.utils.requests.get")
+    def test_follow_accept_object_dict(self, mock_get, mock_post):
+        mock_get.return_value.json.return_value = self.actor_json
+        mock_get.return_value.raise_for_status.return_value = None
+        follow = {
+            "type": "Follow",
+            "actor": {"id": self.remote_actor},
+            "object": {"id": self.actor_id},
+        }
+        body = json.dumps(follow).encode()
+        headers = self._signed_headers(body)
+        rf = RequestFactory()
+        request = rf.post(
+            "/users/alice/inbox", body, content_type="application/activity+json"
+        )
+        request.META.update(headers)
+        response = inbox(request, "alice")
+        self.assertEqual(response.status_code, 202)
+        follower = FediFollower.objects.get()
+        self.assertEqual(follower.remote_actor_id, self.remote_actor)
+        self.assertEqual(follower.state, FediFollower.ACCEPTED)
+        mock_post.assert_called_once()
+
+    @patch("fedi.utils.requests.post")
+    @patch("fedi.utils.requests.get")
     def test_follow_reject_when_disabled(self, mock_get, mock_post):
         profile = self.user.userprofile
         profile.fedi_enabled = False

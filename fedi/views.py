@@ -380,108 +380,116 @@ def inbox(request, username):
     )
 
     activity_type = ap_type
-    if activity_type == "Follow" and activity.get("object") == actor.actor_id:
-        inbox_url = remote_actor.get("inbox")
-        shared_inbox = remote_actor.get("endpoints", {}).get("sharedInbox", "")
-        if profile.fedi_enabled:
-            follower, _ = FediFollower.objects.get_or_create(
-                actor=actor,
-                remote_actor_id=activity.get("actor"),
-                defaults={"inbox": inbox_url, "shared_inbox": shared_inbox},
-            )
-            if inbox_url:
-                follower.inbox = inbox_url
-            if shared_inbox:
-                follower.shared_inbox = shared_inbox
-            follower.state = FediFollower.PENDING
-            follower.last_http_status = None
-            follower.last_error = ""
-            follower.save()
-            log_event("follow.pending", follower_id=follower.id, state="pending")
-            accept = {
-                "@context": ["https://www.w3.org/ns/activitystreams"],
-                "type": "Accept",
-                "actor": actor.actor_id,
-                "object": {
-                    "type": "Follow",
-                    "actor": activity.get("actor"),
-                    "object": actor.actor_id,
-                },
-                "to": [activity.get("actor")],
-            }
-            if inbox_url:
-                body = json.dumps(accept).encode()
-                _, signing_string = build_signed_headers(actor, inbox_url, body)
-                log_extra = {}
-                if settings.FEDI_LOG_SIGNING_STRING:
-                    log_extra["signing_string"] = signing_string[:256]
-                log_event(
-                    "accept.build",
-                    actor=actor.actor_id,
-                    remote_actor=activity.get("actor"),
-                    target_url=inbox_url,
-                    key_id=f"{actor.actor_id}#main-key",
-                    has_digest=True,
-                    headers_signed="(request-target) host date digest",
-                    **log_extra,
+    if activity_type == "Follow":
+        obj = activity.get("object")
+        obj_id = obj.get("id") if isinstance(obj, dict) else obj
+        if obj_id == actor.actor_id:
+            remote_actor_id = activity.get("actor")
+            if isinstance(remote_actor_id, dict):
+                remote_actor_id = remote_actor_id.get("id")
+            inbox_url = remote_actor.get("inbox") or remote_actor.get(
+                "endpoints", {}
+            ).get("sharedInbox", "")
+            shared_inbox = remote_actor.get("endpoints", {}).get("sharedInbox", "")
+            if profile.fedi_enabled and remote_actor_id:
+                follower, _ = FediFollower.objects.get_or_create(
+                    actor=actor,
+                    remote_actor_id=remote_actor_id,
+                    defaults={"inbox": inbox_url or shared_inbox, "shared_inbox": shared_inbox},
                 )
-                log_event(
-                    "accept.send.attempt",
-                    follower_id=follower.id,
-                    target_url=inbox_url,
-                )
-                start = time.monotonic()
-                error_class = error_msg = None
-                try:
-                    resp = post_activity(actor, inbox_url, accept)
-                    status_obj = getattr(resp, "status_code", None)
-                    status = status_obj if isinstance(status_obj, int) else None
-                except Exception as exc:  # pragma: no cover - network errors
-                    resp = None
-                    status = None
-                    error_class = exc.__class__.__name__
-                    error_msg = str(exc)
-                elapsed_ms = int((time.monotonic() - start) * 1000)
-                if status is not None:
-                    follower.last_http_status = status
-                if status is None or 200 <= status < 300:
-                    new_state = FediFollower.ACCEPTED
-                else:
-                    new_state = FediFollower.PENDING
-                    if resp is not None:
-                        follower.last_error = str(getattr(resp, "text", ""))
-                state_transition = f"{FediFollower.PENDING}->{new_state}"
-                follower.state = new_state
+                if inbox_url:
+                    follower.inbox = inbox_url
+                if shared_inbox:
+                    follower.shared_inbox = shared_inbox
+                follower.state = FediFollower.PENDING
+                follower.last_http_status = None
+                follower.last_error = ""
                 follower.save()
-                log_event(
-                    "accept.send.result",
-                    follower_id=follower.id,
-                    http_status=status,
-                    elapsed_ms=elapsed_ms,
-                    last_http_status=status,
-                    state_transition=state_transition,
-                    error_class=error_class,
-                    error_msg=error_msg,
-                )
-                if state_transition != f"{FediFollower.PENDING}->{FediFollower.PENDING}":
+                log_event("follow.pending", follower_id=follower.id, state="pending")
+                accept = {
+                    "@context": ["https://www.w3.org/ns/activitystreams"],
+                    "type": "Accept",
+                    "actor": actor.actor_id,
+                    "object": {
+                        "type": "Follow",
+                        "actor": remote_actor_id,
+                        "object": actor.actor_id,
+                    },
+                    "to": [remote_actor_id],
+                }
+                if inbox_url:
+                    body = json.dumps(accept).encode()
+                    _, signing_string = build_signed_headers(actor, inbox_url, body)
+                    log_extra = {}
+                    if settings.FEDI_LOG_SIGNING_STRING:
+                        log_extra["signing_string"] = signing_string[:256]
                     log_event(
-                        "follower.state.change",
-                        follower_id=follower.id,
-                        from_=FediFollower.PENDING,
-                        to=new_state,
-                        last_http_status=status,
+                        "accept.build",
+                        actor=actor.actor_id,
+                        remote_actor=remote_actor_id,
+                        target_url=inbox_url,
+                        key_id=f"{actor.actor_id}#main-key",
+                        has_digest=True,
+                        headers_signed="(request-target) host date digest",
+                        **log_extra,
                     )
-            return HttpResponse(status=202)
-        else:
-            reject = {
-                "@context": ["https://www.w3.org/ns/activitystreams"],
-                "type": "Reject",
-                "actor": actor.actor_id,
-                "object": activity,
-            }
-            if inbox_url:
-                post_activity(actor, inbox_url, reject)
-            return HttpResponse(status=403)
+                    log_event(
+                        "accept.send.attempt",
+                        follower_id=follower.id,
+                        target_url=inbox_url,
+                    )
+                    start = time.monotonic()
+                    error_class = error_msg = None
+                    try:
+                        resp = post_activity(actor, inbox_url, accept)
+                        status_obj = getattr(resp, "status_code", None)
+                        status = status_obj if isinstance(status_obj, int) else None
+                    except Exception as exc:  # pragma: no cover - network errors
+                        resp = None
+                        status = None
+                        error_class = exc.__class__.__name__
+                        error_msg = str(exc)
+                    elapsed_ms = int((time.monotonic() - start) * 1000)
+                    if status is not None:
+                        follower.last_http_status = status
+                    if status is None or 200 <= status < 300:
+                        new_state = FediFollower.ACCEPTED
+                    else:
+                        new_state = FediFollower.PENDING
+                        if resp is not None:
+                            follower.last_error = str(getattr(resp, "text", ""))
+                    state_transition = f"{FediFollower.PENDING}->{new_state}"
+                    follower.state = new_state
+                    follower.save()
+                    log_event(
+                        "accept.send.result",
+                        follower_id=follower.id,
+                        http_status=status,
+                        elapsed_ms=elapsed_ms,
+                        last_http_status=status,
+                        state_transition=state_transition,
+                        error_class=error_class,
+                        error_msg=error_msg,
+                    )
+                    if state_transition != f"{FediFollower.PENDING}->{FediFollower.PENDING}":
+                        log_event(
+                            "follower.state.change",
+                            follower_id=follower.id,
+                            from_=FediFollower.PENDING,
+                            to=new_state,
+                            last_http_status=status,
+                        )
+                return HttpResponse(status=202)
+            else:
+                reject = {
+                    "@context": ["https://www.w3.org/ns/activitystreams"],
+                    "type": "Reject",
+                    "actor": actor.actor_id,
+                    "object": activity,
+                }
+                if inbox_url:
+                    post_activity(actor, inbox_url, reject)
+                return HttpResponse(status=403)
     elif activity_type == "Undo":
         obj = activity.get("object", {})
         if isinstance(obj, dict) and obj.get("type") == "Follow" and obj.get(
