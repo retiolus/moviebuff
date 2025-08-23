@@ -1,5 +1,5 @@
 import uuid
-from fedi.log import request_id_var
+from moviebuff.logs import request_id_var
 
 
 class SecurityHeadersMiddleware:
@@ -14,14 +14,14 @@ class SecurityHeadersMiddleware:
         return response
 
 
-class RequestIdMiddleware:
-    """Attach a ``request_id`` to each incoming request and response."""
+class CorrelationIdMiddleware:
+    """Propagate a correlation id for each request and response."""
 
     def __init__(self, get_response):
         self.get_response = get_response
 
     def __call__(self, request):
-        request_id = str(uuid.uuid4())
+        request_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
         request.request_id = request_id
         token = request_id_var.set(request_id)
         try:

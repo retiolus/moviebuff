@@ -5,6 +5,7 @@ from unittest.mock import patch
 from urllib.parse import urlparse
 
 import requests
+from moviebuff.logs import set_request_id, request_id_var
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 from django.contrib.auth import get_user_model
@@ -14,6 +15,7 @@ from django.core.cache import cache
 from fedi.models import FediFollower
 from fedi.utils import build_signed_headers, parse_signature_header
 from fedi.views import inbox
+from fedi.log import FediJsonFormatter
 
 
 @override_settings(
@@ -69,11 +71,12 @@ class InboxTests(TestCase):
             "HTTP_SIGNATURE": headers["Signature"],
         }
 
-    @patch("fedi.utils.requests.post")
+    @patch("fedi.views.requests.post")
     @patch("fedi.utils.requests.get")
     def test_follow_accept(self, mock_get, mock_post):
         mock_get.return_value.json.return_value = self.actor_json
         mock_get.return_value.raise_for_status.return_value = None
+        mock_post.return_value.status_code = 202
         follow = {
             "type": "Follow",
             "actor": self.remote_actor,
@@ -132,11 +135,48 @@ class InboxTests(TestCase):
             hashes.SHA256(),
         )
 
-    @patch("fedi.utils.requests.post")
+    @patch("fedi.views.requests.post")
+    @patch("fedi.utils.requests.get")
+    def test_follow_accept_logs(self, mock_get, mock_post):
+        mock_get.return_value.json.return_value = self.actor_json
+        mock_get.return_value.raise_for_status.return_value = None
+        mock_post.return_value.status_code = 202
+        follow = {
+            "type": "Follow",
+            "actor": self.remote_actor,
+            "object": self.actor_id,
+        }
+        body = json.dumps(follow).encode()
+        headers = self._signed_headers(body)
+        rf = RequestFactory()
+        request = rf.post(
+            "/users/alice/inbox", body, content_type="application/activity+json"
+        )
+        request.META.update(headers)
+        request.request_id = "rid-1"
+        token = set_request_id("rid-1")
+        try:
+            with self.assertLogs("fedi", level="INFO") as cm:
+                inbox(request, "alice")
+        finally:
+            request_id_var.reset(token)
+        formatter = FediJsonFormatter()
+        logs = [json.loads(formatter.format(r)) for r in cm.records]
+        events = {entry["evt"]: entry for entry in logs}
+        self.assertIn("inbox.post.received", events)
+        self.assertIn("follow.received", events)
+        self.assertIn("accept.send.result", events)
+        self.assertEqual(
+            events["inbox.post.received"]["request_id"],
+            events["accept.send.result"]["request_id"],
+        )
+
+    @patch("fedi.views.requests.post")
     @patch("fedi.utils.requests.get")
     def test_follow_accept_object_dict(self, mock_get, mock_post):
         mock_get.return_value.json.return_value = self.actor_json
         mock_get.return_value.raise_for_status.return_value = None
+        mock_post.return_value.status_code = 202
         follow = {
             "type": "Follow",
             "actor": {"id": self.remote_actor},
@@ -164,6 +204,7 @@ class InboxTests(TestCase):
         profile.save()
         mock_get.return_value.json.return_value = self.actor_json
         mock_get.return_value.raise_for_status.return_value = None
+        mock_post.return_value.status_code = 202
         follow = {
             "type": "Follow",
             "actor": self.remote_actor,
@@ -183,11 +224,12 @@ class InboxTests(TestCase):
         sent = json.loads(mock_post.call_args.kwargs["data"])
         self.assertEqual(sent["type"], "Reject")
 
-    @patch("fedi.utils.requests.post")
+    @patch("fedi.views.requests.post")
     @patch("fedi.utils.requests.get")
     def test_undo_follow(self, mock_get, mock_post):
         mock_get.return_value.json.return_value = self.actor_json
         mock_get.return_value.raise_for_status.return_value = None
+        mock_post.return_value.status_code = 202
         follow = {
             "type": "Follow",
             "actor": self.remote_actor,
@@ -223,7 +265,7 @@ class InboxTests(TestCase):
         self.assertEqual(FediFollower.objects.count(), 0)
         mock_post.assert_not_called()
 
-    @patch("fedi.utils.requests.post")
+    @patch("fedi.views.requests.post")
     @patch("fedi.utils.requests.get")
     def test_follow_accept_after_reenable(self, mock_get, mock_post):
         profile = self.user.userprofile
@@ -233,6 +275,7 @@ class InboxTests(TestCase):
         profile.save()
         mock_get.return_value.json.return_value = self.actor_json
         mock_get.return_value.raise_for_status.return_value = None
+        mock_post.return_value.status_code = 202
         follow = {
             "type": "Follow",
             "actor": self.remote_actor,
@@ -325,11 +368,12 @@ class InboxTests(TestCase):
         self.assertEqual(response.status_code, 413)
 
     @override_settings(FEDI_INBOX_RATELIMIT=1)
-    @patch("fedi.utils.requests.post")
+    @patch("fedi.views.requests.post")
     @patch("fedi.utils.requests.get")
     def test_rate_limited(self, mock_get, mock_post):
         mock_get.return_value.json.return_value = self.actor_json
         mock_get.return_value.raise_for_status.return_value = None
+        mock_post.return_value.status_code = 202
         follow = {
             "type": "Follow",
             "actor": self.remote_actor,

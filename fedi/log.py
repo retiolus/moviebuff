@@ -4,7 +4,7 @@ import json
 import logging
 from typing import Any
 
-request_id_var = contextvars.ContextVar("fedi_request_id", default=None)
+from moviebuff.logs import request_id_var, log_evt as log_event
 
 
 class FediJsonFormatter(logging.Formatter):
@@ -64,6 +64,12 @@ class FediJsonFormatter(logging.Formatter):
             "delivery_ids",
             "headers_signed",
             "body_size",
+            "body_preview",
+            "body_sha256",
+            "signature",
+            "digest",
+            "Authorization",
+            "privateKey",
             "timeout_s",
             "next_backoff_s",
             "match_actor_href",
@@ -76,9 +82,3 @@ class FediJsonFormatter(logging.Formatter):
                 data[key] = getattr(record, attr)
         return json.dumps(data, default=str)
 
-
-def log_event(evt: str, level: int = logging.INFO, logger: logging.Logger | None = None, **fields: Any) -> None:
-    """Emit a structured log ``evt`` with ``fields``."""
-    if logger is None:
-        logger = logging.getLogger("fedi")
-    logger.log(level, evt, extra=fields)

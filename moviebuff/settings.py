@@ -74,7 +74,7 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'django.middleware.locale.LocaleMiddleware',
-    'moviebuff.middleware.RequestIdMiddleware',
+    'moviebuff.middleware.CorrelationIdMiddleware',
     'moviebuff.middleware.SecurityHeadersMiddleware',
 ]
 
