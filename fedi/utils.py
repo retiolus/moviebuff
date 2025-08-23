@@ -204,12 +204,15 @@ def build_signed_headers(actor, url: str, body: bytes) -> tuple[dict, str]:
     signature = base64.b64encode(
         private_key.sign(signed_string.encode(), padding.PKCS1v15(), hashes.SHA256())
     ).decode()
+    key_id_actor = actor.actor_id
+    if not (isinstance(key_id_actor, str) and key_id_actor.startswith(("http://", "https://"))):
+        key_id_actor = absolute_url(reverse("actor", args=[actor.user.username]))
     headers = {
         "Host": host,
         "Date": date,
         "Digest": f"SHA-256={digest}",
         "Signature": (
-            f'keyId="{actor.actor_id}#main-key",algorithm="rsa-sha256",'
+            f'keyId="{key_id_actor}#main-key",algorithm="rsa-sha256",'
             f'headers="(request-target) host date digest",signature="{signature}"'
         ),
         "Content-Type": "application/activity+json",
