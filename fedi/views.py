@@ -22,6 +22,7 @@ from .utils import (
     post_activity,
     same_host_path,
 )
+from .utils_actor import canonicalize_local_actor
 import requests
 from moviebuff.logs import log_evt
 
@@ -347,8 +348,8 @@ def inbox(request, username):
     if not actor:
         raise Http404
 
-    actor_url = absolute_url(reverse("actor", args=[username]))
-    actor.actor_id = actor_url
+    canonicalize_local_actor(actor, save=True)
+    actor_url = actor.actor_id
 
     try:
         activity = json.loads(request.body)

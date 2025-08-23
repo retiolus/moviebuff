@@ -3,6 +3,7 @@ from django.conf import settings
 
 from .models import FediActivity, FediFollower, FediDelivery
 from .utils import post_activity, fetch_actor, HttpSignatureError
+from .utils_actor import canonicalize_local_actor
 from moviebuff.logs import log_evt
 
 
@@ -17,7 +18,7 @@ def _choose_target(f: FediFollower) -> str:
 def deliver_activity(activity_id, follower_id):
     """Livre l'activité au follower et met à jour ``FediDelivery``."""
     try:
-        act = FediActivity.objects.select_related("actor").get(id=activity_id)
+        act = FediActivity.objects.select_related("actor", "actor__user").get(id=activity_id)
         fol = FediFollower.objects.get(id=follower_id)
         d = (
             FediDelivery.objects.filter(activity=act, follower=fol)
@@ -49,6 +50,7 @@ def deliver_activity(activity_id, follower_id):
             log_evt("delivery.skip.no_target", follower_id=fol.id)
             return False
 
+        canonicalize_local_actor(act.actor, save=False)
         resp = post_activity(act.actor, target, act.payload)
         ok = bool(resp and 200 <= resp.status_code < 300)
         d.last_http_status = getattr(resp, "status_code", None)
