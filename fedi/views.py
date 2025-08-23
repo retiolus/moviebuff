@@ -4,6 +4,9 @@ from django.http import JsonResponse, Http404, HttpResponse
 from django.urls import reverse
 from django.views.decorators.csrf import csrf_exempt
 from django.core.cache import cache
+from django.shortcuts import get_object_or_404, render
+from django.core.paginator import Paginator
+from django.utils.safestring import mark_safe
 from urllib.parse import urlparse
 from math import ceil
 import json
@@ -11,8 +14,10 @@ import re
 import time
 import uuid
 import logging
+import bleach
 
 from .models import FediFollower, FediActivity
+from movies.models import Movie
 from .utils import (
     HttpSignatureError,
     absolute_url,
@@ -27,6 +32,122 @@ import requests
 from moviebuff.logs import log_evt
 
 PAGE_SIZE = 10
+TIMELINE_PAGE_SIZE = 20
+
+ALLOWED_TAGS = ["a", "b", "i", "em", "strong", "p", "br"]
+ALLOWED_ATTRS = {"a": ["href", "rel"]}
+
+
+def _wants_activitypub(request):
+    accept = request.META.get("HTTP_ACCEPT", "")
+    return "application/activity+json" in accept or "application/ld+json" in accept
+
+
+_movie_re = re.compile(r"/movies/details/(?P<id>\d+)")
+
+
+def _extract_movie_id(url: str | None) -> int | None:
+    if not url:
+        return None
+    match = _movie_re.search(url)
+    if match:
+        try:
+            return int(match.group("id"))
+        except ValueError:
+            return None
+    return None
+
+
+_rating_re = re.compile(r"(\d(?:\.\d)?)\/5")
+
+
+def _extract_rating(content: str) -> str | None:
+    m = _rating_re.search(content)
+    return m.group(1) if m else None
+
+
+def _build_tags(content: str) -> list[str]:
+    tags = ["Movie"]
+    lower = content.lower()
+    if "watchlist" in lower:
+        tags.append("Watchlist")
+    if "watched" in lower:
+        tags.append("Watched")
+    if "rated" in lower:
+        tags.append("Rated")
+    if "review" in lower:
+        tags.append("Review")
+    return tags
+
+
+def _sanitize_html(html: str) -> str:
+    return bleach.clean(html or "", tags=ALLOWED_TAGS, attributes=ALLOWED_ATTRS)
+
+
+def render_timeline(request, user):
+    actor = user.fediactor
+    include_followers = request.user.is_authenticated and request.user == user
+    qs = actor.activities.filter(
+        type__in=["Create", "Update"], payload__object__type="Note"
+    )
+    if not include_followers:
+        qs = qs.filter(visibility="public")
+    qs = qs.order_by("-created_at").values("id", "payload", "created_at", "visibility")
+    deduped = []
+    seen = set()
+    for act in qs:
+        obj = act["payload"].get("object", {})
+        obj_id = obj.get("id")
+        if not obj_id or obj_id in seen:
+            continue
+        seen.add(obj_id)
+        deduped.append(act)
+    paginator = Paginator(deduped, TIMELINE_PAGE_SIZE)
+    page_obj = paginator.get_page(request.GET.get("page"))
+    movie_ids = []
+    for act in page_obj.object_list:
+        mid = _extract_movie_id(act["payload"].get("object", {}).get("url"))
+        if mid:
+            movie_ids.append(mid)
+    movies = Movie.objects.in_bulk(movie_ids)
+    activities = []
+    for act in page_obj.object_list:
+        obj = act["payload"].get("object", {})
+        url = obj.get("url")
+        mid = _extract_movie_id(url)
+        movie = movies.get(mid)
+        title = movie.title if movie else obj.get("content", "")
+        year = (
+            movie.release_date.year if movie and movie.release_date else None
+        )
+        poster = movie.tmdb_poster_path if movie else None
+        content = _sanitize_html(obj.get("content", ""))
+        rating = _extract_rating(content)
+        tags = _build_tags(content)
+        activities.append(
+            {
+                "title": title,
+                "year": year,
+                "movie_url": url,
+                "poster_url": poster,
+                "content": mark_safe(content),
+                "rating": rating,
+                "tags": tags,
+                "note_id": obj.get("id"),
+                "created_at": act["created_at"],
+                "visibility": act["visibility"],
+            }
+        )
+    actor_url = absolute_url(reverse("actor", args=[user.username]))
+    context = {
+        "profile_user": user,
+        "activities": activities,
+        "page_obj": page_obj,
+        "actor_url": actor_url,
+    }
+    response = render(request, "fedi/timeline.html", context)
+    response["Vary"] = "Accept"
+    return response
 
 
 def nodeinfo_wellknown(request):
@@ -114,23 +235,18 @@ def webfinger(request):
 
 
 def actor(request, username):
-    """Return an ActivityPub Person for a local user."""
+    """Return an ActivityPub Person or HTML profile for a local user."""
     if not settings.ACTIVITYPUB_ENABLED:
         raise Http404
 
-    accept = request.META.get("HTTP_ACCEPT", "")
-    if "application/activity+json" not in accept and "application/ld+json" not in accept:
-        raise Http404
-
     User = get_user_model()
-    try:
-        user = User.objects.get(username=username)
-    except User.DoesNotExist:
-        raise Http404
-
+    user = get_object_or_404(User, username=username)
     profile = user.userprofile
     if not profile.fedi_enabled:
         raise Http404
+
+    if not _wants_activitypub(request):
+        return render_timeline(request, user)
 
     actor = user.fediactor
 
@@ -158,7 +274,7 @@ def actor(request, username):
     response["Vary"] = "Accept"
     log_evt(
         "actor.get",
-        accept_header=accept,
+        accept_header=request.META.get("HTTP_ACCEPT", ""),
         content_type="application/activity+json",
         vary_accept=True,
         actor_id=actor_url,
@@ -177,19 +293,14 @@ def outbox(request, username):
     if not settings.ACTIVITYPUB_ENABLED:
         raise Http404
 
-    accept = request.META.get("HTTP_ACCEPT", "")
-    if "application/activity+json" not in accept and "application/ld+json" not in accept:
-        raise Http404
-
     User = get_user_model()
-    try:
-        user = User.objects.get(username=username)
-    except User.DoesNotExist:
-        raise Http404
-
+    user = get_object_or_404(User, username=username)
     profile = user.userprofile
     if not profile.fedi_enabled:
         raise Http404
+
+    if not _wants_activitypub(request):
+        return render_timeline(request, user)
 
     actor = user.fediactor
     activities = actor.activities.order_by("-created_at")
