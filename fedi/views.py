@@ -9,6 +9,7 @@ from math import ceil
 import json
 import re
 import time
+import uuid
 import logging
 
 from .models import FediFollower, FediActivity
@@ -16,6 +17,7 @@ from .utils import (
     HttpSignatureError,
     absolute_url,
     verify_http_signature,
+    fetch_actor,
     build_signed_headers,
     post_activity,
 )
@@ -374,7 +376,7 @@ def inbox(request, username):
         has_digest="Digest" in request.headers,
     )
     try:
-        remote_actor, key_id = verify_http_signature(request)
+        signed_actor, key_id = verify_http_signature(request)
     except HttpSignatureError as exc:
         log_evt(
             "inbox.signature.verified",
@@ -389,15 +391,30 @@ def inbox(request, username):
         "inbox.signature.verified",
         ok=True,
         key_id=key_id,
-        owner=remote_actor.get("id"),
+        owner=signed_actor.get("id"),
         status=202,
     )
+
+    remote_actor_id = activity.get("actor")
+    if isinstance(remote_actor_id, dict):
+        remote_actor_id = remote_actor_id.get("id")
+    remote_actor = {}
+    inbox_url = shared_inbox = ""
+    if remote_actor_id:
+        try:
+            remote_actor = fetch_actor(remote_actor_id)
+        except HttpSignatureError:
+            remote_actor = {}
+        inbox_url = remote_actor.get("inbox") or remote_actor.get("endpoints", {}).get(
+            "sharedInbox", ""
+        )
+        shared_inbox = remote_actor.get("endpoints", {}).get("sharedInbox", "")
 
     log_evt(
         "inbox.route.type",
         ap_type=ap_type,
         activity_id=activity.get("id"),
-        remote_actor=remote_actor.get("id"),
+        remote_actor=remote_actor_id,
         object_id=activity.get("object"),
     )
 
@@ -406,13 +423,6 @@ def inbox(request, username):
         obj = activity.get("object")
         obj_id = obj.get("id") if isinstance(obj, dict) else obj
         if obj_id == actor.actor_id:
-            remote_actor_id = activity.get("actor")
-            if isinstance(remote_actor_id, dict):
-                remote_actor_id = remote_actor_id.get("id")
-            inbox_url = remote_actor.get("inbox") or remote_actor.get(
-                "endpoints", {}
-            ).get("sharedInbox", "")
-            shared_inbox = remote_actor.get("endpoints", {}).get("sharedInbox", "")
             if profile.fedi_enabled and remote_actor_id:
                 log_evt(
                     "follow.received",
@@ -439,15 +449,22 @@ def inbox(request, username):
                 follower.last_error = ""
                 follower.save()
                 log_evt("follow.pending", follower_id=follower.id, state="pending")
-                accept = {
-                    "@context": ["https://www.w3.org/ns/activitystreams"],
-                    "type": "Accept",
-                    "actor": actor.actor_id,
-                    "object": {
+                follow_id = activity.get("id")
+                accept_object = (
+                    follow_id
+                    if follow_id
+                    else {
                         "type": "Follow",
                         "actor": remote_actor_id,
                         "object": actor.actor_id,
-                    },
+                    }
+                )
+                accept = {
+                    "@context": ["https://www.w3.org/ns/activitystreams"],
+                    "id": f"{actor.actor_id}/accepts/{uuid.uuid4()}",
+                    "type": "Accept",
+                    "actor": actor.actor_id,
+                    "object": accept_object,
                     "to": [remote_actor_id],
                 }
                 if inbox_url:

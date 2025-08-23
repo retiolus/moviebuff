@@ -78,6 +78,7 @@ class InboxTests(TestCase):
         mock_get.return_value.raise_for_status.return_value = None
         mock_post.return_value.status_code = 202
         follow = {
+            "id": "https://remote.example/activities/follow1",
             "type": "Follow",
             "actor": self.remote_actor,
             "object": self.actor_id,
@@ -98,6 +99,8 @@ class InboxTests(TestCase):
         call = mock_post.call_args.kwargs
         sent = json.loads(call["data"])
         self.assertEqual(sent["type"], "Accept")
+        self.assertIn("id", sent)
+        self.assertEqual(sent["object"], follow["id"])
 
         headers = call["headers"]
         self.assertIn("Date", headers)
@@ -164,6 +167,8 @@ class InboxTests(TestCase):
         logs = [json.loads(formatter.format(r)) for r in cm.records]
         events = {entry["evt"]: entry for entry in logs}
         self.assertIn("inbox.post.received", events)
+        self.assertIn("actor.fetch.start", events)
+        self.assertIn("actor.fetch.result", events)
         self.assertIn("follow.received", events)
         self.assertIn("accept.send.result", events)
         self.assertEqual(
