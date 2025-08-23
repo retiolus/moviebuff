@@ -4,6 +4,7 @@ import json
 from unittest.mock import patch
 from urllib.parse import urlparse
 
+import requests
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 from django.contrib.auth import get_user_model
@@ -266,6 +267,24 @@ class InboxTests(TestCase):
         body = json.dumps(follow).encode()
         headers = self._signed_headers(body)
         headers.pop("HTTP_DIGEST", None)
+        rf = RequestFactory()
+        request = rf.post(
+            "/users/alice/inbox", body, content_type="application/activity+json"
+        )
+        request.META.update(headers)
+        response = inbox(request, "alice")
+        self.assertEqual(response.status_code, 401)
+
+    @patch("fedi.utils.requests.get")
+    def test_actor_fetch_error_returns_401(self, mock_get):
+        mock_get.side_effect = requests.RequestException("boom")
+        follow = {
+            "type": "Follow",
+            "actor": self.remote_actor,
+            "object": self.actor_id,
+        }
+        body = json.dumps(follow).encode()
+        headers = self._signed_headers(body)
         rf = RequestFactory()
         request = rf.post(
             "/users/alice/inbox", body, content_type="application/activity+json"

@@ -43,8 +43,12 @@ def fetch_actor(actor_id: str) -> dict:
         "Accept": "application/activity+json",
         "User-Agent": settings.ACTIVITYPUB_USER_AGENT,
     }
-    response = requests.get(actor_id, headers=headers, timeout=10)
-    response.raise_for_status()
+    try:
+        response = requests.get(actor_id, headers=headers, timeout=10)
+        response.raise_for_status()
+    except requests.RequestException as exc:
+        msg = f"Error fetching actor {actor_id}: {exc}"
+        raise HttpSignatureError(msg) from exc
     return response.json()
 
 
@@ -88,7 +92,11 @@ def verify_http_signature(request) -> tuple[dict, str]:
 
     # Fetch actor to get public key
     actor_id = key_id.split("#", 1)[0]
-    actor_data = fetch_actor(actor_id)
+    try:
+        actor_data = fetch_actor(actor_id)
+    except HttpSignatureError as exc:
+        # Re-raise so callers handle signature failures uniformly
+        raise HttpSignatureError(str(exc)) from exc
     public_key_pem = actor_data.get("publicKey", {}).get("publicKeyPem")
     if not public_key_pem:
         raise HttpSignatureError("No public key")
