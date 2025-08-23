@@ -1,9 +1,10 @@
 from django.test import TestCase, override_settings
 from django.contrib.auth import get_user_model
 from django.utils import timezone
+from unittest.mock import patch
 
 from movies.models import Movie, Watchlist, Watched
-from fedi.models import FediActivity
+from fedi.models import FediActivity, FediFollower
 
 
 @override_settings(
@@ -44,6 +45,23 @@ class MovieActivityTests(TestCase):
         obj = activity.payload["object"]
         self.assertIn("watched", obj["content"])
         self.assertIn(str(watched.watched_date.date()), obj["content"])
+
+    @patch("fedi.tasks.deliver_activity")
+    def test_watched_logged_delivers_to_followers(self, deliver_mock):
+        deliver_mock.return_value = True
+        FediFollower.objects.create(
+            actor=self.user.fediactor,
+            remote_actor_id="https://remote.example/actor",
+            inbox="https://remote.example/inbox",
+            shared_inbox="",
+            state=FediFollower.ACCEPTED,
+        )
+        Watched.objects.create(
+            user=self.user,
+            movie=self.movie,
+            watched_date=timezone.now(),
+        )
+        deliver_mock.assert_called_once()
 
     def test_rating_updated_creates_activity(self):
         watched = Watched.objects.create(

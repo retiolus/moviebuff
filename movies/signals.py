@@ -6,8 +6,8 @@ from django.urls import reverse
 import uuid
 
 from .models import Watchlist, Watched
-from fedi.models import FediActivity, FediDelivery, FediFollower
-from fedi.utils import absolute_url
+from fedi.models import FediActivity
+from fedi.utils import absolute_url, enqueue_fanout
 
 PUBLIC = "https://www.w3.org/ns/activitystreams#Public"
 
@@ -47,9 +47,7 @@ def _create_note(user, content, url=None, attachment_url=None):
     activity = FediActivity.objects.create(
         actor=actor, ap_id=activity_id, type="Create", payload=payload
     )
-    followers = actor.followers.filter(state=FediFollower.ACCEPTED)
-    for follower in followers:
-        FediDelivery.objects.create(activity=activity, follower=follower)
+    enqueue_fanout(activity)
 
 
 @receiver(post_save, sender=Watchlist)
