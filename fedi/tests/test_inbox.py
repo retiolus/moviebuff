@@ -170,7 +170,11 @@ class InboxTests(TestCase):
         self.assertIn("actor.fetch.start", events)
         self.assertIn("actor.fetch.result", events)
         self.assertIn("follow.received", events)
+        self.assertIn("accept.build", events)
+        self.assertIn("accept.sign", events)
+        self.assertIn("accept.send.attempt", events)
         self.assertIn("accept.send.result", events)
+        self.assertIn("follower.state.change", events)
         self.assertEqual(
             events["inbox.post.received"]["request_id"],
             events["accept.send.result"]["request_id"],
@@ -200,6 +204,125 @@ class InboxTests(TestCase):
         self.assertEqual(follower.remote_actor_id, self.remote_actor)
         self.assertEqual(follower.state, FediFollower.ACCEPTED)
         mock_post.assert_called_once()
+
+    @patch("fedi.views.requests.post")
+    @patch("fedi.utils.requests.get")
+    def test_follow_accept_shared_inbox(self, mock_get, mock_post):
+        shared = "https://remote.example/shared/inbox"
+        actor_json = {
+            "id": self.remote_actor,
+            "endpoints": {"sharedInbox": shared},
+            "publicKey": {
+                "id": f"{self.remote_actor}#main-key",
+                "owner": self.remote_actor,
+                "publicKeyPem": self.remote_public_pem,
+            },
+        }
+        mock_get.return_value.json.return_value = actor_json
+        mock_get.return_value.raise_for_status.return_value = None
+        mock_post.return_value.status_code = 202
+        follow = {
+            "type": "Follow",
+            "actor": self.remote_actor,
+            "object": self.actor_id,
+        }
+        body = json.dumps(follow).encode()
+        headers = self._signed_headers(body)
+        rf = RequestFactory()
+        request = rf.post(
+            "/users/alice/inbox", body, content_type="application/activity+json"
+        )
+        request.META.update(headers)
+        with self.assertLogs("fedi", level="INFO") as cm:
+            response = inbox(request, "alice")
+        self.assertEqual(response.status_code, 202)
+        follower = FediFollower.objects.get()
+        self.assertEqual(follower.state, FediFollower.ACCEPTED)
+        self.assertEqual(follower.inbox, shared)
+        call = mock_post.call_args
+        self.assertEqual(call.args[0], shared)
+        formatter = FediJsonFormatter()
+        logs = [json.loads(formatter.format(r)) for r in cm.records]
+        events = {e["evt"]: e for e in logs}
+        self.assertEqual(events["accept.send.attempt"]["target_inbox_url"], shared)
+
+    @patch("fedi.views.requests.post")
+    @patch("fedi.utils.requests.get")
+    def test_follow_object_trailing_slash(self, mock_get, mock_post):
+        mock_get.return_value.json.return_value = self.actor_json
+        mock_get.return_value.raise_for_status.return_value = None
+        mock_post.return_value.status_code = 202
+        follow = {
+            "type": "Follow",
+            "actor": self.remote_actor,
+            "object": self.actor_id + "/",
+        }
+        body = json.dumps(follow).encode()
+        headers = self._signed_headers(body)
+        rf = RequestFactory()
+        request = rf.post(
+            "/users/alice/inbox", body, content_type="application/activity+json"
+        )
+        request.META.update(headers)
+        response = inbox(request, "alice")
+        self.assertEqual(response.status_code, 202)
+        follower = FediFollower.objects.get()
+        self.assertEqual(follower.state, FediFollower.ACCEPTED)
+
+    @patch("fedi.views.requests.post")
+    @patch("fedi.utils.requests.get")
+    def test_follow_object_wrong_scheme(self, mock_get, mock_post):
+        mock_get.return_value.json.return_value = self.actor_json
+        mock_get.return_value.raise_for_status.return_value = None
+        mock_post.return_value.status_code = 202
+        follow = {
+            "type": "Follow",
+            "actor": self.remote_actor,
+            "object": self.actor_id.replace("https://", "http://"),
+        }
+        body = json.dumps(follow).encode()
+        headers = self._signed_headers(body)
+        rf = RequestFactory()
+        request = rf.post(
+            "/users/alice/inbox", body, content_type="application/activity+json"
+        )
+        request.META.update(headers)
+        formatter = FediJsonFormatter()
+        with self.assertLogs("fedi", level="INFO") as cm:
+            response = inbox(request, "alice")
+        self.assertEqual(response.status_code, 202)
+        self.assertEqual(FediFollower.objects.count(), 0)
+        logs = [json.loads(formatter.format(r)) for r in cm.records]
+        events = {e["evt"]: e for e in logs}
+        self.assertIn("follow.skip.not_for_this_actor", events)
+
+    @patch("fedi.views.requests.post")
+    @patch("fedi.utils.requests.get")
+    def test_follow_post_timeout(self, mock_get, mock_post):
+        mock_get.return_value.json.return_value = self.actor_json
+        mock_get.return_value.raise_for_status.return_value = None
+        mock_post.side_effect = requests.Timeout()
+        follow = {
+            "type": "Follow",
+            "actor": self.remote_actor,
+            "object": self.actor_id,
+        }
+        body = json.dumps(follow).encode()
+        headers = self._signed_headers(body)
+        rf = RequestFactory()
+        request = rf.post(
+            "/users/alice/inbox", body, content_type="application/activity+json"
+        )
+        request.META.update(headers)
+        formatter = FediJsonFormatter()
+        with self.assertLogs("fedi", level="INFO") as cm:
+            response = inbox(request, "alice")
+        self.assertEqual(response.status_code, 202)
+        follower = FediFollower.objects.get()
+        self.assertEqual(follower.state, FediFollower.PENDING)
+        logs = [json.loads(formatter.format(r)) for r in cm.records]
+        events = {e["evt"]: e for e in logs}
+        self.assertFalse(events["accept.send.result"]["ok"])
 
     @patch("fedi.utils.requests.post")
     @patch("fedi.utils.requests.get")

@@ -3,13 +3,11 @@ import hashlib
 import json
 import logging
 from email.utils import formatdate
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urlunparse
 
 import requests
 from django.conf import settings
-import logging
 import time
-from urllib.parse import urlparse
 from moviebuff.logs import log_evt
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import padding
@@ -31,6 +29,20 @@ def absolute_url(path: str) -> str:
     if not path.startswith("/"):
         path = "/" + path
     return f"{base}{path}"
+
+
+def normalize_ap_id(ap_id: str) -> str:
+    """Normalize ActivityPub IDs for comparison.
+
+    Lowercase the host and strip any trailing slash from the path while
+    preserving the original scheme.
+    """
+    parsed = urlparse(ap_id)
+    netloc = parsed.netloc.lower()
+    path = parsed.path.rstrip("/")
+    return urlunparse(
+        (parsed.scheme, netloc, path, parsed.params, parsed.query, parsed.fragment)
+    )
 
 
 class HttpSignatureError(Exception):
