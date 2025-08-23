@@ -287,14 +287,61 @@ class InboxTests(TestCase):
             "/users/alice/inbox", body, content_type="application/activity+json"
         )
         request.META.update(headers)
-        formatter = FediJsonFormatter()
-        with self.assertLogs("fedi", level="INFO") as cm:
-            response = inbox(request, "alice")
+        response = inbox(request, "alice")
         self.assertEqual(response.status_code, 202)
-        self.assertEqual(FediFollower.objects.count(), 0)
-        logs = [json.loads(formatter.format(r)) for r in cm.records]
-        events = {e["evt"]: e for e in logs}
-        self.assertIn("follow.skip.not_for_this_actor", events)
+        follower = FediFollower.objects.get()
+        self.assertEqual(follower.state, FediFollower.ACCEPTED)
+
+    @patch("fedi.views.requests.post")
+    @patch("fedi.utils.requests.get")
+    def test_follow_object_port_ignored(self, mock_get, mock_post):
+        mock_get.return_value.json.return_value = self.actor_json
+        mock_get.return_value.raise_for_status.return_value = None
+        mock_post.return_value.status_code = 202
+        follow = {
+            "type": "Follow",
+            "actor": self.remote_actor,
+            "object": self.actor_id.replace(
+                "https://example.com", "https://example.com:8443"
+            ),
+        }
+        body = json.dumps(follow).encode()
+        headers = self._signed_headers(body)
+        rf = RequestFactory()
+        request = rf.post(
+            "/users/alice/inbox", body, content_type="application/activity+json"
+        )
+        request.META.update(headers)
+        response = inbox(request, "alice")
+        self.assertEqual(response.status_code, 202)
+        follower = FediFollower.objects.get()
+        self.assertEqual(follower.state, FediFollower.ACCEPTED)
+
+    @patch("fedi.views.requests.post")
+    @patch("fedi.utils.requests.get")
+    def test_follow_object_case_insensitive(self, mock_get, mock_post):
+        mock_get.return_value.json.return_value = self.actor_json
+        mock_get.return_value.raise_for_status.return_value = None
+        mock_post.return_value.status_code = 202
+        follow = {
+            "type": "Follow",
+            "actor": self.remote_actor,
+            "object": self.actor_id.replace(
+                "https://example.com/users/alice",
+                "HTTPS://EXAMPLE.COM/USERS/ALICE",
+            ),
+        }
+        body = json.dumps(follow).encode()
+        headers = self._signed_headers(body)
+        rf = RequestFactory()
+        request = rf.post(
+            "/users/alice/inbox", body, content_type="application/activity+json"
+        )
+        request.META.update(headers)
+        response = inbox(request, "alice")
+        self.assertEqual(response.status_code, 202)
+        follower = FediFollower.objects.get()
+        self.assertEqual(follower.state, FediFollower.ACCEPTED)
 
     @patch("fedi.views.requests.post")
     @patch("fedi.utils.requests.get")

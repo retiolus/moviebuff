@@ -45,6 +45,22 @@ def normalize_ap_id(ap_id: str) -> str:
     )
 
 
+def same_host_path(url_a: str, url_b: str) -> bool:
+    """Check whether two URLs share the same host and path.
+
+    The comparison is case-insensitive and ignores the URL scheme, port numbers
+    and any trailing slash. This is useful when validating that an ActivityPub
+    object refers to the expected local actor.
+    """
+    parsed_a = urlparse(url_a)
+    parsed_b = urlparse(url_b)
+    host_a = (parsed_a.hostname or "").lower()
+    host_b = (parsed_b.hostname or "").lower()
+    path_a = parsed_a.path.rstrip("/").lower()
+    path_b = parsed_b.path.rstrip("/").lower()
+    return host_a == host_b and path_a == path_b
+
+
 class HttpSignatureError(Exception):
     """Raised when an HTTP signature cannot be verified."""
 

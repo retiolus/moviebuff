@@ -20,7 +20,7 @@ from .utils import (
     fetch_actor,
     build_signed_headers,
     post_activity,
-    normalize_ap_id,
+    same_host_path,
 )
 import requests
 from moviebuff.logs import log_evt
@@ -412,9 +412,7 @@ def inbox(request, username):
 
     activity_type = ap_type
     if activity_type == "Follow":
-        norm_actor_id = normalize_ap_id(actor.actor_id)
-        norm_obj_id = normalize_ap_id(obj_id) if obj_id else ""
-        if norm_obj_id != norm_actor_id:
+        if not obj_id or not same_host_path(obj_id, actor.actor_id):
             log_evt(
                 "follow.skip.not_for_this_actor",
                 ap_type="Follow",
