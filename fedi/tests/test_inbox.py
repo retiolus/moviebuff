@@ -167,6 +167,8 @@ class InboxTests(TestCase):
         logs = [json.loads(formatter.format(r)) for r in cm.records]
         events = {entry["evt"]: entry for entry in logs}
         self.assertIn("inbox.post.received", events)
+        self.assertIn("actor.fetch.start", events)
+        self.assertIn("actor.fetch.result", events)
         self.assertIn("follow.received", events)
         self.assertIn("accept.send.result", events)
         self.assertEqual(

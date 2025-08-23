@@ -43,12 +43,42 @@ def fetch_actor(actor_id: str) -> dict:
         "Accept": "application/activity+json",
         "User-Agent": settings.ACTIVITYPUB_USER_AGENT,
     }
+    log_evt(
+        "actor.fetch.start",
+        remote_actor=actor_id,
+        target_url=actor_id,
+        timeout_s=10,
+    )
+    start = time.monotonic()
+    error_class = error_msg = None
     try:
         response = requests.get(actor_id, headers=headers, timeout=10)
+        status = response.status_code
         response.raise_for_status()
     except requests.RequestException as exc:
+        status = getattr(getattr(exc, "response", None), "status_code", None)
+        error_class = exc.__class__.__name__
+        error_msg = str(exc)
+        elapsed_ms = int((time.monotonic() - start) * 1000)
+        log_evt(
+            "actor.fetch.result",
+            remote_actor=actor_id,
+            status=status,
+            ok=False,
+            elapsed_ms=elapsed_ms,
+            error_type=error_class,
+            error_message=error_msg,
+        )
         msg = f"Error fetching actor {actor_id}: {exc}"
         raise HttpSignatureError(msg) from exc
+    elapsed_ms = int((time.monotonic() - start) * 1000)
+    log_evt(
+        "actor.fetch.result",
+        remote_actor=actor_id,
+        status=status,
+        ok=True,
+        elapsed_ms=elapsed_ms,
+    )
     return response.json()
 
 
