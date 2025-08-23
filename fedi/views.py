@@ -9,6 +9,7 @@ from math import ceil
 import json
 import re
 import time
+import uuid
 import logging
 
 from .models import FediFollower, FediActivity
@@ -439,15 +440,22 @@ def inbox(request, username):
                 follower.last_error = ""
                 follower.save()
                 log_evt("follow.pending", follower_id=follower.id, state="pending")
-                accept = {
-                    "@context": ["https://www.w3.org/ns/activitystreams"],
-                    "type": "Accept",
-                    "actor": actor.actor_id,
-                    "object": {
+                follow_id = activity.get("id")
+                accept_object = (
+                    follow_id
+                    if follow_id
+                    else {
                         "type": "Follow",
                         "actor": remote_actor_id,
                         "object": actor.actor_id,
-                    },
+                    }
+                )
+                accept = {
+                    "@context": ["https://www.w3.org/ns/activitystreams"],
+                    "id": f"{actor.actor_id}/accepts/{uuid.uuid4()}",
+                    "type": "Accept",
+                    "actor": actor.actor_id,
+                    "object": accept_object,
                     "to": [remote_actor_id],
                 }
                 if inbox_url:
