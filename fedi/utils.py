@@ -2,11 +2,13 @@ import base64
 import hashlib
 import json
 import logging
+import uuid
 from email.utils import formatdate
 from urllib.parse import urlparse, urlunparse
 
 import requests
 from django.conf import settings
+from django.urls import reverse
 import time
 from moviebuff.logs import log_evt
 from cryptography.hazmat.primitives import hashes
@@ -15,6 +17,7 @@ from cryptography.hazmat.primitives.serialization import (
     load_pem_private_key,
     load_pem_public_key,
 )
+from .models import FediActivity, FediFollower, FediDelivery
 
 
 def absolute_url(path: str) -> str:
@@ -248,4 +251,68 @@ def post_activity(actor, url: str, activity: dict):
         error_msg=error_msg,
     )
     return resp
+
+
+# --- Activity publishing helpers -------------------------------------------------
+
+AS_PUBLIC = "https://www.w3.org/ns/activitystreams#Public"
+
+
+def _activity_id() -> str:
+    return absolute_url(reverse("activity", args=[uuid.uuid4()]))
+
+
+def ensure_addressing(actor, payload: dict, visibility: str = "public") -> dict:
+    """Complète ``to``/``cc`` selon la visibilité et la spec."""
+    payload.setdefault("@context", ["https://www.w3.org/ns/activitystreams"])
+    payload.setdefault("actor", actor.actor_id)
+    if visibility == "public":
+        to = set(payload.get("to", []))
+        cc = set(payload.get("cc", []))
+        to.add(AS_PUBLIC)
+        cc.add(actor.followers_url)
+        payload["to"] = list(to)
+        payload["cc"] = list(cc)
+    elif visibility == "followers":
+        to = set(payload.get("to", []))
+        to.add(actor.followers_url)
+        payload["to"] = list(to)
+    return payload
+
+
+def save_activity(actor, type_: str, payload: dict, visibility: str = "public") -> FediActivity:
+    """Persist une activité ActivityStreams avec ap_id dereférençable."""
+    ap_id = _activity_id()
+    payload = dict(payload)
+    payload.setdefault("id", ap_id)
+    payload.setdefault("type", type_)
+    payload = ensure_addressing(actor, payload, visibility=visibility)
+    rec = FediActivity.objects.create(
+        actor=actor, ap_id=ap_id, type=type_, payload=payload, visibility=visibility
+    )
+    log_evt("activity.create", ap_id=ap_id, type=type_, visibility=visibility)
+    return rec
+
+
+def enqueue_fanout(activity: FediActivity) -> int:
+    """Crée les ``FediDelivery`` pour chaque follower ``ACCEPTED`` et lance l'envoi."""
+    followers = activity.actor.followers.filter(state=FediFollower.ACCEPTED)
+    created = 0
+    log_evt("fanout.start", ap_id=activity.ap_id, followers=followers.count())
+    for f in followers:
+        FediDelivery.objects.create(activity=activity, follower=f)
+        try:
+            from .tasks import deliver_activity
+
+            if getattr(settings, "FEDI_DELIVERY_ASYNC", False) and hasattr(
+                deliver_activity, "delay"
+            ):
+                deliver_activity.delay(activity.id, f.id)
+            else:
+                deliver_activity(activity.id, f.id)
+        except Exception as exc:  # pragma: no cover - delivery errors
+            log_evt("fanout.enqueue.error", follower_id=f.id, error=str(exc))
+        created += 1
+    log_evt("fanout.done", deliveries=created)
+    return created
 
