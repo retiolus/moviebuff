@@ -10,7 +10,7 @@ from django.conf import settings
 import logging
 import time
 from urllib.parse import urlparse
-from .log import log_event
+from moviebuff.logs import log_evt
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import padding
 from cryptography.hazmat.primitives.serialization import (
@@ -178,7 +178,7 @@ def post_activity(actor, url: str, activity: dict):
         error_class = exc.__class__.__name__
         error_msg = str(exc)
     elapsed_ms = int((time.monotonic() - start) * 1000)
-    log_event(
+    log_evt(
         "http.post",
         logger=logger,
         target_host=parsed.netloc,

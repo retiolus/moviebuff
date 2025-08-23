@@ -15,11 +15,12 @@ from .models import FediFollower, FediActivity
 from .utils import (
     HttpSignatureError,
     absolute_url,
-    post_activity,
     verify_http_signature,
     build_signed_headers,
+    post_activity,
 )
-from .log import log_event
+import requests
+from moviebuff.logs import log_evt
 
 PAGE_SIZE = 10
 
@@ -98,7 +99,7 @@ def webfinger(request):
             }
         ],
     }
-    log_event(
+    log_evt(
         "webfinger.get",
         resource=resource,
         href=actor_url,
@@ -151,7 +152,7 @@ def actor(request, username):
 
     response = JsonResponse(data, content_type="application/activity+json")
     response["Vary"] = "Accept"
-    log_event(
+    log_evt(
         "actor.get",
         accept_header=accept,
         content_type="application/activity+json",
@@ -349,20 +350,33 @@ def inbox(request, username):
         return HttpResponse(status=400)
 
     ap_type = activity.get("type", "unknown")
-    log_event(
+    log_evt(
         "inbox.post.received",
         ap_type=ap_type,
+        activity_id=activity.get("id"),
         remote_actor=activity.get("actor", ""),
         object_id=activity.get("object"),
         content_type=request.content_type,
+        http_method=request.method,
+        ip=ip,
+        user_agent=request.META.get("HTTP_USER_AGENT", ""),
         has_signature="Signature" in request.headers,
         has_digest="Digest" in request.headers,
     )
 
+    log_evt(
+        "inbox.signature.verify.start",
+        ap_type=ap_type,
+        activity_id=activity.get("id"),
+        remote_actor=activity.get("actor", ""),
+        object_id=activity.get("object"),
+        has_signature="Signature" in request.headers,
+        has_digest="Digest" in request.headers,
+    )
     try:
         remote_actor, key_id = verify_http_signature(request)
     except HttpSignatureError as exc:
-        log_event(
+        log_evt(
             "inbox.signature.verified",
             ok=False,
             error_class=exc.__class__.__name__,
@@ -371,12 +385,20 @@ def inbox(request, username):
         )
         return HttpResponse(status=401)
 
-    log_event(
+    log_evt(
         "inbox.signature.verified",
         ok=True,
         key_id=key_id,
         owner=remote_actor.get("id"),
         status=202,
+    )
+
+    log_evt(
+        "inbox.route.type",
+        ap_type=ap_type,
+        activity_id=activity.get("id"),
+        remote_actor=remote_actor.get("id"),
+        object_id=activity.get("object"),
     )
 
     activity_type = ap_type
@@ -392,6 +414,17 @@ def inbox(request, username):
             ).get("sharedInbox", "")
             shared_inbox = remote_actor.get("endpoints", {}).get("sharedInbox", "")
             if profile.fedi_enabled and remote_actor_id:
+                log_evt(
+                    "follow.received",
+                    ap_type="Follow",
+                    activity_id=activity.get("id"),
+                    remote_actor=remote_actor_id,
+                    object_id=actor.actor_id,
+                    follower=remote_actor_id,
+                    followee=actor.actor_id,
+                    has_signature="Signature" in request.headers,
+                    has_digest="Digest" in request.headers,
+                )
                 follower, _ = FediFollower.objects.get_or_create(
                     actor=actor,
                     remote_actor_id=remote_actor_id,
@@ -405,7 +438,7 @@ def inbox(request, username):
                 follower.last_http_status = None
                 follower.last_error = ""
                 follower.save()
-                log_event("follow.pending", follower_id=follower.id, state="pending")
+                log_evt("follow.pending", follower_id=follower.id, state="pending")
                 accept = {
                     "@context": ["https://www.w3.org/ns/activitystreams"],
                     "type": "Accept",
@@ -419,29 +452,39 @@ def inbox(request, username):
                 }
                 if inbox_url:
                     body = json.dumps(accept).encode()
-                    _, signing_string = build_signed_headers(actor, inbox_url, body)
+                    headers, signing_string = build_signed_headers(actor, inbox_url, body)
                     log_extra = {}
                     if settings.FEDI_LOG_SIGNING_STRING:
                         log_extra["signing_string"] = signing_string[:256]
-                    log_event(
+                    log_evt(
                         "accept.build",
+                        ap_type="Accept",
+                        activity_id=activity.get("id"),
                         actor=actor.actor_id,
                         remote_actor=remote_actor_id,
-                        target_url=inbox_url,
+                        object_id=remote_actor_id,
+                        target=inbox_url,
                         key_id=f"{actor.actor_id}#main-key",
                         has_digest=True,
                         headers_signed="(request-target) host date digest",
                         **log_extra,
                     )
-                    log_event(
+                    log_evt(
+                        "accept.sign",
+                        key_id=f"{actor.actor_id}#main-key",
+                    )
+                    log_evt(
                         "accept.send.attempt",
                         follower_id=follower.id,
-                        target_url=inbox_url,
+                        target_inbox_url=inbox_url,
+                        timeout_s=10,
                     )
                     start = time.monotonic()
                     error_class = error_msg = None
                     try:
-                        resp = post_activity(actor, inbox_url, accept)
+                        resp = requests.post(
+                            inbox_url, data=body, headers=headers, timeout=10
+                        )
                         status_obj = getattr(resp, "status_code", None)
                         status = status_obj if isinstance(status_obj, int) else None
                     except Exception as exc:  # pragma: no cover - network errors
@@ -450,9 +493,13 @@ def inbox(request, username):
                         error_class = exc.__class__.__name__
                         error_msg = str(exc)
                     elapsed_ms = int((time.monotonic() - start) * 1000)
+                    if resp is None:
+                        ok = False
+                    else:
+                        ok = 200 <= resp.status_code < 300
                     if status is not None:
                         follower.last_http_status = status
-                    if status is None or 200 <= status < 300:
+                    if ok:
                         new_state = FediFollower.ACCEPTED
                     else:
                         new_state = FediFollower.PENDING
@@ -461,18 +508,19 @@ def inbox(request, username):
                     state_transition = f"{FediFollower.PENDING}->{new_state}"
                     follower.state = new_state
                     follower.save()
-                    log_event(
+                    log_evt(
                         "accept.send.result",
                         follower_id=follower.id,
-                        http_status=status,
+                        status=status,
+                        ok=ok,
                         elapsed_ms=elapsed_ms,
                         last_http_status=status,
                         state_transition=state_transition,
-                        error_class=error_class,
-                        error_msg=error_msg,
+                        error_type=error_class,
+                        error_message=error_msg,
                     )
                     if state_transition != f"{FediFollower.PENDING}->{FediFollower.PENDING}":
-                        log_event(
+                        log_evt(
                             "follower.state.change",
                             follower_id=follower.id,
                             from_=FediFollower.PENDING,
@@ -499,8 +547,12 @@ def inbox(request, username):
                 actor=actor, remote_actor_id=obj.get("actor")
             )
             deleted, _ = qs.delete()
-            log_event(
-                "undo.follow",
+            log_evt(
+                "undo.follow.received",
+                ap_type="Undo",
+                activity_id=activity.get("id"),
+                remote_actor=obj.get("actor"),
+                object_id=actor.actor_id,
                 follower_id=obj.get("actor"),
                 deleted=bool(deleted),
             )
