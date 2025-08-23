@@ -9,6 +9,7 @@ from urllib.parse import urlparse, urlunparse
 import requests
 from django.conf import settings
 from django.urls import reverse
+from django.core.cache import cache
 import time
 from moviebuff.logs import log_evt
 from cryptography.hazmat.primitives import hashes
@@ -62,6 +63,26 @@ def same_host_path(url_a: str, url_b: str) -> bool:
     path_a = parsed_a.path.rstrip("/").lower()
     path_b = parsed_b.path.rstrip("/").lower()
     return host_a == host_b and path_a == path_b
+
+
+EVENT_TTLS = {
+    "WATCHLIST_ADD": 600,
+    "WATCHLIST_REMOVE": 600,
+    "WATCHED_MARK": 300,
+    "RATING_UPDATE": 120,
+    "REVIEW_UPDATE": 120,
+}
+
+
+def should_publish_event(actor_id: int, kind: str, movie_id: int) -> bool:
+    """Return ``True`` if an event should be published.
+
+    Uses a short-lived cache to avoid spamming when a user quickly toggles
+    the same action. The cache key is stable per actor, event kind and movie.
+    """
+    ttl = EVENT_TTLS.get(kind, 60)
+    key = f"fedi:event:{actor_id}:{kind}:{movie_id}"
+    return cache.add(key, True, ttl)
 
 
 class HttpSignatureError(Exception):

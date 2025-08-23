@@ -7,18 +7,21 @@ import uuid
 
 from .models import Watchlist, Watched
 from fedi.models import FediActivity
-from fedi.utils import absolute_url, enqueue_fanout
+from fedi.utils import absolute_url, enqueue_fanout, should_publish_event
 
 PUBLIC = "https://www.w3.org/ns/activitystreams#Public"
 
 
-def _create_note(user, content, url=None, attachment_url=None):
+def _create_note(user, content, url=None, attachment_url=None, kind=None, movie=None):
     if not settings.ACTIVITYPUB_ENABLED:
         return
     profile = getattr(user, "userprofile", None)
     if not profile or not profile.fedi_enabled:
         return
     actor = user.fediactor
+    if kind and movie:
+        if not should_publish_event(actor.id, kind, movie.id):
+            return
     activity_uuid = uuid.uuid4()
     activity_id = absolute_url(reverse("activity", args=[activity_uuid]))
     note_id = f"{activity_id}/note"
@@ -62,6 +65,8 @@ def watchlist_added(sender, instance, created, **kwargs):
         content,
         url=url,
         attachment_url=movie.tmdb_poster_path,
+        kind="WATCHLIST_ADD",
+        movie=movie,
     )
 
 
@@ -87,15 +92,15 @@ def watched_events(sender, instance, created, **kwargs):
     if created:
         date_str = instance.watched_date.date().isoformat()
         content = f"watched {movie.title} on {date_str}"
-        _create_note(instance.user, content, url=url)
+        _create_note(instance.user, content, url=url, kind="WATCHED_MARK", movie=movie)
         return
 
     # rating updated
     if instance.rating is not None and instance.rating != getattr(instance, "_prev_rating", None):
         content = f"rated {movie.title} ⭐ {instance.rating}/5"
-        _create_note(instance.user, content, url=url)
+        _create_note(instance.user, content, url=url, kind="RATING_UPDATE", movie=movie)
     # review created
     if instance.review and instance.review != getattr(instance, "_prev_review", ""):
         safe_review = escape(instance.review)
         content = f"{safe_review} <a href=\"{url}\">Read on MovieBuff</a>"
-        _create_note(instance.user, content, url=url)
+        _create_note(instance.user, content, url=url, kind="REVIEW_UPDATE", movie=movie)
