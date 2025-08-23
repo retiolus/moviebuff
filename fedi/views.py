@@ -347,6 +347,9 @@ def inbox(request, username):
     if not actor:
         raise Http404
 
+    actor_url = absolute_url(reverse("actor", args=[username]))
+    actor.actor_id = actor_url
+
     try:
         activity = json.loads(request.body)
     except Exception:
@@ -412,14 +415,14 @@ def inbox(request, username):
 
     activity_type = ap_type
     if activity_type == "Follow":
-        if not obj_id or not same_host_path(obj_id, actor.actor_id):
+        if not obj_id or not same_host_path(obj_id, actor_url):
             log_evt(
                 "follow.skip.not_for_this_actor",
                 ap_type="Follow",
                 activity_id=activity.get("id"),
                 remote_actor=remote_actor_id,
                 object_id=obj_id,
-                expected=actor.actor_id,
+                expected=actor_url,
             )
             return HttpResponse(status=202)
         remote_actor = {}
@@ -440,9 +443,9 @@ def inbox(request, username):
                 ap_type="Follow",
                 activity_id=activity.get("id"),
                 remote_actor=remote_actor_id,
-                object_id=actor.actor_id,
+                object_id=actor_url,
                 follower=remote_actor_id,
-                followee=actor.actor_id,
+                followee=actor_url,
                 has_signature="Signature" in request.headers,
                 has_digest="Digest" in request.headers,
             )
@@ -466,13 +469,13 @@ def inbox(request, username):
             accept_object = (
                 follow_id
                 if follow_id
-                else {"type": "Follow", "actor": remote_actor_id, "object": actor.actor_id}
+                else {"type": "Follow", "actor": remote_actor_id, "object": actor_url}
             )
             accept = {
                 "@context": ["https://www.w3.org/ns/activitystreams"],
-                "id": f"{actor.actor_id}/accepts/{uuid.uuid4()}",
+                "id": f"{actor_url}/accepts/{uuid.uuid4()}",
                 "type": "Accept",
-                "actor": actor.actor_id,
+                "actor": actor_url,
                 "object": accept_object,
                 "to": [remote_actor_id],
             }
@@ -486,16 +489,16 @@ def inbox(request, username):
                     "accept.build",
                     ap_type="Accept",
                     activity_id=activity.get("id"),
-                    actor=actor.actor_id,
+                    actor=actor_url,
                     remote_actor=remote_actor_id,
                     object_id=remote_actor_id,
                     target=target_inbox_url,
-                    key_id=f"{actor.actor_id}#main-key",
+                    key_id=f"{actor_url}#main-key",
                     has_digest=True,
                     headers_signed="(request-target) host date digest",
                     **log_extra,
                 )
-                log_evt("accept.sign", key_id=f"{actor.actor_id}#main-key")
+                log_evt("accept.sign", key_id=f"{actor_url}#main-key")
                 log_evt(
                     "accept.send.attempt",
                     follower_id=follower.id,
@@ -561,7 +564,7 @@ def inbox(request, username):
             reject = {
                 "@context": ["https://www.w3.org/ns/activitystreams"],
                 "type": "Reject",
-                "actor": actor.actor_id,
+                "actor": actor_url,
                 "object": activity,
             }
             if remote_actor_id and target_inbox_url:
@@ -571,7 +574,7 @@ def inbox(request, username):
         obj = activity.get("object", {})
         if isinstance(obj, dict) and obj.get("type") == "Follow" and obj.get(
             "object"
-        ) == actor.actor_id:
+        ) == actor_url:
             qs = FediFollower.objects.filter(
                 actor=actor, remote_actor_id=obj.get("actor")
             )
@@ -581,7 +584,7 @@ def inbox(request, username):
                 ap_type="Undo",
                 activity_id=activity.get("id"),
                 remote_actor=obj.get("actor"),
-                object_id=actor.actor_id,
+                object_id=actor_url,
                 follower_id=obj.get("actor"),
                 deleted=bool(deleted),
             )
