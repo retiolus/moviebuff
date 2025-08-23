@@ -32,6 +32,7 @@ class FediJsonFormatter(logging.Formatter):
             "elapsed_ms",
             "target_host",
             "target_url",
+            "target_inbox_url",
             "using_shared_inbox",
             "retry_count",
             "backoff_s",
