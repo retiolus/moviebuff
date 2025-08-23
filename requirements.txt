@@ -13,3 +13,4 @@ sqlparse==0.5.3
 tmdbsimple==2.9.1
 typing_extensions==4.13.1
 urllib3==2.3.0
+bleach==6.1.0
