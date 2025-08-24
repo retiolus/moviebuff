@@ -18,17 +18,8 @@
     <div class="row row-cols-2 row-cols-sm-3 row-cols-md-4 row-cols-lg-6 g-3 mb-4">
       {% for item in watchlist_movies %}
       <div class="col">
-        <div class="card h-100 shadow-sm">
-          <a href="{% url 'movie_details' item.movie.id %}">
-            <div class="ratio ratio-2x3">
-              <img src="{{ item.movie.tmdb_poster_path }}" class="img-fluid w-100 h-100 object-fit-cover rounded-top" alt="Poster: {{ item.movie.title }} ({{ item.movie.release_date|date:'Y' }})" loading="lazy">
-            </div>
-          </a>
-          <div class="card-body p-2">
-            <p class="fw-semibold text-truncate mb-1">{{ item.movie.title }}</p>
-            <p class="small text-muted mb-0">{{ item.movie.release_date|date:'Y' }}</p>
-          </div>
-        </div>
+        {% url 'movie_details' item.movie.id as movie_url %}
+        {% include 'moviebuff/components/poster_card.html' with poster_url=item.movie.tmdb_poster_path title=item.movie.title year=item.movie.release_date|date:'Y' href=movie_url %}
       </div>
       {% endfor %}
     </div>
@@ -40,17 +31,8 @@
     <div class="row row-cols-2 row-cols-sm-3 row-cols-md-4 row-cols-lg-6 g-3">
       {% for item in watched_movies %}
       <div class="col">
-        <div class="card h-100 shadow-sm">
-          <a href="{% url 'movie_details' item.movie.id %}">
-            <div class="ratio ratio-2x3">
-              <img src="{{ item.movie.tmdb_poster_path }}" class="img-fluid w-100 h-100 object-fit-cover rounded-top" alt="Poster: {{ item.movie.title }} ({{ item.movie.release_date|date:'Y' }})" loading="lazy">
-            </div>
-          </a>
-          <div class="card-body p-2">
-            <p class="fw-semibold text-truncate mb-1">{{ item.movie.title }}</p>
-            <p class="small text-muted mb-0">{{ item.movie.release_date|date:'Y' }}</p>
-          </div>
-        </div>
+        {% url 'movie_details' item.movie.id as movie_url %}
+        {% include 'moviebuff/components/poster_card.html' with poster_url=item.movie.tmdb_poster_path title=item.movie.title year=item.movie.release_date|date:'Y' href=movie_url %}
       </div>
       {% endfor %}
     </div>
