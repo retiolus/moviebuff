@@ -9,6 +9,8 @@ from django.core.paginator import Paginator
 from django.utils.safestring import mark_safe
 from django.utils.timesince import timesince
 from django.utils.html import format_html
+from django.utils.dateparse import parse_datetime
+from django.utils import timezone
 from urllib.parse import urlparse
 from math import ceil
 import json
@@ -18,7 +20,7 @@ import uuid
 import logging
 import bleach
 
-from .models import FediFollower, FediFollowing, FediActivity
+from .models import FediFollower, FediFollowing, FediActivity, FediReply
 from users.models import get_or_create_profile
 from movies.models import Movie
 from .utils import (
@@ -108,6 +110,38 @@ def _attachment_url(obj: dict) -> str:
         if isinstance(first, dict):
             return first.get("url", "")
     return ""
+
+
+def _find_activity_by_note_id(note_id: str | None) -> FediActivity | None:
+    """Return the latest non-deleted activity for a given Note ID."""
+    if not note_id:
+        return None
+    note_id = normalize_ap_id(note_id)
+    return (
+        FediActivity.objects.filter(
+            deleted_at__isnull=True, payload__object__id=note_id
+        )
+        .order_by("-created_at")
+        .first()
+    )
+
+
+def _actor_brief(actor: dict) -> dict:
+    """Extract minimal actor information for storage in ``FediReply``."""
+    icon = actor.get("icon")
+    if isinstance(icon, dict):
+        icon_url = icon.get("url", "")
+    else:
+        icon_url = ""
+    username = actor.get("preferredUsername", "")
+    display_name = actor.get("name", "") or username
+    return {
+        "author_actor_id": actor.get("id", ""),
+        "author_display_name": display_name,
+        "author_username": username,
+        "author_avatar_url": icon_url,
+        "author_profile_url": actor.get("url", actor.get("id", "")),
+    }
 
 
 def render_timeline(request, user):
