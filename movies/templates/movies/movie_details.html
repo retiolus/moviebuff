@@ -85,13 +85,17 @@
 
       <div class="mt-4">
         <h2 class="h6">Reviews</h2>
+        {% if user_activity %}
+          <h3 class="h6">Your Review</h3>
+          {% include 'moviebuff/partials/activity_card.html' with thumb_url=user_activity.thumb_url headline_text=user_activity.headline_text body_html=user_activity.body_html meta=user_activity.meta headline_href=user_activity.headline_href outer_class='p-3 border rounded mb-3' %}
+        {% endif %}
         {% if reviews %}
           <div class="list-group">
             {% for r in reviews %}
               <div class="list-group-item py-3 small">{{ r.user }} — {{ r.watched_date|timesince }} ago<br>{{ r.content_html|safe }}</div>
             {% endfor %}
           </div>
-        {% else %}
+        {% elif not user_activity %}
           <p class="text-muted">No reviews yet.</p>
         {% endif %}
       </div>

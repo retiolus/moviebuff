@@ -7,7 +7,9 @@ from django.template.loader import render_to_string
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 from django.contrib.auth.decorators import login_required
-from django.utils.html import escape
+from django.utils.html import escape, format_html
+from django.utils.timesince import timesince
+from django.urls import reverse
 from .models import Movie, Watched, Watchlist, CustomWatchlist, CustomWatchlistItem
 from .utils import tmdb_poster_url
 from activities.utils import build_activity_content
@@ -77,10 +79,39 @@ def movie_details(request, movie_id):
         movie.last_updated = current_time
         movie.save()
 
+    user_activity = None
     if request.user.is_authenticated:
         in_watchlist = Watchlist.objects.filter(user=request.user, movie=movie).exists()
         watched_entry = Watched.objects.filter(user=request.user, movie=movie).first()
         form = ReviewForm(instance=watched_entry)
+        if watched_entry and (watched_entry.review or watched_entry.rating is not None):
+            activity = watched_entry.activity
+            created = getattr(activity, "created_at", watched_entry.watched_date)
+            note_id = getattr(watched_entry, "ap_object_id", None)
+            if not note_id and activity:
+                note_id = activity.payload.get("object", {}).get("id")
+            visibility = getattr(activity, "visibility", "public").capitalize()
+            meta = format_html(
+                '<time datetime="{}" title="{}">{} ago</time> • <a href="{}">Permalink</a> • {}',
+                created.isoformat(),
+                created.strftime("%Y-%m-%d %H:%M"),
+                timesince(created),
+                note_id,
+                visibility,
+            )
+            headline_text = (
+                f"{movie.title} ({movie.release_date.year})"
+                if movie.release_date
+                else movie.title
+            )
+            headline_href = reverse("movie_details", args=[movie.id])
+            user_activity = {
+                "headline_text": headline_text,
+                "headline_href": headline_href,
+                "thumb_url": movie.poster_url_small,
+                "body_html": build_activity_content(watched_entry),
+                "meta": meta,
+            }
     else:
         in_watchlist = False
         watched_entry = None
@@ -91,6 +122,8 @@ def movie_details(request, movie_id):
         .exclude(review__exact="")
         .order_by('-watched_date')
     )
+    if request.user.is_authenticated:
+        reviews_qs = reviews_qs.exclude(user=request.user)
     reviews = [
         {
             "user": r.user,
@@ -109,6 +142,7 @@ def movie_details(request, movie_id):
             'watched_entry': watched_entry,
             'form': form,
             'reviews': reviews,
+            'user_activity': user_activity,
         },
     )
 
