@@ -2,7 +2,7 @@ from django.test import TestCase, override_settings
 from django.contrib.auth import get_user_model
 from django.utils import timezone
 from movies.models import Movie
-from fedi.models import FediActivity
+from fedi.models import FediActivity, FediReply
 from django.urls import reverse
 import uuid
 
@@ -66,6 +66,21 @@ class NoteHTMLTests(TestCase):
         )
         self.assertContains(response, f'href="https://example.com/notes/{self.note_uuid}"')
         self.assertContains(response, "0 replies")
+
+    def test_note_html_with_replies(self):
+        note_id = f"https://example.com/notes/{self.note_uuid}"
+        FediReply.objects.create(
+            parent_note_id=note_id,
+            ap_id="https://remote/notes/1",
+            author_actor_id="https://remote/users/bob",
+            author_display_name="Bob",
+            content_html="<p>hi</p>",
+            published=timezone.now(),
+        )
+        response = self.client.get(f"/notes/{self.note_uuid}")
+        self.assertContains(response, "1 replies")
+        self.assertContains(response, "Bob")
+        self.assertContains(response, "hi", html=True)
 
     def test_note_json(self):
         response = self.client.get(
