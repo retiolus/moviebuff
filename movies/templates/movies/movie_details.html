@@ -3,256 +3,93 @@
 {% block title %}{{ movie.title }}{% endblock %}
 
 {% block content %}
-<div class="container-lg">
-    <div class="row g-4">
-        <div class="col-md-4">
-            <div class="ratio ratio-2x3">
-                {% if movie.poster_url_large %}
-                    <img src="{{ movie.poster_url_large }}" class="img-fluid rounded" alt="{{ movie.title }} poster">
-                {% else %}
-                    <div class="bg-light d-flex align-items-center justify-content-center text-muted rounded">
-                        {{ movie.title|truncatechars:20 }}
-                    </div>
-                {% endif %}
+<div class="container-lg my-4">
+  <div class="row g-4">
+    <div class="col-12 col-md-4">
+      <div class="card shadow-sm">
+        <div class="ratio ratio-2x3">
+          {% if movie.poster_url_large %}
+            <img src="{{ movie.poster_url_large }}" alt="Poster: {{ movie.title }} ({{ movie.release_date|date:'Y' }})"
+                 class="img-fluid w-100 h-100 object-fit-cover rounded-top" loading="lazy">
+          {% else %}
+            <div class="bg-light d-flex align-items-center justify-content-center rounded-top">
+              <span class="small text-muted px-2 text-center">No poster</span>
             </div>
-            <button id="watchlist-toggle" class="w-100 mt-3 btn btn-{% if is_in_watchlist %}outline-secondary{% else %}primary{% endif %} btn-sm" data-url="{% url 'toggle_watchlist' movie.id %}">
-                {% if is_in_watchlist %}Remove from Watchlist{% else %}Add to Watchlist{% endif %}
-            </button>
-            <button id="watched-toggle" class="w-100 mt-2 btn btn-{% if is_watched %}outline-secondary{% else %}primary{% endif %} btn-sm" data-url="{% url 'toggle_watched' movie.id %}">
-                {% if is_watched %}Remove from Watched{% else %}Add to Watched{% endif %}
-            </button>
+          {% endif %}
         </div>
-        <div class="col-md-8">
-            <h1 class="mb-4">{{ movie.title }} {% if movie.release_date %}({{ movie.release_date|date:"Y" }}){% endif %}</h1>
-            <div class="card mb-4" aria-labelledby="external-data-title">
-                <div class="card-body">
-                    <h2 id="external-data-title" class="h5">External Data</h2>
-                    <p><strong>Overview:</strong> {{ movie.overview }}</p>
-                    <p><strong>Release Date:</strong> {{ movie.release_date }}</p>
-                    <p><strong>Original Language:</strong> {{ movie.original_language }}</p>
-                    <p><strong>Budget:</strong> ${{ movie.budget }}</p>
-                    <p><strong>Runtime:</strong> {{ movie.runtime }} minutes</p>
-                    <p><strong>TMDB ID:</strong> <a href="https://www.themoviedb.org/movie/{{ movie.tmdb_id }}" target="_blank">{{ movie.tmdb_id }}</a></p>
-                    <p><strong>IMDb ID:</strong> <a href="https://www.imdb.com/title/{{ movie.imdb_id }}" target="_blank">{{ movie.imdb_id }}</a></p>
-                    <p><strong>TMDB Vote Average:</strong> {{ movie.tmdb_vote_average }}/10 ({{ movie.tmdb_vote_count }} votes)</p>
-                    {% if total_reviews or average_rating %}
-                        <p><strong>Average Rating:</strong> {{ average_rating|floatformat:2 }}/5 ({{ total_reviews }} reviews)</p>
-                    {% endif %}
-                </div>
-            </div>
-            <div class="card mb-4" aria-labelledby="user-data-title">
-                <div class="card-body">
-                    <h2 id="user-data-title" class="h5">User Data</h2>
-                    {% if is_watched %}
-                        <p><strong>Watched Date:</strong> {{ watched_entry.watched_date|date:"d/m/Y H:i" }}{% if watched_entry.rewatch_count > 1 %} (Rewatch #{{ watched_entry.rewatch_count }}){% endif %}</p>
-                    {% endif %}
-                    <form id="rating-form" data-url="{% url 'update_rating' movie.id %}" class="mb-3">
-                        <fieldset class="border-0 p-0 m-0">
-                            <legend class="fs-6">Your rating: <span id="current-rating">{% if watched_entry.rating is not None %}{{ watched_entry.rating }}/5{% else %}Not rated{% endif %}</span></legend>
-                            <div class="d-flex rating">
-                                {% for _ in "12345" %}
-                                    <input type="radio" class="visually-hidden" name="rating" id="rating-{{ forloop.counter }}" value="{{ forloop.counter }}" {% if user_rating == forloop.counter %}checked{% endif %}>
-                                    <label for="rating-{{ forloop.counter }}" class="star" aria-label="{{ forloop.counter }} star{% if forloop.counter != 1 %}s{% endif %}"><i class="bi {% if user_rating >= forloop.counter %}bi-star-fill{% else %}bi-star{% endif %}">★</i></label>
-                                {% endfor %}
-                            </div>
-                        </fieldset>
-                    </form>
-                    <form id="review-form" data-url="{% url 'submit_review' movie.id %}" class="mb-3">
-                        <div class="mb-3">
-                            <label for="review-text" class="form-label">Your Review</label>
-                            <textarea id="review-text" name="review" class="form-control" maxlength="300" rows="3">{{ watched_entry.review }}</textarea>
-                            <div class="small text-muted text-end"><span id="review-count">0</span>/300</div>
-                        </div>
-                        <button type="submit" class="btn btn-primary btn-sm">Save Review</button>
-                    </form>
-                    <div id="current-review" class="mt-2">{{ watched_entry.review }}</div>
-                    {% if custom_watchlists %}
-                        <h3 class="h6 mt-3">Custom Watchlists:</h3>
-                        <ul class="list-unstyled">
-                            {% for watchlist in custom_watchlists %}
-                                <li>
-                                    {{ watchlist.name }}
-                                    <a href="{% url 'remove_from_custom_watchlist' movie.id watchlist.id %}" class="text-danger ms-2">Remove</a>
-                                </li>
-                            {% endfor %}
-                        </ul>
-                    {% endif %}
-                </div>
-            </div>
-            <div class="card" aria-labelledby="reviews-title">
-                <div class="card-body">
-                    <h2 id="reviews-title" class="h5">Reviews</h2>
-                    {% if other_reviews %}
-                        {% for review in other_reviews %}
-                            {% if review.review %}
-                                <div class="mb-3">
-                                    <p><strong>{{ review.user.username }}</strong> ({{ review.watched_date|date:"d/m/Y H:i" }})</p>
-                                    {% if review.rating is not None %}
-                                        <p><strong>Rating:</strong> {{ review.rating }}/5</p>
-                                    {% endif %}
-                                    <p><strong>Review:</strong> {{ review.review }}</p>
-                                </div>
-                            {% endif %}
-                        {% endfor %}
-                    {% else %}
-                        <p>No reviews yet.</p>
-                    {% endif %}
-                </div>
-            </div>
+        <div class="card-body d-grid gap-2">
+          {% if in_watchlist %}
+            <form method="post" action="{% url 'remove_watchlist' movie.id %}">{% csrf_token %}
+              <button class="btn btn-outline-secondary btn-sm w-100">Remove from Watchlist</button>
+            </form>
+          {% else %}
+            <form method="post" action="{% url 'add_watchlist' movie.id %}">{% csrf_token %}
+              <button class="btn btn-primary btn-sm w-100">Add to Watchlist</button>
+            </form>
+          {% endif %}
+          <form method="post" action="{% url 'add_watched' movie.id %}">{% csrf_token %}
+            <button class="btn btn-primary btn-sm w-100">Add to Watched</button>
+          </form>
         </div>
+      </div>
     </div>
+
+    <div class="col-12 col-md-8">
+      <h1 class="h3 mb-2">
+        {{ movie.title }} <span class="text-muted fw-normal">({{ movie.release_date|date:'Y' }})</span>
+      </h1>
+
+      <div class="row g-3">
+        <div class="col-12 col-lg-7">
+          <div class="card card-body h-100">
+            <h2 class="h6 mb-2">Overview</h2>
+            <p class="mb-0">{{ movie.overview|default:"No overview available." }}</p>
+          </div>
+        </div>
+        <div class="col-12 col-lg-5">
+          <div class="card card-body h-100">
+            <h2 class="h6 mb-2">External Data</h2>
+            <ul class="list-unstyled mb-0 small">
+              <li>TMDB ID: <a class="link-primary" href="https://www.themoviedb.org/movie/{{ movie.tmdb_id }}">{{ movie.tmdb_id }}</a></li>
+              {% if movie.imdb_id %}<li>IMDB ID: <a class="link-primary" href="https://www.imdb.com/title/{{ movie.imdb_id }}/">{{ movie.imdb_id }}</a></li>{% endif %}
+              {% if movie.tmdb_vote_average %}<li>TMDB Vote Average: {{ movie.tmdb_vote_average }}/10</li>{% endif %}
+              {% if movie.original_language %}<li>Original Language: {{ movie.original_language|upper }}</li>{% endif %}
+              {% if movie.runtime %}<li>Runtime: {{ movie.runtime }} minutes</li>{% endif %}
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="card card-body mt-4">
+        <h2 class="h6 mb-3">Your Rating & Review</h2>
+        <form method="post" action="{% url 'save_review' movie.id %}">
+          {% csrf_token %}
+          <div class="mb-3">
+            <label class="form-label">Your rating</label>
+            {{ form.rating }}
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Your review</label>
+            {{ form.review }}
+            <div class="form-text">{{ form.review.value|default_if_none:""|length }}/500</div>
+          </div>
+          <button class="btn btn-primary btn-sm">Save</button>
+        </form>
+      </div>
+
+      <div class="mt-4">
+        <h2 class="h6">Reviews</h2>
+        {% if reviews %}
+          <div class="list-group">
+            {% for r in reviews %}
+              <div class="list-group-item py-3 small">{{ r.user }} — {{ r.watched_date|timesince }} ago<br>{{ r.review|linebreaksbr }}</div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="text-muted">No reviews yet.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
 </div>
-{% endblock %}
-
-{% block scripts %}
-<div id="csrf-token" style="display:none;">{% csrf_token %}</div>
-<style>
-.rating label { cursor:pointer; }
-.rating .bi-star, .rating .bi-star-fill { font-size:1.5rem; }
-.rating .bi-star { color:#ccc; }
-.rating .bi-star-fill { color:#f5c518; }
-</style>
-<script>
-const csrftoken = document.querySelector('#csrf-token input').value;
-
-function showToast(message, type) {
-    const container = document.querySelector('.toast-container');
-    const toastEl = document.createElement('div');
-    toastEl.className = `toast align-items-center text-bg-${type} border-0`;
-    toastEl.setAttribute('role', 'status');
-    toastEl.setAttribute('aria-live', 'polite');
-    toastEl.setAttribute('aria-atomic', 'true');
-    toastEl.innerHTML = `<div class="d-flex"><div class="toast-body">${message}</div><button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button></div>`;
-    container.appendChild(toastEl);
-    const t = new bootstrap.Toast(toastEl);
-    t.show();
-}
-
-function handleToggle(button) {
-    if (button.disabled) return;
-    const url = button.dataset.url;
-    const originalText = button.textContent;
-    button.disabled = true;
-    button.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>';
-    fetch(url, {
-        method: 'POST',
-        headers: {
-            'X-CSRFToken': csrftoken,
-            'Content-Type': 'application/json'
-        },
-    })
-    .then(response => response.json())
-    .then(data => {
-        showToast(data.message, data.success ? 'success' : 'danger');
-        button.textContent = data.new_label || originalText;
-        button.classList.remove('btn-primary', 'btn-outline-secondary');
-        if (data.new_label && data.new_label.startsWith('Remove')) {
-            button.classList.add('btn-outline-secondary');
-        } else {
-            button.classList.add('btn-primary');
-        }
-    })
-    .catch(() => {
-        showToast('An error occurred', 'danger');
-        button.textContent = originalText;
-    })
-    .finally(() => {
-        button.disabled = false;
-    });
-}
-
-document.getElementById('watchlist-toggle').addEventListener('click', function() {
-    handleToggle(this);
-});
-document.getElementById('watched-toggle').addEventListener('click', function() {
-    handleToggle(this);
-});
-
-// Rating functionality
-const ratingForm = document.getElementById('rating-form');
-const ratingInputs = ratingForm.querySelectorAll('input[name="rating"]');
-let currentRating = ratingForm.querySelector('input:checked')?.value || 0;
-const starLabels = ratingForm.querySelectorAll('label.star');
-
-function highlightStars(value) {
-    starLabels.forEach((label, index) => {
-        const icon = label.querySelector('i');
-        if (index < value) {
-            icon.classList.add('bi-star-fill');
-            icon.classList.remove('bi-star');
-        } else {
-            icon.classList.add('bi-star');
-            icon.classList.remove('bi-star-fill');
-        }
-    });
-}
-
-ratingInputs.forEach(input => {
-    ['change', 'focus', 'mouseover'].forEach(evt => {
-        input.addEventListener(evt, () => highlightStars(input.value));
-    });
-
-    input.addEventListener('change', () => {
-        const value = input.value;
-        fetch(ratingForm.dataset.url, {
-            method: 'POST',
-            headers: {
-                'X-CSRFToken': csrftoken,
-                'Content-Type': 'application/x-www-form-urlencoded'
-            },
-            body: new URLSearchParams({rating: value})
-        })
-        .then(res => res.json())
-        .then(data => {
-            showToast(data.message, data.success ? 'success' : 'danger');
-            if (data.success) {
-                currentRating = value;
-                document.getElementById('current-rating').textContent = `${value}/5`;
-            }
-        })
-        .catch(() => showToast('An error occurred', 'danger'));
-    });
-});
-
-ratingForm.addEventListener('mouseleave', () => highlightStars(currentRating));
-highlightStars(currentRating);
-
-// Review functionality
-const reviewForm = document.getElementById('review-form');
-const reviewText = document.getElementById('review-text');
-const reviewCount = document.getElementById('review-count');
-const reviewDisplay = document.getElementById('current-review');
-
-reviewCount.textContent = reviewText.value.length;
-reviewText.addEventListener('input', () => {
-    reviewCount.textContent = reviewText.value.length;
-});
-
-reviewForm.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const text = reviewText.value.trim();
-    if (!text) {
-        showToast('Review cannot be empty', 'danger');
-        return;
-    }
-    fetch(reviewForm.dataset.url, {
-        method: 'POST',
-        headers: {
-            'X-CSRFToken': csrftoken,
-            'Content-Type': 'application/x-www-form-urlencoded'
-        },
-        body: new URLSearchParams({review: text})
-    })
-    .then(res => res.json())
-    .then(data => {
-        showToast(data.message, data.success ? 'success' : 'danger');
-        if (data.success) {
-            reviewDisplay.textContent = data.review;
-            reviewText.value = data.review;
-            reviewCount.textContent = data.review.length;
-        }
-    })
-    .catch(() => showToast('An error occurred', 'danger'));
-});
-</script>
 {% endblock %}

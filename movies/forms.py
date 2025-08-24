@@ -18,7 +18,7 @@ class WatchedForm(forms.ModelForm):
         fields = ['watched_date', 'watched_time', 'rating', 'review', 'is_rewatch']
         widgets = {
             'rating': forms.NumberInput(attrs={'step': 0.5, 'min': 0, 'max': 5}),
-            'review': forms.Textarea(attrs={'maxlength': 300}),
+            'review': forms.Textarea(attrs={'maxlength': 500}),
         }
 
     def save(self, commit=True):
@@ -74,4 +74,22 @@ class WatchlistForm(forms.Form):
                 raise forms.ValidationError("New watchlist name is required.")
 
         return cleaned_data
+
+
+class ReviewForm(forms.ModelForm):
+    rating = forms.TypedChoiceField(
+        choices=[("", "---------")] + [(i / 2, f"{i / 2}") for i in range(1, 11)],
+        required=False,
+        coerce=float,
+        widget=forms.Select(attrs={"class": "form-select form-select-sm"}),
+    )
+    review = forms.CharField(
+        max_length=500,
+        required=False,
+        widget=forms.Textarea(attrs={"class": "form-control", "maxlength": 500}),
+    )
+
+    class Meta:
+        model = Watched
+        fields = ["rating", "review"]
 
