@@ -30,6 +30,7 @@ from .utils import (
     same_host_path,
     normalize_ap_id,
 )
+from .tasks import backfill_posts
 from .utils_actor import canonicalize_local_actor
 import requests
 from moviebuff.logs import log_evt
@@ -345,7 +346,25 @@ def outbox(request, username):
         raise Http404
 
     actor = user.fediactor
-    activities = actor.activities.filter(deleted_at__isnull=True).order_by("-created_at")
+    include_followers = False
+    if "Signature" in request.headers:
+        try:
+            signed_actor, _ = verify_http_signature(request)
+            include_followers = actor.followers.filter(
+                remote_actor_id=signed_actor.get("id"),
+                state=FediFollower.ACCEPTED,
+            ).exists()
+        except HttpSignatureError:
+            include_followers = False
+
+    visibility_filter = ["public"]
+    if include_followers:
+        visibility_filter.append("followers")
+    activities = (
+        actor.activities.filter(
+            deleted_at__isnull=True, visibility__in=visibility_filter
+        ).order_by("-created_at")
+    )
     outbox_url = absolute_url(reverse("outbox", args=[username]))
     total = activities.count()
     page = request.GET.get("page")
@@ -863,6 +882,20 @@ def inbox(request, username):
                     error_type=error_class,
                     error_message=error_msg,
                 )
+                if new_state == FediFollower.ACCEPTED:
+                    try:
+                        if getattr(settings, "FEDI_DELIVERY_ASYNC", False) and hasattr(
+                            backfill_posts, "delay"
+                        ):
+                            backfill_posts.delay(follower.id)
+                        else:
+                            backfill_posts(follower.id)
+                    except Exception as exc:  # pragma: no cover - background errors
+                        log_evt(
+                            "backfill.error",
+                            follower_id=follower.id,
+                            error=str(exc),
+                        )
                 if state_transition != f"{FediFollower.PENDING}->{FediFollower.PENDING}":
                     log_evt(
                         "follower.state.change",
