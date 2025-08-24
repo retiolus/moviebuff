@@ -26,6 +26,7 @@ from fedi.views import (
     _attachment_url,
 )
 from fedi.utils import enqueue_fanout
+from .models import get_or_create_profile
 
 def home(request):
     return render(request, "users/home.html")
@@ -168,7 +169,8 @@ def delete_activity(request, username):
     )
     qs.update(deleted_at=timezone.now(), visibility="deleted")
 
-    if not request.user.userprofile.fedi_enabled:
+    profile = get_or_create_profile(request.user)
+    if not profile.fedi_enabled:
         messages.success(request, "Activity deleted.")
         return HttpResponseRedirect(request.META.get("HTTP_REFERER", "/"))
 
@@ -198,7 +200,7 @@ def delete_activity(request, username):
 
 @login_required
 def settings_view(request):
-    profile = request.user.userprofile
+    profile = get_or_create_profile(request.user)
     if request.method == "POST":
         profile.fedi_enabled = bool(request.POST.get("fedi_enabled"))
         profile.fedi_discoverable = bool(request.POST.get("fedi_discoverable"))
