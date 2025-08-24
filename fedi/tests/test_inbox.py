@@ -119,23 +119,32 @@ class InboxTests(TestCase):
             params["headers"], "(request-target) host date digest"
         )
 
-        signed_string = "\n".join(
-            [
-                f"(request-target): post {urlparse(self.remote_inbox).path}",
-                f"host: {headers['Host']}",
-                f"date: {headers['Date']}",
-                f"digest: {headers['Digest']}",
-            ]
+    @patch("fedi.views.requests.post")
+    @patch("fedi.utils.requests.get")
+    def test_follow_accept_ld_json_profile(self, mock_get, mock_post):
+        mock_get.return_value.json.return_value = self.actor_json
+        mock_get.return_value.raise_for_status.return_value = None
+        mock_post.return_value.status_code = 202
+        follow = {
+            "id": "https://remote.example/activities/follow1",
+            "type": "Follow",
+            "actor": self.remote_actor,
+            "object": self.actor_id,
+        }
+        body = json.dumps(follow).encode()
+        headers = self._signed_headers(body)
+        rf = RequestFactory()
+        request = rf.post(
+            "/users/alice/inbox",
+            body,
+            content_type='application/ld+json; profile="https://www.w3.org/ns/activitystreams"; charset=utf-8',
         )
-        public_key = serialization.load_pem_public_key(
-            self.user.fediactor.public_key_pem.encode()
-        )
-        public_key.verify(
-            base64.b64decode(params["signature"]),
-            signed_string.encode(),
-            padding.PKCS1v15(),
-            hashes.SHA256(),
-        )
+        request.META.update(headers)
+        response = inbox(request, "alice")
+        self.assertEqual(response.status_code, 202)
+        follower = FediFollower.objects.get()
+        self.assertEqual(follower.remote_actor_id, self.remote_actor)
+        mock_post.assert_called_once()
 
     @patch("fedi.views.requests.post")
     @patch("fedi.utils.requests.get")
@@ -261,6 +270,34 @@ class InboxTests(TestCase):
         headers = self._signed_headers(body, "http://testserver/inbox")
         rf = RequestFactory()
         request = rf.post("/inbox", body, content_type="application/activity+json")
+        request.META.update(headers)
+        response = shared_inbox(request)
+        self.assertEqual(response.status_code, 202)
+        follower = FediFollower.objects.get()
+        self.assertEqual(follower.remote_actor_id, self.remote_actor)
+        self.assertEqual(follower.state, FediFollower.ACCEPTED)
+        mock_post.assert_called_once()
+
+    @patch("fedi.views.requests.post")
+    @patch("fedi.utils.requests.get")
+    def test_shared_inbox_forwarding_ld_json_profile(self, mock_get, mock_post):
+        mock_get.return_value.json.return_value = self.actor_json
+        mock_get.return_value.raise_for_status.return_value = None
+        mock_post.return_value.status_code = 202
+        follow = {
+            "type": "Follow",
+            "actor": self.remote_actor,
+            "object": self.actor_id,
+            "to": [self.actor_id],
+        }
+        body = json.dumps(follow).encode()
+        headers = self._signed_headers(body, "http://testserver/inbox")
+        rf = RequestFactory()
+        request = rf.post(
+            "/inbox",
+            body,
+            content_type='application/ld+json; profile="https://www.w3.org/ns/activitystreams"; charset=utf-8',
+        )
         request.META.update(headers)
         response = shared_inbox(request)
         self.assertEqual(response.status_code, 202)

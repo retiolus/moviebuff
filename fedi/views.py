@@ -45,6 +45,17 @@ def _wants_activitypub(request):
     return "application/activity+json" in accept or "application/ld+json" in accept
 
 
+def _is_activitypub_content_type(request) -> bool:
+    """Return True if request is sent with an ActivityPub content type."""
+    if request.content_type == "application/activity+json":
+        return True
+    if request.content_type == "application/ld+json":
+        profile = request.content_params.get("profile")
+        if profile == "https://www.w3.org/ns/activitystreams":
+            return True
+    return False
+
+
 _movie_re = re.compile(r"/movies/details/(?P<id>\d+)")
 
 
@@ -565,7 +576,7 @@ def shared_inbox(request):
         raise Http404
     if request.method != "POST":
         return HttpResponse(status=405)
-    if request.content_type != "application/activity+json":
+    if not _is_activitypub_content_type(request):
         return HttpResponse(status=415)
     if len(request.body) > settings.FEDI_INBOX_MAX_BODY:
         return HttpResponse(status=413)
@@ -609,7 +620,7 @@ def inbox(request, username):
         raise Http404
     if request.method != "POST":
         return HttpResponse(status=405)
-    if request.content_type != "application/activity+json":
+    if not _is_activitypub_content_type(request):
         return HttpResponse(status=415)
     if len(request.body) > settings.FEDI_INBOX_MAX_BODY:
         return HttpResponse(status=413)
