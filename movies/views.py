@@ -76,9 +76,14 @@ def movie_details(request, movie_id):
         movie.last_updated = current_time
         movie.save()
 
-    in_watchlist = Watchlist.objects.filter(user=request.user, movie=movie).exists()
-    watched_entry = Watched.objects.filter(user=request.user, movie=movie).first()
-    form = ReviewForm(instance=watched_entry)
+    if request.user.is_authenticated:
+        in_watchlist = Watchlist.objects.filter(user=request.user, movie=movie).exists()
+        watched_entry = Watched.objects.filter(user=request.user, movie=movie).first()
+        form = ReviewForm(instance=watched_entry)
+    else:
+        in_watchlist = False
+        watched_entry = None
+        form = ReviewForm()
 
     reviews = (
         Watched.objects.filter(movie=movie, review__isnull=False)
