@@ -198,3 +198,49 @@ class MovieActivityTests(TestCase):
         from fedi.models import FediDelivery
 
         self.assertEqual(FediDelivery.objects.count(), 0)
+
+    @override_settings(ACTIVITYPUB_ENABLED=False)
+    def test_global_ap_disabled_records_activity(self):
+        Watchlist.objects.create(user=self.user, movie=self.movie)
+        self.assertEqual(FediActivity.objects.count(), 1)
+        from fedi.models import FediDelivery
+
+        self.assertEqual(FediDelivery.objects.count(), 0)
+
+    def test_rating_review_disabled_local_only(self):
+        profile = self.user.userprofile
+        profile.fedi_rating_review = False
+        profile.save()
+        watched = Watched.objects.create(
+            user=self.user,
+            movie=self.movie,
+            watched_date=timezone.now(),
+        )
+        watched.rating = 4.0
+        watched.save()
+        self.assertEqual(FediActivity.objects.count(), 1)
+        from fedi.models import FediDelivery
+
+        self.assertEqual(FediDelivery.objects.count(), 0)
+
+    def test_activity_has_published_and_updated(self):
+        Watchlist.objects.create(user=self.user, movie=self.movie)
+        act = FediActivity.objects.order_by("-id").first()
+        obj = act.payload["object"]
+        self.assertIn("published", act.payload)
+        self.assertIn("published", obj)
+
+        watched = Watched.objects.create(
+            user=self.user,
+            movie=self.movie,
+            watched_date=timezone.now(),
+        )
+        watched.rating = 3.0
+        watched.save()
+        watched.rating = 4.0
+        watched.save()
+        act = FediActivity.objects.order_by("-id").first()
+        obj = act.payload["object"]
+        self.assertEqual(act.type, "Update")
+        self.assertIn("updated", act.payload)
+        self.assertIn("updated", obj)
