@@ -589,7 +589,9 @@ def note_object(request, note_uuid):
 
     obj = act.payload.get("object", {})
     if _wants_activitypub(request):
-        return JsonResponse(obj, content_type="application/activity+json")
+        response = JsonResponse(obj, content_type="application/activity+json")
+        response["Vary"] = "Accept"
+        return response
 
     url = obj.get("url")
     mid = _extract_movie_id(obj.get("content")) or _extract_movie_id(url)
@@ -622,7 +624,9 @@ def note_object(request, note_uuid):
         "owner": getattr(act.actor, "user", None),
         "movie_id": getattr(movie, "id", None),
     }
-    return render(request, "fedi/note.html", context)
+    response = render(request, "fedi/note.html", context)
+    response["Vary"] = "Accept"
+    return response
 
 
 def note(request, activity_id):
@@ -642,7 +646,9 @@ def note(request, activity_id):
     obj = activity.payload.get("object", {})
     accept = request.META.get("HTTP_ACCEPT", "")
     if "application/activity+json" in accept or "application/ld+json" in accept:
-        return JsonResponse(obj, content_type="application/activity+json")
+        response = JsonResponse(obj, content_type="application/activity+json")
+        response["Vary"] = "Accept"
+        return response
 
     url = obj.get("url")
     mid = _extract_movie_id(obj.get("content")) or _extract_movie_id(url)
@@ -676,7 +682,9 @@ def note(request, activity_id):
         "owner": getattr(activity.actor, "user", None),
         "movie_id": getattr(movie, "id", None),
     }
-    return render(request, "fedi/note.html", context)
+    response = render(request, "fedi/note.html", context)
+    response["Vary"] = "Accept"
+    return response
 
 
 @csrf_exempt

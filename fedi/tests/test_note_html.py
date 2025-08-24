@@ -56,8 +56,14 @@ class NoteHTMLTests(TestCase):
     def test_note_html(self):
         response = self.client.get(f"/notes/{self.note_uuid}")
         self.assertEqual(response.status_code, 200)
+        self.assertIn("Accept", response["Vary"])
         self.assertContains(response, "Permalink")
         self.assertContains(response, "hello world")
+        self.assertContains(
+            response,
+            f'<link rel="alternate" type="application/activity+json" href="https://example.com/notes/{self.note_uuid}">',
+            html=True,
+        )
         self.assertContains(response, f'href="https://example.com/notes/{self.note_uuid}"')
 
     def test_note_json(self):
@@ -67,6 +73,17 @@ class NoteHTMLTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["Content-Type"], "application/activity+json")
         self.assertJSONEqual(response.content, self.note_obj)
+        self.assertIn("Accept", response["Vary"])
+
+    def test_note_ld_json(self):
+        response = self.client.get(
+            f"/notes/{self.note_uuid}",
+            HTTP_ACCEPT='application/ld+json; profile="https://www.w3.org/ns/activitystreams"',
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "application/activity+json")
+        self.assertJSONEqual(response.content, self.note_obj)
+        self.assertIn("Accept", response["Vary"])
 
     def test_note_gone(self):
         activity = FediActivity.objects.first()
