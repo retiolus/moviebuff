@@ -9,15 +9,16 @@
     <a href="{% url 'user_profile' request.user.username %}#activity">View Activity</a>
 </p>
 <section aria-labelledby="watchlist-heading">
-    <h2 id="watchlist-heading" class="mb-4">
+    <h2 id="watchlist-heading" class="h4 mb-3">
         <a href="{% url 'view_all_watchlist' %}">Watchlist</a>
     </h2>
     {% if watchlist_movies %}
-        <div class="row g-4">
-            {% for movie in watchlist_movies|slice:":5" %}
-                <div class="col-sm-6 col-md-4 col-lg-3">
-                    {% include 'movies/components/movie_card.html' %}
-                </div>
+        <div class="row row-cols-2 row-cols-sm-3 row-cols-md-4 row-cols-lg-6 g-3">
+            {% for item in watchlist_movies|slice:":6" %}
+            <div class="col">
+                {% url 'movie_details' item.movie.id as movie_url %}
+                {% include 'moviebuff/components/poster_card.html' with poster_url=item.movie.tmdb_poster_path title=item.movie.title year=item.movie.release_date|date:'Y' href=movie_url %}
+            </div>
             {% endfor %}
         </div>
     {% else %}
@@ -26,15 +27,16 @@
 </section>
 
 <section aria-labelledby="watched-heading" class="mt-5">
-    <h2 id="watched-heading" class="mb-4">
+    <h2 id="watched-heading" class="h4 mb-3">
         <a href="{% url 'view_all_watched' %}">Watched Movies</a>
     </h2>
     {% if watched_movies %}
-        <div class="row g-4">
-            {% for movie in watched_movies|slice:":5" %}
-                <div class="col-sm-6 col-md-4 col-lg-3">
-                    {% include 'movies/components/movie_card.html' %}
-                </div>
+        <div class="row row-cols-2 row-cols-sm-3 row-cols-md-4 row-cols-lg-6 g-3">
+            {% for item in watched_movies|slice:":6" %}
+            <div class="col">
+                {% url 'movie_details' item.movie.id as movie_url %}
+                {% include 'moviebuff/components/poster_card.html' with poster_url=item.movie.tmdb_poster_path title=item.movie.title year=item.movie.release_date|date:'Y' href=movie_url %}
+            </div>
             {% endfor %}
         </div>
     {% else %}
@@ -52,11 +54,12 @@
                     <a href="{% url 'delete_custom_watchlist' watchlist.id %}" class="ms-2 text-danger">🗑️</a>
                 </h3>
                 {% if watchlist.items.all %}
-                    <div class="row g-4">
-                        {% for item in watchlist.items.all|slice:":5" %}
-                            <div class="col-sm-6 col-md-4 col-lg-3">
-                                {% include 'movies/components/movie_card.html' with movie=item %}
-                            </div>
+                    <div class="row row-cols-2 row-cols-sm-3 row-cols-md-4 row-cols-lg-6 g-3">
+                        {% for item in watchlist.items.all|slice:":6" %}
+                        <div class="col">
+                            {% url 'movie_details' item.movie.id as movie_url %}
+                            {% include 'moviebuff/components/poster_card.html' with poster_url=item.movie.tmdb_poster_path title=item.movie.title year=item.movie.release_date|date:'Y' href=movie_url %}
+                        </div>
                         {% endfor %}
                     </div>
                 {% else %}
