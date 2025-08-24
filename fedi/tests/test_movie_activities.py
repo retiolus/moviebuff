@@ -118,4 +118,9 @@ class MovieActivityTests(TestCase):
         profile.fedi_enabled = False
         profile.save()
         Watchlist.objects.create(user=self.user, movie=self.movie)
-        self.assertEqual(FediActivity.objects.count(), 0)
+        # Activity is still recorded locally
+        self.assertEqual(FediActivity.objects.count(), 1)
+        # But no deliveries are enqueued
+        from fedi.models import FediDelivery
+
+        self.assertEqual(FediDelivery.objects.count(), 0)

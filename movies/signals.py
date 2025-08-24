@@ -16,9 +16,11 @@ def _create_note(user, content, url=None, attachment_url=None, kind=None, movie=
     if not settings.ACTIVITYPUB_ENABLED:
         return
     profile = getattr(user, "userprofile", None)
-    if not profile or not profile.fedi_enabled:
+    if not profile:
         return
-    actor = user.fediactor
+    actor = getattr(user, "fediactor", None)
+    if not actor:
+        return
     if kind and movie:
         if not should_publish_event(actor.id, kind, movie.id):
             return
@@ -50,7 +52,8 @@ def _create_note(user, content, url=None, attachment_url=None, kind=None, movie=
     activity = FediActivity.objects.create(
         actor=actor, ap_id=activity_id, type="Create", payload=payload
     )
-    enqueue_fanout(activity)
+    if profile.fedi_enabled:
+        enqueue_fanout(activity)
 
 
 @receiver(post_save, sender=Watchlist)

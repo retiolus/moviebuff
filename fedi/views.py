@@ -85,10 +85,14 @@ def _sanitize_html(html: str) -> str:
 
 
 def render_timeline(request, user):
-    actor = user.fediactor
+    actor = getattr(user, "fediactor", None)
     include_followers = request.user.is_authenticated and request.user == user
-    qs = actor.activities.filter(
-        type__in=["Create", "Update"], payload__object__type="Note"
+    qs = (
+        actor.activities.filter(
+            type__in=["Create", "Update"], payload__object__type="Note"
+        )
+        if actor
+        else FediActivity.objects.none()
     )
     if not include_followers:
         qs = qs.filter(visibility="public")
@@ -242,11 +246,11 @@ def actor(request, username):
     User = get_user_model()
     user = get_object_or_404(User, username=username)
     profile = user.userprofile
-    if not profile.fedi_enabled:
-        raise Http404
-
     if not _wants_activitypub(request):
         return render_timeline(request, user)
+
+    if not profile.fedi_enabled:
+        raise Http404
 
     actor = user.fediactor
 
@@ -296,11 +300,11 @@ def outbox(request, username):
     User = get_user_model()
     user = get_object_or_404(User, username=username)
     profile = user.userprofile
-    if not profile.fedi_enabled:
-        raise Http404
-
     if not _wants_activitypub(request):
         return render_timeline(request, user)
+
+    if not profile.fedi_enabled:
+        raise Http404
 
     actor = user.fediactor
     activities = actor.activities.order_by("-created_at")

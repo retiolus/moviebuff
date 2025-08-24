@@ -42,10 +42,27 @@ class ActorTests(TestCase):
     def test_actor_not_found_for_non_fedi_enabled(self):
         User = get_user_model()
         User.objects.create_user(username="bob", password="pwd")
-        response = self.client.get(
+        # HTML should be available
+        resp_html = self.client.get("/users/bob", HTTP_HOST="example.com")
+        self.assertEqual(resp_html.status_code, 200)
+        # ActivityPub endpoint should 404
+        resp_ap = self.client.get(
             "/users/bob",
             HTTP_ACCEPT="application/activity+json",
             HTTP_HOST="example.com",
             HTTP_X_FORWARDED_PROTO="https",
         )
-        self.assertEqual(response.status_code, 404)
+        self.assertEqual(resp_ap.status_code, 404)
+
+    def test_outbox_not_found_for_non_fedi_enabled(self):
+        User = get_user_model()
+        User.objects.create_user(username="carol", password="pwd")
+        resp_html = self.client.get("/users/carol/outbox", HTTP_HOST="example.com")
+        self.assertEqual(resp_html.status_code, 200)
+        resp_ap = self.client.get(
+            "/users/carol/outbox",
+            HTTP_ACCEPT="application/activity+json",
+            HTTP_HOST="example.com",
+            HTTP_X_FORWARDED_PROTO="https",
+        )
+        self.assertEqual(resp_ap.status_code, 404)
