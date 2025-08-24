@@ -27,9 +27,15 @@
               <button class="btn btn-primary btn-sm w-100">Add to Watchlist</button>
             </form>
           {% endif %}
-          <form method="post" action="{% url 'add_watched' movie.id %}">{% csrf_token %}
-            <button class="btn btn-primary btn-sm w-100">Add to Watched</button>
-          </form>
+          {% if watched_entry %}
+            <form method="post" action="{% url 'remove_from_watched' movie.id %}">{% csrf_token %}
+              <button class="btn btn-outline-secondary btn-sm w-100">Remove from Watched</button>
+            </form>
+          {% else %}
+            <form method="post" action="{% url 'add_watched' movie.id %}">{% csrf_token %}
+              <button class="btn btn-primary btn-sm w-100">Add to Watched</button>
+            </form>
+          {% endif %}
         </div>
       </div>
     </div>

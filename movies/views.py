@@ -92,6 +92,7 @@ def movie_details(request, movie_id):
         {
             'movie': movie,
             'in_watchlist': in_watchlist,
+            'watched_entry': watched_entry,
             'form': form,
             'reviews': reviews,
         },
