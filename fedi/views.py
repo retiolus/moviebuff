@@ -876,6 +876,75 @@ def inbox(request, username):
     )
 
     activity_type = ap_type
+    if activity_type == "Create":
+        obj = activity.get("object", {})
+        if isinstance(obj, dict) and obj.get("type") == "Note":
+            parent_note_id = obj.get("inReplyTo")
+            if parent_note_id:
+                parent_note_id = normalize_ap_id(parent_note_id)
+                parent = _find_activity_by_note_id(parent_note_id)
+            else:
+                parent = None
+            if parent:
+                actor_data = {"id": remote_actor_id}
+                if remote_actor_id:
+                    try:
+                        actor_data = fetch_actor(remote_actor_id)
+                    except HttpSignatureError:
+                        actor_data = {"id": remote_actor_id}
+                author_fields = _actor_brief(actor_data)
+                published = parse_datetime(obj.get("published") or "")
+                if published is None:
+                    published = timezone.now()
+                elif published.tzinfo is None:
+                    published = published.replace(tzinfo=timezone.utc)
+                content_html = _sanitize_html(obj.get("content", ""))
+                defaults = {
+                    "parent": parent,
+                    "parent_note_id": parent_note_id,
+                    "content_html": content_html,
+                    "in_reply_to": obj.get("inReplyTo", ""),
+                    "conversation": obj.get("conversation", ""),
+                    "published": published,
+                    "raw": obj,
+                    **author_fields,
+                }
+                reply, created = FediReply.objects.update_or_create(
+                    ap_id=obj.get("id"), defaults=defaults
+                )
+                log_evt(
+                    "reply.received",
+                    ap_type="Create",
+                    activity_id=activity.get("id"),
+                    remote_actor=remote_actor_id,
+                    object_id=obj.get("id"),
+                    parent_note_id=parent_note_id,
+                    new=created,
+                )
+                return HttpResponse(status=202)
+
+    if activity_type == "Delete":
+        obj = activity.get("object")
+        note_id = None
+        if isinstance(obj, dict) and obj.get("type") == "Note":
+            note_id = obj.get("id")
+        elif isinstance(obj, str):
+            note_id = obj
+        if note_id:
+            note_id = normalize_ap_id(note_id)
+            deleted = FediReply.objects.filter(
+                ap_id=note_id, deleted_at__isnull=True
+            ).update(deleted_at=timezone.now())
+            log_evt(
+                "reply.deleted",
+                ap_type="Delete",
+                activity_id=activity.get("id"),
+                remote_actor=remote_actor_id,
+                object_id=note_id,
+                deleted=bool(deleted),
+            )
+            return HttpResponse(status=202)
+
     if activity_type == "Follow":
         if not obj_id or not same_host_path(obj_id, actor_url):
             log_evt(
