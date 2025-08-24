@@ -12,7 +12,7 @@ from fedi.utils import absolute_url, enqueue_fanout, should_publish_event
 PUBLIC = "https://www.w3.org/ns/activitystreams#Public"
 
 
-def _create_note(user, content, url=None, attachment_url=None, kind=None, movie=None):
+def _create_note(user, content, attachment_url=None, kind=None, movie=None):
     if not settings.ACTIVITYPUB_ENABLED:
         return
     profile = getattr(user, "userprofile", None)
@@ -38,12 +38,11 @@ def _create_note(user, content, url=None, attachment_url=None, kind=None, movie=
         "id": note_id,
         "type": "Note",
         "attributedTo": actor.actor_id,
+        "url": note_id,
         "to": [PUBLIC],
         "cc": [actor.followers_url],
         "content": content,
     }
-    if url:
-        note["url"] = url
     if attachment_url:
         note["attachment"] = [{"type": "Image", "url": attachment_url}]
 
@@ -69,11 +68,11 @@ def watchlist_added(sender, instance, created, **kwargs):
         return
     movie = instance.movie
     url = absolute_url(f"/movies/details/{movie.id}")
-    content = f"added {movie.title} to watchlist"
+    title = escape(movie.title)
+    content = f"added <a href=\"{url}\">{title}</a> to watchlist"
     _create_note(
         instance.user,
         content,
-        url=url,
         attachment_url=movie.poster_url_card,
         kind="WATCHLIST_ADD",
         movie=movie,
@@ -99,13 +98,13 @@ def store_previous_watched(sender, instance, **kwargs):
 def watched_events(sender, instance, created, **kwargs):
     movie = instance.movie
     url = absolute_url(f"/movies/details/{movie.id}")
+    title = escape(movie.title)
     if created:
         date_str = instance.watched_date.date().isoformat()
-        content = f"watched {movie.title} on {date_str}"
+        content = f"watched <a href=\"{url}\">{title}</a> on {date_str}"
         _create_note(
             instance.user,
             content,
-            url=url,
             attachment_url=movie.poster_url_card,
             kind="WATCHED_MARK",
             movie=movie,
@@ -114,11 +113,10 @@ def watched_events(sender, instance, created, **kwargs):
 
     # rating updated
     if instance.rating is not None and instance.rating != getattr(instance, "_prev_rating", None):
-        content = f"rated {movie.title} ⭐ {instance.rating}/5"
+        content = f"rated <a href=\"{url}\">{title}</a> ⭐ {instance.rating}/5"
         _create_note(
             instance.user,
             content,
-            url=url,
             attachment_url=movie.poster_url_card,
             kind="RATING_UPDATE",
             movie=movie,
@@ -130,7 +128,6 @@ def watched_events(sender, instance, created, **kwargs):
         _create_note(
             instance.user,
             content,
-            url=url,
             attachment_url=movie.poster_url_card,
             kind="REVIEW_UPDATE",
             movie=movie,

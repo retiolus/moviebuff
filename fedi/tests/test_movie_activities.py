@@ -34,8 +34,19 @@ class MovieActivityTests(TestCase):
         activity = FediActivity.objects.order_by("-id").first()
         obj = activity.payload["object"]
         self.assertIn("added", obj["content"])
+        self.assertIn(
+            f'href="https://example.com/movies/details/{self.movie.id}"',
+            obj["content"],
+        )
         self.assertEqual(obj["attachment"][0]["url"], self.movie.poster_url_card)
-        self.assertEqual(obj["url"], f"https://example.com/movies/details/{self.movie.id}")
+        self.assertEqual(obj["url"], obj["id"])
+        self.assertEqual(obj["attributedTo"], self.user.fediactor.actor_id)
+        self.assertEqual(
+            activity.payload["to"], ["https://www.w3.org/ns/activitystreams#Public"]
+        )
+        self.assertEqual(activity.payload["cc"], [self.user.fediactor.followers_url])
+        self.assertEqual(obj["to"], ["https://www.w3.org/ns/activitystreams#Public"])
+        self.assertEqual(obj["cc"], [self.user.fediactor.followers_url])
 
     def test_watchlist_toggle_coalesces_activity(self):
         Watchlist.objects.create(user=self.user, movie=self.movie)
@@ -113,7 +124,8 @@ class MovieActivityTests(TestCase):
         obj = activity.payload["object"]
         self.assertIn("Great!", obj["content"])
         self.assertIn("Read on MovieBuff", obj["content"])
-        self.assertEqual(obj["url"], f"https://example.com/movies/details/{self.movie.id}")
+        self.assertEqual(obj["url"], obj["id"])
+        self.assertEqual(obj["attributedTo"], self.user.fediactor.actor_id)
         self.assertEqual(obj["attachment"][0]["url"], self.movie.poster_url_card)
 
     def test_no_activity_when_disabled(self):

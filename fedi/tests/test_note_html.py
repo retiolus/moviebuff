@@ -31,14 +31,19 @@ class NoteHTMLTests(TestCase):
         obj = {
             "id": note_id,
             "type": "Note",
+            "attributedTo": self.actor.actor_id,
+            "url": note_id,
+            "to": ["https://www.w3.org/ns/activitystreams#Public"],
+            "cc": [self.actor.followers_url],
             "content": "hello world",
-            "url": f"https://example.com/movies/details/{self.movie.id}",
         }
         payload = {
             "@context": ["https://www.w3.org/ns/activitystreams"],
             "id": activity_url,
             "type": "Create",
             "actor": self.actor.actor_id,
+            "to": ["https://www.w3.org/ns/activitystreams#Public"],
+            "cc": [self.actor.followers_url],
             "object": obj,
         }
         FediActivity.objects.create(
