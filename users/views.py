@@ -21,7 +21,6 @@ from fedi.models import FediActivity
 from fedi.views import (
     _extract_movie_id,
     _sanitize_html,
-    _extract_rating,
     _build_tags,
     TIMELINE_PAGE_SIZE,
 )
@@ -110,7 +109,6 @@ def user_profile(request, username):
             year = movie.release_date.year if movie and movie.release_date else None
             poster = movie.poster_url_small if movie else ""
             content = _sanitize_html(obj.get("content", ""))
-            rating = _extract_rating(content)
             tags = _build_tags(content)
             created = act["created_at"]
             meta = format_html(
@@ -121,14 +119,13 @@ def user_profile(request, username):
                 note_id,
                 act["visibility"].capitalize(),
             )
+            headline_text = f"{title} ({year})" if year else title
             activities.append(
                 {
-                    "title": title,
-                    "year": year,
-                    "movie_url": url,
-                    "poster_url": poster,
-                    "content": mark_safe(content),
-                    "rating": rating,
+                    "headline_text": headline_text,
+                    "headline_href": url,
+                    "thumb_url": poster,
+                    "body_html": mark_safe(content),
                     "tags": tags,
                     "note_id": note_id,
                     "meta": meta,

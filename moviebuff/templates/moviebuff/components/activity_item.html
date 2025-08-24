@@ -3,7 +3,7 @@
         <div style="width:96px">
             <div class="ratio ratio-2x3">
                 {% if thumb_url %}
-                    <img src="{{ thumb_url }}" class="img-fluid w-100 h-100 object-fit-cover rounded" alt="Poster: {{ movie_title }} ({{ year }})" loading="lazy">
+                    <img src="{{ thumb_url }}" class="img-fluid w-100 h-100 object-fit-cover rounded" alt="Poster: {{ headline_text }}" loading="lazy">
                 {% else %}
                     <div class="bg-light d-flex align-items-center justify-content-center rounded" style="height:100%;">
                         <span class="small text-muted px-2 text-center">No poster</span>
@@ -12,8 +12,8 @@
             </div>
         </div>
         <div class="flex-grow-1">
-            <a href="{{ movie_href }}" class="fw-semibold">{{ movie_title }} ({{ year }})</a>
-            <div>{{ summary }}</div>
+            <a href="{{ headline_href }}" class="fw-semibold">{{ headline_text }}</a>
+            <div>{{ body_html|safe }}</div>
             {% if hashtags %}
                 <div class="small text-muted">
                     {% for tag in hashtags %}
