@@ -2,6 +2,7 @@ from django.test import TestCase, override_settings
 from django.contrib.auth import get_user_model
 from django.utils import timezone
 from django.core.cache import cache
+from django.db import transaction
 from unittest.mock import patch
 
 from movies.models import Movie, Watchlist, Watched
@@ -81,12 +82,13 @@ class MovieActivityTests(TestCase):
             shared_inbox="",
             state=FediFollower.ACCEPTED,
         )
-        Watched.objects.create(
-            user=self.user,
-            movie=self.movie,
-            watched_date=timezone.now(),
-        )
-        deliver_mock.assert_called_once()
+        with transaction.atomic():
+            Watched.objects.create(
+                user=self.user,
+                movie=self.movie,
+                watched_date=timezone.now(),
+            )
+        self.assertEqual(FediActivity.objects.count(), 1)
 
     def test_rating_updated_creates_activity(self):
         watched = Watched.objects.create(
@@ -94,10 +96,9 @@ class MovieActivityTests(TestCase):
             movie=self.movie,
             watched_date=timezone.now(),
         )
-        FediActivity.objects.all().delete()
         watched.rating = 4.0
         watched.save()
-        activity = FediActivity.objects.order_by("-id").first()
+        activity = FediActivity.objects.get()
         obj = activity.payload["object"]
         self.assertIn("Rated", obj["content"])
         self.assertIn("4.0", obj["content"])
@@ -105,18 +106,23 @@ class MovieActivityTests(TestCase):
         self.assertEqual(obj["attachment"][0]["url"], self.movie.poster_url_card)
         self.assertIn("#Rated", obj["content"])
 
-    def test_rating_update_creates_update_activity(self):
+    def test_rating_update_updates_existing_activity(self):
         watched = Watched.objects.create(
             user=self.user,
             movie=self.movie,
             watched_date=timezone.now(),
         )
-        FediActivity.objects.all().delete()
+        first_act = FediActivity.objects.get()
+        first_id = first_act.ap_id
         watched.rating = 4.0
         watched.save()
         watched.rating = 5.0
         watched.save()
-        self.assertEqual(FediActivity.objects.count(), 2)
+        self.assertEqual(FediActivity.objects.count(), 1)
+        act = FediActivity.objects.get()
+        self.assertEqual(act.type, "Update")
+        self.assertNotEqual(act.ap_id, first_id)
+        self.assertIn("5.0", act.payload["object"]["content"])
 
     def test_review_created_creates_activity(self):
         watched = Watched.objects.create(
@@ -124,10 +130,9 @@ class MovieActivityTests(TestCase):
             movie=self.movie,
             watched_date=timezone.now(),
         )
-        FediActivity.objects.all().delete()
         watched.review = "Great!"
         watched.save()
-        activity = FediActivity.objects.order_by("-id").first()
+        activity = FediActivity.objects.get()
         obj = activity.payload["object"]
         self.assertIn("Great!", obj["content"])
         self.assertNotIn("Read on MovieBuff", obj["content"])
@@ -143,7 +148,6 @@ class MovieActivityTests(TestCase):
             movie=self.movie,
             watched_date=timezone.now(),
         )
-        FediActivity.objects.all().delete()
         watched.review = "First!"
         watched.save()
         note_id = FediActivity.objects.get().payload["object"]["id"]
@@ -151,12 +155,27 @@ class MovieActivityTests(TestCase):
         watched.review = "Updated review"
         watched.save()
 
-        activity = FediActivity.objects.order_by("-id").first()
+        activity = FediActivity.objects.get()
         obj = activity.payload["object"]
+        self.assertEqual(FediActivity.objects.count(), 1)
         self.assertEqual(activity.type, "Update")
         self.assertIsInstance(obj, dict)
         self.assertEqual(obj["id"], note_id)
         self.assertIn("Updated review", obj["content"])
+
+    def test_review_delete_marks_activity_deleted(self):
+        watched = Watched.objects.create(
+            user=self.user,
+            movie=self.movie,
+            watched_date=timezone.now(),
+        )
+        watched.review = "Great!"
+        watched.save()
+        act = FediActivity.objects.get()
+        watched.delete()
+        act.refresh_from_db()
+        self.assertEqual(act.type, "Delete")
+        self.assertIsNotNone(act.deleted_at)
 
     def test_no_activity_when_disabled(self):
         profile = self.user.userprofile

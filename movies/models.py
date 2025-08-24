@@ -5,6 +5,7 @@ from urllib.parse import urlparse
 import uuid
 
 from .utils import tmdb_poster_url
+from fedi.models import FediActivity
 
 
 class Movie(models.Model):
@@ -59,7 +60,15 @@ class Watched(models.Model):
     )
     review = models.TextField(max_length=500, blank=True)
     fedi_review_uuid = models.UUIDField(null=True, blank=True, editable=False)
-    fedi_note_id = models.URLField(null=True, blank=True, editable=False)
+    ap_object_id = models.URLField(null=True, blank=True, editable=False)
+    activity = models.ForeignKey(
+        FediActivity,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="watched_entries",
+        editable=False,
+    )
 
 
 class Watchlist(models.Model):

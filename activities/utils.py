@@ -24,7 +24,9 @@ def build_activity_content(watched) -> str:
     """
     movie = watched.movie
     title = escape(movie.title)
-    year = movie.release_date.year if movie.release_date else ""
+    year = ""
+    if movie.release_date:
+        year = getattr(movie.release_date, "year", "")
     movie_url = absolute_url(f"/movies/details/{movie.id}/")
 
     parts: list[str] = []

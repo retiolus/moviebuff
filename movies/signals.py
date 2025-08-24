@@ -1,4 +1,5 @@
 from django.conf import settings
+from django.db import transaction
 from django.db.models.signals import post_delete, post_save, pre_save
 from django.dispatch import receiver
 from django.utils import timezone
@@ -14,31 +15,25 @@ from activities.utils import build_activity_content
 PUBLIC = "https://www.w3.org/ns/activitystreams#Public"
 
 
-def _note_ids_for_watched(user, watched):
-    # 1) UUID stable (créé si absent)
+def _ensure_note_id(watched):
+    """Ensure ``Watched`` has a stable ``ap_object_id`` and return it."""
     if not watched.fedi_review_uuid:
         watched.fedi_review_uuid = uuid4()
-        watched.save(update_fields=["fedi_review_uuid"])
-    # 2) Note.id (= URL stable du Note)
     note_id = absolute_url(reverse("note_object", args=[watched.fedi_review_uuid]))
-    if watched.fedi_note_id != note_id:
-        watched.fedi_note_id = note_id
-        watched.save(update_fields=["fedi_note_id"])
+    if watched.ap_object_id != note_id:
+        watched.ap_object_id = note_id
+    Watched.objects.filter(pk=watched.pk).update(
+        fedi_review_uuid=watched.fedi_review_uuid, ap_object_id=watched.ap_object_id
+    )
     return note_id
 
 
 def _upsert_review_note(user, movie, watched):
-    if not settings.ACTIVITYPUB_ENABLED:
-        return None
-    profile = getattr(user, "userprofile", None)
-    if not profile or not profile.fedi_enabled or not profile.fedi_rating_review:
-        return None
     actor = getattr(user, "fediactor", None)
     if not actor:
         return None
 
-    note_id = _note_ids_for_watched(user, watched)
-
+    note_id = _ensure_note_id(watched)
     content = build_activity_content(watched)
     note = {
         "id": note_id,
@@ -58,35 +53,48 @@ def _upsert_review_note(user, movie, watched):
             }
         ]
 
-    existing_qs = FediActivity.objects.filter(
-        actor=actor, payload__object__id=note_id, deleted_at__isnull=True
-    )
-    existing_activity = existing_qs.first()
-    already_exists = existing_activity is not None
-    if already_exists:
-        # Update the original Create activity so backfill uses latest content
-        payload = existing_activity.payload
-        payload["object"] = note
-        existing_activity.payload = payload
-        existing_activity.save(update_fields=["payload"])
-    activity = {
+    is_update = watched.activity is not None
+    activity_id = absolute_url(reverse("activity", args=[uuid4()]))
+    activity_type = "Update" if is_update else "Create"
+    payload = {
         "@context": ["https://www.w3.org/ns/activitystreams"],
-        "id": absolute_url(reverse("activity", args=[uuid4()])),
-        "type": "Create" if not already_exists else "Update",
+        "id": activity_id,
+        "type": activity_type,
         "actor": actor.actor_id,
         "to": [PUBLIC],
         "cc": [actor.followers_url],
         "object": note,
     }
 
-    act = FediActivity.objects.create(
-        actor=actor,
-        ap_id=activity["id"],
-        type=activity["type"],
-        payload=activity,
-        visibility="public",
-    )
-    enqueue_fanout(act)
+    if is_update:
+        act = watched.activity
+        act.ap_id = activity_id
+        act.type = activity_type
+        act.payload = payload
+        act.save(update_fields=["ap_id", "type", "payload", "updated_at"])
+    else:
+        act = FediActivity.objects.create(
+            actor=actor,
+            ap_id=activity_id,
+            type=activity_type,
+            payload=payload,
+            visibility="public",
+        )
+        watched.activity = act
+        Watched.objects.filter(pk=watched.pk).update(activity=act)
+
+    publish = False
+    profile = getattr(user, "userprofile", None)
+    if (
+        settings.ACTIVITYPUB_ENABLED
+        and profile
+        and profile.fedi_enabled
+        and profile.fedi_rating_review
+    ):
+        publish = True
+
+    if publish:
+        transaction.on_commit(lambda: enqueue_fanout(act))
     return act
 
 
@@ -187,38 +195,34 @@ def watched_events(sender, instance, created, **kwargs):
 
 @receiver(post_delete, sender=Watched)
 def watched_deleted(sender, instance, **kwargs):
-    if not settings.ACTIVITYPUB_ENABLED:
-        return
-    note_id = getattr(instance, "fedi_note_id", None)
-    if not note_id:
-        return
-    profile = getattr(instance.user, "userprofile", None)
-    if not profile or not profile.fedi_enabled or not profile.fedi_rating_review:
-        return
-    actor = getattr(instance.user, "fediactor", None)
-    if not actor:
+    note_id = getattr(instance, "ap_object_id", None)
+    act = getattr(instance, "activity", None)
+    if not note_id or not act:
         return
 
-    qs = actor.activities.filter(
-        payload__object__id=note_id, type__in=["Create", "Update"]
-    )
-    qs.update(deleted_at=timezone.now(), visibility="deleted")
+    publish = False
+    profile = getattr(instance.user, "userprofile", None)
+    actor = getattr(instance.user, "fediactor", None)
+    if settings.ACTIVITYPUB_ENABLED and profile and actor:
+        if profile.fedi_enabled and profile.fedi_rating_review:
+            publish = True
 
     delete_payload = {
         "@context": ["https://www.w3.org/ns/activitystreams"],
         "id": absolute_url(reverse("activity", args=[uuid4()])),
         "type": "Delete",
-        "actor": actor.actor_id,
+        "actor": actor.actor_id if actor else "",
         "object": note_id,
         "to": [PUBLIC],
-        "cc": [actor.followers_url],
+        "cc": [actor.followers_url] if actor else [],
     }
 
-    delete_act = FediActivity.objects.create(
-        actor=actor,
-        ap_id=delete_payload["id"],
-        type="Delete",
-        payload=delete_payload,
-        visibility="public",
-    )
-    enqueue_fanout(delete_act)
+    act.type = "Delete"
+    act.ap_id = delete_payload["id"]
+    act.payload = delete_payload
+    act.deleted_at = timezone.now()
+    act.visibility = "deleted"
+    act.save(update_fields=["type", "ap_id", "payload", "deleted_at", "visibility", "updated_at"])
+
+    if publish:
+        transaction.on_commit(lambda: enqueue_fanout(act))
