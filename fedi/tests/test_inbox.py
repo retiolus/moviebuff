@@ -773,7 +773,8 @@ class InboxTests(TestCase):
             "/users/alice/inbox", body, content_type="application/activity+json"
         )
         request.META.update(headers)
-        response = inbox(request, "alice")
+        with self.assertLogs("fedi", level="INFO") as cm:
+            response = inbox(request, "alice")
         self.assertEqual(response.status_code, 202)
         reply = FediReply.objects.get()
         self.assertEqual(reply.parent_id, parent_activity.id)
@@ -783,6 +784,10 @@ class InboxTests(TestCase):
         self.assertEqual(reply.author_display_name, "Bob Remote")
         self.assertEqual(reply.author_avatar_url, "https://remote.example/avatar.png")
         self.assertNotIn("<script>", reply.content_html)
+        formatter = FediJsonFormatter()
+        logs = [json.loads(formatter.format(r)) for r in cm.records]
+        events = {e["evt"]: e for e in logs}
+        self.assertIn("reply.received", events)
 
     @patch("fedi.utils.requests.get")
     def test_delete_note_reply(self, mock_get):
@@ -842,8 +847,13 @@ class InboxTests(TestCase):
             "/users/alice/inbox", body, content_type="application/activity+json"
         )
         request.META.update(headers)
-        response = inbox(request, "alice")
+        with self.assertLogs("fedi", level="INFO") as cm:
+            response = inbox(request, "alice")
         self.assertEqual(response.status_code, 202)
         reply.refresh_from_db()
         self.assertIsNotNone(reply.deleted_at)
+        formatter = FediJsonFormatter()
+        logs = [json.loads(formatter.format(r)) for r in cm.records]
+        events = {e["evt"]: e for e in logs}
+        self.assertIn("reply.deleted", events)
 
