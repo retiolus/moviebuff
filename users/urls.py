@@ -12,4 +12,5 @@ urlpatterns = [
     path('logout/', logout_view, name='logout'),
     path('dashboard/', views.dashboard, name='dashboard'),
     path('settings/', views.settings_view, name='settings'),
+    path('user/<str:username>/delete', views.delete_activity, name='delete_activity'),
 ]

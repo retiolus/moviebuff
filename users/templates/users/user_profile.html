@@ -61,6 +61,15 @@
             </p>
             {% endif %}
             <p class="small text-muted mb-0">{{ act.created_at|timesince }} ago • <a href="{{ act.note_id }}" class="text-muted">Permalink</a> • {% if act.visibility == 'public' %}Public{% else %}Followers{% endif %}</p>
+            {% if request.user.is_authenticated and request.user == profile_user and act.note_id %}
+            <form method="post" action="{% url 'delete_activity' profile_user.username %}" class="d-inline">
+              {% csrf_token %}
+              <input type="hidden" name="note_id" value="{{ act.note_id }}">
+              <button type="submit" class="btn btn-sm btn-outline-danger" onclick="return confirm('Delete this activity for everyone?');">
+                <i class="bi bi-trash"></i> Delete
+              </button>
+            </form>
+            {% endif %}
           </div>
         </div>
       </div>
