@@ -42,8 +42,11 @@ from moviebuff.logs import log_evt
 PAGE_SIZE = 10
 TIMELINE_PAGE_SIZE = 20
 
-ALLOWED_TAGS = ["a", "b", "i", "em", "strong", "p", "br"]
-ALLOWED_ATTRS = {"a": ["href", "rel"]}
+ALLOWED_TAGS = ["a", "b", "i", "em", "strong", "p", "br", "span"]
+ALLOWED_ATTRS = {
+    "a": ["href", "rel", "class"],
+    "span": ["class", "translate"],
+}
 
 
 def _wants_activitypub(request):
