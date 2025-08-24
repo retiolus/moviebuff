@@ -757,7 +757,11 @@ class InboxTests(TestCase):
             "id": note_id,
             "type": "Note",
             "inReplyTo": parent_note_id,
-            "content": "<p>Hello<script>bad()</script> world</p>",
+            "content": (
+                "<p>Hello <span class=\"h-card\"><a href=\"https://remote.example/@bob\" "
+                "class=\"u-url mention\">@bob@remote.example</a></span>"
+                "<script>bad()</script> world</p>"
+            ),
             "published": "2025-01-01T12:00:00Z",
         }
         create = {
@@ -783,6 +787,11 @@ class InboxTests(TestCase):
         self.assertEqual(reply.author_username, "bob")
         self.assertEqual(reply.author_display_name, "Bob Remote")
         self.assertEqual(reply.author_avatar_url, "https://remote.example/avatar.png")
+        self.assertIn(
+            '<span class="h-card"><a href="https://remote.example/@bob" '
+            'class="u-url mention">@bob@remote.example</a></span>',
+            reply.content_html,
+        )
         self.assertNotIn("<script>", reply.content_html)
         formatter = FediJsonFormatter()
         logs = [json.loads(formatter.format(r)) for r in cm.records]
