@@ -98,7 +98,7 @@ class MovieActivityTests(TestCase):
         self.assertIn("4.0", obj["content"])
         self.assertEqual(obj["attachment"][0]["url"], self.movie.poster_url_card)
 
-    def test_rating_update_coalesced(self):
+    def test_rating_update_creates_update_activity(self):
         watched = Watched.objects.create(
             user=self.user,
             movie=self.movie,
@@ -109,7 +109,7 @@ class MovieActivityTests(TestCase):
         watched.save()
         watched.rating = 5.0
         watched.save()
-        self.assertEqual(FediActivity.objects.count(), 1)
+        self.assertEqual(FediActivity.objects.count(), 2)
 
     def test_review_created_creates_activity(self):
         watched = Watched.objects.create(

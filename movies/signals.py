@@ -55,9 +55,14 @@ def _upsert_review_note(user, movie, watched):
     existing_qs = FediActivity.objects.filter(
         actor=actor, payload__object__id=note_id, deleted_at__isnull=True
     )
-    already_exists = existing_qs.exists()
+    existing_activity = existing_qs.first()
+    already_exists = existing_activity is not None
     if already_exists:
-        existing_qs.delete()
+        # Update the original Create activity so backfill uses latest content
+        payload = existing_activity.payload
+        payload["object"] = note
+        existing_activity.payload = payload
+        existing_activity.save(update_fields=["payload"])
     activity = {
         "@context": ["https://www.w3.org/ns/activitystreams"],
         "id": absolute_url(reverse("activity", args=[uuid4()])),
