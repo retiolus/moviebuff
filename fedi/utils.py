@@ -3,7 +3,8 @@ import hashlib
 import json
 import logging
 import uuid
-from email.utils import formatdate
+from datetime import datetime, timezone, timedelta
+from email.utils import formatdate, parsedate_to_datetime
 from urllib.parse import urlparse, urlunparse
 
 import requests
@@ -204,6 +205,21 @@ def verify_http_signature(request) -> tuple[dict, str]:
     digest_ok = digest_header == expected
     if not digest_ok:
         raise HttpSignatureError("Bad digest")
+
+    date_header = request.headers.get("Date")
+    if not date_header:
+        raise HttpSignatureError("Missing Date header")
+    try:
+        parsed_date = parsedate_to_datetime(date_header)
+    except Exception as exc:  # pragma: no cover - invalid header format
+        raise HttpSignatureError("Invalid Date header") from exc
+    if parsed_date is None:
+        raise HttpSignatureError("Invalid Date header")
+    if parsed_date.tzinfo is None:
+        parsed_date = parsed_date.replace(tzinfo=timezone.utc)
+    now = datetime.now(timezone.utc)
+    if abs((now - parsed_date).total_seconds()) > 300:
+        raise HttpSignatureError("Date header out of range")
 
     return actor_data, key_id
 
