@@ -6,6 +6,7 @@ from django.urls import reverse
 import uuid
 
 from .models import Watchlist, Watched
+from .utils import review_content
 from fedi.models import FediActivity
 from fedi.utils import absolute_url, enqueue_fanout, should_publish_event
 
@@ -124,8 +125,7 @@ def watched_events(sender, instance, created, **kwargs):
         )
     # review created
     if instance.review and instance.review != getattr(instance, "_prev_review", ""):
-        safe_review = escape(instance.review)
-        content = f"{safe_review} <a href=\"{url}\">Read on MovieBuff</a>"
+        content = review_content(instance, url)
         _create_note(
             instance.user,
             content,
