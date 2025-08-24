@@ -3,8 +3,8 @@
         {% if poster_url %}
             <img src="{{ poster_url }}" class="img-fluid w-100 h-100 object-fit-cover rounded-top" alt="Poster: {{ title }} ({{ year }})" loading="lazy">
         {% else %}
-            <div class="bg-light d-flex align-items-center justify-content-center text-muted rounded-top">
-                {{ title|truncatechars:20 }}
+            <div class="bg-light d-flex align-items-center justify-content-center rounded-top" style="height:100%;">
+                <span class="small text-muted px-2 text-center">No poster</span>
             </div>
         {% endif %}
     </div>
