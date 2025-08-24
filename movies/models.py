@@ -56,7 +56,7 @@ class Watched(models.Model):
         null=True,
         blank=True
     )
-    review = models.TextField(max_length=300, blank=True)
+    review = models.TextField(max_length=500, blank=True)
 
 
 class Watchlist(models.Model):

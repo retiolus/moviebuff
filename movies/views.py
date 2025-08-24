@@ -12,7 +12,7 @@ from .models import Movie, Watched, Watchlist, CustomWatchlist, CustomWatchlistI
 from .utils import tmdb_poster_url
 from connectors.tmdb_connector import TMDbConnector
 from django.conf import settings
-from .forms import WatchedForm, WatchlistForm
+from .forms import WatchedForm, WatchlistForm, ReviewForm
 
 def search_movies(request):
     query = request.GET.get('q')
@@ -63,7 +63,6 @@ def movie_details(request, movie_id):
         tmdb_connector = TMDbConnector(api_key=settings.TMDB_API_KEY)
         movie_data = tmdb_connector.get_movie_details(movie.tmdb_id)
 
-        # Update movie details
         movie.title = movie_data.get('title', movie.title)
         movie.overview = movie_data.get('overview', movie.overview)
         movie.release_date = movie_data.get('release_date', movie.release_date)
@@ -77,30 +76,64 @@ def movie_details(request, movie_id):
         movie.last_updated = current_time
         movie.save()
 
-    is_watched = Watched.objects.filter(user=request.user, movie=movie).exists()
-    is_in_watchlist = Watchlist.objects.filter(user=request.user, movie=movie).exists()
+    in_watchlist = Watchlist.objects.filter(user=request.user, movie=movie).exists()
     watched_entry = Watched.objects.filter(user=request.user, movie=movie).first()
-    user_rating = int(watched_entry.rating) if watched_entry and watched_entry.rating is not None else 0
+    form = ReviewForm(instance=watched_entry)
 
-    # Get custom watchlists that contain the movie
-    custom_watchlists = CustomWatchlist.objects.filter(items__movie=movie, users=request.user).distinct()
+    reviews = (
+        Watched.objects.filter(movie=movie, review__isnull=False)
+        .exclude(review__exact="")
+        .order_by('-watched_date')
+    )
 
-    # Calculate user stats
-    total_reviews = Watched.objects.filter(movie=movie, review__isnull=False).count()
-    average_rating = Watched.objects.filter(movie=movie, rating__isnull=False).aggregate(Avg('rating'))['rating__avg']
-    other_reviews = Watched.objects.filter(movie=movie, review__isnull=False).exclude(review__exact='').order_by('-watched_date')
+    return render(
+        request,
+        'movies/movie_details.html',
+        {
+            'movie': movie,
+            'in_watchlist': in_watchlist,
+            'form': form,
+            'reviews': reviews,
+        },
+    )
 
-    return render(request, 'movies/movie_details.html', {
-        'movie': movie,
-        'is_watched': is_watched,
-        'is_in_watchlist': is_in_watchlist,
-        'watched_entry': watched_entry,
-        'user_rating': user_rating,
-        'custom_watchlists': custom_watchlists,
-        'total_reviews': total_reviews,
-        'average_rating': average_rating,
-        'other_reviews': other_reviews,
-    })
+
+@login_required
+@require_POST
+def add_watchlist(request, movie_id):
+    movie = get_object_or_404(Movie, id=movie_id)
+    Watchlist.objects.get_or_create(user=request.user, movie=movie)
+    return redirect('movie_details', movie_id=movie_id)
+
+
+@login_required
+@require_POST
+def remove_watchlist(request, movie_id):
+    Watchlist.objects.filter(user=request.user, movie_id=movie_id).delete()
+    return redirect('movie_details', movie_id=movie_id)
+
+
+@login_required
+@require_POST
+def add_watched(request, movie_id):
+    movie = get_object_or_404(Movie, id=movie_id)
+    Watched.objects.get_or_create(
+        user=request.user, movie=movie, defaults={'watched_date': timezone.now()}
+    )
+    return redirect('movie_details', movie_id=movie_id)
+
+
+@login_required
+@require_POST
+def save_review(request, movie_id):
+    movie = get_object_or_404(Movie, id=movie_id)
+    watched, _ = Watched.objects.get_or_create(
+        user=request.user, movie=movie, defaults={'watched_date': timezone.now()}
+    )
+    form = ReviewForm(request.POST, instance=watched)
+    if form.is_valid():
+        form.save()
+    return redirect('movie_details', movie_id=movie_id)
 
 
 @login_required
