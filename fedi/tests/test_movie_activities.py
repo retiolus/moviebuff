@@ -128,6 +128,27 @@ class MovieActivityTests(TestCase):
         self.assertEqual(obj["attributedTo"], self.user.fediactor.actor_id)
         self.assertEqual(obj["attachment"][0]["url"], self.movie.poster_url_card)
 
+    def test_review_update_has_full_object(self):
+        watched = Watched.objects.create(
+            user=self.user,
+            movie=self.movie,
+            watched_date=timezone.now(),
+        )
+        FediActivity.objects.all().delete()
+        watched.review = "First!"
+        watched.save()
+        note_id = FediActivity.objects.get().payload["object"]["id"]
+
+        watched.review = "Updated review"
+        watched.save()
+
+        activity = FediActivity.objects.order_by("-id").first()
+        obj = activity.payload["object"]
+        self.assertEqual(activity.type, "Update")
+        self.assertIsInstance(obj, dict)
+        self.assertEqual(obj["id"], note_id)
+        self.assertIn("Updated review", obj["content"])
+
     def test_no_activity_when_disabled(self):
         profile = self.user.userprofile
         profile.fedi_enabled = False
