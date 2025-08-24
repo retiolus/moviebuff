@@ -39,12 +39,9 @@ def build_activity_content(watched) -> str:
 
     if watched.watched_date:
         watch_date = watched.watched_date.date()
-        if watch_date != review_date:
-            parts.append(
-                f'Watched <a href="{movie_url}">{title} ({year})</a> on {watch_date.isoformat()}.'
-            )
-        else:
-            parts.append(f'Watched <a href="{movie_url}">{title} ({year})</a>.')
+        parts.append(
+            f'Watched <a href="{movie_url}">{title} ({year})</a> on {watch_date.isoformat()}.'
+        )
     else:
         parts.append(f'Watched <a href="{movie_url}">{title} ({year})</a>.')
 

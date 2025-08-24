@@ -99,6 +99,16 @@ def _sanitize_html(html: str) -> str:
     return bleach.clean(html or "", tags=ALLOWED_TAGS, attributes=ALLOWED_ATTRS)
 
 
+def _attachment_url(obj: dict) -> str:
+    """Return the first attachment URL from an ActivityPub object."""
+    attachments = obj.get("attachment")
+    if isinstance(attachments, list) and attachments:
+        first = attachments[0]
+        if isinstance(first, dict):
+            return first.get("url", "")
+    return ""
+
+
 def render_timeline(request, user):
     actor = getattr(user, "fediactor", None)
     include_followers = request.user.is_authenticated and request.user == user
@@ -145,7 +155,8 @@ def render_timeline(request, user):
         year = (
             movie.release_date.year if movie and movie.release_date else None
         )
-        poster = movie.poster_url_small if movie else ""
+        attachment_url = _attachment_url(obj)
+        poster = movie.poster_url_small if movie else attachment_url
         content = _sanitize_html(obj.get("content", ""))
         tags = _build_tags(content)
         created = act["created_at"]
@@ -585,7 +596,8 @@ def note_object(request, note_uuid):
     movie = Movie.objects.filter(id=mid).first() if mid else None
     title = movie.title if movie else obj.get("content", "")
     year = movie.release_date.year if movie and movie.release_date else None
-    poster = movie.poster_url_small if movie else ""
+    attachment_url = _attachment_url(obj)
+    poster = movie.poster_url_small if movie else attachment_url
     content = mark_safe(_sanitize_html(obj.get("content", "")))
     tags = _build_tags(content)
     created = act.created_at
@@ -637,7 +649,8 @@ def note(request, activity_id):
     movie = Movie.objects.filter(id=mid).first() if mid else None
     title = movie.title if movie else obj.get("content", "")
     year = movie.release_date.year if movie and movie.release_date else None
-    poster = movie.poster_url_small if movie else ""
+    attachment_url = _attachment_url(obj)
+    poster = movie.poster_url_small if movie else attachment_url
     content = mark_safe(_sanitize_html(obj.get("content", "")))
     tags = _build_tags(content)
     created = activity.created_at

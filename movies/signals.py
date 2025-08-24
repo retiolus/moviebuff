@@ -6,6 +6,7 @@ from django.utils import timezone
 from django.utils.html import escape
 from django.urls import reverse
 from uuid import uuid4
+import mimetypes
 
 from .models import Watchlist, Watched
 from fedi.models import FediActivity
@@ -13,6 +14,19 @@ from fedi.utils import absolute_url, enqueue_fanout, should_publish_event
 from activities.utils import build_activity_content
 
 PUBLIC = "https://www.w3.org/ns/activitystreams#Public"
+
+
+def _build_attachment(url, movie=None):
+    """Return a list with a single ActivityPub attachment for ``url``."""
+    media_type, _ = mimetypes.guess_type(url)
+    attachment = {
+        "type": "Document",
+        "mediaType": media_type or "image/jpeg",
+        "url": url,
+    }
+    if movie:
+        attachment["name"] = f"Poster: {movie.title}"
+    return [attachment]
 
 
 def _ensure_note_id(watched):
@@ -45,13 +59,7 @@ def _upsert_review_note(user, movie, watched):
         "content": content,
     }
     if movie.poster_url_card:
-        note["attachment"] = [
-            {
-                "type": "Image",
-                "url": movie.poster_url_card,
-                "name": f"Poster: {movie.title}",
-            }
-        ]
+        note["attachment"] = _build_attachment(movie.poster_url_card, movie)
 
     is_update = watched.activity is not None
     activity_id = absolute_url(reverse("activity", args=[uuid4()]))
@@ -131,10 +139,7 @@ def _create_note(user, content, attachment_url=None, kind=None, movie=None):
         "content": content,
     }
     if attachment_url:
-        attachment = {"type": "Image", "url": attachment_url}
-        if movie:
-            attachment["name"] = f"Poster: {movie.title}"
-        note["attachment"] = [attachment]
+        note["attachment"] = _build_attachment(attachment_url, movie)
 
     payload = {
         "@context": ["https://www.w3.org/ns/activitystreams"],
