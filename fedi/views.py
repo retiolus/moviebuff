@@ -226,14 +226,21 @@ def webfinger(request):
         raise Http404
 
     actor_url = absolute_url(reverse("actor", args=[username]))
+    profile_url = absolute_url(reverse("user_profile_legacy", args=[username]))
     data = {
         "subject": f"acct:{username}@{host}",
+        "aliases": [profile_url, actor_url],
         "links": [
             {
                 "rel": "self",
                 "type": "application/activity+json",
                 "href": actor_url,
-            }
+            },
+            {
+                "rel": "http://webfinger.net/rel/profile-page",
+                "type": "text/html",
+                "href": profile_url,
+            },
         ],
     }
     log_evt(
