@@ -38,6 +38,7 @@ class ActorTests(TestCase):
         self.assertTrue(
             data["publicKey"]["publicKeyPem"].startswith("-----BEGIN PUBLIC KEY-----")
         )
+        self.assertEqual(data["endpoints"]["sharedInbox"], "https://example.com/inbox")
 
     def test_actor_html_available_for_non_fedi_enabled(self):
         User = get_user_model()
