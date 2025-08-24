@@ -103,7 +103,9 @@ def render_timeline(request, user):
     include_followers = request.user.is_authenticated and request.user == user
     qs = (
         actor.activities.filter(
-            type__in=["Create", "Update"], payload__object__type="Note"
+            type__in=["Create", "Update"],
+            payload__object__type="Note",
+            deleted_at__isnull=True,
         )
         if actor
         else FediActivity.objects.none()
@@ -343,7 +345,7 @@ def outbox(request, username):
         raise Http404
 
     actor = user.fediactor
-    activities = actor.activities.order_by("-created_at")
+    activities = actor.activities.filter(deleted_at__isnull=True).order_by("-created_at")
     outbox_url = absolute_url(reverse("outbox", args=[username]))
     total = activities.count()
     page = request.GET.get("page")
@@ -527,6 +529,9 @@ def activity(request, activity_id):
     except FediActivity.DoesNotExist:
         raise Http404
 
+    if activity.deleted_at:
+        return HttpResponse(status=410)
+
     response = JsonResponse(activity.payload, content_type="application/activity+json")
     response["Vary"] = "Accept"
     return response
@@ -542,6 +547,9 @@ def note(request, activity_id):
         activity = FediActivity.objects.get(ap_id=activity_url)
     except FediActivity.DoesNotExist:
         raise Http404
+
+    if activity.deleted_at:
+        return HttpResponse(status=410)
 
     obj = activity.payload.get("object", {})
     accept = request.META.get("HTTP_ACCEPT", "")

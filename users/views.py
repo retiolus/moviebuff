@@ -5,6 +5,14 @@ from django.contrib.auth.models import User
 from django.contrib import messages
 from django.core.paginator import Paginator
 from django.utils.safestring import mark_safe
+from django.views.decorators.http import require_POST
+from django.http import (
+    HttpResponseBadRequest,
+    HttpResponseForbidden,
+    HttpResponseRedirect,
+)
+from django.utils import timezone
+from uuid import uuid4
 from .forms import RegisterForm
 from movies.models import Watched, Watchlist, CustomWatchlist, Movie
 from fedi.models import FediActivity
@@ -15,6 +23,7 @@ from fedi.views import (
     _build_tags,
     TIMELINE_PAGE_SIZE,
 )
+from fedi.utils import enqueue_fanout
 
 def home(request):
     return render(request, "users/home.html")
@@ -62,7 +71,9 @@ def user_profile(request, username):
         include_followers = request.user.is_authenticated and request.user == user
         qs = (
             actor.activities.filter(
-                type__in=["Create", "Update"], payload__object__type="Note"
+                type__in=["Create", "Update"],
+                payload__object__type="Note",
+                deleted_at__isnull=True,
             )
             if actor
             else FediActivity.objects.none()
@@ -125,6 +136,50 @@ def user_profile(request, username):
             "active_tab": tab,
         },
     )
+
+
+@require_POST
+@login_required
+def delete_activity(request, username):
+    if request.user.username != username:
+        return HttpResponseForbidden()
+
+    actor = getattr(request.user, "fediactor", None)
+    note_id = request.POST.get("note_id")
+    if not actor or not note_id:
+        return HttpResponseBadRequest("Missing actor or note_id")
+
+    qs = actor.activities.filter(
+        payload__object__id=note_id, type__in=["Create", "Update"]
+    )
+    qs.update(deleted_at=timezone.now(), visibility="deleted")
+
+    if not request.user.userprofile.fedi_enabled:
+        messages.success(request, "Activity deleted.")
+        return HttpResponseRedirect(request.META.get("HTTP_REFERER", "/"))
+
+    delete_payload = {
+        "@context": ["https://www.w3.org/ns/activitystreams"],
+        "id": f"{actor.actor_id}/activities/{uuid4()}",
+        "type": "Delete",
+        "actor": actor.actor_id,
+        "object": note_id,
+        "to": ["https://www.w3.org/ns/activitystreams#Public"],
+        "cc": [actor.followers_url],
+    }
+
+    delete_act = FediActivity.objects.create(
+        actor=actor,
+        ap_id=delete_payload["id"],
+        type="Delete",
+        payload=delete_payload,
+        visibility="public",
+    )
+
+    enqueue_fanout(delete_act)
+
+    messages.success(request, "Activity deleted and federated.")
+    return HttpResponseRedirect(request.META.get("HTTP_REFERER", "/"))
 
 
 @login_required

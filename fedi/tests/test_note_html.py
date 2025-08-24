@@ -1,5 +1,6 @@
 from django.test import TestCase, override_settings
 from django.contrib.auth import get_user_model
+from django.utils import timezone
 from movies.models import Movie
 from fedi.models import FediActivity
 from django.urls import reverse
@@ -65,3 +66,18 @@ class NoteHTMLTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["Content-Type"], "application/activity+json")
         self.assertJSONEqual(response.content, self.note_obj)
+
+    def test_note_gone(self):
+        activity = FediActivity.objects.first()
+        activity.deleted_at = timezone.now()
+        activity.visibility = "deleted"
+        activity.save()
+
+        response = self.client.get(f"/activities/{self.activity_uuid}/note")
+        self.assertEqual(response.status_code, 410)
+
+        response = self.client.get(
+            f"/activities/{self.activity_uuid}",
+            HTTP_ACCEPT="application/activity+json",
+        )
+        self.assertEqual(response.status_code, 410)

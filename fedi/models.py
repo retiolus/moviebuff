@@ -79,6 +79,7 @@ class FediActivity(models.Model):
     type = models.CharField(max_length=50)
     payload = models.JSONField()
     visibility = models.CharField(max_length=20, default="public")
+    deleted_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
