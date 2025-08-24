@@ -39,6 +39,7 @@ def manage_fedi_actor(sender, instance, **kwargs):
             inbox_url=absolute_url(reverse("inbox", args=[username])),
             outbox_url=absolute_url(reverse("outbox", args=[username])),
             followers_url=absolute_url(reverse("followers", args=[username])),
+            following_url=absolute_url(reverse("following", args=[username])),
             discoverable=discoverable,
         )
     elif actor.discoverable != discoverable:

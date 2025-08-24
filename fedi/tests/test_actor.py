@@ -36,6 +36,7 @@ class ActorTests(TestCase):
         self.assertEqual(data["inbox"], "https://example.com/users/alice/inbox")
         self.assertEqual(data["outbox"], "https://example.com/users/alice/outbox")
         self.assertEqual(data["followers"], "https://example.com/users/alice/followers")
+        self.assertEqual(data["following"], "https://example.com/users/alice/following")
         self.assertEqual(
             data["publicKey"]["id"], "https://example.com/users/alice#main-key"
         )
