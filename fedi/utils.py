@@ -224,15 +224,31 @@ def verify_http_signature(request) -> tuple[dict, str]:
     return actor_data, key_id
 
 
-def build_signed_headers(actor, url: str, body: bytes) -> tuple[dict, str]:
-    """Build headers with HTTP signatures for an outgoing request."""
+def build_signed_headers(
+    actor, url: str, body: bytes, method: str = "post"
+) -> tuple[dict, str]:
+    """Build headers with HTTP signatures for an outgoing request.
+
+    Parameters
+    ----------
+    actor: FediActor-like
+        Local actor used to sign the request. Must expose ``actor_id`` and
+        ``private_key_pem`` attributes.
+    url: str
+        Target URL of the request.
+    body: bytes
+        Raw request body. For ``GET`` requests this should be ``b""``.
+    method: str, optional
+        HTTP method used for the request. Defaults to ``"post"``.
+    """
     parsed = urlparse(url)
     host = parsed.netloc
     path = parsed.path or "/"
     date = formatdate(timeval=None, localtime=False, usegmt=True)
     digest = base64.b64encode(hashlib.sha256(body).digest()).decode()
+    method = method.lower()
     signed_string = (
-        f"(request-target): post {path}\n"
+        f"(request-target): {method} {path}\n"
         f"host: {host}\n"
         f"date: {date}\n"
         f"digest: SHA-256={digest}"

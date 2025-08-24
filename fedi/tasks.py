@@ -1,5 +1,7 @@
 import time
+from datetime import timedelta
 from django.conf import settings
+from django.utils import timezone
 
 from .models import FediActivity, FediFollower, FediDelivery
 from .utils import post_activity, fetch_actor, HttpSignatureError
@@ -94,4 +96,53 @@ def deliver_activity(activity_id, follower_id):
     except Exception as exc:  # pragma: no cover - unexpected errors
         log_evt("delivery.exception", error=str(exc))
         return False
+
+
+def backfill_posts(follower_id, limit: int = 20, max_age_days: int = 90) -> int:
+    """Push the most recent activities to a newly accepted follower.
+
+    Parameters
+    ----------
+    follower_id: int
+        Identifier of the :class:`FediFollower`.
+    limit: int, optional
+        Maximum number of activities to deliver. Defaults to ``20``.
+    max_age_days: int, optional
+        Only activities newer than this many days are considered. ``None``
+        disables the age check.
+
+    Returns
+    -------
+    int
+        Number of activities delivered.
+    """
+    try:
+        fol = FediFollower.objects.select_related("actor").get(id=follower_id)
+    except FediFollower.DoesNotExist:
+        return 0
+
+    if fol.state != FediFollower.ACCEPTED:
+        return 0
+
+    qs = FediActivity.objects.filter(
+        actor=fol.actor,
+        type="Create",
+        payload__object__type="Note",
+        visibility__in=["public", "followers"],
+        deleted_at__isnull=True,
+    ).order_by("-created_at")
+
+    if max_age_days is not None:
+        cutoff = timezone.now() - timedelta(days=max_age_days)
+        qs = qs.filter(created_at__gte=cutoff)
+
+    activities = list(qs[:limit])
+    delivered = 0
+    log_evt("backfill.start", follower_id=fol.id, activities=len(activities))
+    for act in reversed(activities):
+        deliver_activity(act.id, fol.id)
+        delivered += 1
+        time.sleep(0.2)
+    log_evt("backfill.done", follower_id=fol.id, delivered=delivered)
+    return delivered
 

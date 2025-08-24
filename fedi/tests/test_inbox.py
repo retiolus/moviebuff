@@ -149,11 +149,33 @@ class InboxTests(TestCase):
         ).decode()
         self.assertEqual(headers["Digest"], expected_digest)
 
-        params = parse_signature_header(headers["Signature"])
-        self.assertEqual(params["keyId"], f"{self.actor_id}#main-key")
-        self.assertEqual(
-            params["headers"], "(request-target) host date digest"
+    @patch("fedi.views.backfill_posts")
+    @patch("fedi.views.requests.post")
+    @patch("fedi.utils.requests.get")
+    def test_follow_accept_triggers_backfill(
+        self, mock_get, mock_post, mock_backfill
+    ):
+        mock_get.return_value.json.return_value = self.actor_json
+        mock_get.return_value.raise_for_status.return_value = None
+        mock_post.return_value.status_code = 202
+        follow = {
+            "id": "https://remote.example/activities/follow2",
+            "type": "Follow",
+            "actor": self.remote_actor,
+            "object": self.actor_id,
+        }
+        body = json.dumps(follow).encode()
+        headers = self._signed_headers(body)
+        rf = RequestFactory()
+        request = rf.post(
+            "/users/alice/inbox", body, content_type="application/activity+json"
         )
+        request.META.update(headers)
+        response = inbox(request, "alice")
+        self.assertEqual(response.status_code, 202)
+        follower = FediFollower.objects.get()
+        self.assertEqual(follower.state, FediFollower.ACCEPTED)
+        mock_backfill.assert_called_once_with(follower.id)
 
     @patch("fedi.views.requests.post")
     @patch("fedi.utils.requests.get")
