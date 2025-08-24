@@ -23,6 +23,7 @@ from fedi.views import (
     _sanitize_html,
     _build_tags,
     TIMELINE_PAGE_SIZE,
+    _attachment_url,
 )
 from fedi.utils import enqueue_fanout
 
@@ -111,7 +112,8 @@ def user_profile(request, username):
             movie = movies.get(mid)
             title = movie.title if movie else obj.get("content", "")
             year = movie.release_date.year if movie and movie.release_date else None
-            poster = movie.poster_url_small if movie else ""
+            attachment_url = _attachment_url(obj)
+            poster = movie.poster_url_small if movie else attachment_url
             content = _sanitize_html(obj.get("content", ""))
             tags = _build_tags(content)
             created = act["created_at"]

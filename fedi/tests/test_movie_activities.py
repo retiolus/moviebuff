@@ -39,10 +39,11 @@ class MovieActivityTests(TestCase):
             f'href="https://example.com/movies/details/{self.movie.id}/"',
             obj["content"],
         )
-        self.assertEqual(obj["attachment"][0]["url"], self.movie.poster_url_card)
-        self.assertEqual(
-            obj["attachment"][0]["name"], f"Poster: {self.movie.title}"
-        )
+        attachment = obj["attachment"][0]
+        self.assertEqual(attachment["url"], self.movie.poster_url_card)
+        self.assertEqual(attachment["name"], f"Poster: {self.movie.title}")
+        self.assertEqual(attachment["type"], "Document")
+        self.assertTrue(attachment["mediaType"].startswith("image/"))
         self.assertEqual(obj["url"], obj["id"])
         self.assertEqual(obj["attributedTo"], self.user.fediactor.actor_id)
         self.assertEqual(
@@ -68,7 +69,10 @@ class MovieActivityTests(TestCase):
         obj = activity.payload["object"]
         self.assertIn("Watched", obj["content"])
         self.assertIn(str(watched.watched_date.date()), obj["content"])
-        self.assertEqual(obj["attachment"][0]["url"], self.movie.poster_url_card)
+        attachment = obj["attachment"][0]
+        self.assertEqual(attachment["url"], self.movie.poster_url_card)
+        self.assertEqual(attachment["type"], "Document")
+        self.assertTrue(attachment["mediaType"].startswith("image/"))
         self.assertIn("#Movie", obj["content"])
         self.assertIn("#Watched", obj["content"])
 
@@ -103,7 +107,10 @@ class MovieActivityTests(TestCase):
         self.assertIn("Rated", obj["content"])
         self.assertIn("4.0", obj["content"])
         self.assertIn("⭐️⭐️⭐️⭐️", obj["content"])
-        self.assertEqual(obj["attachment"][0]["url"], self.movie.poster_url_card)
+        attachment = obj["attachment"][0]
+        self.assertEqual(attachment["url"], self.movie.poster_url_card)
+        self.assertEqual(attachment["type"], "Document")
+        self.assertTrue(attachment["mediaType"].startswith("image/"))
         self.assertIn("#Rated", obj["content"])
 
     def test_rating_update_updates_existing_activity(self):
@@ -140,7 +147,10 @@ class MovieActivityTests(TestCase):
         self.assertIn("#Watched", obj["content"])
         self.assertEqual(obj["url"], obj["id"])
         self.assertEqual(obj["attributedTo"], self.user.fediactor.actor_id)
-        self.assertEqual(obj["attachment"][0]["url"], self.movie.poster_url_card)
+        attachment = obj["attachment"][0]
+        self.assertEqual(attachment["url"], self.movie.poster_url_card)
+        self.assertEqual(attachment["type"], "Document")
+        self.assertTrue(attachment["mediaType"].startswith("image/"))
 
     def test_review_update_has_full_object(self):
         watched = Watched.objects.create(
