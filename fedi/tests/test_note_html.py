@@ -65,6 +65,7 @@ class NoteHTMLTests(TestCase):
             html=True,
         )
         self.assertContains(response, f'href="https://example.com/notes/{self.note_uuid}"')
+        self.assertContains(response, "0 replies")
 
     def test_note_json(self):
         response = self.client.get(

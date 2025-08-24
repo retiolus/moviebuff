@@ -67,6 +67,7 @@ class TimelineHTMLTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "new content")
         self.assertContains(response, f'href="{self.note_id}"')
+        self.assertContains(response, "0 replies")
 
     def test_profile_activity_permalink(self):
         response = self.client.get("/users/alice?tab=activity")

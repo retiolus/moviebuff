@@ -20,6 +20,7 @@ import uuid
 import logging
 import bleach
 
+from django.db.models import Count
 from .models import FediFollower, FediFollowing, FediActivity, FediReply
 from users.models import get_or_create_profile
 from movies.models import Movie
@@ -171,6 +172,7 @@ def render_timeline(request, user):
     paginator = Paginator(deduped, TIMELINE_PAGE_SIZE)
     page_obj = paginator.get_page(request.GET.get("page"))
     movie_ids = []
+    note_ids = []
     for act in page_obj.object_list:
         obj = act["payload"].get("object", {})
         mid = (
@@ -179,7 +181,18 @@ def render_timeline(request, user):
         )
         if mid:
             movie_ids.append(mid)
+        note_id = obj.get("id")
+        if note_id:
+            note_ids.append(note_id)
     movies = Movie.objects.in_bulk(movie_ids)
+    reply_counts = {
+        r["parent_note_id"]: r["c"]
+        for r in FediReply.objects.filter(
+            parent_note_id__in=note_ids, deleted_at__isnull=True
+        )
+        .values("parent_note_id")
+        .annotate(c=Count("id"))
+    }
     activities = []
     for act in page_obj.object_list:
         obj = act["payload"].get("object", {})
@@ -196,12 +209,15 @@ def render_timeline(request, user):
         tags = _build_tags(content)
         created = act["created_at"]
         note_id = obj.get("id")
+        replies = reply_counts.get(note_id, 0)
         meta = format_html(
-            '<time datetime="{}" title="{}">{} ago</time> • <a href="{}">Permalink</a> • {}',
+            '<time datetime="{}" title="{}">{} ago</time> • <a href="{}">Permalink</a> • <a href="{}">{} replies</a> • {}',
             created.isoformat(),
             created.strftime("%Y-%m-%d %H:%M"),
             timesince(created),
             note_id,
+            note_id,
+            replies,
             act["visibility"].capitalize(),
         )
         headline_text = f"{title} ({year})" if year else title
@@ -638,12 +654,18 @@ def note_object(request, note_uuid):
     content = mark_safe(_sanitize_html(obj.get("content", "")))
     tags = _build_tags(content)
     created = act.created_at
+    replies = (
+        FediReply.objects.filter(parent_note_id=note_id, deleted_at__isnull=True)
+        .count()
+    )
     meta = format_html(
-        '<time datetime="{}" title="{}">{} ago</time> • <a href="{}">Permalink</a> • {}',
+        '<time datetime="{}" title="{}">{} ago</time> • <a href="{}">Permalink</a> • <a href="{}">{} replies</a> • {}',
         created.isoformat(),
         created.strftime("%Y-%m-%d %H:%M"),
         timesince(created),
         note_id,
+        note_id,
+        replies,
         act.visibility.capitalize(),
     )
     headline_text = f"{title} ({year})" if year else title
@@ -696,12 +718,18 @@ def note(request, activity_id):
     tags = _build_tags(content)
     created = activity.created_at
     note_id = obj.get("id")
+    replies = (
+        FediReply.objects.filter(parent_note_id=note_id, deleted_at__isnull=True)
+        .count()
+    )
     meta = format_html(
-        '<time datetime="{}" title="{}">{} ago</time> • <a href="{}">Permalink</a> • {}',
+        '<time datetime="{}" title="{}">{} ago</time> • <a href="{}">Permalink</a> • <a href="{}">{} replies</a> • {}',
         created.isoformat(),
         created.strftime("%Y-%m-%d %H:%M"),
         timesince(created),
         note_id,
+        note_id,
+        replies,
         activity.visibility.capitalize(),
     )
     headline_text = f"{title} ({year})" if year else title
