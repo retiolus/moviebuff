@@ -10,6 +10,32 @@
 <div class="container my-4">
   <h1 class="h5 mb-3">Permalink</h1>
   {% include 'moviebuff/partials/activity_card.html' with thumb_url=thumb_url headline_text=headline_text body_html=body_html meta=meta headline_href=headline_href outer_class='p-3 border rounded' %}
+  <h2 class="h5 mt-4">Replies</h2>
+  {% if replies %}
+  <ol class="list-unstyled">
+    {% for r in replies %}
+    <li class="d-flex mb-3">
+      <div class="me-2">
+        {% if r.author_avatar_url %}
+        <img src="{{ r.author_avatar_url }}" alt="" width="48" height="48" class="rounded" />
+        {% else %}
+        <div class="rounded bg-light" style="width:48px;height:48px;"></div>
+        {% endif %}
+      </div>
+      <div>
+        <div class="small mb-1">
+          <a href="{{ r.author_profile_url }}">{{ r.author_display_name|default:r.author_username }}</a>
+          &bull;
+          <time datetime="{{ r.published|date:'c' }}" title="{{ r.published|date:'Y-m-d H:i' }}">{{ r.published|timesince }} ago</time>
+        </div>
+        <div>{{ r.content_html|safe }}</div>
+      </div>
+    </li>
+    {% endfor %}
+  </ol>
+  {% else %}
+  <p>No replies yet.</p>
+  {% endif %}
   {% if request.user.is_authenticated and owner and request.user == owner and note_id %}
   <div class="mt-3">
     <form method="post" action="{% url 'delete_activity' owner.username %}" class="d-inline">
