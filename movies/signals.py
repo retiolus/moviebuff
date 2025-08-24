@@ -52,9 +52,12 @@ def _upsert_review_note(user, movie, watched):
     if movie.poster_url_card:
         note["attachment"] = [{"type": "Image", "url": movie.poster_url_card}]
 
-    already_exists = FediActivity.objects.filter(
-        actor=actor, payload__object__id=note_id, type="Create", deleted_at__isnull=True
-    ).exists()
+    existing_qs = FediActivity.objects.filter(
+        actor=actor, payload__object__id=note_id, deleted_at__isnull=True
+    )
+    already_exists = existing_qs.exists()
+    if already_exists:
+        existing_qs.delete()
     activity = {
         "@context": ["https://www.w3.org/ns/activitystreams"],
         "id": absolute_url(reverse("activity", args=[uuid4()])),
