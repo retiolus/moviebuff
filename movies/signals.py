@@ -32,8 +32,9 @@ def _create_note(user, content, attachment_url=None, kind=None, movie=None):
         if publish and movie and not should_publish_event(actor.id, kind, movie.id):
             return
     activity_uuid = uuid.uuid4()
+    note_uuid = uuid.uuid4()
     activity_id = absolute_url(reverse("activity", args=[activity_uuid]))
-    note_id = f"{activity_id}/note"
+    note_id = absolute_url(reverse("note_object", args=[note_uuid]))
     note = {
         "id": note_id,
         "type": "Note",

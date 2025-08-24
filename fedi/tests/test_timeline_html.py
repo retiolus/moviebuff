@@ -24,7 +24,7 @@ class TimelineHTMLTests(TestCase):
             release_date="2020-01-01",
             tmdb_poster_path="https://img.example/film.jpg",
         )
-        note_id = f"https://example.com/note/{uuid.uuid4()}"
+        note_id = f"https://example.com/notes/{uuid.uuid4()}"
         obj1 = {
             "id": note_id,
             "type": "Note",
