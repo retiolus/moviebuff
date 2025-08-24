@@ -2,6 +2,7 @@ from django.db import models
 from django.contrib.auth.models import User
 from django.core.validators import MaxValueValidator, MinValueValidator
 from urllib.parse import urlparse
+import uuid
 
 from .utils import tmdb_poster_url
 
@@ -57,6 +58,8 @@ class Watched(models.Model):
         blank=True
     )
     review = models.TextField(max_length=500, blank=True)
+    fedi_review_uuid = models.UUIDField(null=True, blank=True, editable=False)
+    fedi_note_id = models.URLField(null=True, blank=True, editable=False)
 
 
 class Watchlist(models.Model):
