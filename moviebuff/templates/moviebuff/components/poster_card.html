@@ -1,0 +1,19 @@
+<div class="card h-100 shadow-sm">
+    <div class="ratio ratio-2x3">
+        {% if poster_url %}
+            <img src="{{ poster_url }}" class="img-fluid w-100 h-100 object-fit-cover rounded-top" alt="Poster: {{ title }} ({{ year }})" loading="lazy">
+        {% else %}
+            <div class="bg-light d-flex align-items-center justify-content-center text-muted rounded-top">
+                {{ title|truncatechars:20 }}
+            </div>
+        {% endif %}
+    </div>
+    <div class="card-body p-2">
+        <div class="fw-semibold text-truncate">{{ title }}</div>
+        <div class="small text-muted">{{ year }}</div>
+    </div>
+    {% if footer_html %}
+        <div class="card-footer p-2 small text-muted">{{ footer_html|safe }}</div>
+    {% endif %}
+    <a href="{{ href }}" class="stretched-link"><span class="visually-hidden">{{ title }}</span></a>
+</div>
