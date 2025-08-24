@@ -53,6 +53,7 @@ class MovieActivityTests(TestCase):
         obj = activity.payload["object"]
         self.assertIn("watched", obj["content"])
         self.assertIn(str(watched.watched_date.date()), obj["content"])
+        self.assertEqual(obj["attachment"][0]["url"], self.movie.poster_url_card)
 
     @patch("fedi.tasks.deliver_activity")
     def test_watched_logged_delivers_to_followers(self, deliver_mock):
@@ -84,6 +85,7 @@ class MovieActivityTests(TestCase):
         obj = activity.payload["object"]
         self.assertIn("rated", obj["content"])
         self.assertIn("4.0", obj["content"])
+        self.assertEqual(obj["attachment"][0]["url"], self.movie.poster_url_card)
 
     def test_rating_update_coalesced(self):
         watched = Watched.objects.create(
@@ -112,6 +114,7 @@ class MovieActivityTests(TestCase):
         self.assertIn("Great!", obj["content"])
         self.assertIn("Read on MovieBuff", obj["content"])
         self.assertEqual(obj["url"], f"https://example.com/movies/details/{self.movie.id}")
+        self.assertEqual(obj["attachment"][0]["url"], self.movie.poster_url_card)
 
     def test_no_activity_when_disabled(self):
         profile = self.user.userprofile

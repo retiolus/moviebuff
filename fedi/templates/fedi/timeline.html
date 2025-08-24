@@ -11,32 +11,11 @@
 <h1>Activity of @{{ profile_user.username }}</h1>
 <div role="feed">
 {% for act in activities %}
-<article class="card mb-3" role="article">
-  <div class="row g-0">
-    {% if act.poster_url %}
-    <div class="col-md-2">
-      <img src="{{ act.poster_url }}" alt="Poster: {{ act.title }}{% if act.year %} ({{ act.year }}){% endif %}" class="img-fluid" loading="lazy">
-    </div>
-    {% endif %}
-    <div class="col">
-      <div class="card-body">
-        <h2 class="card-title h5"><a href="{{ act.movie_url }}">{{ act.title }}{% if act.year %} ({{ act.year }}){% endif %}</a></h2>
-        <p class="card-text">{{ act.content|safe }}</p>
-        {% if act.rating %}<p class="card-text">⭐ {{ act.rating }}/5</p>{% endif %}
-        {% if act.tags %}
-        <p class="card-text">{% for tag in act.tags %}<a href="#" class="me-1">#{{ tag }}</a>{% endfor %}</p>
-        {% endif %}
-        <p class="card-text"><small class="text-body-secondary">
-            <time datetime="{{ act.created_at|date:'c' }}" title="{{ act.created_at|date:'Y-m-d H:i' }}">{{ act.created_at|timesince }} ago</time>
-            • <a href="{{ act.note_id }}">Permalink</a>
-            • {{ act.visibility|capfirst }}
-        </small></p>
-      </div>
-    </div>
-  </div>
-</article>
+  <article role="article">
+    {% include 'moviebuff/components/activity_item.html' with thumb_url=act.poster_url movie_title=act.title year=act.year summary=act.content hashtags=act.tags meta=act.meta movie_href=act.movie_url outer_class='p-3 border rounded mb-3' %}
+  </article>
 {% empty %}
-<p>No activity yet. <a href="{% url 'search_movies' %}">Search</a></p>
+  <p>No activity yet. <a href="{% url 'search_movies' %}">Search</a></p>
 {% endfor %}
 </div>
 <nav aria-label="Pagination">

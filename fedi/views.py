@@ -8,6 +8,7 @@ from django.shortcuts import get_object_or_404, render
 from django.core.paginator import Paginator
 from django.utils.safestring import mark_safe
 from django.utils.timesince import timesince
+from django.utils.html import format_html
 from urllib.parse import urlparse
 from math import ceil
 import json
@@ -127,8 +128,17 @@ def render_timeline(request, user):
         )
         poster = movie.poster_url_small if movie else ""
         content = _sanitize_html(obj.get("content", ""))
-        rating = _extract_rating(content)
         tags = _build_tags(content)
+        created = act["created_at"]
+        note_id = obj.get("id")
+        meta = format_html(
+            '<time datetime="{}" title="{}">{} ago</time> • <a href="{}">Permalink</a> • {}',
+            created.isoformat(),
+            created.strftime("%Y-%m-%d %H:%M"),
+            timesince(created),
+            note_id,
+            act["visibility"].capitalize(),
+        )
         activities.append(
             {
                 "title": title,
@@ -136,11 +146,8 @@ def render_timeline(request, user):
                 "movie_url": url,
                 "poster_url": poster,
                 "content": mark_safe(content),
-                "rating": rating,
                 "tags": tags,
-                "note_id": obj.get("id"),
-                "created_at": act["created_at"],
-                "visibility": act["visibility"],
+                "meta": meta,
             }
         )
     actor_url = absolute_url(reverse("actor", args=[user.username]))
