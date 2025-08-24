@@ -1,0 +1,62 @@
+from django.test import TestCase, override_settings
+from django.contrib.auth import get_user_model
+from movies.models import Movie
+from fedi.models import FediActivity
+from django.urls import reverse
+import uuid
+
+@override_settings(
+    ACTIVITYPUB_ENABLED=True,
+    ACTIVITYPUB_DOMAIN="https://example.com",
+    ROOT_URLCONF="moviebuff.urls",
+)
+class NoteHTMLTests(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.user = User.objects.create_user(username="alice", password="pwd")
+        profile = self.user.userprofile
+        profile.fedi_enabled = True
+        profile.save()
+        self.actor = self.user.fediactor
+        self.movie = Movie.objects.create(
+            tmdb_id=1,
+            title="The Film",
+            overview="Test",
+            release_date="2020-01-01",
+            tmdb_poster_path="https://img.example/film.jpg",
+        )
+        self.activity_uuid = uuid.uuid4()
+        activity_url = f"https://example.com/activities/{self.activity_uuid}"
+        note_id = f"{activity_url}/note"
+        obj = {
+            "id": note_id,
+            "type": "Note",
+            "content": "hello world",
+            "url": f"https://example.com/movies/details/{self.movie.id}",
+        }
+        payload = {
+            "@context": ["https://www.w3.org/ns/activitystreams"],
+            "id": activity_url,
+            "type": "Create",
+            "actor": self.actor.actor_id,
+            "object": obj,
+        }
+        FediActivity.objects.create(
+            actor=self.actor, ap_id=activity_url, type="Create", payload=payload
+        )
+        self.note_obj = obj
+
+    def test_note_html(self):
+        response = self.client.get(f"/activities/{self.activity_uuid}/note")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Permalink")
+        self.assertContains(response, "hello world")
+
+    def test_note_json(self):
+        response = self.client.get(
+            f"/activities/{self.activity_uuid}/note",
+            HTTP_ACCEPT="application/activity+json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "application/activity+json")
+        self.assertJSONEqual(response.content, self.note_obj)

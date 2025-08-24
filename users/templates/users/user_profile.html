@@ -33,7 +33,7 @@
       {% endfor %}
     </div>
     {% else %}
-    <p>No movies yet.</p>
+    <p>No movies yet. <a href="{% url 'search_movies' %}">Search</a></p>
     {% endif %}
     <h2 class="h4 mb-3">Watched Movies</h2>
     {% if watched_movies %}
@@ -55,7 +55,7 @@
       {% endfor %}
     </div>
     {% else %}
-    <p>No movies yet.</p>
+    <p>No movies yet. <a href="{% url 'search_movies' %}">Search</a></p>
     {% endif %}
   </section>
   {% elif active_tab == 'activity' %}
@@ -93,7 +93,7 @@
     </nav>
     {% endif %}
     {% else %}
-    <p>No activity yet.</p>
+    <p>No activity yet. <a href="{% url 'search_movies' %}">Search</a></p>
     {% endif %}
   </section>
   {% else %}

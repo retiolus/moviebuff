@@ -7,6 +7,7 @@ from django.core.cache import cache
 from django.shortcuts import get_object_or_404, render
 from django.core.paginator import Paginator
 from django.utils.safestring import mark_safe
+from django.utils.timesince import timesince
 from urllib.parse import urlparse
 from math import ceil
 import json
@@ -431,6 +432,44 @@ def activity(request, activity_id):
     response = JsonResponse(activity.payload, content_type="application/activity+json")
     response["Vary"] = "Accept"
     return response
+
+
+def note(request, activity_id):
+    """Render a permalink page for a Note."""
+    if not settings.ACTIVITYPUB_ENABLED:
+        raise Http404
+
+    activity_url = absolute_url(reverse("activity", args=[str(activity_id)]))
+    try:
+        activity = FediActivity.objects.get(ap_id=activity_url)
+    except FediActivity.DoesNotExist:
+        raise Http404
+
+    obj = activity.payload.get("object", {})
+    accept = request.META.get("HTTP_ACCEPT", "")
+    if "application/activity+json" in accept or "application/ld+json" in accept:
+        return JsonResponse(obj, content_type="application/activity+json")
+
+    url = obj.get("url")
+    mid = _extract_movie_id(url)
+    movie = Movie.objects.filter(id=mid).first() if mid else None
+    title = movie.title if movie else obj.get("content", "")
+    year = movie.release_date.year if movie and movie.release_date else None
+    poster = movie.tmdb_poster_path if movie else None
+    content = mark_safe(_sanitize_html(obj.get("content", "")))
+    tags = _build_tags(content)
+    meta = f"{timesince(activity.created_at)} ago • {activity.visibility.capitalize()}"
+
+    context = {
+        "title": title,
+        "year": year,
+        "movie_url": url,
+        "poster_url": poster,
+        "content": content,
+        "tags": tags,
+        "meta": meta,
+    }
+    return render(request, "fedi/note.html", context)
 
 
 @csrf_exempt

@@ -1,0 +1,10 @@
+{% extends 'moviebuff/base.html' %}
+
+{% block title %}Permalink{% endblock %}
+
+{% block content %}
+<div class="container my-4">
+  <h1 class="h5 mb-3">Permalink</h1>
+  {% include 'moviebuff/components/activity_item.html' with thumb_url=poster_url movie_title=title year=year summary=content hashtags=tags meta=meta movie_href=movie_url outer_class='p-3 border rounded' %}
+</div>
+{% endblock %}
