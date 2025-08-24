@@ -1,10 +1,6 @@
 {% for movie in page_obj %}
     {% url 'handle_movie_redirect' movie.id as movie_url %}
     <div class="col d-flex justify-content-center">
-        {% if movie.poster_path %}
-            {% include 'moviebuff/components/poster_card.html' with poster_url="https://image.tmdb.org/t/p/w600_and_h900_bestv2"|add:movie.poster_path title=movie.title year=movie.release_date|default_if_none:''|slice:":4" href=movie_url %}
-        {% else %}
-            {% include 'moviebuff/components/poster_card.html' with poster_url='' title=movie.title year=movie.release_date|default_if_none:''|slice:":4" href=movie_url %}
-        {% endif %}
+        {% include 'partials/poster_card.html' with poster_url=movie.poster_url title=movie.title year=movie.release_date|default_if_none:''|slice:":4" href=movie_url %}
     </div>
 {% endfor %}

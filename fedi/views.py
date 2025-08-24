@@ -125,7 +125,7 @@ def render_timeline(request, user):
         year = (
             movie.release_date.year if movie and movie.release_date else None
         )
-        poster = movie.tmdb_poster_path if movie else None
+        poster = movie.poster_url_small if movie else ""
         content = _sanitize_html(obj.get("content", ""))
         rating = _extract_rating(content)
         tags = _build_tags(content)
@@ -455,7 +455,7 @@ def note(request, activity_id):
     movie = Movie.objects.filter(id=mid).first() if mid else None
     title = movie.title if movie else obj.get("content", "")
     year = movie.release_date.year if movie and movie.release_date else None
-    poster = movie.tmdb_poster_path if movie else None
+    poster = movie.poster_url_small if movie else ""
     content = mark_safe(_sanitize_html(obj.get("content", "")))
     tags = _build_tags(content)
     meta = f"{timesince(activity.created_at)} ago • {activity.visibility.capitalize()}"

@@ -34,7 +34,7 @@ class MovieActivityTests(TestCase):
         activity = FediActivity.objects.order_by("-id").first()
         obj = activity.payload["object"]
         self.assertIn("added", obj["content"])
-        self.assertEqual(obj["attachment"][0]["url"], self.movie.tmdb_poster_path)
+        self.assertEqual(obj["attachment"][0]["url"], self.movie.poster_url_card)
         self.assertEqual(obj["url"], f"https://example.com/movies/details/{self.movie.id}")
 
     def test_watchlist_toggle_coalesces_activity(self):

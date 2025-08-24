@@ -7,7 +7,13 @@
     <div class="row g-4">
         <div class="col-md-4">
             <div class="ratio ratio-2x3">
-                <img src="{{ movie.tmdb_poster_path }}" class="img-fluid rounded" alt="{{ movie.title }} poster">
+                {% if movie.poster_url_large %}
+                    <img src="{{ movie.poster_url_large }}" class="img-fluid rounded" alt="{{ movie.title }} poster">
+                {% else %}
+                    <div class="bg-light d-flex align-items-center justify-content-center text-muted rounded">
+                        {{ movie.title|truncatechars:20 }}
+                    </div>
+                {% endif %}
             </div>
             <button id="watchlist-toggle" class="w-100 mt-3 btn btn-{% if is_in_watchlist %}outline-secondary{% else %}primary{% endif %} btn-sm" data-url="{% url 'toggle_watchlist' movie.id %}">
                 {% if is_in_watchlist %}Remove from Watchlist{% else %}Add to Watchlist{% endif %}

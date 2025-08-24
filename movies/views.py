@@ -9,6 +9,7 @@ from django.views.decorators.http import require_POST
 from django.contrib.auth.decorators import login_required
 from django.utils.html import escape
 from .models import Movie, Watched, Watchlist, CustomWatchlist, CustomWatchlistItem
+from .utils import tmdb_poster_url
 from connectors.tmdb_connector import TMDbConnector
 from django.conf import settings
 from .forms import WatchedForm, WatchlistForm
@@ -18,6 +19,8 @@ def search_movies(request):
     if query:
         tmdb_connector = TMDbConnector(api_key=settings.TMDB_API_KEY)
         results = tmdb_connector.search_movie(query)
+        for m in results:
+            m["poster_url"] = tmdb_poster_url(m.get("poster_path"), size="w342")
         paginator = Paginator(results, 10)
         page_number = request.GET.get('page')
         page_obj = paginator.get_page(page_number)
@@ -70,7 +73,7 @@ def movie_details(request, movie_id):
         movie.tmdb_vote_average = movie_data.get('vote_average', movie.tmdb_vote_average)
         movie.tmdb_vote_count = movie_data.get('vote_count', movie.tmdb_vote_count)
         movie.imdb_id = movie_data.get('imdb_id', movie.imdb_id)
-        movie.tmdb_poster_path = "https://image.tmdb.org/t/p/w600_and_h900_bestv2" + movie_data.get('poster_path', movie.tmdb_poster_path.split("/")[-1])
+        movie.tmdb_poster_path = movie_data.get('poster_path', movie.poster_path)
         movie.last_updated = current_time
         movie.save()
 
@@ -287,7 +290,7 @@ def handle_tmdb_redirect(request, tmdb_id):
             title=movie_data['title'],
             overview=movie_data['overview'],
             release_date=movie_data['release_date'],
-            tmdb_poster_path="https://image.tmdb.org/t/p/w600_and_h900_bestv2" + movie_data['poster_path']
+            tmdb_poster_path=movie_data['poster_path']
         )
         return redirect('movie_details', movie_id=movie.id)
 

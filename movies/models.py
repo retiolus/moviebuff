@@ -1,6 +1,9 @@
 from django.db import models
 from django.contrib.auth.models import User
 from django.core.validators import MaxValueValidator, MinValueValidator
+from urllib.parse import urlparse
+
+from .utils import tmdb_poster_url
 
 
 class Movie(models.Model):
@@ -16,6 +19,31 @@ class Movie(models.Model):
     tmdb_vote_count = models.IntegerField(null=True, blank=True)
     imdb_id = models.TextField(null=True, blank=True)
     last_updated = models.IntegerField(null=True, blank=True)
+
+    @property
+    def poster_path(self):
+        if not self.tmdb_poster_path:
+            return ""
+        path = self.tmdb_poster_path
+        if path.startswith("http://") or path.startswith("https://"):
+            path = urlparse(path).path
+        if "/" in path:
+            path = "/" + path.split("/")[-1]
+        if not path.startswith("/"):
+            path = "/" + path
+        return path
+
+    @property
+    def poster_url_small(self):
+        return tmdb_poster_url(self.poster_path, size="w154")
+
+    @property
+    def poster_url_card(self):
+        return tmdb_poster_url(self.poster_path, size="w342")
+
+    @property
+    def poster_url_large(self):
+        return tmdb_poster_url(self.poster_path, size="w500")
 
 
 class Watched(models.Model):

@@ -1,7 +1,11 @@
 <div class="card h-100">
     <a href="{% url 'movie_details' movie.movie.id %}">
         <div class="ratio" style="--bs-aspect-ratio: 150%;">
-            <img src="{{ movie.movie.tmdb_poster_path }}" class="img-fluid position-absolute top-0 start-0 w-100 h-100 object-fit-cover" alt="{{ movie.movie.title }} poster" loading="lazy" width="400" height="600">
+            {% if movie.movie.poster_url_card %}
+                <img src="{{ movie.movie.poster_url_card }}" class="img-fluid position-absolute top-0 start-0 w-100 h-100 object-fit-cover" alt="{{ movie.movie.title }} poster" loading="lazy" width="400" height="600">
+            {% else %}
+                <div class="bg-light d-flex align-items-center justify-content-center text-muted rounded">{{ movie.movie.title|truncatechars:20 }}</div>
+            {% endif %}
         </div>
     </a>
     <div class="card-body">
