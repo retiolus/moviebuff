@@ -5,6 +5,8 @@ from django.contrib.auth.models import User
 from django.contrib import messages
 from django.core.paginator import Paginator
 from django.utils.safestring import mark_safe
+from django.utils.html import format_html
+from django.utils.timesince import timesince
 from django.views.decorators.http import require_POST
 from django.http import (
     HttpResponseBadRequest,
@@ -101,6 +103,7 @@ def user_profile(request, username):
         for act in page_obj.object_list:
             obj = act["payload"].get("object", {})
             url = obj.get("url")
+            note_id = obj.get("id")
             mid = _extract_movie_id(url)
             movie = movies.get(mid)
             title = movie.title if movie else obj.get("content", "")
@@ -109,6 +112,15 @@ def user_profile(request, username):
             content = _sanitize_html(obj.get("content", ""))
             rating = _extract_rating(content)
             tags = _build_tags(content)
+            created = act["created_at"]
+            meta = format_html(
+                '<time datetime="{}" title="{}">{} ago</time> • <a href="{}">Permalink</a> • {}',
+                created.isoformat(),
+                created.strftime("%Y-%m-%d %H:%M"),
+                timesince(created),
+                note_id,
+                act["visibility"].capitalize(),
+            )
             activities.append(
                 {
                     "title": title,
@@ -118,9 +130,8 @@ def user_profile(request, username):
                     "content": mark_safe(content),
                     "rating": rating,
                     "tags": tags,
-                    "note_id": obj.get("id"),
-                    "created_at": act["created_at"],
-                    "visibility": act["visibility"],
+                    "note_id": note_id,
+                    "meta": meta,
                 }
             )
 

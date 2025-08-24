@@ -24,9 +24,9 @@ class TimelineHTMLTests(TestCase):
             release_date="2020-01-01",
             tmdb_poster_path="https://img.example/film.jpg",
         )
-        note_id = f"https://example.com/notes/{uuid.uuid4()}"
+        self.note_id = f"https://example.com/notes/{uuid.uuid4()}"
         obj1 = {
-            "id": note_id,
+            "id": self.note_id,
             "type": "Note",
             "content": "old content",
             "url": f"https://example.com/movies/details/{self.movie.id}",
@@ -66,3 +66,9 @@ class TimelineHTMLTests(TestCase):
         response = self.client.get("/users/alice/outbox")
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "new content")
+        self.assertContains(response, f'href="{self.note_id}"')
+
+    def test_profile_activity_permalink(self):
+        response = self.client.get("/users/alice?tab=activity")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, f'href="{self.note_id}"')
