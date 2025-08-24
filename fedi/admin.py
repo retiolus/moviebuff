@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import FediActor, FediFollower, FediActivity, FediDelivery
+from .models import FediActor, FediFollower, FediFollowing, FediActivity, FediDelivery
 
 
 @admin.register(FediActor)
@@ -10,6 +10,12 @@ class FediActorAdmin(admin.ModelAdmin):
 
 @admin.register(FediFollower)
 class FediFollowerAdmin(admin.ModelAdmin):
+    list_display = ("actor", "remote_actor_id", "state", "created_at")
+    list_filter = ("state",)
+
+
+@admin.register(FediFollowing)
+class FediFollowingAdmin(admin.ModelAdmin):
     list_display = ("actor", "remote_actor_id", "state", "created_at")
     list_filter = ("state",)
 

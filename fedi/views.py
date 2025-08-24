@@ -18,7 +18,7 @@ import uuid
 import logging
 import bleach
 
-from .models import FediFollower, FediActivity
+from .models import FediFollower, FediFollowing, FediActivity
 from movies.models import Movie
 from .utils import (
     HttpSignatureError,
@@ -272,6 +272,7 @@ def actor(request, username):
     inbox_url = absolute_url(reverse("inbox", args=[username]))
     outbox_url = absolute_url(reverse("outbox", args=[username]))
     followers_url = absolute_url(reverse("followers", args=[username]))
+    following_url = absolute_url(reverse("following", args=[username]))
     shared_inbox_url = absolute_url(reverse("shared_inbox"))
 
     data = {
@@ -285,6 +286,7 @@ def actor(request, username):
         "inbox": inbox_url,
         "outbox": outbox_url,
         "followers": followers_url,
+        "following": following_url,
         "discoverable": actor.discoverable,
         "manuallyApprovesFollowers": False,
         "endpoints": {"sharedInbox": shared_inbox_url},
@@ -306,6 +308,7 @@ def actor(request, username):
         inbox=inbox_url,
         outbox=outbox_url,
         followers=followers_url,
+        following=following_url,
         public_key_id=f"{actor_url}#main-key",
         status=200,
         match_actor_href=True,
@@ -408,9 +411,9 @@ def followers(request, username):
         data = {
             "@context": ["https://www.w3.org/ns/activitystreams"],
             "id": f"{followers_url}?page={page}",
-            "type": "CollectionPage",
+            "type": "OrderedCollectionPage",
             "partOf": followers_url,
-            "items": items,
+            "orderedItems": items,
         }
         if page < last_page:
             data["next"] = f"{followers_url}?page={page + 1}"
@@ -424,10 +427,73 @@ def followers(request, username):
     data = {
         "@context": ["https://www.w3.org/ns/activitystreams"],
         "id": followers_url,
-        "type": "Collection",
+        "type": "OrderedCollection",
         "totalItems": total,
         "first": f"{followers_url}?page=1",
         "last": f"{followers_url}?page={last_page}",
+    }
+    response = JsonResponse(data, content_type="application/activity+json")
+    response["Vary"] = "Accept"
+    return response
+
+
+def following(request, username):
+    """Return a paginated following collection for a local user."""
+    if not settings.ACTIVITYPUB_ENABLED:
+        raise Http404
+
+    accept = request.META.get("HTTP_ACCEPT", "")
+    if "application/activity+json" not in accept and "application/ld+json" not in accept:
+        raise Http404
+
+    User = get_user_model()
+    try:
+        user = User.objects.get(username=username)
+    except User.DoesNotExist:
+        raise Http404
+
+    profile = user.userprofile
+    if not profile.fedi_enabled:
+        raise Http404
+
+    actor = user.fediactor
+    following_url = absolute_url(reverse("following", args=[username]))
+    following_qs = actor.following.filter(state=FediFollowing.ACCEPTED).order_by("-created_at")
+    total = following_qs.count()
+    page = request.GET.get("page")
+
+    if page:
+        try:
+            page = int(page)
+        except ValueError:
+            raise Http404
+        last_page = max(1, ceil(total / PAGE_SIZE)) if total else 1
+        start = (page - 1) * PAGE_SIZE
+        end = start + PAGE_SIZE
+        items = [f.remote_actor_id for f in following_qs[start:end]]
+        data = {
+            "@context": ["https://www.w3.org/ns/activitystreams"],
+            "id": f"{following_url}?page={page}",
+            "type": "OrderedCollectionPage",
+            "partOf": following_url,
+            "orderedItems": items,
+        }
+        if page < last_page:
+            data["next"] = f"{following_url}?page={page + 1}"
+        if page > 1:
+            data["prev"] = f"{following_url}?page={page - 1}"
+        response = JsonResponse(data, content_type="application/activity+json")
+        response["Vary"] = "Accept"
+        return response
+
+    last_page = max(1, ceil(total / PAGE_SIZE)) if total else 1
+    data = {
+        "@context": ["https://www.w3.org/ns/activitystreams"],
+        "id": following_url,
+        "type": "OrderedCollection",
+        "totalItems": total,
+        "first": f"{following_url}?page=1",
+        "last": f"{following_url}?page={last_page}",
     }
     response = JsonResponse(data, content_type="application/activity+json")
     response["Vary"] = "Accept"

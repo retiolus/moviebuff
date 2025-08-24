@@ -13,6 +13,7 @@ class FediActor(models.Model):
     inbox_url = models.URLField()
     outbox_url = models.URLField()
     followers_url = models.URLField()
+    following_url = models.URLField()
     public_key_pem = models.TextField(blank=True)
     private_key_pem = models.TextField(blank=True)
     discoverable = models.BooleanField(default=True)
@@ -53,6 +54,21 @@ class FediFollower(models.Model):
     state = models.CharField(max_length=10, choices=STATE_CHOICES, default=PENDING)
     last_http_status = models.IntegerField(null=True, blank=True)
     last_error = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+
+class FediFollowing(models.Model):
+    PENDING = "pending"
+    ACCEPTED = "accepted"
+    STATE_CHOICES = [
+        (PENDING, "Pending"),
+        (ACCEPTED, "Accepted"),
+    ]
+
+    actor = models.ForeignKey(FediActor, on_delete=models.CASCADE, related_name="following")
+    remote_actor_id = models.URLField()
+    state = models.CharField(max_length=10, choices=STATE_CHOICES, default=PENDING)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
