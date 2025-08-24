@@ -24,8 +24,20 @@ class WebfingerTests(TestCase):
         data = response.json()
         self.assertEqual(data["subject"], "acct:alice@example.com")
         self.assertEqual(
-            data["links"][0]["href"],
+            data["aliases"],
+            [
+                "https://example.com/user/alice/",
+                "https://example.com/users/alice",
+            ],
+        )
+        links = {link["rel"]: link for link in data["links"]}
+        self.assertEqual(
+            links["self"]["href"],
             "https://example.com/users/alice",
+        )
+        self.assertEqual(
+            links["http://webfinger.net/rel/profile-page"]["href"],
+            "https://example.com/user/alice/",
         )
 
     def test_webfinger_not_found_for_non_discoverable(self):
