@@ -10,6 +10,7 @@ from django.contrib.auth.decorators import login_required
 from django.utils.html import escape
 from .models import Movie, Watched, Watchlist, CustomWatchlist, CustomWatchlistItem
 from .utils import tmdb_poster_url
+from activities.utils import build_activity_content
 from connectors.tmdb_connector import TMDbConnector
 from django.conf import settings
 from .forms import WatchedForm, WatchlistForm, ReviewForm
@@ -85,11 +86,19 @@ def movie_details(request, movie_id):
         watched_entry = None
         form = ReviewForm()
 
-    reviews = (
+    reviews_qs = (
         Watched.objects.filter(movie=movie, review__isnull=False)
         .exclude(review__exact="")
         .order_by('-watched_date')
     )
+    reviews = [
+        {
+            "user": r.user,
+            "watched_date": r.watched_date,
+            "content_html": build_activity_content(r),
+        }
+        for r in reviews_qs
+    ]
 
     return render(
         request,

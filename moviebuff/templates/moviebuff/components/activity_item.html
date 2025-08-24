@@ -14,13 +14,6 @@
         <div class="flex-grow-1">
             <a href="{{ headline_href }}" class="fw-semibold">{{ headline_text }}</a>
             <div>{{ body_html|safe }}</div>
-            {% if hashtags %}
-                <div class="small text-muted">
-                    {% for tag in hashtags %}
-                        <a href="#" class="link-primary me-2">#{{ tag }}</a>
-                    {% endfor %}
-                </div>
-            {% endif %}
             <div class="small text-muted">{{ meta }}</div>
         </div>
     </div>

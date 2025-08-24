@@ -88,7 +88,7 @@
         {% if reviews %}
           <div class="list-group">
             {% for r in reviews %}
-              <div class="list-group-item py-3 small">{{ r.user }} — {{ r.watched_date|timesince }} ago<br>{{ r.review|linebreaksbr }}</div>
+              <div class="list-group-item py-3 small">{{ r.user }} — {{ r.watched_date|timesince }} ago<br>{{ r.content_html|safe }}</div>
             {% endfor %}
           </div>
         {% else %}
