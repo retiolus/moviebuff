@@ -154,15 +154,16 @@ def render_timeline(request, user):
             note_id,
             act["visibility"].capitalize(),
         )
+        headline_text = f"{title} ({year})" if year else title
         activities.append(
             {
-                "title": title,
-                "year": year,
-                "movie_url": url,
-                "poster_url": poster,
-                "content": mark_safe(content),
+                "headline_text": headline_text,
+                "headline_href": url,
+                "thumb_url": poster,
+                "body_html": mark_safe(content),
                 "tags": tags,
                 "meta": meta,
+                "note_id": note_id,
             }
         )
     actor_url = absolute_url(reverse("actor", args=[user.username]))
@@ -584,13 +585,13 @@ def note_object(request, note_uuid):
     content = mark_safe(_sanitize_html(obj.get("content", "")))
     tags = _build_tags(content)
     meta = f"{timesince(act.created_at)} ago • {act.visibility.capitalize()}"
+    headline_text = f"{title} ({year})" if year else title
 
     context = {
-        "title": title,
-        "year": year,
-        "movie_url": url,
-        "poster_url": poster,
-        "content": content,
+        "headline_text": headline_text,
+        "headline_href": url,
+        "thumb_url": poster,
+        "body_html": content,
         "tags": tags,
         "meta": meta,
     }
@@ -625,13 +626,13 @@ def note(request, activity_id):
     content = mark_safe(_sanitize_html(obj.get("content", "")))
     tags = _build_tags(content)
     meta = f"{timesince(activity.created_at)} ago • {activity.visibility.capitalize()}"
+    headline_text = f"{title} ({year})" if year else title
 
     context = {
-        "title": title,
-        "year": year,
-        "movie_url": url,
-        "poster_url": poster,
-        "content": content,
+        "headline_text": headline_text,
+        "headline_href": url,
+        "thumb_url": poster,
+        "body_html": content,
         "tags": tags,
         "meta": meta,
     }

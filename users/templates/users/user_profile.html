@@ -47,14 +47,14 @@
       {% for act in activities %}
       <div class="list-group-item py-3">
         <div class="d-flex gap-3">
-          {% if act.poster_url %}
-          <a href="{{ act.movie_url }}" class="flex-shrink-0">
-            <img src="{{ act.poster_url }}" alt="Poster: {{ act.title }}{% if act.year %} ({{ act.year }}){% endif %}" class="rounded" width="64" height="96">
+          {% if act.thumb_url %}
+          <a href="{{ act.headline_href }}" class="flex-shrink-0">
+            <img src="{{ act.thumb_url }}" alt="Poster: {{ act.headline_text }}" class="rounded" width="64" height="96">
           </a>
           {% endif %}
           <div class="flex-grow-1">
-            <a href="{{ act.movie_url }}" class="fw-semibold text-decoration-none">{{ act.title }}{% if act.year %} ({{ act.year }}){% endif %}</a>
-            <p class="mb-1">{{ act.content|safe }}</p>
+            <a href="{{ act.headline_href }}" class="fw-semibold text-decoration-none">{{ act.headline_text }}</a>
+            <p class="mb-1">{{ act.body_html|safe }}</p>
             {% if act.tags %}
             <p class="small text-muted mb-1">
               {% for tag in act.tags %}<a href="#" class="text-muted text-decoration-none">#{{ tag }}</a>{% if not forloop.last %} {% endif %}{% endfor %}
