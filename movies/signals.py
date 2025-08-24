@@ -74,7 +74,7 @@ def watchlist_added(sender, instance, created, **kwargs):
         instance.user,
         content,
         url=url,
-        attachment_url=movie.tmdb_poster_path,
+        attachment_url=movie.poster_url_card,
         kind="WATCHLIST_ADD",
         movie=movie,
     )
