@@ -248,16 +248,15 @@ def webfinger(request):
 
 def actor(request, username):
     """Return an ActivityPub Person or HTML profile for a local user."""
-    if not settings.ACTIVITYPUB_ENABLED:
-        raise Http404
-
     User = get_user_model()
     user = get_object_or_404(User, username=username)
     profile = user.userprofile
-    if not _wants_activitypub(request):
-        raise Http404
 
-    if not profile.fedi_enabled:
+    if not _wants_activitypub(request):
+        from users.views import user_profile as html_user_profile
+        return html_user_profile(request, username)
+
+    if not settings.ACTIVITYPUB_ENABLED or not profile.fedi_enabled:
         raise Http404
 
     actor = user.fediactor

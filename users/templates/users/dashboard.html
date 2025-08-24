@@ -7,10 +7,10 @@
     <h1 class="mb-4">Dashboard</h1>
     <ul class="nav nav-pills mb-4">
         <li class="nav-item">
-            <a class="nav-link" href="{% url 'user_profile' request.user.username %}#overview">Profile</a>
+            <a class="nav-link" href="{% url 'actor' request.user.username %}#overview">Profile</a>
         </li>
         <li class="nav-item">
-            <a class="nav-link" href="{% url 'user_profile' request.user.username %}#activity">Activity</a>
+            <a class="nav-link" href="{% url 'actor' request.user.username %}#activity">Activity</a>
         </li>
     </ul>
     <section aria-labelledby="watchlist-heading">
