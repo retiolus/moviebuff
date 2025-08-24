@@ -127,7 +127,11 @@ def render_timeline(request, user):
     page_obj = paginator.get_page(request.GET.get("page"))
     movie_ids = []
     for act in page_obj.object_list:
-        mid = _extract_movie_id(act["payload"].get("object", {}).get("url"))
+        obj = act["payload"].get("object", {})
+        mid = (
+            _extract_movie_id(obj.get("content"))
+            or _extract_movie_id(obj.get("url"))
+        )
         if mid:
             movie_ids.append(mid)
     movies = Movie.objects.in_bulk(movie_ids)
@@ -135,7 +139,7 @@ def render_timeline(request, user):
     for act in page_obj.object_list:
         obj = act["payload"].get("object", {})
         url = obj.get("url")
-        mid = _extract_movie_id(url)
+        mid = _extract_movie_id(obj.get("content")) or _extract_movie_id(url)
         movie = movies.get(mid)
         title = movie.title if movie else obj.get("content", "")
         year = (
@@ -577,7 +581,7 @@ def note_object(request, note_uuid):
         return JsonResponse(obj, content_type="application/activity+json")
 
     url = obj.get("url")
-    mid = _extract_movie_id(url)
+    mid = _extract_movie_id(obj.get("content")) or _extract_movie_id(url)
     movie = Movie.objects.filter(id=mid).first() if mid else None
     title = movie.title if movie else obj.get("content", "")
     year = movie.release_date.year if movie and movie.release_date else None
@@ -618,7 +622,7 @@ def note(request, activity_id):
         return JsonResponse(obj, content_type="application/activity+json")
 
     url = obj.get("url")
-    mid = _extract_movie_id(url)
+    mid = _extract_movie_id(obj.get("content")) or _extract_movie_id(url)
     movie = Movie.objects.filter(id=mid).first() if mid else None
     title = movie.title if movie else obj.get("content", "")
     year = movie.release_date.year if movie and movie.release_date else None

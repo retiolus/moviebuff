@@ -95,7 +95,11 @@ def user_profile(request, username):
         page_obj = paginator.get_page(request.GET.get("page"))
         movie_ids = []
         for act in page_obj.object_list:
-            mid = _extract_movie_id(act["payload"].get("object", {}).get("url"))
+            obj = act["payload"].get("object", {})
+            mid = (
+                _extract_movie_id(obj.get("content"))
+                or _extract_movie_id(obj.get("url"))
+            )
             if mid:
                 movie_ids.append(mid)
         movies = Movie.objects.in_bulk(movie_ids)
@@ -103,7 +107,7 @@ def user_profile(request, username):
             obj = act["payload"].get("object", {})
             url = obj.get("url")
             note_id = obj.get("id")
-            mid = _extract_movie_id(url)
+            mid = _extract_movie_id(obj.get("content")) or _extract_movie_id(url)
             movie = movies.get(mid)
             title = movie.title if movie else obj.get("content", "")
             year = movie.release_date.year if movie and movie.release_date else None
