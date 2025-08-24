@@ -35,10 +35,13 @@ class MovieActivityTests(TestCase):
         obj = activity.payload["object"]
         self.assertIn("added", obj["content"])
         self.assertIn(
-            f'href="https://example.com/movies/details/{self.movie.id}"',
+            f'href="https://example.com/movies/details/{self.movie.id}/"',
             obj["content"],
         )
         self.assertEqual(obj["attachment"][0]["url"], self.movie.poster_url_card)
+        self.assertEqual(
+            obj["attachment"][0]["name"], f"Poster: {self.movie.title}"
+        )
         self.assertEqual(obj["url"], obj["id"])
         self.assertEqual(obj["attributedTo"], self.user.fediactor.actor_id)
         self.assertEqual(
@@ -62,9 +65,11 @@ class MovieActivityTests(TestCase):
         )
         activity = FediActivity.objects.order_by("-id").first()
         obj = activity.payload["object"]
-        self.assertIn("watched", obj["content"])
+        self.assertIn("Watched", obj["content"])
         self.assertIn(str(watched.watched_date.date()), obj["content"])
         self.assertEqual(obj["attachment"][0]["url"], self.movie.poster_url_card)
+        self.assertIn("#Movie", obj["content"])
+        self.assertIn("#Watched", obj["content"])
 
     @patch("fedi.tasks.deliver_activity")
     def test_watched_logged_delivers_to_followers(self, deliver_mock):
@@ -94,9 +99,11 @@ class MovieActivityTests(TestCase):
         watched.save()
         activity = FediActivity.objects.order_by("-id").first()
         obj = activity.payload["object"]
-        self.assertIn("rated", obj["content"])
+        self.assertIn("Rated", obj["content"])
         self.assertIn("4.0", obj["content"])
+        self.assertIn("⭐️⭐️⭐️⭐️", obj["content"])
         self.assertEqual(obj["attachment"][0]["url"], self.movie.poster_url_card)
+        self.assertIn("#Rated", obj["content"])
 
     def test_rating_update_creates_update_activity(self):
         watched = Watched.objects.create(
@@ -123,7 +130,9 @@ class MovieActivityTests(TestCase):
         activity = FediActivity.objects.order_by("-id").first()
         obj = activity.payload["object"]
         self.assertIn("Great!", obj["content"])
-        self.assertIn("Read on MovieBuff", obj["content"])
+        self.assertNotIn("Read on MovieBuff", obj["content"])
+        self.assertIn("#Movie", obj["content"])
+        self.assertIn("#Watched", obj["content"])
         self.assertEqual(obj["url"], obj["id"])
         self.assertEqual(obj["attributedTo"], self.user.fediactor.actor_id)
         self.assertEqual(obj["attachment"][0]["url"], self.movie.poster_url_card)

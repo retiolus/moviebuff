@@ -9,7 +9,7 @@ from uuid import uuid4
 from .models import Watchlist, Watched
 from fedi.models import FediActivity
 from fedi.utils import absolute_url, enqueue_fanout, should_publish_event
-from fedi.utils_review import build_review_content
+from activities.utils import build_activity_content
 
 PUBLIC = "https://www.w3.org/ns/activitystreams#Public"
 
@@ -39,7 +39,7 @@ def _upsert_review_note(user, movie, watched):
 
     note_id = _note_ids_for_watched(user, watched)
 
-    content = build_review_content(movie, watched)
+    content = build_activity_content(watched)
     note = {
         "id": note_id,
         "type": "Note",
@@ -50,7 +50,13 @@ def _upsert_review_note(user, movie, watched):
         "content": content,
     }
     if movie.poster_url_card:
-        note["attachment"] = [{"type": "Image", "url": movie.poster_url_card}]
+        note["attachment"] = [
+            {
+                "type": "Image",
+                "url": movie.poster_url_card,
+                "name": f"Poster: {movie.title}",
+            }
+        ]
 
     existing_qs = FediActivity.objects.filter(
         actor=actor, payload__object__id=note_id, deleted_at__isnull=True
@@ -117,7 +123,10 @@ def _create_note(user, content, attachment_url=None, kind=None, movie=None):
         "content": content,
     }
     if attachment_url:
-        note["attachment"] = [{"type": "Image", "url": attachment_url}]
+        attachment = {"type": "Image", "url": attachment_url}
+        if movie:
+            attachment["name"] = f"Poster: {movie.title}"
+        note["attachment"] = [attachment]
 
     payload = {
         "@context": ["https://www.w3.org/ns/activitystreams"],
@@ -140,7 +149,7 @@ def watchlist_added(sender, instance, created, **kwargs):
     if not created:
         return
     movie = instance.movie
-    url = absolute_url(f"/movies/details/{movie.id}")
+    url = absolute_url(f"/movies/details/{movie.id}/")
     title = escape(movie.title)
     content = f"added <a href=\"{url}\">{title}</a> to watchlist"
     _create_note(
