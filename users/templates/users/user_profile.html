@@ -1,67 +1,118 @@
 {% extends 'moviebuff/base.html' %}
 
-{% block title %}{{ profile_user.username }}'s Profile{% endblock %}
+{% block title %}@{{ profile_user.username }}{% endblock %}
 
 {% block content %}
-<section aria-labelledby="profile-title">
-    <h1 id="profile-title" class="mb-4">{{ profile_user.username }}'s Profile</h1>
-    <p>Email: {{ profile_user.email }}</p>
-</section>
+<div class="container-md">
+  <h1 class="mb-4">@{{ profile_user.username }}</h1>
+  <ul class="nav nav-pills mb-4">
+    <li class="nav-item"><a class="nav-link{% if active_tab == 'overview' %} active{% endif %}" href="?tab=overview#overview">Overview</a></li>
+    <li class="nav-item"><a class="nav-link{% if active_tab == 'activity' %} active{% endif %}" href="?tab=activity#activity">Activity</a></li>
+    <li class="nav-item"><a class="nav-link{% if active_tab == 'about' %} active{% endif %}" href="?tab=about#about">About</a></li>
+  </ul>
 
-{% if request.user == profile_user %}
-<section aria-labelledby="fediverse-title" class="mt-4">
-    <h2 id="fediverse-title">Fediverse</h2>
-    <form method="post">
-        {% csrf_token %}
-        <div class="form-check form-switch mb-3">
-            <input class="form-check-input" type="checkbox" id="id_fedi_enabled" name="fedi_enabled" {% if profile.fedi_enabled %}checked{% endif %}>
-            <label class="form-check-label" for="id_fedi_enabled">Enable ActivityPub broadcasting</label>
-        </div>
-        <div class="form-check form-switch mb-3">
-            <input class="form-check-input" type="checkbox" id="id_fedi_discoverable" name="fedi_discoverable" {% if profile.fedi_discoverable %}checked{% endif %}>
-            <label class="form-check-label" for="id_fedi_discoverable">Discoverable via WebFinger</label>
-        </div>
-        <p class="text-danger small">Your public actions (watchlist, watched, ratings, reviews) will be posted to followers</p>
-        <div class="mb-3">
-            <label for="remote-handle" class="form-label">Fediverse handle</label>
-            <div class="input-group">
-                <input type="text" class="form-control" id="remote-handle" value="{{ remote_handle }}" readonly>
-                <button type="button" class="btn btn-outline-secondary" id="copy-handle">Copy</button>
+  {% if active_tab == 'overview' %}
+  <section id="overview">
+    <h2 class="h4 mb-3">Watchlist</h2>
+    {% if watchlist_movies %}
+    <div class="row row-cols-2 row-cols-sm-3 row-cols-md-4 row-cols-lg-6 g-3 mb-4">
+      {% for item in watchlist_movies %}
+      <div class="col">
+        <div class="card h-100 shadow-sm">
+          <a href="{% url 'movie_details' item.movie.id %}">
+            <div class="ratio ratio-2x3">
+              <img src="{{ item.movie.tmdb_poster_path }}" class="img-fluid w-100 h-100 object-fit-cover rounded-top" alt="Poster: {{ item.movie.title }} ({{ item.movie.release_date|date:'Y' }})" loading="lazy">
             </div>
+          </a>
+          <div class="card-body p-2">
+            <p class="fw-semibold text-truncate mb-1">{{ item.movie.title }}</p>
+            <p class="small text-muted mb-0">{{ item.movie.release_date|date:'Y' }}</p>
+          </div>
         </div>
-        <button type="submit" class="btn btn-primary">Save</button>
-    </form>
-</section>
-{% endif %}
-
-<section aria-labelledby="watched-title" class="mt-4">
-    <h2 id="watched-title">Watched Movies</h2>
-    <ul class="list-unstyled">
-    {% for movie in watched_movies %}
-        <li><a href="{% url 'movie_details' movie.movie.id %}">{{ movie.movie.title }}</a> ({{ movie.movie.release_date }})</li>
-    {% empty %}
-        <li>No watched movies.</li>
-    {% endfor %}
-    </ul>
-</section>
-
-<section aria-labelledby="watchlist-title" class="mt-4">
-    <h2 id="watchlist-title">Watchlist</h2>
-    <ul class="list-unstyled">
-    {% for movie in watchlist_movies %}
-        <li><a href="{% url 'movie_details' movie.movie.id %}">{{ movie.movie.title }}</a> ({{ movie.movie.release_date }})</li>
-    {% empty %}
-        <li>No movies in watchlist.</li>
-    {% endfor %}
-    </ul>
-</section>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p>No movies yet.</p>
+    {% endif %}
+    <h2 class="h4 mb-3">Watched Movies</h2>
+    {% if watched_movies %}
+    <div class="row row-cols-2 row-cols-sm-3 row-cols-md-4 row-cols-lg-6 g-3">
+      {% for item in watched_movies %}
+      <div class="col">
+        <div class="card h-100 shadow-sm">
+          <a href="{% url 'movie_details' item.movie.id %}">
+            <div class="ratio ratio-2x3">
+              <img src="{{ item.movie.tmdb_poster_path }}" class="img-fluid w-100 h-100 object-fit-cover rounded-top" alt="Poster: {{ item.movie.title }} ({{ item.movie.release_date|date:'Y' }})" loading="lazy">
+            </div>
+          </a>
+          <div class="card-body p-2">
+            <p class="fw-semibold text-truncate mb-1">{{ item.movie.title }}</p>
+            <p class="small text-muted mb-0">{{ item.movie.release_date|date:'Y' }}</p>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p>No movies yet.</p>
+    {% endif %}
+  </section>
+  {% elif active_tab == 'activity' %}
+  <section id="activity">
+    {% if activities %}
+    <div class="list-group list-group-flush">
+      {% for act in activities %}
+      <div class="list-group-item py-3">
+        <div class="d-flex gap-3">
+          {% if act.poster_url %}
+          <a href="{{ act.movie_url }}" class="flex-shrink-0">
+            <img src="{{ act.poster_url }}" alt="Poster: {{ act.title }}{% if act.year %} ({{ act.year }}){% endif %}" class="rounded" width="64" height="96">
+          </a>
+          {% endif %}
+          <div class="flex-grow-1">
+            <a href="{{ act.movie_url }}" class="fw-semibold text-decoration-none">{{ act.title }}{% if act.year %} ({{ act.year }}){% endif %}</a>
+            <p class="mb-1">{{ act.content|safe }}</p>
+            {% if act.tags %}
+            <p class="small text-muted mb-1">
+              {% for tag in act.tags %}<a href="#" class="text-muted text-decoration-none">#{{ tag }}</a>{% if not forloop.last %} {% endif %}{% endfor %}
+            </p>
+            {% endif %}
+            <p class="small text-muted mb-0">{{ act.created_at|timesince }} ago • <a href="{{ act.note_id }}" class="text-muted">Permalink</a> • {% if act.visibility == 'public' %}Public{% else %}Followers{% endif %}</p>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% if page_obj.has_previous or page_obj.has_next %}
+    <nav class="mt-3">
+      <ul class="pagination justify-content-center">
+        {% if page_obj.has_previous %}<li class="page-item"><a class="page-link" href="?tab=activity&page={{ page_obj.previous_page_number }}">Previous</a></li>{% endif %}
+        {% if page_obj.has_next %}<li class="page-item"><a class="page-link" href="?tab=activity&page={{ page_obj.next_page_number }}">Next</a></li>{% endif %}
+      </ul>
+    </nav>
+    {% endif %}
+    {% else %}
+    <p>No activity yet.</p>
+    {% endif %}
+  </section>
+  {% else %}
+  <section id="about">
+    <p>Bio coming soon.</p>
+  </section>
+  {% endif %}
+</div>
 {% endblock %}
 
 {% block scripts %}
 <script>
-    document.getElementById('copy-handle')?.addEventListener('click', function () {
-        const handle = document.getElementById('remote-handle').value;
-        navigator.clipboard.writeText(handle);
-    });
+  (function(){
+    const hash = window.location.hash.substring(1);
+    if (hash && !new URLSearchParams(window.location.search).get('tab')) {
+      const url = new URL(window.location);
+      url.searchParams.set('tab', hash);
+      window.location.replace(url.toString());
+    }
+  })();
 </script>
 {% endblock %}

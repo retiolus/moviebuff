@@ -3,6 +3,11 @@
 {% block title %}Dashboard{% endblock %}
 
 {% block content %}
+<p class="mb-4">
+    <a href="{% url 'user_profile' request.user.username %}#overview">View Profile</a>
+    |
+    <a href="{% url 'user_profile' request.user.username %}#activity">View Activity</a>
+</p>
 <section aria-labelledby="watchlist-heading">
     <h2 id="watchlist-heading" class="mb-4">
         <a href="{% url 'view_all_watchlist' %}">Watchlist</a>

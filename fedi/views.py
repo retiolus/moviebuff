@@ -247,7 +247,7 @@ def actor(request, username):
     user = get_object_or_404(User, username=username)
     profile = user.userprofile
     if not _wants_activitypub(request):
-        return render_timeline(request, user)
+        raise Http404
 
     if not profile.fedi_enabled:
         raise Http404
