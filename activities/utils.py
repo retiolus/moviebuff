@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from math import floor
 
+from django.utils import timezone
 from django.utils.html import escape
 import bleach
 
@@ -31,11 +32,19 @@ def build_activity_content(watched) -> str:
 
     parts: list[str] = []
 
+    review_date = timezone.now().date()
+    activity = getattr(watched, "activity", None)
+    if getattr(activity, "created_at", None):
+        review_date = activity.created_at.date()
+
     if watched.watched_date:
-        date_str = watched.watched_date.date().isoformat()
-        parts.append(
-            f'Watched <a href="{movie_url}">{title} ({year})</a> on {date_str}.'
-        )
+        watch_date = watched.watched_date.date()
+        if watch_date != review_date:
+            parts.append(
+                f'Watched <a href="{movie_url}">{title} ({year})</a> on {watch_date.isoformat()}.'
+            )
+        else:
+            parts.append(f'Watched <a href="{movie_url}">{title} ({year})</a>.')
     else:
         parts.append(f'Watched <a href="{movie_url}">{title} ({year})</a>.')
 
