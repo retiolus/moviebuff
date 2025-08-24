@@ -1,0 +1,27 @@
+<div class="list-group-item py-3">
+    <div class="d-flex gap-3">
+        <div style="width:96px">
+            <div class="ratio ratio-2x3">
+                {% if thumb_url %}
+                    <img src="{{ thumb_url }}" class="img-fluid w-100 h-100 object-fit-cover rounded" alt="Poster: {{ movie_title }} ({{ year }})" loading="lazy">
+                {% else %}
+                    <div class="bg-light d-flex align-items-center justify-content-center text-muted rounded">
+                        {{ movie_title|truncatechars:15 }}
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+        <div class="flex-grow-1">
+            <a href="{{ movie_href }}" class="fw-semibold">{{ movie_title }} ({{ year }})</a>
+            <div>{{ summary }}</div>
+            {% if hashtags %}
+                <div class="small text-muted">
+                    {% for tag in hashtags %}
+                        <a href="#" class="link-primary me-2">#{{ tag }}</a>
+                    {% endfor %}
+                </div>
+            {% endif %}
+            <div class="small text-muted">{{ meta }}</div>
+        </div>
+    </div>
+</div>
