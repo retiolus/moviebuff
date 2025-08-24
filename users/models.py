@@ -26,19 +26,19 @@ def manage_fedi_actor(sender, instance, **kwargs):
     from fedi.utils import absolute_url
 
     actor = getattr(instance.user, "fediactor", None)
-    if instance.fedi_enabled:
-        if not actor:
-            username = instance.user.username
-            base = absolute_url(reverse("actor", args=[username]))
-            actor = FediActor.objects.create(
-                user=instance.user,
-                actor_id=base,
-                inbox_url=absolute_url(reverse("inbox", args=[username])),
-                outbox_url=absolute_url(reverse("outbox", args=[username])),
-                followers_url=absolute_url(reverse("followers", args=[username])),
-                discoverable=instance.fedi_discoverable,
-            )
-    if actor and actor.discoverable != instance.fedi_discoverable:
-        actor.discoverable = instance.fedi_discoverable
-        actor.save()
+    username = instance.user.username
+    base = absolute_url(reverse("actor", args=[username]))
+    discoverable = instance.fedi_enabled and instance.fedi_discoverable
+    if not actor:
+        actor = FediActor.objects.create(
+            user=instance.user,
+            actor_id=base,
+            inbox_url=absolute_url(reverse("inbox", args=[username])),
+            outbox_url=absolute_url(reverse("outbox", args=[username])),
+            followers_url=absolute_url(reverse("followers", args=[username])),
+            discoverable=discoverable,
+        )
+    elif actor.discoverable != discoverable:
+        actor.discoverable = discoverable
+        actor.save(update_fields=["discoverable"])
 
