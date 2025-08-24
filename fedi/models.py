@@ -103,3 +103,54 @@ class FediDelivery(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+
+# --- Replies -----------------------------------------------------------------
+
+
+class FediReply(models.Model):
+    """
+    Réponse (remote) à une Note locale.
+
+    parent_note_id: l'ID ActivityPub de la Note locale (ex: https://example.com/notes/<uuid>)
+    parent: lien pratique vers l'activité locale (Create/Update) portant la Note.
+    ap_id: l'ID ActivityPub de la réponse (Note) distante.
+    raw: payload JSON complet de l'objet Note distant.
+    """
+
+    parent = models.ForeignKey(
+        "fedi.FediActivity",
+        on_delete=models.CASCADE,
+        related_name="replies",
+        null=True,
+        blank=True,
+    )
+    parent_note_id = models.URLField(db_index=True)
+    ap_id = models.URLField(unique=True)
+
+    author_actor_id = models.URLField()
+    author_display_name = models.CharField(max_length=255, blank=True)
+    author_username = models.CharField(max_length=255, blank=True)
+    author_avatar_url = models.URLField(blank=True)
+    author_profile_url = models.URLField(blank=True)
+
+    content_html = models.TextField(blank=True)
+    in_reply_to = models.URLField(blank=True)
+    conversation = models.URLField(blank=True)
+
+    published = models.DateTimeField()
+    deleted_at = models.DateTimeField(null=True, blank=True)
+
+    raw = models.JSONField(default=dict, blank=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=["parent_note_id"]),
+            models.Index(fields=["published"]),
+        ]
+
+    def __str__(self):
+        return f"Reply<{self.ap_id}> → {self.parent_note_id}"
+
