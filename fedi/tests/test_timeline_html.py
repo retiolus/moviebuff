@@ -51,10 +51,7 @@ class TimelineHTMLTests(TestCase):
 
     def test_actor_html(self):
         response = self.client.get("/users/alice")
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Activités de @alice")
-        self.assertContains(response, "new content")
-        self.assertNotContains(response, "old content")
+        self.assertEqual(response.status_code, 404)
 
     def test_actor_json(self):
         response = self.client.get(

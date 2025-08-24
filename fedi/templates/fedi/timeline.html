@@ -1,21 +1,21 @@
 {% extends 'moviebuff/base.html' %}
 {% load i18n %}
 
-{% block title %}Activités de @{{ profile_user.username }}{% endblock %}
+{% block title %}Activity of @{{ profile_user.username }}{% endblock %}
 {% block head_extra %}
 <link rel="alternate" type="application/activity+json" href="{{ actor_url }}">
 <link rel="canonical" href="{{ actor_url }}">
 {% endblock %}
 
 {% block content %}
-<h1>Activités de @{{ profile_user.username }}</h1>
+<h1>Activity of @{{ profile_user.username }}</h1>
 <div role="feed">
 {% for act in activities %}
 <article class="card mb-3" role="article">
   <div class="row g-0">
     {% if act.poster_url %}
     <div class="col-md-2">
-      <img src="{{ act.poster_url }}" alt="{{ act.title }} poster" class="img-fluid" loading="lazy">
+      <img src="{{ act.poster_url }}" alt="Poster: {{ act.title }}{% if act.year %} ({{ act.year }}){% endif %}" class="img-fluid" loading="lazy">
     </div>
     {% endif %}
     <div class="col">
@@ -27,8 +27,8 @@
         <p class="card-text">{% for tag in act.tags %}<a href="#" class="me-1">#{{ tag }}</a>{% endfor %}</p>
         {% endif %}
         <p class="card-text"><small class="text-body-secondary">
-            <time datetime="{{ act.created_at|date:'c' }}" title="{{ act.created_at|date:'Y-m-d H:i' }}">{{ act.created_at|timesince }} {% trans "ago" %}</time>
-            • <a href="{{ act.note_id }}">Permalien</a>
+            <time datetime="{{ act.created_at|date:'c' }}" title="{{ act.created_at|date:'Y-m-d H:i' }}">{{ act.created_at|timesince }} ago</time>
+            • <a href="{{ act.note_id }}">Permalink</a>
             • {{ act.visibility|capfirst }}
         </small></p>
       </div>
@@ -36,21 +36,21 @@
   </div>
 </article>
 {% empty %}
-<p>{% trans "No activities." %}</p>
+<p>No activity yet.</p>
 {% endfor %}
 </div>
 <nav aria-label="Pagination">
   <ul class="pagination">
     {% if page_obj.has_previous %}
-    <li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}">&laquo; {% trans "Previous" %}</a></li>
+    <li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}">&laquo; Previous</a></li>
     {% else %}
-    <li class="page-item disabled"><span class="page-link">&laquo; {% trans "Previous" %}</span></li>
+    <li class="page-item disabled"><span class="page-link">&laquo; Previous</span></li>
     {% endif %}
     <li class="page-item disabled"><span class="page-link">Page {{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span></li>
     {% if page_obj.has_next %}
-    <li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}">{% trans "Next" %} &raquo;</a></li>
+    <li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}">Next &raquo;</a></li>
     {% else %}
-    <li class="page-item disabled"><span class="page-link">{% trans "Next" %} &raquo;</span></li>
+    <li class="page-item disabled"><span class="page-link">Next &raquo;</span></li>
     {% endif %}
   </ul>
 </nav>

@@ -42,9 +42,9 @@ class ActorTests(TestCase):
     def test_actor_not_found_for_non_fedi_enabled(self):
         User = get_user_model()
         User.objects.create_user(username="bob", password="pwd")
-        # HTML should be available
+        # HTML endpoint no longer available
         resp_html = self.client.get("/users/bob", HTTP_HOST="example.com")
-        self.assertEqual(resp_html.status_code, 200)
+        self.assertEqual(resp_html.status_code, 404)
         # ActivityPub endpoint should 404
         resp_ap = self.client.get(
             "/users/bob",

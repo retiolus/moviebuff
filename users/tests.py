@@ -17,7 +17,7 @@ class ProfileToggleTests(TestCase):
 
     def test_update_fediverse_settings(self):
         self.client.login(username="alice", password="pwd")
-        url = reverse("user_profile", args=["alice"])
+        url = reverse("settings")
         response = self.client.post(
             url, {"fedi_enabled": "on", "fedi_discoverable": "on"}
         )

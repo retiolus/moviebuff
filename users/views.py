@@ -3,10 +3,18 @@ from django.contrib.auth import login, authenticate, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.contrib import messages
-from django.conf import settings
-from urllib.parse import urlparse
+from django.core.paginator import Paginator
+from django.utils.safestring import mark_safe
 from .forms import RegisterForm
-from movies.models import Watched, Watchlist, CustomWatchlist
+from movies.models import Watched, Watchlist, CustomWatchlist, Movie
+from fedi.models import FediActivity
+from fedi.views import (
+    _extract_movie_id,
+    _sanitize_html,
+    _extract_rating,
+    _build_tags,
+    TIMELINE_PAGE_SIZE,
+)
 
 def home(request):
     return render(request, "users/home.html")
@@ -35,30 +43,103 @@ def dashboard(request):
 
 def user_profile(request, username):
     user = get_object_or_404(User, username=username)
-    watched_movies = Watched.objects.filter(user=user)
-    watchlist_movies = Watchlist.objects.filter(user=user)
+    tab = request.GET.get("tab", "overview")
+    watchlist_movies = (
+        Watchlist.objects.filter(user=user)
+        .select_related("movie")
+        .order_by("-added_date")
+    )
+    watched_movies = (
+        Watched.objects.filter(user=user)
+        .select_related("movie")
+        .order_by("-watched_date")
+    )
 
-    if request.user == user and request.method == "POST":
-        profile = user.userprofile
+    activities = []
+    page_obj = None
+    if tab == "activity":
+        actor = getattr(user, "fediactor", None)
+        include_followers = request.user.is_authenticated and request.user == user
+        qs = (
+            actor.activities.filter(
+                type__in=["Create", "Update"], payload__object__type="Note"
+            )
+            if actor
+            else FediActivity.objects.none()
+        )
+        if not include_followers:
+            qs = qs.filter(visibility="public")
+        qs = qs.order_by("-created_at").values("payload", "created_at", "visibility")
+        deduped = []
+        seen = set()
+        for act in qs:
+            obj = act["payload"].get("object", {})
+            obj_id = obj.get("id")
+            if not obj_id or obj_id in seen:
+                continue
+            seen.add(obj_id)
+            deduped.append(act)
+        paginator = Paginator(deduped, TIMELINE_PAGE_SIZE)
+        page_obj = paginator.get_page(request.GET.get("page"))
+        movie_ids = []
+        for act in page_obj.object_list:
+            mid = _extract_movie_id(act["payload"].get("object", {}).get("url"))
+            if mid:
+                movie_ids.append(mid)
+        movies = Movie.objects.in_bulk(movie_ids)
+        for act in page_obj.object_list:
+            obj = act["payload"].get("object", {})
+            url = obj.get("url")
+            mid = _extract_movie_id(url)
+            movie = movies.get(mid)
+            title = movie.title if movie else obj.get("content", "")
+            year = movie.release_date.year if movie and movie.release_date else None
+            poster = movie.tmdb_poster_path if movie else None
+            content = _sanitize_html(obj.get("content", ""))
+            rating = _extract_rating(content)
+            tags = _build_tags(content)
+            activities.append(
+                {
+                    "title": title,
+                    "year": year,
+                    "movie_url": url,
+                    "poster_url": poster,
+                    "content": mark_safe(content),
+                    "rating": rating,
+                    "tags": tags,
+                    "note_id": obj.get("id"),
+                    "created_at": act["created_at"],
+                    "visibility": act["visibility"],
+                }
+            )
+
+    return render(
+        request,
+        "users/user_profile.html",
+        {
+            "profile_user": user,
+            "watchlist_movies": watchlist_movies,
+            "watched_movies": watched_movies,
+            "activities": activities,
+            "page_obj": page_obj,
+            "active_tab": tab,
+        },
+    )
+
+
+@login_required
+def settings_view(request):
+    profile = request.user.userprofile
+    if request.method == "POST":
         profile.fedi_enabled = bool(request.POST.get("fedi_enabled"))
         profile.fedi_discoverable = bool(request.POST.get("fedi_discoverable"))
         profile.save()
-        messages.success(request, "Fediverse settings updated")
-        return redirect("user_profile", username=user.username)
-
-    profile = user.userprofile
-    domain = urlparse(settings.ACTIVITYPUB_DOMAIN or "").hostname or request.get_host()
-    remote_handle = f"@{user.username}@{domain}"
+        messages.success(request, "Settings saved")
+        return redirect("settings")
     return render(
         request,
-        'users/user_profile.html',
-        {
-            'profile_user': user,
-            'watched_movies': watched_movies,
-            'watchlist_movies': watchlist_movies,
-            'profile': profile,
-            'remote_handle': remote_handle,
-        },
+        "users/settings.html",
+        {"profile": profile, "tab": request.GET.get("tab", "account")},
     )
 
 def logout_view(request):
