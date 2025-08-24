@@ -556,6 +556,47 @@ def activity(request, activity_id):
     return response
 
 
+def note_object(request, note_uuid):
+    """Render a Note by its canonical object ID."""
+    if not settings.ACTIVITYPUB_ENABLED:
+        raise Http404
+
+    note_id = absolute_url(reverse("note_object", args=[note_uuid]))
+    act = (
+        FediActivity.objects
+        .filter(deleted_at__isnull=True, payload__object__id=note_id)
+        .order_by("-created_at")
+        .first()
+    )
+    if not act:
+        return HttpResponse(status=404)
+
+    obj = act.payload.get("object", {})
+    if _wants_activitypub(request):
+        return JsonResponse(obj, content_type="application/activity+json")
+
+    url = obj.get("url")
+    mid = _extract_movie_id(url)
+    movie = Movie.objects.filter(id=mid).first() if mid else None
+    title = movie.title if movie else obj.get("content", "")
+    year = movie.release_date.year if movie and movie.release_date else None
+    poster = movie.poster_url_small if movie else ""
+    content = mark_safe(_sanitize_html(obj.get("content", "")))
+    tags = _build_tags(content)
+    meta = f"{timesince(act.created_at)} ago • {act.visibility.capitalize()}"
+
+    context = {
+        "title": title,
+        "year": year,
+        "movie_url": url,
+        "poster_url": poster,
+        "content": content,
+        "tags": tags,
+        "meta": meta,
+    }
+    return render(request, "fedi/note.html", context)
+
+
 def note(request, activity_id):
     """Render a permalink page for a Note."""
     if not settings.ACTIVITYPUB_ENABLED:

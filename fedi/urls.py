@@ -14,6 +14,7 @@ urlpatterns = [
     path("users/<str:username>/following", views.following, name="following"),
     path("inbox", views.shared_inbox, name="shared_inbox"),
     path("users/<str:username>/inbox", views.inbox, name="inbox"),
+    path("notes/<uuid:note_uuid>", views.note_object, name="note_object"),
     path("activities/<uuid:activity_id>", views.activity, name="activity"),
     path("activities/<uuid:activity_id>/note", views.note, name="note"),
 ]

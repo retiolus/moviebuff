@@ -28,7 +28,8 @@ class NoteHTMLTests(TestCase):
         )
         self.activity_uuid = uuid.uuid4()
         activity_url = f"https://example.com/activities/{self.activity_uuid}"
-        note_id = f"{activity_url}/note"
+        self.note_uuid = uuid.uuid4()
+        note_id = f"https://example.com/notes/{self.note_uuid}"
         obj = {
             "id": note_id,
             "type": "Note",
@@ -53,15 +54,14 @@ class NoteHTMLTests(TestCase):
         self.note_obj = obj
 
     def test_note_html(self):
-        response = self.client.get(f"/activities/{self.activity_uuid}/note")
+        response = self.client.get(f"/notes/{self.note_uuid}")
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Permalink")
         self.assertContains(response, "hello world")
 
     def test_note_json(self):
         response = self.client.get(
-            f"/activities/{self.activity_uuid}/note",
-            HTTP_ACCEPT="application/activity+json",
+            f"/notes/{self.note_uuid}", HTTP_ACCEPT="application/activity+json"
         )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["Content-Type"], "application/activity+json")
@@ -73,8 +73,8 @@ class NoteHTMLTests(TestCase):
         activity.visibility = "deleted"
         activity.save()
 
-        response = self.client.get(f"/activities/{self.activity_uuid}/note")
-        self.assertEqual(response.status_code, 410)
+        response = self.client.get(f"/notes/{self.note_uuid}")
+        self.assertEqual(response.status_code, 404)
 
         response = self.client.get(
             f"/activities/{self.activity_uuid}",
