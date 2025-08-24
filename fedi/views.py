@@ -19,6 +19,7 @@ import logging
 import bleach
 
 from .models import FediFollower, FediFollowing, FediActivity
+from users.models import get_or_create_profile
 from movies.models import Movie
 from .utils import (
     HttpSignatureError,
@@ -252,7 +253,7 @@ def webfinger(request):
     except User.DoesNotExist:
         raise Http404
 
-    profile = user.userprofile
+    profile = get_or_create_profile(user)
     if not profile.fedi_enabled or not profile.fedi_discoverable:
         raise Http404
 
@@ -288,7 +289,7 @@ def actor(request, username):
     """Return an ActivityPub Person or HTML profile for a local user."""
     User = get_user_model()
     user = get_object_or_404(User, username=username)
-    profile = user.userprofile
+    profile = get_or_create_profile(user)
 
     if not _wants_activitypub(request):
         from users.views import user_profile as html_user_profile
@@ -354,7 +355,7 @@ def outbox(request, username):
 
     User = get_user_model()
     user = get_object_or_404(User, username=username)
-    profile = user.userprofile
+    profile = get_or_create_profile(user)
     if not _wants_activitypub(request):
         return render_timeline(request, user)
 
@@ -438,7 +439,7 @@ def followers(request, username):
     except User.DoesNotExist:
         raise Http404
 
-    profile = user.userprofile
+    profile = get_or_create_profile(user)
     if not profile.fedi_enabled:
         raise Http404
 
@@ -501,7 +502,7 @@ def following(request, username):
     except User.DoesNotExist:
         raise Http404
 
-    profile = user.userprofile
+    profile = get_or_create_profile(user)
     if not profile.fedi_enabled:
         raise Http404
 
@@ -756,7 +757,7 @@ def inbox(request, username):
     except User.DoesNotExist:
         raise Http404
 
-    profile = user.userprofile
+    profile = get_or_create_profile(user)
     actor = getattr(user, "fediactor", None)
     if not actor:
         raise Http404

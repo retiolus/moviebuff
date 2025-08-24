@@ -46,3 +46,9 @@ def manage_fedi_actor(sender, instance, **kwargs):
         actor.discoverable = discoverable
         actor.save(update_fields=["discoverable"])
 
+
+def get_or_create_profile(user):
+    """Return ``UserProfile`` for ``user``, creating if necessary."""
+    profile, _ = UserProfile.objects.get_or_create(user=user)
+    return profile
+
