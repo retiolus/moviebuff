@@ -265,6 +265,7 @@ def actor(request, username):
     inbox_url = absolute_url(reverse("inbox", args=[username]))
     outbox_url = absolute_url(reverse("outbox", args=[username]))
     followers_url = absolute_url(reverse("followers", args=[username]))
+    shared_inbox_url = absolute_url(reverse("shared_inbox"))
 
     data = {
         "@context": ["https://www.w3.org/ns/activitystreams"],
@@ -274,6 +275,7 @@ def actor(request, username):
         "inbox": inbox_url,
         "outbox": outbox_url,
         "followers": followers_url,
+        "endpoints": {"sharedInbox": shared_inbox_url},
         "publicKey": {
             "id": f"{actor_url}#main-key",
             "owner": actor_url,
@@ -476,6 +478,50 @@ def note(request, activity_id):
         "meta": meta,
     }
     return render(request, "fedi/note.html", context)
+
+
+@csrf_exempt
+def shared_inbox(request):
+    """Handle activities delivered to the shared inbox."""
+    if not settings.ACTIVITYPUB_ENABLED:
+        raise Http404
+    if request.method != "POST":
+        return HttpResponse(status=405)
+    if request.content_type != "application/activity+json":
+        return HttpResponse(status=415)
+    if len(request.body) > settings.FEDI_INBOX_MAX_BODY:
+        return HttpResponse(status=413)
+
+    try:
+        activity = json.loads(request.body)
+    except Exception:
+        return HttpResponse(status=400)
+
+    recipients = []
+    for field in ("to", "cc"):
+        val = activity.get(field, [])
+        if isinstance(val, str):
+            recipients.append(val)
+        elif isinstance(val, list):
+            recipients.extend(val)
+
+    domain = urlparse(settings.ACTIVITYPUB_DOMAIN).netloc.lower()
+    usernames = set()
+    for url in recipients:
+        parsed = urlparse(url)
+        if parsed.netloc.lower() != domain:
+            continue
+        match = re.match(r"^/users/([^/]+)$", parsed.path.rstrip("/"))
+        if match:
+            usernames.add(match.group(1))
+
+    for username in usernames:
+        try:
+            inbox(request, username)
+        except Http404:
+            continue
+
+    return HttpResponse(status=202)
 
 
 @csrf_exempt

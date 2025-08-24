@@ -14,7 +14,7 @@ from django.core.cache import cache
 
 from fedi.models import FediFollower
 from fedi.utils import build_signed_headers, parse_signature_header
-from fedi.views import inbox
+from fedi.views import inbox, shared_inbox
 from fedi.log import FediJsonFormatter
 
 
@@ -56,16 +56,15 @@ class InboxTests(TestCase):
             },
         }
 
-    def _signed_headers(self, body: bytes):
+    def _signed_headers(self, body: bytes, target: str = "http://testserver/users/alice/inbox"):
         class Dummy:
             actor_id = self.remote_actor
             private_key_pem = self.remote_private_pem
 
-        headers, _ = build_signed_headers(
-            Dummy(), "http://testserver/users/alice/inbox", body
-        )
+        headers, _ = build_signed_headers(Dummy(), target, body)
+        host = urlparse(target).netloc or "testserver"
         return {
-            "HTTP_HOST": "testserver",
+            "HTTP_HOST": host,
             "HTTP_DATE": headers["Date"],
             "HTTP_DIGEST": headers["Digest"],
             "HTTP_SIGNATURE": headers["Signature"],
@@ -245,6 +244,30 @@ class InboxTests(TestCase):
         logs = [json.loads(formatter.format(r)) for r in cm.records]
         events = {e["evt"]: e for e in logs}
         self.assertEqual(events["accept.send.attempt"]["target_inbox_url"], shared)
+
+    @patch("fedi.views.requests.post")
+    @patch("fedi.utils.requests.get")
+    def test_shared_inbox_forwarding(self, mock_get, mock_post):
+        mock_get.return_value.json.return_value = self.actor_json
+        mock_get.return_value.raise_for_status.return_value = None
+        mock_post.return_value.status_code = 202
+        follow = {
+            "type": "Follow",
+            "actor": self.remote_actor,
+            "object": self.actor_id,
+            "to": [self.actor_id],
+        }
+        body = json.dumps(follow).encode()
+        headers = self._signed_headers(body, "http://testserver/inbox")
+        rf = RequestFactory()
+        request = rf.post("/inbox", body, content_type="application/activity+json")
+        request.META.update(headers)
+        response = shared_inbox(request)
+        self.assertEqual(response.status_code, 202)
+        follower = FediFollower.objects.get()
+        self.assertEqual(follower.remote_actor_id, self.remote_actor)
+        self.assertEqual(follower.state, FediFollower.ACCEPTED)
+        mock_post.assert_called_once()
 
     @patch("fedi.views.requests.post")
     @patch("fedi.utils.requests.get")
