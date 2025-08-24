@@ -20,7 +20,7 @@ def search_movies(request):
         tmdb_connector = TMDbConnector(api_key=settings.TMDB_API_KEY)
         results = tmdb_connector.search_movie(query)
         for m in results:
-            m["poster_url"] = tmdb_poster_url(m.get("poster_path"), size="w342")
+            m["poster_url_card"] = tmdb_poster_url(m.get("poster_path"), size="w342")
         paginator = Paginator(results, 10)
         page_number = request.GET.get('page')
         page_obj = paginator.get_page(page_number)
