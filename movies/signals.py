@@ -49,6 +49,7 @@ def _upsert_review_note(user, movie, watched):
 
     note_id = _ensure_note_id(watched)
     content = build_activity_content(watched)
+    now = timezone.now().isoformat()
     note = {
         "id": note_id,
         "type": "Note",
@@ -57,6 +58,7 @@ def _upsert_review_note(user, movie, watched):
         "to": [PUBLIC],
         "cc": [actor.followers_url],
         "content": content,
+        "published": now,
     }
     if movie.poster_url_card:
         note["attachment"] = _build_attachment(movie.poster_url_card, movie)
@@ -72,7 +74,14 @@ def _upsert_review_note(user, movie, watched):
         "to": [PUBLIC],
         "cc": [actor.followers_url],
         "object": note,
+        "published": now,
     }
+
+    if is_update:
+        note["published"] = watched.activity.payload.get("object", {}).get("published", now)
+        note["updated"] = now
+        payload["published"] = watched.activity.payload.get("published", now)
+        payload["updated"] = now
 
     if is_update:
         act = watched.activity
@@ -107,15 +116,17 @@ def _upsert_review_note(user, movie, watched):
 
 
 def _create_note(user, content, attachment_url=None, kind=None, movie=None):
-    if not settings.ACTIVITYPUB_ENABLED:
-        return
     profile = getattr(user, "userprofile", None)
     if not profile:
         return
     actor = getattr(user, "fediactor", None)
     if not actor:
         return
-    publish = profile.fedi_enabled
+
+    publish = (
+        settings.ACTIVITYPUB_ENABLED
+        and profile.fedi_enabled
+    )
     if kind:
         if kind in ("WATCHLIST_ADD", "WATCHLIST_REMOVE") and not profile.fedi_watchlist:
             publish = False
@@ -125,6 +136,8 @@ def _create_note(user, content, attachment_url=None, kind=None, movie=None):
             publish = False
         if publish and movie and not should_publish_event(actor.id, kind, movie.id):
             return
+
+    now = timezone.now().isoformat()
     activity_uuid = uuid4()
     note_uuid = uuid4()
     activity_id = absolute_url(reverse("activity", args=[activity_uuid]))
@@ -137,6 +150,7 @@ def _create_note(user, content, attachment_url=None, kind=None, movie=None):
         "to": [PUBLIC],
         "cc": [actor.followers_url],
         "content": content,
+        "published": now,
     }
     if attachment_url:
         note["attachment"] = _build_attachment(attachment_url, movie)
@@ -149,6 +163,7 @@ def _create_note(user, content, attachment_url=None, kind=None, movie=None):
         "to": [PUBLIC],
         "cc": [actor.followers_url],
         "object": note,
+        "published": now,
     }
     activity = FediActivity.objects.create(
         actor=actor, ap_id=activity_id, type="Create", payload=payload
