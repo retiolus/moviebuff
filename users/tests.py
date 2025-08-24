@@ -19,10 +19,20 @@ class ProfileToggleTests(TestCase):
         self.client.login(username="alice", password="pwd")
         url = reverse("settings")
         response = self.client.post(
-            url, {"fedi_enabled": "on", "fedi_discoverable": "on"}
+            url,
+            {
+                "fedi_enabled": "on",
+                "fedi_discoverable": "on",
+                "fedi_watchlist": "on",
+                "fedi_watched": "on",
+                "fedi_rating_review": "on",
+            },
         )
         self.assertEqual(response.status_code, 302)
         profile = self.user.userprofile
         profile.refresh_from_db()
         self.assertTrue(profile.fedi_enabled)
         self.assertTrue(profile.fedi_discoverable)
+        self.assertTrue(profile.fedi_watchlist)
+        self.assertTrue(profile.fedi_watched)
+        self.assertTrue(profile.fedi_rating_review)

@@ -21,8 +21,15 @@ def _create_note(user, content, url=None, attachment_url=None, kind=None, movie=
     actor = getattr(user, "fediactor", None)
     if not actor:
         return
-    if kind and movie:
-        if not should_publish_event(actor.id, kind, movie.id):
+    publish = profile.fedi_enabled
+    if kind:
+        if kind in ("WATCHLIST_ADD", "WATCHLIST_REMOVE") and not profile.fedi_watchlist:
+            publish = False
+        elif kind == "WATCHED_MARK" and not profile.fedi_watched:
+            publish = False
+        elif kind in ("RATING_UPDATE", "REVIEW_UPDATE") and not profile.fedi_rating_review:
+            publish = False
+        if publish and movie and not should_publish_event(actor.id, kind, movie.id):
             return
     activity_uuid = uuid.uuid4()
     activity_id = absolute_url(reverse("activity", args=[activity_uuid]))
@@ -52,7 +59,7 @@ def _create_note(user, content, url=None, attachment_url=None, kind=None, movie=
     activity = FediActivity.objects.create(
         actor=actor, ap_id=activity_id, type="Create", payload=payload
     )
-    if profile.fedi_enabled:
+    if publish:
         enqueue_fanout(activity)
 
 

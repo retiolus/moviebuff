@@ -133,6 +133,9 @@ def settings_view(request):
     if request.method == "POST":
         profile.fedi_enabled = bool(request.POST.get("fedi_enabled"))
         profile.fedi_discoverable = bool(request.POST.get("fedi_discoverable"))
+        profile.fedi_watchlist = bool(request.POST.get("fedi_watchlist"))
+        profile.fedi_watched = bool(request.POST.get("fedi_watched"))
+        profile.fedi_rating_review = bool(request.POST.get("fedi_rating_review"))
         profile.save()
         messages.success(request, "Settings saved")
         return redirect("settings")
