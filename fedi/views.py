@@ -588,7 +588,15 @@ def note_object(request, note_uuid):
     poster = movie.poster_url_small if movie else ""
     content = mark_safe(_sanitize_html(obj.get("content", "")))
     tags = _build_tags(content)
-    meta = f"{timesince(act.created_at)} ago • {act.visibility.capitalize()}"
+    created = act.created_at
+    meta = format_html(
+        '<time datetime="{}" title="{}">{} ago</time> • <a href="{}">Permalink</a> • {}',
+        created.isoformat(),
+        created.strftime("%Y-%m-%d %H:%M"),
+        timesince(created),
+        note_id,
+        act.visibility.capitalize(),
+    )
     headline_text = f"{title} ({year})" if year else title
 
     context = {
@@ -598,6 +606,9 @@ def note_object(request, note_uuid):
         "body_html": content,
         "tags": tags,
         "meta": meta,
+        "note_id": note_id,
+        "owner": getattr(act.actor, "user", None),
+        "movie_id": getattr(movie, "id", None),
     }
     return render(request, "fedi/note.html", context)
 
@@ -629,7 +640,16 @@ def note(request, activity_id):
     poster = movie.poster_url_small if movie else ""
     content = mark_safe(_sanitize_html(obj.get("content", "")))
     tags = _build_tags(content)
-    meta = f"{timesince(activity.created_at)} ago • {activity.visibility.capitalize()}"
+    created = activity.created_at
+    note_id = obj.get("id")
+    meta = format_html(
+        '<time datetime="{}" title="{}">{} ago</time> • <a href="{}">Permalink</a> • {}',
+        created.isoformat(),
+        created.strftime("%Y-%m-%d %H:%M"),
+        timesince(created),
+        note_id,
+        activity.visibility.capitalize(),
+    )
     headline_text = f"{title} ({year})" if year else title
 
     context = {
@@ -639,6 +659,9 @@ def note(request, activity_id):
         "body_html": content,
         "tags": tags,
         "meta": meta,
+        "note_id": note_id,
+        "owner": getattr(activity.actor, "user", None),
+        "movie_id": getattr(movie, "id", None),
     }
     return render(request, "fedi/note.html", context)
 

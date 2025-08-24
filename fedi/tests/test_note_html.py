@@ -58,6 +58,7 @@ class NoteHTMLTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Permalink")
         self.assertContains(response, "hello world")
+        self.assertContains(response, f'href="https://example.com/notes/{self.note_uuid}"')
 
     def test_note_json(self):
         response = self.client.get(

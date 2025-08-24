@@ -6,5 +6,19 @@
 <div class="container my-4">
   <h1 class="h5 mb-3">Permalink</h1>
   {% include 'moviebuff/components/activity_item.html' with thumb_url=thumb_url headline_text=headline_text body_html=body_html meta=meta headline_href=headline_href outer_class='p-3 border rounded' %}
+  {% if request.user.is_authenticated and owner and request.user == owner and note_id %}
+  <div class="mt-3">
+    <form method="post" action="{% url 'delete_activity' owner.username %}" class="d-inline">
+      {% csrf_token %}
+      <input type="hidden" name="note_id" value="{{ note_id }}">
+      <button type="submit" class="btn btn-sm btn-outline-danger" onclick="return confirm('Delete this activity for everyone?');">
+        <i class="bi bi-trash"></i> Delete
+      </button>
+    </form>
+    {% if movie_id %}
+    <a href="{% url 'movie_details' movie_id %}" class="btn btn-sm btn-outline-secondary ms-1">Edit</a>
+    {% endif %}
+  </div>
+  {% endif %}
 </div>
 {% endblock %}
