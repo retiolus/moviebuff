@@ -1,6 +1,13 @@
 from django.contrib import admin
 
-from .models import FediActor, FediFollower, FediFollowing, FediActivity, FediDelivery
+from .models import (
+    FediActor,
+    FediFollower,
+    FediFollowing,
+    FediActivity,
+    FediDelivery,
+    FediReply,
+)
 
 
 @admin.register(FediActor)
@@ -29,4 +36,17 @@ class FediActivityAdmin(admin.ModelAdmin):
 class FediDeliveryAdmin(admin.ModelAdmin):
     list_display = ("activity", "follower", "status", "last_http_status", "retry_count")
     list_filter = ("status",)
+
+
+@admin.register(FediReply)
+class FediReplyAdmin(admin.ModelAdmin):
+    list_display = (
+        "parent_note_id",
+        "ap_id",
+        "author_actor_id",
+        "published",
+        "deleted_at",
+    )
+    list_filter = ("published", "deleted_at")
+    search_fields = ("parent_note_id", "ap_id", "author_actor_id")
 
