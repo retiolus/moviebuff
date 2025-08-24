@@ -51,7 +51,9 @@ class TimelineHTMLTests(TestCase):
 
     def test_actor_html(self):
         response = self.client.get("/users/alice")
-        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.status_code, 200)
+        legacy = self.client.get("/user/alice/")
+        self.assertEqual(legacy.status_code, 200)
 
     def test_actor_json(self):
         response = self.client.get(
