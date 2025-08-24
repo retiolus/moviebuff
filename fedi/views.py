@@ -28,6 +28,7 @@ from .utils import (
     build_signed_headers,
     post_activity,
     same_host_path,
+    normalize_ap_id,
 )
 from .utils_actor import canonicalize_local_actor
 import requests
@@ -698,6 +699,19 @@ def inbox(request, username):
     remote_actor_id = activity.get("actor")
     if isinstance(remote_actor_id, dict):
         remote_actor_id = remote_actor_id.get("id")
+    key_owner = key_id.split("#", 1)[0]
+    signed_actor_id = signed_actor.get("id")
+    if not remote_actor_id or normalize_ap_id(remote_actor_id) != normalize_ap_id(key_owner):
+        log_evt(
+            "inbox.signature.actor_mismatch",
+            ap_type=ap_type,
+            activity_id=activity.get("id"),
+            remote_actor=remote_actor_id,
+            owner=signed_actor_id,
+            key_id=key_id,
+            status=401,
+        )
+        return HttpResponse(status=401)
     obj = activity.get("object")
     obj_id = obj.get("id") if isinstance(obj, dict) else obj
 

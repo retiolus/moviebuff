@@ -1,8 +1,10 @@
 import base64
 import hashlib
 import json
+import time
 from unittest.mock import patch
 from urllib.parse import urlparse
+from email.utils import formatdate
 
 import requests
 from moviebuff.logs import set_request_id, request_id_var
@@ -56,13 +58,47 @@ class InboxTests(TestCase):
             },
         }
 
-    def _signed_headers(self, body: bytes, target: str = "http://testserver/users/alice/inbox"):
+    def _signed_headers(
+        self,
+        body: bytes,
+        target: str = "http://testserver/users/alice/inbox",
+        date: str | None = None,
+    ):
         class Dummy:
             actor_id = self.remote_actor
             private_key_pem = self.remote_private_pem
 
-        headers, _ = build_signed_headers(Dummy(), target, body)
-        host = urlparse(target).netloc or "testserver"
+        if date is None:
+            headers, _ = build_signed_headers(Dummy(), target, body)
+            host = urlparse(target).netloc or "testserver"
+        else:
+            parsed = urlparse(target)
+            host = parsed.netloc or "testserver"
+            path = parsed.path or "/"
+            digest = base64.b64encode(hashlib.sha256(body).digest()).decode()
+            signed_string = (
+                f"(request-target): post {path}\n"
+                f"host: {host}\n"
+                f"date: {date}\n"
+                f"digest: SHA-256={digest}"
+            )
+            private_key = serialization.load_pem_private_key(
+                self.remote_private_pem.encode(), password=None
+            )
+            signature = base64.b64encode(
+                private_key.sign(
+                    signed_string.encode(), padding.PKCS1v15(), hashes.SHA256()
+                )
+            ).decode()
+            headers = {
+                "Date": date,
+                "Digest": f"SHA-256={digest}",
+                "Signature": (
+                    f'keyId="{self.remote_actor}#main-key",algorithm="rsa-sha256",'
+                    f'headers="(request-target) host date digest",signature="{signature}"'
+                ),
+            }
+
         return {
             "HTTP_HOST": host,
             "HTTP_DATE": headers["Date"],
@@ -458,6 +494,48 @@ class InboxTests(TestCase):
         mock_post.assert_called_once()
         sent = json.loads(mock_post.call_args.kwargs["data"])
         self.assertEqual(sent["type"], "Reject")
+
+    @patch("fedi.views.requests.post")
+    @patch("fedi.utils.requests.get")
+    def test_follow_reject_actor_mismatch(self, mock_get, mock_post):
+        mock_get.return_value.json.return_value = self.actor_json
+        mock_get.return_value.raise_for_status.return_value = None
+        mock_post.return_value.status_code = 202
+        follow = {
+            "type": "Follow",
+            "actor": "https://remote.example/users/evil",
+            "object": self.actor_id,
+        }
+        body = json.dumps(follow).encode()
+        headers = self._signed_headers(body)
+        rf = RequestFactory()
+        request = rf.post(
+            "/users/alice/inbox", body, content_type="application/activity+json"
+        )
+        request.META.update(headers)
+        response = inbox(request, "alice")
+        self.assertEqual(response.status_code, 401)
+        mock_post.assert_not_called()
+
+    @patch("fedi.utils.requests.get")
+    def test_follow_reject_stale_date(self, mock_get):
+        mock_get.return_value.json.return_value = self.actor_json
+        mock_get.return_value.raise_for_status.return_value = None
+        follow = {
+            "type": "Follow",
+            "actor": self.remote_actor,
+            "object": self.actor_id,
+        }
+        body = json.dumps(follow).encode()
+        old_date = formatdate(timeval=time.time() - 600, usegmt=True)
+        headers = self._signed_headers(body, date=old_date)
+        rf = RequestFactory()
+        request = rf.post(
+            "/users/alice/inbox", body, content_type="application/activity+json"
+        )
+        request.META.update(headers)
+        response = inbox(request, "alice")
+        self.assertEqual(response.status_code, 401)
 
     @patch("fedi.views.requests.post")
     @patch("fedi.utils.requests.get")
