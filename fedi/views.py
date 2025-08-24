@@ -681,6 +681,11 @@ def note_object(request, note_uuid):
         "owner": getattr(act.actor, "user", None),
         "movie_id": getattr(movie, "id", None),
     }
+    context["replies"] = list(
+        FediReply.objects.filter(
+            parent_note_id=note_id, deleted_at__isnull=True
+        ).order_by("published")
+    )
     response = render(request, "fedi/note.html", context)
     response["Vary"] = "Accept"
     return response
