@@ -14,7 +14,7 @@ from django.contrib.auth import get_user_model
 from django.test import RequestFactory, TestCase, override_settings
 from django.core.cache import cache
 
-from fedi.models import FediFollower
+from fedi.models import FediActivity, FediFollower, FediReply
 from fedi.utils import build_signed_headers, parse_signature_header
 from fedi.views import inbox, shared_inbox
 from fedi.log import FediJsonFormatter
@@ -729,4 +729,121 @@ class InboxTests(TestCase):
         request2.META.update(headers)
         response2 = inbox(request2, "alice")
         self.assertEqual(response2.status_code, 429)
+
+    @patch("fedi.utils.requests.get")
+    def test_create_note_reply(self, mock_get):
+        self.actor_json.update(
+            {
+                "preferredUsername": "bob",
+                "name": "Bob Remote",
+                "icon": {"url": "https://remote.example/avatar.png"},
+                "url": "https://remote.example/@bob",
+            }
+        )
+        mock_get.return_value.json.return_value = self.actor_json
+        mock_get.return_value.raise_for_status.return_value = None
+
+        parent_note_id = "https://example.com/notes/local1"
+        parent_activity = FediActivity.objects.create(
+            actor=self.user.fediactor,
+            ap_id="https://example.com/activities/local1",
+            type="Create",
+            payload={"object": {"id": parent_note_id, "type": "Note"}},
+            visibility="public",
+        )
+
+        note_id = "https://remote.example/notes/reply1"
+        note_obj = {
+            "id": note_id,
+            "type": "Note",
+            "inReplyTo": parent_note_id,
+            "content": "<p>Hello<script>bad()</script> world</p>",
+            "published": "2025-01-01T12:00:00Z",
+        }
+        create = {
+            "id": "https://remote.example/activities/create1",
+            "type": "Create",
+            "actor": self.remote_actor,
+            "object": note_obj,
+        }
+        body = json.dumps(create).encode()
+        headers = self._signed_headers(body)
+        rf = RequestFactory()
+        request = rf.post(
+            "/users/alice/inbox", body, content_type="application/activity+json"
+        )
+        request.META.update(headers)
+        response = inbox(request, "alice")
+        self.assertEqual(response.status_code, 202)
+        reply = FediReply.objects.get()
+        self.assertEqual(reply.parent_id, parent_activity.id)
+        self.assertEqual(reply.parent_note_id, parent_note_id)
+        self.assertEqual(reply.ap_id, note_id)
+        self.assertEqual(reply.author_username, "bob")
+        self.assertEqual(reply.author_display_name, "Bob Remote")
+        self.assertEqual(reply.author_avatar_url, "https://remote.example/avatar.png")
+        self.assertNotIn("<script>", reply.content_html)
+
+    @patch("fedi.utils.requests.get")
+    def test_delete_note_reply(self, mock_get):
+        self.actor_json.update(
+            {
+                "preferredUsername": "bob",
+                "name": "Bob Remote",
+                "icon": {"url": "https://remote.example/avatar.png"},
+                "url": "https://remote.example/@bob",
+            }
+        )
+        mock_get.return_value.json.return_value = self.actor_json
+        mock_get.return_value.raise_for_status.return_value = None
+
+        parent_note_id = "https://example.com/notes/local1"
+        FediActivity.objects.create(
+            actor=self.user.fediactor,
+            ap_id="https://example.com/activities/local1",
+            type="Create",
+            payload={"object": {"id": parent_note_id, "type": "Note"}},
+            visibility="public",
+        )
+
+        note_id = "https://remote.example/notes/reply1"
+        note_obj = {
+            "id": note_id,
+            "type": "Note",
+            "inReplyTo": parent_note_id,
+            "content": "<p>Hello</p>",
+            "published": "2025-01-01T12:00:00Z",
+        }
+        create = {
+            "id": "https://remote.example/activities/create1",
+            "type": "Create",
+            "actor": self.remote_actor,
+            "object": note_obj,
+        }
+        body = json.dumps(create).encode()
+        headers = self._signed_headers(body)
+        rf = RequestFactory()
+        request = rf.post(
+            "/users/alice/inbox", body, content_type="application/activity+json"
+        )
+        request.META.update(headers)
+        inbox(request, "alice")
+        reply = FediReply.objects.get()
+
+        delete = {
+            "id": "https://remote.example/activities/delete1",
+            "type": "Delete",
+            "actor": self.remote_actor,
+            "object": {"type": "Note", "id": note_id},
+        }
+        body = json.dumps(delete).encode()
+        headers = self._signed_headers(body)
+        request = rf.post(
+            "/users/alice/inbox", body, content_type="application/activity+json"
+        )
+        request.META.update(headers)
+        response = inbox(request, "alice")
+        self.assertEqual(response.status_code, 202)
+        reply.refresh_from_db()
+        self.assertIsNotNone(reply.deleted_at)
 
