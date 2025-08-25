@@ -1,6 +1,6 @@
 {% for movie in page_obj %}
     {% url 'handle_movie_redirect' movie.id as movie_url %}
-    <div class="col d-flex justify-content-center">
+    <div class="col">
         {% include 'partials/poster_card.html' with poster_url=movie.poster_url_card title=movie.title year=movie.release_date|default_if_none:''|slice:":4" href=movie_url %}
     </div>
 {% endfor %}
