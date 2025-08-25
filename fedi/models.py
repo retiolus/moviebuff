@@ -138,6 +138,12 @@ class FediReply(models.Model):
     conversation = models.URLField(blank=True)
 
     published = models.DateTimeField()
+
+    # Fields to handle edits (ActivityStreams 'updated')
+    updated_remote = models.DateTimeField(null=True, blank=True)
+    edit_count = models.PositiveIntegerField(default=0)
+    raw_last_update = models.JSONField(default=dict, blank=True)
+
     deleted_at = models.DateTimeField(null=True, blank=True)
 
     raw = models.JSONField(default=dict, blank=True)
