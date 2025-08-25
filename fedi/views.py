@@ -153,11 +153,14 @@ def _extract_delete_target_id(obj) -> str:
     - object: "https://remote/objects/123"
     - object: {"id":"https://remote/objects/123", "type":"Note"|"Tombstone"|...}
     - object: {"object":"https://remote/objects/123"}  # certains serveurs
+    - object: {"atomUri":"https://remote/objects/123"}  # ex: Mastodon Tombstone
     """
     if isinstance(obj, str):
         return normalize_ap_id(obj)
     if isinstance(obj, dict):
-        return normalize_ap_id(obj.get("id") or obj.get("object") or "")
+        return normalize_ap_id(
+            obj.get("atomUri") or obj.get("id") or obj.get("object") or ""
+        )
     return ""
 
 
