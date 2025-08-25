@@ -1138,18 +1138,68 @@ def inbox(request, username):
     if activity_type == "Delete":
         obj = activity.get("object")
         target_id = _extract_delete_target_id(obj)
+        log_evt(
+            "reply.delete.received",
+            ap_type="Delete",
+            activity_id=activity.get("id"),
+            remote_actor=remote_actor_id,
+            object_id=target_id,
+            delete_obj=obj,
+        )
         if not target_id:
+            log_evt(
+                "reply.delete.skipped.no_target",
+                ap_type="Delete",
+                activity_id=activity.get("id"),
+                remote_actor=remote_actor_id,
+            )
             return HttpResponse(status=202)
         # Cherche la reply par ap_id (tolérance au slash final)
         reply = None
         try:
             reply = FediReply.objects.get(ap_id=target_id)
+            log_evt(
+                "reply.delete.lookup",
+                ap_type="Delete",
+                activity_id=activity.get("id"),
+                remote_actor=remote_actor_id,
+                lookup_method="direct",
+                lookup_val=target_id,
+                lookup_found=True,
+            )
         except FediReply.DoesNotExist:
+            log_evt(
+                "reply.delete.lookup",
+                ap_type="Delete",
+                activity_id=activity.get("id"),
+                remote_actor=remote_actor_id,
+                lookup_method="direct",
+                lookup_val=target_id,
+                lookup_found=False,
+            )
             alt = target_id.rstrip("/")
             if alt != target_id:
                 try:
                     reply = FediReply.objects.get(ap_id=alt)
+                    log_evt(
+                        "reply.delete.lookup",
+                        ap_type="Delete",
+                        activity_id=activity.get("id"),
+                        remote_actor=remote_actor_id,
+                        lookup_method="alt",
+                        lookup_val=alt,
+                        lookup_found=True,
+                    )
                 except FediReply.DoesNotExist:
+                    log_evt(
+                        "reply.delete.lookup",
+                        ap_type="Delete",
+                        activity_id=activity.get("id"),
+                        remote_actor=remote_actor_id,
+                        lookup_method="alt",
+                        lookup_val=alt,
+                        lookup_found=False,
+                    )
                     reply = None
             else:
                 reply = None
@@ -1160,9 +1210,27 @@ def inbox(request, username):
             path = parsed.path.rstrip("/")
             if host and path:
                 candidates = FediReply.objects.filter(ap_id__icontains=host)
+                log_evt(
+                    "reply.delete.lookup",
+                    ap_type="Delete",
+                    activity_id=activity.get("id"),
+                    remote_actor=remote_actor_id,
+                    lookup_method="hostpath",
+                    lookup_val=f"{host}{path}",
+                    lookup_found=candidates.exists(),
+                )
                 for cand in candidates:
                     if same_host_path(cand.ap_id, target_id):
                         reply = cand
+                        log_evt(
+                            "reply.delete.lookup",
+                            ap_type="Delete",
+                            activity_id=activity.get("id"),
+                            remote_actor=remote_actor_id,
+                            lookup_method="hostpath_match",
+                            lookup_val=cand.ap_id,
+                            lookup_found=True,
+                        )
                         break
         if not reply:
             log_evt(
@@ -1183,6 +1251,16 @@ def inbox(request, username):
             same_host_path(actor_url, author_url)
             or (obj_attrib_url and same_host_path(obj_attrib_url, author_url))
         )
+        log_evt(
+            "reply.delete.auth",
+            ap_type="Delete",
+            activity_id=activity.get("id"),
+            remote_actor=remote_actor_id,
+            actor_url=actor_url,
+            author_url=author_url,
+            obj_attrib_url=obj_attrib_url,
+            authorized=bool(authorized),
+        )
         if not authorized:
             log_evt(
                 "reply.delete.skipped.bad_actor",
@@ -1190,6 +1268,9 @@ def inbox(request, username):
                 activity_id=activity.get("id"),
                 remote_actor=remote_actor_id,
                 reply_id=reply.ap_id,
+                actor_url=actor_url,
+                author_url=author_url,
+                obj_attrib_url=obj_attrib_url,
             )
             return HttpResponse(status=202)
         # Soft delete

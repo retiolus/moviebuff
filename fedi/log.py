@@ -81,6 +81,14 @@ class FediJsonFormatter(logging.Formatter):
             "signing_string",
             "from_",
             "to",
+            "delete_obj",
+            "lookup_method",
+            "lookup_val",
+            "lookup_found",
+            "actor_url",
+            "author_url",
+            "obj_attrib_url",
+            "authorized",
         ]:
             if hasattr(record, attr) and getattr(record, attr) is not None:
                 key = "from" if attr == "from_" else attr
