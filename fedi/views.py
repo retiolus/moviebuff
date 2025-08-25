@@ -148,6 +148,19 @@ def _actor_brief(actor: dict) -> dict:
     }
 
 
+def _extract_delete_target_id(obj) -> str:
+    """Accepte toutes les formes de Delete:
+    - object: "https://remote/objects/123"
+    - object: {"id":"https://remote/objects/123", "type":"Note"|"Tombstone"|...}
+    - object: {"object":"https://remote/objects/123"}  # certains serveurs
+    """
+    if isinstance(obj, str):
+        return normalize_ap_id(obj)
+    if isinstance(obj, dict):
+        return normalize_ap_id(obj.get("id") or obj.get("object") or "")
+    return ""
+
+
 def render_timeline(request, user):
     actor = getattr(user, "fediactor", None)
     include_followers = request.user.is_authenticated and request.user == user
@@ -1118,49 +1131,66 @@ def inbox(request, username):
             )
             return HttpResponse(status=202)
 
+
     if activity_type == "Delete":
         obj = activity.get("object")
-        note_id = None
-        if isinstance(obj, dict):
-            note_id = obj.get("id")
-        elif isinstance(obj, str):
-            note_id = obj
-        if note_id:
-            note_id = normalize_ap_id(note_id)
-            try:
-                reply = FediReply.objects.get(ap_id=note_id)
-            except FediReply.DoesNotExist:
-                log_evt(
-                    "reply.delete.skipped.not_found",
-                    ap_type="Delete",
-                    activity_id=activity.get("id"),
-                    remote_actor=remote_actor_id,
-                    object_id=note_id,
-                )
-                return HttpResponse(status=202)
-            if normalize_ap_id(remote_actor_id or "") != normalize_ap_id(
-                reply.author_actor_id or ""
-            ):
-                log_evt(
-                    "reply.delete.skipped.bad_actor",
-                    ap_type="Delete",
-                    activity_id=activity.get("id"),
-                    remote_actor=remote_actor_id,
-                    reply_id=reply.ap_id,
-                )
-                return HttpResponse(status=202)
-            if not reply.deleted_at:
-                reply.deleted_at = timezone.now()
-                reply.save(update_fields=["deleted_at"])
+        target_id = _extract_delete_target_id(obj)
+        if not target_id:
+            return HttpResponse(status=202)
+        # Cherche la reply par ap_id (tolérance au slash final)
+        reply = None
+        try:
+            reply = FediReply.objects.get(ap_id=target_id)
+        except FediReply.DoesNotExist:
+            alt = target_id.rstrip("/")
+            if alt != target_id:
+                try:
+                    reply = FediReply.objects.get(ap_id=alt)
+                except FediReply.DoesNotExist:
+                    reply = None
+            else:
+                reply = None
+        if not reply:
             log_evt(
-                "reply.deleted",
+                "reply.delete.skipped.not_found",
                 ap_type="Delete",
                 activity_id=activity.get("id"),
                 remote_actor=remote_actor_id,
-                object_id=note_id,
-                deleted=True,
+                object_id=target_id,
             )
             return HttpResponse(status=202)
+        # Contrôle d’auteur : actor OU object.attributedTo doivent matcher l’auteur
+        actor_norm = normalize_ap_id(remote_actor_id or "")
+        author_norm = normalize_ap_id(reply.author_actor_id or "")
+        obj_attrib_norm = ""
+        if isinstance(obj, dict):
+            obj_attrib_norm = normalize_ap_id(obj.get("attributedTo") or "")
+        authorized = actor_norm and (
+            actor_norm == author_norm
+            or (obj_attrib_norm and obj_attrib_norm == author_norm)
+        )
+        if not authorized:
+            log_evt(
+                "reply.delete.skipped.bad_actor",
+                ap_type="Delete",
+                activity_id=activity.get("id"),
+                remote_actor=remote_actor_id,
+                reply_id=reply.ap_id,
+            )
+            return HttpResponse(status=202)
+        # Soft delete
+        if not reply.deleted_at:
+            reply.deleted_at = timezone.now()
+            reply.save(update_fields=["deleted_at"])
+        log_evt(
+            "reply.deleted",
+            ap_type="Delete",
+            activity_id=activity.get("id"),
+            remote_actor=remote_actor_id,
+            object_id=target_id,
+            deleted=True,
+        )
+        return HttpResponse(status=202)
 
     if activity_type == "Undo":
         obj = activity.get("object", {})
