@@ -657,7 +657,7 @@ def note_object(request, note_uuid):
     content = mark_safe(_sanitize_html(obj.get("content", "")))
     tags = _build_tags(content)
     created = act.created_at
-    replies = (
+    reply_count = (
         FediReply.objects.filter(parent_note_id=note_id, deleted_at__isnull=True)
         .count()
     )
@@ -668,7 +668,7 @@ def note_object(request, note_uuid):
         timesince(created),
         note_id,
         note_id,
-        replies,
+        reply_count,
         act.visibility.capitalize(),
     )
     headline_text = f"{title} ({year})" if year else title
@@ -684,11 +684,33 @@ def note_object(request, note_uuid):
         "owner": getattr(act.actor, "user", None),
         "movie_id": getattr(movie, "id", None),
     }
-    context["replies"] = list(
-        FediReply.objects.filter(
-            parent_note_id=note_id, deleted_at__isnull=True
-        ).order_by("published")
+
+    # Replies pour cette note (tri chronologique)
+    replies_qs = (
+        FediReply.objects.filter(parent_note_id=note_id, deleted_at__isnull=True)
+        .select_related("parent_reply")
+        .order_by("published", "id")
     )
+    replies = list(replies_qs)
+
+    # Construire un arbre (roots = replies top-level ; chaque reply a .children)
+    nodes_by_id = {}
+    roots = []
+    for r in replies:
+        r.child_nodes = []
+        nodes_by_id[r.id] = r
+    for r in replies:
+        if r.parent_reply_id:
+            parent = nodes_by_id.get(r.parent_reply_id)
+            if parent:
+                parent.child_nodes.append(r)
+            else:
+                # Parent manquant (edge-case) → considérer comme racine
+                roots.append(r)
+        else:
+            roots.append(r)
+
+    context["reply_tree"] = roots
     response = render(request, "fedi/note.html", context)
     response["Vary"] = "Accept"
     return response
@@ -726,7 +748,7 @@ def note(request, activity_id):
     tags = _build_tags(content)
     created = activity.created_at
     note_id = obj.get("id")
-    replies = (
+    reply_count = (
         FediReply.objects.filter(parent_note_id=note_id, deleted_at__isnull=True)
         .count()
     )
@@ -737,7 +759,7 @@ def note(request, activity_id):
         timesince(created),
         note_id,
         note_id,
-        replies,
+        reply_count,
         activity.visibility.capitalize(),
     )
     headline_text = f"{title} ({year})" if year else title
@@ -753,11 +775,33 @@ def note(request, activity_id):
         "owner": getattr(activity.actor, "user", None),
         "movie_id": getattr(movie, "id", None),
     }
-    context["replies"] = list(
-        FediReply.objects.filter(
-            parent_note_id=note_id, deleted_at__isnull=True
-        ).order_by("published")
+
+    # Replies pour cette note (tri chronologique)
+    replies_qs = (
+        FediReply.objects.filter(parent_note_id=note_id, deleted_at__isnull=True)
+        .select_related("parent_reply")
+        .order_by("published", "id")
     )
+    replies = list(replies_qs)
+
+    # Construire un arbre (roots = replies top-level ; chaque reply a .children)
+    nodes_by_id = {}
+    roots = []
+    for r in replies:
+        r.child_nodes = []
+        nodes_by_id[r.id] = r
+    for r in replies:
+        if r.parent_reply_id:
+            parent = nodes_by_id.get(r.parent_reply_id)
+            if parent:
+                parent.child_nodes.append(r)
+            else:
+                # Parent manquant (edge-case) → considérer comme racine
+                roots.append(r)
+        else:
+            roots.append(r)
+
+    context["reply_tree"] = roots
     response = render(request, "fedi/note.html", context)
     response["Vary"] = "Accept"
     return response
