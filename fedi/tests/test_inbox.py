@@ -870,6 +870,54 @@ class InboxTests(TestCase):
         self.assertEqual(events["reply.received"]["depth"], 2)
 
     @patch("fedi.utils.requests.get")
+    def test_create_reply_to_unknown_reply_is_ignored(self, mock_get):
+        self.actor_json.update(
+            {
+                "preferredUsername": "bob",
+                "name": "Bob Remote",
+                "icon": {"url": "https://remote.example/avatar.png"},
+                "url": "https://remote.example/@bob",
+            }
+        )
+        mock_get.return_value.json.return_value = self.actor_json
+        mock_get.return_value.raise_for_status.return_value = None
+
+        # local note exists, but parent reply is unknown
+        parent_note_id = "https://example.com/notes/local1"
+        FediActivity.objects.create(
+            actor=self.user.fediactor,
+            ap_id="https://example.com/activities/local1",
+            type="Create",
+            payload={"object": {"id": parent_note_id, "type": "Note"}},
+            visibility="public",
+        )
+
+        note_id = "https://remote.example/notes/reply2"
+        note_obj = {
+            "id": note_id,
+            "type": "Note",
+            "inReplyTo": "https://remote.example/notes/reply1",
+            "content": "<p>Child</p>",
+            "published": "2025-01-02T13:00:00Z",
+        }
+        create = {
+            "id": "https://remote.example/activities/create2",
+            "type": "Create",
+            "actor": self.remote_actor,
+            "object": note_obj,
+        }
+        body = json.dumps(create).encode()
+        headers = self._signed_headers(body)
+        rf = RequestFactory()
+        request = rf.post(
+            "/users/alice/inbox", body, content_type="application/activity+json"
+        )
+        request.META.update(headers)
+        response = inbox(request, "alice")
+        self.assertEqual(response.status_code, 202)
+        self.assertFalse(FediReply.objects.exists())
+
+    @patch("fedi.utils.requests.get")
     def test_delete_note_reply(self, mock_get):
         self.actor_json.update(
             {
