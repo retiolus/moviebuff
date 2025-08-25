@@ -23,10 +23,21 @@
         {% endif %}
       </div>
       <div>
-        <div class="small mb-1">
-          <a href="{{ r.author_profile_url }}">{{ r.author_display_name|default:r.author_username }}</a>
-          &bull;
-          <time datetime="{{ r.published|date:'c' }}" title="{{ r.published|date:'Y-m-d H:i' }}">{{ r.published|timesince }} ago</time>
+        <div class="small">
+          {% if r.author_profile_url %}
+          <a href="{{ r.author_profile_url }}" rel="nofollow noopener">
+            {{ r.author_display_name|default:r.author_username|default:r.author_actor_id }}
+          </a>
+          {% else %}
+          {{ r.author_display_name|default:r.author_username|default:r.author_actor_id }}
+          {% endif %}
+          ·
+          <time datetime="{{ r.published|date:'c' }}" title="{{ r.published|date:'Y-m-d H:i' }}">
+            {{ r.published|timesince }} ago
+          </time>
+          {% if r.updated_remote or r.edit_count %}
+          · <span title="Edited">edited</span>
+          {% endif %}
         </div>
         <div>{{ r.content_html|safe }}</div>
       </div>
