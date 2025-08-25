@@ -1154,6 +1154,17 @@ def inbox(request, username):
             else:
                 reply = None
         if not reply:
+            # Fallback: compare host+path en ignorant le schéma (http/https)
+            parsed = urlparse(target_id)
+            host = (parsed.hostname or "").lower()
+            path = parsed.path.rstrip("/")
+            if host and path:
+                candidates = FediReply.objects.filter(ap_id__icontains=host)
+                for cand in candidates:
+                    if same_host_path(cand.ap_id, target_id):
+                        reply = cand
+                        break
+        if not reply:
             log_evt(
                 "reply.delete.skipped.not_found",
                 ap_type="Delete",
@@ -1163,14 +1174,14 @@ def inbox(request, username):
             )
             return HttpResponse(status=202)
         # Contrôle d’auteur : actor OU object.attributedTo doivent matcher l’auteur
-        actor_norm = normalize_ap_id(remote_actor_id or "")
-        author_norm = normalize_ap_id(reply.author_actor_id or "")
-        obj_attrib_norm = ""
+        actor_url = remote_actor_id or ""
+        author_url = reply.author_actor_id or ""
+        obj_attrib_url = ""
         if isinstance(obj, dict):
-            obj_attrib_norm = normalize_ap_id(obj.get("attributedTo") or "")
-        authorized = actor_norm and (
-            actor_norm == author_norm
-            or (obj_attrib_norm and obj_attrib_norm == author_norm)
+            obj_attrib_url = obj.get("attributedTo") or ""
+        authorized = actor_url and (
+            same_host_path(actor_url, author_url)
+            or (obj_attrib_url and same_host_path(obj_attrib_url, author_url))
         )
         if not authorized:
             log_evt(

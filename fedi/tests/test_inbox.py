@@ -1388,6 +1388,167 @@ class InboxTests(TestCase):
         self.assertIn("reply.delete.skipped.bad_actor", events)
 
     @patch("fedi.utils.requests.get")
+    def test_reply_delete_scheme_mismatch(self, mock_get):
+        mock_get.return_value.json.return_value = self.actor_json
+        mock_get.return_value.raise_for_status.return_value = None
+
+        parent_note_id = "https://example.com/notes/local1"
+        FediActivity.objects.create(
+            actor=self.user.fediactor,
+            ap_id="https://example.com/activities/local1",
+            type="Create",
+            payload={"object": {"id": parent_note_id, "type": "Note"}},
+            visibility="public",
+        )
+
+        note_id_https = "https://remote.example/notes/reply1"
+        note_obj = {
+            "id": note_id_https,
+            "type": "Note",
+            "inReplyTo": parent_note_id,
+            "content": "<p>Hello</p>",
+            "published": "2025-01-01T12:00:00Z",
+        }
+        create = {
+            "id": "https://remote.example/activities/create1",
+            "type": "Create",
+            "actor": self.remote_actor,
+            "object": note_obj,
+        }
+        body = json.dumps(create).encode()
+        headers = self._signed_headers(body)
+        rf = RequestFactory()
+        request = rf.post(
+            "/users/alice/inbox", body, content_type="application/activity+json"
+        )
+        request.META.update(headers)
+        inbox(request, "alice")
+        reply = FediReply.objects.get()
+
+        note_id_http = note_id_https.replace("https://", "http://")
+        delete = {
+            "id": "https://remote.example/activities/delete1",
+            "type": "Delete",
+            "actor": self.remote_actor,
+            "object": {"type": "Tombstone", "id": note_id_http, "atomUri": note_id_http},
+        }
+        body = json.dumps(delete).encode()
+        headers = self._signed_headers(body)
+        request = rf.post(
+            "/users/alice/inbox", body, content_type="application/activity+json"
+        )
+        request.META.update(headers)
+        with self.assertLogs("fedi", level="INFO") as cm:
+            response = inbox(request, "alice")
+        self.assertEqual(response.status_code, 202)
+        reply.refresh_from_db()
+        self.assertIsNotNone(reply.deleted_at)
+        formatter = FediJsonFormatter()
+        logs = [json.loads(formatter.format(r)) for r in cm.records]
+        events = {e["evt"]: e for e in logs}
+        self.assertIn("reply.deleted", events)
+
+    @patch("fedi.utils.requests.get")
+    def test_reply_delete_actor_scheme_mismatch(self, mock_get):
+        remote_actor_http = self.remote_actor.replace("https://", "http://")
+        actor_json_http = {
+            "id": remote_actor_http,
+            "inbox": f"{remote_actor_http}/inbox",
+            "publicKey": {
+                "id": f"{remote_actor_http}#main-key",
+                "owner": remote_actor_http,
+                "publicKeyPem": self.remote_public_pem,
+            },
+        }
+        mock_get.return_value.json.return_value = actor_json_http
+        mock_get.return_value.raise_for_status.return_value = None
+
+        parent_note_id = "https://example.com/notes/local1"
+        FediActivity.objects.create(
+            actor=self.user.fediactor,
+            ap_id="https://example.com/activities/local1",
+            type="Create",
+            payload={"object": {"id": parent_note_id, "type": "Note"}},
+            visibility="public",
+        )
+
+        note_id = "https://remote.example/notes/reply1"
+        note_obj = {
+            "id": note_id,
+            "type": "Note",
+            "inReplyTo": parent_note_id,
+            "content": "<p>Hello</p>",
+            "published": "2025-01-01T12:00:00Z",
+        }
+        create = {
+            "id": "https://remote.example/activities/create1",
+            "type": "Create",
+            "actor": remote_actor_http,
+            "object": note_obj,
+        }
+        body = json.dumps(create).encode()
+        old_actor = self.remote_actor
+        self.remote_actor = remote_actor_http
+        headers = self._signed_headers(body)
+        self.remote_actor = old_actor
+        rf = RequestFactory()
+        request = rf.post(
+            "/users/alice/inbox", body, content_type="application/activity+json"
+        )
+        request.META.update(headers)
+        inbox(request, "alice")
+        reply = FediReply.objects.get()
+
+        mock_get.return_value.json.return_value = self.actor_json
+        delete = {
+            "id": "https://remote.example/activities/delete1",
+            "type": "Delete",
+            "actor": old_actor,
+            "object": {"type": "Tombstone", "id": note_id, "atomUri": note_id},
+        }
+        body = json.dumps(delete).encode()
+        headers = self._signed_headers(body)
+        request = rf.post(
+            "/users/alice/inbox", body, content_type="application/activity+json"
+        )
+        request.META.update(headers)
+        with self.assertLogs("fedi", level="INFO") as cm:
+            response = inbox(request, "alice")
+        self.assertEqual(response.status_code, 202)
+        reply.refresh_from_db()
+        self.assertIsNotNone(reply.deleted_at)
+        formatter = FediJsonFormatter()
+        logs = [json.loads(formatter.format(r)) for r in cm.records]
+        events = {e["evt"]: e for e in logs}
+        self.assertIn("reply.deleted", events)
+
+    @patch("fedi.utils.requests.get")
+    def test_reply_delete_not_found(self, mock_get):
+        mock_get.return_value.json.return_value = self.actor_json
+        mock_get.return_value.raise_for_status.return_value = None
+
+        delete = {
+            "id": "https://remote.example/activities/delete1",
+            "type": "Delete",
+            "actor": self.remote_actor,
+            "object": "https://remote.example/notes/missing",
+        }
+        body = json.dumps(delete).encode()
+        headers = self._signed_headers(body)
+        rf = RequestFactory()
+        request = rf.post(
+            "/users/alice/inbox", body, content_type="application/activity+json"
+        )
+        request.META.update(headers)
+        with self.assertLogs("fedi", level="INFO") as cm:
+            response = inbox(request, "alice")
+        self.assertEqual(response.status_code, 202)
+        formatter = FediJsonFormatter()
+        logs = [json.loads(formatter.format(r)) for r in cm.records]
+        events = {e["evt"]: e for e in logs}
+        self.assertIn("reply.delete.skipped.not_found", events)
+
+    @patch("fedi.utils.requests.get")
     def test_reply_undo_create(self, mock_get):
         mock_get.return_value.json.return_value = self.actor_json
         mock_get.return_value.raise_for_status.return_value = None
