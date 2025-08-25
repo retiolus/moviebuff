@@ -45,8 +45,10 @@ class FediReplyAdmin(admin.ModelAdmin):
         "ap_id",
         "author_actor_id",
         "published",
+        "updated_remote",
+        "edit_count",
         "deleted_at",
     )
-    list_filter = ("published", "deleted_at")
+    list_filter = ("published", "updated_remote", "deleted_at")
     search_fields = ("parent_note_id", "ap_id", "author_actor_id")
 
