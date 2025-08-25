@@ -37,7 +37,7 @@ def log_evt(evt: str, *, level: str | int = "INFO", logger: logging.Logger | Non
     clean: dict[str, Any] = {}
     for key, value in fields.items():
         if key == "body":
-            if os.getenv("AP_DEBUG_BODIES") == "true":
+            if os.getenv("AP_DEBUG_BODIES", "").lower() == "true" or os.getenv("LOG_REQUESTS", "").lower() == "true":
                 body_bytes = value if isinstance(value, (bytes, bytearray)) else str(value).encode()
                 clean["body_preview"] = body_bytes[:2048].decode("utf-8", "replace")
                 clean["body_sha256"] = hashlib.sha256(body_bytes).hexdigest()

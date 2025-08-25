@@ -75,6 +75,7 @@ MIDDLEWARE = [
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'django.middleware.locale.LocaleMiddleware',
     'moviebuff.middleware.CorrelationIdMiddleware',
+    'moviebuff.middleware.RequestLoggingMiddleware',
     'moviebuff.middleware.SecurityHeadersMiddleware',
 ]
 
@@ -185,6 +186,7 @@ FRONTEND_ASSETS = {
 }
 
 AUTO_FETCH_ASSETS = env.bool('AUTO_FETCH_ASSETS', default=True)
+LOG_REQUESTS = env.bool('LOG_REQUESTS', default=False)
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/3.2/ref/settings/#default-auto-field

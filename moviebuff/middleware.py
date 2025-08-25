@@ -1,5 +1,6 @@
 import uuid
-from moviebuff.logs import request_id_var
+from django.conf import settings
+from moviebuff.logs import request_id_var, log_evt
 
 
 class SecurityHeadersMiddleware:
@@ -30,3 +31,20 @@ class CorrelationIdMiddleware:
             request_id_var.reset(token)
         response["X-Request-ID"] = request_id
         return response
+
+
+class RequestLoggingMiddleware:
+    """Log incoming HTTP requests when enabled."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        if getattr(settings, "LOG_REQUESTS", False):
+            log_evt(
+                "incoming_request",
+                method=request.method,
+                path=request.get_full_path(),
+                body=request.body,
+            )
+        return self.get_response(request)
