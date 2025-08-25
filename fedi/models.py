@@ -127,6 +127,18 @@ class FediReply(models.Model):
     parent_note_id = models.URLField(db_index=True)
     ap_id = models.URLField(unique=True)
 
+    # --- Threading ---
+    parent_reply = models.ForeignKey(
+        "self",
+        on_delete=models.CASCADE,
+        related_name="children",
+        null=True,
+        blank=True,
+        db_index=True,
+    )
+    parent_reply_ap_id = models.URLField(blank=True)  # l'ID ActivityPub du parent si distant
+    depth = models.PositiveSmallIntegerField(default=1)  # 1 = top-level (répond à la note locale)
+
     author_actor_id = models.URLField()
     author_display_name = models.CharField(max_length=255, blank=True)
     author_username = models.CharField(max_length=255, blank=True)
