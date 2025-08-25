@@ -13,11 +13,12 @@ from django.http import (
     HttpResponseForbidden,
     HttpResponseRedirect,
 )
+from django.db.models import Count
 from django.utils import timezone
 from uuid import uuid4
 from .forms import RegisterForm
 from movies.models import Watched, Watchlist, CustomWatchlist, Movie
-from fedi.models import FediActivity
+from fedi.models import FediActivity, FediReply
 from fedi.views import (
     _extract_movie_id,
     _sanitize_html,
@@ -96,6 +97,7 @@ def user_profile(request, username):
         paginator = Paginator(deduped, TIMELINE_PAGE_SIZE)
         page_obj = paginator.get_page(request.GET.get("page"))
         movie_ids = []
+        note_ids = []
         for act in page_obj.object_list:
             obj = act["payload"].get("object", {})
             mid = (
@@ -104,7 +106,18 @@ def user_profile(request, username):
             )
             if mid:
                 movie_ids.append(mid)
+            note_id = obj.get("id")
+            if note_id:
+                note_ids.append(note_id)
         movies = Movie.objects.in_bulk(movie_ids)
+        reply_counts = {
+            r["parent_note_id"]: r["c"]
+            for r in FediReply.objects.filter(
+                parent_note_id__in=note_ids, deleted_at__isnull=True
+            )
+            .values("parent_note_id")
+            .annotate(c=Count("id"))
+        }
         for act in page_obj.object_list:
             obj = act["payload"].get("object", {})
             url = obj.get("url")
@@ -118,12 +131,15 @@ def user_profile(request, username):
             content = _sanitize_html(obj.get("content", ""))
             tags = _build_tags(content)
             created = act["created_at"]
+            replies = reply_counts.get(note_id, 0)
             meta = format_html(
-                '<time datetime="{}" title="{}">{} ago</time> • <a href="{}">Permalink</a> • {}',
+                '<time datetime="{}" title="{}">{} ago</time> • <a href="{}">Permalink</a> • <a href="{}">{} replies</a> • {}',
                 created.isoformat(),
                 created.strftime("%Y-%m-%d %H:%M"),
                 timesince(created),
                 note_id,
+                note_id,
+                replies,
                 act["visibility"].capitalize(),
             )
             headline_text = f"{title} ({year})" if year else title

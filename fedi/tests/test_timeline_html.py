@@ -73,3 +73,4 @@ class TimelineHTMLTests(TestCase):
         response = self.client.get("/users/alice?tab=activity")
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, f'href="{self.note_id}"')
+        self.assertContains(response, "0 replies")

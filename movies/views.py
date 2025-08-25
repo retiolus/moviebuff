@@ -16,6 +16,7 @@ from activities.utils import build_activity_content
 from connectors.tmdb_connector import TMDbConnector
 from django.conf import settings
 from .forms import WatchedForm, WatchlistForm, ReviewForm
+from fedi.models import FediReply
 
 def search_movies(request):
     query = request.GET.get('q')
@@ -91,12 +92,19 @@ def movie_details(request, movie_id):
             if not note_id and activity:
                 note_id = activity.payload.get("object", {}).get("id")
             visibility = getattr(activity, "visibility", "public").capitalize()
+            replies = 0
+            if note_id:
+                replies = FediReply.objects.filter(
+                    parent_note_id=note_id, deleted_at__isnull=True
+                ).count()
             meta = format_html(
-                '<time datetime="{}" title="{}">{} ago</time> • <a href="{}">Permalink</a> • {}',
+                '<time datetime="{}" title="{}">{} ago</time> • <a href="{}">Permalink</a> • <a href="{}">{} replies</a> • {}',
                 created.isoformat(),
                 created.strftime("%Y-%m-%d %H:%M"),
                 timesince(created),
                 note_id,
+                note_id,
+                replies,
                 visibility,
             )
             headline_text = (
