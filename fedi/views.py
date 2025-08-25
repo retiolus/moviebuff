@@ -920,49 +920,84 @@ def inbox(request, username):
     if activity_type == "Create":
         obj = activity.get("object", {})
         if isinstance(obj, dict) and obj.get("type") == "Note":
-            parent_note_id = obj.get("inReplyTo")
-            if parent_note_id:
-                parent_note_id = normalize_ap_id(parent_note_id)
-                parent = _find_activity_by_note_id(parent_note_id)
-            else:
-                parent = None
-            if parent:
-                actor_data = {"id": remote_actor_id}
-                if remote_actor_id:
+            in_reply_to = obj.get("inReplyTo")
+            parent = None
+            parent_note_id = None
+            parent_reply = None
+            parent_reply_ap_id = ""
+            depth = 1
+            if in_reply_to:
+                in_reply_to = normalize_ap_id(in_reply_to)
+                # 1) Cas top-level : on répond directement à la note locale
+                parent = _find_activity_by_note_id(in_reply_to)
+                if parent:
+                    parent_note_id = in_reply_to
+                else:
+                    # 2) Cas nested : on répond à une reply déjà connue
                     try:
-                        actor_data = fetch_actor(remote_actor_id)
-                    except HttpSignatureError:
-                        actor_data = {"id": remote_actor_id}
-                author_fields = _actor_brief(actor_data)
-                published = parse_datetime(obj.get("published") or "")
-                if published is None:
-                    published = timezone.now()
-                elif published.tzinfo is None:
-                    published = published.replace(tzinfo=timezone.utc)
-                content_html = _sanitize_html(obj.get("content", ""))
-                defaults = {
-                    "parent": parent,
-                    "parent_note_id": parent_note_id,
-                    "content_html": content_html,
-                    "in_reply_to": obj.get("inReplyTo", ""),
-                    "conversation": obj.get("conversation", ""),
-                    "published": published,
-                    "raw": obj,
-                    **author_fields,
-                }
-                reply, created = FediReply.objects.update_or_create(
-                    ap_id=obj.get("id"), defaults=defaults
-                )
-                log_evt(
-                    "reply.received",
-                    ap_type="Create",
-                    activity_id=activity.get("id"),
-                    remote_actor=remote_actor_id,
-                    object_id=obj.get("id"),
-                    parent_note_id=parent_note_id,
-                    new=created,
-                )
+                        parent_reply = FediReply.objects.get(ap_id=in_reply_to)
+                        parent = parent_reply.parent  # FediActivity local (Create de la note)
+                        parent_note_id = parent_reply.parent_note_id
+                        parent_reply_ap_id = in_reply_to
+                        depth = (parent_reply.depth or 1) + 1
+                    except FediReply.DoesNotExist:
+                        parent_reply = None
+            # Fallback (optionnel) : si certaines implémentations mettent un 'conversation'
+            # qui pointe la note locale (peu fréquent côté Mastodon/others), on l’accepte.
+            if not parent and obj.get("conversation"):
+                conv = normalize_ap_id(obj.get("conversation"))
+                p2 = _find_activity_by_note_id(conv)
+                if p2:
+                    parent = p2
+                    parent_note_id = conv
+                    depth = 1  # top-level du point de vue de la note locale
+            # Si on n'a ni parent local ni parent reply connu → on ignore (202).
+            if not parent:
                 return HttpResponse(status=202)
+            # --- enrichissement auteur (inchangé) ---
+            actor_data = {"id": remote_actor_id}
+            if remote_actor_id:
+                try:
+                    actor_data = fetch_actor(remote_actor_id)
+                except HttpSignatureError:
+                    actor_data = {"id": remote_actor_id}
+            author_fields = _actor_brief(actor_data)
+            # --- normalisation date & contenu (inchangé) ---
+            published = parse_datetime(obj.get("published") or "")
+            if published is None:
+                published = timezone.now()
+            elif published.tzinfo is None:
+                published = published.replace(tzinfo=timezone.utc)
+            content_html = _sanitize_html(obj.get("content", ""))
+            defaults = {
+                "parent": parent,
+                "parent_note_id": parent_note_id,
+                "parent_reply": parent_reply,
+                "parent_reply_ap_id": parent_reply_ap_id,
+                "depth": depth,
+                "content_html": content_html,
+                "in_reply_to": obj.get("inReplyTo", ""),
+                "conversation": obj.get("conversation", ""),
+                "published": published,
+                "raw": obj,
+                **author_fields,
+            }
+            reply, created = FediReply.objects.update_or_create(
+                ap_id=normalize_ap_id(obj.get("id")),
+                defaults=defaults,
+            )
+            log_evt(
+                "reply.received",
+                ap_type="Create",
+                activity_id=activity.get("id"),
+                remote_actor=remote_actor_id,
+                object_id=reply.ap_id,
+                parent_note_id=parent_note_id,
+                parent_reply_ap_id=parent_reply_ap_id,
+                depth=depth,
+                new=created,
+            )
+            return HttpResponse(status=202)
 
     if activity_type == "Update":
         obj = activity.get("object")

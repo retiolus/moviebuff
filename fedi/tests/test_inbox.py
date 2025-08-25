@@ -13,6 +13,7 @@ from cryptography.hazmat.primitives.asymmetric import padding, rsa
 from django.contrib.auth import get_user_model
 from django.test import RequestFactory, TestCase, override_settings
 from django.core.cache import cache
+from django.utils import timezone
 
 from fedi.models import FediActivity, FediFollower, FediReply
 from fedi.utils import build_signed_headers, parse_signature_header
@@ -797,6 +798,76 @@ class InboxTests(TestCase):
         logs = [json.loads(formatter.format(r)) for r in cm.records]
         events = {e["evt"]: e for e in logs}
         self.assertIn("reply.received", events)
+
+    @patch("fedi.utils.requests.get")
+    def test_create_reply_to_reply(self, mock_get):
+        self.actor_json.update(
+            {
+                "preferredUsername": "bob",
+                "name": "Bob Remote",
+                "icon": {"url": "https://remote.example/avatar.png"},
+                "url": "https://remote.example/@bob",
+            }
+        )
+        mock_get.return_value.json.return_value = self.actor_json
+        mock_get.return_value.raise_for_status.return_value = None
+
+        parent_note_id = "https://example.com/notes/local1"
+        parent_activity = FediActivity.objects.create(
+            actor=self.user.fediactor,
+            ap_id="https://example.com/activities/local1",
+            type="Create",
+            payload={"object": {"id": parent_note_id, "type": "Note"}},
+            visibility="public",
+        )
+
+        parent_reply = FediReply.objects.create(
+            ap_id="https://remote.example/notes/reply1",
+            parent=parent_activity,
+            parent_note_id=parent_note_id,
+            author_actor_id=self.remote_actor,
+            content_html="<p>Parent</p>",
+            in_reply_to=parent_note_id,
+            conversation="",
+            published=timezone.now(),
+        )
+
+        note_id = "https://remote.example/notes/reply2"
+        note_obj = {
+            "id": note_id,
+            "type": "Note",
+            "inReplyTo": parent_reply.ap_id,
+            "content": "<p>Child</p>",
+            "published": "2025-01-02T13:00:00Z",
+        }
+        create = {
+            "id": "https://remote.example/activities/create2",
+            "type": "Create",
+            "actor": self.remote_actor,
+            "object": note_obj,
+        }
+        body = json.dumps(create).encode()
+        headers = self._signed_headers(body)
+        rf = RequestFactory()
+        request = rf.post(
+            "/users/alice/inbox", body, content_type="application/activity+json"
+        )
+        request.META.update(headers)
+        with self.assertLogs("fedi", level="INFO") as cm:
+            response = inbox(request, "alice")
+        self.assertEqual(response.status_code, 202)
+        reply = FediReply.objects.get(ap_id=note_id)
+        self.assertEqual(reply.parent_id, parent_activity.id)
+        self.assertEqual(reply.parent_note_id, parent_note_id)
+        self.assertEqual(reply.parent_reply_id, parent_reply.id)
+        self.assertEqual(reply.parent_reply_ap_id, parent_reply.ap_id)
+        self.assertEqual(reply.depth, 2)
+        formatter = FediJsonFormatter()
+        logs = [json.loads(formatter.format(r)) for r in cm.records]
+        events = {e["evt"]: e for e in logs}
+        self.assertIn("reply.received", events)
+        self.assertEqual(events["reply.received"]["parent_reply_ap_id"], parent_reply.ap_id)
+        self.assertEqual(events["reply.received"]["depth"], 2)
 
     @patch("fedi.utils.requests.get")
     def test_delete_note_reply(self, mock_get):
