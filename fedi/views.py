@@ -1121,7 +1121,7 @@ def inbox(request, username):
     if activity_type == "Delete":
         obj = activity.get("object")
         note_id = None
-        if isinstance(obj, dict) and obj.get("type") == "Note":
+        if isinstance(obj, dict):
             note_id = obj.get("id")
         elif isinstance(obj, str):
             note_id = obj
