@@ -2,7 +2,7 @@ import base64
 import hashlib
 import json
 import time
-from unittest.mock import patch
+from unittest.mock import patch, Mock
 from urllib.parse import urlparse
 from email.utils import formatdate
 
@@ -865,4 +865,328 @@ class InboxTests(TestCase):
         logs = [json.loads(formatter.format(r)) for r in cm.records]
         events = {e["evt"]: e for e in logs}
         self.assertIn("reply.deleted", events)
+
+    @patch("fedi.utils.requests.get")
+    def test_reply_update(self, mock_get):
+        mock_get.return_value.json.return_value = self.actor_json
+        mock_get.return_value.raise_for_status.return_value = None
+
+        parent_note_id = "https://example.com/notes/local1"
+        FediActivity.objects.create(
+            actor=self.user.fediactor,
+            ap_id="https://example.com/activities/local1",
+            type="Create",
+            payload={"object": {"id": parent_note_id, "type": "Note"}},
+            visibility="public",
+        )
+
+        note_id = "https://remote.example/notes/reply1"
+        note_obj = {
+            "id": note_id,
+            "type": "Note",
+            "inReplyTo": parent_note_id,
+            "content": "<p>Hello</p>",
+            "published": "2025-01-01T12:00:00Z",
+        }
+        create = {
+            "id": "https://remote.example/activities/create1",
+            "type": "Create",
+            "actor": self.remote_actor,
+            "object": note_obj,
+        }
+        body = json.dumps(create).encode()
+        headers = self._signed_headers(body)
+        rf = RequestFactory()
+        request = rf.post(
+            "/users/alice/inbox", body, content_type="application/activity+json"
+        )
+        request.META.update(headers)
+        inbox(request, "alice")
+        reply = FediReply.objects.get()
+
+        update = {
+            "id": "https://remote.example/activities/update1",
+            "type": "Update",
+            "actor": self.remote_actor,
+            "object": {
+                "id": note_id,
+                "type": "Note",
+                "inReplyTo": parent_note_id,
+                "content": "<p>Edited</p>",
+                "updated": "2025-01-02T13:00:00Z",
+            },
+        }
+        body = json.dumps(update).encode()
+        headers = self._signed_headers(body)
+        request = rf.post(
+            "/users/alice/inbox", body, content_type="application/activity+json"
+        )
+        request.META.update(headers)
+        with self.assertLogs("fedi", level="INFO") as cm:
+            response = inbox(request, "alice")
+        self.assertEqual(response.status_code, 202)
+        reply.refresh_from_db()
+        self.assertEqual(reply.content_html, "<p>Edited</p>")
+        self.assertEqual(reply.edit_count, 1)
+        formatter = FediJsonFormatter()
+        logs = [json.loads(formatter.format(r)) for r in cm.records]
+        events = {e["evt"]: e for e in logs}
+        self.assertIn("reply.updated", events)
+
+    @patch("fedi.utils.requests.get")
+    def test_reply_update_bad_actor(self, mock_get):
+        other_actor = "https://remote.example/users/charlie"
+        key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        other_private_pem = key.private_bytes(
+            encoding=serialization.Encoding.PEM,
+            format=serialization.PrivateFormat.PKCS8,
+            encryption_algorithm=serialization.NoEncryption(),
+        ).decode()
+        other_public_pem = key.public_key().public_bytes(
+            encoding=serialization.Encoding.PEM,
+            format=serialization.PublicFormat.SubjectPublicKeyInfo,
+        ).decode()
+        other_actor_json = {
+            "id": other_actor,
+            "publicKey": {
+                "id": f"{other_actor}#main-key",
+                "owner": other_actor,
+                "publicKeyPem": other_public_pem,
+            },
+        }
+
+        def side_effect(url, *args, **kwargs):
+            resp = Mock()
+            if other_actor in url:
+                resp.json.return_value = other_actor_json
+            else:
+                resp.json.return_value = self.actor_json
+            resp.raise_for_status.return_value = None
+            return resp
+
+        mock_get.side_effect = side_effect
+
+        parent_note_id = "https://example.com/notes/local1"
+        FediActivity.objects.create(
+            actor=self.user.fediactor,
+            ap_id="https://example.com/activities/local1",
+            type="Create",
+            payload={"object": {"id": parent_note_id, "type": "Note"}},
+            visibility="public",
+        )
+
+        note_id = "https://remote.example/notes/reply1"
+        note_obj = {
+            "id": note_id,
+            "type": "Note",
+            "inReplyTo": parent_note_id,
+            "content": "<p>Hello</p>",
+            "published": "2025-01-01T12:00:00Z",
+        }
+        create = {
+            "id": "https://remote.example/activities/create1",
+            "type": "Create",
+            "actor": self.remote_actor,
+            "object": note_obj,
+        }
+        body = json.dumps(create).encode()
+        headers = self._signed_headers(body)
+        rf = RequestFactory()
+        request = rf.post(
+            "/users/alice/inbox", body, content_type="application/activity+json"
+        )
+        request.META.update(headers)
+        inbox(request, "alice")
+        reply = FediReply.objects.get()
+
+        update = {
+            "id": "https://remote.example/activities/update1",
+            "type": "Update",
+            "actor": other_actor,
+            "object": {
+                "id": note_id,
+                "type": "Note",
+                "inReplyTo": parent_note_id,
+                "content": "<p>Edited</p>",
+            },
+        }
+        body = json.dumps(update).encode()
+        old_actor = self.remote_actor
+        old_pem = self.remote_private_pem
+        self.remote_actor = other_actor
+        self.remote_private_pem = other_private_pem
+        headers = self._signed_headers(body)
+        self.remote_actor = old_actor
+        self.remote_private_pem = old_pem
+        request = rf.post(
+            "/users/alice/inbox", body, content_type="application/activity+json"
+        )
+        request.META.update(headers)
+        with self.assertLogs("fedi", level="INFO") as cm:
+            response = inbox(request, "alice")
+        self.assertEqual(response.status_code, 202)
+        reply.refresh_from_db()
+        self.assertEqual(reply.content_html, "<p>Hello</p>")
+        self.assertEqual(reply.edit_count, 0)
+        formatter = FediJsonFormatter()
+        logs = [json.loads(formatter.format(r)) for r in cm.records]
+        events = {e["evt"]: e for e in logs}
+        self.assertIn("reply.update.skipped.bad_actor", events)
+
+    @patch("fedi.utils.requests.get")
+    def test_reply_delete_bad_actor(self, mock_get):
+        other_actor = "https://remote.example/users/charlie"
+        key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        other_private_pem = key.private_bytes(
+            encoding=serialization.Encoding.PEM,
+            format=serialization.PrivateFormat.PKCS8,
+            encryption_algorithm=serialization.NoEncryption(),
+        ).decode()
+        other_public_pem = key.public_key().public_bytes(
+            encoding=serialization.Encoding.PEM,
+            format=serialization.PublicFormat.SubjectPublicKeyInfo,
+        ).decode()
+        other_actor_json = {
+            "id": other_actor,
+            "publicKey": {
+                "id": f"{other_actor}#main-key",
+                "owner": other_actor,
+                "publicKeyPem": other_public_pem,
+            },
+        }
+
+        def side_effect(url, *args, **kwargs):
+            resp = Mock()
+            if other_actor in url:
+                resp.json.return_value = other_actor_json
+            else:
+                resp.json.return_value = self.actor_json
+            resp.raise_for_status.return_value = None
+            return resp
+
+        mock_get.side_effect = side_effect
+
+        parent_note_id = "https://example.com/notes/local1"
+        FediActivity.objects.create(
+            actor=self.user.fediactor,
+            ap_id="https://example.com/activities/local1",
+            type="Create",
+            payload={"object": {"id": parent_note_id, "type": "Note"}},
+            visibility="public",
+        )
+
+        note_id = "https://remote.example/notes/reply1"
+        note_obj = {
+            "id": note_id,
+            "type": "Note",
+            "inReplyTo": parent_note_id,
+            "content": "<p>Hello</p>",
+            "published": "2025-01-01T12:00:00Z",
+        }
+        create = {
+            "id": "https://remote.example/activities/create1",
+            "type": "Create",
+            "actor": self.remote_actor,
+            "object": note_obj,
+        }
+        body = json.dumps(create).encode()
+        headers = self._signed_headers(body)
+        rf = RequestFactory()
+        request = rf.post(
+            "/users/alice/inbox", body, content_type="application/activity+json"
+        )
+        request.META.update(headers)
+        inbox(request, "alice")
+        reply = FediReply.objects.get()
+
+        delete = {
+            "id": "https://remote.example/activities/delete1",
+            "type": "Delete",
+            "actor": other_actor,
+            "object": {"type": "Note", "id": note_id},
+        }
+        body = json.dumps(delete).encode()
+        old_actor = self.remote_actor
+        old_pem = self.remote_private_pem
+        self.remote_actor = other_actor
+        self.remote_private_pem = other_private_pem
+        headers = self._signed_headers(body)
+        self.remote_actor = old_actor
+        self.remote_private_pem = old_pem
+        request = rf.post(
+            "/users/alice/inbox", body, content_type="application/activity+json"
+        )
+        request.META.update(headers)
+        with self.assertLogs("fedi", level="INFO") as cm:
+            response = inbox(request, "alice")
+        self.assertEqual(response.status_code, 202)
+        reply.refresh_from_db()
+        self.assertIsNone(reply.deleted_at)
+        formatter = FediJsonFormatter()
+        logs = [json.loads(formatter.format(r)) for r in cm.records]
+        events = {e["evt"]: e for e in logs}
+        self.assertIn("reply.delete.skipped.bad_actor", events)
+
+    @patch("fedi.utils.requests.get")
+    def test_reply_undo_create(self, mock_get):
+        mock_get.return_value.json.return_value = self.actor_json
+        mock_get.return_value.raise_for_status.return_value = None
+
+        parent_note_id = "https://example.com/notes/local1"
+        FediActivity.objects.create(
+            actor=self.user.fediactor,
+            ap_id="https://example.com/activities/local1",
+            type="Create",
+            payload={"object": {"id": parent_note_id, "type": "Note"}},
+            visibility="public",
+        )
+
+        note_id = "https://remote.example/notes/reply1"
+        note_obj = {
+            "id": note_id,
+            "type": "Note",
+            "inReplyTo": parent_note_id,
+            "content": "<p>Hello</p>",
+            "published": "2025-01-01T12:00:00Z",
+        }
+        create = {
+            "id": "https://remote.example/activities/create1",
+            "type": "Create",
+            "actor": self.remote_actor,
+            "object": note_obj,
+        }
+        body = json.dumps(create).encode()
+        headers = self._signed_headers(body)
+        rf = RequestFactory()
+        request = rf.post(
+            "/users/alice/inbox", body, content_type="application/activity+json"
+        )
+        request.META.update(headers)
+        inbox(request, "alice")
+        reply = FediReply.objects.get()
+
+        undo = {
+            "id": "https://remote.example/activities/undo1",
+            "type": "Undo",
+            "actor": self.remote_actor,
+            "object": {
+                "type": "Create",
+                "object": {"id": note_id, "type": "Note"},
+            },
+        }
+        body = json.dumps(undo).encode()
+        headers = self._signed_headers(body)
+        request = rf.post(
+            "/users/alice/inbox", body, content_type="application/activity+json"
+        )
+        request.META.update(headers)
+        with self.assertLogs("fedi", level="INFO") as cm:
+            response = inbox(request, "alice")
+        self.assertEqual(response.status_code, 202)
+        reply.refresh_from_db()
+        self.assertIsNotNone(reply.deleted_at)
+        formatter = FediJsonFormatter()
+        logs = [json.loads(formatter.format(r)) for r in cm.records]
+        events = {e["evt"]: e for e in logs}
+        self.assertIn("reply.deleted.undo_create", events)
 

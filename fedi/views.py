@@ -964,6 +964,81 @@ def inbox(request, username):
                 )
                 return HttpResponse(status=202)
 
+    if activity_type == "Update":
+        obj = activity.get("object")
+        if isinstance(obj, dict) and obj.get("type") == "Note":
+            reply_id = obj.get("id")
+            if not reply_id:
+                return HttpResponse(status=202)
+            reply_id = normalize_ap_id(reply_id)
+            try:
+                reply = FediReply.objects.get(ap_id=reply_id)
+            except FediReply.DoesNotExist:
+                parent_note_id = obj.get("inReplyTo")
+                if not parent_note_id:
+                    return HttpResponse(status=202)
+                parent_note_id = normalize_ap_id(parent_note_id)
+                parent = _find_activity_by_note_id(parent_note_id)
+                if not parent:
+                    return HttpResponse(status=202)
+                if not remote_actor_id:
+                    return HttpResponse(status=202)
+                content_html = _sanitize_html(obj.get("content", ""))
+                published = parse_datetime(obj.get("published") or "")
+                if published is None:
+                    published = timezone.now()
+                elif published.tzinfo is None:
+                    published = published.replace(tzinfo=timezone.utc)
+                reply = FediReply.objects.create(
+                    ap_id=reply_id,
+                    parent=parent,
+                    parent_note_id=parent_note_id,
+                    author_actor_id=remote_actor_id,
+                    content_html=content_html,
+                    in_reply_to=obj.get("inReplyTo", ""),
+                    conversation=obj.get("conversation", ""),
+                    published=published,
+                    raw=obj,
+                )
+            if normalize_ap_id(remote_actor_id or "") != normalize_ap_id(
+                reply.author_actor_id or ""
+            ):
+                log_evt(
+                    "reply.update.skipped.bad_actor",
+                    ap_type="Update",
+                    activity_id=activity.get("id"),
+                    remote_actor=remote_actor_id,
+                    reply_id=reply.ap_id,
+                )
+                return HttpResponse(status=202)
+            new_content = _sanitize_html(obj.get("content", "") or "")
+            updated_remote = parse_datetime(
+                obj.get("updated") or activity.get("updated") or ""
+            )
+            fields = []
+            if new_content and new_content != reply.content_html:
+                reply.content_html = new_content
+                fields.append("content_html")
+            if updated_remote:
+                if updated_remote.tzinfo is None:
+                    updated_remote = updated_remote.replace(tzinfo=timezone.utc)
+                reply.updated_remote = updated_remote
+                fields.append("updated_remote")
+            reply.raw_last_update = obj
+            reply.edit_count = (reply.edit_count or 0) + 1
+            fields += ["raw_last_update", "edit_count"]
+            if fields:
+                reply.save(update_fields=fields)
+            log_evt(
+                "reply.updated",
+                ap_type="Update",
+                activity_id=activity.get("id"),
+                remote_actor=remote_actor_id,
+                reply_id=reply.ap_id,
+                edit_count=reply.edit_count,
+            )
+            return HttpResponse(status=202)
+
     if activity_type == "Delete":
         obj = activity.get("object")
         note_id = None
@@ -973,18 +1048,79 @@ def inbox(request, username):
             note_id = obj
         if note_id:
             note_id = normalize_ap_id(note_id)
-            deleted = FediReply.objects.filter(
-                ap_id=note_id, deleted_at__isnull=True
-            ).update(deleted_at=timezone.now())
+            try:
+                reply = FediReply.objects.get(ap_id=note_id)
+            except FediReply.DoesNotExist:
+                log_evt(
+                    "reply.delete.skipped.not_found",
+                    ap_type="Delete",
+                    activity_id=activity.get("id"),
+                    remote_actor=remote_actor_id,
+                    object_id=note_id,
+                )
+                return HttpResponse(status=202)
+            if normalize_ap_id(remote_actor_id or "") != normalize_ap_id(
+                reply.author_actor_id or ""
+            ):
+                log_evt(
+                    "reply.delete.skipped.bad_actor",
+                    ap_type="Delete",
+                    activity_id=activity.get("id"),
+                    remote_actor=remote_actor_id,
+                    reply_id=reply.ap_id,
+                )
+                return HttpResponse(status=202)
+            if not reply.deleted_at:
+                reply.deleted_at = timezone.now()
+                reply.save(update_fields=["deleted_at"])
             log_evt(
                 "reply.deleted",
                 ap_type="Delete",
                 activity_id=activity.get("id"),
                 remote_actor=remote_actor_id,
                 object_id=note_id,
-                deleted=bool(deleted),
+                deleted=True,
             )
             return HttpResponse(status=202)
+
+    if activity_type == "Undo":
+        obj = activity.get("object", {})
+        if isinstance(obj, dict) and obj.get("type") == "Create":
+            inner = obj.get("object")
+            rid = (
+                inner.get("id")
+                if isinstance(inner, dict)
+                else (inner if isinstance(inner, str) else None)
+            )
+            if rid:
+                rid = normalize_ap_id(rid)
+                try:
+                    reply = FediReply.objects.get(ap_id=rid)
+                except FediReply.DoesNotExist:
+                    return HttpResponse(status=202)
+                if normalize_ap_id(remote_actor_id or "") != normalize_ap_id(
+                    reply.author_actor_id or ""
+                ):
+                    log_evt(
+                        "reply.undo.skipped.bad_actor",
+                        ap_type="Undo",
+                        activity_id=activity.get("id"),
+                        remote_actor=remote_actor_id,
+                        reply_id=rid,
+                    )
+                    return HttpResponse(status=202)
+                if not reply.deleted_at:
+                    reply.deleted_at = timezone.now()
+                    reply.save(update_fields=["deleted_at"])
+                log_evt(
+                    "reply.deleted.undo_create",
+                    ap_type="Undo",
+                    activity_id=activity.get("id"),
+                    remote_actor=remote_actor_id,
+                    reply_id=rid,
+                    deleted=True,
+                )
+                return HttpResponse(status=202)
 
     if activity_type == "Follow":
         if not obj_id or not same_host_path(obj_id, actor_url):
