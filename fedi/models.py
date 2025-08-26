@@ -147,7 +147,11 @@ class FediReply(models.Model):
 
     content_html = models.TextField(blank=True)
     in_reply_to = models.URLField(blank=True)
-    conversation = models.URLField(blank=True)
+    # ``conversation`` peut être un tag URN ou toute autre chaîne;
+    # utiliser ``CharField`` évite la validation stricte d'URL qui
+    # empêchait l'édition dans l'admin lorsque la valeur n'était pas
+    # une URL complète.
+    conversation = models.CharField(max_length=200, blank=True)
 
     published = models.DateTimeField()
 
