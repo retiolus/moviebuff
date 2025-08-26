@@ -365,6 +365,47 @@ class InboxTests(TestCase):
         self.assertEqual(follower.state, FediFollower.ACCEPTED)
         mock_post.assert_called_once()
 
+    @patch("fedi.utils.requests.get")
+    def test_shared_inbox_delete_reply_no_recipient(self, mock_get):
+        mock_get.return_value.json.return_value = self.actor_json
+        mock_get.return_value.raise_for_status.return_value = None
+
+        act = FediActivity.objects.create(
+            actor=self.user.fediactor,
+            ap_id="https://example.com/activities/local",
+            type="Create",
+            payload={"object": {"id": "https://example.com/notes/local", "type": "Note"}},
+        )
+        reply_ap_id = "https://remote.example/statuses/1"
+        FediReply.objects.create(
+            parent=act,
+            parent_note_id="https://example.com/notes/local",
+            ap_id=reply_ap_id,
+            author_actor_id=self.remote_actor,
+            published=timezone.now(),
+        )
+
+        delete = {
+            "id": "https://remote.example/activities/del1",
+            "type": "Delete",
+            "actor": self.remote_actor,
+            "to": ["https://www.w3.org/ns/activitystreams#Public"],
+            "object": {
+                "id": reply_ap_id,
+                "type": "Tombstone",
+                "atomUri": reply_ap_id,
+            },
+        }
+        body = json.dumps(delete).encode()
+        headers = self._signed_headers(body, "http://testserver/inbox")
+        rf = RequestFactory()
+        request = rf.post("/inbox", body, content_type="application/activity+json")
+        request.META.update(headers)
+        response = shared_inbox(request)
+        self.assertEqual(response.status_code, 202)
+        reply = FediReply.objects.get(ap_id=reply_ap_id)
+        self.assertIsNotNone(reply.deleted_at)
+
     @patch("fedi.views.requests.post")
     @patch("fedi.utils.requests.get")
     def test_follow_object_trailing_slash(self, mock_get, mock_post):

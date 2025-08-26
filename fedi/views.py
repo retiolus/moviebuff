@@ -864,6 +864,25 @@ def shared_inbox(request):
         except Http404:
             continue
 
+    if not usernames and activity.get("type") == "Delete":
+        target_id = _extract_delete_target_id(activity.get("object"))
+        if target_id:
+            reply = (
+                FediReply.objects.select_related("parent__actor__user")
+                .filter(ap_id=target_id)
+                .first()
+            )
+            if (
+                reply
+                and reply.parent
+                and reply.parent.actor
+                and reply.parent.actor.user
+            ):
+                try:
+                    inbox(request, reply.parent.actor.user.username)
+                except Http404:
+                    pass
+
     return HttpResponse(status=202)
 
 
