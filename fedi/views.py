@@ -902,7 +902,13 @@ def inbox(request, username):
 
     try:
         activity = json.loads(request.body)
-    except Exception:
+    except Exception as exc:
+        log_evt(
+            "inbox.post.invalid_json",
+            error_class=exc.__class__.__name__,
+            error_msg=str(exc),
+            body=request.body,
+        )
         return HttpResponse(status=400)
 
     ap_type = activity.get("type", "unknown")
@@ -929,6 +935,15 @@ def inbox(request, username):
         has_signature="Signature" in request.headers,
         has_digest="Digest" in request.headers,
     )
+    if "Signature" not in request.headers:
+        log_evt(
+            "inbox.signature.missing",
+            ap_type=ap_type,
+            activity_id=activity.get("id"),
+            remote_actor=activity.get("actor", ""),
+            status=401,
+        )
+        return HttpResponse(status=401)
     try:
         signed_actor, key_id = verify_http_signature(request)
     except HttpSignatureError as exc:
