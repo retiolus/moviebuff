@@ -22,7 +22,8 @@ from prometheus_client import Counter, Histogram, Gauge
 from moviebuff.logs import log_evt
 from fedi import remote_state
 from fedi.models import FediReply, FediFollower, FediRemoteState
-from fedi.utils import normalize_ap_id
+from fedi.utils import normalize_ap_id, signed_get
+from fedi.sse import broadcast
 from fedi.views import _sanitize_html
 
 
@@ -104,7 +105,7 @@ def _http_get_ap(
         headers["If-Modified-Since"] = last_modified
 
     try:
-        resp = requests.get(url, headers=headers, timeout=timeout)
+        resp = signed_get(url, headers=headers, timeout=timeout)
     except Exception as exc:  # pragma: no cover
         log_evt(
             "refresh.http.error",
@@ -174,6 +175,8 @@ def refresh_reply(iri: str, *, budget_remaining: float | None = None) -> FetchRe
         remote_state.mark_success(state, now=now)
         log_evt("reply.refresh.deleted", reply_id=iri, host=state.host, kind=state.kind, status=status, elapsed_ms=elapsed_ms, budget_remaining=budget_remaining)
         REFRESH_RESULT.labels(host=state.host, result="deleted").inc()
+        if getattr(settings, "FEDI_PUSH_UPDATES_ENABLED", False):
+            broadcast({"iri": iri, "kind": "reply", "event": "deleted"})
         return {"ok": True, "status": status, "deleted": True}
 
     if status == 429:
@@ -272,6 +275,8 @@ def refresh_reply(iri: str, *, budget_remaining: float | None = None) -> FetchRe
         remote_state.mark_success(state, now=now, fingerprint=fp)
         log_evt("reply.refresh.updated", reply_id=iri, host=state.host, kind=state.kind, status=status, elapsed_ms=elapsed_ms, edit_count=reply.edit_count, budget_remaining=budget_remaining)
         REFRESH_RESULT.labels(host=state.host, result="updated").inc()
+        if getattr(settings, "FEDI_PUSH_UPDATES_ENABLED", False):
+            broadcast({"iri": iri, "kind": "reply", "event": "updated"})
         return {"ok": True, "status": status, "updated": True}
 
     # No change
@@ -482,9 +487,15 @@ def refresh_remote_batch(limit: int = 100, hard_ttl_days: int = 30) -> dict:
             throttled += 1
             continue
         if state.kind == FediRemoteState.ACTOR:
-            res = refresh_actor(state.ap_id, budget_remaining=tokens)
+            try:
+                res = refresh_actor(state.ap_id, budget_remaining=tokens)
+            except TypeError:
+                res = refresh_actor(state.ap_id)
         else:
-            res = refresh_reply(state.ap_id, budget_remaining=tokens)
+            try:
+                res = refresh_reply(state.ap_id, budget_remaining=tokens)
+            except TypeError:
+                res = refresh_reply(state.ap_id)
         processed += 1
         if res.get("deleted"):
             deleted += 1
