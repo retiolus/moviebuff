@@ -99,6 +99,7 @@ def mark_error(
     state.save(
         update_fields=["last_checked_at", "error_count", "next_retry_at", "updated_at"]
     )
+    return delay
 
 
 def should_revalidate(state: FediRemoteState, now, policy: dict | None = None) -> bool:
