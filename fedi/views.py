@@ -21,7 +21,13 @@ import logging
 import bleach
 
 from django.db.models import Count
-from .models import FediFollower, FediFollowing, FediActivity, FediReply
+from .models import (
+    FediFollower,
+    FediFollowing,
+    FediActivity,
+    FediReply,
+    FediRemoteState,
+)
 from users.models import get_or_create_profile
 from movies.models import Movie
 from .utils import (
@@ -36,6 +42,7 @@ from .utils import (
 )
 from .tasks import backfill_posts
 from .utils_actor import canonicalize_local_actor
+from fedi.swr import schedule_revalidation
 import requests
 from moviebuff.logs import log_evt
 
@@ -708,6 +715,7 @@ def note_object(request, note_uuid):
         .order_by("published", "id")
     )
     replies = list(replies_qs)
+    schedule_revalidation([(r.ap_id, FediRemoteState.REPLY) for r in replies])
 
     # Construire un arbre (roots = replies top-level ; chaque reply a .children)
     nodes_by_id = {}
@@ -799,6 +807,7 @@ def note(request, activity_id):
         .order_by("published", "id")
     )
     replies = list(replies_qs)
+    schedule_revalidation([(r.ap_id, FediRemoteState.REPLY) for r in replies])
 
     # Construire un arbre (roots = replies top-level ; chaque reply a .children)
     nodes_by_id = {}
