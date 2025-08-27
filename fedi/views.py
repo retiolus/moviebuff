@@ -1,6 +1,6 @@
 from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.http import JsonResponse, Http404, HttpResponse
+from django.http import JsonResponse, Http404, HttpResponse, StreamingHttpResponse
 from django.urls import reverse
 from django.views.decorators.csrf import csrf_exempt
 from django.core.cache import cache
@@ -43,6 +43,7 @@ from .utils import (
 from .tasks import backfill_posts
 from .utils_actor import canonicalize_local_actor
 from fedi.swr import schedule_revalidation
+from fedi.sse import event_stream
 import requests
 from moviebuff.logs import log_evt
 
@@ -1561,3 +1562,12 @@ def inbox(request, username):
 
     return HttpResponse(status=202)
 
+
+
+def stream(request):
+    """Server-Sent Events stream for live updates."""
+    if not getattr(settings, "FEDI_PUSH_UPDATES_ENABLED", False):
+        raise Http404()
+    response = StreamingHttpResponse(event_stream(), content_type="text/event-stream")
+    response["Cache-Control"] = "no-cache"
+    return response

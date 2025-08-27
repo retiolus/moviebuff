@@ -3,6 +3,7 @@ import hashlib
 import json
 import logging
 import uuid
+from dataclasses import dataclass
 from datetime import datetime, timezone, timedelta
 from email.utils import formatdate, parsedate_to_datetime
 from urllib.parse import urlparse, urlunparse
@@ -90,6 +91,40 @@ class HttpSignatureError(Exception):
     """Raised when an HTTP signature cannot be verified."""
 
 
+@dataclass
+class _AppSigner:
+    actor_id: str
+    private_key_pem: str
+
+
+_signed_fetch_actor: _AppSigner | None = None
+
+
+def _get_signed_fetch_actor() -> _AppSigner:
+    """Return cached app signer configuration."""
+    global _signed_fetch_actor
+    if _signed_fetch_actor is None:
+        key_id = getattr(settings, "FEDI_SIGNED_FETCH_KEY_ID", "")
+        priv = getattr(settings, "FEDI_SIGNED_FETCH_PRIVATE_KEY", "")
+        if not key_id or not priv:
+            raise RuntimeError("Signed fetch key not configured")
+        _signed_fetch_actor = _AppSigner(actor_id=key_id, private_key_pem=priv)
+    return _signed_fetch_actor
+
+
+def signed_get(url: str, *, headers: dict | None = None, timeout: float = 10.0):
+    """Perform an HTTP GET with optional HTTP signatures."""
+    headers = dict(headers or {})
+    if getattr(settings, "FEDI_SIGNED_FETCH_ENABLED", False):
+        host = urlparse(url).hostname
+        allowed = getattr(settings, "FEDI_SIGNED_FETCH_HOSTS", [])
+        if host in allowed:
+            actor = _get_signed_fetch_actor()
+            sig_headers, _ = build_signed_headers(actor, url, b"", method="get")
+            headers.update(sig_headers)
+    return requests.get(url, headers=headers, timeout=timeout)
+
+
 def fetch_actor(actor_id: str) -> dict:
     """Fetch a remote actor and return its JSON data."""
     headers = {
@@ -105,7 +140,7 @@ def fetch_actor(actor_id: str) -> dict:
     start = time.monotonic()
     error_class = error_msg = None
     try:
-        response = requests.get(actor_id, headers=headers, timeout=10)
+        response = signed_get(actor_id, headers=headers, timeout=10)
         status = response.status_code
         response.raise_for_status()
     except requests.RequestException as exc:

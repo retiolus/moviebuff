@@ -17,5 +17,6 @@ urlpatterns = [
     path("notes/<uuid:note_uuid>", views.note_object, name="note_object"),
     path("activities/<uuid:activity_id>", views.activity, name="activity"),
     path("activities/<uuid:activity_id>/note", views.note, name="note"),
+    path("stream", views.stream, name="fedi_stream"),
 ]
 
