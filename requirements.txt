@@ -14,3 +14,4 @@ tmdbsimple==2.9.1
 typing_extensions==4.13.1
 urllib3==2.3.0
 bleach==6.1.0
+prometheus_client==0.20.0
