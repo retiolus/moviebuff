@@ -1,0 +1,299 @@
+# ============================================================================
+# File: fedi/services/refresher.py
+# Purpose: on-demand + batch refresh of remote ActivityPub entities (actors,
+#          notes/replies) to reconcile edits and deletions that we may have
+#          missed when our server was down or delivery failed.
+# ----------------------------------------------------------------------------
+from __future__ import annotations
+
+import json
+import time
+from typing import Literal, TypedDict, Optional
+from urllib.parse import urlparse
+
+import requests
+from django.core.cache import cache
+from django.utils import timezone
+from django.utils.dateparse import parse_datetime
+
+from moviebuff.logs import log_evt
+from fedi.models import FediReply, FediFollower
+from fedi.utils import normalize_ap_id
+from fedi.views import _sanitize_html
+
+
+AcceptHeader = (
+    'application/ld+json; profile="https://www.w3.org/ns/activitystreams"'
+    ', application/activity+json; q=0.9'
+)
+
+
+class FetchResult(TypedDict, total=False):
+    ok: bool
+    status: int
+    reason: str
+    updated: bool
+    deleted: bool
+    not_modified: bool
+
+
+# ------------------------------
+# Low-level fetch helpers
+# ------------------------------
+
+def _cache_keys(iri: str) -> tuple[str, str, str]:
+    iri_norm = normalize_ap_id(iri)
+    return (
+        f"fedi:refresh:etag:{iri_norm}",
+        f"fedi:refresh:lastmod:{iri_norm}",
+        f"fedi:refresh:last_checked:{iri_norm}",
+    )
+
+
+def _http_get_ap(
+    url: str,
+    *,
+    etag: str | None = None,
+    last_modified: str | None = None,
+    timeout: float = 10.0,
+) -> tuple[int, dict | None, requests.Response | None]:
+    """GET an ActivityPub object. Returns (status, json_or_none, response).
+
+    Uses cached ETag/Last-Modified if provided. Does **not** raise.
+    """
+    headers = {
+        "Accept": AcceptHeader,
+        "User-Agent": "MovieBuff-Fedi/1.0",
+    }
+    if etag:
+        headers["If-None-Match"] = etag
+    if last_modified:
+        headers["If-Modified-Since"] = last_modified
+
+    try:
+        resp = requests.get(url, headers=headers, timeout=timeout)
+    except Exception as exc:  # pragma: no cover
+        log_evt(
+            "refresh.http.error",
+            level="WARNING",
+            target_url=url,
+            error_class=exc.__class__.__name__,
+            error_msg=str(exc),
+        )
+        return 0, None, None
+
+    try:
+        data = resp.json() if (200 <= resp.status_code < 300) else None
+    except Exception:
+        data = None
+    return resp.status_code, data, resp
+
+
+# ------------------------------
+# Reply refresh
+# ------------------------------
+
+def refresh_reply(iri: str) -> FetchResult:
+    """Refresh a remote Note/Reply by its IRI (ActivityPub object id).
+
+    - Detects 404/410/Tombstone and soft-deletes locally.
+    - Detects edits via "updated" or content changes; keeps last version snapshot.
+    - Stores ETag/Last-Modified in cache for incremental re-fetch.
+    """
+    iri = normalize_ap_id(iri)
+    try:
+        reply = FediReply.objects.get(ap_id=iri)
+    except FediReply.DoesNotExist:
+        return {"ok": False, "status": 404, "reason": "local-not-found"}
+
+    etag_key, lastmod_key, checked_key = _cache_keys(iri)
+    etag = cache.get(etag_key)
+    lastmod = cache.get(lastmod_key)
+
+    log_evt("reply.refresh.start", reply_id=iri, has_etag=bool(etag), has_lastmod=bool(lastmod))
+    t0 = time.monotonic()
+    status, data, resp = _http_get_ap(iri, etag=etag, last_modified=lastmod)
+
+    elapsed_ms = int((time.monotonic() - t0) * 1000)
+    cache.set(checked_key, timezone.now().isoformat(), timeout=7 * 24 * 3600)
+
+    # Not modified fast-path
+    if status == 304:
+        log_evt("reply.refresh.result", reply_id=iri, status=status, not_modified=True, elapsed_ms=elapsed_ms)
+        return {"ok": True, "status": status, "not_modified": True}
+
+    # Remote gone
+    if status in (404, 410):
+        if not reply.deleted_at:
+            reply.deleted_at = timezone.now()
+            reply.save(update_fields=["deleted_at"])
+        log_evt("reply.refresh.deleted", reply_id=iri, status=status, elapsed_ms=elapsed_ms)
+        return {"ok": True, "status": status, "deleted": True}
+
+    # Other errors
+    if not (200 <= status < 300) or data is None:
+        log_evt("reply.refresh.result", reply_id=iri, status=status, ok=False, elapsed_ms=elapsed_ms)
+        return {"ok": False, "status": status, "reason": "http-error"}
+
+    # Cache validators for next time
+    if resp is not None:
+        if etag := resp.headers.get("ETag"):
+            cache.set(etag_key, etag, timeout=14 * 24 * 3600)
+        if lm := resp.headers.get("Last-Modified"):
+            cache.set(lastmod_key, lm, timeout=14 * 24 * 3600)
+
+    # Tombstone
+    if isinstance(data, dict) and data.get("type") == "Tombstone":
+        if not reply.deleted_at:
+            reply.deleted_at = timezone.now()
+            reply.save(update_fields=["deleted_at"])
+        log_evt("reply.refresh.tombstone", reply_id=iri, status=status, elapsed_ms=elapsed_ms)
+        return {"ok": True, "status": status, "deleted": True}
+
+    # Parse fields we care about
+    new_html = _sanitize_html(data.get("content", "")) if isinstance(data, dict) else ""
+    updated_remote = None
+    if isinstance(data, dict) and data.get("updated"):
+        updated_remote = parse_datetime(data.get("updated"))
+        if updated_remote and updated_remote.tzinfo is None:
+            # Assume UTC if server forgot tz
+            from datetime import timezone as _tz
+            updated_remote = updated_remote.replace(tzinfo=_tz.utc)
+
+    # Decide if changed
+    changed = False
+    # Prefer explicit "updated" when available
+    if updated_remote and (reply.updated_remote is None or updated_remote > reply.updated_remote):
+        changed = True
+    # Otherwise diff content
+    elif new_html and new_html != reply.content_html:
+        changed = True
+
+    if changed:
+        # Keep last version snapshot
+        prev_raw = reply.raw or {}
+        reply.raw_last_update = prev_raw
+        reply.raw = data
+        reply.content_html = new_html
+        if updated_remote:
+            reply.updated_remote = updated_remote
+        reply.edit_count = (reply.edit_count or 0) + 1
+        # If the remote now says it's deleted, also reflect it
+        if isinstance(data, dict) and data.get("type") == "Tombstone":
+            reply.deleted_at = reply.deleted_at or timezone.now()
+        reply.save(
+            update_fields=[
+                "raw_last_update",
+                "raw",
+                "content_html",
+                "updated_remote",
+                "edit_count",
+                "deleted_at",
+                "updated_at",
+            ]
+        )
+        log_evt("reply.refresh.updated", reply_id=iri, status=status, elapsed_ms=elapsed_ms, edit_count=reply.edit_count)
+        return {"ok": True, "status": status, "updated": True}
+
+    # No change
+    log_evt("reply.refresh.result", reply_id=iri, status=status, updated=False, elapsed_ms=elapsed_ms)
+    return {"ok": True, "status": status, "updated": False}
+
+
+# ------------------------------
+# Actor refresh (followers / authors)
+# ------------------------------
+
+def refresh_actor(actor_iri: str) -> FetchResult:
+    """Refresh remote actor to update profile fields/inboxes on our side.
+
+    Currently updates matching FediFollower rows (display name, avatar, inboxes).
+    """
+    actor_iri = normalize_ap_id(actor_iri)
+    etag_key, lastmod_key, checked_key = _cache_keys(actor_iri)
+    etag = cache.get(etag_key)
+    lastmod = cache.get(lastmod_key)
+
+    log_evt("actor.refresh.start", remote_actor=actor_iri, has_etag=bool(etag), has_lastmod=bool(lastmod))
+    t0 = time.monotonic()
+    status, data, resp = _http_get_ap(actor_iri, etag=etag, last_modified=lastmod)
+    elapsed_ms = int((time.monotonic() - t0) * 1000)
+    cache.set(checked_key, timezone.now().isoformat(), timeout=14 * 24 * 3600)
+
+    if status == 304:
+        log_evt("actor.refresh.result", remote_actor=actor_iri, status=status, not_modified=True, elapsed_ms=elapsed_ms)
+        return {"ok": True, "status": status, "not_modified": True}
+
+    if not (200 <= status < 300) or not isinstance(data, dict):
+        log_evt("actor.refresh.result", remote_actor=actor_iri, status=status, ok=False, elapsed_ms=elapsed_ms)
+        return {"ok": False, "status": status, "reason": "http-error"}
+
+    if resp is not None:
+        if etag := resp.headers.get("ETag"):
+            cache.set(etag_key, etag, timeout=30 * 24 * 3600)
+        if lm := resp.headers.get("Last-Modified"):
+            cache.set(lastmod_key, lm, timeout=30 * 24 * 3600)
+
+    display_name = data.get("name") or data.get("preferredUsername") or ""
+    avatar_url = ""
+    if isinstance(data.get("icon"), dict):
+        avatar_url = data.get("icon", {}).get("url", "")
+    inbox = data.get("inbox") or ""
+    shared = data.get("endpoints", {}).get("sharedInbox", "") if isinstance(data.get("endpoints"), dict) else ""
+
+    # Update followers that point to this actor
+    followers = FediFollower.objects.filter(remote_actor_id=actor_iri)
+    updated = 0
+    for f in followers:
+        dirty = False
+        if display_name and f.display_name != display_name:
+            f.display_name = display_name
+            dirty = True
+        if avatar_url and f.avatar_url != avatar_url:
+            f.avatar_url = avatar_url
+            dirty = True
+        if inbox and f.inbox != inbox:
+            f.inbox = inbox
+            dirty = True
+        if shared and f.shared_inbox != shared:
+            f.shared_inbox = shared
+            dirty = True
+        if dirty:
+            f.save(update_fields=["display_name", "avatar_url", "inbox", "shared_inbox", "updated_at"])
+            updated += 1
+    log_evt("actor.refresh.updated", remote_actor=actor_iri, status=status, followers_updated=updated, elapsed_ms=elapsed_ms)
+    return {"ok": True, "status": status, "updated": bool(updated)}
+
+
+# ------------------------------
+# Batch helpers
+# ------------------------------
+
+def refresh_recent_replies(limit: int = 200, days: int = 30) -> dict:
+    """Refresh a batch of the most recent replies we know about.
+
+    Chooses replies that are **not** deleted locally and were published
+    in the last `days`. Uses cache ETag/Last-Modified for efficiency.
+    """
+    qs = (
+        FediReply.objects.filter(deleted_at__isnull=True)
+        .order_by("-published")
+    )
+    if days:
+        since = timezone.now() - timezone.timedelta(days=days)
+        qs = qs.filter(published__gte=since)
+
+    count = 0
+    updated = 0
+    deleted = 0
+    errors = 0
+    for reply in qs[:limit]:
+        res = refresh_reply(reply.ap_id)
+        count += 1
+        if res.get("deleted"):
+            deleted += 1
+        elif res.get("updated"):
+            updated += 1
+        elif not res.get("ok", False):
+            errors += 1
+    return {"scanned": count, "updated": updated, "deleted": deleted, "errors": errors}
