@@ -12,12 +12,12 @@ from typing import Literal, TypedDict, Optional
 from urllib.parse import urlparse
 
 import requests
-from django.core.cache import cache
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
 from moviebuff.logs import log_evt
-from fedi.models import FediReply, FediFollower
+from fedi import remote_state
+from fedi.models import FediReply, FediFollower, FediRemoteState
 from fedi.utils import normalize_ap_id
 from fedi.views import _sanitize_html
 
@@ -35,19 +35,6 @@ class FetchResult(TypedDict, total=False):
     updated: bool
     deleted: bool
     not_modified: bool
-
-
-# ------------------------------
-# Low-level fetch helpers
-# ------------------------------
-
-def _cache_keys(iri: str) -> tuple[str, str, str]:
-    iri_norm = normalize_ap_id(iri)
-    return (
-        f"fedi:refresh:etag:{iri_norm}",
-        f"fedi:refresh:lastmod:{iri_norm}",
-        f"fedi:refresh:last_checked:{iri_norm}",
-    )
 
 
 def _http_get_ap(
@@ -98,7 +85,7 @@ def refresh_reply(iri: str) -> FetchResult:
 
     - Detects 404/410/Tombstone and soft-deletes locally.
     - Detects edits via "updated" or content changes; keeps last version snapshot.
-    - Stores ETag/Last-Modified in cache for incremental re-fetch.
+    - Stores ETag/Last-Modified in FediRemoteState for incremental re-fetch.
     """
     iri = normalize_ap_id(iri)
     try:
@@ -106,47 +93,52 @@ def refresh_reply(iri: str) -> FetchResult:
     except FediReply.DoesNotExist:
         return {"ok": False, "status": 404, "reason": "local-not-found"}
 
-    etag_key, lastmod_key, checked_key = _cache_keys(iri)
-    etag = cache.get(etag_key)
-    lastmod = cache.get(lastmod_key)
+    state = remote_state.get_or_create(iri, FediRemoteState.REPLY)
+    etag = state.etag or None
+    lastmod = state.last_modified or None
 
     log_evt("reply.refresh.start", reply_id=iri, has_etag=bool(etag), has_lastmod=bool(lastmod))
     t0 = time.monotonic()
     status, data, resp = _http_get_ap(iri, etag=etag, last_modified=lastmod)
 
     elapsed_ms = int((time.monotonic() - t0) * 1000)
-    cache.set(checked_key, timezone.now().isoformat(), timeout=7 * 24 * 3600)
+    now = timezone.now()
 
     # Not modified fast-path
     if status == 304:
+        remote_state.mark_success(state, now=now)
         log_evt("reply.refresh.result", reply_id=iri, status=status, not_modified=True, elapsed_ms=elapsed_ms)
         return {"ok": True, "status": status, "not_modified": True}
 
     # Remote gone
     if status in (404, 410):
         if not reply.deleted_at:
-            reply.deleted_at = timezone.now()
+            reply.deleted_at = now
             reply.save(update_fields=["deleted_at"])
+        remote_state.mark_success(state, now=now)
         log_evt("reply.refresh.deleted", reply_id=iri, status=status, elapsed_ms=elapsed_ms)
         return {"ok": True, "status": status, "deleted": True}
 
     # Other errors
     if not (200 <= status < 300) or data is None:
+        remote_state.mark_error(state, now=now)
         log_evt("reply.refresh.result", reply_id=iri, status=status, ok=False, elapsed_ms=elapsed_ms)
         return {"ok": False, "status": status, "reason": "http-error"}
 
     # Cache validators for next time
     if resp is not None:
-        if etag := resp.headers.get("ETag"):
-            cache.set(etag_key, etag, timeout=14 * 24 * 3600)
-        if lm := resp.headers.get("Last-Modified"):
-            cache.set(lastmod_key, lm, timeout=14 * 24 * 3600)
+        remote_state.set_validators(
+            state,
+            etag=resp.headers.get("ETag"),
+            last_modified=resp.headers.get("Last-Modified"),
+        )
 
     # Tombstone
     if isinstance(data, dict) and data.get("type") == "Tombstone":
         if not reply.deleted_at:
-            reply.deleted_at = timezone.now()
+            reply.deleted_at = now
             reply.save(update_fields=["deleted_at"])
+        remote_state.mark_success(state, now=now)
         log_evt("reply.refresh.tombstone", reply_id=iri, status=status, elapsed_ms=elapsed_ms)
         return {"ok": True, "status": status, "deleted": True}
 
@@ -192,10 +184,13 @@ def refresh_reply(iri: str) -> FetchResult:
                 "updated_at",
             ]
         )
+        fp = remote_state.compute_fingerprint(data)
+        remote_state.mark_success(state, now=now, fingerprint=fp)
         log_evt("reply.refresh.updated", reply_id=iri, status=status, elapsed_ms=elapsed_ms, edit_count=reply.edit_count)
         return {"ok": True, "status": status, "updated": True}
 
     # No change
+    remote_state.mark_success(state, now=now)
     log_evt("reply.refresh.result", reply_id=iri, status=status, updated=False, elapsed_ms=elapsed_ms)
     return {"ok": True, "status": status, "updated": False}
 
@@ -210,29 +205,32 @@ def refresh_actor(actor_iri: str) -> FetchResult:
     Currently updates matching FediFollower rows (display name, avatar, inboxes).
     """
     actor_iri = normalize_ap_id(actor_iri)
-    etag_key, lastmod_key, checked_key = _cache_keys(actor_iri)
-    etag = cache.get(etag_key)
-    lastmod = cache.get(lastmod_key)
+    state = remote_state.get_or_create(actor_iri, FediRemoteState.ACTOR)
+    etag = state.etag or None
+    lastmod = state.last_modified or None
 
     log_evt("actor.refresh.start", remote_actor=actor_iri, has_etag=bool(etag), has_lastmod=bool(lastmod))
     t0 = time.monotonic()
     status, data, resp = _http_get_ap(actor_iri, etag=etag, last_modified=lastmod)
     elapsed_ms = int((time.monotonic() - t0) * 1000)
-    cache.set(checked_key, timezone.now().isoformat(), timeout=14 * 24 * 3600)
+    now = timezone.now()
 
     if status == 304:
+        remote_state.mark_success(state, now=now)
         log_evt("actor.refresh.result", remote_actor=actor_iri, status=status, not_modified=True, elapsed_ms=elapsed_ms)
         return {"ok": True, "status": status, "not_modified": True}
 
     if not (200 <= status < 300) or not isinstance(data, dict):
+        remote_state.mark_error(state, now=now)
         log_evt("actor.refresh.result", remote_actor=actor_iri, status=status, ok=False, elapsed_ms=elapsed_ms)
         return {"ok": False, "status": status, "reason": "http-error"}
 
     if resp is not None:
-        if etag := resp.headers.get("ETag"):
-            cache.set(etag_key, etag, timeout=30 * 24 * 3600)
-        if lm := resp.headers.get("Last-Modified"):
-            cache.set(lastmod_key, lm, timeout=30 * 24 * 3600)
+        remote_state.set_validators(
+            state,
+            etag=resp.headers.get("ETag"),
+            last_modified=resp.headers.get("Last-Modified"),
+        )
 
     display_name = data.get("name") or data.get("preferredUsername") or ""
     avatar_url = ""
@@ -261,6 +259,8 @@ def refresh_actor(actor_iri: str) -> FetchResult:
         if dirty:
             f.save(update_fields=["display_name", "avatar_url", "inbox", "shared_inbox", "updated_at"])
             updated += 1
+    fp = remote_state.compute_fingerprint(data)
+    remote_state.mark_success(state, now=now, fingerprint=fp)
     log_evt("actor.refresh.updated", remote_actor=actor_iri, status=status, followers_updated=updated, elapsed_ms=elapsed_ms)
     return {"ok": True, "status": status, "updated": bool(updated)}
 
@@ -273,7 +273,7 @@ def refresh_recent_replies(limit: int = 200, days: int = 30) -> dict:
     """Refresh a batch of the most recent replies we know about.
 
     Chooses replies that are **not** deleted locally and were published
-    in the last `days`. Uses cache ETag/Last-Modified for efficiency.
+    in the last `days`. Uses stored ETag/Last-Modified for efficiency.
     """
     qs = (
         FediReply.objects.filter(deleted_at__isnull=True)

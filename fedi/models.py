@@ -104,6 +104,44 @@ class FediDelivery(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
 
+class FediRemoteState(models.Model):
+    """Durable state for remote ActivityPub entities."""
+
+    ACTOR = "actor"
+    NOTE = "note"
+    REPLY = "reply"
+    KIND_CHOICES = [
+        (ACTOR, "Actor"),
+        (NOTE, "Note"),
+        (REPLY, "Reply"),
+    ]
+
+    ap_id = models.URLField()
+    kind = models.CharField(max_length=10, choices=KIND_CHOICES)
+    etag = models.CharField(max_length=255, blank=True)
+    last_modified = models.CharField(max_length=255, blank=True)
+    last_checked_at = models.DateTimeField(null=True, blank=True)
+    last_success_at = models.DateTimeField(null=True, blank=True)
+    error_count = models.PositiveIntegerField(default=0)
+    next_retry_at = models.DateTimeField(null=True, blank=True)
+    content_fingerprint = models.CharField(max_length=64, blank=True)
+    stale_ttl_seconds = models.PositiveIntegerField(default=0)
+    host = models.CharField(max_length=255, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["ap_id", "kind"], name="uniq_remote_state"),
+        ]
+        indexes = [
+            models.Index(fields=["host", "kind", "next_retry_at", "-last_checked_at"]),
+        ]
+
+    def __str__(self) -> str:  # pragma: no cover - trivial
+        return f"RemoteState<{self.kind}:{self.ap_id}>"
+
+
 # --- Replies -----------------------------------------------------------------
 
 
