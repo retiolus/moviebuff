@@ -5,6 +5,7 @@ import json
 from urllib.parse import urlparse
 from datetime import timedelta
 
+from django.conf import settings
 from django.utils import timezone
 
 from .models import FediRemoteState
@@ -69,14 +70,35 @@ def mark_success(
         )
 
 
+BACKOFF_BASE = getattr(settings, "FEDI_REMOTE_BACKOFF_BASE", 60)
+BACKOFF_MAX = getattr(settings, "FEDI_REMOTE_BACKOFF_MAX", 3600)
+
+
 def mark_error(
-    state: FediRemoteState, *, now=None, backoff_seconds: int = 60
+    state: FediRemoteState, *, now=None, backoff_seconds: int | None = None
 ) -> None:
+    """Record an error and schedule a retry with exponential backoff.
+
+    If ``backoff_seconds`` is provided, it overrides the computed backoff
+    (used for ``Retry-After`` handling). Otherwise the delay follows an
+    exponential strategy: ``base * 2^error_count`` capped at ``max``.
+    """
+
     now = now or timezone.now()
     state.last_checked_at = now
     state.error_count = (state.error_count or 0) + 1
-    state.next_retry_at = now + timedelta(seconds=backoff_seconds)
-    state.save(update_fields=["last_checked_at", "error_count", "next_retry_at", "updated_at"])
+    base = getattr(settings, "FEDI_REMOTE_BACKOFF_BASE", BACKOFF_BASE)
+    max_backoff = getattr(settings, "FEDI_REMOTE_BACKOFF_MAX", BACKOFF_MAX)
+    if backoff_seconds is None:
+        delay = base * (2 ** state.error_count)
+        if max_backoff:
+            delay = min(delay, max_backoff)
+    else:
+        delay = backoff_seconds
+    state.next_retry_at = now + timedelta(seconds=delay)
+    state.save(
+        update_fields=["last_checked_at", "error_count", "next_retry_at", "updated_at"]
+    )
 
 
 def should_revalidate(state: FediRemoteState, now, policy: dict | None = None) -> bool:
