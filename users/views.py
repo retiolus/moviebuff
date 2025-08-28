@@ -12,7 +12,9 @@ from django.http import (
     HttpResponseBadRequest,
     HttpResponseForbidden,
     HttpResponseRedirect,
+    JsonResponse,
 )
+from django.template.loader import render_to_string
 from django.db.models import Count
 from django.utils import timezone
 from uuid import uuid4
@@ -46,20 +48,33 @@ def register(request):
 def dashboard(request):
     """Dashboard with local tabs for watchlist and watched movies."""
     tab = request.GET.get("tab", "watchlist")
-    watched_movies = Watched.objects.filter(user=request.user).order_by("-watched_date")
-    watchlist_movies = Watchlist.objects.filter(user=request.user).order_by("-added_date")
-    custom_watchlists = CustomWatchlist.objects.filter(users=request.user).order_by("name")
+    page_number = request.GET.get("page")
 
-    return render(
-        request,
-        "users/dashboard.html",
-        {
-            "watched_movies": watched_movies,
-            "watchlist_movies": watchlist_movies,
-            "custom_watchlists": custom_watchlists,
-            "active_tab": tab,
-        },
-    )
+    if tab == "watched":
+        watched_movies = Watched.objects.filter(user=request.user).order_by("-watched_date")
+        paginator = Paginator(watched_movies, 12)
+        page_obj = paginator.get_page(page_number)
+    else:
+        watchlist_movies = Watchlist.objects.filter(user=request.user).order_by("-added_date")
+        paginator = Paginator(watchlist_movies, 12)
+        page_obj = paginator.get_page(page_number)
+        custom_watchlists = CustomWatchlist.objects.filter(users=request.user).order_by("name")
+
+    if request.headers.get("x-requested-with") == "XMLHttpRequest":
+        html = render_to_string(
+            "movies/components/movie_card_list.html",
+            {"page_obj": page_obj},
+            request=request,
+        )
+        next_url = None
+        if page_obj.has_next():
+            next_url = f"{request.path}?tab={tab}&page={page_obj.next_page_number}"
+        return JsonResponse({"html": html, "next_url": next_url})
+
+    context = {"page_obj": page_obj, "active_tab": tab}
+    if tab == "watchlist":
+        context["custom_watchlists"] = custom_watchlists
+    return render(request, "users/dashboard.html", context)
 
 def user_profile(request, username):
     user = get_object_or_404(User, username=username)
