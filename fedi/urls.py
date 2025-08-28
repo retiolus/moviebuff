@@ -7,6 +7,7 @@ urlpatterns = [
     path(".well-known/webfinger", views.webfinger, name="webfinger"),
     path(".well-known/nodeinfo", views.nodeinfo_wellknown, name="nodeinfo_wellknown"),
     path("nodeinfo/2.1", views.nodeinfo_2_1, name="nodeinfo_2_1"),
+    path("local", views.local_timeline, name="local_timeline"),
     path("user/<str:username>/", views.actor, name="user_profile_legacy"),
     path("users/<str:username>", views.actor, name="actor"),
     path("users/<str:username>/outbox", views.outbox, name="outbox"),
