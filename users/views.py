@@ -71,8 +71,10 @@ def search_profiles(request):
     else:
         username, host = handle, None
 
-    local_host = (
-        settings.ACTIVITYPUB_DOMAIN
+    act_domain = settings.ACTIVITYPUB_DOMAIN
+    local_domain = (
+        urlparse(act_domain).hostname
+        or act_domain
         or urlparse(settings.DOMAIN_NAME).hostname
         or request.get_host().split(":")[0]
     )
@@ -80,7 +82,7 @@ def search_profiles(request):
     results = []
 
     # --- Local profiles ----------------------------------------------------
-    if host is None or host.lower() == (local_host or "").lower():
+    if host is None or host.lower() == (local_domain or "").lower():
         qs = User.objects.all()
         if username:
             qs = qs.filter(username__icontains=username)
@@ -103,13 +105,13 @@ def search_profiles(request):
                     "followers": followers,
                     "following": following,
                     "url": reverse("user_profile_legacy", args=[user.username]),
-                    "handle": f"@{user.username}@{local_host}",
+                    "handle": f"@{user.username}@{local_domain}",
                     "is_local": True,
                 }
             )
 
     # --- Remote profiles ---------------------------------------------------
-    if host is None or host.lower() != (local_host or "").lower():
+    if host is None or host.lower() != (local_domain or "").lower():
         remote = {}
 
         ff_qs = FediFollower.objects.all()
