@@ -306,43 +306,6 @@ def delete_custom_watchlist(request, watchlist_id):
     custom_watchlist.delete()
     return redirect('dashboard')
 
-def view_all_watched(request):
-    watched_movies = Watched.objects.filter(user=request.user).order_by('-watched_date')
-    paginator = Paginator(watched_movies, 12)
-    page_number = request.GET.get('page')
-    page_obj = paginator.get_page(page_number)
-
-    if request.headers.get('x-requested-with') == 'XMLHttpRequest':
-        html = render_to_string(
-            'movies/components/movie_card_list.html',
-            {'page_obj': page_obj},
-            request=request,
-        )
-        next_url = None
-        if page_obj.has_next():
-            next_url = f"{request.path}?page={page_obj.next_page_number}"
-        return JsonResponse({'html': html, 'next_url': next_url})
-
-    return render(request, 'movies/view_all_watched.html', {'page_obj': page_obj})
-
-def view_all_watchlist(request):
-    watchlist_movies = Watchlist.objects.filter(user=request.user).order_by('-added_date')
-    paginator = Paginator(watchlist_movies, 12)
-    page_number = request.GET.get('page')
-    page_obj = paginator.get_page(page_number)
-
-    if request.headers.get('x-requested-with') == 'XMLHttpRequest':
-        html = render_to_string(
-            'movies/components/movie_card_list.html',
-            {'page_obj': page_obj},
-            request=request,
-        )
-        next_url = None
-        if page_obj.has_next():
-            next_url = f"{request.path}?page={page_obj.next_page_number}"
-        return JsonResponse({'html': html, 'next_url': next_url})
-
-    return render(request, 'movies/view_all_watchlist.html', {'page_obj': page_obj})
 
 def view_custom_watchlist(request, watchlist_id):
     custom_watchlist = get_object_or_404(CustomWatchlist, id=watchlist_id, users=request.user)
