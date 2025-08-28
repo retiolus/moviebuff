@@ -82,3 +82,23 @@ class UserProfileTabsTests(TestCase):
         resp = self.client.get(url + "?tab=watched")
         self.assertContains(resp, "Watched Movie")
         self.assertNotContains(resp, "Watchlist Movie")
+
+
+@override_settings(
+    ACTIVITYPUB_ENABLED=True,
+    ACTIVITYPUB_DOMAIN="https://example.com",
+    ROOT_URLCONF="moviebuff.urls",
+)
+class ProfileSearchTests(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.user = User.objects.create_user(
+            username="carol", password="pwd", email="c@example.com"
+        )
+
+    def test_search_profiles_returns_profile_link(self):
+        url = reverse("search_movies")
+        resp = self.client.get(url, {"q": f"@{self.user.username}"})
+        self.assertContains(
+            resp, reverse("user_profile_legacy", args=[self.user.username])
+        )

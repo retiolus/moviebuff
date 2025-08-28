@@ -102,7 +102,7 @@ def search_profiles(request):
                     "description": "",
                     "followers": followers,
                     "following": following,
-                    "url": reverse("user_profile", args=[user.username]),
+                    "url": reverse("user_profile_legacy", args=[user.username]),
                     "handle": f"@{user.username}@{local_host}",
                     "is_local": True,
                 }
