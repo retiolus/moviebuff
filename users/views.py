@@ -78,7 +78,7 @@ def dashboard(request):
 
 def user_profile(request, username):
     user = get_object_or_404(User, username=username)
-    tab = request.GET.get("tab", "overview")
+    tab = request.GET.get("tab", "watchlist")
     watchlist_movies = (
         Watchlist.objects.filter(user=user)
         .select_related("movie")

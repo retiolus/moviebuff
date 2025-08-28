@@ -31,7 +31,7 @@
                         {{ request.user.username }}
                     </a>
                     <ul class="dropdown-menu dropdown-menu-end">
-                        <li><a class="dropdown-item" href="{% url 'actor' request.user.username %}#overview">Profile</a></li>
+                        <li><a class="dropdown-item" href="{% url 'actor' request.user.username %}#watchlist">Profile</a></li>
                         <li><a class="dropdown-item" href="{% url 'settings' %}">Settings</a></li>
                         <li><hr class="dropdown-divider"></li>
                         <li><a class="dropdown-item" href="{% url 'logout' %}">Logout</a></li>
