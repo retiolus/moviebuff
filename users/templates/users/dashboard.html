@@ -19,8 +19,8 @@
     <section id="watchlist" role="tabpanel" aria-labelledby="watchlist-tab">
         <h2 id="watchlist-heading" class="h4 mb-3">Watchlist</h2>
         {% if page_obj %}
-            <div id="movie-grid" class="row row-cols-2 row-cols-md-3 row-cols-lg-4 g-3 g-lg-4">
-                {% include 'movies/components/movie_card_list.html' %}
+            <div id="movie-grid" class="row row-cols-2 row-cols-sm-3 row-cols-md-4 row-cols-lg-6 g-3">
+                {% include 'users/components/poster_card_list.html' %}
             </div>
 
             <nav aria-label="pagination" class="mt-4">
@@ -74,8 +74,8 @@
     <section id="watched" role="tabpanel" aria-labelledby="watched-tab">
         <h2 id="watched-heading" class="h4 mb-3">Watched Movies</h2>
         {% if page_obj %}
-            <div id="movie-grid" class="row row-cols-2 row-cols-md-3 row-cols-lg-4 g-3 g-lg-4">
-                {% include 'movies/components/movie_card_list.html' %}
+            <div id="movie-grid" class="row row-cols-2 row-cols-sm-3 row-cols-md-4 row-cols-lg-6 g-3">
+                {% include 'users/components/poster_card_list.html' %}
             </div>
 
             <nav aria-label="pagination" class="mt-4">

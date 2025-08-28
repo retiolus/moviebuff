@@ -1,0 +1,6 @@
+{% for item in page_obj %}
+    <div class="col">
+        {% url 'movie_details' item.movie.id as movie_url %}
+        {% include 'partials/poster_card.html' with poster_url=item.movie.poster_url_card title=item.movie.title year=item.movie.release_date|date:'Y' href=movie_url %}
+    </div>
+{% endfor %}

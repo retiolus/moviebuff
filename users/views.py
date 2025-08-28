@@ -62,7 +62,7 @@ def dashboard(request):
 
     if request.headers.get("x-requested-with") == "XMLHttpRequest":
         html = render_to_string(
-            "movies/components/movie_card_list.html",
+            "users/components/poster_card_list.html",
             {"page_obj": page_obj},
             request=request,
         )
