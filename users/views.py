@@ -44,15 +44,22 @@ def register(request):
 
 @login_required
 def dashboard(request):
-    watched_movies = Watched.objects.filter(user=request.user).order_by('-watched_date')
-    watchlist_movies = Watchlist.objects.filter(user=request.user).order_by('-added_date')
-    custom_watchlists = CustomWatchlist.objects.filter(users=request.user).order_by('name')
+    """Dashboard with local tabs for watchlist and watched movies."""
+    tab = request.GET.get("tab", "watchlist")
+    watched_movies = Watched.objects.filter(user=request.user).order_by("-watched_date")
+    watchlist_movies = Watchlist.objects.filter(user=request.user).order_by("-added_date")
+    custom_watchlists = CustomWatchlist.objects.filter(users=request.user).order_by("name")
 
-    return render(request, 'users/dashboard.html', {
-        'watched_movies': watched_movies,
-        'watchlist_movies': watchlist_movies,
-        'custom_watchlists': custom_watchlists,
-    })
+    return render(
+        request,
+        "users/dashboard.html",
+        {
+            "watched_movies": watched_movies,
+            "watchlist_movies": watchlist_movies,
+            "custom_watchlists": custom_watchlists,
+            "active_tab": tab,
+        },
+    )
 
 def user_profile(request, username):
     user = get_object_or_404(User, username=username)
