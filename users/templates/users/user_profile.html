@@ -6,9 +6,9 @@
 <div class="container-md">
   <h1 class="mb-4">@{{ profile_user.username }}</h1>
   <ul class="nav nav-pills mb-4">
-    <li class="nav-item"><a class="nav-link{% if active_tab == 'overview' %} active{% endif %}" href="?tab=overview#overview">Overview</a></li>
-    <li class="nav-item"><a class="nav-link{% if active_tab == 'activity' %} active{% endif %}" href="?tab=activity#activity">Activity</a></li>
-    <li class="nav-item"><a class="nav-link{% if active_tab == 'about' %} active{% endif %}" href="?tab=about#about">About</a></li>
+    <li class="nav-item"><a class="nav-link{% if active_tab == 'overview' %} active{% endif %}" href="?tab=overview">Overview</a></li>
+    <li class="nav-item"><a class="nav-link{% if active_tab == 'activity' %} active{% endif %}" href="?tab=activity">Activity</a></li>
+    <li class="nav-item"><a class="nav-link{% if active_tab == 'about' %} active{% endif %}" href="?tab=about">About</a></li>
   </ul>
 
   {% if active_tab == 'overview' %}

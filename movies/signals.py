@@ -179,7 +179,7 @@ def watchlist_added(sender, instance, created, **kwargs):
     movie = instance.movie
     url = absolute_url(f"/movies/details/{movie.id}/")
     title = escape(movie.title)
-    content = f"added <a href=\"{url}\">{title}</a> to watchlist"
+    content = f"Added <a href=\"{url}\">{title}</a> to watchlist"
     _create_note(
         instance.user,
         content,
