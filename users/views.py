@@ -20,7 +20,15 @@ from django.utils import timezone
 from uuid import uuid4
 from .forms import RegisterForm
 from movies.models import Watched, Watchlist, CustomWatchlist, Movie
-from fedi.models import FediActivity, FediReply
+from fedi.models import (
+    FediActivity,
+    FediReply,
+    FediFollower,
+    FediFollowing,
+)
+from django.urls import reverse
+from django.conf import settings
+from urllib.parse import urlparse
 from fedi.views import (
     _extract_movie_id,
     _sanitize_html,
@@ -33,6 +41,163 @@ from .models import get_or_create_profile
 
 def home(request):
     return render(request, "users/home.html")
+
+
+def _parse_actor_handle(iri: str, username: str | None = None) -> tuple[str, str]:
+    """Return ``(username, host)`` extracted from an actor IRI."""
+    url = urlparse(iri)
+    host = url.hostname or ""
+    if not username:
+        path = url.path.strip("/")
+        if path.startswith("@"):  # e.g. /@alice
+            username = path[1:].split("/", 1)[0]
+        elif "/" in path:
+            username = path.split("/")[-1]
+        else:
+            username = path
+        if "users" in path:
+            username = path.split("users/")[-1].split("/", 1)[0]
+    return username or "", host
+
+
+def search_profiles(request):
+    query = request.GET.get("q", "")
+    if not query.startswith("@"):
+        return redirect("search_movies")
+
+    handle = query[1:]
+    if "@" in handle:
+        username, host = handle.split("@", 1)
+    else:
+        username, host = handle, None
+
+    local_host = (
+        settings.ACTIVITYPUB_DOMAIN
+        or urlparse(settings.DOMAIN_NAME).hostname
+        or request.get_host().split(":")[0]
+    )
+
+    results = []
+
+    # --- Local profiles ----------------------------------------------------
+    if host is None or host.lower() == (local_host or "").lower():
+        qs = User.objects.all()
+        if username:
+            qs = qs.filter(username__icontains=username)
+        for user in qs:
+            actor = getattr(user, "fediactor", None)
+            followers = following = 0
+            if actor:
+                followers = FediFollower.objects.filter(
+                    actor=actor, state=FediFollower.ACCEPTED
+                ).count()
+                following = FediFollowing.objects.filter(
+                    actor=actor, state=FediFollowing.ACCEPTED
+                ).count()
+            results.append(
+                {
+                    "username": user.username,
+                    "display_name": user.username,
+                    "avatar_url": "",
+                    "description": "",
+                    "followers": followers,
+                    "following": following,
+                    "url": reverse("user_profile", args=[user.username]),
+                    "handle": f"@{user.username}@{local_host}",
+                    "is_local": True,
+                }
+            )
+
+    # --- Remote profiles ---------------------------------------------------
+    if host is None or host.lower() != (local_host or "").lower():
+        remote = {}
+
+        ff_qs = FediFollower.objects.all()
+        if username:
+            ff_qs = ff_qs.filter(remote_actor_id__icontains=username)
+        if host:
+            ff_qs = ff_qs.filter(remote_actor_id__icontains=host)
+        for fol in ff_qs:
+            uname, hst = _parse_actor_handle(fol.remote_actor_id)
+            remote[fol.remote_actor_id] = {
+                "username": uname,
+                "host": hst,
+                "display_name": fol.display_name or uname,
+                "avatar_url": fol.avatar_url,
+                "profile_url": fol.remote_actor_id,
+            }
+
+        fo_qs = FediFollowing.objects.all()
+        if username:
+            fo_qs = fo_qs.filter(remote_actor_id__icontains=username)
+        if host:
+            fo_qs = fo_qs.filter(remote_actor_id__icontains=host)
+        for fo in fo_qs:
+            if fo.remote_actor_id not in remote:
+                uname, hst = _parse_actor_handle(fo.remote_actor_id)
+                remote[fo.remote_actor_id] = {
+                    "username": uname,
+                    "host": hst,
+                    "display_name": uname,
+                    "avatar_url": "",
+                    "profile_url": fo.remote_actor_id,
+                }
+
+        rp_qs = FediReply.objects.all()
+        if username:
+            rp_qs = rp_qs.filter(author_username__icontains=username)
+        if host:
+            rp_qs = rp_qs.filter(author_actor_id__icontains=host)
+        for r in rp_qs.values(
+            "author_actor_id",
+            "author_username",
+            "author_display_name",
+            "author_avatar_url",
+            "author_profile_url",
+        ):
+            act_id = r["author_actor_id"]
+            uname, hst = _parse_actor_handle(act_id, r["author_username"])
+            data = remote.setdefault(
+                act_id,
+                {
+                    "username": uname,
+                    "host": hst,
+                    "display_name": r["author_display_name"] or uname,
+                    "avatar_url": r["author_avatar_url"],
+                    "profile_url": r["author_profile_url"] or act_id,
+                },
+            )
+            if not data.get("avatar_url"):
+                data["avatar_url"] = r["author_avatar_url"]
+            if data["display_name"] == data["username"]:
+                data["display_name"] = r["author_display_name"] or data["display_name"]
+            if not data.get("profile_url"):
+                data["profile_url"] = r["author_profile_url"] or act_id
+
+        for actor_id, data in remote.items():
+            if username and username.lower() not in data["username"].lower():
+                continue
+            if host and host.lower() != data["host"].lower():
+                continue
+            followers = FediFollowing.objects.filter(remote_actor_id=actor_id).count()
+            following = FediFollower.objects.filter(remote_actor_id=actor_id).count()
+            results.append(
+                {
+                    "username": data["username"],
+                    "display_name": data["display_name"],
+                    "avatar_url": data["avatar_url"],
+                    "description": data["display_name"],
+                    "followers": followers,
+                    "following": following,
+                    "url": data.get("profile_url") or actor_id,
+                    "handle": f"@{data['username']}@{data['host']}",
+                    "is_local": False,
+                }
+            )
+
+    return render(
+        request, "users/profile_search_results.html", {"results": results, "query": query}
+    )
 
 def register(request):
     if request.method == "POST":

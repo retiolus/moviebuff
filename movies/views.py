@@ -20,6 +20,9 @@ from fedi.models import FediReply
 
 def search_movies(request):
     query = request.GET.get('q')
+    if query and query.startswith('@'):
+        from users.views import search_profiles
+        return search_profiles(request)
     if query:
         tmdb_connector = TMDbConnector(api_key=settings.TMDB_API_KEY)
         results = tmdb_connector.search_movie(query)
