@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from movies.models import Movie, Watchlist, Watched
 from fedi.models import FediActivity, FediFollower
+from fedi.utils import ensure_note_collections
 
 
 @override_settings(
@@ -60,6 +61,20 @@ class MovieActivityTests(TestCase):
         self.assertIn("movie", obj)
         self.assertEqual(obj["movie"]["tmdb_id"], self.movie.tmdb_id)
         self.assertEqual(obj["movie"]["imdb_id"], self.movie.imdb_id)
+
+    def test_backfill_note_collections(self):
+        Watchlist.objects.create(user=self.user, movie=self.movie)
+        activity = FediActivity.objects.get()
+        obj = activity.payload["object"]
+        del obj["likes"]
+        del obj["shares"]
+        activity.payload["object"] = obj
+        activity.save(update_fields=["payload"])
+        ensure_note_collections(activity)
+        activity.refresh_from_db()
+        obj = activity.payload["object"]
+        self.assertEqual(obj["likes"]["id"], f"{obj['id']}/likes")
+        self.assertEqual(obj["shares"]["id"], f"{obj['id']}/shares")
 
     def test_watchlist_toggle_coalesces_activity(self):
         Watchlist.objects.create(user=self.user, movie=self.movie)

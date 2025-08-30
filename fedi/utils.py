@@ -88,6 +88,45 @@ def should_publish_event(actor_id: int, kind: str, movie_id: int) -> bool:
     return cache.add(key, True, ttl)
 
 
+def ensure_note_collections(activity: FediActivity) -> bool:
+    """Ensure Note activities expose ``likes`` and ``shares`` Collections.
+
+    ActivityPub §5.7 and §5.8 require that `Note` objects include ``likes`` and
+    ``shares`` properties referencing their corresponding :term:`Collection`\s.
+    Older activities may lack these fields; when missing we add empty Collections
+    as permitted by ActivityPub.
+
+    Parameters
+    ----------
+    activity: :class:`FediActivity`
+        Activity carrying a ``Note`` object.
+
+    Returns
+    -------
+    bool
+        ``True`` if the payload was modified.
+    """
+
+    obj = activity.payload.get("object")
+    if not isinstance(obj, dict):
+        return False
+    note_id = obj.get("id")
+    if not note_id:
+        return False
+
+    changed = False
+    if "likes" not in obj:
+        obj["likes"] = {"id": f"{note_id}/likes", "type": "Collection"}
+        changed = True
+    if "shares" not in obj:
+        obj["shares"] = {"id": f"{note_id}/shares", "type": "Collection"}
+        changed = True
+    if changed:
+        activity.payload["object"] = obj
+        activity.save(update_fields=["payload", "updated_at"])
+    return changed
+
+
 def ensure_movie(*, tmdb_id=None, imdb_id=None, **defaults) -> Movie:
     """Return a local :class:`Movie`, creating it if necessary.
 
