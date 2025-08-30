@@ -2287,8 +2287,6 @@ def inbox(request, username):
             inbox_url = remote_actor.get("inbox") or ""
             shared_inbox = remote_actor.get("endpoints", {}).get("sharedInbox", "")
             target_inbox_url = inbox_url or shared_inbox
-            if not is_moviebuff_actor(remote_actor_id, remote_actor):
-                return HttpResponse("Only MovieBuff accounts are supported", status=400)
         if profile.fedi_enabled and remote_actor_id:
             log_evt(
                 "follow.received",
