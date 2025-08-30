@@ -1,5 +1,6 @@
 from datetime import date
 import uuid
+import hashlib
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -128,6 +129,24 @@ class ProfileSearchTests(TestCase):
         url = reverse("search_movies")
         resp = self.client.get(url, {"q": "@alice@remote"})
         self.assertContains(resp, reverse("remote_profile", args=["remote", "alice"]))
+
+    def test_search_profiles_includes_avatar_url(self):
+        profile = self.user.userprofile
+        profile.avatar_url = "https://example.com/avatar.jpg"
+        profile.save()
+        url = reverse("search_movies")
+        resp = self.client.get(url, {"q": f"@{self.user.username}"})
+        self.assertContains(resp, profile.avatar_url)
+
+    def test_search_profiles_uses_gravatar_fallback(self):
+        url = reverse("search_movies")
+        resp = self.client.get(url, {"q": f"@{self.user.username}"})
+        email_hash = hashlib.md5(self.user.email.lower().encode("utf-8")).hexdigest()
+        expected = f"https://gravatar.com/avatar/{email_hash}?s=400&d=mp&r=g"
+        self.assertIn(
+            expected,
+            resp.content.decode().replace("&amp;", "&"),
+        )
 
 
 @override_settings(

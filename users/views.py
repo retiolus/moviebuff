@@ -18,6 +18,7 @@ from django.template.loader import render_to_string
 from django.db.models import Count
 from django.utils import timezone
 from uuid import uuid4
+from hashlib import md5
 from .forms import RegisterForm
 from movies.models import Watched, Watchlist, CustomWatchlist, Movie
 from fedi.models import (
@@ -95,11 +96,16 @@ def search_profiles(request):
                 following = FediFollowing.objects.filter(
                     actor=actor, state=FediFollowing.ACCEPTED
                 ).count()
+            profile = get_or_create_profile(user)
+            avatar_url = profile.avatar_url or ""
+            if not avatar_url:
+                email_hash = md5((user.email or "").lower().encode("utf-8")).hexdigest()
+                avatar_url = f"https://gravatar.com/avatar/{email_hash}?s=400&d=mp&r=g"
             results.append(
                 {
                     "username": user.username,
                     "display_name": user.username,
-                    "avatar_url": "",
+                    "avatar_url": avatar_url,
                     "description": "",
                     "followers": followers,
                     "following": following,
