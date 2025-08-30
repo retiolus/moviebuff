@@ -214,7 +214,7 @@ def search_profiles(request):
                     "following": following,
                     "url": local_url,
                     "handle": f"@{data['username']}@{data['host']}",
-                    "is_local": True,
+                    "is_local": False,
                 }
             )
 
@@ -249,7 +249,7 @@ def search_profiles(request):
                         "remote_profile", args=[discovered_host, username]
                     ),
                     "handle": f"@{username}@{discovered_host}",
-                    "is_local": True,
+                    "is_local": False,
                 }
             )
 

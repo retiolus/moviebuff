@@ -125,6 +125,7 @@ class ProfileSearchTests(TestCase):
         self.assertContains(
             resp, reverse("user_profile_legacy", args=[self.user.username])
         )
+        self.assertNotContains(resp, 'target="_blank"')
 
     def test_search_remote_profile_links_to_proxy(self):
         remote = FediRemoteActor.objects.create(
@@ -148,6 +149,7 @@ class ProfileSearchTests(TestCase):
         url = reverse("search_movies")
         resp = self.client.get(url, {"q": "@alice@remote"})
         self.assertContains(resp, reverse("remote_profile", args=["remote", "alice"]))
+        self.assertContains(resp, 'target="_blank"')
 
     @patch("users.views.discover_actor")
     def test_search_webfinger_discovery(self, mock_discover):
@@ -163,6 +165,7 @@ class ProfileSearchTests(TestCase):
         self.assertContains(
             resp, reverse("remote_profile", args=["remote.example", "erin"])
         )
+        self.assertContains(resp, 'target="_blank"')
         self.assertTrue(FediRemoteActor.objects.filter(id=actor_id).exists())
 
     @patch("requests.get")
