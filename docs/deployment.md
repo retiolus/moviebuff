@@ -87,8 +87,12 @@ Ensure the directory specified by `STATIC_ROOT` exists before collecting assets.
 ```bash
 python manage.py migrate
 python manage.py createsuperuser  # create initial admin user
+python manage.py fetch_frontend_assets  # download vendor assets
 python manage.py collectstatic  # especially in production
 ```
+
+`fetch_frontend_assets` retrieves third-party frontend libraries (e.g., Bootstrap)
+into `static/vendor/` so `collectstatic` can include them.
 
 (`collectstatic` is optional in development.)
 
