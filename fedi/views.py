@@ -58,6 +58,7 @@ from .utils_actor import canonicalize_local_actor
 from fedi.swr import schedule_revalidation
 from fedi.sse import event_stream
 from fedi.actors.services import create_following, delete_following
+from fedi.services.webfinger import discover_actor
 import requests
 from moviebuff.logs import log_evt
 
@@ -673,35 +674,10 @@ def remote_profile(request, actor_host, username):
     if not settings.ACTIVITYPUB_ENABLED:
         raise Http404
 
-    resource = f"acct:{username}@{actor_host}"
-    try:
-        wf_resp = requests.get(
-            f"https://{actor_host}/.well-known/webfinger",
-            params={"resource": resource},
-            headers={"Accept": "application/jrd+json"},
-            timeout=10,
-        )
-    except requests.RequestException:
-        raise Http404
-    if wf_resp.status_code != 200:
-        raise Http404
-    wf_data = wf_resp.json()
-    actor_id = None
-    for link in wf_data.get("links", []):
-        if (
-            link.get("rel") == "self"
-            and link.get("type") in ("application/activity+json", "application/ld+json")
-        ):
-            actor_id = link.get("href")
-            break
-    if not actor_id:
-        raise Http404
-
-    actor_data = fetch_actor(actor_id)
+    actor_id, actor_data, display_name, avatar_url = discover_actor(
+        username, actor_host
+    )
     supports_follow = is_moviebuff_actor(actor_id, actor_data)
-    icon = actor_data.get("icon")
-    avatar_url = icon.get("url", "") if isinstance(icon, dict) else ""
-    display_name = actor_data.get("name") or actor_data.get("preferredUsername", "")
     host = urlparse(actor_id).hostname or actor_host
     remote_actor, _ = FediRemoteActor.objects.update_or_create(
         id=actor_id,
@@ -881,31 +857,7 @@ def follow_remote(request, actor_host, username):
     Returns ``400`` if the remote actor does not advertise MovieBuff support.
     """
 
-    resource = f"acct:{username}@{actor_host}"
-    try:
-        wf_resp = requests.get(
-            f"https://{actor_host}/.well-known/webfinger",
-            params={"resource": resource},
-            headers={"Accept": "application/jrd+json"},
-            timeout=10,
-        )
-    except requests.RequestException:
-        raise Http404
-    if wf_resp.status_code != 200:
-        raise Http404
-    wf_data = wf_resp.json()
-    actor_id = None
-    for link in wf_data.get("links", []):
-        if (
-            link.get("rel") == "self"
-            and link.get("type") in ("application/activity+json", "application/ld+json")
-        ):
-            actor_id = link.get("href")
-            break
-    if not actor_id:
-        raise Http404
-
-    actor_data = fetch_actor(actor_id)
+    actor_id, actor_data, _display, _avatar = discover_actor(username, actor_host)
     if not is_moviebuff_actor(actor_id, actor_data):
         return HttpResponse(status=400)
     create_following(request.user.fediactor, actor_id)
@@ -922,28 +874,7 @@ def unfollow_remote(request, actor_host, username):
     ).first()
     actor_id = remote_actor.id if remote_actor else None
     if not actor_id:
-        resource = f"acct:{username}@{actor_host}"
-        try:
-            wf_resp = requests.get(
-                f"https://{actor_host}/.well-known/webfinger",
-                params={"resource": resource},
-                headers={"Accept": "application/jrd+json"},
-                timeout=10,
-            )
-        except requests.RequestException:
-            raise Http404
-        if wf_resp.status_code != 200:
-            raise Http404
-        wf_data = wf_resp.json()
-        for link in wf_data.get("links", []):
-            if (
-                link.get("rel") == "self"
-                and link.get("type") in ("application/activity+json", "application/ld+json")
-            ):
-                actor_id = link.get("href")
-                break
-        if not actor_id:
-            raise Http404
+        actor_id, _, _, _ = discover_actor(username, actor_host)
     delete_following(request.user.fediactor, actor_id)
     return redirect("remote_profile", actor_host=actor_host, username=username)
 

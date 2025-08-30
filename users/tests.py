@@ -149,17 +149,15 @@ class ProfileSearchTests(TestCase):
         resp = self.client.get(url, {"q": "@alice@remote"})
         self.assertContains(resp, reverse("remote_profile", args=["remote", "alice"]))
 
-    @patch("users.views.fetch_actor")
-    @patch("users.views.webfinger_discover")
-    def test_search_webfinger_discovery(self, mock_wf, mock_fetch):
+    @patch("users.views.discover_actor")
+    def test_search_webfinger_discovery(self, mock_discover):
         actor_id = "https://remote.example/actors/erin"
-        mock_wf.return_value = actor_id
-        mock_fetch.return_value = {
-            "id": actor_id,
-            "preferredUsername": "erin",
-            "name": "Erin",
-            "icon": {"url": "https://remote.example/erin.jpg"},
-        }
+        mock_discover.return_value = (
+            actor_id,
+            {"id": actor_id},
+            "Erin",
+            "https://remote.example/erin.jpg",
+        )
         url = reverse("search_movies")
         resp = self.client.get(url, {"q": "@erin@remote.example"})
         self.assertContains(
