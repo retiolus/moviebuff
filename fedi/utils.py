@@ -488,6 +488,14 @@ def post_activity(actor, url: str, activity: dict):
     body = json.dumps(activity).encode()
     headers, _ = build_signed_headers(actor, url, body)
     logger = logging.getLogger("fedi.http")
+    logger.debug(
+        "Outgoing POST",
+        extra={
+            "target_url": url,
+            "body": body.decode(),
+            "headers": headers,
+        },
+    )
     parsed = urlparse(url)
     start = time.monotonic()
     error_class = error_msg = None

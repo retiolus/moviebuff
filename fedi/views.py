@@ -2355,6 +2355,14 @@ def inbox(request, username):
                     target_inbox_url=target_inbox_url,
                     timeout_s=10,
                 )
+                logging.getLogger("fedi.http").debug(
+                    "Outgoing POST",
+                    extra={
+                        "target_url": target_inbox_url,
+                        "body": body.decode(),
+                        "headers": headers,
+                    },
+                )
                 start = time.monotonic()
                 error_class = error_msg = None
                 try:
