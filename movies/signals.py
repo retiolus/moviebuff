@@ -63,6 +63,11 @@ def _upsert_review_note(user, movie, watched):
     if movie.poster_url_card:
         note["attachment"] = _build_attachment(movie.poster_url_card, movie)
 
+    likes_url = absolute_url(reverse("note_likes", args=[watched.fedi_review_uuid]))  # ActivityPub §5.7
+    shares_url = absolute_url(reverse("note_shares", args=[watched.fedi_review_uuid]))  # ActivityPub §5.8
+    note["likes"] = {"id": likes_url, "type": "Collection"}
+    note["shares"] = {"id": shares_url, "type": "Collection"}
+
     is_update = watched.activity is not None
     activity_id = absolute_url(reverse("activity", args=[uuid4()]))
     activity_type = "Update" if is_update else "Create"
@@ -154,6 +159,11 @@ def _create_note(user, content, attachment_url=None, kind=None, movie=None):
     }
     if attachment_url:
         note["attachment"] = _build_attachment(attachment_url, movie)
+
+    likes_url = absolute_url(reverse("note_likes", args=[note_uuid]))  # ActivityPub §5.7
+    shares_url = absolute_url(reverse("note_shares", args=[note_uuid]))  # ActivityPub §5.8
+    note["likes"] = {"id": likes_url, "type": "Collection"}
+    note["shares"] = {"id": shares_url, "type": "Collection"}
 
     payload = {
         "@context": ["https://www.w3.org/ns/activitystreams"],

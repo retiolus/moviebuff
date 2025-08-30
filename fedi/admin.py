@@ -7,6 +7,8 @@ from .models import (
     FediActivity,
     FediDelivery,
     FediReply,
+    FediLike,
+    FediShare,
     FediRemoteState,
 )
 
@@ -52,6 +54,18 @@ class FediReplyAdmin(admin.ModelAdmin):
     )
     list_filter = ("published", "updated_remote", "deleted_at")
     search_fields = ("parent_note_id", "ap_id", "author_actor_id")
+
+
+@admin.register(FediLike)
+class FediLikeAdmin(admin.ModelAdmin):
+    list_display = ("parent_note_id", "ap_id", "actor_id", "created_at")
+    search_fields = ("parent_note_id", "ap_id", "actor_id")
+
+
+@admin.register(FediShare)
+class FediShareAdmin(admin.ModelAdmin):
+    list_display = ("parent_note_id", "ap_id", "actor_id", "created_at")
+    search_fields = ("parent_note_id", "ap_id", "actor_id")
 
 
 
