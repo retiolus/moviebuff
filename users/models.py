@@ -19,7 +19,7 @@ class UserProfile(models.Model):
     def update_avatar_from_gravatar(self) -> bool:
         if not self.gravatar_slug:
             return False
-        url = f"https://api.gravatar.com/v3/profiles/{self.gravatar_slug}"
+        url = f"{settings.GRAVATAR_PROFILE_ENDPOINT}{self.gravatar_slug}"
         try:
             resp = requests.get(url, timeout=5)
             resp.raise_for_status()
@@ -29,7 +29,7 @@ class UserProfile(models.Model):
         hash_value = data.get("hash")
         if not hash_value:
             return False
-        final_url = f"https://gravatar.com/avatar/{hash_value}?s=400&d=mp&r=g"
+        final_url = f"{settings.GRAVATAR_AVATAR_ENDPOINT}{hash_value}?{settings.GRAVATAR_AVATAR_PARAMS}"
         if self.avatar_url != final_url:
             self.avatar_url = final_url
             self.save(update_fields=["avatar_url"])

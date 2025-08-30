@@ -159,9 +159,9 @@ AUTH_PASSWORD_VALIDATORS = [
 # Internationalization
 # https://docs.djangoproject.com/en/3.2/topics/i18n/
 
-LANGUAGE_CODE = 'en'
+LANGUAGE_CODE = env('LANGUAGE_CODE', default='en')
 
-TIME_ZONE = 'Europe/Paris'
+TIME_ZONE = env('TIME_ZONE', default='Europe/Paris')
 
 USE_I18N = True
 
@@ -173,31 +173,48 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/3.2/howto/static-files/
 
-STATIC_URL = '/static/'
+STATIC_URL = env('STATIC_URL', default='/static/')
 
 STATIC_VENDOR_DIR = BASE_DIR / 'static' / 'vendor'
 
-BOOTSTRAP_VERSION = "5.3.3"
-BOOTSTRAP_ICONS_VERSION = "1.11.3"
+BOOTSTRAP_VERSION = env('BOOTSTRAP_VERSION', default="5.3.3")
+BOOTSTRAP_ICONS_VERSION = env('BOOTSTRAP_ICONS_VERSION', default="1.11.3")
+
+BOOTSTRAP_CSS_URL = env(
+    'BOOTSTRAP_CSS_URL',
+    default=f"https://cdn.jsdelivr.net/npm/bootstrap@{BOOTSTRAP_VERSION}/dist/css/bootstrap.min.css",
+)
+BOOTSTRAP_JS_URL = env(
+    'BOOTSTRAP_JS_URL',
+    default=f"https://cdn.jsdelivr.net/npm/bootstrap@{BOOTSTRAP_VERSION}/dist/js/bootstrap.bundle.min.js",
+)
+BOOTSTRAP_ICONS_CSS_URL = env(
+    'BOOTSTRAP_ICONS_CSS_URL',
+    default=f"https://cdn.jsdelivr.net/npm/bootstrap-icons@{BOOTSTRAP_ICONS_VERSION}/font/bootstrap-icons.css",
+)
+BOOTSTRAP_ICONS_WOFF2_URL = env(
+    'BOOTSTRAP_ICONS_WOFF2_URL',
+    default=f"https://cdn.jsdelivr.net/npm/bootstrap-icons@{BOOTSTRAP_ICONS_VERSION}/font/fonts/bootstrap-icons.woff2",
+)
 
 FRONTEND_ASSETS = {
     "bootstrap_css": {
-        "url": f"https://cdn.jsdelivr.net/npm/bootstrap@{BOOTSTRAP_VERSION}/dist/css/bootstrap.min.css",
+        "url": BOOTSTRAP_CSS_URL,
         "path": "bootstrap/bootstrap.min.css",
         "sha256": "3c8f27e6009ccfd710a905e6dcf12d0ee3c6f2ac7da05b0572d3e0d12e736fc8",
     },
     "bootstrap_js": {
-        "url": f"https://cdn.jsdelivr.net/npm/bootstrap@{BOOTSTRAP_VERSION}/dist/js/bootstrap.bundle.min.js",
+        "url": BOOTSTRAP_JS_URL,
         "path": "bootstrap/bootstrap.bundle.min.js",
         "sha256": "0833b2e9c3a26c258476c46266e6877fc75218625162e0460be9a3a098a61c6c",
     },
     "bootstrap_icons_css": {
-        "url": f"https://cdn.jsdelivr.net/npm/bootstrap-icons@{BOOTSTRAP_ICONS_VERSION}/font/bootstrap-icons.css",
+        "url": BOOTSTRAP_ICONS_CSS_URL,
         "path": "bootstrap-icons/bootstrap-icons.css",
         "sha256": "4ffa6bea4304d2eda418683f56261685ed47bf00995039f27e5ad62d53938d2d",
     },
     "bootstrap_icons_woff2": {
-        "url": f"https://cdn.jsdelivr.net/npm/bootstrap-icons@{BOOTSTRAP_ICONS_VERSION}/font/fonts/bootstrap-icons.woff2",
+        "url": BOOTSTRAP_ICONS_WOFF2_URL,
         "path": "bootstrap-icons/fonts/bootstrap-icons.woff2",
         "sha256": "476adf42b40325098fcfa8b36ab3e769186bb4f6ce6a249753e2e1a9c22bf99e",
     },
@@ -218,6 +235,16 @@ LOGIN_REDIRECT_URL = '/dashboard/'
 TMDB_API_KEY = env('TMDB_API_KEY')
 
 DOMAIN_NAME = env('DOMAIN_NAME')
+
+GRAVATAR_PROFILE_ENDPOINT = env(
+    'GRAVATAR_PROFILE_ENDPOINT', default='https://api.gravatar.com/v3/profiles/'
+)
+GRAVATAR_AVATAR_ENDPOINT = env(
+    'GRAVATAR_AVATAR_ENDPOINT', default='https://gravatar.com/avatar/'
+)
+GRAVATAR_AVATAR_PARAMS = env(
+    'GRAVATAR_AVATAR_PARAMS', default='s=400&d=mp&r=g'
+)
 
 
 # ActivityPub/Federation logging configuration
@@ -252,7 +279,7 @@ ACTIVITYPUB_ENABLED = env.bool('ACTIVITYPUB_ENABLED', default=False)
 ACTIVITYPUB_DOMAIN = env('ACTIVITYPUB_DOMAIN', default='')
 ACTIVITYPUB_USER_AGENT = env('ACTIVITYPUB_USER_AGENT', default='moviebuff-activitypub')
 MOVIEBUFF_VERSION = env('MOVIEBUFF_VERSION', default='0.1.0')
-FEDI_INBOX_MAX_BODY = 64 * 1024
+FEDI_INBOX_MAX_BODY = env.int('FEDI_INBOX_MAX_BODY', default=64 * 1024)
 FEDI_INBOX_RATELIMIT = env.int('FEDI_INBOX_RATELIMIT', default=30)
 FEDI_SIGNED_FETCH_ENABLED = env.bool('FEDI_SIGNED_FETCH_ENABLED', default=False)
 FEDI_SIGNED_FETCH_KEY_ID = env('FEDI_SIGNED_FETCH_KEY_ID', default='')
