@@ -10,10 +10,17 @@
     {% endif %}
     <h1 class="mb-0">{{ remote_actor.display_name|default:remote_actor.username }}</h1>
     {% if request.user.is_authenticated %}
+    {% if is_following %}
+    <form method="post" action="{% url 'unfollow_remote' remote_actor.host remote_actor.username %}" class="ms-3">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-outline-secondary">Unfollow</button>
+    </form>
+    {% else %}
     <form method="post" action="{% url 'follow_remote' remote_actor.host remote_actor.username %}" class="ms-3">
       {% csrf_token %}
       <button type="submit" class="btn {% if supports_follow %}btn-primary{% else %}btn-secondary{% endif %}"{% if not supports_follow %} disabled title="Cet utilisateur n’utilise pas Movie Buff ; follow impossible"{% endif %}>Follow</button>
     </form>
+    {% endif %}
     {% endif %}
   </div>
   <ul class="nav nav-tabs mb-4" role="tablist">

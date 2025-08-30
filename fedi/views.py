@@ -55,7 +55,7 @@ from .tasks import backfill_posts
 from .utils_actor import canonicalize_local_actor
 from fedi.swr import schedule_revalidation
 from fedi.sse import event_stream
-from fedi.actors.services import create_following
+from fedi.actors.services import create_following, delete_following
 import requests
 from moviebuff.logs import log_evt
 
@@ -822,12 +822,24 @@ def remote_profile(request, actor_host, username):
             }
         )
 
+    is_following = False
+    follow_state = None
+    if request.user.is_authenticated:
+        actor = getattr(request.user, "fediactor", None)
+        if actor:
+            following = actor.following.filter(remote_actor_id=remote_actor.id).first()
+            if following:
+                follow_state = following.state
+                is_following = following.state == FediFollowing.ACCEPTED
+
     context = {
         "remote_actor": remote_actor,
         "activities": activities,
         "page_obj": page_obj,
         "active_tab": tab,
         "supports_follow": supports_follow,
+        "is_following": is_following,
+        "follow_state": follow_state,
     }
     return render(request, "fedi/remote_profile.html", context)
 
@@ -845,6 +857,17 @@ def follow_user(request, username):
     User = get_user_model()
     target = get_object_or_404(User, username=username)
     create_following(request.user.fediactor, target.fediactor.actor_id)
+    return redirect("actor", username=username)
+
+
+@login_required
+@require_POST
+def unfollow_user(request, username):
+    """Unfollow a local user."""
+
+    User = get_user_model()
+    target = get_object_or_404(User, username=username)
+    delete_following(request.user.fediactor, target.fediactor.actor_id)
     return redirect("actor", username=username)
 
 
@@ -884,6 +907,42 @@ def follow_remote(request, actor_host, username):
     if not is_moviebuff_actor(actor_id, actor_data):
         return HttpResponse(status=400)
     create_following(request.user.fediactor, actor_id)
+    return redirect("remote_profile", actor_host=actor_host, username=username)
+
+
+@login_required
+@require_POST
+def unfollow_remote(request, actor_host, username):
+    """Unfollow a remote actor discovered via WebFinger."""
+
+    remote_actor = FediRemoteActor.objects.filter(
+        host=actor_host, username=username
+    ).first()
+    actor_id = remote_actor.id if remote_actor else None
+    if not actor_id:
+        resource = f"acct:{username}@{actor_host}"
+        try:
+            wf_resp = requests.get(
+                f"https://{actor_host}/.well-known/webfinger",
+                params={"resource": resource},
+                headers={"Accept": "application/jrd+json"},
+                timeout=10,
+            )
+        except requests.RequestException:
+            raise Http404
+        if wf_resp.status_code != 200:
+            raise Http404
+        wf_data = wf_resp.json()
+        for link in wf_data.get("links", []):
+            if (
+                link.get("rel") == "self"
+                and link.get("type") in ("application/activity+json", "application/ld+json")
+            ):
+                actor_id = link.get("href")
+                break
+        if not actor_id:
+            raise Http404
+    delete_following(request.user.fediactor, actor_id)
     return redirect("remote_profile", actor_host=actor_host, username=username)
 
 

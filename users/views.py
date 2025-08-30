@@ -357,6 +357,19 @@ def user_profile(request, username):
         else None
     )
 
+    is_following = False
+    follow_state = None
+    if request.user.is_authenticated and request.user != user:
+        actor = getattr(request.user, "fediactor", None)
+        target_actor = getattr(user, "fediactor", None)
+        if actor and target_actor:
+            following = actor.following.filter(
+                remote_actor_id=target_actor.actor_id
+            ).first()
+            if following:
+                follow_state = following.state
+                is_following = following.state == FediFollowing.ACCEPTED
+
     return render(
         request,
         "users/user_profile.html",
@@ -368,6 +381,8 @@ def user_profile(request, username):
             "page_obj": page_obj,
             "active_tab": tab,
             "delete_activity_url": delete_activity_url,
+            "is_following": is_following,
+            "follow_state": follow_state,
         },
     )
 
