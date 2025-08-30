@@ -7,7 +7,7 @@ from django.conf import settings
 from django.db import transaction
 
 from fedi.models import FediActor, FediFollower, FediFollowing
-from fedi.utils import fetch_actor, post_activity
+from fedi.utils import fetch_actor, post_activity, ap_actor
 from fedi.tasks import backfill_posts
 
 
@@ -64,7 +64,7 @@ def create_following(actor: FediActor, target_actor_id: str) -> FediFollowing:
         "@context": ["https://www.w3.org/ns/activitystreams"],
         "id": f"{actor.actor_id}/follows/{uuid.uuid4()}",
         "type": "Follow",
-        "actor": actor.actor_id,
+        "actor": ap_actor(actor),
         "object": target_actor_id,
     }
     following.follow_ap_id = follow["id"]
@@ -112,11 +112,11 @@ def delete_following(actor: FediActor, target_actor_id: str) -> None:
         "@context": ["https://www.w3.org/ns/activitystreams"],
         "id": f"{actor.actor_id}/activities/{uuid.uuid4()}",
         "type": "Undo",
-        "actor": actor.actor_id,
+        "actor": ap_actor(actor),
         "object": {
             "id": follow_id,
             "type": "Follow",
-            "actor": actor.actor_id,
+            "actor": ap_actor(actor),
             "object": target_actor_id,
         },
     }

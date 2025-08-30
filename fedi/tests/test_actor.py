@@ -46,6 +46,24 @@ class ActorTests(TestCase):
         )
         self.assertEqual(data["endpoints"]["sharedInbox"], "https://example.com/inbox")
 
+    def test_actor_includes_icon(self):
+        User = get_user_model()
+        user = User.objects.create_user(username="alice", password="pwd")
+        profile = user.userprofile
+        profile.fedi_enabled = True
+        profile.avatar_url = "https://example.com/avatar.jpg"
+        profile.save()
+
+        response = self.client.get(
+            "/users/alice",
+            HTTP_ACCEPT="application/activity+json",
+            HTTP_HOST="example.com",
+            HTTP_X_FORWARDED_PROTO="https",
+        )
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertEqual(data["icon"]["url"], profile.avatar_url)
+
     def test_actor_html_available_for_non_fedi_enabled(self):
         User = get_user_model()
         User.objects.create_user(username="bob", password="pwd")

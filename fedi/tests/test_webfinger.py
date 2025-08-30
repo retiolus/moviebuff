@@ -40,6 +40,26 @@ class WebfingerTests(TestCase):
             "https://example.com/user/alice/",
         )
 
+    def test_webfinger_includes_avatar(self):
+        User = get_user_model()
+        user = User.objects.create_user(username="alice", password="pwd")
+        profile = user.userprofile
+        profile.fedi_enabled = True
+        profile.avatar_url = "https://example.com/avatar.jpg"
+        profile.save()
+
+        response = self.client.get(
+            "/.well-known/webfinger",
+            {"resource": "acct:alice@example.com"},
+        )
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        links = {link["rel"]: link for link in data["links"]}
+        self.assertEqual(
+            links["http://webfinger.net/rel/avatar"]["href"],
+            profile.avatar_url,
+        )
+
     def test_webfinger_success_by_url(self):
         User = get_user_model()
         user = User.objects.create_user(username="alice", password="pwd")
