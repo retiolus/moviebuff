@@ -2258,7 +2258,7 @@ def inbox(request, username):
                     deleted=True,
                 )
     if activity_type == "Accept":
-        remote_actor_id = activity.get("actor")
+        # Use the already-normalized remote_actor_id extracted above.
         if remote_actor_id:
             FediFollowing.objects.filter(
                 actor=actor, remote_actor_id=remote_actor_id
