@@ -33,6 +33,7 @@ from .models import (
 )
 from users.models import get_or_create_profile
 from movies.models import Movie
+from connectors.tmdb_connector import TMDbConnector
 from .utils import (
     HttpSignatureError,
     absolute_url,
@@ -42,6 +43,7 @@ from .utils import (
     post_activity,
     same_host_path,
     normalize_ap_id,
+    ensure_movie,
 )
 from .tasks import backfill_posts
 from .utils_actor import canonicalize_local_actor
@@ -189,6 +191,59 @@ def _extract_delete_target_id(obj) -> str:
             obj.get("atomUri") or obj.get("id") or obj.get("object") or ""
         )
     return ""
+
+
+def _ensure_movie_from_note(obj: dict) -> None:
+    """Ensure local ``Movie`` exists for a custom ``movie`` property.
+
+    ActivityStreams 2.0 Core §3.3 allows objects to be extended with
+    non-standard properties such as ``movie``. MovieBuff uses ``tmdb_id`` and
+    ``imdb_id`` from this extension to populate its database.
+    """
+    movie_obj = obj.get("movie")
+    if not isinstance(movie_obj, dict):
+        return
+    tmdb_id = movie_obj.get("tmdb_id")
+    imdb_id = movie_obj.get("imdb_id")
+    if tmdb_id is None and not imdb_id:
+        return
+    movie = ensure_movie(
+        tmdb_id=tmdb_id,
+        imdb_id=imdb_id,
+        title="",
+        overview="",
+        release_date=timezone.now().date(),
+        tmdb_poster_path="",
+    )
+    if not movie.tmdb_id:
+        return
+    if movie.title and movie.overview and movie.release_date and movie.tmdb_poster_path:
+        return
+    try:
+        connector = TMDbConnector(api_key=settings.TMDB_API_KEY)
+        data = connector.get_movie_details(movie.tmdb_id)
+    except Exception:
+        return
+    mapping = {
+        "title": "title",
+        "overview": "overview",
+        "release_date": "release_date",
+        "original_language": "original_language",
+        "budget": "budget",
+        "runtime": "runtime",
+        "vote_average": "tmdb_vote_average",
+        "vote_count": "tmdb_vote_count",
+        "imdb_id": "imdb_id",
+        "poster_path": "tmdb_poster_path",
+    }
+    fields = []
+    for src, dest in mapping.items():
+        value = data.get(src)
+        if value and not getattr(movie, dest):
+            setattr(movie, dest, value)
+            fields.append(dest)
+    if fields:
+        movie.save(update_fields=fields)
 
 
 def render_timeline(request, user):
@@ -1330,6 +1385,7 @@ def inbox(request, username):
     if activity_type == "Create":
         obj = activity.get("object", {})
         if isinstance(obj, dict) and obj.get("type") == "Note":
+            _ensure_movie_from_note(obj)
             in_reply_to = obj.get("inReplyTo")
             parent = None
             parent_note_id = None
@@ -1412,6 +1468,7 @@ def inbox(request, username):
     if activity_type == "Update":
         obj = activity.get("object")
         if isinstance(obj, dict) and obj.get("type") == "Note":
+            _ensure_movie_from_note(obj)
             reply_id = obj.get("id")
             if not reply_id:
                 return HttpResponse(status=202)

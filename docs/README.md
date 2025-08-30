@@ -19,6 +19,13 @@ Both identifiers are optional and included only when available. This structure
 is specific to MovieBuff and is not part of the standard ActivityStreams
 vocabulary.
 
+When receiving remote `Create` or `Update` activities, MovieBuff inspects this
+`movie` extension on `Note` objects. If a `tmdb_id` or `imdb_id` is provided, a
+local record is ensured and missing metadata is completed via the TMDb API so
+that fields like `title`, `overview`, `release_date`, or `tmdb_poster_path` are
+available. This behaviour relies on ActivityStreams 2.0 Core §3.3
+(*Extensibility*).
+
 MovieBuff may also include non-standard top-level `rating` and `review`
 properties on `Note` objects. These extensions are permitted by
 ActivityStreams 2.0 Core §5 (*Extensibility*).
