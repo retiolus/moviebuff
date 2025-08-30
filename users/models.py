@@ -1,3 +1,5 @@
+import requests
+
 from django.conf import settings
 from django.db import models
 from django.db.models.signals import post_save
@@ -11,6 +13,27 @@ class UserProfile(models.Model):
     fedi_watchlist = models.BooleanField(default=True)
     fedi_watched = models.BooleanField(default=True)
     fedi_rating_review = models.BooleanField(default=True)
+    gravatar_slug = models.CharField(max_length=255, blank=True, null=True)
+    avatar_url = models.URLField(blank=True, null=True)
+
+    def update_avatar_from_gravatar(self) -> bool:
+        if not self.gravatar_slug:
+            return False
+        url = f"https://api.gravatar.com/v3/profiles/{self.gravatar_slug}"
+        try:
+            resp = requests.get(url, timeout=5)
+            resp.raise_for_status()
+            data = resp.json()
+        except Exception:
+            return False
+        hash_value = data.get("hash")
+        if not hash_value:
+            return False
+        final_url = f"https://gravatar.com/avatar/{hash_value}?s=400&d=mp&r=g"
+        if self.avatar_url != final_url:
+            self.avatar_url = final_url
+            self.save(update_fields=["avatar_url"])
+        return True
 
 
 @receiver(post_save, sender=settings.AUTH_USER_MODEL)
