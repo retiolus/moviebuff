@@ -195,6 +195,24 @@ def is_moviebuff_host(host: str) -> bool:
     return result
 
 
+def is_moviebuff_actor(actor_id: str, data: dict) -> bool:
+    """Return ``True`` if the remote actor advertises MovieBuff."""
+    nodeinfo = data.get("endpoints", {}).get("nodeinfo")
+    headers = {
+        "Accept": "application/json",
+        "User-Agent": settings.ACTIVITYPUB_USER_AGENT,
+    }
+    if nodeinfo:
+        try:
+            resp = requests.get(nodeinfo, headers=headers, timeout=3)
+            resp.raise_for_status()
+            return resp.json().get("software", {}).get("name") == "MovieBuff"
+        except requests.RequestException:
+            return False
+    host = urlparse(actor_id).hostname or ""
+    return is_moviebuff_host(host)
+
+
 class HttpSignatureError(Exception):
     """Raised when an HTTP signature cannot be verified."""
 

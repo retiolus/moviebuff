@@ -16,7 +16,6 @@ def _is_local(actor_id: str) -> bool:
     domain = urlparse(settings.ACTIVITYPUB_DOMAIN).hostname
     return urlparse(actor_id).hostname == domain
 
-
 @transaction.atomic
 def create_following(actor: FediActor, target_actor_id: str) -> FediFollowing:
     """Follow ``target_actor_id`` on behalf of ``actor``.
