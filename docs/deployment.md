@@ -55,6 +55,7 @@ Edit `.env` to set:
 - `SECRET_KEY`
 - `ALLOWED_HOSTS`
 - `CSRF_TRUSTED_ORIGINS`
+- `STATIC_ROOT` (absolute path where `collectstatic` outputs files, e.g. `/home/moviebuff/moviebuff/staticfiles`)
 - `TMDB_API_KEY`
 - ActivityPub variables (`ACTIVITYPUB_DOMAIN` …)
 - Database parameters if not using SQLite
@@ -79,10 +80,13 @@ Set `FEDI_SIGNED_FETCH_PRIVATE_KEY` to the contents of `fetch_private.pem`
 and publish `fetch_public.pem` at the URL referenced by
 `FEDI_SIGNED_FETCH_KEY_ID`.
 
-## 5. Prepare the database and static files
+## 5. Prepare the database, admin account, and static files
+
+Ensure the directory specified by `STATIC_ROOT` exists before collecting assets.
 
 ```bash
 python manage.py migrate
+python manage.py createsuperuser  # create initial admin user
 python manage.py collectstatic  # especially in production
 ```
 
@@ -141,7 +145,7 @@ server {
     server_name example.com;
 
     location /static/ {
-        alias /home/moviebuff/moviebuff/static/;
+        alias /home/moviebuff/moviebuff/staticfiles/;
     }
 
     location / {
