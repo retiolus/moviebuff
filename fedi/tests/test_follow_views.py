@@ -1,6 +1,6 @@
 from django.test import TestCase, override_settings
 from django.urls import reverse
-from unittest.mock import patch, Mock
+from unittest.mock import patch
 from django.contrib.auth import get_user_model
 
 @override_settings(
@@ -31,22 +31,14 @@ class FollowViewTests(TestCase):
 
     @patch("fedi.views.create_following")
     @patch("fedi.views.is_moviebuff_actor", return_value=True)
-    @patch("fedi.views.fetch_actor")
-    @patch("fedi.views.requests.get")
-    def test_follow_remote(self, mock_get, mock_fetch, mock_mb, mock_create):
-        mock_resp = Mock()
-        mock_resp.status_code = 200
-        mock_resp.json.return_value = {
-            "links": [
-                {
-                    "rel": "self",
-                    "type": "application/activity+json",
-                    "href": self.remote_actor_id,
-                }
-            ]
-        }
-        mock_get.return_value = mock_resp
-        mock_fetch.return_value = {"id": self.remote_actor_id}
+    @patch("fedi.views.discover_actor")
+    def test_follow_remote(self, mock_discover, mock_mb, mock_create):
+        mock_discover.return_value = (
+            self.remote_actor_id,
+            {"id": self.remote_actor_id},
+            "",
+            "",
+        )
         url = reverse("follow_remote", args=["remote.example", "carol"])
         resp = self.client.post(url)
         self.assertEqual(resp.status_code, 302)
@@ -57,22 +49,14 @@ class FollowViewTests(TestCase):
 
     @patch("fedi.views.create_following")
     @patch("fedi.views.is_moviebuff_actor", return_value=False)
-    @patch("fedi.views.fetch_actor")
-    @patch("fedi.views.requests.get")
-    def test_follow_remote_rejects_non_moviebuff(self, mock_get, mock_fetch, mock_mb, mock_create):
-        mock_resp = Mock()
-        mock_resp.status_code = 200
-        mock_resp.json.return_value = {
-            "links": [
-                {
-                    "rel": "self",
-                    "type": "application/activity+json",
-                    "href": self.remote_actor_id,
-                }
-            ]
-        }
-        mock_get.return_value = mock_resp
-        mock_fetch.return_value = {"id": self.remote_actor_id}
+    @patch("fedi.views.discover_actor")
+    def test_follow_remote_rejects_non_moviebuff(self, mock_discover, mock_mb, mock_create):
+        mock_discover.return_value = (
+            self.remote_actor_id,
+            {"id": self.remote_actor_id},
+            "",
+            "",
+        )
         url = reverse("follow_remote", args=["remote.example", "carol"])
         resp = self.client.post(url)
         self.assertEqual(resp.status_code, 400)
