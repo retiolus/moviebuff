@@ -7,10 +7,17 @@
   <div class="d-flex align-items-center mb-4">
     <h1 class="mb-0">@{{ profile_user.username }}</h1>
     {% if request.user.is_authenticated and request.user != profile_user %}
+    {% if is_following %}
+    <form method="post" action="{% url 'unfollow_user' profile_user.username %}" class="ms-3">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-outline-secondary">Unfollow</button>
+    </form>
+    {% else %}
     <form method="post" action="{% url 'follow_user' profile_user.username %}" class="ms-3">
       {% csrf_token %}
       <button type="submit" class="btn btn-primary">Follow</button>
     </form>
+    {% endif %}
     {% endif %}
   </div>
   <ul class="nav nav-tabs mb-4" role="tablist">

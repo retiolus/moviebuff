@@ -59,7 +59,6 @@ def create_following(actor: FediActor, target_actor_id: str) -> FediFollowing:
         actor=actor, remote_actor_id=target_actor_id
     )
     following.state = FediFollowing.PENDING
-    following.save(update_fields=["state"])
 
     follow = {
         "@context": ["https://www.w3.org/ns/activitystreams"],
@@ -68,6 +67,58 @@ def create_following(actor: FediActor, target_actor_id: str) -> FediFollowing:
         "actor": actor.actor_id,
         "object": target_actor_id,
     }
+    following.follow_ap_id = follow["id"]
+    following.save(update_fields=["state", "follow_ap_id"])
+
     if inbox_url:
         post_activity(actor, inbox_url, follow)
     return following
+
+
+def delete_following(actor: FediActor, target_actor_id: str) -> None:
+    """Unfollow ``target_actor_id`` on behalf of ``actor``.
+
+    For local targets the reciprocal :class:`~fedi.models.FediFollower` and
+    :class:`~fedi.models.FediFollowing` rows are removed immediately. For
+    remote actors an ``Undo`` of the original ``Follow`` is sent as specified
+    in ActivityPub §6.10 *Undo* and §7.12 *Unfollow*.
+    """
+
+    if _is_local(target_actor_id):
+        FediFollowing.objects.filter(
+            actor=actor, remote_actor_id=target_actor_id
+        ).delete()
+        target = FediActor.objects.filter(actor_id=target_actor_id).first()
+        if target:
+            FediFollower.objects.filter(
+                actor=target, remote_actor_id=actor.actor_id
+            ).delete()
+        return
+
+    try:
+        following = FediFollowing.objects.get(
+            actor=actor, remote_actor_id=target_actor_id
+        )
+    except FediFollowing.DoesNotExist:
+        return
+    follow_id = following.follow_ap_id
+    following.delete()
+
+    data = fetch_actor(target_actor_id)
+    inbox_url = data.get("inbox") or data.get("endpoints", {}).get("sharedInbox") or ""
+    if not inbox_url or not follow_id:
+        return
+
+    undo = {
+        "@context": ["https://www.w3.org/ns/activitystreams"],
+        "id": f"{actor.actor_id}/activities/{uuid.uuid4()}",
+        "type": "Undo",
+        "actor": actor.actor_id,
+        "object": {
+            "id": follow_id,
+            "type": "Follow",
+            "actor": actor.actor_id,
+            "object": target_actor_id,
+        },
+    }
+    post_activity(actor, inbox_url, undo)

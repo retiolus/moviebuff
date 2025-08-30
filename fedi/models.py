@@ -69,6 +69,8 @@ class FediFollowing(models.Model):
     actor = models.ForeignKey(FediActor, on_delete=models.CASCADE, related_name="following")
     remote_actor_id = models.URLField()
     state = models.CharField(max_length=10, choices=STATE_CHOICES, default=PENDING)
+    # ActivityPub §6.10 requires an Undo to reference the original Follow ID.
+    follow_ap_id = models.URLField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
