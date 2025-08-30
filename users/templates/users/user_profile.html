@@ -5,15 +5,23 @@
 {% block content %}
 <div class="container-md">
   <h1 class="mb-4">@{{ profile_user.username }}</h1>
-  <ul class="nav nav-pills mb-4">
-    <li class="nav-item"><a class="nav-link{% if active_tab == 'watchlist' %} active{% endif %}" href="?tab=watchlist">Watchlist</a></li>
-    <li class="nav-item"><a class="nav-link{% if active_tab == 'watched' %} active{% endif %}" href="?tab=watched">Watched</a></li>
-    <li class="nav-item"><a class="nav-link{% if active_tab == 'activity' %} active{% endif %}" href="?tab=activity">Activity</a></li>
-    <li class="nav-item"><a class="nav-link{% if active_tab == 'about' %} active{% endif %}" href="?tab=about">About</a></li>
+  <ul class="nav nav-tabs mb-4" role="tablist">
+    <li class="nav-item" role="presentation">
+      <a id="watchlist-tab" class="nav-link{% if active_tab == 'watchlist' %} active{% endif %}" href="?tab=watchlist" role="tab" aria-controls="watchlist" aria-selected="{% if active_tab == 'watchlist' %}true{% else %}false{% endif %}">Watchlist</a>
+    </li>
+    <li class="nav-item" role="presentation">
+      <a id="watched-tab" class="nav-link{% if active_tab == 'watched' %} active{% endif %}" href="?tab=watched" role="tab" aria-controls="watched" aria-selected="{% if active_tab == 'watched' %}true{% else %}false{% endif %}">Watched</a>
+    </li>
+    <li class="nav-item" role="presentation">
+      <a id="activity-tab" class="nav-link{% if active_tab == 'activity' %} active{% endif %}" href="?tab=activity" role="tab" aria-controls="activity" aria-selected="{% if active_tab == 'activity' %}true{% else %}false{% endif %}">Activity</a>
+    </li>
+    <li class="nav-item" role="presentation">
+      <a id="about-tab" class="nav-link{% if active_tab == 'about' %} active{% endif %}" href="?tab=about" role="tab" aria-controls="about" aria-selected="{% if active_tab == 'about' %}true{% else %}false{% endif %}">About</a>
+    </li>
   </ul>
 
   {% if active_tab == 'watchlist' %}
-  <section id="watchlist">
+  <section id="watchlist" role="tabpanel" aria-labelledby="watchlist-tab">
     <h2 class="h4 mb-3">Watchlist</h2>
     {% if watchlist_movies %}
     <div class="row row-cols-2 row-cols-sm-3 row-cols-md-4 row-cols-lg-6 g-3 mb-4">
@@ -29,7 +37,7 @@
     {% endif %}
   </section>
   {% elif active_tab == 'watched' %}
-  <section id="watched">
+  <section id="watched" role="tabpanel" aria-labelledby="watched-tab">
     <h2 class="h4 mb-3">Watched Movies</h2>
     {% if watched_movies %}
     <div class="row row-cols-2 row-cols-sm-3 row-cols-md-4 row-cols-lg-6 g-3">
@@ -45,7 +53,7 @@
     {% endif %}
   </section>
   {% elif active_tab == 'activity' %}
-  <section id="activity">
+  <section id="activity" role="tabpanel" aria-labelledby="activity-tab">
     {% if activities %}
     <div class="list-group list-group-flush">
       {% for act in activities %}
@@ -92,7 +100,7 @@
     {% endif %}
   </section>
   {% else %}
-  <section id="about">
+  <section id="about" role="tabpanel" aria-labelledby="about-tab">
     <p>Bio coming soon.</p>
   </section>
   {% endif %}
