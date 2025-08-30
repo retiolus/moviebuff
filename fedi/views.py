@@ -2281,10 +2281,17 @@ def inbox(request, username):
         shared_inbox = ""
         target_inbox_url = ""
         if remote_actor_id:
-            try:
-                remote_actor = fetch_actor(remote_actor_id)
-            except HttpSignatureError:
-                remote_actor = {}
+            # Reuse the actor fetched during signature verification when possible
+            # to avoid an extra network round-trip and reduce latency.
+            if isinstance(signed_actor, dict) and same_host_path(
+                signed_actor.get("id", ""), remote_actor_id
+            ):
+                remote_actor = signed_actor
+            else:
+                try:
+                    remote_actor = fetch_actor(remote_actor_id)
+                except HttpSignatureError:
+                    remote_actor = {}
             inbox_url = remote_actor.get("inbox") or ""
             shared_inbox = remote_actor.get("endpoints", {}).get("sharedInbox", "")
             target_inbox_url = inbox_url or shared_inbox
