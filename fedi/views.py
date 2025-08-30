@@ -373,6 +373,157 @@ def render_timeline(request, user):
     return response
 
 
+def subscribed_timeline(request):
+    if not request.user.is_authenticated:
+        return redirect("login")
+    actor = request.user.fediactor
+    following_ids = list(
+        actor.following.filter(state=FediFollowing.ACCEPTED).values_list(
+            "remote_actor_id", flat=True
+        )
+    )
+    local_qs = (
+        FediActivity.objects.filter(
+            actor__actor_id__in=following_ids,
+            type__in=["Create", "Update"],
+            payload__object__type="Note",
+            deleted_at__isnull=True,
+            visibility__in=["public", "followers"],
+        )
+        .order_by("-created_at")
+        .values(
+            "id",
+            "payload",
+            "created_at",
+            "visibility",
+            "actor__user__username",
+            "actor__actor_id",
+        )
+    )
+    remote_qs = (
+        FediRemoteActivity.objects.filter(
+            remote_actor_id__in=following_ids,
+            type__in=["Create", "Update"],
+            payload__object__type="Note",
+        )
+        .order_by("-created_at")
+        .values(
+            "id",
+            "payload",
+            "created_at",
+            "remote_actor__username",
+            "remote_actor__display_name",
+            "remote_actor__id",
+        )
+    )
+    combined = list(local_qs) + list(remote_qs)
+    for act in combined:
+        act.setdefault("visibility", "public")
+    combined.sort(key=lambda a: a["created_at"], reverse=True)
+    deduped = []
+    seen = set()
+    for act in combined:
+        obj = act["payload"].get("object", {})
+        obj_id = obj.get("id")
+        if not obj_id or obj_id in seen:
+            continue
+        seen.add(obj_id)
+        deduped.append(act)
+    paginator = Paginator(deduped, TIMELINE_PAGE_SIZE)
+    page_obj = paginator.get_page(request.GET.get("page"))
+    movie_ids = []
+    note_ids = []
+    note_movies: dict[str, int] = {}
+    for act in page_obj.object_list:
+        obj = act["payload"].get("object", {})
+        movie = _ensure_movie_from_note(obj)
+        if movie:
+            movie_ids.append(movie.id)
+            note_movies[obj.get("id", "")] = movie.id
+        else:
+            mid = _extract_movie_id(obj.get("content")) or _extract_movie_id(
+                obj.get("url")
+            )
+            if mid:
+                movie_ids.append(mid)
+                note_movies[obj.get("id", "")] = mid
+        note_id = obj.get("id")
+        if note_id:
+            note_ids.append(note_id)
+    movies = Movie.objects.in_bulk(movie_ids)
+    reply_counts = {
+        r["parent_note_id"]: r["c"]
+        for r in FediReply.objects.filter(
+            parent_note_id__in=note_ids, deleted_at__isnull=True
+        )
+        .values("parent_note_id")
+        .annotate(c=Count("id"))
+    }
+    activities = []
+    for act in page_obj.object_list:
+        obj = act["payload"].get("object", {})
+        url = obj.get("url")
+        mid = note_movies.get(obj.get("id"))
+        movie = movies.get(mid) if mid else None
+        title = movie.title if movie else obj.get("content", "")
+        year = movie.release_date.year if movie and movie.release_date else None
+        attachment_url = _attachment_url(obj)
+        poster = movie.poster_url_small if movie else attachment_url
+        content = _sanitize_html(obj.get("content", ""))
+        rating = obj.get("rating")
+        review = obj.get("review")
+        parts = [content] if content else []
+        if rating is not None:
+            parts.append(f"Rated {rating}/5")
+        if review:
+            parts.append(f"<p>{_sanitize_html(review)}</p>")
+        content = "<br>".join([p for p in parts if p])
+        tags = _build_tags(obj)
+        created = act["created_at"]
+        note_id = obj.get("id")
+        replies = reply_counts.get(note_id, 0)
+        if "actor__user__username" in act:
+            username = act["actor__user__username"]
+            user_link = format_html(
+                '<a href="{}">@{}</a>',
+                reverse("actor", args=[username]),
+                username,
+            )
+            visibility = act["visibility"].capitalize()
+        else:
+            username = act.get("remote_actor__username")
+            actor_url = act.get("remote_actor__id")
+            user_link = format_html('<a href="{}">@{}</a>', actor_url, username)
+            visibility = "Public"
+        meta = format_html(
+            '{} • <time datetime="{}" title="{}">{} ago</time> • <a href="{}">Permalink</a> • <a href="{}">{} replies</a> • {}',
+            user_link,
+            created.isoformat(),
+            created.strftime("%Y-%m-%d %H:%M"),
+            timesince(created),
+            note_id,
+            note_id,
+            replies,
+            visibility,
+        )
+        headline_text = f"{title} ({year})" if year else title
+        activities.append(
+            {
+                "headline_text": headline_text,
+                "headline_href": url,
+                "thumb_url": poster,
+                "body_html": mark_safe(content),
+                "tags": tags,
+                "meta": meta,
+                "note_id": note_id,
+            }
+        )
+    context = {"activities": activities, "page_obj": page_obj}
+    response = render(request, "fedi/subscribed_timeline.html", context)
+    response["Vary"] = "Accept"
+    return response
+
+
 def local_timeline(request):
     qs = (
         FediActivity.objects.filter(
