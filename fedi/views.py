@@ -48,6 +48,7 @@ from .utils import (
     normalize_ap_id,
     ensure_movie,
 )
+from .utils_remote import parse_remote_movie_activity
 from .tasks import backfill_posts
 from .utils_actor import canonicalize_local_actor
 from fedi.swr import schedule_revalidation
@@ -137,6 +138,22 @@ def _build_tags(obj: dict) -> list[str]:
     if obj.get("rating") is not None:
         tags.append("Rated")
     if obj.get("review"):
+        tags.append("Review")
+    return tags
+
+
+def _tags_from_parsed(parsed: dict) -> list[str]:
+    """Return tags derived from :func:`parse_remote_movie_activity` data."""
+
+    tags = ["Movie"]
+    activity_type = parsed.get("type")
+    if activity_type == "Watched":
+        tags.append("Watched")
+    elif activity_type == "AddedToWatchList":
+        tags.append("Watchlist")
+    if parsed.get("rating") is not None:
+        tags.append("Rated")
+    if parsed.get("review"):
         tags.append("Review")
     return tags
 
@@ -428,6 +445,7 @@ def subscribed_timeline(request):
         if not obj_id or obj_id in seen:
             continue
         seen.add(obj_id)
+        act["parsed"] = parse_remote_movie_activity(act["payload"])
         deduped.append(act)
     paginator = Paginator(deduped, TIMELINE_PAGE_SIZE)
     page_obj = paginator.get_page(request.GET.get("page"))
@@ -469,16 +487,17 @@ def subscribed_timeline(request):
         year = movie.release_date.year if movie and movie.release_date else None
         attachment_url = _attachment_url(obj)
         poster = movie.poster_url_small if movie else attachment_url
+        parsed = act.get("parsed")
         content = _sanitize_html(obj.get("content", ""))
-        rating = obj.get("rating")
-        review = obj.get("review")
+        rating = parsed.get("rating") if parsed else obj.get("rating")
+        review = parsed.get("review") if parsed else obj.get("review")
         parts = [content] if content else []
         if rating is not None:
             parts.append(f"Rated {rating}/5")
         if review:
             parts.append(f"<p>{_sanitize_html(review)}</p>")
         content = "<br>".join([p for p in parts if p])
-        tags = _build_tags(obj)
+        tags = _tags_from_parsed(parsed) if parsed else _build_tags(obj)
         created = act["created_at"]
         note_id = obj.get("id")
         replies = reply_counts.get(note_id, 0)
@@ -713,10 +732,12 @@ def remote_profile(request, actor_host, username):
         if not obj_id or obj_id in seen:
             continue
         seen.add(obj_id)
-        tags = _build_tags(obj)
+        parsed = parse_remote_movie_activity(act["payload"])
+        tags = _tags_from_parsed(parsed) if parsed else _build_tags(obj)
         if desired_tag and desired_tag not in tags:
             continue
         act["tags"] = tags
+        act["parsed"] = parsed
         deduped.append(act)
 
     paginator = Paginator(deduped, TIMELINE_PAGE_SIZE)
@@ -762,9 +783,10 @@ def remote_profile(request, actor_host, username):
         year = movie.release_date.year if movie and movie.release_date else None
         attachment_url = _attachment_url(obj)
         poster = movie.poster_url_small if movie else attachment_url
+        parsed = act.get("parsed")
         content = _sanitize_html(obj.get("content", ""))
-        rating = obj.get("rating")
-        review = obj.get("review")
+        rating = parsed.get("rating") if parsed else obj.get("rating")
+        review = parsed.get("review") if parsed else obj.get("review")
         parts = [content] if content else []
         if rating is not None:
             parts.append(f"Rated {rating}/5")

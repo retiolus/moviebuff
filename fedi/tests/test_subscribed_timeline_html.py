@@ -105,3 +105,36 @@ class SubscribedTimelineHTMLTests(TestCase):
         self.assertNotContains(response, "hello from dave")
         self.assertContains(response, reverse("remote_profile", args=["remote", "carol"]))
 
+    def test_subscribed_timeline_movie_activity(self):
+        remote_actor = FediRemoteActor.objects.create(
+            id="https://remote/actors/erin", username="erin", host="remote"
+        )
+        obj = {
+            "id": f"https://remote/actors/erin/notes/{uuid.uuid4()}",
+            "type": "Note",
+            "content": "Watched The Film",
+            "movie": {"tmdb_id": self.movie.tmdb_id},
+            "rating": 4,
+            "review": "Great!",
+        }
+        payload = {
+            "@context": ["https://www.w3.org/ns/activitystreams"],
+            "id": f"https://remote/actors/erin/activity/{uuid.uuid4()}",
+            "type": "Create",
+            "actor": remote_actor.id,
+            "object": obj,
+        }
+        FediRemoteActivity.objects.create(
+            remote_actor=remote_actor, ap_id=payload["id"], type="Create", payload=payload
+        )
+        FediFollowing.objects.create(
+            actor=self.actor,
+            remote_actor_id=remote_actor.id,
+            state=FediFollowing.ACCEPTED,
+        )
+        self.client.login(username="alice", password="pwd")
+        response = self.client.get("/subscribed")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Rated 4/5")
+        self.assertContains(response, "Great!")
+

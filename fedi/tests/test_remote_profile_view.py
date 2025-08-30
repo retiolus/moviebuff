@@ -2,6 +2,7 @@ from django.test import TestCase, override_settings
 from unittest.mock import patch, Mock
 from django.urls import reverse
 from fedi.models import FediRemoteActor, FediRemoteActivity
+from movies.models import Movie
 
 @override_settings(
     ACTIVITYPUB_ENABLED=True,
@@ -64,3 +65,56 @@ class RemoteProfileViewTests(TestCase):
         self.remote_actor.refresh_from_db()
         self.assertEqual(self.remote_actor.display_name, "Bobby")
         self.assertEqual(self.remote_actor.avatar_url, "https://remote.example/bob.jpg")
+
+    @patch("fedi.views.fetch_actor")
+    @patch("fedi.views.requests.get")
+    def test_remote_profile_renders_movie_activity(self, mock_get, mock_fetch):
+        Movie.objects.create(
+            tmdb_id=1,
+            title="The Film",
+            overview="Test",
+            release_date="2020-01-01",
+            tmdb_poster_path="https://img.example/film.jpg",
+        )
+        payload = {
+            "@context": ["https://www.w3.org/ns/activitystreams"],
+            "id": "https://remote.example/act/99",
+            "type": "Create",
+            "actor": self.actor_id,
+            "object": {
+                "id": "https://remote.example/note/99",
+                "type": "Note",
+                "content": "Watched The Film",
+                "movie": {"tmdb_id": 1},
+                "rating": 4,
+                "review": "Great!",
+            },
+        }
+        FediRemoteActivity.objects.create(
+            remote_actor=self.remote_actor,
+            ap_id=payload["id"],
+            type="Create",
+            payload=payload,
+        )
+        mock_resp = Mock()
+        mock_resp.status_code = 200
+        mock_resp.json.return_value = {
+            "links": [
+                {
+                    "rel": "self",
+                    "type": "application/activity+json",
+                    "href": self.actor_id,
+                }
+            ]
+        }
+        mock_get.return_value = mock_resp
+        mock_fetch.return_value = {
+            "id": self.actor_id,
+            "preferredUsername": "bob",
+            "name": "Bobby",
+            "icon": {"url": "https://remote.example/bob.jpg"},
+        }
+        url = reverse("remote_profile", args=["remote.example", "bob"])
+        resp = self.client.get(url)
+        self.assertContains(resp, "Rated 4/5")
+        self.assertContains(resp, "Great!")
