@@ -7,6 +7,12 @@ The steps below cover both a **development** environment and a full **production
 ## 1. Prerequisites
 
 - **System**: Ubuntu/Debian or equivalent
+- **Dedicated user**: create a non-root account to own the code and run the
+  MovieBuff service. The examples below use a `moviebuff` user:
+  ```bash
+  sudo adduser --system --group moviebuff
+  sudo su - moviebuff   # run subsequent commands as this user
+  ```
 - **System packages**:
   ```bash
   sudo apt update
@@ -15,6 +21,8 @@ The steps below cover both a **development** environment and a full **production
 - (Optional) External database (PostgreSQL, etc.). MovieBuff uses SQLite by default.
 
 ## 2. Clone the repository
+
+Run the commands below as the `moviebuff` user created above:
 
 ```bash
 git clone https://example.com/moviebuff.git
@@ -90,7 +98,9 @@ Then visit http://localhost:8000. Development mode enables `DEBUG=True` in `.env
 
 ### 7.1 Systemd service
 
-Create `/etc/systemd/system/moviebuff.service`:
+The Gunicorn service runs under the `moviebuff` user created earlier and assumes
+the code lives in `/home/moviebuff/moviebuff`. Create
+`/etc/systemd/system/moviebuff.service`:
 
 ```ini
 [Unit]
@@ -150,11 +160,35 @@ sudo nginx -t
 sudo systemctl restart nginx
 ```
 
-### 7.3 HTTPS (optional but recommended)
+### 7.3 HTTPS with Let's Encrypt (optional but recommended)
+
+Install Certbot and obtain a TLS certificate:
 
 ```bash
 sudo apt install certbot python3-certbot-nginx
-sudo certbot --nginx -d example.com
+sudo certbot --nginx -d example.com -d www.example.com
+```
+
+Certbot automatically:
+
+- edits the NGINX configuration to serve the certificate;
+- installs a `certbot.timer` systemd unit to renew certificates twice a day;
+- reloads NGINX after successful renewal.
+
+You can verify the timer and perform a dry-run renewal:
+
+```bash
+systemctl status certbot.timer
+sudo certbot renew --dry-run
+```
+
+If using a web server other than NGINX, replace the plugin or use the
+`--webroot` method and add a post-renewal hook to reload the server:
+
+```bash
+sudo certbot certonly --webroot -w /var/www/html -d example.com
+echo "systemctl reload nginx" | sudo tee /etc/letsencrypt/renewal-hooks/deploy/reload-nginx.sh
+sudo chmod +x /etc/letsencrypt/renewal-hooks/deploy/reload-nginx.sh
 ```
 
 ## 8. Recommended firewall (UFW)
