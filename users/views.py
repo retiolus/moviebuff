@@ -100,7 +100,9 @@ def search_profiles(request):
             avatar_url = profile.avatar_url or ""
             if not avatar_url:
                 email_hash = md5((user.email or "").lower().encode("utf-8")).hexdigest()
-                avatar_url = f"https://gravatar.com/avatar/{email_hash}?s=400&d=mp&r=g"
+                avatar_url = (
+                    f"{settings.GRAVATAR_AVATAR_ENDPOINT}{email_hash}?{settings.GRAVATAR_AVATAR_PARAMS}"
+                )
             results.append(
                 {
                     "username": user.username,
