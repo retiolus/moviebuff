@@ -271,6 +271,103 @@ def render_timeline(request, user):
     return response
 
 
+def local_timeline(request):
+    qs = (
+        FediActivity.objects.filter(
+            type__in=["Create", "Update"],
+            payload__object__type="Note",
+            deleted_at__isnull=True,
+            visibility="public",
+        )
+        .order_by("-created_at")
+        .values(
+            "id",
+            "payload",
+            "created_at",
+            "visibility",
+            "actor__user__username",
+        )
+    )
+    deduped = []
+    seen = set()
+    for act in qs:
+        obj = act["payload"].get("object", {})
+        obj_id = obj.get("id")
+        if not obj_id or obj_id in seen:
+            continue
+        seen.add(obj_id)
+        deduped.append(act)
+    paginator = Paginator(deduped, TIMELINE_PAGE_SIZE)
+    page_obj = paginator.get_page(request.GET.get("page"))
+    movie_ids = []
+    note_ids = []
+    for act in page_obj.object_list:
+        obj = act["payload"].get("object", {})
+        mid = _extract_movie_id(obj.get("content")) or _extract_movie_id(
+            obj.get("url")
+        )
+        if mid:
+            movie_ids.append(mid)
+        note_id = obj.get("id")
+        if note_id:
+            note_ids.append(note_id)
+    movies = Movie.objects.in_bulk(movie_ids)
+    reply_counts = {
+        r["parent_note_id"]: r["c"]
+        for r in FediReply.objects.filter(
+            parent_note_id__in=note_ids, deleted_at__isnull=True
+        )
+        .values("parent_note_id")
+        .annotate(c=Count("id"))
+    }
+    activities = []
+    for act in page_obj.object_list:
+        obj = act["payload"].get("object", {})
+        url = obj.get("url")
+        mid = _extract_movie_id(obj.get("content")) or _extract_movie_id(url)
+        movie = movies.get(mid)
+        title = movie.title if movie else obj.get("content", "")
+        year = movie.release_date.year if movie and movie.release_date else None
+        attachment_url = _attachment_url(obj)
+        poster = movie.poster_url_small if movie else attachment_url
+        content = _sanitize_html(obj.get("content", ""))
+        tags = _build_tags(content)
+        created = act["created_at"]
+        note_id = obj.get("id")
+        replies = reply_counts.get(note_id, 0)
+        username = act["actor__user__username"]
+        user_link = format_html(
+            '<a href="{}">@{}</a>', reverse("actor", args=[username]), username
+        )
+        meta = format_html(
+            '{} • <time datetime="{}" title="{}">{} ago</time> • <a href="{}">Permalink</a> • <a href="{}">{} replies</a> • {}',
+            user_link,
+            created.isoformat(),
+            created.strftime("%Y-%m-%d %H:%M"),
+            timesince(created),
+            note_id,
+            note_id,
+            replies,
+            act["visibility"].capitalize(),
+        )
+        headline_text = f"{title} ({year})" if year else title
+        activities.append(
+            {
+                "headline_text": headline_text,
+                "headline_href": url,
+                "thumb_url": poster,
+                "body_html": mark_safe(content),
+                "tags": tags,
+                "meta": meta,
+                "note_id": note_id,
+            }
+        )
+    context = {"activities": activities, "page_obj": page_obj}
+    response = render(request, "fedi/local_timeline.html", context)
+    response["Vary"] = "Accept"
+    return response
+
+
 def nodeinfo_wellknown(request):
     """Expose NodeInfo discovery document."""
     href = request.build_absolute_uri(reverse("nodeinfo_2_1"))

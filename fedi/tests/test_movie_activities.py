@@ -34,7 +34,7 @@ class MovieActivityTests(TestCase):
         Watchlist.objects.create(user=self.user, movie=self.movie)
         activity = FediActivity.objects.order_by("-id").first()
         obj = activity.payload["object"]
-        self.assertIn("added", obj["content"])
+        self.assertIn("Added", obj["content"])
         self.assertIn(
             f'href="https://example.com/movies/details/{self.movie.id}/"',
             obj["content"],

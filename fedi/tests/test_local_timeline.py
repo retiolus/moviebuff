@@ -1,0 +1,51 @@
+from django.test import TestCase, override_settings
+from django.contrib.auth import get_user_model
+from movies.models import Movie
+from fedi.models import FediActivity
+import uuid
+
+@override_settings(
+    ACTIVITYPUB_ENABLED=True,
+    ACTIVITYPUB_DOMAIN="https://example.com",
+    ROOT_URLCONF="moviebuff.urls",
+)
+class LocalTimelineTests(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.user = User.objects.create_user(username="alice", password="pwd")
+        profile = self.user.userprofile
+        profile.fedi_enabled = True
+        profile.save()
+        self.actor = self.user.fediactor
+        movie = Movie.objects.create(
+            tmdb_id=1,
+            title="The Film",
+            overview="Test",
+            release_date="2020-01-01",
+            tmdb_poster_path="https://img.example/film.jpg",
+        )
+        note_id = f"https://example.com/notes/{uuid.uuid4()}"
+        obj = {
+            "id": note_id,
+            "type": "Note",
+            "content": "hello content",
+            "url": f"https://example.com/movies/details/{movie.id}",
+        }
+        payload = {
+            "@context": ["https://www.w3.org/ns/activitystreams"],
+            "id": f"https://example.com/activity/{uuid.uuid4()}",
+            "type": "Create",
+            "actor": self.actor.actor_id,
+            "object": obj,
+        }
+        FediActivity.objects.create(
+            actor=self.actor, ap_id=payload["id"], type="Create", payload=payload
+        )
+        self.note_id = note_id
+
+    def test_local_timeline_html(self):
+        response = self.client.get("/local")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "hello content")
+        self.assertContains(response, f'href="{self.note_id}"')
+        self.assertContains(response, "@alice")

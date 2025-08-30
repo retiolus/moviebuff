@@ -1,0 +1,32 @@
+{% extends 'moviebuff/base.html' %}
+{% load static %}
+
+{% block title %}Profile Search{% endblock %}
+
+{% block content %}
+<section aria-labelledby="search-title">
+  <h1 id="search-title" class="h2 mb-4">Profile Results</h1>
+  <form class="input-group mb-4" method="get" action="{% url 'search_movies' %}">
+      <input type="text" name="q" class="form-control" placeholder="Search for a movie or @user" value="{{ query }}">
+      <button class="btn btn-primary" type="submit">Search</button>
+  </form>
+  {% if results %}
+    {% for prof in results %}
+      <div class="d-flex align-items-center mb-3">
+        {% if prof.avatar_url %}
+          <img src="{{ prof.avatar_url }}" alt="" class="rounded-circle me-3" width="48" height="48">
+        {% else %}
+          <div class="rounded-circle bg-secondary me-3" style="width:48px;height:48px;"></div>
+        {% endif %}
+        <div>
+          <a href="{{ prof.url }}"{% if not prof.is_local %} target="_blank" rel="noopener noreferrer"{% endif %}>{{ prof.display_name }}</a>
+          <div class="text-muted small">{{ prof.handle }}</div>
+          <div class="text-muted small">{{ prof.followers }} followers • {{ prof.following }} following</div>
+        </div>
+      </div>
+    {% endfor %}
+  {% else %}
+    <p>No users found.</p>
+  {% endif %}
+</section>
+{% endblock %}

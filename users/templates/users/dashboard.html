@@ -1,55 +1,50 @@
 {% extends 'moviebuff/base.html' %}
+{% load static %}
 
 {% block title %}Dashboard{% endblock %}
 
 {% block content %}
 <div class="container-md">
     <h1 class="mb-4">Dashboard</h1>
-    <ul class="nav nav-pills mb-4">
-        <li class="nav-item">
-            <a class="nav-link" href="{% url 'actor' request.user.username %}#overview">Profile</a>
+    <ul class="nav nav-tabs mb-4" role="tablist">
+        <li class="nav-item" role="presentation">
+            <a id="watchlist-tab" class="nav-link{% if active_tab == 'watchlist' %} active{% endif %}" href="?tab=watchlist" role="tab" aria-controls="watchlist" aria-selected="{% if active_tab == 'watchlist' %}true{% else %}false{% endif %}">Watchlist</a>
         </li>
-        <li class="nav-item">
-            <a class="nav-link" href="{% url 'actor' request.user.username %}#activity">Activity</a>
+        <li class="nav-item" role="presentation">
+            <a id="watched-tab" class="nav-link{% if active_tab == 'watched' %} active{% endif %}" href="?tab=watched" role="tab" aria-controls="watched" aria-selected="{% if active_tab == 'watched' %}true{% else %}false{% endif %}">Watched</a>
         </li>
     </ul>
-    <section aria-labelledby="watchlist-heading">
-        <h2 id="watchlist-heading" class="h4 mb-3">
-            <a href="{% url 'view_all_watchlist' %}">Watchlist</a>
-        </h2>
-        {% if watchlist_movies %}
-            <div class="row row-cols-2 row-cols-sm-3 row-cols-md-4 row-cols-lg-6 g-3">
-            {% for item in watchlist_movies|slice:":6" %}
-            <div class="col">
-                {% url 'movie_details' item.movie.id as movie_url %}
-                {% include 'partials/poster_card.html' with poster_url=item.movie.poster_url_card title=item.movie.title year=item.movie.release_date|date:'Y' href=movie_url %}
+
+    {% if active_tab == 'watchlist' %}
+    <section id="watchlist" role="tabpanel" aria-labelledby="watchlist-tab">
+        <h2 id="watchlist-heading" class="h4 mb-3">Watchlist</h2>
+        {% if page_obj %}
+            <div id="movie-grid" class="row row-cols-2 row-cols-sm-3 row-cols-md-4 row-cols-lg-6 g-3">
+                {% include 'users/components/poster_card_list.html' %}
             </div>
-            {% endfor %}
-        </div>
+
+            <nav aria-label="pagination" class="mt-4">
+                <ul class="pagination justify-content-center">
+                    {% if page_obj.has_previous %}
+                        <li class="page-item"><a class="page-link" href="?tab={{ active_tab }}&page={{ page_obj.previous_page_number }}">&laquo; Previous</a></li>
+                    {% endif %}
+                    <li class="page-item disabled"><span class="page-link">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span></li>
+                    {% if page_obj.has_next %}
+                        <li class="page-item"><a class="page-link" href="?tab={{ active_tab }}&page={{ page_obj.next_page_number }}">Next &raquo;</a></li>
+                    {% endif %}
+                </ul>
+            </nav>
+
+            {% if page_obj.has_next %}
+            <div class="d-flex justify-content-center">
+                <button id="load-more" class="btn btn-outline-primary" data-next-url="{{ request.path }}?tab={{ active_tab }}&page={{ page_obj.next_page_number }}" data-per-page="{{ page_obj.paginator.per_page }}">Load more</button>
+            </div>
+            {% endif %}
         {% else %}
             <p>Nothing here, start by making a search!</p>
         {% endif %}
-    </section>
 
-    <section aria-labelledby="watched-heading" class="mt-5">
-        <h2 id="watched-heading" class="h4 mb-3">
-            <a href="{% url 'view_all_watched' %}">Watched Movies</a>
-        </h2>
-        {% if watched_movies %}
-            <div class="row row-cols-2 row-cols-sm-3 row-cols-md-4 row-cols-lg-6 g-3">
-            {% for item in watched_movies|slice:":6" %}
-            <div class="col">
-                {% url 'movie_details' item.movie.id as movie_url %}
-                {% include 'partials/poster_card.html' with poster_url=item.movie.poster_url_card title=item.movie.title year=item.movie.release_date|date:'Y' href=movie_url %}
-            </div>
-            {% endfor %}
-        </div>
-        {% else %}
-            <p>Nothing here, start by making a search!</p>
-        {% endif %}
-    </section>
-
-    {% if custom_watchlists %}
+        {% if custom_watchlists %}
         <section aria-labelledby="custom-watchlists-heading" class="mt-5">
             <h2 id="custom-watchlists-heading" class="mb-4">Custom Watchlists</h2>
             {% for watchlist in custom_watchlists %}
@@ -73,6 +68,41 @@
                 </section>
             {% endfor %}
         </section>
+        {% endif %}
+    </section>
+    {% else %}
+    <section id="watched" role="tabpanel" aria-labelledby="watched-tab">
+        <h2 id="watched-heading" class="h4 mb-3">Watched Movies</h2>
+        {% if page_obj %}
+            <div id="movie-grid" class="row row-cols-2 row-cols-sm-3 row-cols-md-4 row-cols-lg-6 g-3">
+                {% include 'users/components/poster_card_list.html' %}
+            </div>
+
+            <nav aria-label="pagination" class="mt-4">
+                <ul class="pagination justify-content-center">
+                    {% if page_obj.has_previous %}
+                        <li class="page-item"><a class="page-link" href="?tab={{ active_tab }}&page={{ page_obj.previous_page_number }}">&laquo; Previous</a></li>
+                    {% endif %}
+                    <li class="page-item disabled"><span class="page-link">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span></li>
+                    {% if page_obj.has_next %}
+                        <li class="page-item"><a class="page-link" href="?tab={{ active_tab }}&page={{ page_obj.next_page_number }}">Next &raquo;</a></li>
+                    {% endif %}
+                </ul>
+            </nav>
+
+            {% if page_obj.has_next %}
+            <div class="d-flex justify-content-center">
+                <button id="load-more" class="btn btn-outline-primary" data-next-url="{{ request.path }}?tab={{ active_tab }}&page={{ page_obj.next_page_number }}" data-per-page="{{ page_obj.paginator.per_page }}">Load more</button>
+            </div>
+            {% endif %}
+        {% else %}
+            <p>Nothing here, start by making a search!</p>
+        {% endif %}
+    </section>
     {% endif %}
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'movies/load_more.js' %}"></script>
 {% endblock %}

@@ -1,6 +1,11 @@
+from datetime import date
+
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
+
+from movies.models import Movie, Watchlist, Watched
 
 
 @override_settings(
@@ -36,3 +41,64 @@ class ProfileToggleTests(TestCase):
         self.assertTrue(profile.fedi_watchlist)
         self.assertTrue(profile.fedi_watched)
         self.assertTrue(profile.fedi_rating_review)
+
+
+@override_settings(
+    ACTIVITYPUB_ENABLED=True,
+    ACTIVITYPUB_DOMAIN="https://example.com",
+    ROOT_URLCONF="moviebuff.urls",
+)
+class UserProfileTabsTests(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.user = User.objects.create_user(
+            username="bob", password="pwd", email="b@example.com"
+        )
+        self.watchlist_movie = Movie.objects.create(
+            title="Watchlist Movie",
+            overview="desc",
+            release_date=date(2020, 1, 1),
+            tmdb_poster_path="/poster1.jpg",
+        )
+        self.watched_movie = Movie.objects.create(
+            title="Watched Movie",
+            overview="desc",
+            release_date=date(2020, 1, 2),
+            tmdb_poster_path="/poster2.jpg",
+        )
+        Watchlist.objects.create(user=self.user, movie=self.watchlist_movie)
+        Watched.objects.create(
+            user=self.user, movie=self.watched_movie, watched_date=timezone.now()
+        )
+
+    def test_watchlist_tab(self):
+        url = reverse("user_profile_legacy", args=[self.user.username])
+        resp = self.client.get(url)
+        self.assertContains(resp, "Watchlist Movie")
+        self.assertNotContains(resp, "Watched Movie")
+
+    def test_watched_tab(self):
+        url = reverse("user_profile_legacy", args=[self.user.username])
+        resp = self.client.get(url + "?tab=watched")
+        self.assertContains(resp, "Watched Movie")
+        self.assertNotContains(resp, "Watchlist Movie")
+
+
+@override_settings(
+    ACTIVITYPUB_ENABLED=True,
+    ACTIVITYPUB_DOMAIN="https://example.com",
+    ROOT_URLCONF="moviebuff.urls",
+)
+class ProfileSearchTests(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.user = User.objects.create_user(
+            username="carol", password="pwd", email="c@example.com"
+        )
+
+    def test_search_profiles_returns_profile_link(self):
+        url = reverse("search_movies")
+        resp = self.client.get(url, {"q": f"@{self.user.username}"})
+        self.assertContains(
+            resp, reverse("user_profile_legacy", args=[self.user.username])
+        )
