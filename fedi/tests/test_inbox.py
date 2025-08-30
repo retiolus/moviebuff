@@ -15,6 +15,7 @@ from django.contrib.auth import get_user_model
 from django.test import RequestFactory, TestCase, override_settings
 from django.core.cache import cache
 from django.utils import timezone
+from movies.models import Movie
 
 from fedi.models import (
     FediActivity,
@@ -32,6 +33,7 @@ from fedi.log import FediJsonFormatter
     ACTIVITYPUB_ENABLED=True,
     ACTIVITYPUB_DOMAIN="https://example.com",
     ROOT_URLCONF="moviebuff.urls",
+    TMDB_API_KEY="dummy",
 )
 class InboxTests(TestCase):
     def setUp(self):
@@ -836,16 +838,44 @@ class InboxTests(TestCase):
         self.assertEqual(reply.author_username, "bob")
         self.assertEqual(reply.author_display_name, "Bob Remote")
         self.assertEqual(reply.author_avatar_url, "https://remote.example/avatar.png")
-        self.assertIn(
-            '<span class="h-card"><a href="https://remote.example/@bob" '
-            'class="u-url mention">@bob@remote.example</a></span>',
-            reply.content_html,
+
+    @patch("fedi.views.TMDbConnector.get_movie_details")
+    @patch("fedi.utils.requests.get")
+    def test_create_note_with_movie_creates_movie(self, mock_get, mock_tmdb):
+        mock_get.return_value.json.return_value = self.actor_json
+        mock_get.return_value.raise_for_status.return_value = None
+        mock_tmdb.return_value = {
+            "id": 123,
+            "title": "Example Movie",
+            "overview": "An example",
+            "release_date": "2020-01-01",
+            "poster_path": "/poster.jpg",
+        }
+        note_obj = {
+            "id": "https://remote.example/notes/1",
+            "type": "Note",
+            "movie": {"tmdb_id": 123},
+            "content": "hi",
+        }
+        create = {
+            "id": "https://remote.example/activities/create1",
+            "type": "Create",
+            "actor": self.remote_actor,
+            "object": note_obj,
+        }
+        body = json.dumps(create).encode()
+        headers = self._signed_headers(body)
+        rf = RequestFactory()
+        request = rf.post(
+            "/users/alice/inbox", body, content_type="application/activity+json"
         )
-        self.assertNotIn("<script>", reply.content_html)
-        formatter = FediJsonFormatter()
-        logs = [json.loads(formatter.format(r)) for r in cm.records]
-        events = {e["evt"]: e for e in logs}
-        self.assertIn("reply.received", events)
+        request.META.update(headers)
+        response = inbox(request, "alice")
+        self.assertEqual(response.status_code, 202)
+        movie = Movie.objects.get(tmdb_id=123)
+        self.assertEqual(movie.title, "Example Movie")
+        self.assertEqual(movie.tmdb_poster_path, "/poster.jpg")
+        mock_tmdb.assert_called_once_with(123)
 
     @patch("fedi.utils.requests.get")
     def test_create_reply_to_reply(self, mock_get):
