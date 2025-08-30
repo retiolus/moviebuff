@@ -69,6 +69,12 @@ def _upsert_review_note(user, movie, watched):
         if movie_obj:
             # ActivityStreams 2.0 § 3.3 allows custom extension properties
             note["movie"] = movie_obj
+    if watched.rating is not None:
+        # ActivityStreams 2.0 §5 allows custom extension properties
+        note["rating"] = watched.rating
+    if watched.review:
+        # ActivityStreams 2.0 §5 allows custom extension properties
+        note["review"] = watched.review
     if movie.poster_url_card:
         note["attachment"] = _build_attachment(movie.poster_url_card, movie)
 

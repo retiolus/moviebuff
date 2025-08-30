@@ -318,7 +318,15 @@ def user_profile(request, username):
             attachment_url = _attachment_url(obj)
             poster = movie.poster_url_small if movie else attachment_url
             content = _sanitize_html(obj.get("content", ""))
-            tags = _build_tags(content)
+            rating = obj.get("rating")
+            review = obj.get("review")
+            parts = [content] if content else []
+            if rating is not None:
+                parts.append(f"Rated {rating}/5")
+            if review:
+                parts.append(f"<p>{_sanitize_html(review)}</p>")
+            content = "<br>".join([p for p in parts if p])
+            tags = _build_tags(obj)
             created = act["created_at"]
             replies = reply_counts.get(note_id, 0)
             meta = format_html(

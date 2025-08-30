@@ -118,6 +118,7 @@ class MovieActivityTests(TestCase):
         self.assertIn("Rated", obj["content"])
         self.assertIn("4.0", obj["content"])
         self.assertIn("⭐️⭐️⭐️⭐️", obj["content"])
+        self.assertEqual(obj["rating"], 4.0)
         attachment = obj["attachment"][0]
         self.assertEqual(attachment["url"], self.movie.poster_url_card)
         self.assertEqual(attachment["type"], "Document")
@@ -144,6 +145,7 @@ class MovieActivityTests(TestCase):
         self.assertEqual(act.type, "Update")
         self.assertNotEqual(act.ap_id, first_id)
         self.assertIn("5.0", act.payload["object"]["content"])
+        self.assertEqual(act.payload["object"]["rating"], 5.0)
 
     def test_review_created_creates_activity(self):
         watched = Watched.objects.create(
@@ -159,6 +161,7 @@ class MovieActivityTests(TestCase):
         self.assertNotIn("Read on MovieBuff", obj["content"])
         self.assertIn("#Movie", obj["content"])
         self.assertIn("#Watched", obj["content"])
+        self.assertEqual(obj["review"], "Great!")
         self.assertEqual(obj["url"], obj["id"])
         self.assertEqual(obj["attributedTo"], self.user.fediactor.actor_id)
         attachment = obj["attachment"][0]
@@ -189,6 +192,20 @@ class MovieActivityTests(TestCase):
         self.assertIsInstance(obj, dict)
         self.assertEqual(obj["id"], note_id)
         self.assertIn("Updated review", obj["content"])
+        self.assertEqual(obj["review"], "Updated review")
+
+    def test_timeline_shows_rating_and_review(self):
+        watched = Watched.objects.create(
+            user=self.user,
+            movie=self.movie,
+            watched_date=timezone.now(),
+        )
+        watched.rating = 4.0
+        watched.review = "Great!"
+        watched.save()
+        response = self.client.get(f"/users/{self.user.username}?tab=activity")
+        self.assertContains(response, "Rated 4.0/5")
+        self.assertContains(response, "Great!")
 
     def test_review_delete_marks_activity_deleted(self):
         watched = Watched.objects.create(

@@ -115,24 +115,16 @@ def _extract_movie_id(url: str | None) -> int | None:
     return None
 
 
-_rating_re = re.compile(r"(\d(?:\.\d)?)\/5")
-
-
-def _extract_rating(content: str) -> str | None:
-    m = _rating_re.search(content)
-    return m.group(1) if m else None
-
-
-def _build_tags(content: str) -> list[str]:
+def _build_tags(obj: dict) -> list[str]:
     tags = ["Movie"]
-    lower = content.lower()
-    if "watchlist" in lower:
+    content = (obj.get("content") or "").lower()
+    if "watchlist" in content:
         tags.append("Watchlist")
-    if "watched" in lower:
+    if "watched" in content:
         tags.append("Watched")
-    if "rated" in lower:
+    if obj.get("rating") is not None:
         tags.append("Rated")
-    if "review" in lower:
+    if obj.get("review"):
         tags.append("Review")
     return tags
 
@@ -260,7 +252,15 @@ def render_timeline(request, user):
         attachment_url = _attachment_url(obj)
         poster = movie.poster_url_small if movie else attachment_url
         content = _sanitize_html(obj.get("content", ""))
-        tags = _build_tags(content)
+        rating = obj.get("rating")
+        review = obj.get("review")
+        parts = [content] if content else []
+        if rating is not None:
+            parts.append(f"Rated {rating}/5")
+        if review:
+            parts.append(f"<p>{_sanitize_html(review)}</p>")
+        content = "<br>".join([p for p in parts if p])
+        tags = _build_tags(obj)
         created = act["created_at"]
         note_id = obj.get("id")
         replies = reply_counts.get(note_id, 0)
@@ -358,7 +358,15 @@ def local_timeline(request):
         attachment_url = _attachment_url(obj)
         poster = movie.poster_url_small if movie else attachment_url
         content = _sanitize_html(obj.get("content", ""))
-        tags = _build_tags(content)
+        rating = obj.get("rating")
+        review = obj.get("review")
+        parts = [content] if content else []
+        if rating is not None:
+            parts.append(f"Rated {rating}/5")
+        if review:
+            parts.append(f"<p>{_sanitize_html(review)}</p>")
+        content = "<br>".join([p for p in parts if p])
+        tags = _build_tags(obj)
         created = act["created_at"]
         note_id = obj.get("id")
         replies = reply_counts.get(note_id, 0)
@@ -924,8 +932,16 @@ def note_object(request, note_uuid):
     year = movie.release_date.year if movie and movie.release_date else None
     attachment_url = _attachment_url(obj)
     poster = movie.poster_url_small if movie else attachment_url
-    content = mark_safe(_sanitize_html(obj.get("content", "")))
-    tags = _build_tags(content)
+    content = _sanitize_html(obj.get("content", ""))
+    rating = obj.get("rating")
+    review = obj.get("review")
+    parts = [content] if content else []
+    if rating is not None:
+        parts.append(f"Rated {rating}/5")
+    if review:
+        parts.append(f"<p>{_sanitize_html(review)}</p>")
+    content = mark_safe("<br>".join([p for p in parts if p]))
+    tags = _build_tags(obj)
     created = act.created_at
     reply_count = (
         FediReply.objects.filter(parent_note_id=note_id, deleted_at__isnull=True)
