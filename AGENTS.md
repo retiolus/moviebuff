@@ -4,6 +4,9 @@
 - ActivityPub (W3C Recommendation): docs/activitypub/activitypub.html
 - ActivityStreams 2.0 — Core: docs/activitypub/as2-core.html
 - ActivityStreams 2.0 — Vocabulary: docs/activitypub/as2-vocab.html
+- ActivityPub and WebFinger: docs/activitypub/activitypub-webfinger.html
+- WebFinger Spec: docs/webfinger/rfc7033.html
+- The ‘acct’ URI Scheme Spec: docs/webfinger/rfc7565.html
 
 ## Politique pour l'agent
 - Toujours fonder toute implémentation/proposition sur ces documents.
