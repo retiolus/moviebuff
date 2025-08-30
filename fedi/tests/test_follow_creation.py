@@ -2,6 +2,7 @@ import json
 from unittest.mock import patch
 
 from django.test import TestCase, RequestFactory, override_settings
+from django.core.exceptions import ImproperlyConfigured
 
 from fedi.actors.services import create_following
 from fedi.models import FediFollowing, FediFollower
@@ -89,6 +90,32 @@ class FollowCreationTests(TestCase):
         following.refresh_from_db()
         self.assertEqual(following.state, FediFollowing.ACCEPTED)
 
+    @patch("fedi.actors.services.post_activity")
+    @patch("fedi.actors.services.fetch_actor")
+    def test_remote_follow_uses_absolute_urls(self, mock_fetch, mock_post):
+        """IDs MUST be absolute IRIs (ActivityStreams 2.0 §3.1)."""
+        mock_fetch.return_value = {"inbox": "https://remote.example/inbox"}
+
+        captured = {}
+
+        def fake_post(actor, url, activity):
+            body = json.dumps(activity).encode()
+            from fedi.utils import build_signed_headers
+
+            headers, _ = build_signed_headers(actor, url, body)
+            captured["activity"] = activity
+            captured["headers"] = headers
+
+        mock_post.side_effect = fake_post
+        remote = "https://remote.example/users/charlie"
+        create_following(self.alice_actor, remote)
+
+        follow = captured["activity"]
+        self.assertTrue(follow["actor"]["id"].startswith("https://"))
+        self.assertTrue(follow["actor"]["url"].startswith("https://"))
+        sig = captured["headers"]["Signature"]
+        self.assertIn('keyId="https://example.com/users/alice#main-key"', sig)
+
     @patch("fedi.views.is_moviebuff_actor", return_value=False)
     @patch("fedi.views.fetch_actor")
     def test_incoming_follow_rejected_non_moviebuff(self, mock_fetch, mock_mb):
@@ -141,3 +168,12 @@ class FollowCreationTests(TestCase):
         self.assertEqual(resp.status_code, 202)
         follower = FediFollower.objects.get()
         self.assertEqual(follower.state, FediFollower.ACCEPTED)
+
+
+@override_settings(ACTIVITYPUB_DOMAIN="example.com")
+class InvalidDomainTests(TestCase):
+    def test_absolute_url_invalid_domain(self):
+        from fedi.utils import absolute_url
+
+        with self.assertRaises(ImproperlyConfigured):
+            absolute_url("/foo")
