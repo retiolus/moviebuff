@@ -102,7 +102,6 @@ def delete_following(actor: FediActor, target_actor_id: str) -> None:
     except FediFollowing.DoesNotExist:
         return
     follow_id = following.follow_ap_id
-    following.delete()
 
     data = fetch_actor(target_actor_id)
     inbox_url = data.get("inbox") or data.get("endpoints", {}).get("sharedInbox") or ""
@@ -122,3 +121,4 @@ def delete_following(actor: FediActor, target_actor_id: str) -> None:
         },
     }
     post_activity(actor, inbox_url, undo)
+    following.delete()
