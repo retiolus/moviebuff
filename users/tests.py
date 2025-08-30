@@ -6,7 +6,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from movies.models import Movie, Watchlist, Watched
-from fedi.models import FediActivity
+from fedi.models import FediActivity, FediRemoteActor, FediRemoteActivity
 import uuid
 
 
@@ -104,6 +104,24 @@ class ProfileSearchTests(TestCase):
         self.assertContains(
             resp, reverse("user_profile_legacy", args=[self.user.username])
         )
+
+    def test_search_remote_profile_links_to_proxy(self):
+        remote = FediRemoteActor.objects.create(
+            id="https://remote/actors/alice", username="alice", host="remote"
+        )
+        payload = {
+            "@context": ["https://www.w3.org/ns/activitystreams"],
+            "id": "https://remote/act/1",
+            "type": "Create",
+            "actor": remote.id,
+            "object": {"id": "https://remote/note/1", "type": "Note", "content": "hi"},
+        }
+        FediRemoteActivity.objects.create(
+            remote_actor=remote, ap_id=payload["id"], type="Create", payload=payload
+        )
+        url = reverse("search_movies")
+        resp = self.client.get(url, {"q": "@alice@remote"})
+        self.assertContains(resp, reverse("remote_profile", args=["remote", "alice"]))
 
 
 @override_settings(
