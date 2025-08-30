@@ -29,6 +29,21 @@ class FollowCreationTests(TestCase):
         self.alice_actor = self.alice.fediactor
         self.bob_actor = self.bob.fediactor
 
+    def _resp(self, data, status=200):
+        class _Resp:
+            def __init__(self, data, status):
+                self._data = data
+                self.status_code = status
+
+            def json(self):
+                return self._data
+
+            def raise_for_status(self):
+                if self.status_code >= 400:
+                    raise Exception("error")
+
+        return _Resp(data, status)
+
     @patch("fedi.actors.services.post_activity")
     def test_local_follow_creates_records(self, mock_post):
         create_following(self.alice_actor, self.bob_actor.actor_id)
@@ -73,3 +88,56 @@ class FollowCreationTests(TestCase):
         self.assertEqual(resp.status_code, 202)
         following.refresh_from_db()
         self.assertEqual(following.state, FediFollowing.ACCEPTED)
+
+    @patch("fedi.views.is_moviebuff_actor", return_value=False)
+    @patch("fedi.views.fetch_actor")
+    def test_incoming_follow_rejected_non_moviebuff(self, mock_fetch, mock_mb):
+        mock_fetch.return_value = {"inbox": "https://remote.example/inbox"}
+        remote = "https://remote.example/users/charlie"
+        follow = {
+            "@context": ["https://www.w3.org/ns/activitystreams"],
+            "id": "https://remote.example/follows/1",
+            "type": "Follow",
+            "actor": remote,
+            "object": self.alice_actor.actor_id,
+        }
+        rf = RequestFactory()
+        req = rf.post(
+            "/users/alice/inbox",
+            data=json.dumps(follow),
+            content_type="application/activity+json",
+            HTTP_SIGNATURE="sig",
+        )
+        with patch("fedi.views.verify_http_signature") as mock_verify:
+            mock_verify.return_value = ({"id": remote}, f"{remote}#main-key")
+            resp = inbox(req, "alice")
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(FediFollower.objects.count(), 0)
+
+    @patch("fedi.views.requests.post")
+    @patch("fedi.views.is_moviebuff_actor", return_value=True)
+    @patch("fedi.views.fetch_actor")
+    def test_incoming_follow_accepts_moviebuff(self, mock_fetch, mock_mb, mock_post):
+        mock_fetch.return_value = {"inbox": "https://remote.example/inbox"}
+        mock_post.return_value = self._resp({}, 202)
+        remote = "https://remote.example/users/charlie"
+        follow = {
+            "@context": ["https://www.w3.org/ns/activitystreams"],
+            "id": "https://remote.example/follows/1",
+            "type": "Follow",
+            "actor": remote,
+            "object": self.alice_actor.actor_id,
+        }
+        rf = RequestFactory()
+        req = rf.post(
+            "/users/alice/inbox",
+            data=json.dumps(follow),
+            content_type="application/activity+json",
+            HTTP_SIGNATURE="sig",
+        )
+        with patch("fedi.views.verify_http_signature") as mock_verify:
+            mock_verify.return_value = ({"id": remote}, f"{remote}#main-key")
+            resp = inbox(req, "alice")
+        self.assertEqual(resp.status_code, 202)
+        follower = FediFollower.objects.get()
+        self.assertEqual(follower.state, FediFollower.ACCEPTED)

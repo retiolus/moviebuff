@@ -38,6 +38,9 @@ from fedi.log import FediJsonFormatter
 class InboxTests(TestCase):
     def setUp(self):
         cache.clear()
+        patcher = patch("fedi.views.is_moviebuff_actor", return_value=True)
+        self.addCleanup(patcher.stop)
+        patcher.start()
         User = get_user_model()
         self.user = User.objects.create_user(username="alice", password="pwd")
         profile = self.user.userprofile
