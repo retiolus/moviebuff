@@ -35,3 +35,11 @@ MovieBuff exposes ActivityPub collections for the [Outbox](docs/activitypub/acti
 
 Following a remote actor sends a `Follow` activity and awaits an `Accept`. Once accepted, MovieBuff pulls public and followers-only notes from that actor's Outbox into the "subscribed" timeline, ordered by creation time and deduplicated by object identifier.
 
+## Configuration via .env
+
+1. Copiez `env/.env.dev` ou `env/.env.prod` vers `.env` à la racine du projet.
+2. La variable `DJANGO_ENV` choisit le contexte (`development` ou `production`). Elle active notamment le mode `DEBUG` hors production.
+3. Démarrage :
+   - Développement : `python manage.py runserver`
+   - Production : `gunicorn moviebuff.wsgi`
+
