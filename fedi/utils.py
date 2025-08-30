@@ -398,7 +398,42 @@ def verify_http_signature(request) -> tuple[dict, str]:
             hashes.SHA256(),
         )
     except Exception as exc:
-        raise HttpSignatureError("Bad signature") from exc
+        # Some servers sign ``Content-Type`` without the optional charset
+        # parameter. ActivityStreams 2.0 §3.1 defines UTF-8 as the default,
+        # so we retry verification with the charset stripped if present.
+        if "content-type" in headers_list:
+            ct = request.headers.get("Content-Type", "")
+            if "charset=" in ct.lower():
+                ct_no_charset = "; ".join(
+                    part.strip()
+                    for part in ct.split(";")
+                    if not part.strip().lower().startswith("charset=")
+                )
+                alt_parts = []
+                for header in headers_list:
+                    if header == "(request-target)":
+                        value = f"{request.method.lower()} {request.get_full_path()}"
+                    else:
+                        value = request.headers.get(header)
+                        if value is None:
+                            raise HttpSignatureError(f"Missing header {header}")
+                        if header == "content-type":
+                            value = ct_no_charset
+                    alt_parts.append(f"{header}: {value}")
+                alt_string = "\n".join(alt_parts)
+                try:
+                    public_key.verify(
+                        signature,
+                        alt_string.encode(),
+                        padding.PKCS1v15(),
+                        hashes.SHA256(),
+                    )
+                except Exception as exc2:
+                    raise HttpSignatureError("Bad signature") from exc2
+            else:
+                raise HttpSignatureError("Bad signature") from exc
+        else:
+            raise HttpSignatureError("Bad signature") from exc
 
     digest_header = request.headers.get("Digest")
     if not digest_header:
