@@ -60,6 +60,11 @@ Edit `.env` to set:
 - ActivityPub variables (`ACTIVITYPUB_DOMAIN` …)
 - Database parameters if not using SQLite
 
+> **Note**
+> If you change `ACTIVITYPUB_DOMAIN` after accounts were created, you MUST
+> run `canonicalize_local_actor` for each local actor so their IDs and inbox
+> URLs are updated.
+
 ### ActivityPub keys
 
 MovieBuff automatically creates the per-user key pair required by
