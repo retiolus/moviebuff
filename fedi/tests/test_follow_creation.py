@@ -9,6 +9,9 @@ from fedi.models import FediFollowing, FediFollower
 from fedi.views import inbox
 
 
+AP_CT = 'application/ld+json; profile="https://www.w3.org/ns/activitystreams"'
+
+
 @override_settings(
     ACTIVITYPUB_ENABLED=True,
     ACTIVITYPUB_DOMAIN="https://example.com",
@@ -80,7 +83,7 @@ class FollowCreationTests(TestCase):
         req = rf.post(
             "/users/alice/inbox",
             data=json.dumps(accept),
-            content_type="application/activity+json",
+            content_type=AP_CT,
             HTTP_SIGNATURE="sig",
         )
         with patch("fedi.views.verify_http_signature") as mock_verify:
@@ -115,6 +118,8 @@ class FollowCreationTests(TestCase):
         self.assertTrue(follow["actor"]["url"].startswith("https://"))
         sig = captured["headers"]["Signature"]
         self.assertIn('keyId="https://example.com/users/alice#main-key"', sig)
+        self.assertEqual(captured["headers"]["Content-Type"], AP_CT)
+        self.assertEqual(captured["headers"]["Accept"], AP_CT)
 
     @patch("fedi.views.is_moviebuff_actor", return_value=False)
     @patch("fedi.views.fetch_actor")
@@ -132,7 +137,7 @@ class FollowCreationTests(TestCase):
         req = rf.post(
             "/users/alice/inbox",
             data=json.dumps(follow),
-            content_type="application/activity+json",
+            content_type=AP_CT,
             HTTP_SIGNATURE="sig",
         )
         with patch("fedi.views.verify_http_signature") as mock_verify:
@@ -159,7 +164,7 @@ class FollowCreationTests(TestCase):
         req = rf.post(
             "/users/alice/inbox",
             data=json.dumps(follow),
-            content_type="application/activity+json",
+            content_type=AP_CT,
             HTTP_SIGNATURE="sig",
         )
         with patch("fedi.views.verify_http_signature") as mock_verify:

@@ -25,6 +25,9 @@ from cryptography.hazmat.primitives.serialization import (
 from .models import FediActivity, FediFollower, FediDelivery
 
 
+AP_MEDIA_TYPE = 'application/ld+json; profile="https://www.w3.org/ns/activitystreams"'
+
+
 def absolute_url(path: str) -> str:
     """Return an absolute HTTPS URL for ``path`` using ``ACTIVITYPUB_DOMAIN``.
 
@@ -293,7 +296,7 @@ def webfinger_discover(username: str, host: str) -> str | None:
 def fetch_actor(actor_id: str) -> dict:
     """Fetch a remote actor and return its JSON data."""
     headers = {
-        "Accept": "application/activity+json",
+        "Accept": AP_MEDIA_TYPE,
         "User-Agent": settings.ACTIVITYPUB_USER_AGENT,
     }
     log_evt(
@@ -451,7 +454,8 @@ def build_signed_headers(
         f"(request-target): {method} {path}\n"
         f"host: {host}\n"
         f"date: {date}\n"
-        f"digest: SHA-256={digest}"
+        f"digest: SHA-256={digest}\n"
+        f"content-type: {AP_MEDIA_TYPE}"
     )
     private_key = load_pem_private_key(actor.private_key_pem.encode(), password=None)
     signature = base64.b64encode(
@@ -466,9 +470,10 @@ def build_signed_headers(
         "Digest": f"SHA-256={digest}",
         "Signature": (
             f'keyId="{key_id_actor}#main-key",algorithm="rsa-sha256",'
-            f'headers="(request-target) host date digest",signature="{signature}"'
+            f'headers="(request-target) host date digest content-type",signature="{signature}"'
         ),
-        "Content-Type": "application/activity+json",
+        "Content-Type": AP_MEDIA_TYPE,
+        "Accept": AP_MEDIA_TYPE,
         "User-Agent": settings.ACTIVITYPUB_USER_AGENT,
     }
     return headers, signed_string
