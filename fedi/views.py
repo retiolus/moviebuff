@@ -492,7 +492,9 @@ def subscribed_timeline(request):
             visibility = act["visibility"].capitalize()
         else:
             username = act.get("remote_actor__username")
-            actor_url = act.get("remote_actor__id")
+            actor_id = act.get("remote_actor__id")
+            host = urlparse(actor_id).hostname or ""
+            actor_url = reverse("remote_profile", args=[host, username])
             user_link = format_html('<a href="{}">@{}</a>', actor_url, username)
             visibility = "Public"
         meta = format_html(
@@ -634,6 +636,173 @@ def local_timeline(request):
     response = render(request, "fedi/local_timeline.html", context)
     response["Vary"] = "Accept"
     return response
+
+
+def remote_profile(request, actor_host, username):
+    """Render a profile page for a remote ActivityPub actor.
+
+    The actor is discovered using WebFinger (RFC7033 §3.1) and retrieved
+    per ActivityPub §3.2. Data are cached in :class:`FediRemoteActor` and
+    recent activities are displayed.
+    """
+
+    if not settings.ACTIVITYPUB_ENABLED:
+        raise Http404
+
+    resource = f"acct:{username}@{actor_host}"
+    try:
+        wf_resp = requests.get(
+            f"https://{actor_host}/.well-known/webfinger",
+            params={"resource": resource},
+            headers={"Accept": "application/jrd+json"},
+            timeout=10,
+        )
+    except requests.RequestException:
+        raise Http404
+    if wf_resp.status_code != 200:
+        raise Http404
+    wf_data = wf_resp.json()
+    actor_id = None
+    for link in wf_data.get("links", []):
+        if (
+            link.get("rel") == "self"
+            and link.get("type") in ("application/activity+json", "application/ld+json")
+        ):
+            actor_id = link.get("href")
+            break
+    if not actor_id:
+        raise Http404
+
+    actor_data = fetch_actor(actor_id)
+    icon = actor_data.get("icon")
+    avatar_url = icon.get("url", "") if isinstance(icon, dict) else ""
+    display_name = actor_data.get("name") or actor_data.get("preferredUsername", "")
+    host = urlparse(actor_id).hostname or actor_host
+    remote_actor, _ = FediRemoteActor.objects.update_or_create(
+        id=actor_id,
+        defaults={
+            "username": username,
+            "display_name": display_name or username,
+            "avatar_url": avatar_url,
+            "host": host,
+        },
+    )
+    schedule_revalidation([(actor_id, FediRemoteState.ACTOR)])
+
+    tab = request.GET.get("tab", "activity")
+    desired_tag = None
+    if tab == "watched":
+        desired_tag = "Watched"
+    elif tab == "watchlist":
+        desired_tag = "Watchlist"
+
+    qs = (
+        FediRemoteActivity.objects.filter(
+            remote_actor=remote_actor,
+            type__in=["Create", "Update"],
+            payload__object__type="Note",
+        )
+        .order_by("-created_at")
+        .values("payload", "created_at")
+    )
+    deduped = []
+    seen = set()
+    for act in qs:
+        obj = act["payload"].get("object", {})
+        obj_id = obj.get("id")
+        if not obj_id or obj_id in seen:
+            continue
+        seen.add(obj_id)
+        tags = _build_tags(obj)
+        if desired_tag and desired_tag not in tags:
+            continue
+        act["tags"] = tags
+        deduped.append(act)
+
+    paginator = Paginator(deduped, TIMELINE_PAGE_SIZE)
+    page_obj = paginator.get_page(request.GET.get("page"))
+
+    movie_ids = []
+    note_ids = []
+    note_movies: dict[str, int] = {}
+    for act in page_obj.object_list:
+        obj = act["payload"].get("object", {})
+        movie = _ensure_movie_from_note(obj)
+        if movie:
+            movie_ids.append(movie.id)
+            note_movies[obj.get("id", "")] = movie.id
+        else:
+            mid = _extract_movie_id(obj.get("content")) or _extract_movie_id(
+                obj.get("url")
+            )
+            if mid:
+                movie_ids.append(mid)
+                note_movies[obj.get("id", "")] = mid
+        note_id = obj.get("id")
+        if note_id:
+            note_ids.append(note_id)
+
+    movies = Movie.objects.in_bulk(movie_ids)
+    reply_counts = {
+        r["parent_note_id"]: r["c"]
+        for r in FediReply.objects.filter(
+            parent_note_id__in=note_ids, deleted_at__isnull=True
+        )
+        .values("parent_note_id")
+        .annotate(c=Count("id"))
+    }
+
+    activities = []
+    for act in page_obj.object_list:
+        obj = act["payload"].get("object", {})
+        url = obj.get("url")
+        mid = note_movies.get(obj.get("id"))
+        movie = movies.get(mid) if mid else None
+        title = movie.title if movie else obj.get("content", "")
+        year = movie.release_date.year if movie and movie.release_date else None
+        attachment_url = _attachment_url(obj)
+        poster = movie.poster_url_small if movie else attachment_url
+        content = _sanitize_html(obj.get("content", ""))
+        rating = obj.get("rating")
+        review = obj.get("review")
+        parts = [content] if content else []
+        if rating is not None:
+            parts.append(f"Rated {rating}/5")
+        if review:
+            parts.append(f"<p>{_sanitize_html(review)}</p>")
+        content = "<br>".join([p for p in parts if p])
+        created = act["created_at"]
+        note_id = obj.get("id")
+        replies = reply_counts.get(note_id, 0)
+        meta = format_html(
+            '<time datetime="{}" title="{}">{} ago</time> • <a href="{}">Permalink</a> • <a href="{}">{} replies</a>',
+            created.isoformat(),
+            created.strftime("%Y-%m-%d %H:%M"),
+            timesince(created),
+            note_id,
+            note_id,
+            replies,
+        )
+        headline_text = f"{title} ({year})" if year else title
+        activities.append(
+            {
+                "headline_text": headline_text,
+                "headline_href": url,
+                "thumb_url": poster,
+                "body_html": mark_safe(content),
+                "tags": act["tags"],
+                "meta": meta,
+                "note_id": note_id,
+            }
+        )
+
+    context = {
+        "remote_actor": remote_actor,
+        "activities": activities,
+        "page_obj": page_obj,
+        "active_tab": tab,
+    }
+    return render(request, "fedi/remote_profile.html", context)
 
 
 def nodeinfo_wellknown(request):

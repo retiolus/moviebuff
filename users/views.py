@@ -182,6 +182,9 @@ def search_profiles(request):
                 continue
             followers = FediFollowing.objects.filter(remote_actor_id=actor_id).count()
             following = FediFollower.objects.filter(remote_actor_id=actor_id).count()
+            local_url = reverse(
+                "remote_profile", args=[data["host"], data["username"]]
+            )
             results.append(
                 {
                     "username": data["username"],
@@ -190,9 +193,9 @@ def search_profiles(request):
                     "description": data["display_name"],
                     "followers": followers,
                     "following": following,
-                    "url": data.get("profile_url") or actor_id,
+                    "url": local_url,
                     "handle": f"@{data['username']}@{data['host']}",
-                    "is_local": False,
+                    "is_local": True,
                 }
             )
 

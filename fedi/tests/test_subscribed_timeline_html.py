@@ -1,5 +1,6 @@
 from django.test import TestCase, override_settings
 from django.contrib.auth import get_user_model
+from django.urls import reverse
 from movies.models import Movie
 from fedi.models import (
     FediActivity,
@@ -102,4 +103,5 @@ class SubscribedTimelineHTMLTests(TestCase):
         self.assertContains(response, "hello from carol")
         self.assertNotContains(response, "hello from eve")
         self.assertNotContains(response, "hello from dave")
+        self.assertContains(response, reverse("remote_profile", args=["remote", "carol"]))
 

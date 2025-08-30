@@ -11,6 +11,7 @@ urlpatterns = [
     path("nodeinfo/2.0", views.nodeinfo_2_0, name="nodeinfo_2_0"),
     path("local", views.local_timeline, name="local_timeline"),
     path("subscribed", views.subscribed_timeline, name="subscribed_timeline"),
+    path("remote/<str:actor_host>/<str:username>", views.remote_profile, name="remote_profile"),
     path("user/<str:username>/", views.actor, name="user_profile_legacy"),
     path("users/<str:username>", views.actor, name="actor"),
     path("users/<str:username>/outbox", views.outbox, name="outbox"),
