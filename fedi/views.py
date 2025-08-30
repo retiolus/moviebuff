@@ -30,6 +30,8 @@ from .models import (
     FediRemoteState,
     FediLike,
     FediShare,
+    FediRemoteActor,
+    FediRemoteActivity,
 )
 from users.models import get_or_create_profile
 from movies.models import Movie
@@ -119,6 +121,13 @@ def _extract_movie_id(url: str | None) -> int | None:
 
 
 def _build_tags(obj: dict) -> list[str]:
+    """Return tags based on the custom ``movie`` extension.
+
+    ActivityStreams 2.0 Core §3.3 permits extending objects with
+    application-specific properties. MovieBuff interprets these extensions
+    as tags such as ``Watched`` or ``Watchlist`` to classify activities.
+    """
+
     tags = ["Movie"]
     content = (obj.get("content") or "").lower()
     if "watchlist" in content:
@@ -1406,6 +1415,38 @@ def inbox(request, username):
         obj = activity.get("object", {})
         if isinstance(obj, dict) and obj.get("type") == "Note":
             _ensure_movie_from_note(obj)
+            if (
+                not obj.get("inReplyTo")
+                and FediFollowing.objects.filter(
+                    actor=actor,
+                    remote_actor_id=remote_actor_id,
+                    state=FediFollowing.ACCEPTED,
+                ).exists()
+            ):
+                icon = signed_actor.get("icon")
+                avatar_url = icon.get("url", "") if isinstance(icon, dict) else ""
+                username = signed_actor.get("preferredUsername", "")
+                display_name = signed_actor.get("name", "") or username
+                host = urlparse(remote_actor_id).netloc
+                remote_actor_obj, _ = FediRemoteActor.objects.update_or_create(
+                    id=remote_actor_id,
+                    defaults={
+                        "username": username,
+                        "display_name": display_name,
+                        "avatar_url": avatar_url,
+                        "host": host,
+                    },
+                )
+                ap_id = activity.get("id")
+                if ap_id:
+                    FediRemoteActivity.objects.update_or_create(
+                        ap_id=normalize_ap_id(ap_id),
+                        defaults={
+                            "remote_actor": remote_actor_obj,
+                            "type": activity_type,
+                            "payload": activity,
+                        },
+                    )
             in_reply_to = obj.get("inReplyTo")
             parent = None
             parent_note_id = None

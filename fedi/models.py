@@ -104,6 +104,30 @@ class FediDelivery(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
 
+class FediRemoteActor(models.Model):
+    """Remote ActivityPub actor."""
+
+    id = models.URLField(primary_key=True)
+    username = models.CharField(max_length=255)
+    display_name = models.CharField(max_length=255, blank=True)
+    avatar_url = models.URLField(blank=True)
+    host = models.CharField(max_length=255, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+
+class FediRemoteActivity(models.Model):
+    """Activity received from a followed remote actor."""
+
+    remote_actor = models.ForeignKey(
+        FediRemoteActor, on_delete=models.CASCADE, related_name="activities"
+    )
+    ap_id = models.URLField(unique=True)
+    type = models.CharField(max_length=50)
+    payload = models.JSONField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
 class FediRemoteState(models.Model):
     """Durable state for remote ActivityPub entities."""
 
