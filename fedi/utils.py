@@ -99,7 +99,7 @@ def should_publish_event(actor_id: int, kind: str, movie_id: int) -> bool:
 
 
 def ensure_note_collections(activity: FediActivity) -> bool:
-    """Ensure Note activities expose ``likes`` and ``shares`` Collections.
+    r"""Ensure Note activities expose ``likes`` and ``shares`` Collections.
 
     ActivityPub §5.7 and §5.8 require that `Note` objects include ``likes`` and
     ``shares`` properties referencing their corresponding :term:`Collection`\s.
