@@ -251,6 +251,38 @@ def signed_get(url: str, *, headers: dict | None = None, timeout: float = 10.0):
     return requests.get(url, headers=headers, timeout=timeout)
 
 
+def webfinger_discover(username: str, host: str) -> str | None:
+    """Return the actor IRI discovered via WebFinger.
+
+    Builds ``acct:username@host`` (RFC7565) and issues ``GET /.well-known/webfinger``
+    with ``resource=acct:username@host`` as defined by WebFinger (RFC7033 §3.1).
+    The JSON Resource Descriptor is inspected for a link where ``rel="self"`` and
+    ``type`` is ``application/activity+json`` or ``application/ld+json`` per
+    ActivityPub and WebFinger §3.1. HTTPS redirects are followed automatically.
+    """
+
+    resource = f"acct:{username}@{host}"
+    try:
+        resp = requests.get(
+            f"https://{host}/.well-known/webfinger",
+            params={"resource": resource},
+            headers={"Accept": "application/jrd+json"},
+            timeout=10,
+        )
+    except requests.RequestException:
+        return None
+    if resp.status_code != 200:
+        return None
+    data = resp.json()
+    for link in data.get("links", []):
+        if (
+            link.get("rel") == "self"
+            and link.get("type") in ("application/activity+json", "application/ld+json")
+        ):
+            return link.get("href")
+    return None
+
+
 def fetch_actor(actor_id: str) -> dict:
     """Fetch a remote actor and return its JSON data."""
     headers = {
