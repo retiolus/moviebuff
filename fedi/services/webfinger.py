@@ -16,6 +16,7 @@ from typing import Tuple, Dict, Any
 
 import requests
 from django.http import Http404
+from django.conf import settings
 
 from fedi.utils import fetch_actor
 
