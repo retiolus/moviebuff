@@ -9,6 +9,12 @@
     <img src="{{ remote_actor.avatar_url }}" alt="" class="rounded-circle me-3" width="64" height="64">
     {% endif %}
     <h1 class="mb-0">{{ remote_actor.display_name|default:remote_actor.username }}</h1>
+    {% if request.user.is_authenticated %}
+    <form method="post" action="{% url 'follow_remote' remote_actor.host remote_actor.username %}" class="ms-3">
+      {% csrf_token %}
+      <button type="submit" class="btn {% if supports_follow %}btn-primary{% else %}btn-secondary{% endif %}"{% if not supports_follow %} disabled title="Cet utilisateur n’utilise pas Movie Buff ; follow impossible"{% endif %}>Follow</button>
+    </form>
+    {% endif %}
   </div>
   <ul class="nav nav-tabs mb-4" role="tablist">
     <li class="nav-item" role="presentation">

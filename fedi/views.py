@@ -1,8 +1,10 @@
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse, Http404, HttpResponse, StreamingHttpResponse
 from django.urls import reverse
 from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_POST
 from django.core.cache import cache
 from django.shortcuts import get_object_or_404, render, redirect
 from django.core.paginator import Paginator
@@ -53,6 +55,7 @@ from .tasks import backfill_posts
 from .utils_actor import canonicalize_local_actor
 from fedi.swr import schedule_revalidation
 from fedi.sse import event_stream
+from fedi.actors.services import create_following
 import requests
 from moviebuff.logs import log_evt
 
@@ -693,6 +696,7 @@ def remote_profile(request, actor_host, username):
         raise Http404
 
     actor_data = fetch_actor(actor_id)
+    supports_follow = is_moviebuff_actor(actor_id, actor_data)
     icon = actor_data.get("icon")
     avatar_url = icon.get("url", "") if isinstance(icon, dict) else ""
     display_name = actor_data.get("name") or actor_data.get("preferredUsername", "")
@@ -823,8 +827,64 @@ def remote_profile(request, actor_host, username):
         "activities": activities,
         "page_obj": page_obj,
         "active_tab": tab,
+        "supports_follow": supports_follow,
     }
     return render(request, "fedi/remote_profile.html", context)
+
+
+@login_required
+@require_POST
+def follow_user(request, username):
+    """Follow a local user.
+
+    Sends a ``Follow`` activity per ActivityPub §7.1 *Following* when the
+    target user is remote or records the relationship immediately for local
+    accounts.
+    """
+
+    User = get_user_model()
+    target = get_object_or_404(User, username=username)
+    create_following(request.user.fediactor, target.fediactor.actor_id)
+    return redirect("actor", username=username)
+
+
+@login_required
+@require_POST
+def follow_remote(request, actor_host, username):
+    """Follow a remote actor discovered via WebFinger.
+
+    Returns ``400`` if the remote actor does not advertise MovieBuff support.
+    """
+
+    resource = f"acct:{username}@{actor_host}"
+    try:
+        wf_resp = requests.get(
+            f"https://{actor_host}/.well-known/webfinger",
+            params={"resource": resource},
+            headers={"Accept": "application/jrd+json"},
+            timeout=10,
+        )
+    except requests.RequestException:
+        raise Http404
+    if wf_resp.status_code != 200:
+        raise Http404
+    wf_data = wf_resp.json()
+    actor_id = None
+    for link in wf_data.get("links", []):
+        if (
+            link.get("rel") == "self"
+            and link.get("type") in ("application/activity+json", "application/ld+json")
+        ):
+            actor_id = link.get("href")
+            break
+    if not actor_id:
+        raise Http404
+
+    actor_data = fetch_actor(actor_id)
+    if not is_moviebuff_actor(actor_id, actor_data):
+        return HttpResponse(status=400)
+    create_following(request.user.fediactor, actor_id)
+    return redirect("remote_profile", actor_host=actor_host, username=username)
 
 
 def nodeinfo_wellknown(request):
