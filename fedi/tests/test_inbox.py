@@ -27,9 +27,12 @@ from fedi.models import (
     FediRemoteActivity,
     FediRemoteActor,
 )
-from fedi.utils import build_signed_headers, parse_signature_header
+from fedi.utils import parse_signature_header
 from fedi.views import inbox, shared_inbox, note_likes, note_shares
 from fedi.log import FediJsonFormatter
+
+
+AP_CT = 'application/ld+json; profile="https://www.w3.org/ns/activitystreams"'
 
 
 @override_settings(
@@ -79,41 +82,37 @@ class InboxTests(TestCase):
         body: bytes,
         target: str = "http://testserver/users/alice/inbox",
         date: str | None = None,
+        content_type: str = AP_CT,
     ):
-        class Dummy:
-            actor_id = self.remote_actor
-            private_key_pem = self.remote_private_pem
-
+        parsed = urlparse(target)
+        host = parsed.netloc or "testserver"
+        path = parsed.path or "/"
         if date is None:
-            headers, _ = build_signed_headers(Dummy(), target, body)
-            host = urlparse(target).netloc or "testserver"
-        else:
-            parsed = urlparse(target)
-            host = parsed.netloc or "testserver"
-            path = parsed.path or "/"
-            digest = base64.b64encode(hashlib.sha256(body).digest()).decode()
-            signed_string = (
-                f"(request-target): post {path}\n"
-                f"host: {host}\n"
-                f"date: {date}\n"
-                f"digest: SHA-256={digest}"
+            date = formatdate(timeval=None, localtime=False, usegmt=True)
+        digest = base64.b64encode(hashlib.sha256(body).digest()).decode()
+        signed_string = (
+            f"(request-target): post {path}\n"
+            f"host: {host}\n"
+            f"date: {date}\n"
+            f"digest: SHA-256={digest}\n"
+            f"content-type: {content_type}"
+        )
+        private_key = serialization.load_pem_private_key(
+            self.remote_private_pem.encode(), password=None
+        )
+        signature = base64.b64encode(
+            private_key.sign(
+                signed_string.encode(), padding.PKCS1v15(), hashes.SHA256()
             )
-            private_key = serialization.load_pem_private_key(
-                self.remote_private_pem.encode(), password=None
-            )
-            signature = base64.b64encode(
-                private_key.sign(
-                    signed_string.encode(), padding.PKCS1v15(), hashes.SHA256()
-                )
-            ).decode()
-            headers = {
-                "Date": date,
-                "Digest": f"SHA-256={digest}",
-                "Signature": (
-                    f'keyId="{self.remote_actor}#main-key",algorithm="rsa-sha256",'
-                    f'headers="(request-target) host date digest",signature="{signature}"'
-                ),
-            }
+        ).decode()
+        headers = {
+            "Date": date,
+            "Digest": f"SHA-256={digest}",
+            "Signature": (
+                f'keyId="{self.remote_actor}#main-key",algorithm="rsa-sha256",'
+                f'headers="(request-target) host date digest content-type",signature="{signature}"'
+            ),
+        }
 
         return {
             "HTTP_HOST": host,
@@ -138,7 +137,7 @@ class InboxTests(TestCase):
         headers = self._signed_headers(body)
         rf = RequestFactory()
         request = rf.post(
-            "/users/alice/inbox", body, content_type="application/activity+json"
+            "/users/alice/inbox", body, content_type=AP_CT
         )
         request.META.update(headers)
         response = inbox(request, "alice")
@@ -159,6 +158,8 @@ class InboxTests(TestCase):
         self.assertIn("Host", headers)
         self.assertIn("Signature", headers)
         self.assertEqual(headers["Host"], "remote.example")
+        self.assertEqual(headers["Content-Type"], AP_CT)
+        self.assertEqual(headers["Accept"], AP_CT)
 
         expected_digest = "SHA-256=" + base64.b64encode(
             hashlib.sha256(call["data"]).digest()
@@ -181,7 +182,7 @@ class InboxTests(TestCase):
         headers = self._signed_headers(body)
         rf = RequestFactory()
         request = rf.post(
-            "/users/alice/inbox", body, content_type="application/activity+json"
+            "/users/alice/inbox", body, content_type=AP_CT
         )
         request.META.update(headers)
         with patch("fedi.views.is_moviebuff_actor", return_value=False):
@@ -214,7 +215,7 @@ class InboxTests(TestCase):
         headers = self._signed_headers(body)
         rf = RequestFactory()
         request = rf.post(
-            "/users/alice/inbox", body, content_type="application/activity+json"
+            "/users/alice/inbox", body, content_type=AP_CT
         )
         request.META.update(headers)
         response = inbox(request, "alice")
@@ -236,12 +237,13 @@ class InboxTests(TestCase):
             "object": self.actor_id,
         }
         body = json.dumps(follow).encode()
-        headers = self._signed_headers(body)
+        ct = 'application/ld+json; profile="https://www.w3.org/ns/activitystreams"; charset=utf-8'
+        headers = self._signed_headers(body, content_type=ct)
         rf = RequestFactory()
         request = rf.post(
             "/users/alice/inbox",
             body,
-            content_type='application/ld+json; profile="https://www.w3.org/ns/activitystreams"; charset=utf-8',
+            content_type=ct,
         )
         request.META.update(headers)
         response = inbox(request, "alice")
@@ -265,7 +267,7 @@ class InboxTests(TestCase):
         headers = self._signed_headers(body)
         rf = RequestFactory()
         request = rf.post(
-            "/users/alice/inbox", body, content_type="application/activity+json"
+            "/users/alice/inbox", body, content_type=AP_CT
         )
         request.META.update(headers)
         request.request_id = "rid-1"
@@ -307,7 +309,7 @@ class InboxTests(TestCase):
         headers = self._signed_headers(body)
         rf = RequestFactory()
         request = rf.post(
-            "/users/alice/inbox", body, content_type="application/activity+json"
+            "/users/alice/inbox", body, content_type=AP_CT
         )
         request.META.update(headers)
         response = inbox(request, "alice")
@@ -342,7 +344,7 @@ class InboxTests(TestCase):
         headers = self._signed_headers(body)
         rf = RequestFactory()
         request = rf.post(
-            "/users/alice/inbox", body, content_type="application/activity+json"
+            "/users/alice/inbox", body, content_type=AP_CT
         )
         request.META.update(headers)
         with self.assertLogs("fedi", level="INFO") as cm:
@@ -373,7 +375,7 @@ class InboxTests(TestCase):
         body = json.dumps(follow).encode()
         headers = self._signed_headers(body, "http://testserver/inbox")
         rf = RequestFactory()
-        request = rf.post("/inbox", body, content_type="application/activity+json")
+        request = rf.post("/inbox", body, content_type=AP_CT)
         request.META.update(headers)
         response = shared_inbox(request)
         self.assertEqual(response.status_code, 202)
@@ -444,7 +446,7 @@ class InboxTests(TestCase):
         body = json.dumps(delete).encode()
         headers = self._signed_headers(body, "http://testserver/inbox")
         rf = RequestFactory()
-        request = rf.post("/inbox", body, content_type="application/activity+json")
+        request = rf.post("/inbox", body, content_type=AP_CT)
         request.META.update(headers)
         response = shared_inbox(request)
         self.assertEqual(response.status_code, 202)
@@ -466,7 +468,7 @@ class InboxTests(TestCase):
         headers = self._signed_headers(body)
         rf = RequestFactory()
         request = rf.post(
-            "/users/alice/inbox", body, content_type="application/activity+json"
+            "/users/alice/inbox", body, content_type=AP_CT
         )
         request.META.update(headers)
         response = inbox(request, "alice")
@@ -489,7 +491,7 @@ class InboxTests(TestCase):
         headers = self._signed_headers(body)
         rf = RequestFactory()
         request = rf.post(
-            "/users/alice/inbox", body, content_type="application/activity+json"
+            "/users/alice/inbox", body, content_type=AP_CT
         )
         request.META.update(headers)
         response = inbox(request, "alice")
@@ -514,7 +516,7 @@ class InboxTests(TestCase):
         headers = self._signed_headers(body)
         rf = RequestFactory()
         request = rf.post(
-            "/users/alice/inbox", body, content_type="application/activity+json"
+            "/users/alice/inbox", body, content_type=AP_CT
         )
         request.META.update(headers)
         response = inbox(request, "alice")
@@ -540,7 +542,7 @@ class InboxTests(TestCase):
         headers = self._signed_headers(body)
         rf = RequestFactory()
         request = rf.post(
-            "/users/alice/inbox", body, content_type="application/activity+json"
+            "/users/alice/inbox", body, content_type=AP_CT
         )
         request.META.update(headers)
         response = inbox(request, "alice")
@@ -563,7 +565,7 @@ class InboxTests(TestCase):
         headers = self._signed_headers(body)
         rf = RequestFactory()
         request = rf.post(
-            "/users/alice/inbox", body, content_type="application/activity+json"
+            "/users/alice/inbox", body, content_type=AP_CT
         )
         request.META.update(headers)
         formatter = FediJsonFormatter()
@@ -594,7 +596,7 @@ class InboxTests(TestCase):
         headers = self._signed_headers(body)
         rf = RequestFactory()
         request = rf.post(
-            "/users/alice/inbox", body, content_type="application/activity+json"
+            "/users/alice/inbox", body, content_type=AP_CT
         )
         request.META.update(headers)
         response = inbox(request, "alice")
@@ -619,7 +621,7 @@ class InboxTests(TestCase):
         headers = self._signed_headers(body)
         rf = RequestFactory()
         request = rf.post(
-            "/users/alice/inbox", body, content_type="application/activity+json"
+            "/users/alice/inbox", body, content_type=AP_CT
         )
         request.META.update(headers)
         response = inbox(request, "alice")
@@ -640,7 +642,7 @@ class InboxTests(TestCase):
         headers = self._signed_headers(body, date=old_date)
         rf = RequestFactory()
         request = rf.post(
-            "/users/alice/inbox", body, content_type="application/activity+json"
+            "/users/alice/inbox", body, content_type=AP_CT
         )
         request.META.update(headers)
         response = inbox(request, "alice")
@@ -661,7 +663,7 @@ class InboxTests(TestCase):
         headers = self._signed_headers(body)
         rf = RequestFactory()
         request = rf.post(
-            "/users/alice/inbox", body, content_type="application/activity+json"
+            "/users/alice/inbox", body, content_type=AP_CT
         )
         request.META.update(headers)
         inbox(request, "alice")
@@ -679,7 +681,7 @@ class InboxTests(TestCase):
         body2 = json.dumps(undo).encode()
         headers2 = self._signed_headers(body2)
         request2 = rf.post(
-            "/users/alice/inbox", body2, content_type="application/activity+json"
+            "/users/alice/inbox", body2, content_type=AP_CT
         )
         request2.META.update(headers2)
         response = inbox(request2, "alice")
@@ -707,7 +709,7 @@ class InboxTests(TestCase):
         headers = self._signed_headers(body)
         rf = RequestFactory()
         request = rf.post(
-            "/users/alice/inbox", body, content_type="application/activity+json"
+            "/users/alice/inbox", body, content_type=AP_CT
         )
         request.META.update(headers)
         response = inbox(request, "alice")
@@ -718,7 +720,7 @@ class InboxTests(TestCase):
         rf = RequestFactory()
         body = json.dumps({"type": "Ping"}).encode()
         request = rf.post(
-            "/users/alice/inbox", body, content_type="application/activity+json"
+            "/users/alice/inbox", body, content_type=AP_CT
         )
         response = inbox(request, "alice")
         self.assertEqual(response.status_code, 401)
@@ -734,7 +736,7 @@ class InboxTests(TestCase):
         headers.pop("HTTP_DIGEST", None)
         rf = RequestFactory()
         request = rf.post(
-            "/users/alice/inbox", body, content_type="application/activity+json"
+            "/users/alice/inbox", body, content_type=AP_CT
         )
         request.META.update(headers)
         response = inbox(request, "alice")
@@ -752,7 +754,7 @@ class InboxTests(TestCase):
         headers = self._signed_headers(body)
         rf = RequestFactory()
         request = rf.post(
-            "/users/alice/inbox", body, content_type="application/activity+json"
+            "/users/alice/inbox", body, content_type=AP_CT
         )
         request.META.update(headers)
         response = inbox(request, "alice")
@@ -783,7 +785,7 @@ class InboxTests(TestCase):
         body = b"{" + b"a" * 20 + b"}"
         headers = {}
         request = rf.post(
-            "/users/alice/inbox", body, content_type="application/activity+json"
+            "/users/alice/inbox", body, content_type=AP_CT
         )
         request.META.update(headers)
         response = inbox(request, "alice")
@@ -805,13 +807,13 @@ class InboxTests(TestCase):
         headers = self._signed_headers(body)
         rf = RequestFactory()
         request1 = rf.post(
-            "/users/alice/inbox", body, content_type="application/activity+json"
+            "/users/alice/inbox", body, content_type=AP_CT
         )
         request1.META.update(headers)
         response1 = inbox(request1, "alice")
         self.assertEqual(response1.status_code, 202)
         request2 = rf.post(
-            "/users/alice/inbox", body, content_type="application/activity+json"
+            "/users/alice/inbox", body, content_type=AP_CT
         )
         request2.META.update(headers)
         response2 = inbox(request2, "alice")
@@ -861,7 +863,7 @@ class InboxTests(TestCase):
         headers = self._signed_headers(body)
         rf = RequestFactory()
         request = rf.post(
-            "/users/alice/inbox", body, content_type="application/activity+json"
+            "/users/alice/inbox", body, content_type=AP_CT
         )
         request.META.update(headers)
         with self.assertLogs("fedi", level="INFO") as cm:
@@ -903,7 +905,7 @@ class InboxTests(TestCase):
         headers = self._signed_headers(body)
         rf = RequestFactory()
         request = rf.post(
-            "/users/alice/inbox", body, content_type="application/activity+json"
+            "/users/alice/inbox", body, content_type=AP_CT
         )
         request.META.update(headers)
         response = inbox(request, "alice")
@@ -964,7 +966,7 @@ class InboxTests(TestCase):
         headers = self._signed_headers(body)
         rf = RequestFactory()
         request = rf.post(
-            "/users/alice/inbox", body, content_type="application/activity+json"
+            "/users/alice/inbox", body, content_type=AP_CT
         )
         request.META.update(headers)
         with self.assertLogs("fedi", level="INFO") as cm:
@@ -1024,7 +1026,7 @@ class InboxTests(TestCase):
         headers = self._signed_headers(body)
         rf = RequestFactory()
         request = rf.post(
-            "/users/alice/inbox", body, content_type="application/activity+json"
+            "/users/alice/inbox", body, content_type=AP_CT
         )
         request.META.update(headers)
         response = inbox(request, "alice")
@@ -1071,7 +1073,7 @@ class InboxTests(TestCase):
         headers = self._signed_headers(body)
         rf = RequestFactory()
         request = rf.post(
-            "/users/alice/inbox", body, content_type="application/activity+json"
+            "/users/alice/inbox", body, content_type=AP_CT
         )
         request.META.update(headers)
         inbox(request, "alice")
@@ -1086,7 +1088,7 @@ class InboxTests(TestCase):
         body = json.dumps(delete).encode()
         headers = self._signed_headers(body)
         request = rf.post(
-            "/users/alice/inbox", body, content_type="application/activity+json"
+            "/users/alice/inbox", body, content_type=AP_CT
         )
         request.META.update(headers)
         with self.assertLogs("fedi", level="INFO") as cm:
@@ -1139,7 +1141,7 @@ class InboxTests(TestCase):
         headers = self._signed_headers(body)
         rf = RequestFactory()
         request = rf.post(
-            "/users/alice/inbox", body, content_type="application/activity+json"
+            "/users/alice/inbox", body, content_type=AP_CT
         )
         request.META.update(headers)
         inbox(request, "alice")
@@ -1154,7 +1156,7 @@ class InboxTests(TestCase):
         body = json.dumps(delete).encode()
         headers = self._signed_headers(body)
         request = rf.post(
-            "/users/alice/inbox", body, content_type="application/activity+json"
+            "/users/alice/inbox", body, content_type=AP_CT
         )
         request.META.update(headers)
         response = inbox(request, "alice")
@@ -1213,7 +1215,7 @@ class InboxTests(TestCase):
         headers = self._signed_headers(body)
         rf = RequestFactory()
         request = rf.post(
-            "/users/alice/inbox", body, content_type="application/activity+json"
+            "/users/alice/inbox", body, content_type=AP_CT
         )
         request.META.update(headers)
         inbox(request, "alice")
@@ -1232,7 +1234,7 @@ class InboxTests(TestCase):
         body = json.dumps(delete).encode()
         headers = self._signed_headers(body)
         request = rf.post(
-            "/users/alice/inbox", body, content_type="application/activity+json"
+            "/users/alice/inbox", body, content_type=AP_CT
         )
         request.META.update(headers)
         response = inbox(request, "alice")
@@ -1272,7 +1274,7 @@ class InboxTests(TestCase):
         headers = self._signed_headers(body)
         rf = RequestFactory()
         request = rf.post(
-            "/users/alice/inbox", body, content_type="application/activity+json"
+            "/users/alice/inbox", body, content_type=AP_CT
         )
         request.META.update(headers)
         inbox(request, "alice")
@@ -1293,7 +1295,7 @@ class InboxTests(TestCase):
         body = json.dumps(update).encode()
         headers = self._signed_headers(body)
         request = rf.post(
-            "/users/alice/inbox", body, content_type="application/activity+json"
+            "/users/alice/inbox", body, content_type=AP_CT
         )
         request.META.update(headers)
         with self.assertLogs("fedi", level="INFO") as cm:
@@ -1338,7 +1340,7 @@ class InboxTests(TestCase):
         headers = self._signed_headers(body)
         rf = RequestFactory()
         request = rf.post(
-            "/users/alice/inbox", body, content_type="application/activity+json"
+            "/users/alice/inbox", body, content_type=AP_CT
         )
         request.META.update(headers)
         response = inbox(request, "alice")
@@ -1385,7 +1387,7 @@ class InboxTests(TestCase):
         headers = self._signed_headers(body)
         rf = RequestFactory()
         request = rf.post(
-            "/users/alice/inbox", body, content_type="application/activity+json"
+            "/users/alice/inbox", body, content_type=AP_CT
         )
         request.META.update(headers)
         response = inbox(request, "alice")
@@ -1417,7 +1419,7 @@ class InboxTests(TestCase):
         headers = self._signed_headers(body)
         rf = RequestFactory()
         request = rf.post(
-            "/users/alice/inbox", body, content_type="application/activity+json"
+            "/users/alice/inbox", body, content_type=AP_CT
         )
         request.META.update(headers)
         response = inbox(request, "alice")
@@ -1441,7 +1443,7 @@ class InboxTests(TestCase):
         body = json.dumps(undo).encode()
         headers = self._signed_headers(body)
         request = rf.post(
-            "/users/alice/inbox", body, content_type="application/activity+json"
+            "/users/alice/inbox", body, content_type=AP_CT
         )
         request.META.update(headers)
         response = inbox(request, "alice")
@@ -1473,7 +1475,7 @@ class InboxTests(TestCase):
         headers = self._signed_headers(body)
         rf = RequestFactory()
         request = rf.post(
-            "/users/alice/inbox", body, content_type="application/activity+json"
+            "/users/alice/inbox", body, content_type=AP_CT
         )
         request.META.update(headers)
         response = inbox(request, "alice")
@@ -1497,7 +1499,7 @@ class InboxTests(TestCase):
         body = json.dumps(undo).encode()
         headers = self._signed_headers(body)
         request = rf.post(
-            "/users/alice/inbox", body, content_type="application/activity+json"
+            "/users/alice/inbox", body, content_type=AP_CT
         )
         request.META.update(headers)
         response = inbox(request, "alice")
@@ -1564,7 +1566,7 @@ class InboxTests(TestCase):
         headers = self._signed_headers(body)
         rf = RequestFactory()
         request = rf.post(
-            "/users/alice/inbox", body, content_type="application/activity+json"
+            "/users/alice/inbox", body, content_type=AP_CT
         )
         request.META.update(headers)
         inbox(request, "alice")
@@ -1590,7 +1592,7 @@ class InboxTests(TestCase):
         self.remote_actor = old_actor
         self.remote_private_pem = old_pem
         request = rf.post(
-            "/users/alice/inbox", body, content_type="application/activity+json"
+            "/users/alice/inbox", body, content_type=AP_CT
         )
         request.META.update(headers)
         with self.assertLogs("fedi", level="INFO") as cm:
@@ -1664,7 +1666,7 @@ class InboxTests(TestCase):
         headers = self._signed_headers(body)
         rf = RequestFactory()
         request = rf.post(
-            "/users/alice/inbox", body, content_type="application/activity+json"
+            "/users/alice/inbox", body, content_type=AP_CT
         )
         request.META.update(headers)
         inbox(request, "alice")
@@ -1685,7 +1687,7 @@ class InboxTests(TestCase):
         self.remote_actor = old_actor
         self.remote_private_pem = old_pem
         request = rf.post(
-            "/users/alice/inbox", body, content_type="application/activity+json"
+            "/users/alice/inbox", body, content_type=AP_CT
         )
         request.META.update(headers)
         with self.assertLogs("fedi", level="INFO") as cm:
@@ -1730,7 +1732,7 @@ class InboxTests(TestCase):
         headers = self._signed_headers(body)
         rf = RequestFactory()
         request = rf.post(
-            "/users/alice/inbox", body, content_type="application/activity+json"
+            "/users/alice/inbox", body, content_type=AP_CT
         )
         request.META.update(headers)
         inbox(request, "alice")
@@ -1746,7 +1748,7 @@ class InboxTests(TestCase):
         body = json.dumps(delete).encode()
         headers = self._signed_headers(body)
         request = rf.post(
-            "/users/alice/inbox", body, content_type="application/activity+json"
+            "/users/alice/inbox", body, content_type=AP_CT
         )
         request.META.update(headers)
         with self.assertLogs("fedi", level="INFO") as cm:
@@ -1804,7 +1806,7 @@ class InboxTests(TestCase):
         self.remote_actor = old_actor
         rf = RequestFactory()
         request = rf.post(
-            "/users/alice/inbox", body, content_type="application/activity+json"
+            "/users/alice/inbox", body, content_type=AP_CT
         )
         request.META.update(headers)
         inbox(request, "alice")
@@ -1820,7 +1822,7 @@ class InboxTests(TestCase):
         body = json.dumps(delete).encode()
         headers = self._signed_headers(body)
         request = rf.post(
-            "/users/alice/inbox", body, content_type="application/activity+json"
+            "/users/alice/inbox", body, content_type=AP_CT
         )
         request.META.update(headers)
         with self.assertLogs("fedi", level="INFO") as cm:
@@ -1848,7 +1850,7 @@ class InboxTests(TestCase):
         headers = self._signed_headers(body)
         rf = RequestFactory()
         request = rf.post(
-            "/users/alice/inbox", body, content_type="application/activity+json"
+            "/users/alice/inbox", body, content_type=AP_CT
         )
         request.META.update(headers)
         with self.assertLogs("fedi", level="INFO") as cm:
@@ -1891,7 +1893,7 @@ class InboxTests(TestCase):
         headers = self._signed_headers(body)
         rf = RequestFactory()
         request = rf.post(
-            "/users/alice/inbox", body, content_type="application/activity+json"
+            "/users/alice/inbox", body, content_type=AP_CT
         )
         request.META.update(headers)
         inbox(request, "alice")
@@ -1909,7 +1911,7 @@ class InboxTests(TestCase):
         body = json.dumps(undo).encode()
         headers = self._signed_headers(body)
         request = rf.post(
-            "/users/alice/inbox", body, content_type="application/activity+json"
+            "/users/alice/inbox", body, content_type=AP_CT
         )
         request.META.update(headers)
         with self.assertLogs("fedi", level="INFO") as cm:
@@ -1982,7 +1984,7 @@ class InboxTests(TestCase):
         headers = self._signed_headers(body)
         rf = RequestFactory()
         request = rf.post(
-            "/users/alice/inbox", body, content_type="application/activity+json"
+            "/users/alice/inbox", body, content_type=AP_CT
         )
         request.META.update(headers)
         inbox(request, "alice")
@@ -2006,7 +2008,7 @@ class InboxTests(TestCase):
         self.remote_actor = old_actor
         self.remote_private_pem = old_pem
         request = rf.post(
-            "/users/alice/inbox", body, content_type="application/activity+json"
+            "/users/alice/inbox", body, content_type=AP_CT
         )
         request.META.update(headers)
         with self.assertLogs("fedi", level="INFO") as cm:
@@ -2049,7 +2051,7 @@ class InboxTests(TestCase):
         headers = self._signed_headers(body)
         rf = RequestFactory()
         request = rf.post(
-            "/users/alice/inbox", body, content_type="application/activity+json"
+            "/users/alice/inbox", body, content_type=AP_CT
         )
         request.META.update(headers)
         with self.assertLogs("fedi", level="INFO") as cm:
