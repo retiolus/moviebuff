@@ -32,7 +32,6 @@ from urllib.parse import urlparse
 from fedi.views import (
     _extract_movie_id,
     _sanitize_html,
-    _build_tags,
     TIMELINE_PAGE_SIZE,
     _attachment_url,
 )
@@ -326,7 +325,6 @@ def user_profile(request, username):
             if review:
                 parts.append(f"<p>{_sanitize_html(review)}</p>")
             content = "<br>".join([p for p in parts if p])
-            tags = _build_tags(obj)
             created = act["created_at"]
             replies = reply_counts.get(note_id, 0)
             meta = format_html(
@@ -346,11 +344,15 @@ def user_profile(request, username):
                     "headline_href": url,
                     "thumb_url": poster,
                     "body_html": mark_safe(content),
-                    "tags": tags,
                     "note_id": note_id,
                     "meta": meta,
                 }
             )
+    delete_activity_url = (
+        reverse("delete_activity", args=[user.username])
+        if request.user.is_authenticated and request.user == user
+        else None
+    )
 
     return render(
         request,
@@ -362,6 +364,7 @@ def user_profile(request, username):
             "activities": activities,
             "page_obj": page_obj,
             "active_tab": tab,
+            "delete_activity_url": delete_activity_url,
         },
     )
 

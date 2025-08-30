@@ -6,6 +6,8 @@ from django.urls import reverse
 from django.utils import timezone
 
 from movies.models import Movie, Watchlist, Watched
+from fedi.models import FediActivity
+import uuid
 
 
 @override_settings(
@@ -102,3 +104,60 @@ class ProfileSearchTests(TestCase):
         self.assertContains(
             resp, reverse("user_profile_legacy", args=[self.user.username])
         )
+
+
+@override_settings(
+    ACTIVITYPUB_ENABLED=True,
+    ACTIVITYPUB_DOMAIN="https://example.com",
+    ROOT_URLCONF="moviebuff.urls",
+)
+class UserActivityTabTests(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.user = User.objects.create_user(username="dave", password="pwd")
+        profile = self.user.userprofile
+        profile.fedi_enabled = True
+        profile.save()
+        self.actor = self.user.fediactor
+        movie = Movie.objects.create(
+            title="Activity Movie",
+            overview="desc",
+            release_date=date(2020, 1, 3),
+            tmdb_poster_path="/poster3.jpg",
+        )
+        note_id = f"https://example.com/notes/{uuid.uuid4()}"
+        obj = {
+            "id": note_id,
+            "type": "Note",
+            "content": "hello content",
+            "url": f"https://example.com/movies/details/{movie.id}",
+        }
+        payload = {
+            "@context": ["https://www.w3.org/ns/activitystreams"],
+            "id": f"https://example.com/activity/{uuid.uuid4()}",
+            "type": "Create",
+            "actor": self.actor.actor_id,
+            "object": obj,
+        }
+        FediActivity.objects.create(
+            actor=self.actor, ap_id=payload["id"], type="Create", payload=payload
+        )
+        self.note_id = note_id
+        self.url = reverse("user_profile_legacy", args=[self.user.username])
+
+    def test_activity_tab_renders_timeline_card(self):
+        resp = self.client.get(self.url + "?tab=activity")
+        self.assertContains(resp, "hello content")
+        self.assertContains(resp, 'class="p-3 border rounded mb-3"')
+
+    def test_activity_tab_shows_delete_for_owner(self):
+        self.client.login(username="dave", password="pwd")
+        resp = self.client.get(self.url + "?tab=activity")
+        self.assertContains(resp, f'value="{self.note_id}"')
+        self.assertContains(resp, "Delete")
+
+    def test_activity_tab_hides_delete_for_others(self):
+        other = get_user_model().objects.create_user(username="erin", password="pwd")
+        self.client.login(username="erin", password="pwd")
+        resp = self.client.get(self.url + "?tab=activity")
+        self.assertNotContains(resp, 'form method="post"')
