@@ -20,9 +20,12 @@ from movies.models import Movie
 from fedi.models import (
     FediActivity,
     FediFollower,
+    FediFollowing,
     FediReply,
     FediLike,
     FediShare,
+    FediRemoteActivity,
+    FediRemoteActor,
 )
 from fedi.utils import build_signed_headers, parse_signature_header
 from fedi.views import inbox, shared_inbox, note_likes, note_shares
@@ -1273,6 +1276,91 @@ class InboxTests(TestCase):
         logs = [json.loads(formatter.format(r)) for r in cm.records]
         events = {e["evt"]: e for e in logs}
         self.assertIn("reply.updated", events)
+
+    @patch("fedi.utils.requests.get")
+    def test_create_note_from_followed_actor_stores_remote_activity(self, mock_get):
+        self.actor_json.update(
+            {
+                "preferredUsername": "bob",
+                "name": "Bob Remote",
+                "icon": {"url": "https://remote.example/avatar.png"},
+            }
+        )
+        mock_get.return_value.json.return_value = self.actor_json
+        mock_get.return_value.raise_for_status.return_value = None
+        FediFollowing.objects.create(
+            actor=self.user.fediactor,
+            remote_actor_id=self.remote_actor,
+            state=FediFollowing.ACCEPTED,
+        )
+        note_obj = {
+            "id": "https://remote.example/notes/1",
+            "type": "Note",
+            "content": "<p>hello</p>",
+        }
+        create = {
+            "id": "https://remote.example/activities/1",
+            "type": "Create",
+            "actor": self.remote_actor,
+            "object": note_obj,
+        }
+        body = json.dumps(create).encode()
+        headers = self._signed_headers(body)
+        rf = RequestFactory()
+        request = rf.post(
+            "/users/alice/inbox", body, content_type="application/activity+json"
+        )
+        request.META.update(headers)
+        response = inbox(request, "alice")
+        self.assertEqual(response.status_code, 202)
+        remote_actor = FediRemoteActor.objects.get()
+        self.assertEqual(remote_actor.id, self.remote_actor)
+        self.assertEqual(remote_actor.username, "bob")
+        self.assertEqual(remote_actor.display_name, "Bob Remote")
+        self.assertEqual(remote_actor.avatar_url, "https://remote.example/avatar.png")
+        activity = FediRemoteActivity.objects.get()
+        self.assertEqual(activity.ap_id, "https://remote.example/activities/1")
+        self.assertEqual(activity.remote_actor_id, remote_actor.id)
+        self.assertEqual(activity.type, "Create")
+
+    @patch("fedi.utils.requests.get")
+    def test_create_note_reply_not_stored_remote_activity(self, mock_get):
+        self.actor_json.update(
+            {
+                "preferredUsername": "bob",
+                "name": "Bob Remote",
+                "icon": {"url": "https://remote.example/avatar.png"},
+            }
+        )
+        mock_get.return_value.json.return_value = self.actor_json
+        mock_get.return_value.raise_for_status.return_value = None
+        FediFollowing.objects.create(
+            actor=self.user.fediactor,
+            remote_actor_id=self.remote_actor,
+            state=FediFollowing.ACCEPTED,
+        )
+        note_obj = {
+            "id": "https://remote.example/notes/1",
+            "type": "Note",
+            "content": "<p>hello</p>",
+            "inReplyTo": "https://example.com/notes/local1",
+        }
+        create = {
+            "id": "https://remote.example/activities/2",
+            "type": "Create",
+            "actor": self.remote_actor,
+            "object": note_obj,
+        }
+        body = json.dumps(create).encode()
+        headers = self._signed_headers(body)
+        rf = RequestFactory()
+        request = rf.post(
+            "/users/alice/inbox", body, content_type="application/activity+json"
+        )
+        request.META.update(headers)
+        response = inbox(request, "alice")
+        self.assertEqual(response.status_code, 202)
+        self.assertFalse(FediRemoteActivity.objects.exists())
 
     @patch("fedi.utils.requests.get")
     def test_receive_like_and_undo(self, mock_get):
