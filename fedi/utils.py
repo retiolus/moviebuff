@@ -87,6 +87,47 @@ def should_publish_event(actor_id: int, kind: str, movie_id: int) -> bool:
     return cache.add(key, True, ttl)
 
 
+MOVIEBUFF_HOST_TTL = 3600
+
+
+def is_moviebuff_host(host: str) -> bool:
+    """Return ``True`` if ``host`` advertises MovieBuff via NodeInfo 2.1."""
+    cache_key = f"fedi:moviebuff-host:{host}"
+    cached = cache.get(cache_key)
+    if cached is not None:
+        return cached
+
+    headers = {
+        "Accept": "application/json",
+        "User-Agent": settings.ACTIVITYPUB_USER_AGENT,
+    }
+    try:
+        resp = requests.get(
+            f"https://{host}/.well-known/nodeinfo", headers=headers, timeout=3
+        )
+        resp.raise_for_status()
+        links = resp.json().get("links", [])
+        href = next(
+            (
+                link.get("href")
+                for link in links
+                if str(link.get("rel", "")).endswith("/2.1")
+            ),
+            None,
+        )
+        if not href:
+            cache.set(cache_key, False, MOVIEBUFF_HOST_TTL)
+            return False
+        resp2 = requests.get(href, headers=headers, timeout=3)
+        resp2.raise_for_status()
+        data = resp2.json()
+        result = data.get("software", {}).get("name") == "MovieBuff"
+    except (requests.RequestException, ValueError, KeyError):
+        result = False
+    cache.set(cache_key, result, MOVIEBUFF_HOST_TTL)
+    return result
+
+
 class HttpSignatureError(Exception):
     """Raised when an HTTP signature cannot be verified."""
 
