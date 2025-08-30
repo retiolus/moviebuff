@@ -12,6 +12,7 @@ import requests
 from django.conf import settings
 from django.urls import reverse
 from django.core.cache import cache
+from django.core.exceptions import ImproperlyConfigured
 import time
 from moviebuff.logs import log_evt
 from movies.models import Movie
@@ -27,15 +28,21 @@ from .models import FediActivity, FediFollower, FediDelivery
 def absolute_url(path: str) -> str:
     """Return an absolute HTTPS URL for ``path`` using ``ACTIVITYPUB_DOMAIN``.
 
+    This ensures that local identifiers are absolute IRIs as required by
+    ActivityStreams 2.0 §3.1.
+
     Parameters
     ----------
     path: str
         The path portion beginning with ``/``.
     """
-    base = settings.ACTIVITYPUB_DOMAIN.rstrip("/")
+    parsed = urlparse(settings.ACTIVITYPUB_DOMAIN)
+    if parsed.scheme != "https" or not parsed.netloc:
+        raise ImproperlyConfigured("ACTIVITYPUB_DOMAIN must be an https URL")
+    origin = urlunparse(("https", parsed.netloc, "", "", "", ""))
     if not path.startswith("/"):
         path = "/" + path
-    return f"{base}{path}"
+    return f"{origin}{path}"
 
 
 def normalize_ap_id(ap_id: str) -> str:

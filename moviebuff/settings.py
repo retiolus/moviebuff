@@ -12,6 +12,8 @@ https://docs.djangoproject.com/en/3.2/ref/settings/
 
 from pathlib import Path
 from django.utils.translation import gettext_lazy as _
+from django.core.exceptions import ImproperlyConfigured
+from urllib.parse import urlparse, urlunparse
 import environ
 import os
 
@@ -278,6 +280,10 @@ LOGGING = {
 
 ACTIVITYPUB_ENABLED = env.bool('ACTIVITYPUB_ENABLED', default=True)
 ACTIVITYPUB_DOMAIN = env('ACTIVITYPUB_DOMAIN', default='')
+parsed_domain = urlparse(ACTIVITYPUB_DOMAIN)
+if parsed_domain.scheme != "https" or not parsed_domain.netloc:
+    raise ImproperlyConfigured("ACTIVITYPUB_DOMAIN must be an https URL")
+ACTIVITYPUB_DOMAIN = urlunparse(("https", parsed_domain.netloc, "", "", "", ""))
 ACTIVITYPUB_USER_AGENT = env('ACTIVITYPUB_USER_AGENT', default='moviebuff-activitypub')
 MOVIEBUFF_VERSION = env('MOVIEBUFF_VERSION', default='0.1.0')
 FEDI_INBOX_MAX_BODY = env.int('FEDI_INBOX_MAX_BODY', default=64 * 1024)
