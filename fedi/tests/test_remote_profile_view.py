@@ -1,6 +1,7 @@
 from django.test import TestCase, override_settings
 from unittest.mock import patch, Mock
 from django.urls import reverse
+from django.contrib.auth import get_user_model
 from fedi.models import FediRemoteActor, FediRemoteActivity
 from movies.models import Movie
 
@@ -34,9 +35,10 @@ class RemoteProfileViewTests(TestCase):
                 payload=payload,
             )
 
+    @patch("fedi.views.is_moviebuff_actor", return_value=True)
     @patch("fedi.views.fetch_actor")
     @patch("fedi.views.requests.get")
-    def test_remote_profile_tabs(self, mock_get, mock_fetch):
+    def test_remote_profile_tabs(self, mock_get, mock_fetch, mock_mb):
         mock_resp = Mock()
         mock_resp.status_code = 200
         mock_resp.json.return_value = {
@@ -66,9 +68,10 @@ class RemoteProfileViewTests(TestCase):
         self.assertEqual(self.remote_actor.display_name, "Bobby")
         self.assertEqual(self.remote_actor.avatar_url, "https://remote.example/bob.jpg")
 
+    @patch("fedi.views.is_moviebuff_actor", return_value=True)
     @patch("fedi.views.fetch_actor")
     @patch("fedi.views.requests.get")
-    def test_remote_profile_renders_movie_activity(self, mock_get, mock_fetch):
+    def test_remote_profile_renders_movie_activity(self, mock_get, mock_fetch, mock_mb):
         Movie.objects.create(
             tmdb_id=1,
             title="The Film",
@@ -118,3 +121,59 @@ class RemoteProfileViewTests(TestCase):
         resp = self.client.get(url)
         self.assertContains(resp, "Rated 4/5")
         self.assertContains(resp, "Great!")
+
+    @patch("fedi.views.is_moviebuff_actor", return_value=True)
+    @patch("fedi.views.fetch_actor")
+    @patch("fedi.views.requests.get")
+    def test_remote_profile_follow_button_enabled(self, mock_get, mock_fetch, mock_mb):
+        User = get_user_model()
+        User.objects.create_user(username="alice", password="pwd")
+        self.client.login(username="alice", password="pwd")
+        mock_resp = Mock()
+        mock_resp.status_code = 200
+        mock_resp.json.return_value = {
+            "links": [
+                {
+                    "rel": "self",
+                    "type": "application/activity+json",
+                    "href": self.actor_id,
+                }
+            ]
+        }
+        mock_get.return_value = mock_resp
+        mock_fetch.return_value = {
+            "id": self.actor_id,
+            "preferredUsername": "bob",
+        }
+        url = reverse("remote_profile", args=["remote.example", "bob"])
+        resp = self.client.get(url)
+        self.assertContains(resp, "btn btn-primary")
+        self.assertNotContains(resp, "follow impossible")
+
+    @patch("fedi.views.is_moviebuff_actor", return_value=False)
+    @patch("fedi.views.fetch_actor")
+    @patch("fedi.views.requests.get")
+    def test_remote_profile_follow_button_disabled(self, mock_get, mock_fetch, mock_mb):
+        User = get_user_model()
+        User.objects.create_user(username="alice", password="pwd")
+        self.client.login(username="alice", password="pwd")
+        mock_resp = Mock()
+        mock_resp.status_code = 200
+        mock_resp.json.return_value = {
+            "links": [
+                {
+                    "rel": "self",
+                    "type": "application/activity+json",
+                    "href": self.actor_id,
+                }
+            ]
+        }
+        mock_get.return_value = mock_resp
+        mock_fetch.return_value = {
+            "id": self.actor_id,
+            "preferredUsername": "bob",
+        }
+        url = reverse("remote_profile", args=["remote.example", "bob"])
+        resp = self.client.get(url)
+        self.assertContains(resp, "btn btn-secondary")
+        self.assertContains(resp, "follow impossible")

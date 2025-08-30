@@ -6,7 +6,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from movies.models import Movie, Watchlist, Watched
-from fedi.models import FediActivity, FediRemoteActor, FediRemoteActivity
+from fedi.models import FediActivity, FediRemoteActor, FediRemoteActivity, FediFollower
 import uuid
 
 
@@ -109,6 +109,11 @@ class ProfileSearchTests(TestCase):
         remote = FediRemoteActor.objects.create(
             id="https://remote/actors/alice", username="alice", host="remote"
         )
+        FediFollower.objects.create(
+            actor=self.user.fediactor,
+            remote_actor_id=remote.id,
+            inbox="https://remote/inbox",
+        )
         payload = {
             "@context": ["https://www.w3.org/ns/activitystreams"],
             "id": "https://remote/act/1",
@@ -178,4 +183,5 @@ class UserActivityTabTests(TestCase):
         other = get_user_model().objects.create_user(username="erin", password="pwd")
         self.client.login(username="erin", password="pwd")
         resp = self.client.get(self.url + "?tab=activity")
-        self.assertNotContains(resp, 'form method="post"')
+        self.assertNotContains(resp, f'value="{self.note_id}"')
+        self.assertNotContains(resp, 'Delete')
