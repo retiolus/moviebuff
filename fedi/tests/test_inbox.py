@@ -2,6 +2,7 @@ import base64
 import hashlib
 import json
 import time
+import uuid
 from unittest.mock import patch, Mock
 from urllib.parse import urlparse
 from email.utils import formatdate
@@ -15,9 +16,15 @@ from django.test import RequestFactory, TestCase, override_settings
 from django.core.cache import cache
 from django.utils import timezone
 
-from fedi.models import FediActivity, FediFollower, FediReply
+from fedi.models import (
+    FediActivity,
+    FediFollower,
+    FediReply,
+    FediLike,
+    FediShare,
+)
 from fedi.utils import build_signed_headers, parse_signature_header
-from fedi.views import inbox, shared_inbox
+from fedi.views import inbox, shared_inbox, note_likes, note_shares
 from fedi.log import FediJsonFormatter
 
 
@@ -1233,6 +1240,118 @@ class InboxTests(TestCase):
         logs = [json.loads(formatter.format(r)) for r in cm.records]
         events = {e["evt"]: e for e in logs}
         self.assertIn("reply.updated", events)
+
+    @patch("fedi.utils.requests.get")
+    def test_receive_like_and_undo(self, mock_get):
+        mock_get.return_value.json.return_value = self.actor_json
+        mock_get.return_value.raise_for_status.return_value = None
+
+        note_uuid = uuid.uuid4()
+        note_id = f"https://example.com/notes/{note_uuid}"
+        FediActivity.objects.create(
+            actor=self.user.fediactor,
+            ap_id=f"https://example.com/activities/{note_uuid}",
+            type="Create",
+            payload={"object": {"id": note_id, "type": "Note"}},
+            visibility="public",
+        )
+
+        like = {
+            "id": "https://remote.example/activities/like1",
+            "type": "Like",
+            "actor": self.remote_actor,
+            "object": note_id,
+        }
+        body = json.dumps(like).encode()
+        headers = self._signed_headers(body)
+        rf = RequestFactory()
+        request = rf.post(
+            "/users/alice/inbox", body, content_type="application/activity+json"
+        )
+        request.META.update(headers)
+        response = inbox(request, "alice")
+        self.assertEqual(response.status_code, 202)
+        self.assertEqual(FediLike.objects.count(), 1)
+
+        req = rf.get(
+            f"/notes/{note_uuid}/likes", HTTP_ACCEPT="application/activity+json"
+        )
+        resp = note_likes(req, note_uuid)
+        data = json.loads(resp.content)
+        self.assertEqual(data["totalItems"], 1)
+        self.assertEqual(data["items"][0]["id"], like["id"])
+
+        undo = {
+            "id": "https://remote.example/activities/undo-like1",
+            "type": "Undo",
+            "actor": self.remote_actor,
+            "object": {"id": like["id"], "type": "Like"},
+        }
+        body = json.dumps(undo).encode()
+        headers = self._signed_headers(body)
+        request = rf.post(
+            "/users/alice/inbox", body, content_type="application/activity+json"
+        )
+        request.META.update(headers)
+        response = inbox(request, "alice")
+        self.assertEqual(response.status_code, 202)
+        self.assertFalse(FediLike.objects.exists())
+
+    @patch("fedi.utils.requests.get")
+    def test_receive_share_and_undo(self, mock_get):
+        mock_get.return_value.json.return_value = self.actor_json
+        mock_get.return_value.raise_for_status.return_value = None
+
+        note_uuid = uuid.uuid4()
+        note_id = f"https://example.com/notes/{note_uuid}"
+        FediActivity.objects.create(
+            actor=self.user.fediactor,
+            ap_id=f"https://example.com/activities/{note_uuid}",
+            type="Create",
+            payload={"object": {"id": note_id, "type": "Note"}},
+            visibility="public",
+        )
+
+        announce = {
+            "id": "https://remote.example/activities/share1",
+            "type": "Announce",
+            "actor": self.remote_actor,
+            "object": note_id,
+        }
+        body = json.dumps(announce).encode()
+        headers = self._signed_headers(body)
+        rf = RequestFactory()
+        request = rf.post(
+            "/users/alice/inbox", body, content_type="application/activity+json"
+        )
+        request.META.update(headers)
+        response = inbox(request, "alice")
+        self.assertEqual(response.status_code, 202)
+        self.assertEqual(FediShare.objects.count(), 1)
+
+        req = rf.get(
+            f"/notes/{note_uuid}/shares", HTTP_ACCEPT="application/activity+json"
+        )
+        resp = note_shares(req, note_uuid)
+        data = json.loads(resp.content)
+        self.assertEqual(data["totalItems"], 1)
+        self.assertEqual(data["items"][0]["id"], announce["id"])
+
+        undo = {
+            "id": "https://remote.example/activities/undo-share1",
+            "type": "Undo",
+            "actor": self.remote_actor,
+            "object": {"id": announce["id"], "type": "Announce"},
+        }
+        body = json.dumps(undo).encode()
+        headers = self._signed_headers(body)
+        request = rf.post(
+            "/users/alice/inbox", body, content_type="application/activity+json"
+        )
+        request.META.update(headers)
+        response = inbox(request, "alice")
+        self.assertEqual(response.status_code, 202)
+        self.assertFalse(FediShare.objects.exists())
 
     @patch("fedi.utils.requests.get")
     def test_reply_update_bad_actor(self, mock_get):

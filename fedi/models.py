@@ -214,3 +214,33 @@ class FediReply(models.Model):
     def __str__(self):
         return f"Reply<{self.ap_id}> → {self.parent_note_id}"
 
+
+# --- Likes & Shares ---------------------------------------------------------
+
+
+class FediLike(models.Model):
+    """Remote :class:`Like` on a local Note (ActivityStreams "Like")."""
+
+    parent_note_id = models.URLField(db_index=True)
+    ap_id = models.URLField(unique=True)
+    actor_id = models.URLField()
+    raw = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):  # pragma: no cover - trivial
+        return f"Like<{self.ap_id}> → {self.parent_note_id}"
+
+
+class FediShare(models.Model):
+    """Remote :class:`Announce` on a local Note (ActivityStreams "Announce")."""
+
+    parent_note_id = models.URLField(db_index=True)
+    ap_id = models.URLField(unique=True)
+    actor_id = models.URLField()
+    raw = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):  # pragma: no cover - trivial
+        return f"Share<{self.ap_id}> → {self.parent_note_id}"
+
+

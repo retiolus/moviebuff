@@ -52,6 +52,10 @@ class MovieActivityTests(TestCase):
         self.assertEqual(activity.payload["cc"], [self.user.fediactor.followers_url])
         self.assertEqual(obj["to"], ["https://www.w3.org/ns/activitystreams#Public"])
         self.assertEqual(obj["cc"], [self.user.fediactor.followers_url])
+        self.assertEqual(obj["likes"]["id"], f"{obj['id']}/likes")
+        self.assertEqual(obj["likes"]["type"], "Collection")
+        self.assertEqual(obj["shares"]["id"], f"{obj['id']}/shares")
+        self.assertEqual(obj["shares"]["type"], "Collection")
 
     def test_watchlist_toggle_coalesces_activity(self):
         Watchlist.objects.create(user=self.user, movie=self.movie)

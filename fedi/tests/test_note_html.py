@@ -30,6 +30,8 @@ class NoteHTMLTests(TestCase):
         activity_url = f"https://example.com/activities/{self.activity_uuid}"
         self.note_uuid = uuid.uuid4()
         note_id = f"https://example.com/notes/{self.note_uuid}"
+        likes_url = f"https://example.com/notes/{self.note_uuid}/likes"
+        shares_url = f"https://example.com/notes/{self.note_uuid}/shares"
         obj = {
             "id": note_id,
             "type": "Note",
@@ -38,6 +40,8 @@ class NoteHTMLTests(TestCase):
             "to": ["https://www.w3.org/ns/activitystreams#Public"],
             "cc": [self.actor.followers_url],
             "content": "hello world",
+            "likes": {"id": likes_url, "type": "Collection"},
+            "shares": {"id": shares_url, "type": "Collection"},
         }
         payload = {
             "@context": ["https://www.w3.org/ns/activitystreams"],
@@ -89,6 +93,38 @@ class NoteHTMLTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["Content-Type"], "application/activity+json")
         self.assertJSONEqual(response.content, self.note_obj)
+        self.assertIn("Accept", response["Vary"])
+
+    def test_note_likes_collection(self):
+        response = self.client.get(
+            f"/notes/{self.note_uuid}/likes",
+            HTTP_ACCEPT="application/activity+json",
+        )
+        self.assertEqual(response.status_code, 200)
+        expected = {
+            "@context": ["https://www.w3.org/ns/activitystreams"],
+            "id": f"https://example.com/notes/{self.note_uuid}/likes",
+            "type": "Collection",
+            "totalItems": 0,
+            "items": [],
+        }
+        self.assertJSONEqual(response.content, expected)
+        self.assertIn("Accept", response["Vary"])
+
+    def test_note_shares_collection(self):
+        response = self.client.get(
+            f"/notes/{self.note_uuid}/shares",
+            HTTP_ACCEPT="application/activity+json",
+        )
+        self.assertEqual(response.status_code, 200)
+        expected = {
+            "@context": ["https://www.w3.org/ns/activitystreams"],
+            "id": f"https://example.com/notes/{self.note_uuid}/shares",
+            "type": "Collection",
+            "totalItems": 0,
+            "items": [],
+        }
+        self.assertJSONEqual(response.content, expected)
         self.assertIn("Accept", response["Vary"])
 
     def test_note_ld_json(self):

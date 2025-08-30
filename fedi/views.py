@@ -27,6 +27,8 @@ from .models import (
     FediActivity,
     FediReply,
     FediRemoteState,
+    FediLike,
+    FediShare,
 )
 from users.models import get_or_create_profile
 from movies.models import Movie
@@ -838,6 +840,68 @@ def note_object(request, note_uuid):
     return response
 
 
+def note_likes(request, note_uuid):
+    """Return the ``likes`` Collection for a local Note.
+
+    See ActivityPub §5.7 "Likes Collection".
+    """
+    if not settings.ACTIVITYPUB_ENABLED:
+        raise Http404
+
+    accept = request.META.get("HTTP_ACCEPT", "")
+    if "application/activity+json" not in accept and "application/ld+json" not in accept:
+        raise Http404
+
+    note_id = absolute_url(reverse("note_object", args=[note_uuid]))
+    if not _find_activity_by_note_id(note_id):
+        raise Http404
+
+    likes_url = absolute_url(reverse("note_likes", args=[note_uuid]))
+    likes_qs = FediLike.objects.filter(parent_note_id=note_id).order_by("created_at")
+    data = {
+        "@context": ["https://www.w3.org/ns/activitystreams"],
+        "id": likes_url,
+        "type": "Collection",
+        "totalItems": likes_qs.count(),
+        "items": [l.raw for l in likes_qs],
+    }
+    response = JsonResponse(data, content_type="application/activity+json")
+    response["Vary"] = "Accept"
+    return response
+
+
+def note_shares(request, note_uuid):
+    """Return the ``shares`` Collection for a local Note.
+
+    See ActivityPub §5.8 "Shares Collection".
+    """
+    if not settings.ACTIVITYPUB_ENABLED:
+        raise Http404
+
+    accept = request.META.get("HTTP_ACCEPT", "")
+    if "application/activity+json" not in accept and "application/ld+json" not in accept:
+        raise Http404
+
+    note_id = absolute_url(reverse("note_object", args=[note_uuid]))
+    if not _find_activity_by_note_id(note_id):
+        raise Http404
+
+    shares_url = absolute_url(reverse("note_shares", args=[note_uuid]))
+    shares_qs = FediShare.objects.filter(parent_note_id=note_id).order_by(
+        "created_at"
+    )
+    data = {
+        "@context": ["https://www.w3.org/ns/activitystreams"],
+        "id": shares_url,
+        "type": "Collection",
+        "totalItems": shares_qs.count(),
+        "items": [s.raw for s in shares_qs],
+    }
+    response = JsonResponse(data, content_type="application/activity+json")
+    response["Vary"] = "Accept"
+    return response
+
+
 def note(request, activity_id):
     """Render a permalink page for a Note."""
     if not settings.ACTIVITYPUB_ENABLED:
@@ -1118,6 +1182,59 @@ def inbox(request, username):
     )
 
     activity_type = ap_type
+    if activity_type == "Like":
+        # ActivityStreams 2.0 Vocabulary "Like" (docs/activitypub/as2-vocab.html)
+        if not obj_id:
+            return HttpResponse(status=202)
+        obj_id = normalize_ap_id(obj_id)
+        if not _find_activity_by_note_id(obj_id):
+            return HttpResponse(status=202)
+        ap_id = activity.get("id")
+        if not ap_id:
+            return HttpResponse(status=202)
+        FediLike.objects.update_or_create(
+            ap_id=normalize_ap_id(ap_id),
+            defaults={
+                "parent_note_id": obj_id,
+                "actor_id": remote_actor_id,
+                "raw": activity,
+            },
+        )
+        log_evt(
+            "note.like.received",
+            ap_type="Like",
+            activity_id=activity.get("id"),
+            remote_actor=remote_actor_id,
+            object_id=obj_id,
+        )
+        return HttpResponse(status=202)
+
+    if activity_type == "Announce":
+        # ActivityStreams 2.0 Vocabulary "Announce" (docs/activitypub/as2-vocab.html)
+        if not obj_id:
+            return HttpResponse(status=202)
+        obj_id = normalize_ap_id(obj_id)
+        if not _find_activity_by_note_id(obj_id):
+            return HttpResponse(status=202)
+        ap_id = activity.get("id")
+        if not ap_id:
+            return HttpResponse(status=202)
+        FediShare.objects.update_or_create(
+            ap_id=normalize_ap_id(ap_id),
+            defaults={
+                "parent_note_id": obj_id,
+                "actor_id": remote_actor_id,
+                "raw": activity,
+            },
+        )
+        log_evt(
+            "note.share.received",
+            ap_type="Announce",
+            activity_id=activity.get("id"),
+            remote_actor=remote_actor_id,
+            object_id=obj_id,
+        )
+        return HttpResponse(status=202)
     if activity_type == "Create":
         obj = activity.get("object", {})
         if isinstance(obj, dict) and obj.get("type") == "Note":
@@ -1429,7 +1546,7 @@ def inbox(request, username):
         return HttpResponse(status=202)
 
     if activity_type == "Undo":
-        obj = activity.get("object", {})
+        obj = activity.get("object", {})  # ActivityPub §6.10 "Undo Activity"
         if isinstance(obj, dict) and obj.get("type") == "Create":
             inner = obj.get("object")
             rid = (
@@ -1463,6 +1580,62 @@ def inbox(request, username):
                     activity_id=activity.get("id"),
                     remote_actor=remote_actor_id,
                     reply_id=rid,
+                    deleted=True,
+                )
+                return HttpResponse(status=202)
+
+        rid = obj.get("id") if isinstance(obj, dict) else (
+            obj if isinstance(obj, str) else None
+        )
+        if rid:
+            rid = normalize_ap_id(rid)
+            try:
+                like = FediLike.objects.get(ap_id=rid)
+            except FediLike.DoesNotExist:
+                try:
+                    share = FediShare.objects.get(ap_id=rid)
+                except FediShare.DoesNotExist:
+                    return HttpResponse(status=202)
+                if normalize_ap_id(remote_actor_id or "") != normalize_ap_id(
+                    share.actor_id or ""
+                ):
+                    log_evt(
+                        "share.undo.skipped.bad_actor",
+                        ap_type="Undo",
+                        activity_id=activity.get("id"),
+                        remote_actor=remote_actor_id,
+                        share_id=rid,
+                    )
+                    return HttpResponse(status=202)
+                share.delete()
+                log_evt(
+                    "share.deleted.undo",
+                    ap_type="Undo",
+                    activity_id=activity.get("id"),
+                    remote_actor=remote_actor_id,
+                    share_id=rid,
+                    deleted=True,
+                )
+                return HttpResponse(status=202)
+            else:
+                if normalize_ap_id(remote_actor_id or "") != normalize_ap_id(
+                    like.actor_id or ""
+                ):
+                    log_evt(
+                        "like.undo.skipped.bad_actor",
+                        ap_type="Undo",
+                        activity_id=activity.get("id"),
+                        remote_actor=remote_actor_id,
+                        like_id=rid,
+                    )
+                    return HttpResponse(status=202)
+                like.delete()
+                log_evt(
+                    "like.deleted.undo",
+                    ap_type="Undo",
+                    activity_id=activity.get("id"),
+                    remote_actor=remote_actor_id,
+                    like_id=rid,
                     deleted=True,
                 )
                 return HttpResponse(status=202)
