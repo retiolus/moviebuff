@@ -126,6 +126,8 @@ def search_profiles(request):
             ff_qs = ff_qs.filter(remote_actor_id__icontains=host)
         for fol in ff_qs:
             uname, hst = _parse_actor_handle(fol.remote_actor_id)
+            if hst.lower() == (local_domain or "").lower():
+                continue
             remote[fol.remote_actor_id] = {
                 "username": uname,
                 "host": hst,
@@ -142,6 +144,8 @@ def search_profiles(request):
         for fo in fo_qs:
             if fo.remote_actor_id not in remote:
                 uname, hst = _parse_actor_handle(fo.remote_actor_id)
+                if hst.lower() == (local_domain or "").lower():
+                    continue
                 remote[fo.remote_actor_id] = {
                     "username": uname,
                     "host": hst,
@@ -164,6 +168,8 @@ def search_profiles(request):
         ):
             act_id = r["author_actor_id"]
             uname, hst = _parse_actor_handle(act_id, r["author_username"])
+            if hst.lower() == (local_domain or "").lower():
+                continue
             data = remote.setdefault(
                 act_id,
                 {
@@ -185,6 +191,8 @@ def search_profiles(request):
             if username and username.lower() not in data["username"].lower():
                 continue
             if host and host.lower() != data["host"].lower():
+                continue
+            if data["host"].lower() == (local_domain or "").lower():
                 continue
             followers = FediFollowing.objects.filter(remote_actor_id=actor_id).count()
             following = FediFollower.objects.filter(remote_actor_id=actor_id).count()
