@@ -165,6 +165,36 @@ class InboxTests(TestCase):
         ).decode()
         self.assertEqual(headers["Digest"], expected_digest)
 
+    @patch("fedi.views.requests.post")
+    @patch("fedi.utils.requests.get")
+    def test_follow_accept_non_moviebuff_actor(self, mock_get, mock_post):
+        mock_get.return_value.json.return_value = self.actor_json
+        mock_get.return_value.raise_for_status.return_value = None
+        mock_post.return_value.status_code = 202
+        follow = {
+            "id": "https://remote.example/activities/follow2",
+            "type": "Follow",
+            "actor": self.remote_actor,
+            "object": self.actor_id,
+        }
+        body = json.dumps(follow).encode()
+        headers = self._signed_headers(body)
+        rf = RequestFactory()
+        request = rf.post(
+            "/users/alice/inbox", body, content_type="application/activity+json"
+        )
+        request.META.update(headers)
+        with patch("fedi.views.is_moviebuff_actor", return_value=False):
+            response = inbox(request, "alice")
+        self.assertEqual(response.status_code, 202)
+        follower = FediFollower.objects.get()
+        self.assertEqual(follower.remote_actor_id, self.remote_actor)
+        self.assertEqual(follower.state, FediFollower.ACCEPTED)
+        mock_post.assert_called_once()
+        call = mock_post.call_args.kwargs
+        sent = json.loads(call["data"])
+        self.assertEqual(sent["type"], "Accept")
+
     @patch("fedi.views.backfill_posts")
     @patch("fedi.views.requests.post")
     @patch("fedi.utils.requests.get")
