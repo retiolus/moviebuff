@@ -6,7 +6,9 @@ from . import views
 urlpatterns = [
     path(".well-known/webfinger", views.webfinger, name="webfinger"),
     path(".well-known/nodeinfo", views.nodeinfo_wellknown, name="nodeinfo_wellknown"),
+    path(".well-known/moviebuff", views.moviebuff_wellknown, name="moviebuff_wellknown"),
     path("nodeinfo/2.1", views.nodeinfo_2_1, name="nodeinfo_2_1"),
+    path("nodeinfo/2.0", views.nodeinfo_2_0, name="nodeinfo_2_0"),
     path("local", views.local_timeline, name="local_timeline"),
     path("user/<str:username>/", views.actor, name="user_profile_legacy"),
     path("users/<str:username>", views.actor, name="actor"),
@@ -22,4 +24,3 @@ urlpatterns = [
     path("activities/<uuid:activity_id>/note", views.note, name="note"),
     path("stream", views.stream, name="fedi_stream"),
 ]
-

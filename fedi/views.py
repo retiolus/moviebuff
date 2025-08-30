@@ -13,6 +13,7 @@ from django.utils.dateparse import parse_datetime
 from django.utils import timezone
 from urllib.parse import urlparse
 from math import ceil
+from datetime import timedelta
 import json
 import re
 import time
@@ -396,13 +397,18 @@ def local_timeline(request):
 
 def nodeinfo_wellknown(request):
     """Expose NodeInfo discovery document."""
-    href = request.build_absolute_uri(reverse("nodeinfo_2_1"))
+    href_21 = request.build_absolute_uri(reverse("nodeinfo_2_1"))
+    href_20 = request.build_absolute_uri(reverse("nodeinfo_2_0"))
     data = {
         "links": [
             {
                 "rel": "http://nodeinfo.diaspora.software/ns/schema/2.1",
-                "href": href,
-            }
+                "href": href_21,
+            },
+            {
+                "rel": "http://nodeinfo.diaspora.software/ns/schema/2.0",
+                "href": href_20,
+            },
         ]
     }
     return JsonResponse(data)
@@ -413,6 +419,28 @@ def nodeinfo_2_1(request):
     if not settings.ACTIVITYPUB_ENABLED:
         raise Http404
     User = get_user_model()
+    now = timezone.now()
+    since_30 = now - timedelta(days=30)
+    since_180 = now - timedelta(days=180)
+    active_month = (
+        FediActivity.objects.filter(
+            created_at__gte=since_30, deleted_at__isnull=True
+        )
+        .values("actor__user_id")
+        .distinct()
+        .count()
+    )
+    active_halfyear = (
+        FediActivity.objects.filter(
+            created_at__gte=since_180, deleted_at__isnull=True
+        )
+        .values("actor__user_id")
+        .distinct()
+        .count()
+    )
+    local_posts = FediActivity.objects.filter(
+        type="Create", payload__object__type="Note", deleted_at__isnull=True
+    ).count()
     data = {
         "version": "2.1",
         "software": {
@@ -422,9 +450,71 @@ def nodeinfo_2_1(request):
         "protocols": ["activitypub"],
         "services": {"inbound": [], "outbound": []},
         "openRegistrations": True,
-        "usage": {"users": {"total": User.objects.count()}},
+        "usage": {
+            "users": {
+                "total": User.objects.count(),
+                "activeMonth": active_month,
+                "activeHalfyear": active_halfyear,
+            },
+            "localPosts": local_posts,
+        },
         "metadata": {},
     }
+    return JsonResponse(data)
+
+
+def nodeinfo_2_0(request):
+    """Expose basic NodeInfo 2.0 metadata (compat)."""
+    if not settings.ACTIVITYPUB_ENABLED:
+        raise Http404
+    User = get_user_model()
+    now = timezone.now()
+    since_30 = now - timedelta(days=30)
+    since_180 = now - timedelta(days=180)
+    active_month = (
+        FediActivity.objects.filter(
+            created_at__gte=since_30, deleted_at__isnull=True
+        )
+        .values("actor__user_id")
+        .distinct()
+        .count()
+    )
+    active_halfyear = (
+        FediActivity.objects.filter(
+            created_at__gte=since_180, deleted_at__isnull=True
+        )
+        .values("actor__user_id")
+        .distinct()
+        .count()
+    )
+    local_posts = FediActivity.objects.filter(
+        type="Create", payload__object__type="Note", deleted_at__isnull=True
+    ).count()
+    data = {
+        "version": "2.0",
+        "software": {
+            "name": "MovieBuff",
+            "version": settings.MOVIEBUFF_VERSION,
+        },
+        "protocols": ["activitypub"],
+        "services": {"inbound": [], "outbound": []},
+        "openRegistrations": True,
+        "usage": {
+            "users": {
+                "total": User.objects.count(),
+                "activeMonth": active_month,
+                "activeHalfyear": active_halfyear,
+            },
+            "localPosts": local_posts,
+        },
+        "metadata": {},
+    }
+    return JsonResponse(data)
+
+
+def moviebuff_wellknown(request):
+    """Optional simple well-known for MovieBuff software identification."""
+    data = {"software": "moviebuff"}
     return JsonResponse(data)
 
 
@@ -532,8 +622,14 @@ def actor(request, username):
     following_url = absolute_url(reverse("following", args=[username]))
     shared_inbox_url = absolute_url(reverse("shared_inbox"))
 
+    # Extend AS2 context to include a MovieBuff namespace and software hint.
+    # ActivityStreams 2.0 allows extension terms via JSON-LD contexts.
+    mb_ns = (settings.ACTIVITYPUB_DOMAIN.rstrip("/") or "https://example.com") + "/ns#"
     data = {
-        "@context": ["https://www.w3.org/ns/activitystreams"],
+        "@context": [
+            "https://www.w3.org/ns/activitystreams",
+            {"mb": mb_ns},
+        ],
         "id": actor_url,
         "type": "Person",
         "preferredUsername": user.username,
@@ -552,6 +648,8 @@ def actor(request, username):
             "owner": actor_url,
             "publicKeyPem": actor.public_key_pem,
         },
+        # Non-standard extension to advertise the software name as a fallback.
+        "mb:software": "moviebuff",
     }
 
     response = JsonResponse(data, content_type="application/activity+json")
