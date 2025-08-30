@@ -149,6 +149,24 @@ class ProfileSearchTests(TestCase):
         resp = self.client.get(url, {"q": "@alice@remote"})
         self.assertContains(resp, reverse("remote_profile", args=["remote", "alice"]))
 
+    @patch("users.views.fetch_actor")
+    @patch("users.views.webfinger_discover")
+    def test_search_webfinger_discovery(self, mock_wf, mock_fetch):
+        actor_id = "https://remote.example/actors/erin"
+        mock_wf.return_value = actor_id
+        mock_fetch.return_value = {
+            "id": actor_id,
+            "preferredUsername": "erin",
+            "name": "Erin",
+            "icon": {"url": "https://remote.example/erin.jpg"},
+        }
+        url = reverse("search_movies")
+        resp = self.client.get(url, {"q": "@erin@remote.example"})
+        self.assertContains(
+            resp, reverse("remote_profile", args=["remote.example", "erin"])
+        )
+        self.assertTrue(FediRemoteActor.objects.filter(id=actor_id).exists())
+
     def test_search_does_not_duplicate_local_follow(self):
         User = get_user_model()
         target = User.objects.create_user(username="dave", password="pwd")

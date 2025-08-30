@@ -26,6 +26,7 @@ from fedi.models import (
     FediReply,
     FediFollower,
     FediFollowing,
+    FediRemoteActor,
 )
 from django.urls import reverse
 from django.conf import settings
@@ -36,7 +37,7 @@ from fedi.views import (
     TIMELINE_PAGE_SIZE,
     _attachment_url,
 )
-from fedi.utils import enqueue_fanout, ap_actor
+from fedi.utils import enqueue_fanout, ap_actor, fetch_actor, webfinger_discover
 from .models import get_or_create_profile
 
 def home(request):
@@ -214,6 +215,47 @@ def search_profiles(request):
                     "is_local": True,
                 }
             )
+
+    # Discover remote actor via WebFinger when no local data exist
+    if not results and username and host:
+        actor_id = webfinger_discover(username, host)
+        if actor_id:
+            try:
+                actor_data = fetch_actor(actor_id)
+            except Exception:
+                actor_data = None
+            if actor_data:
+                icon = actor_data.get("icon")
+                avatar_url = icon.get("url", "") if isinstance(icon, dict) else ""
+                display_name = (
+                    actor_data.get("name")
+                    or actor_data.get("preferredUsername", username)
+                )
+                discovered_host = urlparse(actor_id).hostname or host
+                FediRemoteActor.objects.update_or_create(
+                    id=actor_id,
+                    defaults={
+                        "username": username,
+                        "display_name": display_name or username,
+                        "avatar_url": avatar_url,
+                        "host": discovered_host,
+                    },
+                )
+                results.append(
+                    {
+                        "username": username,
+                        "display_name": display_name or username,
+                        "avatar_url": avatar_url,
+                        "description": display_name or "",
+                        "followers": 0,
+                        "following": 0,
+                        "url": reverse(
+                            "remote_profile", args=[discovered_host, username]
+                        ),
+                        "handle": f"@{username}@{discovered_host}",
+                        "is_local": True,
+                    }
+                )
 
     return render(
         request, "users/profile_search_results.html", {"results": results, "query": query}
