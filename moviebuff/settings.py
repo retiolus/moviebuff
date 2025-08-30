@@ -276,7 +276,7 @@ LOGGING = {
     },
 }
 
-ACTIVITYPUB_ENABLED = env.bool('ACTIVITYPUB_ENABLED', default=False)
+ACTIVITYPUB_ENABLED = env.bool('ACTIVITYPUB_ENABLED', default=True)
 ACTIVITYPUB_DOMAIN = env('ACTIVITYPUB_DOMAIN', default='')
 ACTIVITYPUB_USER_AGENT = env('ACTIVITYPUB_USER_AGENT', default='moviebuff-activitypub')
 MOVIEBUFF_VERSION = env('MOVIEBUFF_VERSION', default='0.1.0')
