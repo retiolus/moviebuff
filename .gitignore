@@ -133,7 +133,10 @@ celerybeat.pid
 # Environments
 .env
 .venv
-env/
+env/*
+!env/.env.dev
+!env/.env.prod
+!env/.env.example
 venv/
 ENV/
 env.bak/
