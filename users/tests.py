@@ -17,6 +17,25 @@ from fedi.models import FediActivity, FediRemoteActor, FediRemoteActivity, FediF
     ACTIVITYPUB_DOMAIN="https://example.com",
     ROOT_URLCONF="moviebuff.urls",
 )
+class DefaultFediSettingsTests(TestCase):
+    def test_profile_defaults_enabled(self):
+        User = get_user_model()
+        user = User.objects.create_user(
+            username="default", password="pwd", email="d@example.com"
+        )
+        profile = user.userprofile
+        self.assertTrue(profile.fedi_enabled)
+        self.assertTrue(profile.fedi_discoverable)
+        self.assertTrue(profile.fedi_watchlist)
+        self.assertTrue(profile.fedi_watched)
+        self.assertTrue(profile.fedi_rating_review)
+
+
+@override_settings(
+    ACTIVITYPUB_ENABLED=True,
+    ACTIVITYPUB_DOMAIN="https://example.com",
+    ROOT_URLCONF="moviebuff.urls",
+)
 class ProfileToggleTests(TestCase):
     def setUp(self):
         User = get_user_model()

@@ -66,7 +66,10 @@ class ActorTests(TestCase):
 
     def test_actor_html_available_for_non_fedi_enabled(self):
         User = get_user_model()
-        User.objects.create_user(username="bob", password="pwd")
+        user = User.objects.create_user(username="bob", password="pwd")
+        profile = user.userprofile
+        profile.fedi_enabled = False
+        profile.save()
         resp_html = self.client.get("/users/bob", HTTP_HOST="example.com")
         self.assertEqual(resp_html.status_code, 200)
         resp_legacy = self.client.get("/user/bob/", HTTP_HOST="example.com")
@@ -81,7 +84,10 @@ class ActorTests(TestCase):
 
     def test_outbox_not_found_for_non_fedi_enabled(self):
         User = get_user_model()
-        User.objects.create_user(username="carol", password="pwd")
+        user = User.objects.create_user(username="carol", password="pwd")
+        profile = user.userprofile
+        profile.fedi_enabled = False
+        profile.save()
         resp_html = self.client.get("/users/carol/outbox", HTTP_HOST="example.com")
         self.assertEqual(resp_html.status_code, 200)
         resp_ap = self.client.get(

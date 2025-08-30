@@ -15,6 +15,9 @@ class EnsureIdentityTests(TestCase):
     def test_creates_actor_when_disabled(self):
         User = get_user_model()
         user = User.objects.create_user(username="dave", password="pwd")
+        profile = user.userprofile
+        profile.fedi_enabled = False
+        profile.save()
         # With ActivityPub disabled, no actor is created automatically
         self.assertFalse(FediActor.objects.filter(user=user).exists())
 

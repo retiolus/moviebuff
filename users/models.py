@@ -8,7 +8,7 @@ from django.dispatch import receiver
 
 class UserProfile(models.Model):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
-    fedi_enabled = models.BooleanField(default=False)
+    fedi_enabled = models.BooleanField(default=True)
     fedi_discoverable = models.BooleanField(default=True)
     fedi_watchlist = models.BooleanField(default=True)
     fedi_watched = models.BooleanField(default=True)
