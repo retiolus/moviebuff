@@ -130,6 +130,19 @@ class ProfileSearchTests(TestCase):
         resp = self.client.get(url, {"q": "@alice@remote"})
         self.assertContains(resp, reverse("remote_profile", args=["remote", "alice"]))
 
+    def test_search_does_not_duplicate_local_follow(self):
+        User = get_user_model()
+        target = User.objects.create_user(username="dave", password="pwd")
+        from fedi.actors.services import create_following
+
+        create_following(self.user.fediactor, target.fediactor.actor_id)
+        url = reverse("search_movies")
+        resp = self.client.get(url, {"q": "@dave"})
+        self.assertContains(resp, reverse("user_profile_legacy", args=["dave"]))
+        self.assertNotContains(
+            resp, reverse("remote_profile", args=["example.com", "dave"])
+        )
+
     def test_search_profiles_includes_avatar_url(self):
         profile = self.user.userprofile
         profile.avatar_url = "https://example.com/avatar.jpg"
