@@ -1,4 +1,6 @@
 from datetime import date
+import uuid
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
@@ -7,7 +9,6 @@ from django.utils import timezone
 
 from movies.models import Movie, Watchlist, Watched
 from fedi.models import FediActivity, FediRemoteActor, FediRemoteActivity, FediFollower
-import uuid
 
 
 @override_settings(
@@ -185,3 +186,29 @@ class UserActivityTabTests(TestCase):
         resp = self.client.get(self.url + "?tab=activity")
         self.assertNotContains(resp, f'value="{self.note_id}"')
         self.assertNotContains(resp, 'Delete')
+
+
+class GravatarTests(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.user = User.objects.create_user(
+            username="zoe", password="pwd", email="z@example.com"
+        )
+        profile = self.user.userprofile
+        profile.gravatar_slug = "testslug"
+        profile.save()
+
+    @patch("users.models.requests.get")
+    def test_update_avatar_from_gravatar(self, mock_get):
+        mock_get.return_value.status_code = 200
+        mock_get.return_value.json.return_value = {
+            "avatar_url": "https://example.com/avatar.jpg",
+            "hash": "abc123",
+        }
+        profile = self.user.userprofile
+        profile.update_avatar_from_gravatar()
+        profile.refresh_from_db()
+        self.assertEqual(
+            profile.avatar_url,
+            "https://gravatar.com/avatar/abc123?s=400&d=mp&r=g",
+        )
