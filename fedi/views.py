@@ -2288,6 +2288,9 @@ def inbox(request, username):
             shared_inbox = remote_actor.get("endpoints", {}).get("sharedInbox", "")
             target_inbox_url = inbox_url or shared_inbox
         if profile.fedi_enabled and remote_actor_id:
+            # ActivityPub §7.1 "Follow Activity" permits servers to reject
+            # follows, but MovieBuff accepts requests from any server for
+            # broader interoperability.
             log_evt(
                 "follow.received",
                 ap_type="Follow",

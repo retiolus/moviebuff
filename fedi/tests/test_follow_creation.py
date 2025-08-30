@@ -121,10 +121,11 @@ class FollowCreationTests(TestCase):
         self.assertEqual(captured["headers"]["Content-Type"], AP_CT)
         self.assertEqual(captured["headers"]["Accept"], AP_CT)
 
-    @patch("fedi.views.is_moviebuff_actor", return_value=False)
+    @patch("fedi.views.requests.post")
     @patch("fedi.views.fetch_actor")
-    def test_incoming_follow_rejected_non_moviebuff(self, mock_fetch, mock_mb):
+    def test_incoming_follow_accepts_non_moviebuff(self, mock_fetch, mock_post):
         mock_fetch.return_value = {"inbox": "https://remote.example/inbox"}
+        mock_post.return_value = self._resp({}, 202)
         remote = "https://remote.example/users/charlie"
         follow = {
             "@context": ["https://www.w3.org/ns/activitystreams"],
@@ -143,13 +144,13 @@ class FollowCreationTests(TestCase):
         with patch("fedi.views.verify_http_signature") as mock_verify:
             mock_verify.return_value = ({"id": remote}, f"{remote}#main-key")
             resp = inbox(req, "alice")
-        self.assertEqual(resp.status_code, 400)
-        self.assertEqual(FediFollower.objects.count(), 0)
+        self.assertEqual(resp.status_code, 202)
+        follower = FediFollower.objects.get()
+        self.assertEqual(follower.state, FediFollower.ACCEPTED)
 
     @patch("fedi.views.requests.post")
-    @patch("fedi.views.is_moviebuff_actor", return_value=True)
     @patch("fedi.views.fetch_actor")
-    def test_incoming_follow_accepts_moviebuff(self, mock_fetch, mock_mb, mock_post):
+    def test_incoming_follow_accepts_moviebuff(self, mock_fetch, mock_post):
         mock_fetch.return_value = {"inbox": "https://remote.example/inbox"}
         mock_post.return_value = self._resp({}, 202)
         remote = "https://remote.example/users/charlie"
