@@ -37,9 +37,15 @@ Following a remote actor sends a `Follow` activity and awaits an `Accept`. Once 
 
 ## Configuration via .env
 
-1. Copiez `env/.env.dev` ou `env/.env.prod` vers `.env` à la racine du projet.
-2. La variable `DJANGO_ENV` choisit le contexte (`development` ou `production`). Elle active notamment le mode `DEBUG` hors production.
-3. Démarrage :
-   - Développement : `python manage.py runserver`
-   - Production : `gunicorn moviebuff.wsgi`
+1. Copy `env/.env.dev` or `env/.env.prod` to `.env` at the project root.
+2. See `env/.env.example` for an explanation of each variable.
+3. The `DJANGO_ENV` variable selects the context (`development` or `production`) and toggles `DEBUG` outside of production.
+4. Start:
+   - Development: `python manage.py runserver`
+   - Production: `gunicorn moviebuff.wsgi`
+
+## Deployment
+
+A step-by-step guide to configure a development or production server
+(Gunicorn + NGINX) is available in [docs/deployment.md](docs/deployment.md).
 
