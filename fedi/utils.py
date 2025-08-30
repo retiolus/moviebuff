@@ -14,6 +14,7 @@ from django.urls import reverse
 from django.core.cache import cache
 import time
 from moviebuff.logs import log_evt
+from movies.models import Movie
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import padding
 from cryptography.hazmat.primitives.serialization import (
@@ -85,6 +86,33 @@ def should_publish_event(actor_id: int, kind: str, movie_id: int) -> bool:
     ttl = EVENT_TTLS.get(kind, 60)
     key = f"fedi:event:{actor_id}:{kind}:{movie_id}"
     return cache.add(key, True, ttl)
+
+
+def ensure_movie(*, tmdb_id=None, imdb_id=None, **defaults) -> Movie:
+    """Return a local :class:`Movie`, creating it if necessary.
+
+    The function looks up an existing ``Movie`` by ``tmdb_id`` or ``imdb_id`` and
+    only stores the identifiers if present. Additional ``defaults`` are passed to
+    :func:`Movie.objects.create` when a new record is needed.
+    """
+    qs = Movie.objects.all()
+    movie = None
+    if tmdb_id is not None:
+        movie = qs.filter(tmdb_id=tmdb_id).first()
+    if movie is None and imdb_id:
+        movie = qs.filter(imdb_id=imdb_id).first()
+    if movie is None:
+        # Persist the IDs if provided
+        create_defaults = dict(defaults)
+        if tmdb_id is not None:
+            create_defaults["tmdb_id"] = tmdb_id
+        if imdb_id:
+            create_defaults["imdb_id"] = imdb_id
+        movie = Movie.objects.create(**create_defaults)
+    elif imdb_id and not movie.imdb_id:
+        movie.imdb_id = imdb_id
+        movie.save(update_fields=["imdb_id"])
+    return movie
 
 
 MOVIEBUFF_HOST_TTL = 3600

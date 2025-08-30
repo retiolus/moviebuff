@@ -24,6 +24,7 @@ class MovieActivityTests(TestCase):
         profile.save()
         self.movie = Movie.objects.create(
             tmdb_id=1,
+            imdb_id="tt123",
             title="The Film",
             overview="Test",
             release_date="2020-01-01",
@@ -56,6 +57,9 @@ class MovieActivityTests(TestCase):
         self.assertEqual(obj["likes"]["type"], "Collection")
         self.assertEqual(obj["shares"]["id"], f"{obj['id']}/shares")
         self.assertEqual(obj["shares"]["type"], "Collection")
+        self.assertIn("movie", obj)
+        self.assertEqual(obj["movie"]["tmdb_id"], self.movie.tmdb_id)
+        self.assertEqual(obj["movie"]["imdb_id"], self.movie.imdb_id)
 
     def test_watchlist_toggle_coalesces_activity(self):
         Watchlist.objects.create(user=self.user, movie=self.movie)
@@ -79,6 +83,9 @@ class MovieActivityTests(TestCase):
         self.assertTrue(attachment["mediaType"].startswith("image/"))
         self.assertIn("#Movie", obj["content"])
         self.assertIn("#Watched", obj["content"])
+        self.assertIn("movie", obj)
+        self.assertEqual(obj["movie"]["tmdb_id"], self.movie.tmdb_id)
+        self.assertEqual(obj["movie"]["imdb_id"], self.movie.imdb_id)
 
     @patch("fedi.tasks.deliver_activity")
     def test_watched_logged_delivers_to_followers(self, deliver_mock):
@@ -116,6 +123,9 @@ class MovieActivityTests(TestCase):
         self.assertEqual(attachment["type"], "Document")
         self.assertTrue(attachment["mediaType"].startswith("image/"))
         self.assertIn("#Rated", obj["content"])
+        self.assertIn("movie", obj)
+        self.assertEqual(obj["movie"]["tmdb_id"], self.movie.tmdb_id)
+        self.assertEqual(obj["movie"]["imdb_id"], self.movie.imdb_id)
 
     def test_rating_update_updates_existing_activity(self):
         watched = Watched.objects.create(
@@ -155,6 +165,9 @@ class MovieActivityTests(TestCase):
         self.assertEqual(attachment["url"], self.movie.poster_url_card)
         self.assertEqual(attachment["type"], "Document")
         self.assertTrue(attachment["mediaType"].startswith("image/"))
+        self.assertIn("movie", obj)
+        self.assertEqual(obj["movie"]["tmdb_id"], self.movie.tmdb_id)
+        self.assertEqual(obj["movie"]["imdb_id"], self.movie.imdb_id)
 
     def test_review_update_has_full_object(self):
         watched = Watched.objects.create(
