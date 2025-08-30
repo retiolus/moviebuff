@@ -1,7 +1,7 @@
 from datetime import date
 import uuid
 import hashlib
-from unittest.mock import patch
+from unittest.mock import patch, Mock
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
@@ -164,6 +164,59 @@ class ProfileSearchTests(TestCase):
             resp, reverse("remote_profile", args=["remote.example", "erin"])
         )
         self.assertTrue(FediRemoteActor.objects.filter(id=actor_id).exists())
+
+    @patch("requests.get")
+    def test_search_fetches_unknown_remote_profile(self, mock_get):
+        jrd = {
+            "links": [
+                {
+                    "rel": "self",
+                    "type": "application/activity+json",
+                    "href": "https://remote.example/actors/alice",
+                }
+            ]
+        }
+        actor = {
+            "id": "https://remote.example/actors/alice",
+            "preferredUsername": "alice",
+            "name": "Alice",
+            "icon": {"url": "https://remote.example/alice.jpg"},
+        }
+        jrd_resp = Mock()
+        jrd_resp.status_code = 200
+        jrd_resp.json.return_value = jrd
+        actor_resp = Mock()
+        actor_resp.status_code = 200
+        actor_resp.json.return_value = actor
+        actor_resp.raise_for_status.return_value = None
+
+        def side_effect(url, *args, **kwargs):
+            if url == "https://remote.example/.well-known/webfinger":
+                return jrd_resp
+            if url == actor["id"]:
+                return actor_resp
+            raise AssertionError(f"unexpected url {url}")
+
+        mock_get.side_effect = side_effect
+        url = reverse("search_movies")
+        resp = self.client.get(url, {"q": "@alice@remote.example"})
+        self.assertContains(
+            resp, reverse("remote_profile", args=["remote.example", "alice"])
+        )
+        self.assertTrue(
+            FediRemoteActor.objects.filter(id="https://remote.example/actors/alice").exists()
+        )
+
+    @patch("requests.get")
+    def test_search_profiles_jrd_without_self_link(self, mock_get):
+        jrd_resp = Mock()
+        jrd_resp.status_code = 200
+        jrd_resp.json.return_value = {"links": []}
+        mock_get.return_value = jrd_resp
+        url = reverse("search_movies")
+        resp = self.client.get(url, {"q": "@alice@remote.example"})
+        self.assertEqual(resp.context["results"], [])
+        self.assertFalse(FediRemoteActor.objects.exists())
 
     def test_search_does_not_duplicate_local_follow(self):
         User = get_user_model()
