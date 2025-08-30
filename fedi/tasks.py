@@ -1,5 +1,7 @@
 import time
 from datetime import timedelta
+from urllib.parse import urlparse
+
 from django.conf import settings
 from django.utils import timezone
 
@@ -98,6 +100,16 @@ def deliver_activity(activity_id, follower_id):
         return False
 
 
+def deliver_activity_locally(activity_id, follower_id):
+    """Record a delivery for a local follower without HTTP."""
+    try:
+        act = FediActivity.objects.get(id=activity_id)
+        fol = FediFollower.objects.get(id=follower_id)
+    except Exception:
+        return False
+    log_evt("delivery.local", follower_id=fol.id, ap_id=act.ap_id)
+    return True
+
 def backfill_posts(follower_id, limit: int = 20, max_age_days: int = 90) -> int:
     """Push the most recent activities to a newly accepted follower.
 
@@ -140,7 +152,11 @@ def backfill_posts(follower_id, limit: int = 20, max_age_days: int = 90) -> int:
     delivered = 0
     log_evt("backfill.start", follower_id=fol.id, activities=len(activities))
     for act in reversed(activities):
-        deliver_activity(act.id, fol.id)
+        local_domain = urlparse(settings.ACTIVITYPUB_DOMAIN).hostname
+        if urlparse(fol.remote_actor_id).hostname == local_domain:
+            deliver_activity_locally(act.id, fol.id)
+        else:
+            deliver_activity(act.id, fol.id)
         delivered += 1
         time.sleep(0.2)
     log_evt("backfill.done", follower_id=fol.id, delivered=delivered)

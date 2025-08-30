@@ -1806,7 +1806,13 @@ def inbox(request, username):
                     like_id=rid,
                     deleted=True,
                 )
-                return HttpResponse(status=202)
+    if activity_type == "Accept":
+        remote_actor_id = activity.get("actor")
+        if remote_actor_id:
+            FediFollowing.objects.filter(
+                actor=actor, remote_actor_id=remote_actor_id
+            ).update(state=FediFollowing.ACCEPTED)
+        return HttpResponse(status=202)
 
     if activity_type == "Follow":
         if not obj_id or not same_host_path(obj_id, actor_url):
@@ -1983,8 +1989,9 @@ def inbox(request, username):
         if isinstance(obj, dict) and obj.get("type") == "Follow" and obj.get(
             "object"
         ) == actor_url:
+            rid = normalize_ap_id(obj.get("actor"))
             qs = FediFollower.objects.filter(
-                actor=actor, remote_actor_id=obj.get("actor")
+                actor=actor, remote_actor_id=rid
             )
             deleted, _ = qs.delete()
             log_evt(
