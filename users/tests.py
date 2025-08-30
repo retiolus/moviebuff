@@ -212,3 +212,38 @@ class GravatarTests(TestCase):
             profile.avatar_url,
             "https://gravatar.com/avatar/abc123?s=400&d=mp&r=g",
         )
+
+    @patch("users.models.requests.get")
+    def test_update_gravatar_slug_via_settings_success(self, mock_get):
+        mock_get.return_value.status_code = 200
+        mock_get.return_value.json.return_value = {"hash": "abc123"}
+        mock_get.return_value.raise_for_status.return_value = None
+        self.client.login(username="zoe", password="pwd")
+        url = reverse("settings")
+        resp = self.client.post(
+            url, {"gravatar_slug": "newslug"}, follow=True
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Avatar updated from Gravatar")
+        profile = self.user.userprofile
+        profile.refresh_from_db()
+        self.assertEqual(
+            profile.avatar_url,
+            "https://gravatar.com/avatar/abc123?s=400&d=mp&r=g",
+        )
+        self.assertEqual(profile.gravatar_slug, "newslug")
+
+    @patch("users.models.requests.get")
+    def test_update_gravatar_slug_via_settings_error(self, mock_get):
+        mock_get.side_effect = Exception("boom")
+        self.client.login(username="zoe", password="pwd")
+        url = reverse("settings")
+        resp = self.client.post(
+            url, {"gravatar_slug": "badslug"}, follow=True
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Could not fetch Gravatar profile")
+        profile = self.user.userprofile
+        profile.refresh_from_db()
+        self.assertIsNone(profile.avatar_url)
+        self.assertEqual(profile.gravatar_slug, "badslug")

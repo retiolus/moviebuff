@@ -15,11 +15,19 @@
   <li class="nav-item"><a class="nav-link{% if tab == 'privacy' %} active{% endif %}" href="?tab=privacy">Privacy</a></li>
 </ul>
 {% if tab == 'account' %}
-<div class="mb-3">
-  <label for="email" class="form-label">Email</label>
-  <input type="email" class="form-control" id="email" value="{{ request.user.email }}" readonly>
-</div>
-<p><a class="btn btn-secondary btn-sm" href="{% url 'password_change' %}">Change password</a></p>
+<form method="post">
+  {% csrf_token %}
+  <div class="mb-3">
+    <label for="email" class="form-label">Email</label>
+    <input type="email" class="form-control" id="email" value="{{ request.user.email }}" readonly>
+  </div>
+  <div class="mb-3">
+    <label for="id_gravatar_slug" class="form-label">Gravatar slug</label>
+    <input type="text" class="form-control" id="id_gravatar_slug" name="gravatar_slug" value="{{ profile.gravatar_slug|default_if_none:'' }}">
+  </div>
+  <p><a class="btn btn-secondary btn-sm" href="{% url 'password_change' %}">Change password</a></p>
+  <button type="submit" class="btn btn-primary">Save</button>
+</form>
 {% elif tab == 'federation' %}
 <form method="post">
   {% csrf_token %}

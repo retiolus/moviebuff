@@ -436,12 +436,33 @@ def delete_activity(request, username):
 def settings_view(request):
     profile = get_or_create_profile(request.user)
     if request.method == "POST":
-        profile.fedi_enabled = bool(request.POST.get("fedi_enabled"))
-        profile.fedi_discoverable = bool(request.POST.get("fedi_discoverable"))
-        profile.fedi_watchlist = bool(request.POST.get("fedi_watchlist"))
-        profile.fedi_watched = bool(request.POST.get("fedi_watched"))
-        profile.fedi_rating_review = bool(request.POST.get("fedi_rating_review"))
-        profile.save()
+        updated_fields = []
+        # --- Federation settings -----------------------------------------
+        for field in [
+            "fedi_enabled",
+            "fedi_discoverable",
+            "fedi_watchlist",
+            "fedi_watched",
+            "fedi_rating_review",
+        ]:
+            if field in request.POST:
+                setattr(profile, field, bool(request.POST.get(field)))
+                updated_fields.append(field)
+        # --- Gravatar ----------------------------------------------------
+        if "gravatar_slug" in request.POST:
+            slug = request.POST.get("gravatar_slug", "").strip()
+            if profile.gravatar_slug != slug:
+                profile.gravatar_slug = slug or None
+                updated_fields.append("gravatar_slug")
+                if slug:
+                    if profile.update_avatar_from_gravatar():
+                        messages.success(request, "Avatar updated from Gravatar")
+                    else:
+                        messages.error(
+                            request, "Could not fetch Gravatar profile"
+                        )
+        if updated_fields:
+            profile.save(update_fields=updated_fields)
         messages.success(request, "Settings saved")
         return redirect("settings")
     return render(
