@@ -60,6 +60,15 @@ def _upsert_review_note(user, movie, watched):
         "content": content,
         "published": now,
     }
+    if movie:
+        movie_obj = {}
+        if movie.tmdb_id is not None:
+            movie_obj["tmdb_id"] = movie.tmdb_id
+        if movie.imdb_id:
+            movie_obj["imdb_id"] = movie.imdb_id
+        if movie_obj:
+            # ActivityStreams 2.0 § 3.3 allows custom extension properties
+            note["movie"] = movie_obj
     if movie.poster_url_card:
         note["attachment"] = _build_attachment(movie.poster_url_card, movie)
 
@@ -157,6 +166,15 @@ def _create_note(user, content, attachment_url=None, kind=None, movie=None):
         "content": content,
         "published": now,
     }
+    if movie:
+        movie_obj = {}
+        if movie.tmdb_id is not None:
+            movie_obj["tmdb_id"] = movie.tmdb_id
+        if movie.imdb_id:
+            movie_obj["imdb_id"] = movie.imdb_id
+        if movie_obj:
+            # ActivityStreams 2.0 § 3.3 allows custom extension properties
+            note["movie"] = movie_obj
     if attachment_url:
         note["attachment"] = _build_attachment(attachment_url, movie)
 
