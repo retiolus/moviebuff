@@ -413,10 +413,29 @@ def webfinger(request):
     if not resource:
         raise Http404
 
-    match = re.match(r"^acct:([^@]+)@([^@]+)$", resource)
-    if not match:
-        raise Http404
-    username, domain = match.groups()
+    # Accept either a WebFinger acct: URI or an HTTPS profile/actor URL
+    username = None
+    domain = None
+    subject = resource
+
+    if resource.startswith("acct:"):
+        match = re.match(r"^acct:([^@]+)@([^@]+)$", resource)
+        if not match:
+            raise Http404
+        username, domain = match.groups()
+        subject = f"acct:{username}@{domain}"
+    else:
+        parsed = urlparse(resource)
+        # WebFinger supports 'https' URIs as query targets (RFC 7033 §4.5)
+        if parsed.scheme != "https":
+            raise Http404
+        domain = parsed.hostname
+        match = re.match(r"^/(?:users|user)/([^/]+)/?", parsed.path)
+        if not match:
+            raise Http404
+        username = match.group(1)
+        # Canonicalize subject to the actor URL (RFC 7033 §4.4.1)
+        subject = absolute_url(reverse("actor", args=[username]))
 
     parsed_domain = urlparse(settings.ACTIVITYPUB_DOMAIN.rstrip("/"))
     host = parsed_domain.hostname
@@ -435,9 +454,15 @@ def webfinger(request):
 
     actor_url = absolute_url(reverse("actor", args=[username]))
     profile_url = absolute_url(reverse("user_profile_legacy", args=[username]))
+    aliases = [profile_url]
+    if resource.startswith("acct:"):
+        aliases.append(actor_url)
+    else:
+        aliases.append(f"acct:{username}@{host}")
+
     data = {
-        "subject": f"acct:{username}@{host}",
-        "aliases": [profile_url, actor_url],
+        "subject": subject,
+        "aliases": aliases,
         "links": [
             {
                 "rel": "self",
