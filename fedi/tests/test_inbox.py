@@ -35,6 +35,17 @@ from fedi.log import FediJsonFormatter
 AP_CT = 'application/ld+json; profile="https://www.w3.org/ns/activitystreams"'
 
 
+class ImmediateThread:
+    def __init__(self, target=None, args=(), kwargs=None, daemon=None):
+        self.target = target
+        self.args = args
+        self.kwargs = kwargs or {}
+
+    def start(self):
+        if self.target:
+            self.target(*self.args, **self.kwargs)
+
+
 @override_settings(
     ACTIVITYPUB_ENABLED=True,
     ACTIVITYPUB_DOMAIN="https://example.com",
@@ -121,6 +132,7 @@ class InboxTests(TestCase):
             "HTTP_SIGNATURE": headers["Signature"],
         }
 
+    @patch("fedi.views.threading.Thread", ImmediateThread)
     @patch("fedi.views.requests.post")
     @patch("fedi.utils.requests.get")
     def test_follow_accept(self, mock_get, mock_post):
@@ -166,6 +178,7 @@ class InboxTests(TestCase):
         ).decode()
         self.assertEqual(headers["Digest"], expected_digest)
 
+    @patch("fedi.views.threading.Thread", ImmediateThread)
     @patch("fedi.views.requests.post")
     @patch("fedi.utils.requests.get")
     def test_follow_accept_non_moviebuff_actor(self, mock_get, mock_post):
@@ -197,6 +210,7 @@ class InboxTests(TestCase):
         self.assertEqual(sent["type"], "Accept")
 
     @patch("fedi.views.backfill_posts")
+    @patch("fedi.views.threading.Thread", ImmediateThread)
     @patch("fedi.views.requests.post")
     @patch("fedi.utils.requests.get")
     def test_follow_accept_triggers_backfill(
@@ -224,6 +238,7 @@ class InboxTests(TestCase):
         self.assertEqual(follower.state, FediFollower.ACCEPTED)
         mock_backfill.assert_called_once_with(follower.id)
 
+    @patch("fedi.views.threading.Thread", ImmediateThread)
     @patch("fedi.views.requests.post")
     @patch("fedi.utils.requests.get")
     def test_follow_accept_ld_json_profile(self, mock_get, mock_post):
@@ -252,6 +267,7 @@ class InboxTests(TestCase):
         self.assertEqual(follower.remote_actor_id, self.remote_actor)
         mock_post.assert_called_once()
 
+    @patch("fedi.views.threading.Thread", ImmediateThread)
     @patch("fedi.views.requests.post")
     @patch("fedi.utils.requests.get")
     def test_follow_accept_logs(self, mock_get, mock_post):
@@ -294,6 +310,7 @@ class InboxTests(TestCase):
             events["accept.send.result"]["request_id"],
         )
 
+    @patch("fedi.views.threading.Thread", ImmediateThread)
     @patch("fedi.views.requests.post")
     @patch("fedi.utils.requests.get")
     def test_follow_accept_object_dict(self, mock_get, mock_post):
@@ -319,6 +336,7 @@ class InboxTests(TestCase):
         self.assertEqual(follower.state, FediFollower.ACCEPTED)
         mock_post.assert_called_once()
 
+    @patch("fedi.views.threading.Thread", ImmediateThread)
     @patch("fedi.views.requests.post")
     @patch("fedi.utils.requests.get")
     def test_follow_accept_shared_inbox(self, mock_get, mock_post):
@@ -689,6 +707,7 @@ class InboxTests(TestCase):
         self.assertEqual(FediFollower.objects.count(), 0)
         mock_post.assert_not_called()
 
+    @patch("fedi.views.threading.Thread", ImmediateThread)
     @patch("fedi.views.requests.post")
     @patch("fedi.utils.requests.get")
     def test_follow_accept_after_reenable(self, mock_get, mock_post):
