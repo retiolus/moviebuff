@@ -4,7 +4,7 @@ from django.http import JsonResponse, Http404, HttpResponse, StreamingHttpRespon
 from django.urls import reverse
 from django.views.decorators.csrf import csrf_exempt
 from django.core.cache import cache
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, render, redirect
 from django.core.paginator import Paginator
 from django.utils.safestring import mark_safe
 from django.utils.timesince import timesince
@@ -60,8 +60,32 @@ ALLOWED_ATTRS = {
 
 
 def _wants_activitypub(request):
+    """Return ``True`` if the client requests an ActivityStreams representation.
+
+    See ActivityPub §3.2 "Retrieving objects": servers MUST serve the
+    ActivityStreams object representation when the ``Accept`` header contains
+    ``application/ld+json; profile="https://www.w3.org/ns/activitystreams"`` and
+    SHOULD also do so for ``application/activity+json``.
+    """
     accept = request.META.get("HTTP_ACCEPT", "")
-    return "application/activity+json" in accept or "application/ld+json" in accept
+    for media_range in accept.split(","):
+        parts = [p.strip() for p in media_range.split(";")]
+        if not parts:
+            continue
+        mtype = parts[0]
+        params = {}
+        for param in parts[1:]:
+            if "=" in param:
+                k, v = param.split("=", 1)
+                params[k.strip()] = v.strip().strip('"')
+        if mtype == "application/activity+json":
+            return True
+        if (
+            mtype == "application/ld+json"
+            and params.get("profile") == "https://www.w3.org/ns/activitystreams"
+        ):
+            return True
+    return False
 
 
 def _is_activitypub_content_type(request) -> bool:
@@ -928,7 +952,7 @@ def note_shares(request, note_uuid):
 
 
 def note(request, activity_id):
-    """Render a permalink page for a Note."""
+    """Redirect to the canonical ``/notes/<uuid>`` permalink for this Note."""
     if not settings.ACTIVITYPUB_ENABLED:
         raise Http404
 
@@ -942,81 +966,10 @@ def note(request, activity_id):
         return HttpResponse(status=410)
 
     obj = activity.payload.get("object", {})
-    accept = request.META.get("HTTP_ACCEPT", "")
-    if "application/activity+json" in accept or "application/ld+json" in accept:
-        response = JsonResponse(obj, content_type="application/activity+json")
-        response["Vary"] = "Accept"
-        return response
-
-    url = obj.get("url")
-    mid = _extract_movie_id(obj.get("content")) or _extract_movie_id(url)
-    movie = Movie.objects.filter(id=mid).first() if mid else None
-    title = movie.title if movie else obj.get("content", "")
-    year = movie.release_date.year if movie and movie.release_date else None
-    attachment_url = _attachment_url(obj)
-    poster = movie.poster_url_small if movie else attachment_url
-    content = mark_safe(_sanitize_html(obj.get("content", "")))
-    tags = _build_tags(content)
-    created = activity.created_at
     note_id = obj.get("id")
-    reply_count = (
-        FediReply.objects.filter(parent_note_id=note_id, deleted_at__isnull=True)
-        .count()
-    )
-    meta = format_html(
-        '<time datetime="{}" title="{}">{} ago</time> • <a href="{}">Permalink</a> • <a href="{}">{} replies</a> • {}',
-        created.isoformat(),
-        created.strftime("%Y-%m-%d %H:%M"),
-        timesince(created),
-        note_id,
-        note_id,
-        reply_count,
-        activity.visibility.capitalize(),
-    )
-    headline_text = f"{title} ({year})" if year else title
-
-    context = {
-        "headline_text": headline_text,
-        "headline_href": url,
-        "thumb_url": poster,
-        "body_html": content,
-        "tags": tags,
-        "meta": meta,
-        "note_id": note_id,
-        "owner": getattr(activity.actor, "user", None),
-        "movie_id": getattr(movie, "id", None),
-    }
-
-    # Replies pour cette note (tri chronologique)
-    replies_qs = (
-        FediReply.objects.filter(parent_note_id=note_id, deleted_at__isnull=True)
-        .select_related("parent_reply")
-        .order_by("published", "id")
-    )
-    replies = list(replies_qs)
-    schedule_revalidation([(r.ap_id, FediRemoteState.REPLY) for r in replies])
-
-    # Construire un arbre (roots = replies top-level ; chaque reply a .children)
-    nodes_by_id = {}
-    roots = []
-    for r in replies:
-        r.child_nodes = []
-        nodes_by_id[r.id] = r
-    for r in replies:
-        if r.parent_reply_id:
-            parent = nodes_by_id.get(r.parent_reply_id)
-            if parent:
-                parent.child_nodes.append(r)
-            else:
-                # Parent manquant (edge-case) → considérer comme racine
-                roots.append(r)
-        else:
-            roots.append(r)
-
-    context["reply_tree"] = roots
-    response = render(request, "fedi/note.html", context)
-    response["Vary"] = "Accept"
-    return response
+    if note_id:
+        return redirect(note_id)
+    raise Http404
 
 
 @csrf_exempt

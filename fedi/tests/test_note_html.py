@@ -137,6 +137,13 @@ class NoteHTMLTests(TestCase):
         self.assertJSONEqual(response.content, self.note_obj)
         self.assertIn("Accept", response["Vary"])
 
+    def test_note_ld_json_without_profile(self):
+        response = self.client.get(
+            f"/notes/{self.note_uuid}", HTTP_ACCEPT="application/ld+json"
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "text/html; charset=utf-8")
+
     def test_note_gone(self):
         activity = FediActivity.objects.first()
         activity.deleted_at = timezone.now()
