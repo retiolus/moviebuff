@@ -193,8 +193,8 @@ def _extract_delete_target_id(obj) -> str:
     return ""
 
 
-def _ensure_movie_from_note(obj: dict) -> None:
-    """Ensure local ``Movie`` exists for a custom ``movie`` property.
+def _ensure_movie_from_note(obj: dict) -> Movie | None:
+    """Ensure local ``Movie`` exists for a custom ``movie`` property and return it.
 
     ActivityStreams 2.0 Core §3.3 allows objects to be extended with
     non-standard properties such as ``movie``. MovieBuff uses ``tmdb_id`` and
@@ -202,11 +202,11 @@ def _ensure_movie_from_note(obj: dict) -> None:
     """
     movie_obj = obj.get("movie")
     if not isinstance(movie_obj, dict):
-        return
+        return None
     tmdb_id = movie_obj.get("tmdb_id")
     imdb_id = movie_obj.get("imdb_id")
     if tmdb_id is None and not imdb_id:
-        return
+        return None
     movie = ensure_movie(
         tmdb_id=tmdb_id,
         imdb_id=imdb_id,
@@ -215,15 +215,17 @@ def _ensure_movie_from_note(obj: dict) -> None:
         release_date=timezone.now().date(),
         tmdb_poster_path="",
     )
+    # Without a TMDb identifier we cannot enrich metadata, but we still return
+    # the ensured ``Movie`` instance.
     if not movie.tmdb_id:
-        return
+        return movie
     if movie.title and movie.overview and movie.release_date and movie.tmdb_poster_path:
-        return
+        return movie
     try:
         connector = TMDbConnector(api_key=settings.TMDB_API_KEY)
         data = connector.get_movie_details(movie.tmdb_id)
     except Exception:
-        return
+        return movie
     mapping = {
         "title": "title",
         "overview": "overview",
@@ -244,6 +246,7 @@ def _ensure_movie_from_note(obj: dict) -> None:
             fields.append(dest)
     if fields:
         movie.save(update_fields=fields)
+    return movie
 
 
 def render_timeline(request, user):
@@ -274,14 +277,21 @@ def render_timeline(request, user):
     page_obj = paginator.get_page(request.GET.get("page"))
     movie_ids = []
     note_ids = []
+    note_movies: dict[str, int] = {}
     for act in page_obj.object_list:
         obj = act["payload"].get("object", {})
-        mid = (
-            _extract_movie_id(obj.get("content"))
-            or _extract_movie_id(obj.get("url"))
-        )
-        if mid:
-            movie_ids.append(mid)
+        movie = _ensure_movie_from_note(obj)
+        if movie:
+            movie_ids.append(movie.id)
+            note_movies[obj.get("id", "")] = movie.id
+        else:
+            mid = (
+                _extract_movie_id(obj.get("content"))
+                or _extract_movie_id(obj.get("url"))
+            )
+            if mid:
+                movie_ids.append(mid)
+                note_movies[obj.get("id", "")] = mid
         note_id = obj.get("id")
         if note_id:
             note_ids.append(note_id)
@@ -298,8 +308,8 @@ def render_timeline(request, user):
     for act in page_obj.object_list:
         obj = act["payload"].get("object", {})
         url = obj.get("url")
-        mid = _extract_movie_id(obj.get("content")) or _extract_movie_id(url)
-        movie = movies.get(mid)
+        mid = note_movies.get(obj.get("id"))
+        movie = movies.get(mid) if mid else None
         title = movie.title if movie else obj.get("content", "")
         year = (
             movie.release_date.year if movie and movie.release_date else None
@@ -383,13 +393,20 @@ def local_timeline(request):
     page_obj = paginator.get_page(request.GET.get("page"))
     movie_ids = []
     note_ids = []
+    note_movies: dict[str, int] = {}
     for act in page_obj.object_list:
         obj = act["payload"].get("object", {})
-        mid = _extract_movie_id(obj.get("content")) or _extract_movie_id(
-            obj.get("url")
-        )
-        if mid:
-            movie_ids.append(mid)
+        movie = _ensure_movie_from_note(obj)
+        if movie:
+            movie_ids.append(movie.id)
+            note_movies[obj.get("id", "")] = movie.id
+        else:
+            mid = _extract_movie_id(obj.get("content")) or _extract_movie_id(
+                obj.get("url")
+            )
+            if mid:
+                movie_ids.append(mid)
+                note_movies[obj.get("id", "")] = mid
         note_id = obj.get("id")
         if note_id:
             note_ids.append(note_id)
@@ -406,8 +423,8 @@ def local_timeline(request):
     for act in page_obj.object_list:
         obj = act["payload"].get("object", {})
         url = obj.get("url")
-        mid = _extract_movie_id(obj.get("content")) or _extract_movie_id(url)
-        movie = movies.get(mid)
+        mid = note_movies.get(obj.get("id"))
+        movie = movies.get(mid) if mid else None
         title = movie.title if movie else obj.get("content", "")
         year = movie.release_date.year if movie and movie.release_date else None
         attachment_url = _attachment_url(obj)
@@ -981,8 +998,10 @@ def note_object(request, note_uuid):
         return response
 
     url = obj.get("url")
-    mid = _extract_movie_id(obj.get("content")) or _extract_movie_id(url)
-    movie = Movie.objects.filter(id=mid).first() if mid else None
+    movie = _ensure_movie_from_note(obj)
+    if not movie:
+        mid = _extract_movie_id(obj.get("content")) or _extract_movie_id(url)
+        movie = Movie.objects.filter(id=mid).first() if mid else None
     title = movie.title if movie else obj.get("content", "")
     year = movie.release_date.year if movie and movie.release_date else None
     attachment_url = _attachment_url(obj)
