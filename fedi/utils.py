@@ -276,7 +276,10 @@ def webfinger_discover(username: str, host: str) -> str | None:
         resp = requests.get(
             f"https://{host}/.well-known/webfinger",
             params={"resource": resource},
-            headers={"Accept": "application/jrd+json"},
+            headers={
+                "Accept": "application/jrd+json",
+                "User-Agent": settings.ACTIVITYPUB_USER_AGENT,
+            },
             timeout=10,
         )
     except requests.RequestException:
@@ -642,4 +645,3 @@ def enqueue_fanout(activity: FediActivity) -> int:
             created += 1
     log_evt("fanout.done", deliveries=created)
     return created
-

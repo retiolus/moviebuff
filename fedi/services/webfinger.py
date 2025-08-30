@@ -48,7 +48,10 @@ def discover_actor(username: str, host: str) -> Tuple[str, ActorInfo, str, str]:
         resp = requests.get(
             f"https://{host}/.well-known/webfinger",
             params={"resource": resource},
-            headers={"Accept": "application/jrd+json"},
+            headers={
+                "Accept": "application/jrd+json",
+                "User-Agent": settings.ACTIVITYPUB_USER_AGENT,
+            },
             timeout=10,
         )
     except requests.RequestException as exc:  # pragma: no cover

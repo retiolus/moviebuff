@@ -288,7 +288,9 @@ parsed_domain = urlparse(ACTIVITYPUB_DOMAIN)
 if parsed_domain.scheme != "https" or not parsed_domain.netloc:
     raise ImproperlyConfigured("ACTIVITYPUB_DOMAIN must be an https URL")
 ACTIVITYPUB_DOMAIN = urlunparse(("https", parsed_domain.netloc, "", "", "", ""))
-ACTIVITYPUB_USER_AGENT = env('ACTIVITYPUB_USER_AGENT', default='moviebuff-activitypub')
+# Default User-Agent for ActivityPub outbound requests
+# Use a simple, consistent product token by default.
+ACTIVITYPUB_USER_AGENT = env('ACTIVITYPUB_USER_AGENT', default='MovieBuff')
 MOVIEBUFF_VERSION = env('MOVIEBUFF_VERSION', default='0.1.0')
 FEDI_INBOX_MAX_BODY = env.int('FEDI_INBOX_MAX_BODY', default=64 * 1024)
 FEDI_INBOX_RATELIMIT = env.int('FEDI_INBOX_RATELIMIT', default=30)

@@ -97,7 +97,7 @@ def _http_get_ap(
     """
     headers = {
         "Accept": AcceptHeader,
-        "User-Agent": "MovieBuff-Fedi/1.0",
+        "User-Agent": settings.ACTIVITYPUB_USER_AGENT,
     }
     if etag:
         headers["If-None-Match"] = etag
