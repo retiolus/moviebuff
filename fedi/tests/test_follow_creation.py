@@ -12,6 +12,17 @@ from fedi.views import inbox
 AP_CT = 'application/ld+json; profile="https://www.w3.org/ns/activitystreams"'
 
 
+class ImmediateThread:
+    def __init__(self, target=None, args=(), kwargs=None, daemon=None):
+        self.target = target
+        self.args = args
+        self.kwargs = kwargs or {}
+
+    def start(self):
+        if self.target:
+            self.target(*self.args, **self.kwargs)
+
+
 @override_settings(
     ACTIVITYPUB_ENABLED=True,
     ACTIVITYPUB_DOMAIN="https://example.com",
@@ -121,6 +132,7 @@ class FollowCreationTests(TestCase):
         self.assertEqual(captured["headers"]["Content-Type"], AP_CT)
         self.assertEqual(captured["headers"]["Accept"], AP_CT)
 
+    @patch("fedi.views.threading.Thread", ImmediateThread)
     @patch("fedi.views.requests.post")
     @patch("fedi.views.fetch_actor")
     def test_incoming_follow_accepts_non_moviebuff(self, mock_fetch, mock_post):
@@ -148,6 +160,7 @@ class FollowCreationTests(TestCase):
         follower = FediFollower.objects.get()
         self.assertEqual(follower.state, FediFollower.ACCEPTED)
 
+    @patch("fedi.views.threading.Thread", ImmediateThread)
     @patch("fedi.views.requests.post")
     @patch("fedi.views.fetch_actor")
     def test_incoming_follow_accepts_moviebuff(self, mock_fetch, mock_post):

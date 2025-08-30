@@ -23,6 +23,7 @@ import uuid
 import logging
 import bleach
 import mimetypes
+import threading
 
 from django.db.models import Count
 from .models import (
@@ -2352,82 +2353,83 @@ def inbox(request, username):
                     **log_extra,
                 )
                 log_evt("accept.sign", key_id=f"{actor_url}#main-key")
-                log_evt(
-                    "accept.send.attempt",
-                    follower_id=follower.id,
-                    target_inbox_url=target_inbox_url,
-                    timeout_s=10,
-                )
-                logging.getLogger("fedi.http").debug(
-                    "Outgoing POST",
-                    extra={
-                        "target_url": target_inbox_url,
-                        "body": body.decode(),
-                        "headers": headers,
-                    },
-                )
-                start = time.monotonic()
-                error_class = error_msg = None
-                try:
-                    resp = requests.post(
-                        target_inbox_url, data=body, headers=headers, timeout=10
-                    )
-                    status_obj = getattr(resp, "status_code", None)
-                    status = status_obj if isinstance(status_obj, int) else None
-                except Exception as exc:  # pragma: no cover - network errors
-                    resp = None
-                    status = None
-                    error_class = exc.__class__.__name__
-                    error_msg = str(exc)
-                elapsed_ms = int((time.monotonic() - start) * 1000)
-                if resp is None:
-                    ok = False
-                else:
-                    ok = 200 <= resp.status_code < 300
-                if status is not None:
-                    follower.last_http_status = status
-                if ok:
-                    new_state = FediFollower.ACCEPTED
-                else:
-                    new_state = FediFollower.PENDING
-                    if resp is not None:
-                        follower.last_error = str(getattr(resp, "text", ""))
-                state_transition = f"{FediFollower.PENDING}->{new_state}"
-                follower.state = new_state
-                follower.save()
-                log_evt(
-                    "accept.send.result",
-                    follower_id=follower.id,
-                    status=status,
-                    ok=ok,
-                    elapsed_ms=elapsed_ms,
-                    last_http_status=status,
-                    state_transition=state_transition,
-                    error_type=error_class,
-                    error_message=error_msg,
-                )
-                if new_state == FediFollower.ACCEPTED:
-                    try:
-                        if getattr(settings, "FEDI_DELIVERY_ASYNC", False) and hasattr(
-                            backfill_posts, "delay"
-                        ):
-                            backfill_posts.delay(follower.id)
-                        else:
-                            backfill_posts(follower.id)
-                    except Exception as exc:  # pragma: no cover - background errors
-                        log_evt(
-                            "backfill.error",
-                            follower_id=follower.id,
-                            error=str(exc),
-                        )
-                if state_transition != f"{FediFollower.PENDING}->{FediFollower.PENDING}":
+
+                def _send_accept():
                     log_evt(
-                        "follower.state.change",
+                        "accept.send.attempt",
                         follower_id=follower.id,
-                        from_=FediFollower.PENDING,
-                        to=new_state,
-                        last_http_status=status,
+                        target_inbox_url=target_inbox_url,
+                        timeout_s=10,
                     )
+                    logging.getLogger("fedi.http").debug(
+                        "Outgoing POST",
+                        extra={
+                            "target_url": target_inbox_url,
+                            "body": body.decode(),
+                            "headers": headers,
+                        },
+                    )
+                    start = time.monotonic()
+                    error_class = error_msg = None
+                    try:
+                        resp = requests.post(
+                            target_inbox_url, data=body, headers=headers, timeout=10
+                        )
+                        status_obj = getattr(resp, "status_code", None)
+                        status = status_obj if isinstance(status_obj, int) else None
+                    except Exception as exc:  # pragma: no cover - network errors
+                        resp = None
+                        status = None
+                        error_class = exc.__class__.__name__
+                        error_msg = str(exc)
+                    elapsed_ms = int((time.monotonic() - start) * 1000)
+                    ok = bool(resp and 200 <= resp.status_code < 300)
+                    if status is not None:
+                        follower.last_http_status = status
+                    if ok:
+                        new_state = FediFollower.ACCEPTED
+                    else:
+                        new_state = FediFollower.PENDING
+                        if resp is not None:
+                            follower.last_error = str(getattr(resp, "text", ""))
+                    state_transition = f"{FediFollower.PENDING}->{new_state}"
+                    follower.state = new_state
+                    follower.save()
+                    log_evt(
+                        "accept.send.result",
+                        follower_id=follower.id,
+                        status=status,
+                        ok=ok,
+                        elapsed_ms=elapsed_ms,
+                        last_http_status=status,
+                        state_transition=state_transition,
+                        error_type=error_class,
+                        error_message=error_msg,
+                    )
+                    if new_state == FediFollower.ACCEPTED:
+                        try:
+                            if getattr(settings, "FEDI_DELIVERY_ASYNC", False) and hasattr(
+                                backfill_posts, "delay"
+                            ):
+                                backfill_posts.delay(follower.id)
+                            else:
+                                backfill_posts(follower.id)
+                        except Exception as exc:  # pragma: no cover - background errors
+                            log_evt(
+                                "backfill.error",
+                                follower_id=follower.id,
+                                error=str(exc),
+                            )
+                    if state_transition != f"{FediFollower.PENDING}->{FediFollower.PENDING}":
+                        log_evt(
+                            "follower.state.change",
+                            follower_id=follower.id,
+                            from_=FediFollower.PENDING,
+                            to=new_state,
+                            last_http_status=status,
+                        )
+
+                threading.Thread(target=_send_accept, daemon=True).start()
             else:
                 log_evt(
                     "accept.skipped.no_inbox",
