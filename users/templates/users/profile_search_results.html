@@ -19,7 +19,7 @@
           <div class="rounded-circle bg-secondary me-3" style="width:48px;height:48px;"></div>
         {% endif %}
         <div>
-          <a href="{{ prof.url }}"{% if not prof.is_local %} target="_blank" rel="noopener noreferrer"{% endif %}>{{ prof.display_name }}</a>
+          <a href="{{ prof.url }}">{{ prof.display_name }}</a>
           <div class="text-muted small">{{ prof.handle }}</div>
           <div class="text-muted small">{{ prof.followers }} followers • {{ prof.following }} following</div>
         </div>
