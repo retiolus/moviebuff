@@ -498,20 +498,29 @@ def enqueue_fanout(activity: FediActivity) -> int:
     followers = activity.actor.followers.filter(state=FediFollower.ACCEPTED)
     created = 0
     log_evt("fanout.start", ap_id=activity.ap_id, followers=followers.count())
+    local_domain = urlparse(settings.ACTIVITYPUB_DOMAIN).hostname
     for f in followers:
-        FediDelivery.objects.create(activity=activity, follower=f)
-        try:
-            from .tasks import deliver_activity
+        if urlparse(f.remote_actor_id).hostname == local_domain:
+            try:
+                from .tasks import deliver_activity_locally
 
-            if getattr(settings, "FEDI_DELIVERY_ASYNC", False) and hasattr(
-                deliver_activity, "delay"
-            ):
-                deliver_activity.delay(activity.id, f.id)
-            else:
-                deliver_activity(activity.id, f.id)
-        except Exception as exc:  # pragma: no cover - delivery errors
-            log_evt("fanout.enqueue.error", follower_id=f.id, error=str(exc))
-        created += 1
+                deliver_activity_locally(activity.id, f.id)
+            except Exception as exc:  # pragma: no cover - delivery errors
+                log_evt("fanout.enqueue.error", follower_id=f.id, error=str(exc))
+        else:
+            FediDelivery.objects.create(activity=activity, follower=f)
+            try:
+                from .tasks import deliver_activity
+
+                if getattr(settings, "FEDI_DELIVERY_ASYNC", False) and hasattr(
+                    deliver_activity, "delay"
+                ):
+                    deliver_activity.delay(activity.id, f.id)
+                else:
+                    deliver_activity(activity.id, f.id)
+            except Exception as exc:  # pragma: no cover - delivery errors
+                log_evt("fanout.enqueue.error", follower_id=f.id, error=str(exc))
+            created += 1
     log_evt("fanout.done", deliveries=created)
     return created
 
