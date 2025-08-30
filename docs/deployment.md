@@ -8,9 +8,11 @@ The steps below cover both a **development** environment and a full **production
 
 - **System**: Ubuntu/Debian or equivalent
 - **Dedicated user**: create a non-root account to own the code and run the
-  MovieBuff service. The examples below use a `moviebuff` user:
+  MovieBuff service. The examples below use a `moviebuff` user with a home
+  directory and login shell so you can switch to it for setup:
   ```bash
-  sudo adduser --system --group moviebuff
+  sudo adduser --system --group \
+      --home /home/moviebuff --shell /bin/bash moviebuff
   sudo su - moviebuff   # run subsequent commands as this user
   ```
 - **System packages**:
