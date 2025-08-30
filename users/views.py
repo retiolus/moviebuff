@@ -36,7 +36,7 @@ from fedi.views import (
     TIMELINE_PAGE_SIZE,
     _attachment_url,
 )
-from fedi.utils import enqueue_fanout
+from fedi.utils import enqueue_fanout, ap_actor
 from .models import get_or_create_profile
 
 def home(request):
@@ -418,7 +418,7 @@ def delete_activity(request, username):
         "@context": ["https://www.w3.org/ns/activitystreams"],
         "id": f"{actor.actor_id}/activities/{uuid4()}",
         "type": "Delete",
-        "actor": actor.actor_id,
+        "actor": ap_actor(actor),
         "object": note_id,
         "to": ["https://www.w3.org/ns/activitystreams#Public"],
         "cc": [actor.followers_url],

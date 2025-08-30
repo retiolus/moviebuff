@@ -479,10 +479,24 @@ def _activity_id() -> str:
     return absolute_url(reverse("activity", args=[uuid.uuid4()]))
 
 
+def ap_actor(actor) -> dict:
+    """Return minimal ActivityStreams representation for a local actor.
+
+    ActivityStreams 2.0 Vocabulary §2.3 defines the ``icon`` property for
+    representing an actor's avatar.
+    """
+    from users.models import get_or_create_profile
+
+    profile = get_or_create_profile(actor.user)
+    data = {"id": actor.actor_id, "type": "Person", "url": actor.actor_id}
+    if profile.avatar_url:
+        data["icon"] = {"type": "Image", "url": profile.avatar_url}
+    return data
+
 def ensure_addressing(actor, payload: dict, visibility: str = "public") -> dict:
     """Complète ``to``/``cc`` selon la visibilité et la spec."""
     payload.setdefault("@context", ["https://www.w3.org/ns/activitystreams"])
-    payload.setdefault("actor", actor.actor_id)
+    payload.setdefault("actor", ap_actor(actor))
     if visibility == "public":
         to = set(payload.get("to", []))
         cc = set(payload.get("cc", []))

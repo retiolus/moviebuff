@@ -10,7 +10,7 @@ import mimetypes
 
 from .models import Watchlist, Watched
 from fedi.models import FediActivity
-from fedi.utils import absolute_url, enqueue_fanout, should_publish_event
+from fedi.utils import absolute_url, enqueue_fanout, should_publish_event, ap_actor
 from activities.utils import build_activity_content
 
 PUBLIC = "https://www.w3.org/ns/activitystreams#Public"
@@ -90,7 +90,7 @@ def _upsert_review_note(user, movie, watched):
         "@context": ["https://www.w3.org/ns/activitystreams"],
         "id": activity_id,
         "type": activity_type,
-        "actor": actor.actor_id,
+        "actor": ap_actor(actor),
         "to": [PUBLIC],
         "cc": [actor.followers_url],
         "object": note,
@@ -193,7 +193,7 @@ def _create_note(user, content, attachment_url=None, kind=None, movie=None):
         "@context": ["https://www.w3.org/ns/activitystreams"],
         "id": activity_id,
         "type": "Create",
-        "actor": actor.actor_id,
+        "actor": ap_actor(actor),
         "to": [PUBLIC],
         "cc": [actor.followers_url],
         "object": note,
@@ -265,7 +265,7 @@ def watched_deleted(sender, instance, **kwargs):
         "@context": ["https://www.w3.org/ns/activitystreams"],
         "id": absolute_url(reverse("activity", args=[uuid4()])),
         "type": "Delete",
-        "actor": actor.actor_id if actor else "",
+        "actor": ap_actor(actor) if actor else "",
         "object": note_id,
         "to": [PUBLIC],
         "cc": [actor.followers_url] if actor else [],

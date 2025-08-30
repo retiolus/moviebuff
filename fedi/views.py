@@ -22,6 +22,7 @@ import time
 import uuid
 import logging
 import bleach
+import mimetypes
 
 from django.db.models import Count
 from .models import (
@@ -46,6 +47,7 @@ from .utils import (
     is_moviebuff_actor,
     build_signed_headers,
     post_activity,
+    ap_actor,
     same_host_path,
     normalize_ap_id,
     ensure_movie,
@@ -1141,6 +1143,16 @@ def webfinger(request):
             },
         ],
     }
+    if profile.avatar_url:
+        # WebFinger RFC 7033 §4.4 allows additional link relations such as avatars.
+        media_type, _ = mimetypes.guess_type(profile.avatar_url)
+        data["links"].append(
+            {
+                "rel": "http://webfinger.net/rel/avatar",
+                "type": media_type or "image/jpeg",
+                "href": profile.avatar_url,
+            }
+        )
     log_evt(
         "webfinger.get",
         resource=resource,
@@ -1202,6 +1214,10 @@ def actor(request, username):
         # Non-standard extension to advertise the software name as a fallback.
         "mb:software": "moviebuff",
     }
+    if profile.avatar_url:
+        # ActivityStreams 2.0 Vocabulary §2.3 allows Actors to expose an ``icon``
+        # image representing the user.
+        data["icon"] = {"type": "Image", "url": profile.avatar_url}
 
     response = JsonResponse(data, content_type="application/activity+json")
     response["Vary"] = "Accept"
@@ -2380,7 +2396,7 @@ def inbox(request, username):
                 "@context": ["https://www.w3.org/ns/activitystreams"],
                 "id": f"{actor_url}/accepts/{uuid.uuid4()}",
                 "type": "Accept",
-                "actor": actor_url,
+                "actor": ap_actor(actor),
                 "object": accept_object,
                 "to": [remote_actor_id],
             }
@@ -2483,7 +2499,7 @@ def inbox(request, username):
             reject = {
                 "@context": ["https://www.w3.org/ns/activitystreams"],
                 "type": "Reject",
-                "actor": actor_url,
+                "actor": ap_actor(actor),
                 "object": activity,
             }
             if remote_actor_id and target_inbox_url:
