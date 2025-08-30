@@ -12,6 +12,9 @@
                         <a class="nav-link {% if request.resolver_match.url_name == item.url_name %}active{% endif %}" href="{% url item.url_name %}">{{ item.label }}</a>
                     </li>
                     {% endfor %}
+                    <li class="nav-item">
+                        <a class="nav-link {% if request.resolver_match.url_name == 'subscribed_timeline' %}active{% endif %}" href="{% url 'subscribed_timeline' %}">Subscribed</a>
+                    </li>
                 {% else %}
                     <li class="nav-item">
                         <a class="nav-link {% if request.resolver_match.url_name == 'home' %}active{% endif %}" href="/">Home</a>
