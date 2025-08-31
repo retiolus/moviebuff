@@ -52,6 +52,8 @@ Following a remote actor sends a `Follow` activity and awaits an `Accept`. Once 
    - SQLite (default): `DATABASE_URL=sqlite:///db.sqlite3`
    - PostgreSQL: `DATABASE_URL=postgresql://user:password@localhost:5432/moviebuff`
 
+   See [Installing PostgreSQL on Debian 13](docs/deployment.md#installing-postgresql-on-debian-13) for setup instructions.
+
 3. The `DJANGO_ENV` variable selects the context (`development` or `production`) and toggles `DEBUG` outside of production.
 4. Start:
    - Development: `python manage.py runserver`

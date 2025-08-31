@@ -22,6 +22,35 @@ The steps below cover both a **development** environment and a full **production
   ```
 - (Optional) External database (PostgreSQL, etc.). MovieBuff uses SQLite by default.
 
+### Installing PostgreSQL on Debian 13
+
+If you prefer PostgreSQL over the default SQLite, install and configure it:
+
+```bash
+sudo apt update && sudo apt install postgresql postgresql-contrib
+sudo -u postgres createuser --pwprompt moviebuff
+createdb -O moviebuff moviebuff
+```
+
+Verify that the PostgreSQL service is running:
+
+```bash
+sudo systemctl status postgresql
+```
+
+Set `DATABASE_URL` in `.env` to connect to this database (see [`env/.env.example`](../env/.env.example)):
+
+```env
+DATABASE_URL=postgresql://moviebuff:your_password@localhost:5432/moviebuff
+```
+
+Optionally allow remote connections by editing `/etc/postgresql/*/main/postgresql.conf` (set `listen_addresses='*'`) and `/etc/postgresql/*/main/pg_hba.conf` to add a host entry. Enable PostgreSQL at boot and restart the service:
+
+```bash
+sudo systemctl enable postgresql
+sudo systemctl restart postgresql
+```
+
 ## 2. Clone the repository
 
 Run the commands below as the `moviebuff` user created above:
