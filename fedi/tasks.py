@@ -56,12 +56,14 @@ def process_inbox_activity(self, inbox_activity_id):
     :class:`~fedi.models.FediInboxActivity` and processed asynchronously.
     """
 
+    log_evt("inbox.process.start", inbox_activity_id=inbox_activity_id)
     try:
         rec = (
             FediInboxActivity.objects.select_related("actor", "actor__user")
             .get(id=inbox_activity_id)
         )
     except FediInboxActivity.DoesNotExist:
+        log_evt("inbox.process.missing", inbox_activity_id=inbox_activity_id)
         return False
 
     body_bytes = rec.body.encode()
@@ -75,10 +77,12 @@ def process_inbox_activity(self, inbox_activity_id):
 
     try:
         signed_actor, key_id = verify_http_signature(req)
+        log_evt("inbox.verify.ok", inbox_activity_id=rec.id, key_id=key_id)
     except HttpSignatureError as exc:
         rec.status = FediInboxActivity.FAILED
         rec.last_error = str(exc)
         rec.save(update_fields=["status", "last_error"])
+        log_evt("inbox.verify.failed", inbox_activity_id=rec.id, error=str(exc))
         return False
 
     try:
@@ -87,6 +91,7 @@ def process_inbox_activity(self, inbox_activity_id):
         rec.status = FediInboxActivity.FAILED
         rec.last_error = f"invalid json: {exc}"
         rec.save(update_fields=["status", "last_error"])
+        log_evt("inbox.activity.parse.error", inbox_activity_id=rec.id, error=str(exc))
         return False
 
     actor = rec.actor
@@ -95,6 +100,7 @@ def process_inbox_activity(self, inbox_activity_id):
 
     activity_type = activity.get("type", "")
     remote_actor_id = activity.get("actor")
+    log_evt("inbox.activity.parsed", inbox_activity_id=rec.id, type=activity_type)
     if isinstance(remote_actor_id, dict):
         remote_actor_id = remote_actor_id.get("id")
     obj = activity.get("object")
@@ -109,12 +115,18 @@ def process_inbox_activity(self, inbox_activity_id):
             rec.status = FediInboxActivity.PROCESSED
             rec.last_error = ""
             rec.save(update_fields=["status", "last_error"])
+            log_evt(
+                "inbox.accept.processed",
+                inbox_activity_id=rec.id,
+                remote_actor_id=remote_actor_id,
+            )
             return True
 
         if activity_type == "Follow":
             if not obj_id or not same_host_path(obj_id, actor_url):
                 rec.status = FediInboxActivity.PROCESSED
                 rec.save(update_fields=["status"])
+                log_evt("inbox.follow.ignored", inbox_activity_id=rec.id)
                 return True
             inbox_url = shared_inbox = target_inbox_url = ""
             remote_actor = {}
@@ -184,12 +196,23 @@ def process_inbox_activity(self, inbox_activity_id):
             rec.status = FediInboxActivity.PROCESSED
             rec.last_error = ""
             rec.save(update_fields=["status", "last_error"])
+            log_evt(
+                "inbox.follow.accepted",
+                inbox_activity_id=rec.id,
+                remote_actor_id=remote_actor_id,
+                follower_id=follower.id,
+            )
             return True
 
         # Unknown types are acknowledged without processing
         rec.status = FediInboxActivity.PROCESSED
         rec.last_error = ""
         rec.save(update_fields=["status", "last_error"])
+        log_evt(
+            "inbox.activity.unknown",
+            inbox_activity_id=rec.id,
+            type=activity_type,
+        )
         return True
 
     except Exception as exc:  # pragma: no cover - unexpected errors
@@ -198,15 +221,23 @@ def process_inbox_activity(self, inbox_activity_id):
         if rec.retry_count >= MAX_RETRY:
             rec.status = FediInboxActivity.FAILED
             rec.save(update_fields=["status", "retry_count", "last_error"])
+            log_evt("inbox.exception", inbox_activity_id=rec.id, error=str(exc))
             return False
         rec.save(update_fields=["retry_count", "last_error"])
         next_backoff_s = _calc_backoff(rec.retry_count)
+        log_evt(
+            "inbox.exception",
+            inbox_activity_id=rec.id,
+            error=str(exc),
+            next_backoff_s=next_backoff_s,
+        )
         raise self.retry(exc=exc, countdown=next_backoff_s)
 
 
 @shared_task(bind=True, max_retries=MAX_RETRY)
 def deliver_activity(self, activity_id, follower_id):
     """Livre l'activité au follower et met à jour ``FediDelivery``."""
+    log_evt("delivery.start", activity_id=activity_id, follower_id=follower_id)
     try:
         act = FediActivity.objects.select_related("actor", "actor__user").get(id=activity_id)
         fol = FediFollower.objects.get(id=follower_id)
@@ -244,6 +275,13 @@ def deliver_activity(self, activity_id, follower_id):
         if act.type == "Accept":
             log_evt(
                 "accept.send.attempt",
+                follower_id=fol.id,
+                target_inbox_url=target,
+                timeout_s=10,
+            )
+        else:
+            log_evt(
+                "delivery.attempt",
                 follower_id=fol.id,
                 target_inbox_url=target,
                 timeout_s=10,

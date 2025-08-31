@@ -73,6 +73,21 @@ Lancez le worker Celery :
 celery -A moviebuff worker -l info
 ```
 
+Pour lancer simultanément le worker et le serveur :
+
+```bash
+# Terminal 1 : worker
+celery -A moviebuff worker -l info
+# Terminal 2 : serveur Django
+python manage.py runserver
+```
+
+Pour le monitoring, Flower est disponible sur http://localhost:5555 si lancé via :
+
+```bash
+celery -A moviebuff flower
+```
+
 > Cette configuration n'est pas couverte par les spécifications ActivityPub ou WebFinger listées dans `AGENTS.md`.
 
 ## Migration SQLite → PostgreSQL
