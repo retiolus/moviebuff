@@ -57,6 +57,27 @@ Following a remote actor sends a `Follow` activity and awaits an `Accept`. Once 
    - Development: `python manage.py runserver`
    - Production: `gunicorn moviebuff.wsgi`
 
+## Migration SQLite → PostgreSQL
+
+1. Modifiez `DATABASE_URL` dans votre `.env` pour qu'il pointe vers PostgreSQL. L'extrait suivant de `env/.env.example` montre les deux variantes possibles :
+
+   ```env
+   # SQLite (par défaut)
+   DATABASE_URL=sqlite:///db.sqlite3
+   # PostgreSQL
+   DATABASE_URL=postgresql://user:password@localhost:5432/moviebuff
+   ```
+
+2. Exécutez la commande de migration :
+
+   ```bash
+   python manage.py migrate_sqlite_to_postgres
+   ```
+
+3. Vérifiez que les données ont bien été transférées puis redémarrez le serveur.
+
+> Cette fonctionnalité interne n’est pas couverte par les spécifications ActivityPub ou WebFinger référencées dans `AGENTS.md`.
+
 ## Deployment
 
 A step-by-step guide to configure a development or production server
