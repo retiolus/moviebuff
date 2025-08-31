@@ -3,6 +3,17 @@ from unittest.mock import patch, MagicMock
 
 from django.test import TestCase, RequestFactory, override_settings
 
+
+class ImmediateThread:
+    def __init__(self, target=None, args=(), kwargs=None, daemon=None):
+        self.target = target
+        self.args = args
+        self.kwargs = kwargs or {}
+
+    def start(self):
+        if self.target:
+            self.target(*self.args, **self.kwargs)
+
 from fedi.utils import post_activity
 from fedi.views import inbox
 
@@ -55,7 +66,10 @@ class DebugLoggingTests(TestCase):
     @patch("fedi.views.logging.getLogger")
     @patch("fedi.views.is_moviebuff_actor", return_value=True)
     @patch("fedi.views.fetch_actor")
-    def test_accept_follow_logs_request(self, mock_fetch, mock_mb, mock_get_logger, mock_post):
+    @patch("fedi.views.threading.Thread", new=ImmediateThread)
+    def test_accept_follow_logs_request(
+        self, mock_fetch, mock_mb, mock_get_logger, mock_post
+    ):
         mock_fetch.return_value = {"inbox": "https://remote.example/inbox"}
         mock_post.return_value = self._resp()
         logger = MagicMock()

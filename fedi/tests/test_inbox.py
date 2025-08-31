@@ -46,6 +46,7 @@ class ImmediateThread:
             self.target(*self.args, **self.kwargs)
 
 
+@patch("fedi.views.threading.Thread", ImmediateThread)
 @override_settings(
     ACTIVITYPUB_ENABLED=True,
     ACTIVITYPUB_DOMAIN="https://example.com",

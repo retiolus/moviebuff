@@ -3,7 +3,7 @@ from django.contrib.auth import get_user_model
 from django.utils import timezone
 from django.core.cache import cache
 from django.db import transaction
-from unittest.mock import patch
+from unittest.mock import patch, MagicMock
 
 from movies.models import Movie, Watchlist, Watched
 from fedi.models import FediActivity, FediFollower
@@ -113,8 +113,8 @@ class MovieActivityTests(TestCase):
         )
 
     @patch("fedi.tasks.deliver_activity")
-    def test_watched_logged_delivers_to_followers(self, deliver_mock):
-        deliver_mock.return_value = True
+    def test_watched_logged_delivers_to_followers(self, task_mock):
+        task_mock.delay = MagicMock()
         FediFollower.objects.create(
             actor=self.user.fediactor,
             remote_actor_id="https://remote.example/actor",
@@ -122,13 +122,16 @@ class MovieActivityTests(TestCase):
             shared_inbox="",
             state=FediFollower.ACCEPTED,
         )
-        with transaction.atomic():
+        with patch("django.db.transaction.on_commit") as on_commit_mock:
+            on_commit_mock.side_effect = lambda func, using=None: func()
             Watched.objects.create(
                 user=self.user,
                 movie=self.movie,
                 watched_date=timezone.now(),
             )
         self.assertEqual(FediActivity.objects.count(), 1)
+        task_mock.delay.assert_called_once()
+        task_mock.assert_not_called()
 
     def test_rating_updated_creates_activity(self):
         watched = Watched.objects.create(
