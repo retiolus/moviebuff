@@ -3,12 +3,6 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from django.test import TestCase, override_settings
-import django
-from django.core.management import call_command
-
-django.setup()
-call_command("migrate", run_syncdb=True, verbosity=0)
-
 from django.contrib.auth import get_user_model
 from fedi.tasks import deliver_activity, process_inbox_activity
 from fedi.models import (
