@@ -5,7 +5,8 @@ from pathlib import Path
 from django.conf import settings
 from django.core import serializers
 from django.core.management import BaseCommand, CommandError
-from django.db import connections
+from django.db import connections, transaction, utils
+from django.db.utils import OperationalError
 from django.apps import apps
 
 
@@ -22,6 +23,13 @@ class Command(BaseCommand):
         )
 
     def handle(self, *app_labels, **options):
+        try:
+            connections["default"].ensure_connection()
+        except OperationalError:
+            raise CommandError(
+                "Impossible de se connecter à PostgreSQL — vérifier utilisateur/mot de passe"
+            )
+
         sqlite_path = Path(settings.BASE_DIR) / "db.sqlite3"
         if not sqlite_path.exists():
             raise CommandError(f"SQLite database not found at {sqlite_path}")
@@ -52,8 +60,9 @@ class Command(BaseCommand):
                 except Exception:
                     continue
         data = serializers.serialize("json", objects)
-        for obj in serializers.deserialize("json", data):
-            obj.save(using="default")
+        with transaction.atomic(using="default"):
+            for obj in serializers.deserialize("json", data):
+                obj.save(using="default")
 
         backup = sqlite_path.with_suffix(".bak")
         sqlite_path.rename(backup)
