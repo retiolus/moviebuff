@@ -634,12 +634,7 @@ def enqueue_fanout(activity: FediActivity) -> int:
             try:
                 from .tasks import deliver_activity
 
-                if getattr(settings, "FEDI_DELIVERY_ASYNC", False) and hasattr(
-                    deliver_activity, "delay"
-                ):
-                    deliver_activity.delay(activity.id, f.id)
-                else:
-                    deliver_activity(activity.id, f.id)
+                deliver_activity.delay(activity.id, f.id)
             except Exception as exc:  # pragma: no cover - delivery errors
                 log_evt("fanout.enqueue.error", follower_id=f.id, error=str(exc))
             created += 1

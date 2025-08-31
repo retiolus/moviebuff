@@ -4,6 +4,7 @@ from urllib.parse import urlparse
 
 from django.conf import settings
 from django.utils import timezone
+from celery import shared_task
 
 from .models import FediActivity, FediFollower, FediDelivery
 from .utils import post_activity, fetch_actor, HttpSignatureError
@@ -19,7 +20,8 @@ def _choose_target(f: FediFollower) -> str:
     return f.inbox or f.shared_inbox or ""
 
 
-def deliver_activity(activity_id, follower_id):
+@shared_task(bind=True, max_retries=MAX_RETRY)
+def deliver_activity(self, activity_id, follower_id):
     """Livre l'activité au follower et met à jour ``FediDelivery``."""
     try:
         act = FediActivity.objects.select_related("actor", "actor__user").get(id=activity_id)
@@ -89,14 +91,13 @@ def deliver_activity(activity_id, follower_id):
                 retry=d.retry_count,
                 error=d.last_error,
             )
-            if d.status == FediDelivery.QUEUED and not getattr(
-                settings, "FEDI_DELIVERY_ASYNC", False
-            ):
-                time.sleep(BACKOFF_BASE ** d.retry_count)
-                return deliver_activity(activity_id, follower_id)
+            if d.status == FediDelivery.QUEUED:
+                raise self.retry(countdown=BACKOFF_BASE ** d.retry_count)
             return False
     except Exception as exc:  # pragma: no cover - unexpected errors
         log_evt("delivery.exception", error=str(exc))
+        if self.request.retries < MAX_RETRY:
+            raise self.retry(exc=exc, countdown=BACKOFF_BASE ** (self.request.retries + 1))
         return False
 
 
@@ -156,7 +157,7 @@ def backfill_posts(follower_id, limit: int = 20, max_age_days: int = 90) -> int:
         if urlparse(fol.remote_actor_id).hostname == local_domain:
             deliver_activity_locally(act.id, fol.id)
         else:
-            deliver_activity(act.id, fol.id)
+            deliver_activity.delay(act.id, fol.id)
         delivered += 1
         time.sleep(0.2)
     log_evt("backfill.done", follower_id=fol.id, delivered=delivered)

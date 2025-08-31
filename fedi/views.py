@@ -2283,8 +2283,12 @@ def inbox(request, username):
         if remote_actor_id:
             # Reuse the actor fetched during signature verification when possible
             # to avoid an extra network round-trip and reduce latency.
-            if isinstance(signed_actor, dict) and same_host_path(
+            use_signed = isinstance(signed_actor, dict) and same_host_path(
                 signed_actor.get("id", ""), remote_actor_id
+            )
+            if use_signed and (
+                signed_actor.get("inbox")
+                or signed_actor.get("endpoints", {}).get("sharedInbox")
             ):
                 remote_actor = signed_actor
             else:
