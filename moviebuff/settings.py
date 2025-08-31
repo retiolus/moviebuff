@@ -296,3 +296,13 @@ FEDI_SIGNED_FETCH_KEY_ID = env('FEDI_SIGNED_FETCH_KEY_ID', default='')
 FEDI_SIGNED_FETCH_PRIVATE_KEY = env('FEDI_SIGNED_FETCH_PRIVATE_KEY', default='')
 FEDI_SIGNED_FETCH_HOSTS = env.list('FEDI_SIGNED_FETCH_HOSTS', default=[])
 FEDI_PUSH_UPDATES_ENABLED = env.bool('FEDI_PUSH_UPDATES_ENABLED', default=False)
+
+# Celery configuration
+if DJANGO_ENV == 'test':
+    CELERY_BROKER_URL = env('CELERY_BROKER_URL', default='memory://')
+    CELERY_RESULT_BACKEND = env('CELERY_RESULT_BACKEND', default='cache+memory://')
+else:
+    CELERY_BROKER_URL = env('CELERY_BROKER_URL')
+    CELERY_RESULT_BACKEND = env('CELERY_RESULT_BACKEND', default=None)
+
+CELERY_TASK_ALWAYS_EAGER = env.bool('CELERY_TASK_ALWAYS_EAGER', default=DJANGO_ENV == 'test')
