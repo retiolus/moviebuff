@@ -3,9 +3,8 @@ from __future__ import annotations
 from pathlib import Path
 
 from django.conf import settings
-from django.core import serializers
 from django.core.management import BaseCommand, CommandError, call_command
-from django.db import connections, transaction, utils
+from django.db import connections, transaction
 from django.db.utils import OperationalError
 from django.apps import apps
 
@@ -69,20 +68,38 @@ class Command(BaseCommand):
         }
         connections.databases["sqlite_source"] = settings.DATABASES["sqlite_source"]
 
-        objects = []
         selected = set(app_labels) if app_labels else None
-        for app_config in apps.get_app_configs():
-            if selected and app_config.label not in selected:
-                continue
-            for model in app_config.get_models():
-                try:
-                    objects.extend(model.objects.using("sqlite_source").all())
-                except Exception:
-                    continue
-        data = serializers.serialize("json", objects)
+        chunk_size = 1000
         with transaction.atomic(using="default"):
-            for obj in serializers.deserialize("json", data):
-                obj.save(using="default")
+            for app_config in apps.get_app_configs():
+                if selected and app_config.label not in selected:
+                    continue
+                for model in app_config.get_models():
+                    try:
+                        queryset = model.objects.using("sqlite_source").all()
+                    except Exception:
+                        continue
+
+                    total = queryset.count()
+                    if not total:
+                        continue
+
+                    migrated = 0
+                    self.stdout.write(f"{model.__name__}: 0/{total}")
+                    batch = []
+                    for obj in queryset.iterator(chunk_size=chunk_size):
+                        obj._state.adding = True
+                        obj._state.db = "default"
+                        batch.append(obj)
+                        if len(batch) >= chunk_size:
+                            model.objects.using("default").bulk_create(batch, batch_size=chunk_size)
+                            migrated += len(batch)
+                            self.stdout.write(f"{model.__name__}: {migrated}/{total}")
+                            batch = []
+                    if batch:
+                        model.objects.using("default").bulk_create(batch, batch_size=chunk_size)
+                        migrated += len(batch)
+                        self.stdout.write(f"{model.__name__}: {migrated}/{total}")
 
         backup = sqlite_path.with_suffix(".bak")
         sqlite_path.rename(backup)
