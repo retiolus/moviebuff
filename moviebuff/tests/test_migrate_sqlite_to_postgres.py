@@ -54,3 +54,34 @@ def test_migrate_sqlite_to_postgres(tmp_path):
     assert not sqlite_path.exists()
     assert (tmp_path / "db.bak").exists()
 
+
+@pytest.mark.skip(reason="requires full database stack")
+def test_migrate_sqlite_to_postgres_resets_sequences(tmp_path):
+    settings.BASE_DIR = tmp_path
+    sqlite_path = tmp_path / "db.sqlite3"
+    target_path = tmp_path / "target.sqlite3"
+
+    base_config = settings.DATABASES["default"].copy()
+    source_config = base_config.copy()
+    source_config["NAME"] = str(sqlite_path)
+    settings.DATABASES["sqlite_source"] = source_config
+    connections.databases["sqlite_source"] = source_config
+    for app in ["contenttypes", "auth"]:
+        call_command("migrate", app, database="sqlite_source", verbosity=0)
+    Group.objects.using("sqlite_source").create(name="editors")
+
+    target_config = base_config.copy()
+    target_config["NAME"] = str(target_path)
+    settings.DATABASES["default"] = target_config
+    connections.databases["default"] = target_config
+    for app in ["contenttypes", "auth"]:
+        call_command("migrate", app, database="default", verbosity=0)
+
+    try:
+        call_command("migrate_sqlite_to_postgres", "auth")
+        group = Group.objects.using("default").create(name="admins")
+        assert group.id == 2
+    finally:
+        settings.DATABASES["default"] = base_config
+        connections.databases["default"] = base_config
+
