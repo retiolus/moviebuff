@@ -4,7 +4,7 @@ from pathlib import Path
 
 from django.conf import settings
 from django.core import serializers
-from django.core.management import BaseCommand, CommandError
+from django.core.management import BaseCommand, CommandError, call_command
 from django.db import connections, transaction, utils
 from django.db.utils import OperationalError
 from django.apps import apps
@@ -29,6 +29,26 @@ class Command(BaseCommand):
             raise CommandError(
                 "Impossible de se connecter à PostgreSQL — vérifier utilisateur/mot de passe"
             )
+
+        table_names = connections["default"].introspection.table_names()
+        if "django_migrations" not in table_names:
+            msg = (
+                "La base PostgreSQL doit être migrée avant l'import — "
+                "exécuter 'python manage.py migrate' sur PostgreSQL."
+            )
+            try:
+                proceed = input(
+                    "La table 'django_migrations' est absente. Exécuter les migrations maintenant ? [y/N] "
+                )
+            except EOFError:
+                proceed = "n"
+            if proceed.lower().startswith("y"):
+                call_command("migrate")
+                table_names = connections["default"].introspection.table_names()
+                if "django_migrations" not in table_names:
+                    raise CommandError(msg)
+            else:
+                raise CommandError(msg)
 
         sqlite_path = Path(settings.BASE_DIR) / "db.sqlite3"
         if not sqlite_path.exists():
