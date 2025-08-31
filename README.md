@@ -76,6 +76,11 @@ Following a remote actor sends a `Follow` activity and awaits an `Accept`. Once 
    python manage.py migrate_sqlite_to_postgres
    ```
 
+   Cette commande désactive temporairement la vérification de sécurité
+   qui empêche l'exécution du projet si `db.sqlite3` est présent lors
+   de l'utilisation de PostgreSQL. Elle peut donc être lancée alors que
+   le fichier SQLite existe encore.
+
 3. Vérifiez que les données ont bien été transférées puis redémarrez le serveur.
 
 > Cette fonctionnalité interne n’est pas couverte par les spécifications ActivityPub ou WebFinger référencées dans `AGENTS.md`.
