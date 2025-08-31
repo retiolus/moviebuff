@@ -70,6 +70,12 @@ Following a remote actor sends a `Follow` activity and awaits an `Accept`. Once 
    DATABASE_URL=postgresql://user:password@localhost:5432/moviebuff
    ```
 
+   Vérifiez que les identifiants PostgreSQL dans `.env` sont valides puis appliquez les migrations sur cette nouvelle base :
+
+   ```bash
+   python manage.py migrate
+   ```
+
 2. Exécutez la commande de migration :
 
    ```bash
@@ -81,7 +87,7 @@ Following a remote actor sends a `Follow` activity and awaits an `Accept`. Once 
    de l'utilisation de PostgreSQL. Elle peut donc être lancée alors que
    le fichier SQLite existe encore.
 
-3. Vérifiez que les données ont bien été transférées puis redémarrez le serveur.
+3. Après avoir appliqué les migrations, vérifiez que les données ont bien été transférées puis redémarrez le serveur.
 
 > Cette fonctionnalité interne n’est pas couverte par les spécifications ActivityPub ou WebFinger référencées dans `AGENTS.md`.
 
