@@ -1,14 +1,32 @@
 import time
 import random
 from datetime import timedelta
+import json
+import uuid
+from types import SimpleNamespace
 from urllib.parse import urlparse
 
 from django.conf import settings
 from django.utils import timezone
 from celery import shared_task
 
-from .models import FediActivity, FediFollower, FediDelivery
-from .utils import post_activity, fetch_actor, HttpSignatureError
+from .models import (
+    FediActivity,
+    FediFollower,
+    FediDelivery,
+    FediInboxActivity,
+    FediFollowing,
+)
+from .utils import (
+    post_activity,
+    fetch_actor,
+    HttpSignatureError,
+    verify_http_signature,
+    same_host_path,
+    normalize_ap_id,
+    ap_actor,
+    save_activity,
+)
 from .utils_actor import canonicalize_local_actor
 from moviebuff.logs import log_evt
 
@@ -27,6 +45,163 @@ def _calc_backoff(retry_count: int) -> int:
     base = BACKOFF_BASE ** retry_count
     jitter = random.uniform(JITTER_MIN, JITTER_MAX)
     return max(1, int(round(base * jitter)))
+
+
+@shared_task(bind=True, max_retries=MAX_RETRY)
+def process_inbox_activity(self, inbox_activity_id):
+    """Process an inbound ActivityPub message.
+
+    ActivityPub §6.2.1 *Inbox* requires verifying HTTP signatures for
+    authenticated deliveries (ActivityPub §7.1.1). The raw request is stored in
+    :class:`~fedi.models.FediInboxActivity` and processed asynchronously.
+    """
+
+    try:
+        rec = (
+            FediInboxActivity.objects.select_related("actor", "actor__user")
+            .get(id=inbox_activity_id)
+        )
+    except FediInboxActivity.DoesNotExist:
+        return False
+
+    body_bytes = rec.body.encode()
+    headers = rec.headers or {}
+    req = SimpleNamespace(
+        method=rec.method,
+        body=body_bytes,
+        headers=headers,
+        get_full_path=lambda: rec.path,
+    )
+
+    try:
+        signed_actor, key_id = verify_http_signature(req)
+    except HttpSignatureError as exc:
+        rec.status = FediInboxActivity.FAILED
+        rec.last_error = str(exc)
+        rec.save(update_fields=["status", "last_error"])
+        return False
+
+    try:
+        activity = json.loads(rec.body)
+    except Exception as exc:
+        rec.status = FediInboxActivity.FAILED
+        rec.last_error = f"invalid json: {exc}"
+        rec.save(update_fields=["status", "last_error"])
+        return False
+
+    actor = rec.actor
+    actor_url = actor.actor_id
+    canonicalize_local_actor(actor, save=True)
+
+    activity_type = activity.get("type", "")
+    remote_actor_id = activity.get("actor")
+    if isinstance(remote_actor_id, dict):
+        remote_actor_id = remote_actor_id.get("id")
+    obj = activity.get("object")
+    obj_id = obj.get("id") if isinstance(obj, dict) else obj
+
+    try:
+        if activity_type == "Accept":
+            if remote_actor_id:
+                FediFollowing.objects.filter(
+                    actor=actor, remote_actor_id=remote_actor_id
+                ).update(state=FediFollowing.ACCEPTED)
+            rec.status = FediInboxActivity.PROCESSED
+            rec.last_error = ""
+            rec.save(update_fields=["status", "last_error"])
+            return True
+
+        if activity_type == "Follow":
+            if not obj_id or not same_host_path(obj_id, actor_url):
+                rec.status = FediInboxActivity.PROCESSED
+                rec.save(update_fields=["status"])
+                return True
+            inbox_url = shared_inbox = target_inbox_url = ""
+            remote_actor = {}
+            if remote_actor_id:
+                try:
+                    remote_actor = fetch_actor(remote_actor_id)
+                except HttpSignatureError:
+                    remote_actor = {}
+                inbox_url = remote_actor.get("inbox") or ""
+                shared_inbox = remote_actor.get("endpoints", {}).get(
+                    "sharedInbox", ""
+                )
+                target_inbox_url = inbox_url or shared_inbox
+            if remote_actor_id:
+                follower, _ = FediFollower.objects.get_or_create(
+                    actor=actor,
+                    remote_actor_id=remote_actor_id,
+                    defaults={
+                        "inbox": target_inbox_url,
+                        "shared_inbox": shared_inbox,
+                    },
+                )
+                if inbox_url:
+                    follower.inbox = inbox_url
+                elif target_inbox_url:
+                    follower.inbox = target_inbox_url
+                if shared_inbox:
+                    follower.shared_inbox = shared_inbox
+                follower.state = FediFollower.ACCEPTED
+                follower.last_http_status = None
+                follower.last_error = ""
+                follower.save()
+
+                follow_id = activity.get("id")
+                accept_object = (
+                    follow_id
+                    if follow_id
+                    else {"type": "Follow", "actor": remote_actor_id, "object": actor_url}
+                )
+                accept = {
+                    "@context": ["https://www.w3.org/ns/activitystreams"],
+                    "id": f"{actor_url}/accepts/{uuid.uuid4()}",
+                    "type": "Accept",
+                    "actor": ap_actor(actor),
+                    "object": accept_object,
+                    "to": [remote_actor_id],
+                }
+                if target_inbox_url:
+                    act_rec = save_activity(
+                        actor, "Accept", accept, visibility="direct"
+                    )
+                    FediDelivery.objects.create(
+                        activity=act_rec, follower=follower
+                    )
+                    deliver_activity.delay(act_rec.id, follower.id)
+                    try:
+                        if (
+                            getattr(settings, "FEDI_DELIVERY_ASYNC", False)
+                            and hasattr(backfill_posts, "delay")
+                        ):
+                            backfill_posts.delay(follower.id)
+                        else:
+                            backfill_posts(follower.id)
+                    except Exception:  # pragma: no cover - background errors
+                        pass
+
+            rec.status = FediInboxActivity.PROCESSED
+            rec.last_error = ""
+            rec.save(update_fields=["status", "last_error"])
+            return True
+
+        # Unknown types are acknowledged without processing
+        rec.status = FediInboxActivity.PROCESSED
+        rec.last_error = ""
+        rec.save(update_fields=["status", "last_error"])
+        return True
+
+    except Exception as exc:  # pragma: no cover - unexpected errors
+        rec.retry_count += 1
+        rec.last_error = str(exc)
+        if rec.retry_count >= MAX_RETRY:
+            rec.status = FediInboxActivity.FAILED
+            rec.save(update_fields=["status", "retry_count", "last_error"])
+            return False
+        rec.save(update_fields=["retry_count", "last_error"])
+        next_backoff_s = _calc_backoff(rec.retry_count)
+        raise self.retry(exc=exc, countdown=next_backoff_s)
 
 
 @shared_task(bind=True, max_retries=MAX_RETRY)

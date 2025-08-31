@@ -107,6 +107,30 @@ class FediDelivery(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
 
+class FediInboxActivity(models.Model):
+    """Inbound ActivityPub message awaiting processing."""
+
+    RECEIVED = "received"
+    PROCESSED = "processed"
+    FAILED = "failed"
+    STATUS_CHOICES = [
+        (RECEIVED, "Received"),
+        (PROCESSED, "Processed"),
+        (FAILED, "Failed"),
+    ]
+
+    actor = models.ForeignKey(FediActor, on_delete=models.CASCADE, related_name="inbox_activities")
+    body = models.TextField()
+    headers = models.JSONField(default=dict, blank=True)
+    method = models.CharField(max_length=10, default="POST")
+    path = models.CharField(max_length=500, default="")
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=RECEIVED)
+    retry_count = models.PositiveIntegerField(default=0)
+    last_error = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+
 class FediRemoteActor(models.Model):
     """Remote ActivityPub actor."""
 

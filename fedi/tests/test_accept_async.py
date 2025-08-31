@@ -11,6 +11,7 @@ call_command("migrate", run_syncdb=True, verbosity=0)
 
 from fedi.models import FediFollower, FediActivity, FediDelivery
 from fedi.views import inbox
+from fedi.tasks import process_inbox_activity
 
 AP_CT = 'application/ld+json; profile="https://www.w3.org/ns/activitystreams"'
 
@@ -52,8 +53,13 @@ class AcceptAsyncTests(TestCase):
             content_type=AP_CT,
             HTTP_SIGNATURE="sig",
         )
-        with patch("fedi.views.verify_http_signature") as mock_verify:
-            mock_verify.return_value = ({"id": self.remote_actor}, f"{self.remote_actor}#main-key")
+        with patch("fedi.tasks.verify_http_signature") as mock_verify, patch(
+            "fedi.views.process_inbox_activity.delay"
+        ) as mock_proc:
+            mock_verify.return_value = (
+                {"id": self.remote_actor}, f"{self.remote_actor}#main-key"
+            )
+            mock_proc.side_effect = lambda aid: process_inbox_activity(aid)
             resp = inbox(req, "alice")
         self.assertEqual(resp.status_code, 202)
         follower = FediFollower.objects.get()
