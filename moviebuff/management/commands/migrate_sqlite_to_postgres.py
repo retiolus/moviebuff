@@ -63,6 +63,7 @@ class Command(BaseCommand):
             "NAME": str(sqlite_path),
             "TIME_ZONE": settings.TIME_ZONE,
             "CONN_MAX_AGE": 0,
+            "CONN_HEALTH_CHECKS": False,
             "ATOMIC_REQUESTS": False,
             "AUTOCOMMIT": True,
             "OPTIONS": {},
