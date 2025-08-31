@@ -13,7 +13,8 @@ class MoviebuffConfig(AppConfig):
     def ready(self) -> None:  # pragma: no cover - tested via integration
         engine = settings.DATABASES["default"].get("ENGINE", "")
         if engine.startswith("django.db.backends.postgresql"):
-            if "migrate_sqlite_to_postgres" in sys.argv:
+            allowed_cmds = {"migrate_sqlite_to_postgres", "migrate"}
+            if any(cmd in sys.argv for cmd in allowed_cmds):
                 return
             sqlite_path = Path(settings.BASE_DIR) / "db.sqlite3"
             sentinel = sqlite_path.with_suffix(".bak")
