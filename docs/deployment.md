@@ -29,7 +29,7 @@ If you prefer PostgreSQL over the default SQLite, install and configure it:
 ```bash
 sudo apt update && sudo apt install postgresql postgresql-contrib
 sudo -u postgres createuser --pwprompt moviebuff
-createdb -O moviebuff moviebuff
+sudo -u postgres createdb -O moviebuff moviebuff
 ```
 
 Verify that the PostgreSQL service is running:
