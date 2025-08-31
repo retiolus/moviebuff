@@ -72,8 +72,9 @@ Lancez le worker Celery :
 ```bash
 celery -A moviebuff worker -l info
 ```
+Pour lancer simultanément le worker et le serveur, ainsi que pour un exemple `systemd` et le monitoring Flower, consultez [docs/deployment.md](docs/deployment.md).
 
-> Cette configuration n'est pas couverte par les spécifications ActivityPub ou WebFinger listées dans `AGENTS.md`.
+> Cette procédure n'est pas couverte par les spécifications ActivityPub ou WebFinger listées dans `AGENTS.md`.
 
 ## Migration SQLite → PostgreSQL
 
