@@ -66,7 +66,16 @@ def deliver_activity(self, activity_id, follower_id):
             return False
 
         canonicalize_local_actor(act.actor, save=False)
+        if act.type == "Accept":
+            log_evt(
+                "accept.send.attempt",
+                follower_id=fol.id,
+                target_inbox_url=target,
+                timeout_s=10,
+            )
+        start = time.monotonic()
         resp = post_activity(act.actor, target, act.payload)
+        elapsed_ms = int((time.monotonic() - start) * 1000)
         ok = bool(resp and 200 <= resp.status_code < 300)
         d.last_http_status = getattr(resp, "status_code", None)
         if ok:
@@ -75,6 +84,16 @@ def deliver_activity(self, activity_id, follower_id):
             fol.last_http_status = d.last_http_status
             fol.save(update_fields=["last_http_status"])
             d.save(update_fields=["status", "last_http_status", "last_error"])
+            if act.type == "Accept":
+                log_evt(
+                    "accept.send.result",
+                    follower_id=fol.id,
+                    status=d.last_http_status,
+                    ok=ok,
+                    elapsed_ms=elapsed_ms,
+                    error_type=None,
+                    error_message="",
+                )
             log_evt(
                 "delivery.sent",
                 follower_id=fol.id,
@@ -101,6 +120,16 @@ def deliver_activity(self, activity_id, follower_id):
                     "next_backoff_s",
                 ]
             )
+            if act.type == "Accept":
+                log_evt(
+                    "accept.send.result",
+                    follower_id=fol.id,
+                    status=d.last_http_status,
+                    ok=ok,
+                    elapsed_ms=elapsed_ms,
+                    error_type=None,
+                    error_message=d.last_error,
+                )
             log_evt(
                 "delivery.failed",
                 follower_id=fol.id,
