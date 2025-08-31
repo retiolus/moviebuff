@@ -46,17 +46,14 @@ Following a remote actor sends a `Follow` activity and awaits an `Accept`. Once 
 
 ## Configuration via .env
 
-1. Copy `env/.env.dev` or `env/.env.prod` to `.env` at the project root.
-2. See `env/.env.example` for an explanation of each variable.
+1. Copy `env/.env.example` to `.env` at the project root and edit the values.
+2. Set `DATABASE_URL` to configure the database connection:
+
+   - SQLite (default): `DATABASE_URL=sqlite:///db.sqlite3`
+   - PostgreSQL: `DATABASE_URL=postgresql://user:password@localhost:5432/moviebuff`
+
 3. The `DJANGO_ENV` variable selects the context (`development` or `production`) and toggles `DEBUG` outside of production.
-4. Set `DATABASE_URL` to configure the database connection. Example for PostgreSQL:
-
-   ```bash
-   DATABASE_URL=postgresql://user:password@localhost:5432/moviebuff
-   ```
-
-   When not set, MovieBuff uses a local SQLite database.
-5. Start:
+4. Start:
    - Development: `python manage.py runserver`
    - Production: `gunicorn moviebuff.wsgi`
 
