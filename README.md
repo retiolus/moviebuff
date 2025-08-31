@@ -82,10 +82,13 @@ Following a remote actor sends a `Follow` activity and awaits an `Accept`. Once 
    python manage.py migrate_sqlite_to_postgres
    ```
 
-   Cette commande désactive temporairement la vérification de sécurité
-   qui empêche l'exécution du projet si `db.sqlite3` est présent lors
-   de l'utilisation de PostgreSQL. Elle peut donc être lancée alors que
-   le fichier SQLite existe encore.
+   Cette commande tente d'appliquer les migrations en attente sur la
+   base SQLite avant de transférer les données. En cas d'échec,
+   exécutez manuellement `python manage.py migrate --database sqlite_source`
+   puis relancez la migration. Elle désactive temporairement la
+   vérification de sécurité qui empêche l'exécution du projet si
+   `db.sqlite3` est présent lors de l'utilisation de PostgreSQL. Elle
+   peut donc être lancée alors que le fichier SQLite existe encore.
 
 3. Après avoir appliqué les migrations, vérifiez que les données ont bien été transférées puis redémarrez le serveur.
 
