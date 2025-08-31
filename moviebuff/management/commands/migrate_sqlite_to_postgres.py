@@ -5,6 +5,7 @@ from collections import Counter
 
 from django.conf import settings
 from django.core.management import BaseCommand, CommandError, call_command
+from django.core.management.color import no_style
 from django.db import connections, transaction
 from django.db.utils import OperationalError
 from django.apps import apps
@@ -81,6 +82,7 @@ class Command(BaseCommand):
         selected = set(app_labels) if app_labels else None
         chunk_size = 1000
         counts: Counter[str] = Counter()
+        migrated_models = set()
         with transaction.atomic(using="default"):
             for app_config in apps.get_app_configs():
                 if selected and app_config.label not in selected:
@@ -95,6 +97,7 @@ class Command(BaseCommand):
                     if not total:
                         continue
 
+                    migrated_models.add(model)
                     migrated = 0
                     self.stdout.write(f"{model.__name__}: 0/{total}")
                     batch = []
@@ -119,6 +122,12 @@ class Command(BaseCommand):
                         migrated += len(batch)
                         counts[model.__name__] += len(batch)
                         self.stdout.write(f"{model.__name__}: {migrated}/{total}")
+
+        if migrated_models:
+            connection = connections["default"]
+            with connection.cursor() as cursor:
+                for sql in connection.ops.sequence_reset_sql(no_style(), migrated_models):
+                    cursor.execute(sql)
 
         if counts:
             self.stdout.write("\nRésumé de la migration :")
