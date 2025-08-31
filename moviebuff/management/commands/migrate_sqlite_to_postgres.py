@@ -103,13 +103,19 @@ class Command(BaseCommand):
                         obj._state.db = "default"
                         batch.append(obj)
                         if len(batch) >= chunk_size:
-                            model.objects.using("default").bulk_create(batch, batch_size=chunk_size)
+                            model.objects.using("default").bulk_create(
+                                batch, batch_size=chunk_size, ignore_conflicts=True
+                            )
                             migrated += len(batch)
                             counts[model.__name__] += len(batch)
-                            self.stdout.write(f"{model.__name__}: {migrated}/{total}")
+                            self.stdout.write(
+                                f"{model.__name__}: {migrated}/{total}"
+                            )
                             batch = []
                     if batch:
-                        model.objects.using("default").bulk_create(batch, batch_size=chunk_size)
+                        model.objects.using("default").bulk_create(
+                            batch, batch_size=chunk_size, ignore_conflicts=True
+                        )
                         migrated += len(batch)
                         counts[model.__name__] += len(batch)
                         self.stdout.write(f"{model.__name__}: {migrated}/{total}")

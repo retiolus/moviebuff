@@ -44,9 +44,13 @@ def test_migrate_sqlite_to_postgres(tmp_path):
     for app in ["contenttypes", "auth"]:
         call_command("migrate", app, database="default", verbosity=0)
 
+    # Existing data in auth tables should not break migration
+    Group.objects.using("default").create(name="editors")
+
     call_command("migrate_sqlite_to_postgres", "auth")
 
-    assert Group.objects.using("default").filter(name="editors").exists()
+    # The pre-existing group is preserved and no duplicate is created
+    assert Group.objects.using("default").filter(name="editors").count() == 1
     assert not sqlite_path.exists()
     assert (tmp_path / "db.bak").exists()
 
