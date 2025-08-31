@@ -156,11 +156,22 @@ into `static/vendor/` so `collectstatic` can include them.
 
 ## 7. Run in development
 
+Use two terminals to start the worker and server:
+
 ```bash
+# Terminal 1 : worker
+celery -A moviebuff worker -l info
+# Terminal 2 : Django server
 python manage.py runserver
 ```
 
 Then visit http://localhost:8000. Development mode enables `DEBUG=True` in `.env`.
+
+(Optional) monitor tasks with Flower on http://localhost:5555:
+
+```bash
+celery -A moviebuff flower
+```
 
 ## 8. Run in production with Gunicorn
 
@@ -259,6 +270,45 @@ echo "systemctl reload nginx" | sudo tee /etc/letsencrypt/renewal-hooks/deploy/r
 sudo chmod +x /etc/letsencrypt/renewal-hooks/deploy/reload-nginx.sh
 ```
 
+### 8.4 Celery worker service
+
+Create `/etc/systemd/system/moviebuff-worker.service`:
+
+```ini
+[Unit]
+Description=MovieBuff Celery worker
+After=network.target redis-server.service
+Requires=redis-server.service
+
+[Service]
+User=moviebuff
+WorkingDirectory=/home/moviebuff/moviebuff
+Environment="DJANGO_SETTINGS_MODULE=moviebuff.settings"
+ExecStart=/home/moviebuff/moviebuff/venv/bin/celery -A moviebuff worker -l info
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Enable it:
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now moviebuff-worker
+```
+
+### 8.5 Monitoring (optional)
+
+To inspect tasks, run Flower:
+
+```bash
+celery -A moviebuff flower
+```
+
+It exposes http://localhost:5555.
+
+> This setup is not covered by the ActivityPub or WebFinger specs listed in `AGENTS.md`.
 ## 9. Recommended firewall (UFW)
 
 ```bash
