@@ -70,6 +70,14 @@ class Command(BaseCommand):
         }
         connections.databases["sqlite_source"] = settings.DATABASES["sqlite_source"]
 
+        try:
+            call_command("migrate", database="sqlite_source")
+        except OperationalError as exc:
+            raise CommandError(
+                "Failed to apply migrations on SQLite source database. "
+                "Run 'python manage.py migrate --database sqlite_source' manually."
+            ) from exc
+
         selected = set(app_labels) if app_labels else None
         chunk_size = 1000
         counts: Counter[str] = Counter()
