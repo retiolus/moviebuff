@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from collections import Counter
 
 from django.conf import settings
 from django.core.management import BaseCommand, CommandError, call_command
@@ -70,6 +71,7 @@ class Command(BaseCommand):
 
         selected = set(app_labels) if app_labels else None
         chunk_size = 1000
+        counts: Counter[str] = Counter()
         with transaction.atomic(using="default"):
             for app_config in apps.get_app_configs():
                 if selected and app_config.label not in selected:
@@ -94,12 +96,22 @@ class Command(BaseCommand):
                         if len(batch) >= chunk_size:
                             model.objects.using("default").bulk_create(batch, batch_size=chunk_size)
                             migrated += len(batch)
+                            counts[model.__name__] += len(batch)
                             self.stdout.write(f"{model.__name__}: {migrated}/{total}")
                             batch = []
                     if batch:
                         model.objects.using("default").bulk_create(batch, batch_size=chunk_size)
                         migrated += len(batch)
+                        counts[model.__name__] += len(batch)
                         self.stdout.write(f"{model.__name__}: {migrated}/{total}")
+
+        if counts:
+            self.stdout.write("\nRésumé de la migration :")
+            self.stdout.write("Modèle\tObjets migrés")
+            for model_name, migrated in counts.items():
+                self.stdout.write(f"{model_name}\t{migrated}")
+        else:
+            self.stdout.write(self.style.WARNING("Aucun objet migré."))
 
         backup = sqlite_path.with_suffix(".bak")
         sqlite_path.rename(backup)
