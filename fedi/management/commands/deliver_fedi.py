@@ -3,6 +3,7 @@ from django.utils import timezone
 
 from fedi.models import FediDelivery
 from fedi.utils import post_activity
+from moviebuff.logs import log_evt
 
 BACKOFF = [0, 60, 300, 900, 3600, 21600]
 
@@ -24,12 +25,20 @@ class Command(BaseCommand):
                 delivery.status = FediDelivery.FAILED
                 delivery.last_error = "No inbox"
                 delivery.save()
+                log_evt(
+                    "delivery.failed",
+                    follower_id=follower.id,
+                    status=delivery.last_http_status,
+                    retry_count=delivery.retry_count,
+                    error=delivery.last_error,
+                )
                 continue
             try:
                 resp = post_activity(delivery.activity.actor, url, delivery.activity.payload)
                 delivery.last_http_status = resp.status_code
                 if 200 <= resp.status_code < 300:
                     delivery.status = FediDelivery.SENT
+                    delivery.last_error = ""
                 else:
                     delivery.retry_count += 1
                     delivery.last_error = resp.text
@@ -41,3 +50,16 @@ class Command(BaseCommand):
                 if delivery.retry_count >= len(BACKOFF):
                     delivery.status = FediDelivery.FAILED
             delivery.save()
+            evt = (
+                "delivery.sent"
+                if delivery.status == FediDelivery.SENT
+                else "delivery.failed"
+            )
+            log_evt(
+                evt,
+                follower_id=follower.id,
+                status=delivery.last_http_status,
+                retry_count=delivery.retry_count,
+                error=delivery.last_error,
+            )
+
