@@ -20,6 +20,13 @@ The steps below cover both a **development** environment and a full **production
   sudo apt update
   sudo apt install python3 python3-venv python3-pip git nginx
   ```
+- **Redis server** (required for Celery):
+  ```bash
+  sudo apt install redis-server           # Debian/Ubuntu
+  # optional: secure with a password
+  sudo sed -i "s/^# requirepass .*/requirepass <votre_mot_de_passe>/" /etc/redis/redis.conf
+  sudo systemctl restart redis
+  ```
 - (Optional) External database (PostgreSQL, etc.). MovieBuff uses SQLite by default.
 
 ### Installing PostgreSQL on Debian 13
@@ -88,6 +95,7 @@ Edit `.env` to set:
 - `TMDB_API_KEY`
 - ActivityPub variables (`ACTIVITYPUB_DOMAIN` …)
 - Database parameters if not using SQLite
+- `CELERY_BROKER_URL` (required) and `CELERY_RESULT_BACKEND` (optional)
 
 > **Note**
 > If you change `ACTIVITYPUB_DOMAIN` after accounts were created, you MUST
@@ -114,7 +122,23 @@ Set `FEDI_SIGNED_FETCH_PRIVATE_KEY` to the contents of `fetch_private.pem`
 and publish `fetch_public.pem` at the URL referenced by
 `FEDI_SIGNED_FETCH_KEY_ID`.
 
-## 5. Prepare the database, admin account, and static files
+## 5. Broker Redis (obligatoire)
+
+MovieBuff utilise Redis comme courtier Celery et ne démarre pas sans
+`CELERY_BROKER_URL`.
+
+- Sans mot de passe : `redis://localhost:6379/0`
+- Avec mot de passe : `redis://:<password>@localhost:6379/0`
+
+Lancez le worker :
+
+```bash
+celery -A moviebuff worker -l info
+```
+
+> Cette configuration n'est pas couverte par les spécifications ActivityPub ou WebFinger listées dans `AGENTS.md`.
+
+## 6. Prepare the database, admin account, and static files
 
 Ensure the directory specified by `STATIC_ROOT` exists before collecting assets.
 
@@ -130,7 +154,7 @@ into `static/vendor/` so `collectstatic` can include them.
 
 (`collectstatic` is optional in development.)
 
-## 6. Run in development
+## 7. Run in development
 
 ```bash
 python manage.py runserver
@@ -138,9 +162,9 @@ python manage.py runserver
 
 Then visit http://localhost:8000. Development mode enables `DEBUG=True` in `.env`.
 
-## 7. Run in production with Gunicorn
+## 8. Run in production with Gunicorn
 
-### 7.1 Systemd service
+### 8.1 Systemd service
 
 The Gunicorn service runs under the `moviebuff` user created earlier and assumes
 the code lives in `/home/moviebuff/moviebuff`. Create
@@ -173,7 +197,7 @@ sudo systemctl start moviebuff
 sudo systemctl enable moviebuff
 ```
 
-### 7.2 NGINX configuration
+### 8.2 NGINX configuration
 
 Create `/etc/nginx/sites-available/moviebuff`:
 
@@ -204,7 +228,7 @@ sudo nginx -t
 sudo systemctl restart nginx
 ```
 
-### 7.3 HTTPS with Let's Encrypt (optional but recommended)
+### 8.3 HTTPS with Let's Encrypt (optional but recommended)
 
 Install Certbot and obtain a TLS certificate:
 
@@ -235,7 +259,7 @@ echo "systemctl reload nginx" | sudo tee /etc/letsencrypt/renewal-hooks/deploy/r
 sudo chmod +x /etc/letsencrypt/renewal-hooks/deploy/reload-nginx.sh
 ```
 
-## 8. Recommended firewall (UFW)
+## 9. Recommended firewall (UFW)
 
 ```bash
 sudo ufw allow 'Nginx Full'
@@ -243,7 +267,7 @@ sudo ufw allow OpenSSH
 sudo ufw enable
 ```
 
-## 9. Checks
+## 10. Checks
 
 - `sudo systemctl status moviebuff`: Gunicorn should be `active (running)`
 - `sudo systemctl status nginx`: NGINX should be `active (running)`

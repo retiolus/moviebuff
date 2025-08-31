@@ -59,6 +59,22 @@ Following a remote actor sends a `Follow` activity and awaits an `Accept`. Once 
    - Development: `python manage.py runserver`
    - Production: `gunicorn moviebuff.wsgi`
 
+## Broker Redis (obligatoire)
+
+MovieBuff utilise Redis comme courtier Celery et refuse de démarrer sans
+`CELERY_BROKER_URL`.
+
+- Sans mot de passe : `redis://localhost:6379/0`
+- Avec mot de passe : `redis://:<password>@localhost:6379/0`
+
+Lancez le worker Celery :
+
+```bash
+celery -A moviebuff worker -l info
+```
+
+> Cette configuration n'est pas couverte par les spécifications ActivityPub ou WebFinger listées dans `AGENTS.md`.
+
 ## Migration SQLite → PostgreSQL
 
 1. Modifiez `DATABASE_URL` dans votre `.env` pour qu'il pointe vers PostgreSQL. L'extrait suivant de `env/.env.example` montre les deux variantes possibles :
