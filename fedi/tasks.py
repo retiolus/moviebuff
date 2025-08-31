@@ -1,4 +1,5 @@
 import time
+import random
 from datetime import timedelta
 from urllib.parse import urlparse
 
@@ -14,10 +15,18 @@ from moviebuff.logs import log_evt
 
 MAX_RETRY = getattr(settings, "FEDI_MAX_RETRY", 5)
 BACKOFF_BASE = getattr(settings, "FEDI_BACKOFF_BASE", 2)
+JITTER_MIN = 0.8
+JITTER_MAX = 1.2
 
 
 def _choose_target(f: FediFollower) -> str:
     return f.inbox or f.shared_inbox or ""
+
+
+def _calc_backoff(retry_count: int) -> int:
+    base = BACKOFF_BASE ** retry_count
+    jitter = random.uniform(JITTER_MIN, JITTER_MAX)
+    return max(1, int(round(base * jitter)))
 
 
 @shared_task(bind=True, max_retries=MAX_RETRY)
@@ -81,8 +90,16 @@ def deliver_activity(self, activity_id, follower_id):
             d.last_error = (
                 getattr(resp, "text", "")[:500] if resp is not None else "request failed"
             )
+            next_backoff_s = _calc_backoff(d.retry_count) if d.status == FediDelivery.QUEUED else None
+            d.next_backoff_s = next_backoff_s
             d.save(
-                update_fields=["status", "retry_count", "last_http_status", "last_error"]
+                update_fields=[
+                    "status",
+                    "retry_count",
+                    "last_http_status",
+                    "last_error",
+                    "next_backoff_s",
+                ]
             )
             log_evt(
                 "delivery.failed",
@@ -90,14 +107,16 @@ def deliver_activity(self, activity_id, follower_id):
                 status=d.last_http_status,
                 retry=d.retry_count,
                 error=d.last_error,
+                next_backoff_s=next_backoff_s,
             )
             if d.status == FediDelivery.QUEUED:
-                raise self.retry(countdown=BACKOFF_BASE ** d.retry_count)
+                raise self.retry(countdown=next_backoff_s)
             return False
     except Exception as exc:  # pragma: no cover - unexpected errors
-        log_evt("delivery.exception", error=str(exc))
+        next_backoff_s = _calc_backoff(self.request.retries + 1)
+        log_evt("delivery.exception", error=str(exc), next_backoff_s=next_backoff_s)
         if self.request.retries < MAX_RETRY:
-            raise self.retry(exc=exc, countdown=BACKOFF_BASE ** (self.request.retries + 1))
+            raise self.retry(exc=exc, countdown=next_backoff_s)
         return False
 
 

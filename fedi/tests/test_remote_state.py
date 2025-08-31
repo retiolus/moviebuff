@@ -28,14 +28,7 @@ def test_get_or_create_normalizes():
 def test_backfill_creates_states(settings):
     User = get_user_model()
     user = User.objects.create_user(username="bob", password="pwd")
-    actor = FediActor.objects.create(
-        user=user,
-        actor_id="https://example.com/users/bob",
-        inbox_url="https://example.com/inbox",
-        outbox_url="https://example.com/outbox",
-        followers_url="https://example.com/followers",
-        following_url="https://example.com/following",
-    )
+    actor = user.fediactor
     reply = FediReply.objects.create(
         parent_note_id="https://example.com/notes/1",
         ap_id="https://remote.example/notes/1",

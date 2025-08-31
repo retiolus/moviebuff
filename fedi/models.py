@@ -101,6 +101,7 @@ class FediDelivery(models.Model):
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=QUEUED)
     last_http_status = models.IntegerField(null=True, blank=True)
     retry_count = models.PositiveIntegerField(default=0)
+    next_backoff_s = models.PositiveIntegerField(null=True, blank=True)
     last_error = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

@@ -36,6 +36,7 @@ class FediJsonFormatter(logging.Formatter):
             "using_shared_inbox",
             "retry_count",
             "backoff_s",
+            "backoff_seconds",
             "error_class",
             "error_msg",
             "content_type",

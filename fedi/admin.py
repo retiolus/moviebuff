@@ -37,7 +37,14 @@ class FediActivityAdmin(admin.ModelAdmin):
 
 @admin.register(FediDelivery)
 class FediDeliveryAdmin(admin.ModelAdmin):
-    list_display = ("activity", "follower", "status", "last_http_status", "retry_count")
+    list_display = (
+        "activity",
+        "follower",
+        "status",
+        "last_http_status",
+        "retry_count",
+        "next_backoff_s",
+    )
     list_filter = ("status",)
 
 
