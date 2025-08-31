@@ -3,12 +3,6 @@ from unittest.mock import patch
 
 from django.test import TestCase, RequestFactory, override_settings
 
-import django
-from django.core.management import call_command
-
-django.setup()
-call_command("migrate", run_syncdb=True, verbosity=0)
-
 from fedi.models import FediFollower, FediActivity, FediDelivery
 from fedi.views import inbox
 from fedi.tasks import process_inbox_activity

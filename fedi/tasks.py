@@ -122,12 +122,8 @@ def process_inbox_activity(self, inbox_activity_id):
             )
             return True
 
+
         if activity_type == "Follow":
-            if not obj_id or not same_host_path(obj_id, actor_url):
-                rec.status = FediInboxActivity.PROCESSED
-                rec.save(update_fields=["status"])
-                log_evt("inbox.follow.ignored", inbox_activity_id=rec.id)
-                return True
             inbox_url = shared_inbox = target_inbox_url = ""
             remote_actor = {}
             if remote_actor_id:
@@ -136,10 +132,53 @@ def process_inbox_activity(self, inbox_activity_id):
                 except HttpSignatureError:
                     remote_actor = {}
                 inbox_url = remote_actor.get("inbox") or ""
-                shared_inbox = remote_actor.get("endpoints", {}).get(
-                    "sharedInbox", ""
-                )
+                shared_inbox = remote_actor.get("endpoints", {}).get("sharedInbox", "")
                 target_inbox_url = inbox_url or shared_inbox
+            if not obj_id or not same_host_path(obj_id, actor_url):
+                # ActivityPub §7.5 Follow Activity: MUST send Reject when follow cannot be accepted
+                if remote_actor_id and target_inbox_url:
+                    follower, _ = FediFollower.objects.get_or_create(
+                        actor=actor,
+                        remote_actor_id=remote_actor_id,
+                        defaults={
+                            "inbox": target_inbox_url,
+                            "shared_inbox": shared_inbox,
+                            "state": FediFollower.BLOCKED,
+                        },
+                    )
+                    if inbox_url:
+                        follower.inbox = inbox_url
+                    if shared_inbox:
+                        follower.shared_inbox = shared_inbox
+                    follower.state = FediFollower.BLOCKED
+                    follower.save()
+                    follow_id = activity.get("id")
+                    reject_object = (
+                        follow_id
+                        if follow_id
+                        else {"type": "Follow", "actor": remote_actor_id, "object": actor_url}
+                    )
+                    reject = {
+                        "@context": ["https://www.w3.org/ns/activitystreams"],
+                        "id": f"{actor_url}/rejects/{uuid.uuid4()}",
+                        "type": "Reject",
+                        "actor": ap_actor(actor),
+                        "object": reject_object,
+                        "to": [remote_actor_id],
+                    }
+                    act_rec = save_activity(
+                        actor, "Reject", reject, visibility="direct"
+                    )
+                    FediDelivery.objects.create(activity=act_rec, follower=follower)
+                    deliver_activity.delay(act_rec.id, follower.id)
+                rec.status = FediInboxActivity.PROCESSED
+                rec.save(update_fields=["status"])
+                log_evt(
+                    "inbox.follow.rejected",
+                    inbox_activity_id=rec.id,
+                    remote_actor_id=remote_actor_id,
+                )
+                return True
             if remote_actor_id:
                 follower, _ = FediFollower.objects.get_or_create(
                     actor=actor,
