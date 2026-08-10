@@ -112,10 +112,11 @@ class MovieDetailsTmdbRefreshTests(TestCase):
         self.assertContains(response, "(1995)")
 
     @patch("movies.views.TMDbConnector")
-    def test_vote_average_matches_the_stored_value(self, connector_cls):
+    def test_vote_average_keeps_its_precision_and_shows_one_decimal(self, connector_cls):
         connector_cls.return_value.get_movie_details.return_value = TMDB_PAYLOAD
 
         response = self.client.get(reverse("movie_details", args=[self.movie.id]))
 
+        self.assertContains(response, "7.9/10")
         self.movie.refresh_from_db()
-        self.assertContains(response, f"{self.movie.tmdb_vote_average}/10")
+        self.assertEqual(self.movie.tmdb_vote_average, 7.925)

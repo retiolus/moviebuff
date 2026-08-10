@@ -17,7 +17,7 @@ class Movie(models.Model):
     budget = models.TextField(null=True, blank=True)
     runtime = models.TextField(null=True, blank=True)
     tmdb_poster_path = models.TextField()
-    tmdb_vote_average = models.IntegerField(null=True, blank=True)
+    tmdb_vote_average = models.FloatField(null=True, blank=True)
     tmdb_vote_count = models.IntegerField(null=True, blank=True)
     imdb_id = models.TextField(null=True, blank=True)
     last_updated = models.IntegerField(null=True, blank=True)

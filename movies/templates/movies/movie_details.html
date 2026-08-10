@@ -58,7 +58,7 @@
             <ul class="list-unstyled mb-0 small">
               <li>TMDB ID: <a class="link-primary" href="https://www.themoviedb.org/movie/{{ movie.tmdb_id }}">{{ movie.tmdb_id }}</a></li>
               {% if movie.imdb_id %}<li>IMDB ID: <a class="link-primary" href="https://www.imdb.com/title/{{ movie.imdb_id }}/">{{ movie.imdb_id }}</a></li>{% endif %}
-              {% if movie.tmdb_vote_average %}<li>TMDB Vote Average: {{ movie.tmdb_vote_average }}/10</li>{% endif %}
+              {% if movie.tmdb_vote_average %}<li>TMDB Vote Average: {{ movie.tmdb_vote_average|floatformat:1 }}/10</li>{% endif %}
               {% if movie.original_language %}<li>Original Language: {{ movie.original_language|upper }}</li>{% endif %}
               {% if movie.runtime %}<li>Runtime: {{ movie.runtime }} minutes</li>{% endif %}
             </ul>
