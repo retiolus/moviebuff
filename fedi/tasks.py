@@ -114,10 +114,11 @@ def process_inbox_activity(self, inbox_activity_id):
 
     try:
         if activity_type == "Accept":
+            settled = 0
             if remote_actor_id:
-                FediFollowing.objects.filter(
+                settled = FediFollowing.objects.filter(
                     actor=actor, remote_actor_id=remote_actor_id
-                ).update(state=FediFollowing.ACCEPTED)
+                ).update(state=FediFollowing.ACCEPTED, last_error="")
             rec.status = FediInboxActivity.PROCESSED
             rec.last_error = ""
             rec.save(update_fields=["status", "last_error"])
@@ -126,6 +127,10 @@ def process_inbox_activity(self, inbox_activity_id):
                 inbox_activity_id=rec.id,
                 remote_actor_id=remote_actor_id,
             )
+            if settled:
+                # Now that the follow holds, read what the account posted before
+                # we asked. ActivityPub only delivers what comes next.
+                _queue(sync_remote_actor_task, remote_actor_id)
             return True
 
 
@@ -560,6 +565,22 @@ def send_undo_follow(self, actor_id, target_actor_id, follow_ap_id):
         log_evt("unfollow.send.failed", remote_actor=target_actor_id, status=status)
         return False
     raise self.retry(countdown=_calc_backoff(self.request.retries + 1))
+
+
+@shared_task(bind=True, max_retries=2)
+def sync_remote_actor_task(self, actor_id):
+    """Refresh a remote actor and backfill its outbox out of band."""
+    from fedi.services.remote_sync import sync_remote_actor
+
+    return sync_remote_actor(actor_id)
+
+
+def _queue(task, *args):
+    """Run ``task`` through the broker, or inline when there is none."""
+    try:
+        task.delay(*args)
+    except Exception as exc:  # pragma: no cover - broker outage
+        log_evt("task.enqueue.failed", task=task.name, error=str(exc))
 
 
 def deliver_activity_locally(activity_id, follower_id):

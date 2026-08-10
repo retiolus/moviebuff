@@ -148,6 +148,9 @@ class FediRemoteActor(models.Model):
     profile_url = models.URLField(blank=True)
     # Only a MovieBuff server publishes viewings we know how to read.
     is_moviebuff = models.BooleanField(default=False)
+    # When the outbox was last read, as opposed to updated_at which moves on
+    # every profile view.
+    last_synced_at = models.DateTimeField(null=True, blank=True)
     host = models.CharField(max_length=255, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

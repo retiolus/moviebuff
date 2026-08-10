@@ -21,7 +21,6 @@ import re
 import time
 import uuid
 import logging
-import bleach
 import mimetypes
 from django.db.models import Count
 from django.db import transaction
@@ -52,10 +51,18 @@ from .utils import (
     same_host_path,
     normalize_ap_id,
     ensure_movie,
+    sanitize_remote_html,
     save_activity,
 )
 from .utils_remote import parse_remote_movie_activity
-from .tasks import backfill_posts, deliver_activity, process_inbox_activity
+from .tasks import (
+    _queue,
+    backfill_posts,
+    deliver_activity,
+    process_inbox_activity,
+    sync_remote_actor_task,
+)
+from .services.remote_sync import sync_is_due
 from .utils_actor import canonicalize_local_actor
 from fedi.selectors import follow_panel
 from fedi.swr import schedule_revalidation
@@ -68,12 +75,6 @@ from django.utils.translation import gettext as _
 
 PAGE_SIZE = 10
 TIMELINE_PAGE_SIZE = 20
-
-ALLOWED_TAGS = ["a", "b", "i", "em", "strong", "p", "br", "span"]
-ALLOWED_ATTRS = {
-    "a": ["href", "rel", "class"],
-    "span": ["class", "translate"],
-}
 
 
 def _wants_activitypub(request):
@@ -169,7 +170,7 @@ def _tags_from_parsed(parsed: dict) -> list[str]:
 
 
 def _sanitize_html(html: str) -> str:
-    return bleach.clean(html or "", tags=ALLOWED_TAGS, attributes=ALLOWED_ATTRS)
+    return sanitize_remote_html(html)
 
 
 def _attachment_url(obj: dict) -> str:
@@ -700,13 +701,12 @@ def remote_profile(request, actor_host, username):
         },
     )
     schedule_revalidation([(actor_id, FediRemoteState.ACTOR)])
+    if sync_is_due(remote_actor):
+        # Reading the outbox is a network walk; it never happens inline.
+        _queue(sync_remote_actor_task, actor_id)
 
     tab = request.GET.get("tab", "activity")
-    desired_tag = None
-    if tab == "watched":
-        desired_tag = "Watched"
-    elif tab == "watchlist":
-        desired_tag = "Watchlist"
+    desired_tag = {"watched": "Watched", "watchlist": "Watchlist"}.get(tab)
 
     qs = (
         FediRemoteActivity.objects.filter(
