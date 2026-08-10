@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from django.contrib.staticfiles import finders
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 
 from moviebuff.pwa import assets
@@ -145,6 +145,30 @@ class LaunchImageTests(SimpleTestCase):
             located = finders.find(image.path)
             self.assertTrue(located, f"missing launch image: {image.path}")
             self.assertIn(f"{image.width}x{image.height}", Path(located).name)
+
+
+class InstallableHeadTests(TestCase):
+    def setUp(self):
+        self.body = self.client.get(reverse("login")).content.decode()
+
+    def test_pages_link_the_manifest_and_the_icons(self):
+        self.assertIn(f'<link rel="manifest" href="{reverse("manifest")}"', self.body)
+        self.assertIn('rel="apple-touch-icon"', self.body)
+        self.assertIn('name="theme-color"', self.body)
+        self.assertIn('name="apple-mobile-web-app-capable"', self.body)
+        self.assertIn('name="mobile-web-app-capable"', self.body)
+
+    def test_pages_cover_the_notch_and_declare_their_language(self):
+        self.assertIn("viewport-fit=cover", self.body)
+        self.assertIn('<html lang="en">', self.body)
+
+    def test_pages_register_the_worker_and_offer_the_install(self):
+        self.assertIn(f'data-worker="{reverse("service_worker")}"', self.body)
+        self.assertIn('id="pwa-install"', self.body)
+        self.assertIn("data-pwa-install", self.body)
+
+    def test_pages_carry_every_launch_image(self):
+        self.assertEqual(self.body.count('rel="apple-touch-startup-image"'), len(SCREENS) * 2)
 
 
 class FaviconTests(SimpleTestCase):

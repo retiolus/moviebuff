@@ -357,3 +357,54 @@ msgstr "Réessayer"
 #: moviebuff/templates/moviebuff/pwa/offline.html:47
 msgid "Go to the home page"
 msgstr "Aller à l'accueil"
+
+#: moviebuff/templates/moviebuff/components/footer.html:4
+#: moviebuff/templates/moviebuff/pwa/prompts.html:2
+msgid "Install the app"
+msgstr "Installer l'application"
+
+#: moviebuff/templates/moviebuff/pwa/prompts.html:5
+#, python-format
+msgid "Install %(app_name)s"
+msgstr "Installer %(app_name)s"
+
+#: moviebuff/templates/moviebuff/pwa/prompts.html:6
+msgid ""
+"Keep it on your home screen: full screen, one tap away, and it still opens "
+"without a connection."
+msgstr ""
+"Gardez-la sur votre écran d'accueil : plein écran, à portée d'un geste, et "
+"elle s'ouvre même sans connexion."
+
+#: moviebuff/templates/moviebuff/pwa/prompts.html:9
+msgid "Install"
+msgstr "Installer"
+
+#: moviebuff/templates/moviebuff/pwa/prompts.html:10
+msgid "Not now"
+msgstr "Plus tard"
+
+#: moviebuff/templates/moviebuff/pwa/prompts.html:14
+msgid "Add to Home Screen"
+msgstr "Ajouter à l'écran d'accueil"
+
+#: moviebuff/templates/moviebuff/pwa/prompts.html:17
+#, python-format
+msgid "Add %(app_name)s to your Home Screen"
+msgstr "Ajoutez %(app_name)s à votre écran d'accueil"
+
+#: moviebuff/templates/moviebuff/pwa/prompts.html:18
+msgid "In Safari, tap the Share button, then “Add to Home Screen”."
+msgstr "Dans Safari, touchez le bouton Partager, puis « Sur l'écran d'accueil »."
+
+#: moviebuff/templates/moviebuff/pwa/prompts.html:21
+msgid "Got it"
+msgstr "J'ai compris"
+
+#: moviebuff/templates/moviebuff/pwa/prompts.html:26
+msgid "A new version is ready."
+msgstr "Une nouvelle version est prête."
+
+#: moviebuff/templates/moviebuff/pwa/prompts.html:27
+msgid "Reload"
+msgstr "Recharger"

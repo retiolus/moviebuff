@@ -1,16 +1,16 @@
-{% load static i18n %}
-<!DOCTYPE html>
-<html lang="en">
+{% load static i18n pwa %}{% get_current_language as LANGUAGE_CODE %}<!DOCTYPE html>
+<html lang="{{ LANGUAGE_CODE }}">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>{% block title %}MovieBuff{% endblock %}</title>
+    {% pwa_head %}
     <link href="{% static 'vendor/bootstrap/bootstrap.min.css' %}" rel="stylesheet">
     <link href="{% static 'vendor/bootstrap-icons/bootstrap-icons.css' %}" rel="stylesheet">
     <link href="{% static 'css/app.css' %}" rel="stylesheet">
     {% block head_extra %}{% endblock %}
 </head>
-<body style="padding-top: 56px;">
+<body class="app-body">
     {% include 'moviebuff/components/nav.html' %}
 
     <main class="container mb-5">
@@ -46,5 +46,6 @@
         });
     </script>
     {% block scripts %}{% endblock %}
+    {% pwa_prompts %}
 </body>
 </html>
