@@ -129,6 +129,43 @@ def process_inbox_activity(self, inbox_activity_id):
             return True
 
 
+        if activity_type == "Reject":
+            # ActivityPub §7.1: the target refused. Drop the request so the
+            # member is not left staring at a pending badge for ever.
+            removed = 0
+            if remote_actor_id:
+                removed, _ = FediFollowing.objects.filter(
+                    actor=actor, remote_actor_id=remote_actor_id
+                ).delete()
+            rec.status = FediInboxActivity.PROCESSED
+            rec.last_error = ""
+            rec.save(update_fields=["status", "last_error"])
+            log_evt(
+                "inbox.reject.processed",
+                inbox_activity_id=rec.id,
+                remote_actor_id=remote_actor_id,
+                removed=removed,
+            )
+            return True
+
+        if activity_type == "Undo":
+            # ActivityPub §7.12: an Undo of a Follow ends the subscription. The
+            # object may be the embedded Follow or just its id.
+            undone = obj if isinstance(obj, dict) else {}
+            if undone.get("type") == "Follow" and remote_actor_id:
+                FediFollower.objects.filter(
+                    actor=actor, remote_actor_id=remote_actor_id
+                ).delete()
+                log_evt(
+                    "inbox.undo.follow",
+                    inbox_activity_id=rec.id,
+                    remote_actor_id=remote_actor_id,
+                )
+            rec.status = FediInboxActivity.PROCESSED
+            rec.last_error = ""
+            rec.save(update_fields=["status", "last_error"])
+            return True
+
         if activity_type == "Follow":
             inbox_url = shared_inbox = target_inbox_url = ""
             remote_actor = {}
