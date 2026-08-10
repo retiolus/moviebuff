@@ -1,0 +1,30 @@
+{% load static i18n %}
+<div class="pwa-offer" id="pwa-install" role="region" aria-label="{% translate 'Install the app' %}" hidden>
+    <img class="pwa-offer__icon" src="{{ icon }}" alt="" width="48" height="48">
+    <div class="pwa-offer__text">
+        <p class="pwa-offer__title">{% blocktranslate %}Install {{ app_name }}{% endblocktranslate %}</p>
+        <p class="pwa-offer__body">{% translate "Keep it on your home screen: full screen, one tap away, and it still opens without a connection." %}</p>
+    </div>
+    <div class="pwa-offer__actions">
+        <button type="button" class="btn btn-primary btn-sm" data-pwa-accept>{% translate "Install" %}</button>
+        <button type="button" class="btn btn-link btn-sm" data-pwa-dismiss>{% translate "Not now" %}</button>
+    </div>
+</div>
+
+<div class="pwa-offer" id="pwa-ios" role="region" aria-label="{% translate 'Add to Home Screen' %}" hidden>
+    <img class="pwa-offer__icon" src="{{ icon }}" alt="" width="48" height="48">
+    <div class="pwa-offer__text">
+        <p class="pwa-offer__title">{% blocktranslate %}Add {{ app_name }} to your Home Screen{% endblocktranslate %}</p>
+        <p class="pwa-offer__body">{% translate "In Safari, tap the Share button, then “Add to Home Screen”." %}</p>
+    </div>
+    <div class="pwa-offer__actions">
+        <button type="button" class="btn btn-link btn-sm" data-pwa-dismiss>{% translate "Got it" %}</button>
+    </div>
+</div>
+
+<div class="pwa-update" id="pwa-update" role="status" aria-live="polite" hidden>
+    <span>{% translate "A new version is ready." %}</span>
+    <button type="button" class="btn btn-light btn-sm" data-pwa-reload>{% translate "Reload" %}</button>
+</div>
+
+<script src="{% static 'js/pwa.js' %}" data-worker="{% url 'service_worker' %}" defer></script>
