@@ -12,7 +12,7 @@ class Movie(models.Model):
     tmdb_id = models.IntegerField(null=True, blank=True)
     title = models.CharField(max_length=255)
     overview = models.TextField()
-    release_date = models.DateField()
+    release_date = models.DateField(null=True, blank=True)
     original_language = models.TextField(null=True, blank=True)
     budget = models.TextField(null=True, blank=True)
     runtime = models.TextField(null=True, blank=True)

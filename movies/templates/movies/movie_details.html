@@ -9,7 +9,7 @@
       <div class="card shadow-sm">
         <div class="ratio ratio-2x3">
           {% if movie.poster_url_large %}
-            <img src="{{ movie.poster_url_large }}" alt="Poster: {{ movie.title }} ({{ movie.release_date|date:'Y' }})"
+            <img src="{{ movie.poster_url_large }}" alt="Poster: {{ movie.title }}{% if movie.release_date %} ({{ movie.release_date|date:'Y' }}){% endif %}"
                  class="img-fluid w-100 h-100 object-fit-cover rounded-top" loading="lazy">
           {% else %}
             <div class="bg-light d-flex align-items-center justify-content-center rounded-top" style="height:100%;">
@@ -42,7 +42,7 @@
 
     <div class="col-12 col-md-8">
       <h1 class="h3 mb-2">
-        {{ movie.title }} <span class="text-muted fw-normal">({{ movie.release_date|date:'Y' }})</span>
+        {{ movie.title }}{% if movie.release_date %} <span class="text-muted fw-normal">({{ movie.release_date|date:'Y' }})</span>{% endif %}
       </h1>
 
       <div class="row g-3">

@@ -73,7 +73,9 @@ def movie_details(request, movie_id):
 
         movie.title = movie_data.get('title', movie.title)
         movie.overview = movie_data.get('overview', movie.overview)
-        movie.release_date = movie_data.get('release_date', movie.release_date)
+        # TMDB sends an empty string when it has no release date; keep whatever
+        # we already know rather than storing a blank.
+        movie.release_date = movie_data.get('release_date') or movie.release_date
         movie.original_language = movie_data.get('original_language', movie.original_language)
         movie.budget = movie_data.get('budget', movie.budget)
         movie.runtime = movie_data.get('runtime', movie.runtime)
@@ -350,7 +352,7 @@ def handle_tmdb_redirect(request, tmdb_id):
             tmdb_id=movie_data['id'],
             title=movie_data['title'],
             overview=movie_data['overview'],
-            release_date=movie_data['release_date'],
+            release_date=movie_data.get('release_date') or None,
             tmdb_poster_path=movie_data['poster_path']
         )
         return redirect('movie_details', movie_id=movie.id)

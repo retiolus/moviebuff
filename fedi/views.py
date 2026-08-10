@@ -240,12 +240,14 @@ def _ensure_movie_from_note(obj: dict) -> Movie | None:
     imdb_id = movie_obj.get("imdb_id")
     if tmdb_id is None and not imdb_id:
         return None
+    # Leave the release date unset rather than inventing one: a placeholder here
+    # is indistinguishable from real data, and the enrichment below only fills
+    # fields that are still empty.
     movie = ensure_movie(
         tmdb_id=tmdb_id,
         imdb_id=imdb_id,
         title="",
         overview="",
-        release_date=timezone.now().date(),
         tmdb_poster_path="",
     )
     # Without a TMDb identifier we cannot enrich metadata, but we still return
@@ -279,6 +281,9 @@ def _ensure_movie_from_note(obj: dict) -> Movie | None:
             fields.append(dest)
     if fields:
         movie.save(update_fields=fields)
+        # TMDB values arrive as strings and floats; reload so callers get them
+        # with the types the model declares.
+        movie.refresh_from_db()
     return movie
 
 

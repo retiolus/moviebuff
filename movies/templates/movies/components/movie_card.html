@@ -10,6 +10,6 @@
     </a>
     <div class="card-body">
         <h5 class="card-title">{{ movie.movie.title }}</h5>
-        <p class="card-text">{{ movie.movie.release_date }}</p>
+        <p class="card-text">{{ movie.movie.release_date|default_if_none:"" }}</p>
     </div>
 </div>

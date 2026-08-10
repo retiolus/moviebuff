@@ -122,6 +122,27 @@ class MovieDetailsTmdbRefreshTests(TestCase):
         self.assertEqual(self.movie.tmdb_vote_average, 7.925)
 
     @patch("movies.views.TMDbConnector")
+    def test_unknown_release_date_renders_without_empty_parentheses(self, connector_cls):
+        connector_cls.return_value.get_movie_details.return_value = {
+            **TMDB_PAYLOAD,
+            "title": "Unreleased",
+            "release_date": "",
+        }
+        movie = Movie.objects.create(
+            tmdb_id=1234,
+            title="Unreleased",
+            overview="",
+            release_date=None,
+            tmdb_poster_path="",
+        )
+
+        response = self.client.get(reverse("movie_details", args=[movie.id]))
+
+        self.assertIsNone(Movie.objects.get(pk=movie.pk).release_date)
+        self.assertContains(response, 'alt="Poster: Unreleased"')
+        self.assertNotContains(response, "()</span>")
+
+    @patch("movies.views.TMDbConnector")
     def test_complete_record_without_last_updated_still_renders(self, connector_cls):
         connector_cls.return_value.get_movie_details.return_value = TMDB_PAYLOAD
         # Every field is populated except the freshness stamp, so the staleness
