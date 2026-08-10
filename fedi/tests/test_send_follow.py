@@ -3,6 +3,7 @@
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from celery.exceptions import Retry
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 
@@ -65,7 +66,7 @@ class SendFollowTaskTests(TestCase):
     def test_it_records_why_an_unreachable_server_failed(self, mock_fetch):
         mock_fetch.side_effect = HttpSignatureError("connection refused")
 
-        with self.assertRaises(Exception):
+        with self.assertRaises(Retry):
             send_follow(self.following.id)
 
         self.following.refresh_from_db()
