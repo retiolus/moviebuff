@@ -297,3 +297,63 @@ msgstr "Supprimer"
 #: movies/templates/movies/movie_details.html:199
 msgid "Edit your log"
 msgstr "Modifier votre visionnage"
+
+#: moviebuff/pwa/views.py:83
+msgid ""
+"Log the films you watch, rate them, review them, and follow film lovers "
+"anywhere on the Fediverse."
+msgstr ""
+"Notez et critiquez les films que vous voyez, gardez-en la trace, et suivez "
+"des cinéphiles partout sur le Fédivers."
+
+#: moviebuff/pwa/views.py:43
+msgid "Search for a film"
+msgstr "Chercher un film"
+
+#: moviebuff/pwa/views.py:44
+msgid "Search"
+msgstr "Recherche"
+
+#: moviebuff/pwa/views.py:49
+msgid "My dashboard"
+msgstr "Mon tableau de bord"
+
+#: moviebuff/pwa/views.py:50
+msgid "Dashboard"
+msgstr "Tableau de bord"
+
+#: moviebuff/pwa/views.py:55
+msgid "Local timeline"
+msgstr "Fil local"
+
+#: moviebuff/pwa/views.py:56
+msgid "Local"
+msgstr "Local"
+
+#: moviebuff/pwa/views.py:70
+msgid "The timeline of films logged on this server"
+msgstr "Le fil des films vus sur ce serveur"
+
+#: moviebuff/templates/moviebuff/pwa/offline.html:7
+msgid "Offline"
+msgstr "Hors connexion"
+
+#: moviebuff/templates/moviebuff/pwa/offline.html:44
+msgid "You are offline"
+msgstr "Vous êtes hors connexion"
+
+#: moviebuff/templates/moviebuff/pwa/offline.html:45
+msgid ""
+"MovieBuff needs a connection to reach this page. Pages you have already "
+"opened stay available."
+msgstr ""
+"MovieBuff a besoin d'une connexion pour afficher cette page. Les pages déjà "
+"ouvertes restent accessibles."
+
+#: moviebuff/templates/moviebuff/pwa/offline.html:46
+msgid "Try again"
+msgstr "Réessayer"
+
+#: moviebuff/templates/moviebuff/pwa/offline.html:47
+msgid "Go to the home page"
+msgstr "Aller à l'accueil"

@@ -1,0 +1,159 @@
+"""Endpoints an installed web app needs: manifest, service worker, offline page."""
+
+from __future__ import annotations
+
+import json
+
+from django.conf import settings
+from django.contrib.staticfiles import finders
+from django.http import JsonResponse
+from django.shortcuts import render
+from django.templatetags.static import static
+from django.urls import reverse
+from django.utils.cache import patch_vary_headers
+from django.utils.translation import get_language
+from django.utils.translation import gettext as _
+
+from moviebuff.pwa.assets import (
+    APPLE_TOUCH_ICON,
+    ICONS,
+    SCREENSHOTS,
+    SHORTCUT_ICON,
+    asset_version,
+    precached_urls,
+)
+
+APP_NAME = "MovieBuff"
+
+# Light chrome, to match the navigation bar the app opens on.
+THEME_COLOUR = "#f8f9fa"
+BACKGROUND_COLOUR = "#ffffff"
+
+# Hosts serving the posters and avatars worth keeping between visits.
+REMOTE_IMAGE_HOSTS = ("image.tmdb.org", "gravatar.com", "secure.gravatar.com")
+REMOTE_IMAGE_LIMIT = 120
+
+
+def _shortcuts() -> list[dict]:
+    """Return the long-press menu of the installed icon."""
+    # A launcher shortcut is drawn small: the 192 pixel icon is all it needs.
+    icon = [{"src": SHORTCUT_ICON.url, "sizes": SHORTCUT_ICON.sizes, "type": "image/png"}]
+    return [
+        {
+            "name": _("Search for a film"),
+            "short_name": _("Search"),
+            "url": reverse("search_movies"),
+            "icons": icon,
+        },
+        {
+            "name": _("My dashboard"),
+            "short_name": _("Dashboard"),
+            "url": reverse("dashboard"),
+            "icons": icon,
+        },
+        {
+            "name": _("Local timeline"),
+            "short_name": _("Local"),
+            "url": reverse("local_timeline"),
+            "icons": icon,
+        },
+    ]
+
+
+def _screenshots() -> list[dict]:
+    return [
+        {
+            "src": static(path),
+            "sizes": f"{width}x{height}",
+            "type": "image/jpeg",
+            "form_factor": form_factor,
+            "label": _("The timeline of films logged on this server"),
+        }
+        for path, width, height, form_factor in SCREENSHOTS
+        if finders.find(path)
+    ]
+
+
+def build_manifest() -> dict:
+    """Return the web app manifest as a plain dictionary."""
+    return {
+        "id": "/",
+        "name": APP_NAME,
+        "short_name": APP_NAME,
+        "description": _(
+            "Log the films you watch, rate them, review them, and follow film "
+            "lovers anywhere on the Fediverse."
+        ),
+        "lang": get_language() or settings.LANGUAGE_CODE,
+        "dir": "ltr",
+        "start_url": "/",
+        "scope": "/",
+        "display": "standalone",
+        "display_override": ["standalone", "minimal-ui", "browser"],
+        "orientation": "any",
+        "theme_color": THEME_COLOUR,
+        "background_color": BACKGROUND_COLOUR,
+        "categories": ["social", "entertainment", "lifestyle"],
+        "icons": [
+            {
+                "src": icon.url,
+                "sizes": icon.sizes,
+                "type": "image/png",
+                "purpose": icon.purpose,
+            }
+            for icon in (*ICONS, APPLE_TOUCH_ICON)
+        ],
+        "screenshots": _screenshots(),
+        "shortcuts": _shortcuts(),
+    }
+
+
+def manifest(request):
+    """Serve the web app manifest."""
+    response = JsonResponse(build_manifest(), content_type="application/manifest+json")
+    response["Cache-Control"] = "public, max-age=600"
+    patch_vary_headers(response, ("Accept-Language",))
+    return response
+
+
+def service_worker(request):
+    """Serve the service worker from the root, so it can control the whole site."""
+    config = {
+        "version": asset_version(),
+        "offlineUrl": reverse("offline"),
+        "precache": precached_urls(),
+        "staticPrefix": settings.STATIC_URL,
+        # Pages that are private, machine-readable or meaningless once stale.
+        "neverCache": [
+            "/admin/",
+            reverse("login"),
+            reverse("logout"),
+            reverse("register"),
+            reverse("settings"),
+            reverse("password_change"),
+            "/.well-known/",
+            "/nodeinfo/",
+            "/inbox",
+            "/stream",
+        ],
+        # Crossing one of these empties the page cache: what it holds belonged to
+        # the session that just ended, or to nobody yet.
+        "sessionBoundary": [reverse("login"), reverse("logout")],
+        "imageHosts": list(REMOTE_IMAGE_HOSTS),
+        "imageLimit": REMOTE_IMAGE_LIMIT,
+    }
+    response = render(
+        request,
+        "moviebuff/pwa/service-worker.js",
+        {"config": json.dumps(config, sort_keys=True)},
+        content_type="text/javascript; charset=utf-8",
+    )
+    # The browser re-fetches the worker on its own schedule; let it see changes.
+    response["Cache-Control"] = "no-cache"
+    response["Service-Worker-Allowed"] = "/"
+    return response
+
+
+def offline(request):
+    """Render the page the service worker falls back to with no network."""
+    return render(request, "moviebuff/pwa/offline.html")
