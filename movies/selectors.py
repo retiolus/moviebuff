@@ -1,0 +1,64 @@
+"""Read queries about films, viewings and reviews."""
+
+from django.db.models import Avg, Count, OuterRef, Subquery
+
+from .models import Watched
+
+
+def _latest_entry_per(field, **filters):
+    """Return a subquery picking each group's most recent viewing."""
+    return Subquery(
+        Watched.objects.filter(**filters, **{field: OuterRef(field)})
+        .order_by('-watched_date', '-pk')
+        .values('pk')[:1]
+    )
+
+
+def member_rating(movie):
+    """Return the average rating members gave ``movie`` and how many rated it.
+
+    A member who logged the same film three times counts once, with the rating
+    they gave it most recently.
+    """
+    latest_rated = _latest_entry_per('user', movie=movie, rating__isnull=False)
+    stats = Watched.objects.filter(
+        movie=movie, rating__isnull=False, pk=latest_rated
+    ).aggregate(average=Avg('rating'), count=Count('rating'))
+    return stats['average'], stats['count']
+
+
+def film_reviews(movie, exclude_user=None):
+    """Return the reviews written about ``movie``, most recent first."""
+    reviews = (
+        Watched.objects.filter(movie=movie)
+        .exclude(review='')
+        .select_related('user', 'user__userprofile')
+    )
+    if exclude_user is not None:
+        reviews = reviews.exclude(user=exclude_user)
+    return reviews
+
+
+def film_diary(movie, user):
+    """Return everything ``user`` logged about ``movie``, most recent first."""
+    return Watched.objects.filter(movie=movie, user=user)
+
+
+def logged_entry(movie, user):
+    """Return the entry the interface treats as this member's log of ``movie``.
+
+    The model records one entry per viewing, but the interface offers a single
+    log per film, so a member who already has one edits it instead of adding
+    another. Entries expanded from an old rewatch counter carry neither a
+    rating nor a review; the one that carries something wins over them.
+    """
+    entries = film_diary(movie, user)
+    return entries.exclude(rating__isnull=True, review='').first() or entries.first()
+
+
+def watched_films(user):
+    """Return one entry per film ``user`` has logged, most recently watched first."""
+    return (
+        Watched.objects.filter(user=user, pk=_latest_entry_per('movie', user=user))
+        .select_related('movie')
+    )

@@ -1,21 +1,22 @@
 import time
-from django.db.models import Avg
+from django.contrib import messages
 from django.core.paginator import Paginator
 from django.shortcuts import render, get_object_or_404, redirect
 from django.http import JsonResponse
 from django.template.loader import render_to_string
 from django.utils import timezone
+from django.utils.translation import gettext as _
+from django.utils.translation import ngettext
 from django.views.decorators.http import require_POST
 from django.contrib.auth.decorators import login_required
 from django.utils.html import escape, format_html
 from django.utils.timesince import timesince
-from django.urls import reverse
 from .models import Movie, Watched, Watchlist, CustomWatchlist, CustomWatchlistItem
+from .selectors import film_diary, film_reviews, logged_entry, member_rating
 from .utils import tmdb_poster_url
-from activities.utils import build_activity_content
 from connectors.tmdb_connector import TMDbConnector
 from django.conf import settings
-from .forms import WatchedForm, WatchlistForm, ReviewForm
+from .forms import WatchedForm, WatchlistForm
 from fedi.models import FediReply
 
 def search_movies(request):
@@ -90,66 +91,28 @@ def movie_details(request, movie_id):
         # the raw API values that only match after a second request.
         movie.refresh_from_db()
 
-    user_activity = None
+    in_watchlist = False
+    diary = []
+    last_rating = None
+    own_log = None
     if request.user.is_authenticated:
         in_watchlist = Watchlist.objects.filter(user=request.user, movie=movie).exists()
-        watched_entry = Watched.objects.filter(user=request.user, movie=movie).first()
-        form = ReviewForm(instance=watched_entry)
-        if watched_entry and (watched_entry.review or watched_entry.rating is not None):
-            activity = watched_entry.activity
-            created = getattr(activity, "created_at", watched_entry.watched_date)
-            note_id = getattr(watched_entry, "ap_object_id", None)
-            if not note_id and activity:
-                note_id = activity.payload.get("object", {}).get("id")
-            visibility = getattr(activity, "visibility", "public").capitalize()
-            replies = 0
-            if note_id:
-                replies = FediReply.objects.filter(
-                    parent_note_id=note_id, deleted_at__isnull=True
-                ).count()
-            meta = format_html(
-                '<time datetime="{}" title="{}">{} ago</time> • <a href="{}">Permalink</a> • <a href="{}">{} replies</a> • {}',
-                created.isoformat(),
-                created.strftime("%Y-%m-%d %H:%M"),
-                timesince(created),
-                note_id,
-                note_id,
-                replies,
-                visibility,
-            )
-            headline_text = (
-                f"{movie.title} ({movie.release_date.year})"
-                if movie.release_date
-                else movie.title
-            )
-            headline_href = reverse("movie_details", args=[movie.id])
-            user_activity = {
-                "headline_text": headline_text,
-                "headline_href": headline_href,
-                "thumb_url": movie.poster_url_small,
-                "body_html": build_activity_content(watched_entry),
-                "meta": meta,
-            }
-    else:
-        in_watchlist = False
-        watched_entry = None
-        form = ReviewForm()
+        own_log = logged_entry(movie, request.user)
+        diary = [
+            _review_row(entry, own=True, meta=_federation_meta(entry))
+            for entry in film_diary(movie, request.user)
+        ]
+        # A rewatch logged without a rating does not undo the last one given.
+        last_rating = next((row['rating'] for row in diary if row['rating'] is not None), None)
 
-    reviews_qs = (
-        Watched.objects.filter(movie=movie, review__isnull=False)
-        .exclude(review__exact="")
-        .order_by('-watched_date')
-    )
-    if request.user.is_authenticated:
-        reviews_qs = reviews_qs.exclude(user=request.user)
     reviews = [
-        {
-            "user": r.user,
-            "watched_date": r.watched_date,
-            "content_html": build_activity_content(r),
-        }
-        for r in reviews_qs
+        _review_row(entry)
+        for entry in film_reviews(
+            movie, exclude_user=request.user if request.user.is_authenticated else None
+        )
     ]
+
+    average, rating_count = member_rating(movie)
 
     return render(
         request,
@@ -157,11 +120,53 @@ def movie_details(request, movie_id):
         {
             'movie': movie,
             'in_watchlist': in_watchlist,
-            'watched_entry': watched_entry,
-            'form': form,
+            'diary': diary,
+            'last_watched': diary[0] if diary else None,
+            'last_rating': last_rating,
+            'form': WatchedForm(instance=own_log) if request.user.is_authenticated else None,
             'reviews': reviews,
-            'user_activity': user_activity,
+            'member_rating_average': average,
+            'member_rating_count': rating_count,
         },
+    )
+
+
+def _review_row(entry, own=False, meta=None):
+    """Shape a ``Watched`` entry for the diary and the review list."""
+    profile = getattr(entry.user, 'userprofile', None)
+    return {
+        'id': entry.id,
+        'user': entry.user,
+        'avatar_url': getattr(profile, 'avatar_url', '') or '',
+        'watched_date': entry.watched_date,
+        'rating': entry.rating,
+        'review': entry.review,
+        'own': own,
+        'meta': meta,
+    }
+
+
+def _federation_meta(watched):
+    """Return the permalink line of the note a review was published as."""
+    activity = watched.activity
+    note_id = watched.ap_object_id
+    if not note_id and activity:
+        note_id = activity.payload.get('object', {}).get('id')
+    if not note_id:
+        return None
+    created = getattr(activity, 'created_at', watched.watched_date)
+    replies = FediReply.objects.filter(
+        parent_note_id=note_id, deleted_at__isnull=True
+    ).count()
+    return format_html(
+        '<time datetime="{}">{}</time> • <a href="{}">{}</a> • <a href="{}">{}</a> • {}',
+        created.isoformat(),
+        _('%(age)s ago') % {'age': timesince(created)},
+        note_id,
+        _('Permalink'),
+        note_id,
+        ngettext('%(count)s reply', '%(count)s replies', replies) % {'count': replies},
+        getattr(activity, 'visibility', 'public').capitalize(),
     )
 
 
@@ -183,23 +188,20 @@ def remove_watchlist(request, movie_id):
 @login_required
 @require_POST
 def add_watched(request, movie_id):
+    """Log a film today, without asking for anything else."""
     movie = get_object_or_404(Movie, id=movie_id)
-    Watched.objects.get_or_create(
-        user=request.user, movie=movie, defaults={'watched_date': timezone.now()}
-    )
+    if not Watched.objects.filter(user=request.user, movie=movie).exists():
+        Watched.objects.create(user=request.user, movie=movie, watched_date=timezone.now())
     return redirect('movie_details', movie_id=movie_id)
 
 
 @login_required
 @require_POST
-def save_review(request, movie_id):
-    movie = get_object_or_404(Movie, id=movie_id)
-    watched, _ = Watched.objects.get_or_create(
-        user=request.user, movie=movie, defaults={'watched_date': timezone.now()}
-    )
-    form = ReviewForm(request.POST, instance=watched)
-    if form.is_valid():
-        form.save()
+def remove_watched(request, entry_id):
+    """Delete one viewing from the member's diary."""
+    entry = get_object_or_404(Watched, id=entry_id, user=request.user)
+    movie_id = entry.movie_id
+    entry.delete()
     return redirect('movie_details', movie_id=movie_id)
 
 
@@ -225,50 +227,42 @@ def toggle_watchlist(request, movie_id):
 
 
 @login_required
-@require_POST
-def toggle_watched(request, movie_id):
-    movie = get_object_or_404(Movie, id=movie_id)
-    entry = Watched.objects.filter(user=request.user, movie=movie).first()
-    if entry:
-        entry.delete()
-        return JsonResponse({
-            'success': True,
-            'message': 'Removed from watched',
-            'new_label': 'Add to Watched',
-        })
-    else:
-        Watched.objects.create(user=request.user, movie=movie, watched_date=timezone.now())
-        return JsonResponse({
-            'success': True,
-            'message': 'Added to watched',
-            'new_label': 'Remove from Watched',
-        })
-
 def add_to_watched(request, movie_id):
+    """Log a film, with an optional rating and an optional review.
+
+    A member gets one log per film: logging a film they already logged reopens
+    that entry rather than adding a second one.
+    """
     movie = get_object_or_404(Movie, id=movie_id)
-    existing = Watched.objects.filter(user=request.user, movie=movie).first()
+    entry = logged_entry(movie, request.user) or Watched(movie=movie, user=request.user)
+    return _log_viewing(request, entry)
+
+
+@login_required
+def edit_watched(request, entry_id):
+    """Correct a viewing already in the member's diary."""
+    entry = get_object_or_404(Watched, id=entry_id, user=request.user)
+    return _log_viewing(request, entry)
+
+
+def _log_viewing(request, entry):
+    """Create or correct one diary entry through the log form."""
     if request.method == 'POST':
-        form = WatchedForm(request.POST)
+        form = WatchedForm(request.POST, instance=entry)
         if form.is_valid():
-            is_rewatch = form.cleaned_data.get('is_rewatch')
-            instance = form.save(commit=False)
-            if existing:
-                if is_rewatch:
-                    existing.rewatch_count += 1
-                existing.watched_date = instance.watched_date
-                existing.rating = form.cleaned_data.get('rating')
-                existing.review = form.cleaned_data.get('review')
-                existing.save()
-            else:
-                instance.user = request.user
-                instance.movie = movie
-                instance.save()
-
-            return redirect('dashboard')
+            form.save()
+            messages.success(request, _("Your log has been saved."))
+            return redirect('movie_details', movie_id=entry.movie_id)
+        messages.error(request, _("Your log could not be saved, please check the form."))
     else:
-        form = WatchedForm()
+        form = WatchedForm(instance=entry)
 
-    return render(request, 'movies/add_to_watched.html', {'form': form, 'movie': movie, 'existing': existing})
+    return render(
+        request,
+        'movies/add_to_watched.html',
+        {'form': form, 'movie': entry.movie, 'entry': entry},
+    )
+
 
 def add_to_watchlist(request, movie_id):
     movie = get_object_or_404(Movie, id=movie_id)
@@ -294,11 +288,6 @@ def add_to_watchlist(request, movie_id):
         form = WatchlistForm(user=request.user)
 
     return render(request, 'movies/add_to_watchlist.html', {'form': form, 'movie': movie})
-
-def remove_from_watched(request, movie_id):
-    watched_entry = get_object_or_404(Watched, movie_id=movie_id, user=request.user)
-    watched_entry.delete()
-    return redirect('dashboard')
 
 def remove_from_watchlist(request, movie_id):
     watchlist_entry = get_object_or_404(Watchlist, movie_id=movie_id, user=request.user)
@@ -356,63 +345,3 @@ def handle_tmdb_redirect(request, tmdb_id):
             tmdb_poster_path=movie_data['poster_path']
         )
         return redirect('movie_details', movie_id=movie.id)
-
-
-@login_required
-@require_POST
-def update_rating(request, movie_id):
-    movie = get_object_or_404(Movie, id=movie_id)
-    try:
-        rating = float(request.POST.get('rating'))
-    except (TypeError, ValueError):
-        return JsonResponse({
-            'success': False,
-            'message': 'Invalid rating'
-        }, status=400)
-
-    watched, _ = Watched.objects.get_or_create(
-        user=request.user,
-        movie=movie,
-        defaults={'watched_date': timezone.now()}
-    )
-    watched.rating = rating
-    watched.save()
-
-    return JsonResponse({
-        'success': True,
-        'message': 'Rating saved',
-        'rating': rating
-    })
-
-
-@login_required
-@require_POST
-def submit_review(request, movie_id):
-    movie = get_object_or_404(Movie, id=movie_id)
-    review_text = request.POST.get('review', '').strip()
-
-    if not review_text:
-        return JsonResponse({
-            'success': False,
-            'message': 'Review cannot be empty'
-        }, status=400)
-
-    if len(review_text) > 300:
-        return JsonResponse({
-            'success': False,
-            'message': 'Review too long'
-        }, status=400)
-
-    watched, _ = Watched.objects.get_or_create(
-        user=request.user,
-        movie=movie,
-        defaults={'watched_date': timezone.now()}
-    )
-    watched.review = escape(review_text)
-    watched.save()
-
-    return JsonResponse({
-        'success': True,
-        'message': 'Review saved',
-        'review': watched.review
-    })

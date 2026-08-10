@@ -1,6 +1,7 @@
 from django.db import models
 from django.contrib.auth.models import User
 from django.core.validators import MaxValueValidator, MinValueValidator
+from django.utils.translation import get_language_info
 from urllib.parse import urlparse
 import uuid
 
@@ -36,6 +37,16 @@ class Movie(models.Model):
         return path
 
     @property
+    def original_language_name(self):
+        """Return the readable language name, falling back to the raw TMDB code."""
+        if not self.original_language:
+            return ""
+        try:
+            return get_language_info(self.original_language)["name_translated"]
+        except KeyError:
+            return self.original_language.upper()
+
+    @property
     def poster_url_small(self):
         return tmdb_poster_url(self.poster_path, size="w154")
 
@@ -49,10 +60,11 @@ class Movie(models.Model):
 
 
 class Watched(models.Model):
+    """One viewing of a film by one member. A rewatch is another row."""
+
     user = models.ForeignKey(User, on_delete=models.CASCADE)
     movie = models.ForeignKey(Movie, on_delete=models.CASCADE)
     watched_date = models.DateTimeField()
-    rewatch_count = models.PositiveIntegerField(default=1)
     rating = models.FloatField(
         validators=[MinValueValidator(0.0), MaxValueValidator(5.0)],
         null=True,
@@ -69,6 +81,10 @@ class Watched(models.Model):
         related_name="watched_entries",
         editable=False,
     )
+
+    class Meta:
+        # Two viewings can share a day, so the id breaks the tie.
+        ordering = ["-watched_date", "-pk"]
 
 
 class Watchlist(models.Model):

@@ -1,0 +1,32 @@
+{% load i18n movie_tags %}
+<article class="d-flex gap-3 py-3 border-bottom">
+  {% if not review.own %}
+    {% if review.avatar_url %}
+      <img src="{{ review.avatar_url }}" class="film-review-avatar rounded-circle flex-shrink-0"
+           alt="" loading="lazy">
+    {% else %}
+      <span class="film-review-avatar rounded-circle flex-shrink-0 bg-body-secondary d-flex align-items-center justify-content-center"
+            aria-hidden="true"><i class="bi bi-person"></i></span>
+    {% endif %}
+  {% endif %}
+  <div class="flex-grow-1">
+    <p class="mb-1 small">
+      {% if not review.own %}
+        <a class="fw-semibold link-body-emphasis text-decoration-none" href="{% url 'actor' review.user.username %}">{{ review.user }}</a>
+      {% endif %}
+      {% if review.rating is not None %}{% stars review.rating %}{% endif %}
+      <time class="text-secondary" datetime="{{ review.watched_date|date:'c' }}">{{ review.watched_date|date:"DATE_FORMAT" }}</time>
+    </p>
+    {% if review.review %}<p class="mb-1">{{ review.review|linebreaksbr }}</p>{% endif %}
+    {% if review.meta %}<p class="mb-1 small text-secondary">{{ review.meta }}</p>{% endif %}
+    {% if review.own %}
+      <div class="d-flex align-items-center gap-2 small">
+        <a href="{% url 'edit_watched' review.id %}">{% translate "Edit" %}</a>
+        <span class="text-secondary" aria-hidden="true">&middot;</span>
+        <form method="post" action="{% url 'remove_watched' review.id %}">{% csrf_token %}
+          <button class="btn btn-link btn-sm p-0 align-baseline link-danger">{% translate "Delete" %}</button>
+        </form>
+      </div>
+    {% endif %}
+  </div>
+</article>

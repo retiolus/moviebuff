@@ -1,49 +1,33 @@
 {% extends 'moviebuff/base.html' %}
+{% load i18n static %}
 
-{% block title %}Mark as Watched{% endblock %}
+{% block title %}{% blocktranslate with title=movie.title %}Log {{ title }}{% endblocktranslate %}{% endblock %}
+
+{% block head_extra %}<link href="{% static 'movies/movie_details.css' %}" rel="stylesheet">{% endblock %}
 
 {% block content %}
-<section aria-labelledby="watched-title">
-    <h1 id="watched-title" class="h2 mb-4">Mark {{ movie.title }} as Watched{% if existing %} (Rewatch #{{ existing.rewatch_count }}){% endif %}</h1>
-    <div class="row">
-        <div class="col-md-6">
-            <form method="post" class="mb-3">
-                {% csrf_token %}
-                <div class="mb-3">
-                    <label for="id_watched_date" class="form-label">Date</label>
-                    {{ form.watched_date|as_widget(attrs={'class': 'form-control'}) }}
-                    {% if form.watched_date.errors %}
-                        <div class="invalid-feedback d-block">{{ form.watched_date.errors.0 }}</div>
-                    {% endif %}
-                </div>
-                <div class="mb-3">
-                    <label for="id_watched_time" class="form-label">Time</label>
-                    {{ form.watched_time|as_widget(attrs={'class': 'form-control'}) }}
-                    {% if form.watched_time.errors %}
-                        <div class="invalid-feedback d-block">{{ form.watched_time.errors.0 }}</div>
-                    {% endif %}
-                </div>
-                <div class="mb-3">
-                    <label for="id_rating" class="form-label">Rating</label>
-                    {{ form.rating|as_widget(attrs={'class': 'form-control'}) }}
-                    {% if form.rating.errors %}
-                        <div class="invalid-feedback d-block">{{ form.rating.errors.0 }}</div>
-                    {% endif %}
-                </div>
-                <div class="mb-3">
-                    <label for="id_review" class="form-label">Review</label>
-                    {{ form.review|as_widget(attrs={'class': 'form-control'}) }}
-                    {% if form.review.errors %}
-                        <div class="invalid-feedback d-block">{{ form.review.errors.0 }}</div>
-                    {% endif %}
-                </div>
-                <div class="form-check mb-3">
-                    {{ form.is_rewatch|as_widget(attrs={'class': 'form-check-input'}) }}
-                    <label for="id_is_rewatch" class="form-check-label">Mark as rewatch</label>
-                </div>
-                <button type="submit" class="btn btn-primary">Submit</button>
-            </form>
+<div class="film-page container-lg my-4">
+  <div class="row justify-content-center">
+    <div class="col-12 col-md-8 col-lg-6">
+      <section aria-labelledby="log-title">
+        <h1 id="log-title" class="h4 mb-4">
+          {% if form.instance.pk %}{% translate "Edit your log" %}{% else %}{% translate "Log this film" %}{% endif %}
+        </h1>
+
+        <div class="d-flex gap-3 mb-4">
+          {% if movie.poster_url_small %}
+            <img src="{{ movie.poster_url_small }}" width="72" class="rounded flex-shrink-0" alt="" loading="lazy">
+          {% endif %}
+          <p class="mb-0 fw-semibold">
+            <a href="{% url 'movie_details' movie.id %}">{{ movie.title }}</a>{% if movie.release_date %}
+              <span class="film-title-year">({{ movie.release_date|date:'Y' }})</span>
+            {% endif %}
+          </p>
         </div>
+
+        {% include 'movies/components/log_form.html' %}
+      </section>
     </div>
-</section>
+  </div>
+</div>
 {% endblock %}

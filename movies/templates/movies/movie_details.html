@@ -1,105 +1,226 @@
 {% extends 'moviebuff/base.html' %}
+{% load i18n static movie_tags %}
 
 {% block title %}{{ movie.title }}{% endblock %}
 
+{% block head_extra %}<link href="{% static 'movies/movie_details.css' %}" rel="stylesheet">{% endblock %}
+
 {% block content %}
-<div class="container-lg my-4">
-  <div class="row g-4">
-    <div class="col-12 col-md-4">
-      <div class="card shadow-sm">
+<div class="film-page container-lg my-4">
+  <div class="row g-4 g-lg-5">
+
+    <div class="col-12 col-md-4 col-lg-3">
+      <div class="film-poster film-poster-rail mx-auto mx-md-0">
         <div class="ratio ratio-2x3">
           {% if movie.poster_url_large %}
-            <img src="{{ movie.poster_url_large }}" alt="Poster: {{ movie.title }}{% if movie.release_date %} ({{ movie.release_date|date:'Y' }}){% endif %}"
-                 class="img-fluid w-100 h-100 object-fit-cover rounded-top" loading="lazy">
+            <img src="{{ movie.poster_url_large }}" class="img-fluid w-100 h-100 object-fit-cover rounded shadow-sm"
+                 alt="{% blocktranslate with title=movie.title %}Poster of {{ title }}{% endblocktranslate %}">
           {% else %}
-            <div class="bg-light d-flex align-items-center justify-content-center rounded-top" style="height:100%;">
-              <span class="small text-muted px-2 text-center">No poster</span>
+            <div class="bg-body-secondary d-flex align-items-center justify-content-center rounded">
+              <span class="small text-secondary px-2 text-center">{% translate "No poster" %}</span>
             </div>
-          {% endif %}
-        </div>
-        <div class="card-body d-grid gap-2">
-          {% if in_watchlist %}
-            <form method="post" action="{% url 'remove_watchlist' movie.id %}">{% csrf_token %}
-              <button class="btn btn-outline-secondary btn-sm w-100">Remove from Watchlist</button>
-            </form>
-          {% else %}
-            <form method="post" action="{% url 'add_watchlist' movie.id %}">{% csrf_token %}
-              <button class="btn btn-primary btn-sm w-100">Add to Watchlist</button>
-            </form>
-          {% endif %}
-          {% if watched_entry %}
-            <form method="post" action="{% url 'remove_from_watched' movie.id %}">{% csrf_token %}
-              <button class="btn btn-outline-secondary btn-sm w-100">Remove from Watched</button>
-            </form>
-          {% else %}
-            <form method="post" action="{% url 'add_watched' movie.id %}">{% csrf_token %}
-              <button class="btn btn-primary btn-sm w-100">Add to Watched</button>
-            </form>
           {% endif %}
         </div>
       </div>
     </div>
 
-    <div class="col-12 col-md-8">
-      <h1 class="h3 mb-2">
-        {{ movie.title }}{% if movie.release_date %} <span class="text-muted fw-normal">({{ movie.release_date|date:'Y' }})</span>{% endif %}
+    <div class="col-12 col-md-8 col-lg-9">
+      <h1 class="film-title mb-4">
+        {{ movie.title }}{% if movie.release_date %}
+          <span class="film-title-year">({{ movie.release_date|date:'Y' }})</span>
+        {% endif %}
       </h1>
 
-      <div class="row g-3">
-        <div class="col-12 col-lg-7">
-          <div class="card card-body h-100">
-            <h2 class="h6 mb-2">Overview</h2>
-            <p class="mb-0">{{ movie.overview|default:"No overview available." }}</p>
-          </div>
-        </div>
-        <div class="col-12 col-lg-5">
-          <div class="card card-body h-100">
-            <h2 class="h6 mb-2">External Data</h2>
-            <ul class="list-unstyled mb-0 small">
-              <li>TMDB ID: <a class="link-primary" href="https://www.themoviedb.org/movie/{{ movie.tmdb_id }}">{{ movie.tmdb_id }}</a></li>
-              {% if movie.imdb_id %}<li>IMDB ID: <a class="link-primary" href="https://www.imdb.com/title/{{ movie.imdb_id }}/">{{ movie.imdb_id }}</a></li>{% endif %}
-              {% if movie.tmdb_vote_average %}<li>TMDB Vote Average: {{ movie.tmdb_vote_average|floatformat:1 }}/10</li>{% endif %}
-              {% if movie.original_language %}<li>Original Language: {{ movie.original_language|upper }}</li>{% endif %}
-              {% if movie.runtime %}<li>Runtime: {{ movie.runtime }} minutes</li>{% endif %}
-            </ul>
-          </div>
-        </div>
-      </div>
+      <div class="row g-4 g-lg-5">
 
-      <div class="card card-body mt-4">
-        <h2 class="h6 mb-3">Your Rating & Review</h2>
-        <form method="post" action="{% url 'save_review' movie.id %}">
-          {% csrf_token %}
-          <div class="mb-3">
-            <label class="form-label">Your rating</label>
-            {{ form.rating }}
-          </div>
-          <div class="mb-3">
-            <label class="form-label">Your review</label>
-            {{ form.review }}
-            <div class="form-text">{{ form.review.value|default_if_none:""|length }}/500</div>
-          </div>
-          <button class="btn btn-primary btn-sm">Save</button>
-        </form>
-      </div>
+        <div class="col-12 col-lg-8 order-2 order-lg-1">
+          {% if movie.overview %}
+            <p class="film-synopsis mb-0">{{ movie.overview }}</p>
+          {% else %}
+            <p class="film-synopsis text-secondary mb-0">{% translate "No synopsis available yet." %}</p>
+          {% endif %}
 
-      <div class="mt-4">
-        <h2 class="h6">Reviews</h2>
-        {% if user_activity %}
-          <h3 class="h6">Your Review</h3>
-          {% include 'moviebuff/partials/activity_card.html' with thumb_url=user_activity.thumb_url headline_text=user_activity.headline_text body_html=user_activity.body_html meta=user_activity.meta headline_href=user_activity.headline_href outer_class='p-3 border rounded mb-3' %}
-        {% endif %}
-        {% if reviews %}
-          <div class="list-group">
-            {% for r in reviews %}
-              <div class="list-group-item py-3 small">{{ r.user }} — {{ r.watched_date|timesince }} ago<br>{{ r.content_html|safe }}</div>
-            {% endfor %}
-          </div>
-        {% elif not user_activity %}
-          <p class="text-muted">No reviews yet.</p>
-        {% endif %}
+          <ul class="film-meta list-inline small text-secondary border-top pt-3 mt-4 mb-0">
+            {# TMDB sends "0" for a runtime it does not know. #}
+            {% if movie.runtime and movie.runtime != '0' %}
+              <li class="list-inline-item">{% blocktranslate with minutes=movie.runtime %}{{ minutes }} mins{% endblocktranslate %}</li>
+            {% endif %}
+            {% if movie.original_language_name %}
+              <li class="list-inline-item">{{ movie.original_language_name }}</li>
+            {% endif %}
+            {% if movie.release_date %}
+              <li class="list-inline-item">{% blocktranslate with released=movie.release_date|date:"DATE_FORMAT" %}Released {{ released }}{% endblocktranslate %}</li>
+            {% endif %}
+            {% if movie.tmdb_id or movie.imdb_id %}
+              <li class="list-inline-item">
+                {% translate "More at" %}
+                {% if movie.tmdb_id %}
+                  <a href="https://www.themoviedb.org/movie/{{ movie.tmdb_id }}" target="_blank" rel="noopener">TMDB</a>{% if movie.imdb_id %},{% endif %}
+                {% endif %}
+                {% if movie.imdb_id %}
+                  <a href="https://www.imdb.com/title/{{ movie.imdb_id }}/" target="_blank" rel="noopener">IMDb</a>
+                {% endif %}
+              </li>
+            {% endif %}
+          </ul>
+
+          {% if diary %}
+            <section class="mt-5" aria-labelledby="film-diary-title">
+              <h2 id="film-diary-title" class="film-section-title mb-2">{% translate "Your viewings" %}</h2>
+              {% for review in diary %}
+                {% include 'movies/components/review_row.html' %}
+              {% endfor %}
+            </section>
+          {% endif %}
+
+          <section class="mt-5" aria-labelledby="film-reviews-title">
+            <h2 id="film-reviews-title" class="film-section-title mb-2">{% translate "Reviews" %}</h2>
+            {% if reviews %}
+              {% for review in reviews %}
+                {% include 'movies/components/review_row.html' %}
+              {% endfor %}
+            {% else %}
+              <p class="text-secondary py-3 mb-0">{% translate "No one has reviewed this film yet." %}</p>
+            {% endif %}
+          </section>
+        </div>
+
+        <div class="col-12 col-lg-4 order-1 order-lg-2">
+          <section class="card" aria-labelledby="film-log-title">
+            <div class="card-body">
+              <h2 id="film-log-title" class="film-section-title mb-3">{% translate "Your log" %}</h2>
+
+              {% if user.is_authenticated %}
+                <ul class="list-unstyled small mb-3">
+                  <li class="d-flex gap-2 mb-2">
+                    {% if last_watched %}
+                      <i class="bi bi-eye-fill text-success" aria-hidden="true"></i>
+                      <span>
+                        {% blocktranslate with watched_on=last_watched.watched_date|date:"DATE_FORMAT" %}Watched on {{ watched_on }}{% endblocktranslate %}
+                        {% if diary|length > 1 %}
+                          <span class="d-block text-secondary">{% blocktranslate count times=diary|length %}{{ times }} viewing in all{% plural %}{{ times }} viewings in all{% endblocktranslate %}</span>
+                        {% endif %}
+                      </span>
+                    {% else %}
+                      <i class="bi bi-eye text-secondary" aria-hidden="true"></i>
+                      <span class="text-secondary">{% translate "You have not logged this film" %}</span>
+                    {% endif %}
+                  </li>
+                  <li class="d-flex gap-2 mb-0">
+                    {% if in_watchlist %}
+                      <i class="bi bi-bookmark-fill text-primary" aria-hidden="true"></i>
+                      <span>{% translate "In your watchlist" %}</span>
+                    {% else %}
+                      <i class="bi bi-bookmark text-secondary" aria-hidden="true"></i>
+                      <span class="text-secondary">{% translate "Not in your watchlist" %}</span>
+                    {% endif %}
+                  </li>
+                </ul>
+
+                <div class="d-flex align-items-center justify-content-between border-top pt-2 mb-3">
+                  <span class="small text-secondary">{% translate "Your rating" %}</span>
+                  {% if last_rating is not None %}
+                    <span>{% stars last_rating %}
+                      <span class="fw-semibold">{{ last_rating|floatformat:"-1" }}</span>
+                    </span>
+                  {% else %}
+                    <span class="small text-secondary">{% translate "Not rated" %}</span>
+                  {% endif %}
+                </div>
+
+                <div class="d-grid gap-2">
+                  <a class="btn btn-primary" href="{% url 'add_to_watched' movie.id %}"
+                     data-bs-toggle="modal" data-bs-target="#film-log-dialog">
+                    <i class="bi bi-pencil-square me-1" aria-hidden="true"></i>
+                    {% if diary %}{% translate "Edit your log" %}{% else %}{% translate "Log, rate or review" %}{% endif %}
+                  </a>
+
+                  {% if not diary %}
+                    <form method="post" action="{% url 'add_watched' movie.id %}">{% csrf_token %}
+                      <button class="btn btn-outline-secondary btn-sm w-100">{% translate "Just mark as watched today" %}</button>
+                    </form>
+                  {% endif %}
+
+                  {% if in_watchlist %}
+                    <form method="post" action="{% url 'remove_watchlist' movie.id %}">{% csrf_token %}
+                      <button class="btn btn-outline-secondary btn-sm w-100">{% translate "Remove from watchlist" %}</button>
+                    </form>
+                  {% else %}
+                    <form method="post" action="{% url 'add_watchlist' movie.id %}">{% csrf_token %}
+                      <button class="btn btn-outline-secondary btn-sm w-100">{% translate "Add to watchlist" %}</button>
+                    </form>
+                  {% endif %}
+                </div>
+              {% else %}
+                <p class="small text-secondary">{% translate "Log in to track this film, rate it and write a review." %}</p>
+                <div class="d-grid gap-2">
+                  <a class="btn btn-primary" href="{% url 'login' %}?next={{ request.path|urlencode }}">{% translate "Log in" %}</a>
+                  <a class="btn btn-outline-secondary btn-sm" href="{% url 'register' %}">{% translate "Create an account" %}</a>
+                </div>
+              {% endif %}
+            </div>
+          </section>
+
+          <section class="card mt-3" aria-labelledby="film-ratings-title">
+            <div class="card-body">
+              <h2 id="film-ratings-title" class="film-section-title mb-3">{% translate "Ratings" %}</h2>
+              {% if member_rating_count %}
+                <p class="mb-1">
+                  <span class="fs-4 fw-semibold">{{ member_rating_average|floatformat:1 }}</span>
+                  {% stars member_rating_average %}
+                </p>
+                <p class="small text-secondary mb-0">
+                  {% blocktranslate count counter=member_rating_count %}{{ counter }} member rated it{% plural %}{{ counter }} members rated it{% endblocktranslate %}
+                </p>
+              {% else %}
+                <p class="small text-secondary mb-0">{% translate "No member has rated this film yet." %}</p>
+              {% endif %}
+
+              {% if movie.tmdb_vote_average %}
+                <div class="d-flex justify-content-between align-items-baseline border-top mt-3 pt-3">
+                  <span class="small text-secondary">TMDB</span>
+                  <span><span class="fw-semibold">{{ movie.tmdb_vote_average|floatformat:1 }}</span><span class="small text-secondary">/10</span></span>
+                </div>
+                {% if movie.tmdb_vote_count %}
+                  <p class="small text-secondary mb-0">
+                    {% blocktranslate count counter=movie.tmdb_vote_count %}{{ counter }} vote{% plural %}{{ counter }} votes{% endblocktranslate %}
+                  </p>
+                {% endif %}
+              {% endif %}
+            </div>
+          </section>
+        </div>
+
       </div>
     </div>
   </div>
 </div>
+
+{% if user.is_authenticated %}
+  <div class="modal fade" id="film-log-dialog" tabindex="-1" aria-labelledby="film-log-dialog-title" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content film-page">
+        <div class="modal-header">
+          <h2 class="modal-title h5" id="film-log-dialog-title">
+            {% if diary %}{% translate "Edit your log" %}{% else %}{% translate "Log this film" %}{% endif %}
+          </h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% translate 'Close' %}"></button>
+        </div>
+        <div class="modal-body">
+          <div class="d-flex gap-3 mb-4">
+            {% if movie.poster_url_small %}
+              <img src="{{ movie.poster_url_small }}" width="72" class="rounded flex-shrink-0" alt="" loading="lazy">
+            {% endif %}
+            <p class="mb-0 fw-semibold">
+              {{ movie.title }}{% if movie.release_date %}
+                <span class="film-title-year">({{ movie.release_date|date:'Y' }})</span>
+              {% endif %}
+            </p>
+          </div>
+          {% include 'movies/components/log_form.html' with in_dialog=True %}
+        </div>
+      </div>
+    </div>
+  </div>
+{% endif %}
 {% endblock %}
