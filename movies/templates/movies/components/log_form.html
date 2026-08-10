@@ -1,6 +1,7 @@
 {% load i18n %}
-{% if entry.pk %}
-  {% url 'edit_watched' entry.pk as log_action %}
+{% comment %}Editing goes straight to the entry; a first log goes through the film.{% endcomment %}
+{% if form.instance.pk %}
+  {% url 'edit_watched' form.instance.pk as log_action %}
 {% else %}
   {% url 'add_to_watched' movie.id as log_action %}
 {% endif %}

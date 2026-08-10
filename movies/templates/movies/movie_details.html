@@ -132,12 +132,14 @@
                   <a class="btn btn-primary" href="{% url 'add_to_watched' movie.id %}"
                      data-bs-toggle="modal" data-bs-target="#film-log-dialog">
                     <i class="bi bi-pencil-square me-1" aria-hidden="true"></i>
-                    {% if diary %}{% translate "Log another viewing" %}{% else %}{% translate "Log, rate or review" %}{% endif %}
+                    {% if diary %}{% translate "Edit your log" %}{% else %}{% translate "Log, rate or review" %}{% endif %}
                   </a>
 
-                  <form method="post" action="{% url 'add_watched' movie.id %}">{% csrf_token %}
-                    <button class="btn btn-outline-secondary btn-sm w-100">{% translate "Just mark as watched today" %}</button>
-                  </form>
+                  {% if not diary %}
+                    <form method="post" action="{% url 'add_watched' movie.id %}">{% csrf_token %}
+                      <button class="btn btn-outline-secondary btn-sm w-100">{% translate "Just mark as watched today" %}</button>
+                    </form>
+                  {% endif %}
 
                   {% if in_watchlist %}
                     <form method="post" action="{% url 'remove_watchlist' movie.id %}">{% csrf_token %}
@@ -199,7 +201,9 @@
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
       <div class="modal-content film-page">
         <div class="modal-header">
-          <h2 class="modal-title h5" id="film-log-dialog-title">{% translate "Log this film" %}</h2>
+          <h2 class="modal-title h5" id="film-log-dialog-title">
+            {% if diary %}{% translate "Edit your log" %}{% else %}{% translate "Log this film" %}{% endif %}
+          </h2>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% translate 'Close' %}"></button>
         </div>
         <div class="modal-body">

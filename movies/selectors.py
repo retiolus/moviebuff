@@ -44,6 +44,18 @@ def film_diary(movie, user):
     return Watched.objects.filter(movie=movie, user=user)
 
 
+def logged_entry(movie, user):
+    """Return the entry the interface treats as this member's log of ``movie``.
+
+    The model records one entry per viewing, but the interface offers a single
+    log per film, so a member who already has one edits it instead of adding
+    another. Entries expanded from an old rewatch counter carry neither a
+    rating nor a review; the one that carries something wins over them.
+    """
+    entries = film_diary(movie, user)
+    return entries.exclude(rating__isnull=True, review='').first() or entries.first()
+
+
 def watched_films(user):
     """Return one entry per film ``user`` has logged, most recently watched first."""
     return (

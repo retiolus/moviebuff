@@ -12,7 +12,7 @@ from django.contrib.auth.decorators import login_required
 from django.utils.html import escape, format_html
 from django.utils.timesince import timesince
 from .models import Movie, Watched, Watchlist, CustomWatchlist, CustomWatchlistItem
-from .selectors import film_diary, film_reviews, member_rating
+from .selectors import film_diary, film_reviews, logged_entry, member_rating
 from .utils import tmdb_poster_url
 from connectors.tmdb_connector import TMDbConnector
 from django.conf import settings
@@ -94,8 +94,10 @@ def movie_details(request, movie_id):
     in_watchlist = False
     diary = []
     last_rating = None
+    own_log = None
     if request.user.is_authenticated:
         in_watchlist = Watchlist.objects.filter(user=request.user, movie=movie).exists()
+        own_log = logged_entry(movie, request.user)
         diary = [
             _review_row(entry, own=True, meta=_federation_meta(entry))
             for entry in film_diary(movie, request.user)
@@ -121,7 +123,7 @@ def movie_details(request, movie_id):
             'diary': diary,
             'last_watched': diary[0] if diary else None,
             'last_rating': last_rating,
-            'form': WatchedForm() if request.user.is_authenticated else None,
+            'form': WatchedForm(instance=own_log) if request.user.is_authenticated else None,
             'reviews': reviews,
             'member_rating_average': average,
             'member_rating_count': rating_count,
@@ -186,9 +188,10 @@ def remove_watchlist(request, movie_id):
 @login_required
 @require_POST
 def add_watched(request, movie_id):
-    """Log a viewing of a film today, without asking for anything else."""
+    """Log a film today, without asking for anything else."""
     movie = get_object_or_404(Movie, id=movie_id)
-    Watched.objects.create(user=request.user, movie=movie, watched_date=timezone.now())
+    if not Watched.objects.filter(user=request.user, movie=movie).exists():
+        Watched.objects.create(user=request.user, movie=movie, watched_date=timezone.now())
     return redirect('movie_details', movie_id=movie_id)
 
 
@@ -225,9 +228,14 @@ def toggle_watchlist(request, movie_id):
 
 @login_required
 def add_to_watched(request, movie_id):
-    """Log a viewing of a film, with an optional rating and an optional review."""
+    """Log a film, with an optional rating and an optional review.
+
+    A member gets one log per film: logging a film they already logged reopens
+    that entry rather than adding a second one.
+    """
     movie = get_object_or_404(Movie, id=movie_id)
-    return _log_viewing(request, Watched(movie=movie, user=request.user))
+    entry = logged_entry(movie, request.user) or Watched(movie=movie, user=request.user)
+    return _log_viewing(request, entry)
 
 
 @login_required

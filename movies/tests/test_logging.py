@@ -78,7 +78,7 @@ class LogFilmTests(TestCase):
         response = self.client.post(self.url, self.payload(rating='2.0'))
         self.assertRedirects(response, reverse('movie_details', args=[self.movie.id]))
 
-    def test_logging_a_film_again_records_a_second_viewing(self):
+    def test_logging_a_film_twice_edits_the_log_instead_of_adding_one(self):
         Watched.objects.create(
             user=self.user,
             movie=self.movie,
@@ -87,10 +87,10 @@ class LogFilmTests(TestCase):
         )
         self.client.post(self.url, self.payload(review='Second thoughts.'))
         entries = Watched.objects.filter(user=self.user, movie=self.movie)
-        self.assertEqual(entries.count(), 2)
-        self.assertEqual([e.review for e in entries], ['Second thoughts.', 'First time.'])
+        self.assertEqual(entries.count(), 1)
+        self.assertEqual(entries.first().review, 'Second thoughts.')
 
-    def test_the_form_starts_empty_even_when_the_film_was_already_logged(self):
+    def test_the_form_reopens_the_log_the_member_already_wrote(self):
         Watched.objects.create(
             user=self.user,
             movie=self.movie,
@@ -98,9 +98,28 @@ class LogFilmTests(TestCase):
             rating=4.0,
             review='Worth a second look.',
         )
-        response = self.client.get(self.url)
-        body = response.content.decode()[response.content.decode().index('id="log-title"') :]
-        self.assertNotIn('Worth a second look.', body)
+        self.assertContains(self.client.get(self.url), 'Worth a second look.')
+
+    def test_marking_as_watched_does_not_pile_up_entries(self):
+        url = reverse('add_watched', args=[self.movie.id])
+        self.client.post(url)
+        self.client.post(url)
+        self.assertEqual(Watched.objects.filter(user=self.user, movie=self.movie).count(), 1)
+
+    def test_a_log_expanded_from_an_old_counter_reopens_the_one_holding_the_review(self):
+        # The 0016 migration left blank companions beside the entry that carries
+        # the rating and the review; the interface must reopen the real one.
+        kept = Watched.objects.create(
+            user=self.user,
+            movie=self.movie,
+            watched_date=timezone.now(),
+            rating=3.5,
+            review='The one that counts.',
+        )
+        Watched.objects.create(
+            user=self.user, movie=self.movie, watched_date=kept.watched_date
+        )
+        self.assertContains(self.client.get(self.url), 'The one that counts.')
 
 
 class EditViewingTests(TestCase):
