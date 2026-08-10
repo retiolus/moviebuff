@@ -40,7 +40,7 @@ class LogFilmTests(TestCase):
         self.client.force_login(self.user)
 
     def payload(self, **overrides):
-        data = {'watched_date': '2026-08-10', 'watched_time': '', 'rating': '', 'review': ''}
+        data = {'watched_date': '2026-08-10', 'rating': '', 'review': ''}
         data.update(overrides)
         return data
 
@@ -118,7 +118,7 @@ class LogFilmTests(TestCase):
 
 @override_settings(TIME_ZONE='Europe/Paris')
 class LoggedDateTests(TestCase):
-    """The date and time boxes must round-trip a log without moving it."""
+    """The date box must round-trip a log without moving it."""
 
     def setUp(self):
         self.movie = complete_movie()
@@ -126,12 +126,9 @@ class LoggedDateTests(TestCase):
         self.url = reverse('add_to_watched', args=[self.movie.id])
         self.client.force_login(self.user)
 
-    def rendered_values(self, **extra):
+    def rendered_date(self, **extra):
         body = self.client.get(self.url, **extra).content.decode()
-        return (
-            re.search(r'name="watched_date" value="([^"]*)"', body).group(1),
-            re.search(r'name="watched_time" value="([^"]*)"', body).group(1),
-        )
+        return re.search(r'name="watched_date" value="([^"]*)"', body).group(1)
 
     def test_the_date_box_is_filled_in_the_timezone_the_log_is_shown_in(self):
         # 22:30 UTC is half past midnight the next day in Paris.
@@ -140,16 +137,15 @@ class LoggedDateTests(TestCase):
             movie=self.movie,
             watched_date=datetime.datetime(2026, 8, 10, 22, 30, tzinfo=datetime.UTC),
         )
-        self.assertEqual(self.rendered_values(), ('2026-08-11', '00:30'))
+        self.assertEqual(self.rendered_date(), '2026-08-11')
 
     def test_saving_a_log_untouched_leaves_it_where_it_was(self):
         watched_at = datetime.datetime(2026, 8, 10, 22, 30, tzinfo=datetime.UTC)
         Watched.objects.create(user=self.user, movie=self.movie, watched_date=watched_at)
-        date, at = self.rendered_values()
 
         self.client.post(
             self.url,
-            {'watched_date': date, 'watched_time': at, 'rating': '', 'review': ''},
+            {'watched_date': self.rendered_date(), 'rating': '', 'review': ''},
         )
 
         self.assertEqual(Watched.objects.get(user=self.user).watched_date, watched_at)
@@ -161,9 +157,7 @@ class LoggedDateTests(TestCase):
             movie=self.movie,
             watched_date=datetime.datetime(2026, 8, 10, 22, 30, tzinfo=datetime.UTC),
         )
-        date, at = self.rendered_values(headers={'accept-language': 'fr'})
-        self.assertRegex(date, r'^\d{4}-\d{2}-\d{2}$')
-        self.assertRegex(at, r'^\d{2}:\d{2}$')
+        self.assertRegex(self.rendered_date(headers={'accept-language': 'fr'}), r'^\d{4}-\d{2}-\d{2}$')
 
 
 class RemoveLogTests(TestCase):

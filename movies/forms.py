@@ -12,22 +12,14 @@ RATING_CHOICES = [(f"{half / 2:.1f}", f"{half / 2:.1f}") for half in range(1, 11
 
 
 class WatchedForm(forms.ModelForm):
-    # A date and a time input exchange ISO values whatever the active locale
-    # is, so the formats are pinned instead of following the translation.
+    # A date input exchanges ISO values whatever the active locale is, so the
+    # format is pinned instead of following the translation.
     watched_date = forms.DateField(
         label=_("Watched on"),
         widget=forms.DateInput(
             attrs={'type': 'date', 'class': 'form-control'}, format='%Y-%m-%d'
         ),
         input_formats=['%Y-%m-%d'],
-    )
-    watched_time = forms.TimeField(
-        label=_("At"),
-        required=False,
-        widget=forms.TimeInput(
-            attrs={'type': 'time', 'class': 'form-control'}, format='%H:%M'
-        ),
-        input_formats=['%H:%M', '%H:%M:%S'],
     )
     is_rewatch = forms.BooleanField(
         label=_("I had already watched it"),
@@ -53,16 +45,14 @@ class WatchedForm(forms.ModelForm):
 
     class Meta:
         model = Watched
-        fields = ['watched_date', 'watched_time', 'rating', 'review', 'is_rewatch']
+        fields = ['watched_date', 'rating', 'review', 'is_rewatch']
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         # A ModelForm seeds self.initial from the instance and prefers it over a
-        # field's own initial, so the split date and time boxes are filled here.
+        # field's own initial, so the date box is filled here, in local time.
         watched_at = timezone.localtime(self.instance.watched_date) if self.instance.pk else None
         self.initial['watched_date'] = watched_at.date() if watched_at else timezone.localdate()
-        if watched_at:
-            self.initial['watched_time'] = watched_at.time().replace(second=0, microsecond=0)
         if self.instance.pk and self.instance.rating is not None:
             # A rating stored off the half-star scale would check no radio at
             # all, and the next save would silently clear it.
@@ -70,14 +60,20 @@ class WatchedForm(forms.ModelForm):
             self.initial['rating'] = f"{half_star:.1f}"
 
     def clean(self):
-        # The model keeps one aware datetime; the form asks for a date and a time.
+        # The model keeps an aware datetime but nothing ever shows the time, so
+        # the form only asks for a day. Editing an entry keeps the time it was
+        # stored with rather than dragging it to midnight.
         cleaned = super().clean()
         watched_on = cleaned.get('watched_date')
         if watched_on:
-            moment = datetime.datetime.combine(
-                watched_on, cleaned.get('watched_time') or datetime.time()
+            at = (
+                timezone.localtime(self.instance.watched_date).time()
+                if self.instance.pk
+                else datetime.time()
             )
-            cleaned['watched_date'] = timezone.make_aware(moment)
+            cleaned['watched_date'] = timezone.make_aware(
+                datetime.datetime.combine(watched_on, at)
+            )
         return cleaned
 
 

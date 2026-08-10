@@ -5,17 +5,10 @@
     <div class="alert alert-danger py-2" role="alert">{{ form.non_field_errors }}</div>
   {% endif %}
 
-  <div class="row g-2 mb-3">
-    <div class="col-8">
-      <label class="form-label" for="{{ form.watched_date.id_for_label }}">{{ form.watched_date.label }}</label>
-      {{ form.watched_date }}
-      {% for error in form.watched_date.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
-    </div>
-    <div class="col-4">
-      <label class="form-label" for="{{ form.watched_time.id_for_label }}">{{ form.watched_time.label }}</label>
-      {{ form.watched_time }}
-      {% for error in form.watched_time.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
-    </div>
+  <div class="mb-3">
+    <label class="form-label" for="{{ form.watched_date.id_for_label }}">{{ form.watched_date.label }}</label>
+    {{ form.watched_date }}
+    {% for error in form.watched_date.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
   </div>
 
   {% include 'movies/components/rating_input.html' with field=form.rating %}

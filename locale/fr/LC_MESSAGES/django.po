@@ -87,10 +87,6 @@ msgstr ""
 msgid "Watched on"
 msgstr "Vu le"
 
-#: movies/forms.py:20
-msgid "At"
-msgstr "À"
-
 #: movies/forms.py:25
 msgid "I had already watched it"
 msgstr "Je l'avais déjà vu"
