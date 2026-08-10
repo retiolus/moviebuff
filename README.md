@@ -50,6 +50,24 @@ MovieBuff exposes ActivityPub collections for the [Outbox](docs/activitypub/acti
 
 Following a remote actor sends a `Follow` activity and awaits an `Accept`. Once accepted, MovieBuff pulls public and followers-only notes from that actor's Outbox into the "subscribed" timeline, ordered by creation time and deduplicated by object identifier.
 
+## Installable web app
+
+Every page advertises a web app manifest and registers a service worker, so MovieBuff installs from the browser and opens full screen from the home screen of a phone. Three endpoints serve it:
+
+- `GET /manifest.webmanifest` — name, colours, icons, screenshots and the shortcuts to search, dashboard and local timeline, in the language of the request.
+- `GET /sw.js` — the worker, rendered from the running configuration and served with `Service-Worker-Allowed: /` so that it controls the whole site.
+- `GET /offline/` — what a reader sees when they ask for a page they never opened and have no connection.
+
+The worker precaches the stylesheets, scripts and icons under a cache name stamped with a digest of those files, so a deployment invalidates it by itself. Visited pages and remote posters are kept as they are read; private pages (`/admin/`, sign-in, sign-out, settings) never are, and the page cache is emptied whenever someone signs in or out. A new release is announced to open tabs, which reload on demand rather than under the reader's feet.
+
+Icons, favicons and the iOS launch images all come from one description of the mark:
+
+```bash
+python manage.py generate_pwa_icons
+```
+
+That command needs Pillow, which is in `requirements-dev.txt`; its output is committed, so a deployment only runs `collectstatic`. The two screenshots the manifest offers to the install dialog are captures of the running site and are replaced by hand when the interface changes.
+
 ## Configuration via .env
 
 1. Copy `env/.env.example` to `.env` at the project root and edit the values.
