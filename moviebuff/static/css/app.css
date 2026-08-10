@@ -1,2 +1,5 @@
 .ratio-2x3 { --bs-aspect-ratio: 150%; } /* 2:3 => 3/2 * 100 = 150% */
 .object-fit-cover { object-fit: cover; }
+
+/* The navigation bar is fixed, and on a notched screen it sits under the status bar. */
+.app-body { padding-top: calc(56px + env(safe-area-inset-top, 0px)); }

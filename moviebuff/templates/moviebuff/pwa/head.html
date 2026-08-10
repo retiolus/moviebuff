@@ -1,0 +1,14 @@
+{% load static %}<link rel="manifest" href="{% url 'manifest' %}">
+<meta name="application-name" content="{{ app_name }}">
+<meta name="theme-color" content="{{ theme_colour }}">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="{{ favicon_ico }}" sizes="32x32">
+<link rel="icon" type="image/svg+xml" href="{{ vector_icon }}">{% for favicon in favicons %}
+<link rel="icon" type="image/png" sizes="{{ favicon.sizes }}" href="{{ favicon.href }}">{% endfor %}
+<link rel="apple-touch-icon" href="{{ apple_touch_icon }}">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="{{ app_name }}">
+<link href="{% static 'css/pwa.css' %}" rel="stylesheet">{% for image in launch_images %}
+<link rel="apple-touch-startup-image" media="{{ image.media }}" href="{{ image.href }}">{% endfor %}

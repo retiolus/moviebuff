@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100" role="img" aria-label="MovieBuff">
+<title>MovieBuff</title>
+<rect width="100" height="100" rx="22" ry="22" fill="#12151e"/>
+<rect x="25.2" y="18" width="49.6" height="64" rx="6" fill="#f4b740"/>
+<rect x="27.2" y="22.4" width="4.8" height="4.8" rx="1.6" fill="#12151e"/>
+<rect x="27.2" y="31.6" width="4.8" height="4.8" rx="1.6" fill="#12151e"/>
+<rect x="27.2" y="40.8" width="4.8" height="4.8" rx="1.6" fill="#12151e"/>
+<rect x="27.2" y="54.4" width="4.8" height="4.8" rx="1.6" fill="#12151e"/>
+<rect x="27.2" y="63.6" width="4.8" height="4.8" rx="1.6" fill="#12151e"/>
+<rect x="27.2" y="72.8" width="4.8" height="4.8" rx="1.6" fill="#12151e"/>
+<rect x="68" y="22.4" width="4.8" height="4.8" rx="1.6" fill="#12151e"/>
+<rect x="68" y="31.6" width="4.8" height="4.8" rx="1.6" fill="#12151e"/>
+<rect x="68" y="40.8" width="4.8" height="4.8" rx="1.6" fill="#12151e"/>
+<rect x="68" y="54.4" width="4.8" height="4.8" rx="1.6" fill="#12151e"/>
+<rect x="68" y="63.6" width="4.8" height="4.8" rx="1.6" fill="#12151e"/>
+<rect x="68" y="72.8" width="4.8" height="4.8" rx="1.6" fill="#12151e"/>
+<circle cx="50" cy="50" r="11.6" fill="#12151e"/>
+<polygon points="46,44 46,56 56.24,50" fill="#f4b740"/>
+</svg>
