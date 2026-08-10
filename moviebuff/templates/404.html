@@ -1,0 +1,10 @@
+{% extends 'moviebuff/base.html' %}
+
+{% block title %}Page Not Found{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+  <p class="display-6">Page not found</p>
+  <p><a href="{% url 'dashboard' %}">Return to Dashboard</a></p>
+</div>
+{% endblock %}

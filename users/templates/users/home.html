@@ -4,16 +4,85 @@
 {% block title %}{% trans "Home" %}{% endblock %}
 
 {% block content %}
-<section aria-labelledby="home-title">
-    <h1 id="home-title" class="mb-4">{% trans "Welcome to MovieBuff!" %}</h1>
-    <div class="mb-3">
-        <p><strong>{% trans "Disclaimer:" %}</strong> {% trans "This server is intended for demonstration and development purposes only. It runs the latest commits from the development branch, which may include experimental features and changes. Please be aware that data on this server may be reset or deleted at any time without prior notice. Do not use this server for storing critical or sensitive information." %}</p>
-        <p>{% trans "For more information, please visit the" %} <a href="https://codeberg.org/retiolus/moviebuff" target="_blank">{% trans "Codeberg repository" %}</a>.</p>
+<section aria-labelledby="home-title" class="py-3">
+  <!-- Hero -->
+  <div class="p-4 p-md-5 mb-4 bg-body-tertiary rounded-3">
+    <div class="col-lg-10">
+      <h1 id="home-title" class="display-6 mb-2">{% trans "Welcome to MovieBuff" %}</h1>
+      <p class="lead mb-3">
+        {% blocktrans %}Track what you watch, discover new favorites, and share reviews — all in a clean, fast interface.{% endblocktrans %}
+      </p>
+
+      <!-- Quick search -->
+      <form class="input-group mb-3" method="get" action="{% url 'search_movies' %}" role="search" aria-label="{% trans 'Search for a movie' %}">
+        <input type="text" name="q" class="form-control" placeholder="{% trans 'Search for a movie…' %}" aria-label="{% trans 'Movie title' %}">
+        <button class="btn btn-primary" type="submit">
+          <i class="bi bi-search me-1" aria-hidden="true"></i>{% trans "Search" %}
+        </button>
+      </form>
+
+      <!-- CTAs -->
+      {% if user.is_authenticated %}
+        <div class="d-flex flex-wrap gap-2">
+          <a class="btn btn-primary" href="{% url 'dashboard' %}"><i class="bi bi-speedometer2 me-1"></i>{% trans "Go to Dashboard" %}</a>
+          <a class="btn btn-outline-secondary" href="{% url 'search_movies' %}"><i class="bi bi-film me-1"></i>{% trans "Browse Movies" %}</a>
+        </div>
+      {% else %}
+        <div class="d-flex flex-wrap gap-2">
+          <a class="btn btn-primary" href="{% url 'register' %}"><i class="bi bi-person-plus me-1"></i>{% trans "Create an Account" %}</a>
+          <a class="btn btn-outline-secondary" href="{% url 'login' %}"><i class="bi bi-box-arrow-in-right me-1"></i>{% trans "Log In" %}</a>
+        </div>
+      {% endif %}
     </div>
-    {% if user.is_authenticated %}
-        <p>{% trans "Hello" %}, {{ user.username }}! {% trans "Access your" %} <a href="{% url 'dashboard' %}">{% trans "dashboard" %}</a>.</p>
-    {% else %}
-        <p>{% trans "Please" %} <a href="{% url 'login' %}">{% trans "log in" %}</a> {% trans "or" %} <a href="{% url 'register' %}">{% trans "create an account" %}</a>.</p>
-    {% endif %}
+  </div>
+
+  <!-- Features -->
+  <div class="row g-3 g-md-4 mb-4" aria-label="{% trans 'Key features' %}">
+    <div class="col-12 col-md-4">
+      <div class="card h-100 shadow-sm">
+        <div class="card-body">
+          <div class="d-flex align-items-center mb-2">
+            <i class="bi bi-search fs-4 text-primary me-2" aria-hidden="true"></i>
+            <h2 class="h6 mb-0">{% trans "Discover" %}</h2>
+          </div>
+          <p class="mb-0 small text-muted">{% trans "Find movies by title and explore details like ratings, runtime, posters, and more." %}</p>
+        </div>
+      </div>
+    </div>
+    <div class="col-12 col-md-4">
+      <div class="card h-100 shadow-sm">
+        <div class="card-body">
+          <div class="d-flex align-items-center mb-2">
+            <i class="bi bi-bookmark-check fs-4 text-primary me-2" aria-hidden="true"></i>
+            <h2 class="h6 mb-0">{% trans "Track" %}</h2>
+          </div>
+          <p class="mb-0 small text-muted">{% trans "Add movies to your watchlist or mark them as watched to keep your history tidy." %}</p>
+        </div>
+      </div>
+    </div>
+    <div class="col-12 col-md-4">
+      <div class="card h-100 shadow-sm">
+        <div class="card-body">
+          <div class="d-flex align-items-center mb-2">
+            <i class="bi bi-chat-square-text fs-4 text-primary me-2" aria-hidden="true"></i>
+            <h2 class="h6 mb-0">{% trans "Review" %}</h2>
+          </div>
+          <p class="mb-0 small text-muted">{% trans "Rate and review what you’ve seen, and revisit your thoughts anytime." %}</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Disclaimer -->
+  <div class="alert alert-warning" role="alert">
+    <h2 class="h6 mb-2">{% trans "Disclaimer" %}</h2>
+    <p class="mb-1 small">
+      {% blocktrans %}This server is for demonstration and development only. It runs the latest development commits and data may be reset or deleted at any time. Do not store critical or sensitive information.{% endblocktrans %}
+    </p>
+    <p class="mb-0 small">
+      {% blocktrans %}For more information, visit the{% endblocktrans %}
+      <a href="https://codeberg.org/retiolus/moviebuff" target="_blank" rel="noopener">{% trans "Codeberg repository" %}</a>.
+    </p>
+  </div>
 </section>
 {% endblock %}

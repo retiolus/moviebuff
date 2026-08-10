@@ -1,53 +1,209 @@
 from django.conf import settings
-from django.db.models.signals import post_save, pre_save
+from django.db import transaction
+from django.db.models.signals import post_delete, post_save, pre_save
 from django.dispatch import receiver
+from django.utils import timezone
 from django.utils.html import escape
-import uuid
+from django.urls import reverse
+from uuid import uuid4
+import mimetypes
 
 from .models import Watchlist, Watched
-from fedi.models import FediActivity, FediDelivery, FediFollower
+from fedi.models import FediActivity
+from fedi.utils import absolute_url, enqueue_fanout, should_publish_event, ap_actor
+from activities.utils import build_activity_content
 
 PUBLIC = "https://www.w3.org/ns/activitystreams#Public"
 
 
-def _create_note(user, content, url=None, attachment_url=None):
-    if not settings.ACTIVITYPUB_ENABLED:
-        return
-    profile = getattr(user, "userprofile", None)
-    if not profile or not profile.fedi_enabled:
-        return
-    actor = user.fediactor
-    base = settings.ACTIVITYPUB_DOMAIN.rstrip("/")
-    activity_id = f"{base}/activities/{uuid.uuid4()}"
-    note_id = f"{activity_id}/note"
+def _build_attachment(url, movie=None):
+    """Return a list with a single ActivityPub attachment for ``url``."""
+    media_type, _ = mimetypes.guess_type(url)
+    attachment = {
+        "type": "Document",
+        "mediaType": media_type or "image/jpeg",
+        "url": url,
+    }
+    if movie:
+        attachment["name"] = f"Poster: {movie.title}"
+    return [attachment]
+
+
+def _ensure_note_id(watched):
+    """Ensure ``Watched`` has a stable ``ap_object_id`` and return it."""
+    if not watched.fedi_review_uuid:
+        watched.fedi_review_uuid = uuid4()
+    note_id = absolute_url(reverse("note_object", args=[watched.fedi_review_uuid]))
+    if watched.ap_object_id != note_id:
+        watched.ap_object_id = note_id
+    Watched.objects.filter(pk=watched.pk).update(
+        fedi_review_uuid=watched.fedi_review_uuid, ap_object_id=watched.ap_object_id
+    )
+    return note_id
+
+
+def _upsert_review_note(user, movie, watched):
+    actor = getattr(user, "fediactor", None)
+    if not actor:
+        return None
+
+    note_id = _ensure_note_id(watched)
+    content = build_activity_content(watched)
+    now = timezone.now().isoformat()
     note = {
         "id": note_id,
         "type": "Note",
         "attributedTo": actor.actor_id,
+        "url": note_id,
         "to": [PUBLIC],
         "cc": [actor.followers_url],
         "content": content,
+        "published": now,
     }
-    if url:
-        note["url"] = url
-    if attachment_url:
-        note["attachment"] = [{"type": "Image", "url": attachment_url}]
+    if movie:
+        movie_obj = {}
+        if movie.tmdb_id is not None:
+            movie_obj["tmdb_id"] = movie.tmdb_id
+        if movie.imdb_id:
+            movie_obj["imdb_id"] = movie.imdb_id
+        if movie_obj:
+            # ActivityStreams 2.0 § 3.3 allows custom extension properties
+            note["movie"] = movie_obj
+    if watched.rating is not None:
+        # ActivityStreams 2.0 §5 allows custom extension properties
+        note["rating"] = watched.rating
+    if watched.review:
+        # ActivityStreams 2.0 §5 allows custom extension properties
+        note["review"] = watched.review
+    if movie.poster_url_card:
+        note["attachment"] = _build_attachment(movie.poster_url_card, movie)
 
+    likes_url = absolute_url(reverse("note_likes", args=[watched.fedi_review_uuid]))  # ActivityPub §5.7
+    shares_url = absolute_url(reverse("note_shares", args=[watched.fedi_review_uuid]))  # ActivityPub §5.8
+    note["likes"] = {"id": likes_url, "type": "Collection"}
+    note["shares"] = {"id": shares_url, "type": "Collection"}
+
+    is_update = watched.activity is not None
+    activity_id = absolute_url(reverse("activity", args=[uuid4()]))
+    activity_type = "Update" if is_update else "Create"
     payload = {
-        "@context": "https://www.w3.org/ns/activitystreams",
+        "@context": ["https://www.w3.org/ns/activitystreams"],
         "id": activity_id,
-        "type": "Create",
-        "actor": actor.actor_id,
+        "type": activity_type,
+        "actor": ap_actor(actor),
         "to": [PUBLIC],
         "cc": [actor.followers_url],
         "object": note,
+        "published": now,
+    }
+
+    if is_update:
+        note["published"] = watched.activity.payload.get("object", {}).get("published", now)
+        note["updated"] = now
+        payload["published"] = watched.activity.payload.get("published", now)
+        payload["updated"] = now
+
+    if is_update:
+        act = watched.activity
+        act.ap_id = activity_id
+        act.type = activity_type
+        act.payload = payload
+        act.save(update_fields=["ap_id", "type", "payload", "updated_at"])
+    else:
+        act = FediActivity.objects.create(
+            actor=actor,
+            ap_id=activity_id,
+            type=activity_type,
+            payload=payload,
+            visibility="public",
+        )
+        watched.activity = act
+        Watched.objects.filter(pk=watched.pk).update(activity=act)
+
+    publish = False
+    profile = getattr(user, "userprofile", None)
+    if (
+        settings.ACTIVITYPUB_ENABLED
+        and profile
+        and profile.fedi_enabled
+        and profile.fedi_rating_review
+    ):
+        publish = True
+
+    if publish:
+        transaction.on_commit(lambda: enqueue_fanout(act))
+    return act
+
+
+def _create_note(user, content, attachment_url=None, kind=None, movie=None):
+    profile = getattr(user, "userprofile", None)
+    if not profile:
+        return
+    actor = getattr(user, "fediactor", None)
+    if not actor:
+        return
+
+    publish = (
+        settings.ACTIVITYPUB_ENABLED
+        and profile.fedi_enabled
+    )
+    if kind:
+        if kind in ("WATCHLIST_ADD", "WATCHLIST_REMOVE") and not profile.fedi_watchlist:
+            publish = False
+        elif kind == "WATCHED_MARK" and not profile.fedi_watched:
+            publish = False
+        elif kind in ("RATING_UPDATE", "REVIEW_UPDATE") and not profile.fedi_rating_review:
+            publish = False
+        if publish and movie and not should_publish_event(actor.id, kind, movie.id):
+            return
+
+    now = timezone.now().isoformat()
+    activity_uuid = uuid4()
+    note_uuid = uuid4()
+    activity_id = absolute_url(reverse("activity", args=[activity_uuid]))
+    note_id = absolute_url(reverse("note_object", args=[note_uuid]))
+    note = {
+        "id": note_id,
+        "type": "Note",
+        "attributedTo": actor.actor_id,
+        "url": note_id,
+        "to": [PUBLIC],
+        "cc": [actor.followers_url],
+        "content": content,
+        "published": now,
+    }
+    if movie:
+        movie_obj = {}
+        if movie.tmdb_id is not None:
+            movie_obj["tmdb_id"] = movie.tmdb_id
+        if movie.imdb_id:
+            movie_obj["imdb_id"] = movie.imdb_id
+        if movie_obj:
+            # ActivityStreams 2.0 § 3.3 allows custom extension properties
+            note["movie"] = movie_obj
+    if attachment_url:
+        note["attachment"] = _build_attachment(attachment_url, movie)
+
+    likes_url = absolute_url(reverse("note_likes", args=[note_uuid]))  # ActivityPub §5.7
+    shares_url = absolute_url(reverse("note_shares", args=[note_uuid]))  # ActivityPub §5.8
+    note["likes"] = {"id": likes_url, "type": "Collection"}
+    note["shares"] = {"id": shares_url, "type": "Collection"}
+
+    payload = {
+        "@context": ["https://www.w3.org/ns/activitystreams"],
+        "id": activity_id,
+        "type": "Create",
+        "actor": ap_actor(actor),
+        "to": [PUBLIC],
+        "cc": [actor.followers_url],
+        "object": note,
+        "published": now,
     }
     activity = FediActivity.objects.create(
         actor=actor, ap_id=activity_id, type="Create", payload=payload
     )
-    followers = actor.followers.filter(state=FediFollower.ACCEPTED)
-    for follower in followers:
-        FediDelivery.objects.create(activity=activity, follower=follower)
+    if publish:
+        enqueue_fanout(activity)
 
 
 @receiver(post_save, sender=Watchlist)
@@ -55,13 +211,15 @@ def watchlist_added(sender, instance, created, **kwargs):
     if not created:
         return
     movie = instance.movie
-    url = f"{settings.ACTIVITYPUB_DOMAIN.rstrip('/')}/movies/details/{movie.id}"
-    content = f"added {movie.title} to watchlist"
+    url = absolute_url(f"/movies/details/{movie.id}/")
+    title = escape(movie.title)
+    content = f"Added <a href=\"{url}\">{title}</a> to watchlist"
     _create_note(
         instance.user,
         content,
-        url=url,
-        attachment_url=movie.tmdb_poster_path,
+        attachment_url=movie.poster_url_card,
+        kind="WATCHLIST_ADD",
+        movie=movie,
     )
 
 
@@ -83,19 +241,42 @@ def store_previous_watched(sender, instance, **kwargs):
 @receiver(post_save, sender=Watched)
 def watched_events(sender, instance, created, **kwargs):
     movie = instance.movie
-    url = f"{settings.ACTIVITYPUB_DOMAIN.rstrip('/')}/movies/details/{movie.id}"
-    if created:
-        date_str = instance.watched_date.date().isoformat()
-        content = f"watched {movie.title} on {date_str}"
-        _create_note(instance.user, content, url=url)
+    rating_changed = instance.rating != getattr(instance, "_prev_rating", None)
+    review_changed = instance.review != getattr(instance, "_prev_review", "")
+    if created or rating_changed or review_changed:
+        _upsert_review_note(instance.user, movie, instance)
+
+
+@receiver(post_delete, sender=Watched)
+def watched_deleted(sender, instance, **kwargs):
+    note_id = getattr(instance, "ap_object_id", None)
+    act = getattr(instance, "activity", None)
+    if not note_id or not act:
         return
 
-    # rating updated
-    if instance.rating is not None and instance.rating != getattr(instance, "_prev_rating", None):
-        content = f"rated {movie.title} ⭐ {instance.rating}/5"
-        _create_note(instance.user, content, url=url)
-    # review created
-    if instance.review and instance.review != getattr(instance, "_prev_review", ""):
-        safe_review = escape(instance.review)
-        content = f"{safe_review} <a href=\"{url}\">Read on MovieBuff</a>"
-        _create_note(instance.user, content, url=url)
+    publish = False
+    profile = getattr(instance.user, "userprofile", None)
+    actor = getattr(instance.user, "fediactor", None)
+    if settings.ACTIVITYPUB_ENABLED and profile and actor:
+        if profile.fedi_enabled and profile.fedi_rating_review:
+            publish = True
+
+    delete_payload = {
+        "@context": ["https://www.w3.org/ns/activitystreams"],
+        "id": absolute_url(reverse("activity", args=[uuid4()])),
+        "type": "Delete",
+        "actor": ap_actor(actor) if actor else "",
+        "object": note_id,
+        "to": [PUBLIC],
+        "cc": [actor.followers_url] if actor else [],
+    }
+
+    act.type = "Delete"
+    act.ap_id = delete_payload["id"]
+    act.payload = delete_payload
+    act.deleted_at = timezone.now()
+    act.visibility = "deleted"
+    act.save(update_fields=["type", "ap_id", "payload", "deleted_at", "visibility", "updated_at"])
+
+    if publish:
+        transaction.on_commit(lambda: enqueue_fanout(act))

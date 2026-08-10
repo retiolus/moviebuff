@@ -1,0 +1,2 @@
+{% load i18n %}
+<span class="film-stars">{% for icon in icons %}<i class="bi bi-{{ icon }}" aria-hidden="true"></i>{% endfor %}<span class="visually-hidden">{% blocktranslate %}Rated {{ rating }} out of 5{% endblocktranslate %}</span></span>

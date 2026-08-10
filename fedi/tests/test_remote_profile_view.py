@@ -1,0 +1,141 @@
+from django.test import TestCase, override_settings
+from unittest.mock import patch
+from django.urls import reverse
+from django.contrib.auth import get_user_model
+from fedi.models import FediRemoteActor, FediRemoteActivity
+from movies.models import Movie
+
+@override_settings(
+    ACTIVITYPUB_ENABLED=True,
+    ACTIVITYPUB_DOMAIN="https://example.com",
+    ROOT_URLCONF="moviebuff.urls",
+)
+class RemoteProfileViewTests(TestCase):
+    def setUp(self):
+        self.actor_id = "https://remote.example/actors/bob"
+        self.remote_actor = FediRemoteActor.objects.create(
+            id=self.actor_id, username="bob", host="remote.example"
+        )
+        for idx, content in enumerate(["I watched this", "Added to watchlist"]):
+            payload = {
+                "@context": ["https://www.w3.org/ns/activitystreams"],
+                "id": f"https://remote.example/act/{idx}",
+                "type": "Create",
+                "actor": self.actor_id,
+                "object": {
+                    "id": f"https://remote.example/note/{idx}",
+                    "type": "Note",
+                    "content": content,
+                },
+            }
+            FediRemoteActivity.objects.create(
+                remote_actor=self.remote_actor,
+                ap_id=payload["id"],
+                type="Create",
+                payload=payload,
+            )
+
+    @patch("fedi.views.is_moviebuff_actor", return_value=True)
+    @patch("fedi.views.discover_actor")
+    def test_remote_profile_tabs(self, mock_discover, mock_mb):
+        mock_discover.return_value = (
+            self.actor_id,
+            {
+                "id": self.actor_id,
+                "preferredUsername": "bob",
+                "name": "Bobby",
+                "icon": {"url": "https://remote.example/bob.jpg"},
+            },
+            "Bobby",
+            "https://remote.example/bob.jpg",
+        )
+        url = reverse("remote_profile", args=["remote.example", "bob"])
+        resp = self.client.get(url + "?tab=watched")
+        self.assertContains(resp, "I watched this")
+        self.assertNotContains(resp, "Added to watchlist")
+        resp = self.client.get(url + "?tab=watchlist")
+        self.assertContains(resp, "Added to watchlist")
+        self.assertNotContains(resp, "I watched this")
+        self.remote_actor.refresh_from_db()
+        self.assertEqual(self.remote_actor.display_name, "Bobby")
+        self.assertEqual(self.remote_actor.avatar_url, "https://remote.example/bob.jpg")
+
+    @patch("fedi.views.is_moviebuff_actor", return_value=True)
+    @patch("fedi.views.discover_actor")
+    def test_remote_profile_renders_movie_activity(self, mock_discover, mock_mb):
+        Movie.objects.create(
+            tmdb_id=1,
+            title="The Film",
+            overview="Test",
+            release_date="2020-01-01",
+            tmdb_poster_path="https://img.example/film.jpg",
+        )
+        payload = {
+            "@context": ["https://www.w3.org/ns/activitystreams"],
+            "id": "https://remote.example/act/99",
+            "type": "Create",
+            "actor": self.actor_id,
+            "object": {
+                "id": "https://remote.example/note/99",
+                "type": "Note",
+                "content": "Watched The Film",
+                "movie": {"tmdb_id": 1},
+                "rating": 4,
+                "review": "Great!",
+            },
+        }
+        FediRemoteActivity.objects.create(
+            remote_actor=self.remote_actor,
+            ap_id=payload["id"],
+            type="Create",
+            payload=payload,
+        )
+        mock_discover.return_value = (
+            self.actor_id,
+            {
+                "id": self.actor_id,
+                "preferredUsername": "bob",
+                "name": "Bobby",
+                "icon": {"url": "https://remote.example/bob.jpg"},
+            },
+            "Bobby",
+            "https://remote.example/bob.jpg",
+        )
+        url = reverse("remote_profile", args=["remote.example", "bob"])
+        resp = self.client.get(url)
+        self.assertContains(resp, "Rated 4/5")
+        self.assertContains(resp, "Great!")
+
+    @patch("fedi.views.is_moviebuff_actor", return_value=True)
+    @patch("fedi.views.discover_actor")
+    def test_remote_profile_follow_button_enabled(self, mock_discover, mock_mb):
+        User = get_user_model()
+        User.objects.create_user(username="alice", password="pwd")
+        self.client.login(username="alice", password="pwd")
+        mock_discover.return_value = (
+            self.actor_id,
+            {"id": self.actor_id, "preferredUsername": "bob"},
+            "bob",
+            "",
+        )
+        url = reverse("remote_profile", args=["remote.example", "bob"])
+        resp = self.client.get(url)
+        self.assertContains(resp, "btn btn-primary")
+        self.assertNotContains(resp, "follow impossible")
+
+    @patch("fedi.views.is_moviebuff_actor", return_value=False)
+    @patch("fedi.views.discover_actor")
+    def test_remote_profile_follow_button_disabled(self, mock_discover, mock_mb):
+        User = get_user_model()
+        User.objects.create_user(username="alice", password="pwd")
+        self.client.login(username="alice", password="pwd")
+        mock_discover.return_value = (
+            self.actor_id,
+            {"id": self.actor_id, "preferredUsername": "bob"},
+            "bob",
+            "",
+        )
+        url = reverse("remote_profile", args=["remote.example", "bob"])
+        resp = self.client.get(url)
+        self.assertContains(resp, "btn btn-secondary")
+        self.assertContains(resp, "follow impossible")

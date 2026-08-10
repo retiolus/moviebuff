@@ -1,6 +1,34 @@
+from datetime import date
+import uuid
+import hashlib
+from unittest.mock import patch, Mock
+
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
+
+from movies.models import Movie, Watchlist, Watched
+from fedi.models import FediActivity, FediRemoteActor, FediRemoteActivity, FediFollower
+
+
+@override_settings(
+    ACTIVITYPUB_ENABLED=True,
+    ACTIVITYPUB_DOMAIN="https://example.com",
+    ROOT_URLCONF="moviebuff.urls",
+)
+class DefaultFediSettingsTests(TestCase):
+    def test_profile_defaults_enabled(self):
+        User = get_user_model()
+        user = User.objects.create_user(
+            username="default", password="pwd", email="d@example.com"
+        )
+        profile = user.userprofile
+        self.assertTrue(profile.fedi_enabled)
+        self.assertTrue(profile.fedi_discoverable)
+        self.assertTrue(profile.fedi_watchlist)
+        self.assertTrue(profile.fedi_watched)
+        self.assertTrue(profile.fedi_rating_review)
 
 
 @override_settings(
@@ -17,12 +45,328 @@ class ProfileToggleTests(TestCase):
 
     def test_update_fediverse_settings(self):
         self.client.login(username="alice", password="pwd")
-        url = reverse("user_profile", args=["alice"])
+        url = reverse("settings")
         response = self.client.post(
-            url, {"fedi_enabled": "on", "fedi_discoverable": "on"}
+            url,
+            {
+                "fedi_enabled": "on",
+                "fedi_discoverable": "on",
+                "fedi_watchlist": "on",
+                "fedi_watched": "on",
+                "fedi_rating_review": "on",
+            },
         )
         self.assertEqual(response.status_code, 302)
         profile = self.user.userprofile
         profile.refresh_from_db()
         self.assertTrue(profile.fedi_enabled)
         self.assertTrue(profile.fedi_discoverable)
+        self.assertTrue(profile.fedi_watchlist)
+        self.assertTrue(profile.fedi_watched)
+        self.assertTrue(profile.fedi_rating_review)
+
+
+@override_settings(
+    ACTIVITYPUB_ENABLED=True,
+    ACTIVITYPUB_DOMAIN="https://example.com",
+    ROOT_URLCONF="moviebuff.urls",
+)
+class UserProfileTabsTests(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.user = User.objects.create_user(
+            username="bob", password="pwd", email="b@example.com"
+        )
+        self.watchlist_movie = Movie.objects.create(
+            title="Watchlist Movie",
+            overview="desc",
+            release_date=date(2020, 1, 1),
+            tmdb_poster_path="/poster1.jpg",
+        )
+        self.watched_movie = Movie.objects.create(
+            title="Watched Movie",
+            overview="desc",
+            release_date=date(2020, 1, 2),
+            tmdb_poster_path="/poster2.jpg",
+        )
+        Watchlist.objects.create(user=self.user, movie=self.watchlist_movie)
+        Watched.objects.create(
+            user=self.user, movie=self.watched_movie, watched_date=timezone.now()
+        )
+
+    def test_watchlist_tab(self):
+        url = reverse("user_profile_legacy", args=[self.user.username])
+        resp = self.client.get(url)
+        self.assertContains(resp, "Watchlist Movie")
+        self.assertNotContains(resp, "Watched Movie")
+
+    def test_watched_tab(self):
+        url = reverse("user_profile_legacy", args=[self.user.username])
+        resp = self.client.get(url + "?tab=watched")
+        self.assertContains(resp, "Watched Movie")
+        self.assertNotContains(resp, "Watchlist Movie")
+
+
+@override_settings(
+    ACTIVITYPUB_ENABLED=True,
+    ACTIVITYPUB_DOMAIN="https://example.com",
+    ROOT_URLCONF="moviebuff.urls",
+)
+class ProfileSearchTests(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.user = User.objects.create_user(
+            username="carol", password="pwd", email="c@example.com"
+        )
+
+    def test_search_profiles_returns_profile_link(self):
+        url = reverse("search_movies")
+        resp = self.client.get(url, {"q": f"@{self.user.username}"})
+        self.assertContains(
+            resp, reverse("user_profile_legacy", args=[self.user.username])
+        )
+        self.assertNotContains(resp, 'target="_blank"')
+
+    def test_search_remote_profile_links_to_proxy(self):
+        remote = FediRemoteActor.objects.create(
+            id="https://remote/actors/alice", username="alice", host="remote"
+        )
+        FediFollower.objects.create(
+            actor=self.user.fediactor,
+            remote_actor_id=remote.id,
+            inbox="https://remote/inbox",
+        )
+        payload = {
+            "@context": ["https://www.w3.org/ns/activitystreams"],
+            "id": "https://remote/act/1",
+            "type": "Create",
+            "actor": remote.id,
+            "object": {"id": "https://remote/note/1", "type": "Note", "content": "hi"},
+        }
+        FediRemoteActivity.objects.create(
+            remote_actor=remote, ap_id=payload["id"], type="Create", payload=payload
+        )
+        url = reverse("search_movies")
+        resp = self.client.get(url, {"q": "@alice@remote"})
+        self.assertContains(resp, reverse("remote_profile", args=["remote", "alice"]))
+        self.assertNotContains(resp, 'target="_blank"')
+
+    @patch("users.views.discover_actor")
+    def test_search_webfinger_discovery(self, mock_discover):
+        actor_id = "https://remote.example/actors/erin"
+        mock_discover.return_value = (
+            actor_id,
+            {"id": actor_id},
+            "Erin",
+            "https://remote.example/erin.jpg",
+        )
+        url = reverse("search_movies")
+        resp = self.client.get(url, {"q": "@erin@remote.example"})
+        self.assertContains(
+            resp, reverse("remote_profile", args=["remote.example", "erin"])
+        )
+        self.assertNotContains(resp, 'target="_blank"')
+        self.assertTrue(FediRemoteActor.objects.filter(id=actor_id).exists())
+
+    @patch("requests.get")
+    def test_search_fetches_unknown_remote_profile(self, mock_get):
+        jrd = {
+            "links": [
+                {
+                    "rel": "self",
+                    "type": "application/activity+json",
+                    "href": "https://remote.example/actors/alice",
+                }
+            ]
+        }
+        actor = {
+            "id": "https://remote.example/actors/alice",
+            "preferredUsername": "alice",
+            "name": "Alice",
+            "icon": {"url": "https://remote.example/alice.jpg"},
+        }
+        jrd_resp = Mock()
+        jrd_resp.status_code = 200
+        jrd_resp.json.return_value = jrd
+        actor_resp = Mock()
+        actor_resp.status_code = 200
+        actor_resp.json.return_value = actor
+        actor_resp.raise_for_status.return_value = None
+
+        def side_effect(url, *args, **kwargs):
+            if url == "https://remote.example/.well-known/webfinger":
+                return jrd_resp
+            if url == actor["id"]:
+                return actor_resp
+            raise AssertionError(f"unexpected url {url}")
+
+        mock_get.side_effect = side_effect
+        url = reverse("search_movies")
+        resp = self.client.get(url, {"q": "@alice@remote.example"})
+        self.assertContains(
+            resp, reverse("remote_profile", args=["remote.example", "alice"])
+        )
+        self.assertTrue(
+            FediRemoteActor.objects.filter(id="https://remote.example/actors/alice").exists()
+        )
+
+    @patch("requests.get")
+    def test_search_profiles_jrd_without_self_link(self, mock_get):
+        jrd_resp = Mock()
+        jrd_resp.status_code = 200
+        jrd_resp.json.return_value = {"links": []}
+        mock_get.return_value = jrd_resp
+        url = reverse("search_movies")
+        resp = self.client.get(url, {"q": "@alice@remote.example"})
+        self.assertEqual(resp.context["results"], [])
+        self.assertFalse(FediRemoteActor.objects.exists())
+
+    def test_search_does_not_duplicate_local_follow(self):
+        User = get_user_model()
+        target = User.objects.create_user(username="dave", password="pwd")
+        from fedi.actors.services import create_following
+
+        create_following(self.user.fediactor, target.fediactor.actor_id)
+        url = reverse("search_movies")
+        resp = self.client.get(url, {"q": "@dave"})
+        self.assertContains(resp, reverse("user_profile_legacy", args=["dave"]))
+        self.assertNotContains(
+            resp, reverse("remote_profile", args=["example.com", "dave"])
+        )
+
+    def test_search_profiles_includes_avatar_url(self):
+        profile = self.user.userprofile
+        profile.avatar_url = "https://example.com/avatar.jpg"
+        profile.save()
+        url = reverse("search_movies")
+        resp = self.client.get(url, {"q": f"@{self.user.username}"})
+        self.assertContains(resp, profile.avatar_url)
+
+    def test_search_profiles_uses_gravatar_fallback(self):
+        url = reverse("search_movies")
+        resp = self.client.get(url, {"q": f"@{self.user.username}"})
+        email_hash = hashlib.md5(self.user.email.lower().encode("utf-8")).hexdigest()
+        expected = f"https://gravatar.com/avatar/{email_hash}?s=400&d=mp&r=g"
+        self.assertIn(
+            expected,
+            resp.content.decode().replace("&amp;", "&"),
+        )
+
+
+@override_settings(
+    ACTIVITYPUB_ENABLED=True,
+    ACTIVITYPUB_DOMAIN="https://example.com",
+    ROOT_URLCONF="moviebuff.urls",
+)
+class UserActivityTabTests(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.user = User.objects.create_user(username="dave", password="pwd")
+        profile = self.user.userprofile
+        profile.fedi_enabled = True
+        profile.save()
+        self.actor = self.user.fediactor
+        movie = Movie.objects.create(
+            title="Activity Movie",
+            overview="desc",
+            release_date=date(2020, 1, 3),
+            tmdb_poster_path="/poster3.jpg",
+        )
+        note_id = f"https://example.com/notes/{uuid.uuid4()}"
+        obj = {
+            "id": note_id,
+            "type": "Note",
+            "content": "hello content",
+            "url": f"https://example.com/movies/details/{movie.id}",
+        }
+        payload = {
+            "@context": ["https://www.w3.org/ns/activitystreams"],
+            "id": f"https://example.com/activity/{uuid.uuid4()}",
+            "type": "Create",
+            "actor": self.actor.actor_id,
+            "object": obj,
+        }
+        FediActivity.objects.create(
+            actor=self.actor, ap_id=payload["id"], type="Create", payload=payload
+        )
+        self.note_id = note_id
+        self.url = reverse("user_profile_legacy", args=[self.user.username])
+
+    def test_activity_tab_renders_timeline_card(self):
+        resp = self.client.get(self.url + "?tab=activity")
+        self.assertContains(resp, "hello content")
+        self.assertContains(resp, 'class="p-3 border rounded mb-3"')
+
+    def test_activity_tab_shows_delete_for_owner(self):
+        self.client.login(username="dave", password="pwd")
+        resp = self.client.get(self.url + "?tab=activity")
+        self.assertContains(resp, f'value="{self.note_id}"')
+        self.assertContains(resp, "Delete")
+
+    def test_activity_tab_hides_delete_for_others(self):
+        other = get_user_model().objects.create_user(username="erin", password="pwd")
+        self.client.login(username="erin", password="pwd")
+        resp = self.client.get(self.url + "?tab=activity")
+        self.assertNotContains(resp, f'value="{self.note_id}"')
+        self.assertNotContains(resp, 'Delete')
+
+
+class GravatarTests(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.user = User.objects.create_user(
+            username="zoe", password="pwd", email="z@example.com"
+        )
+        profile = self.user.userprofile
+        profile.gravatar_slug = "testslug"
+        profile.save()
+
+    @patch("users.models.requests.get")
+    def test_update_avatar_from_gravatar(self, mock_get):
+        mock_get.return_value.status_code = 200
+        mock_get.return_value.json.return_value = {
+            "avatar_url": "https://example.com/avatar.jpg",
+            "hash": "abc123",
+        }
+        profile = self.user.userprofile
+        profile.update_avatar_from_gravatar()
+        profile.refresh_from_db()
+        self.assertEqual(
+            profile.avatar_url,
+            "https://gravatar.com/avatar/abc123?s=400&d=mp&r=g",
+        )
+
+    @patch("users.models.requests.get")
+    def test_update_gravatar_slug_via_settings_success(self, mock_get):
+        mock_get.return_value.status_code = 200
+        mock_get.return_value.json.return_value = {"hash": "abc123"}
+        mock_get.return_value.raise_for_status.return_value = None
+        self.client.login(username="zoe", password="pwd")
+        url = reverse("settings")
+        resp = self.client.post(
+            url, {"gravatar_slug": "newslug"}, follow=True
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Avatar updated from Gravatar")
+        profile = self.user.userprofile
+        profile.refresh_from_db()
+        self.assertEqual(
+            profile.avatar_url,
+            "https://gravatar.com/avatar/abc123?s=400&d=mp&r=g",
+        )
+        self.assertEqual(profile.gravatar_slug, "newslug")
+
+    @patch("users.models.requests.get")
+    def test_update_gravatar_slug_via_settings_error(self, mock_get):
+        mock_get.side_effect = Exception("boom")
+        self.client.login(username="zoe", password="pwd")
+        url = reverse("settings")
+        resp = self.client.post(
+            url, {"gravatar_slug": "badslug"}, follow=True
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Could not fetch Gravatar profile")
+        profile = self.user.userprofile
+        profile.refresh_from_db()
+        self.assertIsNone(profile.avatar_url)
+        self.assertEqual(profile.gravatar_slug, "badslug")

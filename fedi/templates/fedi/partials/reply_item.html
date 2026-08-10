@@ -1,0 +1,40 @@
+{# props: reply, level #}
+<li class="mb-3">
+  <div class="d-flex gap-3">
+    <div style="width:40px">
+      <div class="ratio ratio-1x1">
+        {% if reply.author_avatar_url %}
+          <img src="{{ reply.author_avatar_url }}" class="img-fluid rounded-circle" alt="Avatar" loading="lazy">
+        {% else %}
+          <div class="bg-light rounded-circle" style="height:100%;"></div>
+        {% endif %}
+      </div>
+    </div>
+    <div class="flex-grow-1">
+      <div class="small">
+        {% if reply.author_profile_url %}
+          <a href="{{ reply.author_profile_url }}" rel="nofollow noopener">
+            {{ reply.author_display_name|default:reply.author_username|default:reply.author_actor_id }}
+          </a>
+        {% else %}
+          {{ reply.author_display_name|default:reply.author_username|default:reply.author_actor_id }}
+        {% endif %}
+        ·
+        <time datetime="{{ reply.published|date:'c' }}" title="{{ reply.published|date:'Y-m-d H:i' }}">
+          {{ reply.published|timesince }} ago
+        </time>
+        {% if reply.updated_remote or reply.edit_count %}
+          · <span title="Edited">edited</span>
+        {% endif %}
+      </div>
+      <div class="mt-1">{{ reply.content_html|safe }}</div>
+    </div>
+  </div>
+{% if reply.child_nodes %}
+  <ol class="list-unstyled mt-3 ms-4" style="border-left:1px solid var(--bs-border-color); padding-left: 12px;">
+    {% for child in reply.child_nodes %}
+      {% include 'fedi/partials/reply_item.html' with reply=child level=level|add:'1' %}
+    {% endfor %}
+  </ol>
+{% endif %}
+</li>

@@ -1,27 +1,343 @@
 import base64
 import hashlib
 import json
-from email.utils import formatdate
-from urllib.parse import urlparse
+import logging
+import uuid
+from dataclasses import dataclass
+from datetime import datetime, timezone, timedelta
+from email.utils import formatdate, parsedate_to_datetime
+from urllib.parse import urlparse, urlunparse
 
 import requests
+from django.conf import settings
+from django.urls import reverse
+from django.core.cache import cache
+from django.core.exceptions import ImproperlyConfigured
+import time
+from moviebuff.logs import log_evt
+from movies.models import Movie
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import padding
 from cryptography.hazmat.primitives.serialization import (
     load_pem_private_key,
     load_pem_public_key,
 )
+from .models import FediActivity, FediFollower, FediDelivery
+
+
+AP_MEDIA_TYPE = 'application/ld+json; profile="https://www.w3.org/ns/activitystreams"'
+
+
+def absolute_url(path: str) -> str:
+    """Return an absolute HTTPS URL for ``path`` using ``ACTIVITYPUB_DOMAIN``.
+
+    This ensures that local identifiers are absolute IRIs as required by
+    ActivityStreams 2.0 §3.1.
+
+    Parameters
+    ----------
+    path: str
+        The path portion beginning with ``/``.
+    """
+    parsed = urlparse(settings.ACTIVITYPUB_DOMAIN)
+    if parsed.scheme != "https" or not parsed.netloc:
+        raise ImproperlyConfigured("ACTIVITYPUB_DOMAIN must be an https URL")
+    origin = urlunparse(("https", parsed.netloc, "", "", "", ""))
+    if not path.startswith("/"):
+        path = "/" + path
+    return f"{origin}{path}"
+
+
+def normalize_ap_id(ap_id: str) -> str:
+    """Normalize ActivityPub IDs for comparison.
+
+    Lowercase the host and strip any trailing slash from the path while
+    preserving the original scheme.
+    """
+    parsed = urlparse(ap_id)
+    netloc = parsed.netloc.lower()
+    path = parsed.path.rstrip("/")
+    return urlunparse(
+        (parsed.scheme, netloc, path, parsed.params, parsed.query, parsed.fragment)
+    )
+
+
+def same_host_path(url_a: str, url_b: str) -> bool:
+    """Check whether two URLs share the same host and path.
+
+    The comparison is case-insensitive and ignores the URL scheme, port numbers
+    and any trailing slash. This is useful when validating that an ActivityPub
+    object refers to the expected local actor.
+    """
+    parsed_a = urlparse(url_a)
+    parsed_b = urlparse(url_b)
+    host_a = (parsed_a.hostname or "").lower()
+    host_b = (parsed_b.hostname or "").lower()
+    path_a = parsed_a.path.rstrip("/").lower()
+    path_b = parsed_b.path.rstrip("/").lower()
+    return host_a == host_b and path_a == path_b
+
+
+EVENT_TTLS = {
+    "WATCHLIST_ADD": 600,
+    "WATCHLIST_REMOVE": 600,
+    "WATCHED_MARK": 300,
+    "RATING_UPDATE": 120,
+    "REVIEW_UPDATE": 120,
+}
+
+
+def should_publish_event(actor_id: int, kind: str, movie_id: int) -> bool:
+    """Return ``True`` if an event should be published.
+
+    Uses a short-lived cache to avoid spamming when a user quickly toggles
+    the same action. The cache key is stable per actor, event kind and movie.
+    """
+    ttl = EVENT_TTLS.get(kind, 60)
+    key = f"fedi:event:{actor_id}:{kind}:{movie_id}"
+    return cache.add(key, True, ttl)
+
+
+def ensure_note_collections(activity: FediActivity) -> bool:
+    r"""Ensure Note activities expose ``likes`` and ``shares`` Collections.
+
+    ActivityPub §5.7 and §5.8 require that `Note` objects include ``likes`` and
+    ``shares`` properties referencing their corresponding :term:`Collection`\s.
+    Older activities may lack these fields; when missing we add empty Collections
+    as permitted by ActivityPub.
+
+    Parameters
+    ----------
+    activity: :class:`FediActivity`
+        Activity carrying a ``Note`` object.
+
+    Returns
+    -------
+    bool
+        ``True`` if the payload was modified.
+    """
+
+    obj = activity.payload.get("object")
+    if not isinstance(obj, dict):
+        return False
+    note_id = obj.get("id")
+    if not note_id:
+        return False
+
+    changed = False
+    if "likes" not in obj:
+        obj["likes"] = {"id": f"{note_id}/likes", "type": "Collection"}
+        changed = True
+    if "shares" not in obj:
+        obj["shares"] = {"id": f"{note_id}/shares", "type": "Collection"}
+        changed = True
+    if changed:
+        activity.payload["object"] = obj
+        activity.save(update_fields=["payload", "updated_at"])
+    return changed
+
+
+def ensure_movie(*, tmdb_id=None, imdb_id=None, **defaults) -> Movie:
+    """Return a local :class:`Movie`, creating it if necessary.
+
+    The function looks up an existing ``Movie`` by ``tmdb_id`` or ``imdb_id`` and
+    only stores the identifiers if present. Additional ``defaults`` are passed to
+    :func:`Movie.objects.create` when a new record is needed.
+    """
+    qs = Movie.objects.all()
+    movie = None
+    if tmdb_id is not None:
+        movie = qs.filter(tmdb_id=tmdb_id).first()
+    if movie is None and imdb_id:
+        movie = qs.filter(imdb_id=imdb_id).first()
+    if movie is None:
+        # Persist the IDs if provided
+        create_defaults = dict(defaults)
+        if tmdb_id is not None:
+            create_defaults["tmdb_id"] = tmdb_id
+        if imdb_id:
+            create_defaults["imdb_id"] = imdb_id
+        movie = Movie.objects.create(**create_defaults)
+    elif imdb_id and not movie.imdb_id:
+        movie.imdb_id = imdb_id
+        movie.save(update_fields=["imdb_id"])
+    return movie
+
+
+MOVIEBUFF_HOST_TTL = 3600
+
+
+def is_moviebuff_host(host: str) -> bool:
+    """Return ``True`` if ``host`` advertises MovieBuff via NodeInfo 2.1."""
+    cache_key = f"fedi:moviebuff-host:{host}"
+    cached = cache.get(cache_key)
+    if cached is not None:
+        return cached
+
+    headers = {
+        "Accept": "application/json",
+        "User-Agent": settings.ACTIVITYPUB_USER_AGENT,
+    }
+    try:
+        resp = requests.get(
+            f"https://{host}/.well-known/nodeinfo", headers=headers, timeout=3
+        )
+        resp.raise_for_status()
+        links = resp.json().get("links", [])
+        href = next(
+            (
+                link.get("href")
+                for link in links
+                if str(link.get("rel", "")).endswith("/2.1")
+            ),
+            None,
+        )
+        if not href:
+            cache.set(cache_key, False, MOVIEBUFF_HOST_TTL)
+            return False
+        resp2 = requests.get(href, headers=headers, timeout=3)
+        resp2.raise_for_status()
+        data = resp2.json()
+        result = data.get("software", {}).get("name") == "MovieBuff"
+    except (requests.RequestException, ValueError, KeyError):
+        result = False
+    cache.set(cache_key, result, MOVIEBUFF_HOST_TTL)
+    return result
+
+
+def is_moviebuff_actor(actor_id: str, data: dict) -> bool:
+    """Return ``True`` if the remote actor advertises MovieBuff."""
+    nodeinfo = data.get("endpoints", {}).get("nodeinfo")
+    headers = {
+        "Accept": "application/json",
+        "User-Agent": settings.ACTIVITYPUB_USER_AGENT,
+    }
+    if nodeinfo:
+        try:
+            resp = requests.get(nodeinfo, headers=headers, timeout=3)
+            resp.raise_for_status()
+            return resp.json().get("software", {}).get("name") == "MovieBuff"
+        except requests.RequestException:
+            return False
+    host = urlparse(actor_id).hostname or ""
+    return is_moviebuff_host(host)
 
 
 class HttpSignatureError(Exception):
     """Raised when an HTTP signature cannot be verified."""
 
 
+@dataclass
+class _AppSigner:
+    actor_id: str
+    private_key_pem: str
+
+
+_signed_fetch_actor: _AppSigner | None = None
+
+
+def _get_signed_fetch_actor() -> _AppSigner:
+    """Return cached app signer configuration."""
+    global _signed_fetch_actor
+    if _signed_fetch_actor is None:
+        key_id = getattr(settings, "FEDI_SIGNED_FETCH_KEY_ID", "")
+        priv = getattr(settings, "FEDI_SIGNED_FETCH_PRIVATE_KEY", "")
+        if not key_id or not priv:
+            raise RuntimeError("Signed fetch key not configured")
+        _signed_fetch_actor = _AppSigner(actor_id=key_id, private_key_pem=priv)
+    return _signed_fetch_actor
+
+
+def signed_get(url: str, *, headers: dict | None = None, timeout: float = 10.0):
+    """Perform an HTTP GET with optional HTTP signatures."""
+    headers = dict(headers or {})
+    if getattr(settings, "FEDI_SIGNED_FETCH_ENABLED", False):
+        host = urlparse(url).hostname
+        allowed = getattr(settings, "FEDI_SIGNED_FETCH_HOSTS", [])
+        if host in allowed:
+            actor = _get_signed_fetch_actor()
+            sig_headers, _ = build_signed_headers(actor, url, b"", method="get")
+            headers.update(sig_headers)
+    return requests.get(url, headers=headers, timeout=timeout)
+
+
+def webfinger_discover(username: str, host: str) -> str | None:
+    """Return the actor IRI discovered via WebFinger.
+
+    Builds ``acct:username@host`` (RFC7565) and issues ``GET /.well-known/webfinger``
+    with ``resource=acct:username@host`` as defined by WebFinger (RFC7033 §3.1).
+    The JSON Resource Descriptor is inspected for a link where ``rel="self"`` and
+    ``type`` is ``application/activity+json`` or ``application/ld+json`` per
+    ActivityPub and WebFinger §3.1. HTTPS redirects are followed automatically.
+    """
+
+    resource = f"acct:{username}@{host}"
+    try:
+        resp = requests.get(
+            f"https://{host}/.well-known/webfinger",
+            params={"resource": resource},
+            headers={
+                "Accept": "application/jrd+json",
+                "User-Agent": settings.ACTIVITYPUB_USER_AGENT,
+            },
+            timeout=10,
+        )
+    except requests.RequestException:
+        return None
+    if resp.status_code != 200:
+        return None
+    data = resp.json()
+    for link in data.get("links", []):
+        if (
+            link.get("rel") == "self"
+            and link.get("type") in ("application/activity+json", "application/ld+json")
+        ):
+            return link.get("href")
+    return None
+
+
 def fetch_actor(actor_id: str) -> dict:
     """Fetch a remote actor and return its JSON data."""
-    headers = {"Accept": "application/activity+json"}
-    response = requests.get(actor_id, headers=headers, timeout=10)
-    response.raise_for_status()
+    headers = {
+        "Accept": AP_MEDIA_TYPE,
+        "User-Agent": settings.ACTIVITYPUB_USER_AGENT,
+    }
+    log_evt(
+        "actor.fetch.start",
+        remote_actor=actor_id,
+        target_url=actor_id,
+        timeout_s=10,
+    )
+    start = time.monotonic()
+    error_class = error_msg = None
+    try:
+        response = signed_get(actor_id, headers=headers, timeout=10)
+        status = response.status_code
+        response.raise_for_status()
+    except requests.RequestException as exc:
+        status = getattr(getattr(exc, "response", None), "status_code", None)
+        error_class = exc.__class__.__name__
+        error_msg = str(exc)
+        elapsed_ms = int((time.monotonic() - start) * 1000)
+        log_evt(
+            "actor.fetch.result",
+            remote_actor=actor_id,
+            status=status,
+            ok=False,
+            elapsed_ms=elapsed_ms,
+            error_type=error_class,
+            error_message=error_msg,
+        )
+        msg = f"Error fetching actor {actor_id}: {exc}"
+        raise HttpSignatureError(msg) from exc
+    elapsed_ms = int((time.monotonic() - start) * 1000)
+    log_evt(
+        "actor.fetch.result",
+        remote_actor=actor_id,
+        status=status,
+        ok=True,
+        elapsed_ms=elapsed_ms,
+    )
     return response.json()
 
 
@@ -36,10 +352,10 @@ def parse_signature_header(header: str) -> dict:
     return params
 
 
-def verify_http_signature(request) -> dict:
+def verify_http_signature(request) -> tuple[dict, str]:
     """Verify the HTTP signature of an incoming request.
 
-    Returns the remote actor JSON on success.
+    Returns the remote actor JSON and ``keyId`` on success.
     """
     sig_header = request.headers.get("Signature")
     if not sig_header:
@@ -65,7 +381,11 @@ def verify_http_signature(request) -> dict:
 
     # Fetch actor to get public key
     actor_id = key_id.split("#", 1)[0]
-    actor_data = fetch_actor(actor_id)
+    try:
+        actor_data = fetch_actor(actor_id)
+    except HttpSignatureError as exc:
+        # Re-raise so callers handle signature failures uniformly
+        raise HttpSignatureError(str(exc)) from exc
     public_key_pem = actor_data.get("publicKey", {}).get("publicKeyPem")
     if not public_key_pem:
         raise HttpSignatureError("No public key")
@@ -81,51 +401,242 @@ def verify_http_signature(request) -> dict:
             hashes.SHA256(),
         )
     except Exception as exc:
-        raise HttpSignatureError("Bad signature") from exc
+        # Some servers sign ``Content-Type`` without the optional charset
+        # parameter. ActivityStreams 2.0 §3.1 defines UTF-8 as the default,
+        # so we retry verification with the charset stripped if present.
+        if "content-type" in headers_list:
+            ct = request.headers.get("Content-Type", "")
+            if "charset=" in ct.lower():
+                ct_no_charset = "; ".join(
+                    part.strip()
+                    for part in ct.split(";")
+                    if not part.strip().lower().startswith("charset=")
+                )
+                alt_parts = []
+                for header in headers_list:
+                    if header == "(request-target)":
+                        value = f"{request.method.lower()} {request.get_full_path()}"
+                    else:
+                        value = request.headers.get(header)
+                        if value is None:
+                            raise HttpSignatureError(f"Missing header {header}")
+                        if header == "content-type":
+                            value = ct_no_charset
+                    alt_parts.append(f"{header}: {value}")
+                alt_string = "\n".join(alt_parts)
+                try:
+                    public_key.verify(
+                        signature,
+                        alt_string.encode(),
+                        padding.PKCS1v15(),
+                        hashes.SHA256(),
+                    )
+                except Exception as exc2:
+                    raise HttpSignatureError("Bad signature") from exc2
+            else:
+                raise HttpSignatureError("Bad signature") from exc
+        else:
+            raise HttpSignatureError("Bad signature") from exc
 
-    # Verify digest if provided
     digest_header = request.headers.get("Digest")
-    if digest_header:
-        body_digest = base64.b64encode(hashlib.sha256(request.body).digest()).decode()
-        expected = f"SHA-256={body_digest}"
-        if digest_header != expected:
-            raise HttpSignatureError("Bad digest")
+    if not digest_header:
+        raise HttpSignatureError("Missing Digest header")
+    body_digest = base64.b64encode(hashlib.sha256(request.body).digest()).decode()
+    expected = f"SHA-256={body_digest}"
+    digest_ok = digest_header == expected
+    if not digest_ok:
+        raise HttpSignatureError("Bad digest")
 
-    return actor_data
+    date_header = request.headers.get("Date")
+    if not date_header:
+        raise HttpSignatureError("Missing Date header")
+    try:
+        parsed_date = parsedate_to_datetime(date_header)
+    except Exception as exc:  # pragma: no cover - invalid header format
+        raise HttpSignatureError("Invalid Date header") from exc
+    if parsed_date is None:
+        raise HttpSignatureError("Invalid Date header")
+    if parsed_date.tzinfo is None:
+        parsed_date = parsed_date.replace(tzinfo=timezone.utc)
+    now = datetime.now(timezone.utc)
+    if abs((now - parsed_date).total_seconds()) > 300:
+        raise HttpSignatureError("Date header out of range")
+
+    return actor_data, key_id
 
 
-def build_signed_headers(actor, url: str, body: bytes) -> dict:
-    """Build headers with HTTP signatures for an outgoing request."""
+def build_signed_headers(
+    actor, url: str, body: bytes, method: str = "post"
+) -> tuple[dict, str]:
+    """Build headers with HTTP signatures for an outgoing request.
+
+    Parameters
+    ----------
+    actor: FediActor-like
+        Local actor used to sign the request. Must expose ``actor_id`` and
+        ``private_key_pem`` attributes.
+    url: str
+        Target URL of the request.
+    body: bytes
+        Raw request body. For ``GET`` requests this should be ``b""``.
+    method: str, optional
+        HTTP method used for the request. Defaults to ``"post"``.
+    """
     parsed = urlparse(url)
     host = parsed.netloc
     path = parsed.path or "/"
     date = formatdate(timeval=None, localtime=False, usegmt=True)
     digest = base64.b64encode(hashlib.sha256(body).digest()).decode()
+    method = method.lower()
     signed_string = (
-        f"(request-target): post {path}\n"
+        f"(request-target): {method} {path}\n"
         f"host: {host}\n"
         f"date: {date}\n"
-        f"digest: SHA-256={digest}"
+        f"digest: SHA-256={digest}\n"
+        f"content-type: {AP_MEDIA_TYPE}"
     )
     private_key = load_pem_private_key(actor.private_key_pem.encode(), password=None)
     signature = base64.b64encode(
         private_key.sign(signed_string.encode(), padding.PKCS1v15(), hashes.SHA256())
     ).decode()
+    key_id_actor = actor.actor_id
+    if not (isinstance(key_id_actor, str) and key_id_actor.startswith(("http://", "https://"))):
+        key_id_actor = absolute_url(reverse("actor", args=[actor.user.username]))
     headers = {
         "Host": host,
         "Date": date,
         "Digest": f"SHA-256={digest}",
         "Signature": (
-            f'keyId="{actor.actor_id}#main-key",algorithm="rsa-sha256",'
-            f'headers="(request-target) host date digest",signature="{signature}"'
+            f'keyId="{key_id_actor}#main-key",algorithm="rsa-sha256",'
+            f'headers="(request-target) host date digest content-type",signature="{signature}"'
         ),
-        "Content-Type": "application/activity+json",
+        "Content-Type": AP_MEDIA_TYPE,
+        "Accept": AP_MEDIA_TYPE,
+        "User-Agent": settings.ACTIVITYPUB_USER_AGENT,
     }
-    return headers
+    return headers, signed_string
 
 
-def post_activity(actor, url: str, activity: dict) -> None:
+def post_activity(actor, url: str, activity: dict):
+    """Send ``activity`` to ``url`` signed as ``actor``.
+
+    Returns the :class:`requests.Response` object so callers can inspect
+    the status code and body.
+    """
     body = json.dumps(activity).encode()
-    headers = build_signed_headers(actor, url, body)
-    requests.post(url, data=body, headers=headers, timeout=10)
+    headers, _ = build_signed_headers(actor, url, body)
+    logger = logging.getLogger("fedi.http")
+    logger.debug(
+        "Outgoing POST",
+        extra={
+            "target_url": url,
+            "body": body.decode(),
+            "headers": headers,
+        },
+    )
+    parsed = urlparse(url)
+    start = time.monotonic()
+    error_class = error_msg = None
+    try:
+        resp = requests.post(url, data=body, headers=headers, timeout=10)
+        status = resp.status_code
+    except Exception as exc:  # pragma: no cover - network errors
+        resp = None
+        status = None
+        error_class = exc.__class__.__name__
+        error_msg = str(exc)
+    elapsed_ms = int((time.monotonic() - start) * 1000)
+    log_evt(
+        "http.post",
+        logger=logger,
+        target_host=parsed.netloc,
+        target_url=url,
+        http_status=status,
+        elapsed_ms=elapsed_ms,
+        key_id=f"{actor.actor_id}#main-key",
+        error_class=error_class,
+        error_msg=error_msg,
+    )
+    return resp
 
+
+# --- Activity publishing helpers -------------------------------------------------
+
+AS_PUBLIC = "https://www.w3.org/ns/activitystreams#Public"
+
+
+def _activity_id() -> str:
+    return absolute_url(reverse("activity", args=[uuid.uuid4()]))
+
+
+def ap_actor(actor) -> dict:
+    """Return minimal ActivityStreams representation for a local actor.
+
+    ActivityStreams 2.0 Vocabulary §2.3 defines the ``icon`` property for
+    representing an actor's avatar.
+    """
+    from users.models import get_or_create_profile
+
+    profile = get_or_create_profile(actor.user)
+    data = {"id": actor.actor_id, "type": "Person", "url": actor.actor_id}
+    if profile.avatar_url:
+        data["icon"] = {"type": "Image", "url": profile.avatar_url}
+    return data
+
+def ensure_addressing(actor, payload: dict, visibility: str = "public") -> dict:
+    """Complète ``to``/``cc`` selon la visibilité et la spec."""
+    payload.setdefault("@context", ["https://www.w3.org/ns/activitystreams"])
+    payload.setdefault("actor", ap_actor(actor))
+    if visibility == "public":
+        to = set(payload.get("to", []))
+        cc = set(payload.get("cc", []))
+        to.add(AS_PUBLIC)
+        cc.add(actor.followers_url)
+        payload["to"] = list(to)
+        payload["cc"] = list(cc)
+    elif visibility == "followers":
+        to = set(payload.get("to", []))
+        to.add(actor.followers_url)
+        payload["to"] = list(to)
+    return payload
+
+
+def save_activity(actor, type_: str, payload: dict, visibility: str = "public") -> FediActivity:
+    """Persist une activité ActivityStreams avec ap_id dereférençable."""
+    ap_id = _activity_id()
+    payload = dict(payload)
+    payload.setdefault("id", ap_id)
+    payload.setdefault("type", type_)
+    payload = ensure_addressing(actor, payload, visibility=visibility)
+    rec = FediActivity.objects.create(
+        actor=actor, ap_id=ap_id, type=type_, payload=payload, visibility=visibility
+    )
+    log_evt("activity.create", ap_id=ap_id, type=type_, visibility=visibility)
+    return rec
+
+
+def enqueue_fanout(activity: FediActivity) -> int:
+    """Crée les ``FediDelivery`` pour chaque follower ``ACCEPTED`` et lance l'envoi."""
+    followers = activity.actor.followers.filter(state=FediFollower.ACCEPTED)
+    created = 0
+    log_evt("fanout.start", ap_id=activity.ap_id, followers=followers.count())
+    local_domain = urlparse(settings.ACTIVITYPUB_DOMAIN).hostname
+    for f in followers:
+        if urlparse(f.remote_actor_id).hostname == local_domain:
+            try:
+                from .tasks import deliver_activity_locally
+
+                deliver_activity_locally(activity.id, f.id)
+            except Exception as exc:  # pragma: no cover - delivery errors
+                log_evt("fanout.enqueue.error", follower_id=f.id, error=str(exc))
+        else:
+            FediDelivery.objects.create(activity=activity, follower=f)
+            try:
+                from .tasks import deliver_activity
+
+                deliver_activity.delay(activity.id, f.id)
+            except Exception as exc:  # pragma: no cover - delivery errors
+                log_evt("fanout.enqueue.error", follower_id=f.id, error=str(exc))
+            created += 1
+    log_evt("fanout.done", deliveries=created)
+    return created

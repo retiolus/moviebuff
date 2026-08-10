@@ -1,3 +1,5 @@
+import requests
+
 from django.conf import settings
 from django.db import models
 from django.db.models.signals import post_save
@@ -6,8 +8,32 @@ from django.dispatch import receiver
 
 class UserProfile(models.Model):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
-    fedi_enabled = models.BooleanField(default=False)
+    fedi_enabled = models.BooleanField(default=True)
     fedi_discoverable = models.BooleanField(default=True)
+    fedi_watchlist = models.BooleanField(default=True)
+    fedi_watched = models.BooleanField(default=True)
+    fedi_rating_review = models.BooleanField(default=True)
+    gravatar_slug = models.CharField(max_length=255, blank=True, null=True)
+    avatar_url = models.URLField(blank=True, null=True)
+
+    def update_avatar_from_gravatar(self) -> bool:
+        if not self.gravatar_slug:
+            return False
+        url = f"{settings.GRAVATAR_PROFILE_ENDPOINT}{self.gravatar_slug}"
+        try:
+            resp = requests.get(url, timeout=5)
+            resp.raise_for_status()
+            data = resp.json()
+        except Exception:
+            return False
+        hash_value = data.get("hash")
+        if not hash_value:
+            return False
+        final_url = f"{settings.GRAVATAR_AVATAR_ENDPOINT}{hash_value}?{settings.GRAVATAR_AVATAR_PARAMS}"
+        if self.avatar_url != final_url:
+            self.avatar_url = final_url
+            self.save(update_fields=["avatar_url"])
+        return True
 
 
 @receiver(post_save, sender=settings.AUTH_USER_MODEL)
@@ -21,23 +47,31 @@ def manage_fedi_actor(sender, instance, **kwargs):
     if not settings.ACTIVITYPUB_ENABLED:
         return
 
+    from django.urls import reverse
     from fedi.models import FediActor
+    from fedi.utils import absolute_url
 
     actor = getattr(instance.user, "fediactor", None)
-    if instance.fedi_enabled:
-        if not actor:
-            domain = settings.ACTIVITYPUB_DOMAIN.rstrip("/")
-            username = instance.user.username
-            base = f"{domain}/users/{username}"
-            actor = FediActor.objects.create(
-                user=instance.user,
-                actor_id=base,
-                inbox_url=f"{base}/inbox",
-                outbox_url=f"{base}/outbox",
-                followers_url=f"{base}/followers",
-                discoverable=instance.fedi_discoverable,
-            )
-    if actor and actor.discoverable != instance.fedi_discoverable:
-        actor.discoverable = instance.fedi_discoverable
-        actor.save()
+    username = instance.user.username
+    base = absolute_url(reverse("actor", args=[username]))
+    discoverable = instance.fedi_enabled and instance.fedi_discoverable
+    if not actor:
+        actor = FediActor.objects.create(
+            user=instance.user,
+            actor_id=base,
+            inbox_url=absolute_url(reverse("inbox", args=[username])),
+            outbox_url=absolute_url(reverse("outbox", args=[username])),
+            followers_url=absolute_url(reverse("followers", args=[username])),
+            following_url=absolute_url(reverse("following", args=[username])),
+            discoverable=discoverable,
+        )
+    elif actor.discoverable != discoverable:
+        actor.discoverable = discoverable
+        actor.save(update_fields=["discoverable"])
+
+
+def get_or_create_profile(user):
+    """Return ``UserProfile`` for ``user``, creating if necessary."""
+    profile, _ = UserProfile.objects.get_or_create(user=user)
+    return profile
 

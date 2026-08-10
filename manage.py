@@ -15,6 +15,13 @@ def main():
             "available on your PYTHONPATH environment variable? Did you "
             "forget to activate a virtual environment?"
         ) from exc
+    if 'runserver' in sys.argv:
+        import django
+        django.setup()
+        from django.conf import settings
+        if getattr(settings, 'AUTO_FETCH_ASSETS', True):
+            from django.core.management import call_command
+            call_command('fetch_frontend_assets')
     execute_from_command_line(sys.argv)
 
 

@@ -1,9 +1,13 @@
 from django.test import TestCase, override_settings
 from django.contrib.auth import get_user_model
 from django.utils import timezone
+from django.core.cache import cache
+from django.db import transaction
+from unittest.mock import patch, MagicMock
 
 from movies.models import Movie, Watchlist, Watched
-from fedi.models import FediActivity
+from fedi.models import FediActivity, FediFollower
+from fedi.utils import ensure_note_collections
 
 
 @override_settings(
@@ -13,6 +17,7 @@ from fedi.models import FediActivity
 )
 class MovieActivityTests(TestCase):
     def setUp(self):
+        cache.clear()
         User = get_user_model()
         self.user = User.objects.create_user(username="alice", password="pwd")
         profile = self.user.userprofile
@@ -20,6 +25,7 @@ class MovieActivityTests(TestCase):
         profile.save()
         self.movie = Movie.objects.create(
             tmdb_id=1,
+            imdb_id="tt123",
             title="The Film",
             overview="Test",
             release_date="2020-01-01",
@@ -30,9 +36,51 @@ class MovieActivityTests(TestCase):
         Watchlist.objects.create(user=self.user, movie=self.movie)
         activity = FediActivity.objects.order_by("-id").first()
         obj = activity.payload["object"]
-        self.assertIn("added", obj["content"])
-        self.assertEqual(obj["attachment"][0]["url"], self.movie.tmdb_poster_path)
-        self.assertEqual(obj["url"], f"https://example.com/movies/details/{self.movie.id}")
+        self.assertIn("Added", obj["content"])
+        self.assertIn(
+            f'href="https://example.com/movies/details/{self.movie.id}/"',
+            obj["content"],
+        )
+        attachment = obj["attachment"][0]
+        self.assertEqual(attachment["url"], self.movie.poster_url_card)
+        self.assertEqual(attachment["name"], f"Poster: {self.movie.title}")
+        self.assertEqual(attachment["type"], "Document")
+        self.assertTrue(attachment["mediaType"].startswith("image/"))
+        self.assertEqual(obj["url"], obj["id"])
+        self.assertEqual(obj["attributedTo"], self.user.fediactor.actor_id)
+        self.assertEqual(
+            activity.payload["to"], ["https://www.w3.org/ns/activitystreams#Public"]
+        )
+        self.assertEqual(activity.payload["cc"], [self.user.fediactor.followers_url])
+        self.assertEqual(obj["to"], ["https://www.w3.org/ns/activitystreams#Public"])
+        self.assertEqual(obj["cc"], [self.user.fediactor.followers_url])
+        self.assertEqual(obj["likes"]["id"], f"{obj['id']}/likes")
+        self.assertEqual(obj["likes"]["type"], "Collection")
+        self.assertEqual(obj["shares"]["id"], f"{obj['id']}/shares")
+        self.assertEqual(obj["shares"]["type"], "Collection")
+        self.assertIn("movie", obj)
+        self.assertEqual(obj["movie"]["tmdb_id"], self.movie.tmdb_id)
+        self.assertEqual(obj["movie"]["imdb_id"], self.movie.imdb_id)
+
+    def test_backfill_note_collections(self):
+        Watchlist.objects.create(user=self.user, movie=self.movie)
+        activity = FediActivity.objects.get()
+        obj = activity.payload["object"]
+        del obj["likes"]
+        del obj["shares"]
+        activity.payload["object"] = obj
+        activity.save(update_fields=["payload"])
+        ensure_note_collections(activity)
+        activity.refresh_from_db()
+        obj = activity.payload["object"]
+        self.assertEqual(obj["likes"]["id"], f"{obj['id']}/likes")
+        self.assertEqual(obj["shares"]["id"], f"{obj['id']}/shares")
+
+    def test_watchlist_toggle_coalesces_activity(self):
+        Watchlist.objects.create(user=self.user, movie=self.movie)
+        Watchlist.objects.filter(user=self.user, movie=self.movie).delete()
+        Watchlist.objects.create(user=self.user, movie=self.movie)
+        self.assertEqual(FediActivity.objects.count(), 1)
 
     def test_watched_logged_creates_activity(self):
         watched = Watched.objects.create(
@@ -42,8 +90,48 @@ class MovieActivityTests(TestCase):
         )
         activity = FediActivity.objects.order_by("-id").first()
         obj = activity.payload["object"]
-        self.assertIn("watched", obj["content"])
+        self.assertIn("Watched", obj["content"])
         self.assertIn(str(watched.watched_date.date()), obj["content"])
+        attachment = obj["attachment"][0]
+        self.assertEqual(attachment["url"], self.movie.poster_url_card)
+        self.assertEqual(attachment["type"], "Document")
+        self.assertTrue(attachment["mediaType"].startswith("image/"))
+        self.assertIn("#Movie", obj["content"])
+        self.assertIn("#Watched", obj["content"])
+        self.assertIn("movie", obj)
+        self.assertEqual(obj["movie"]["tmdb_id"], self.movie.tmdb_id)
+        self.assertEqual(obj["movie"]["imdb_id"], self.movie.imdb_id)
+
+    def test_activity_includes_actor_icon(self):
+        profile = self.user.userprofile
+        profile.avatar_url = "https://example.com/avatar.jpg"
+        profile.save()
+        Watchlist.objects.create(user=self.user, movie=self.movie)
+        activity = FediActivity.objects.order_by("-id").first()
+        self.assertEqual(
+            activity.payload["actor"]["icon"]["url"], profile.avatar_url
+        )
+
+    @patch("fedi.tasks.deliver_activity")
+    def test_watched_logged_delivers_to_followers(self, task_mock):
+        task_mock.delay = MagicMock()
+        FediFollower.objects.create(
+            actor=self.user.fediactor,
+            remote_actor_id="https://remote.example/actor",
+            inbox="https://remote.example/inbox",
+            shared_inbox="",
+            state=FediFollower.ACCEPTED,
+        )
+        with patch("django.db.transaction.on_commit") as on_commit_mock:
+            on_commit_mock.side_effect = lambda func, using=None: func()
+            Watched.objects.create(
+                user=self.user,
+                movie=self.movie,
+                watched_date=timezone.now(),
+            )
+        self.assertEqual(FediActivity.objects.count(), 1)
+        task_mock.delay.assert_called_once()
+        task_mock.assert_not_called()
 
     def test_rating_updated_creates_activity(self):
         watched = Watched.objects.create(
@@ -51,13 +139,41 @@ class MovieActivityTests(TestCase):
             movie=self.movie,
             watched_date=timezone.now(),
         )
-        FediActivity.objects.all().delete()
         watched.rating = 4.0
         watched.save()
-        activity = FediActivity.objects.order_by("-id").first()
+        activity = FediActivity.objects.get()
         obj = activity.payload["object"]
-        self.assertIn("rated", obj["content"])
+        self.assertIn("Rated", obj["content"])
         self.assertIn("4.0", obj["content"])
+        self.assertIn("⭐️⭐️⭐️⭐️", obj["content"])
+        self.assertEqual(obj["rating"], 4.0)
+        attachment = obj["attachment"][0]
+        self.assertEqual(attachment["url"], self.movie.poster_url_card)
+        self.assertEqual(attachment["type"], "Document")
+        self.assertTrue(attachment["mediaType"].startswith("image/"))
+        self.assertIn("#Rated", obj["content"])
+        self.assertIn("movie", obj)
+        self.assertEqual(obj["movie"]["tmdb_id"], self.movie.tmdb_id)
+        self.assertEqual(obj["movie"]["imdb_id"], self.movie.imdb_id)
+
+    def test_rating_update_updates_existing_activity(self):
+        watched = Watched.objects.create(
+            user=self.user,
+            movie=self.movie,
+            watched_date=timezone.now(),
+        )
+        first_act = FediActivity.objects.get()
+        first_id = first_act.ap_id
+        watched.rating = 4.0
+        watched.save()
+        watched.rating = 5.0
+        watched.save()
+        self.assertEqual(FediActivity.objects.count(), 1)
+        act = FediActivity.objects.get()
+        self.assertEqual(act.type, "Update")
+        self.assertNotEqual(act.ap_id, first_id)
+        self.assertIn("5.0", act.payload["object"]["content"])
+        self.assertEqual(act.payload["object"]["rating"], 5.0)
 
     def test_review_created_creates_activity(self):
         watched = Watched.objects.create(
@@ -65,18 +181,128 @@ class MovieActivityTests(TestCase):
             movie=self.movie,
             watched_date=timezone.now(),
         )
-        FediActivity.objects.all().delete()
         watched.review = "Great!"
         watched.save()
-        activity = FediActivity.objects.order_by("-id").first()
+        activity = FediActivity.objects.get()
         obj = activity.payload["object"]
         self.assertIn("Great!", obj["content"])
-        self.assertIn("Read on MovieBuff", obj["content"])
-        self.assertEqual(obj["url"], f"https://example.com/movies/details/{self.movie.id}")
+        self.assertNotIn("Read on MovieBuff", obj["content"])
+        self.assertIn("#Movie", obj["content"])
+        self.assertIn("#Watched", obj["content"])
+        self.assertEqual(obj["review"], "Great!")
+        self.assertEqual(obj["url"], obj["id"])
+        self.assertEqual(obj["attributedTo"], self.user.fediactor.actor_id)
+        attachment = obj["attachment"][0]
+        self.assertEqual(attachment["url"], self.movie.poster_url_card)
+        self.assertEqual(attachment["type"], "Document")
+        self.assertTrue(attachment["mediaType"].startswith("image/"))
+        self.assertIn("movie", obj)
+        self.assertEqual(obj["movie"]["tmdb_id"], self.movie.tmdb_id)
+        self.assertEqual(obj["movie"]["imdb_id"], self.movie.imdb_id)
+
+    def test_review_update_has_full_object(self):
+        watched = Watched.objects.create(
+            user=self.user,
+            movie=self.movie,
+            watched_date=timezone.now(),
+        )
+        watched.review = "First!"
+        watched.save()
+        note_id = FediActivity.objects.get().payload["object"]["id"]
+
+        watched.review = "Updated review"
+        watched.save()
+
+        activity = FediActivity.objects.get()
+        obj = activity.payload["object"]
+        self.assertEqual(FediActivity.objects.count(), 1)
+        self.assertEqual(activity.type, "Update")
+        self.assertIsInstance(obj, dict)
+        self.assertEqual(obj["id"], note_id)
+        self.assertIn("Updated review", obj["content"])
+        self.assertEqual(obj["review"], "Updated review")
+
+    def test_timeline_shows_rating_and_review(self):
+        watched = Watched.objects.create(
+            user=self.user,
+            movie=self.movie,
+            watched_date=timezone.now(),
+        )
+        watched.rating = 4.0
+        watched.review = "Great!"
+        watched.save()
+        response = self.client.get(f"/users/{self.user.username}?tab=activity")
+        self.assertContains(response, "Rated 4.0/5")
+        self.assertContains(response, "Great!")
+
+    def test_review_delete_marks_activity_deleted(self):
+        watched = Watched.objects.create(
+            user=self.user,
+            movie=self.movie,
+            watched_date=timezone.now(),
+        )
+        watched.review = "Great!"
+        watched.save()
+        act = FediActivity.objects.get()
+        watched.delete()
+        act.refresh_from_db()
+        self.assertEqual(act.type, "Delete")
+        self.assertIsNotNone(act.deleted_at)
 
     def test_no_activity_when_disabled(self):
         profile = self.user.userprofile
         profile.fedi_enabled = False
         profile.save()
         Watchlist.objects.create(user=self.user, movie=self.movie)
-        self.assertEqual(FediActivity.objects.count(), 0)
+        # Activity is still recorded locally
+        self.assertEqual(FediActivity.objects.count(), 1)
+        # But no deliveries are enqueued
+        from fedi.models import FediDelivery
+
+        self.assertEqual(FediDelivery.objects.count(), 0)
+
+    @override_settings(ACTIVITYPUB_ENABLED=False)
+    def test_global_ap_disabled_records_activity(self):
+        Watchlist.objects.create(user=self.user, movie=self.movie)
+        self.assertEqual(FediActivity.objects.count(), 1)
+        from fedi.models import FediDelivery
+
+        self.assertEqual(FediDelivery.objects.count(), 0)
+
+    def test_rating_review_disabled_local_only(self):
+        profile = self.user.userprofile
+        profile.fedi_rating_review = False
+        profile.save()
+        watched = Watched.objects.create(
+            user=self.user,
+            movie=self.movie,
+            watched_date=timezone.now(),
+        )
+        watched.rating = 4.0
+        watched.save()
+        self.assertEqual(FediActivity.objects.count(), 1)
+        from fedi.models import FediDelivery
+
+        self.assertEqual(FediDelivery.objects.count(), 0)
+
+    def test_activity_has_published_and_updated(self):
+        Watchlist.objects.create(user=self.user, movie=self.movie)
+        act = FediActivity.objects.order_by("-id").first()
+        obj = act.payload["object"]
+        self.assertIn("published", act.payload)
+        self.assertIn("published", obj)
+
+        watched = Watched.objects.create(
+            user=self.user,
+            movie=self.movie,
+            watched_date=timezone.now(),
+        )
+        watched.rating = 3.0
+        watched.save()
+        watched.rating = 4.0
+        watched.save()
+        act = FediActivity.objects.order_by("-id").first()
+        obj = act.payload["object"]
+        self.assertEqual(act.type, "Update")
+        self.assertIn("updated", act.payload)
+        self.assertIn("updated", obj)

@@ -1,0 +1,512 @@
+# ============================================================================
+# File: fedi/services/refresher.py
+# Purpose: on-demand + batch refresh of remote ActivityPub entities (actors,
+#          notes/replies) to reconcile edits and deletions that we may have
+#          missed when our server was down or delivery failed.
+# ----------------------------------------------------------------------------
+from __future__ import annotations
+
+import json
+import time
+import hashlib
+from typing import Literal, TypedDict, Optional
+from urllib.parse import urlparse
+
+import requests
+from django.conf import settings
+from django.core.cache import cache
+from django.utils import timezone
+from django.utils.dateparse import parse_datetime
+from prometheus_client import Counter, Histogram, Gauge
+
+from moviebuff.logs import log_evt
+from fedi import remote_state
+from fedi.models import FediReply, FediFollower, FediRemoteState
+from fedi.utils import normalize_ap_id, signed_get
+from fedi.sse import broadcast
+from fedi.views import _sanitize_html
+
+
+AcceptHeader = (
+    'application/ld+json; profile="https://www.w3.org/ns/activitystreams"'
+    ', application/activity+json; q=0.9'
+)
+
+
+class FetchResult(TypedDict, total=False):
+    ok: bool
+    status: int
+    reason: str
+    updated: bool
+    deleted: bool
+    not_modified: bool
+
+
+HTTP_2XX = Counter("fedi_refresh_http_2xx", "HTTP 2xx responses during refresh")
+HTTP_3XX = Counter("fedi_refresh_http_3xx", "HTTP 3xx responses during refresh")
+HTTP_4XX = Counter("fedi_refresh_http_4xx", "HTTP 4xx responses during refresh")
+HTTP_5XX = Counter("fedi_refresh_http_5xx", "HTTP 5xx responses during refresh")
+LATENCY_HISTO = Histogram("fedi_refresh_latency_ms", "Refresh latency in ms")
+QUEUE_DEPTH_GAUGE = Gauge("fedi_refresh_queue_depth", "Refresh queue depth")
+STALE_COUNT_GAUGE = Gauge("fedi_remote_state_stale_count", "Stale remote state count")
+REFRESH_RESULT = Counter("fedi_refresh_result_total", "Refresh results", ["host", "result"])
+
+
+HOST_BUDGET_TOKENS = getattr(settings, "FEDI_HOST_BUDGET_TOKENS", 50)
+HOST_BUDGET_WINDOW = getattr(settings, "FEDI_HOST_BUDGET_WINDOW", 300)
+LOCK_TTL = getattr(settings, "FEDI_REFRESH_LOCK_TTL", 60)
+
+
+class HostBudget:
+    def __init__(self, capacity: int, window: int):
+        self.capacity = capacity
+        self.window = window
+        self.rate = capacity / window if window else capacity
+
+    def consume(self, host: str) -> tuple[bool, float, float]:
+        key = f"fedi:hb:{host}"
+        now = time.monotonic()
+        tokens, last = cache.get(key, (self.capacity, now))
+        tokens = min(self.capacity, tokens + (now - last) * self.rate)
+        if tokens >= 1:
+            tokens -= 1
+            cache.set(key, (tokens, now), timeout=self.window or None)
+            return True, 0.0, tokens
+        wait = (1 - tokens) / self.rate if self.rate else self.window
+        cache.set(key, (tokens, now), timeout=self.window or None)
+        return False, wait, tokens
+
+_HOST_BUDGET = HostBudget(HOST_BUDGET_TOKENS, HOST_BUDGET_WINDOW)
+
+
+def _acquire_lock(iri: str, ttl: int = LOCK_TTL) -> bool:
+    key = "fedi:lock:" + hashlib.sha1(iri.encode("utf-8")).hexdigest()
+    return cache.add(key, 1, ttl)
+
+
+def _http_get_ap(
+    url: str,
+    *,
+    etag: str | None = None,
+    last_modified: str | None = None,
+    timeout: float = 10.0,
+) -> tuple[int, dict | None, requests.Response | None]:
+    """GET an ActivityPub object. Returns (status, json_or_none, response).
+
+    Uses cached ETag/Last-Modified if provided. Does **not** raise.
+    """
+    headers = {
+        "Accept": AcceptHeader,
+        "User-Agent": settings.ACTIVITYPUB_USER_AGENT,
+    }
+    if etag:
+        headers["If-None-Match"] = etag
+    if last_modified:
+        headers["If-Modified-Since"] = last_modified
+
+    try:
+        resp = signed_get(url, headers=headers, timeout=timeout)
+    except Exception as exc:  # pragma: no cover
+        log_evt(
+            "refresh.http.error",
+            level="WARNING",
+            target_url=url,
+            error_class=exc.__class__.__name__,
+            error_msg=str(exc),
+        )
+        return 0, None, None
+
+    try:
+        data = resp.json() if (200 <= resp.status_code < 300) else None
+    except Exception:
+        data = None
+    return resp.status_code, data, resp
+
+
+# ------------------------------
+# Reply refresh
+# ------------------------------
+
+def refresh_reply(iri: str, *, budget_remaining: float | None = None) -> FetchResult:
+    """Refresh a remote Note/Reply by its IRI (ActivityPub object id).
+
+    - Detects 404/410/Tombstone and soft-deletes locally.
+    - Detects edits via "updated" or content changes; keeps last version snapshot.
+    - Stores ETag/Last-Modified in FediRemoteState for incremental re-fetch.
+    """
+    iri = normalize_ap_id(iri)
+    try:
+        reply = FediReply.objects.get(ap_id=iri)
+    except FediReply.DoesNotExist:
+        return {"ok": False, "status": 404, "reason": "local-not-found"}
+
+    state = remote_state.get_or_create(iri, FediRemoteState.REPLY)
+    etag = state.etag or None
+    lastmod = state.last_modified or None
+
+    log_evt("reply.refresh.start", reply_id=iri, host=state.host, kind=state.kind, has_etag=bool(etag), has_lastmod=bool(lastmod), budget_remaining=budget_remaining)
+    t0 = time.monotonic()
+    status, data, resp = _http_get_ap(iri, etag=etag, last_modified=lastmod)
+
+    elapsed_ms = int((time.monotonic() - t0) * 1000)
+    LATENCY_HISTO.observe(elapsed_ms)
+    if 200 <= status < 300:
+        HTTP_2XX.inc()
+    elif 300 <= status < 400:
+        HTTP_3XX.inc()
+    elif 400 <= status < 500:
+        HTTP_4XX.inc()
+    elif status >= 500:
+        HTTP_5XX.inc()
+    now = timezone.now()
+
+    # Not modified fast-path
+    if status == 304:
+        remote_state.mark_success(state, now=now)
+        log_evt("reply.refresh.result", reply_id=iri, host=state.host, kind=state.kind, status=status, not_modified=True, elapsed_ms=elapsed_ms, budget_remaining=budget_remaining)
+        REFRESH_RESULT.labels(host=state.host, result="not_modified").inc()
+        return {"ok": True, "status": status, "not_modified": True}
+
+    # Remote gone
+    if status in (404, 410):
+        if not reply.deleted_at:
+            reply.deleted_at = now
+            reply.save(update_fields=["deleted_at"])
+        remote_state.mark_success(state, now=now)
+        log_evt("reply.refresh.deleted", reply_id=iri, host=state.host, kind=state.kind, status=status, elapsed_ms=elapsed_ms, budget_remaining=budget_remaining)
+        REFRESH_RESULT.labels(host=state.host, result="deleted").inc()
+        if getattr(settings, "FEDI_PUSH_UPDATES_ENABLED", False):
+            broadcast({"iri": iri, "kind": "reply", "event": "deleted"})
+        return {"ok": True, "status": status, "deleted": True}
+
+    if status == 429:
+        retry = 0
+        if resp is not None:
+            ra = resp.headers.get("Retry-After")
+            if ra:
+                try:
+                    retry = int(ra)
+                except ValueError:
+                    retry = 0
+        delay = remote_state.mark_error(state, now=now, backoff_seconds=retry or None)
+        log_evt(
+            "reply.refresh.result",
+            reply_id=iri,
+            host=state.host,
+            kind=state.kind,
+            status=status,
+            ok=False,
+            retry_after=retry,
+            elapsed_ms=elapsed_ms,
+            backoff_seconds=delay,
+            budget_remaining=budget_remaining,
+        )
+        return {"ok": False, "status": status, "reason": "rate-limited"}
+
+    # Other errors
+    if not (200 <= status < 300) or data is None:
+        delay = remote_state.mark_error(state, now=now)
+        log_evt(
+            "reply.refresh.result", reply_id=iri, host=state.host, kind=state.kind, status=status, ok=False, elapsed_ms=elapsed_ms, backoff_seconds=delay, budget_remaining=budget_remaining
+        )
+        return {"ok": False, "status": status, "reason": "http-error"}
+
+    # Cache validators for next time
+    if resp is not None:
+        remote_state.set_validators(
+            state,
+            etag=resp.headers.get("ETag"),
+            last_modified=resp.headers.get("Last-Modified"),
+        )
+
+    # Tombstone
+    if isinstance(data, dict) and data.get("type") == "Tombstone":
+        if not reply.deleted_at:
+            reply.deleted_at = now
+            reply.save(update_fields=["deleted_at"])
+        remote_state.mark_success(state, now=now)
+        log_evt("reply.refresh.tombstone", reply_id=iri, host=state.host, kind=state.kind, status=status, elapsed_ms=elapsed_ms, budget_remaining=budget_remaining)
+        REFRESH_RESULT.labels(host=state.host, result="deleted").inc()
+        return {"ok": True, "status": status, "deleted": True}
+
+    # Parse fields we care about
+    new_html = _sanitize_html(data.get("content", "")) if isinstance(data, dict) else ""
+    updated_remote = None
+    if isinstance(data, dict) and data.get("updated"):
+        updated_remote = parse_datetime(data.get("updated"))
+        if updated_remote and updated_remote.tzinfo is None:
+            # Assume UTC if server forgot tz
+            from datetime import timezone as _tz
+            updated_remote = updated_remote.replace(tzinfo=_tz.utc)
+
+    # Decide if changed
+    changed = False
+    # Prefer explicit "updated" when available
+    if updated_remote and (reply.updated_remote is None or updated_remote > reply.updated_remote):
+        changed = True
+    # Otherwise diff content
+    elif new_html and new_html != reply.content_html:
+        changed = True
+
+    if changed:
+        # Keep last version snapshot
+        prev_raw = reply.raw or {}
+        reply.raw_last_update = prev_raw
+        reply.raw = data
+        reply.content_html = new_html
+        if updated_remote:
+            reply.updated_remote = updated_remote
+        reply.edit_count = (reply.edit_count or 0) + 1
+        # If the remote now says it's deleted, also reflect it
+        if isinstance(data, dict) and data.get("type") == "Tombstone":
+            reply.deleted_at = reply.deleted_at or timezone.now()
+        reply.save(
+            update_fields=[
+                "raw_last_update",
+                "raw",
+                "content_html",
+                "updated_remote",
+                "edit_count",
+                "deleted_at",
+                "updated_at",
+            ]
+        )
+        fp = remote_state.compute_fingerprint(data)
+        remote_state.mark_success(state, now=now, fingerprint=fp)
+        log_evt("reply.refresh.updated", reply_id=iri, host=state.host, kind=state.kind, status=status, elapsed_ms=elapsed_ms, edit_count=reply.edit_count, budget_remaining=budget_remaining)
+        REFRESH_RESULT.labels(host=state.host, result="updated").inc()
+        if getattr(settings, "FEDI_PUSH_UPDATES_ENABLED", False):
+            broadcast({"iri": iri, "kind": "reply", "event": "updated"})
+        return {"ok": True, "status": status, "updated": True}
+
+    # No change
+    remote_state.mark_success(state, now=now)
+    log_evt("reply.refresh.result", reply_id=iri, host=state.host, kind=state.kind, status=status, not_modified=True, elapsed_ms=elapsed_ms, budget_remaining=budget_remaining)
+    REFRESH_RESULT.labels(host=state.host, result="not_modified").inc()
+    return {"ok": True, "status": status, "not_modified": True}
+
+
+# ------------------------------
+# Actor refresh (followers / authors)
+# ------------------------------
+
+def refresh_actor(actor_iri: str, *, budget_remaining: float | None = None) -> FetchResult:
+    """Refresh remote actor to update profile fields/inboxes on our side.
+
+    Currently updates matching FediFollower rows (display name, avatar, inboxes).
+    """
+    actor_iri = normalize_ap_id(actor_iri)
+    state = remote_state.get_or_create(actor_iri, FediRemoteState.ACTOR)
+    etag = state.etag or None
+    lastmod = state.last_modified or None
+
+    log_evt("actor.refresh.start", remote_actor=actor_iri, host=state.host, kind=state.kind, has_etag=bool(etag), has_lastmod=bool(lastmod), budget_remaining=budget_remaining)
+    t0 = time.monotonic()
+    status, data, resp = _http_get_ap(actor_iri, etag=etag, last_modified=lastmod)
+    elapsed_ms = int((time.monotonic() - t0) * 1000)
+    LATENCY_HISTO.observe(elapsed_ms)
+    if 200 <= status < 300:
+        HTTP_2XX.inc()
+    elif 300 <= status < 400:
+        HTTP_3XX.inc()
+    elif 400 <= status < 500:
+        HTTP_4XX.inc()
+    elif status >= 500:
+        HTTP_5XX.inc()
+    now = timezone.now()
+
+    if status == 304:
+        remote_state.mark_success(state, now=now)
+        log_evt("actor.refresh.result", remote_actor=actor_iri, host=state.host, kind=state.kind, status=status, not_modified=True, elapsed_ms=elapsed_ms, budget_remaining=budget_remaining)
+        REFRESH_RESULT.labels(host=state.host, result="not_modified").inc()
+        return {"ok": True, "status": status, "not_modified": True}
+
+    if status == 429:
+        retry = 0
+        if resp is not None:
+            ra = resp.headers.get("Retry-After")
+            if ra:
+                try:
+                    retry = int(ra)
+                except ValueError:
+                    retry = 0
+        delay = remote_state.mark_error(state, now=now, backoff_seconds=retry or None)
+        log_evt(
+            "actor.refresh.result",
+            remote_actor=actor_iri,
+            host=state.host,
+            kind=state.kind,
+            status=status,
+            ok=False,
+            retry_after=retry,
+            elapsed_ms=elapsed_ms,
+            backoff_seconds=delay,
+            budget_remaining=budget_remaining,
+        )
+        return {"ok": False, "status": status, "reason": "rate-limited"}
+
+    if not (200 <= status < 300) or not isinstance(data, dict):
+        delay = remote_state.mark_error(state, now=now)
+        log_evt(
+            "actor.refresh.result",
+            remote_actor=actor_iri,
+            host=state.host,
+            kind=state.kind,
+            status=status,
+            ok=False,
+            elapsed_ms=elapsed_ms,
+            backoff_seconds=delay,
+            budget_remaining=budget_remaining,
+        )
+        return {"ok": False, "status": status, "reason": "http-error"}
+
+    if resp is not None:
+        remote_state.set_validators(
+            state,
+            etag=resp.headers.get("ETag"),
+            last_modified=resp.headers.get("Last-Modified"),
+        )
+
+    display_name = data.get("name") or data.get("preferredUsername") or ""
+    avatar_url = ""
+    if isinstance(data.get("icon"), dict):
+        avatar_url = data.get("icon", {}).get("url", "")
+    inbox = data.get("inbox") or ""
+    shared = data.get("endpoints", {}).get("sharedInbox", "") if isinstance(data.get("endpoints"), dict) else ""
+
+    # Update followers that point to this actor
+    followers = FediFollower.objects.filter(remote_actor_id=actor_iri)
+    updated = 0
+    for f in followers:
+        dirty = False
+        if display_name and f.display_name != display_name:
+            f.display_name = display_name
+            dirty = True
+        if avatar_url and f.avatar_url != avatar_url:
+            f.avatar_url = avatar_url
+            dirty = True
+        if inbox and f.inbox != inbox:
+            f.inbox = inbox
+            dirty = True
+        if shared and f.shared_inbox != shared:
+            f.shared_inbox = shared
+            dirty = True
+        if dirty:
+            f.save(update_fields=["display_name", "avatar_url", "inbox", "shared_inbox", "updated_at"])
+            updated += 1
+    fp = remote_state.compute_fingerprint(data)
+    remote_state.mark_success(state, now=now, fingerprint=fp)
+    if updated:
+        log_evt("actor.refresh.updated", remote_actor=actor_iri, host=state.host, kind=state.kind, status=status, followers_updated=updated, elapsed_ms=elapsed_ms, budget_remaining=budget_remaining)
+        REFRESH_RESULT.labels(host=state.host, result="updated").inc()
+    else:
+        log_evt("actor.refresh.result", remote_actor=actor_iri, host=state.host, kind=state.kind, status=status, not_modified=True, elapsed_ms=elapsed_ms, budget_remaining=budget_remaining)
+        REFRESH_RESULT.labels(host=state.host, result="not_modified").inc()
+    return {"ok": True, "status": status, "updated": bool(updated), "not_modified": not updated}
+
+
+# ------------------------------
+# Batch helpers
+# ------------------------------
+
+def refresh_recent_replies(limit: int = 200, days: int = 30) -> dict:
+    """Refresh a batch of the most recent replies we know about.
+
+    Chooses replies that are **not** deleted locally and were published
+    in the last `days`. Uses stored ETag/Last-Modified for efficiency.
+    """
+    qs = (
+        FediReply.objects.filter(deleted_at__isnull=True)
+        .order_by("-published")
+    )
+    if days:
+        since = timezone.now() - timezone.timedelta(days=days)
+        qs = qs.filter(published__gte=since)
+
+    count = 0
+    updated = 0
+    deleted = 0
+    errors = 0
+    for reply in qs[:limit]:
+        res = refresh_reply(reply.ap_id)
+        count += 1
+        if res.get("deleted"):
+            deleted += 1
+        elif res.get("updated"):
+            updated += 1
+        elif not res.get("ok", False):
+            errors += 1
+    return {"scanned": count, "updated": updated, "deleted": deleted, "errors": errors}
+
+
+def refresh_remote_batch(limit: int = 100, hard_ttl_days: int = 30) -> dict:
+    """Refresh remote entities based on ``FediRemoteState`` scheduling."""
+
+    now = timezone.now()
+    cutoff = now - timezone.timedelta(days=hard_ttl_days)
+
+    qs_err = FediRemoteState.objects.filter(
+        next_retry_at__isnull=False, next_retry_at__lte=now
+    ).order_by("next_retry_at")
+    qs_new = FediRemoteState.objects.filter(
+        last_checked_at__isnull=True, next_retry_at__isnull=True
+    ).order_by("created_at")
+    qs_stale = FediRemoteState.objects.filter(last_checked_at__lte=cutoff).order_by(
+        "last_checked_at"
+    )
+
+    err_count = qs_err.count()
+    new_count = qs_new.count()
+    stale_count = qs_stale.count()
+    QUEUE_DEPTH_GAUGE.set(err_count + new_count + stale_count)
+    STALE_COUNT_GAUGE.set(stale_count)
+
+    states: list[FediRemoteState] = []
+    for qs in (qs_err, qs_new, qs_stale):
+        needed = limit - len(states)
+        if needed <= 0:
+            break
+        states.extend(list(qs[:needed]))
+
+    processed = throttled = updated = deleted = errors = 0
+    for state in states:
+        if not _acquire_lock(state.ap_id):
+            continue
+        allowed, wait, tokens = _HOST_BUDGET.consume(state.host)
+        if not allowed:
+            state.next_retry_at = now + timezone.timedelta(seconds=int(wait) + 1)
+            state.save(update_fields=["next_retry_at", "updated_at"])
+            log_evt(
+                "refresh.throttled",
+                ap_id=state.ap_id,
+                host=state.host,
+                kind=state.kind,
+                wait_seconds=int(wait),
+                budget_remaining=tokens,
+            )
+            throttled += 1
+            continue
+        if state.kind == FediRemoteState.ACTOR:
+            try:
+                res = refresh_actor(state.ap_id, budget_remaining=tokens)
+            except TypeError:
+                res = refresh_actor(state.ap_id)
+        else:
+            try:
+                res = refresh_reply(state.ap_id, budget_remaining=tokens)
+            except TypeError:
+                res = refresh_reply(state.ap_id)
+        processed += 1
+        if res.get("deleted"):
+            deleted += 1
+        elif res.get("updated"):
+            updated += 1
+        elif not res.get("ok", False):
+            errors += 1
+    return {
+        "processed": processed,
+        "throttled": throttled,
+        "updated": updated,
+        "deleted": deleted,
+        "errors": errors,
+    }
