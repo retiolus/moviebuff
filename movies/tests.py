@@ -120,3 +120,27 @@ class MovieDetailsTmdbRefreshTests(TestCase):
         self.assertContains(response, "7.9/10")
         self.movie.refresh_from_db()
         self.assertEqual(self.movie.tmdb_vote_average, 7.925)
+
+    @patch("movies.views.TMDbConnector")
+    def test_complete_record_without_last_updated_still_renders(self, connector_cls):
+        connector_cls.return_value.get_movie_details.return_value = TMDB_PAYLOAD
+        # Every field is populated except the freshness stamp, so the staleness
+        # comparison is the only thing left to decide whether to refresh.
+        movie = Movie.objects.create(
+            tmdb_id=9323,
+            title="Ghost in the Shell",
+            overview="Complete",
+            release_date="1995-11-18",
+            original_language="ja",
+            budget="10000000",
+            runtime="83",
+            tmdb_vote_average=7.925,
+            tmdb_vote_count=4321,
+            imdb_id="tt0113568",
+            tmdb_poster_path="/poster.jpg",
+            last_updated=None,
+        )
+
+        response = self.client.get(reverse("movie_details", args=[movie.id]))
+
+        self.assertEqual(response.status_code, 200)

@@ -63,6 +63,7 @@ def movie_details(request, movie_id):
         not movie.tmdb_vote_count or
         not movie.imdb_id or
         not movie.tmdb_poster_path or
+        movie.last_updated is None or
         (current_time - movie.last_updated > 86400)  # Update if older than 24 hours
     )
 
