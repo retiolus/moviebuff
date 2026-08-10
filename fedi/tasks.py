@@ -31,6 +31,7 @@ from .utils import (
     save_activity,
 )
 from .utils_actor import canonicalize_local_actor
+from .services.remote_sync import forget_remote_object, record_remote_activity
 from moviebuff.logs import log_evt
 
 
@@ -288,6 +289,29 @@ def process_inbox_activity(self, inbox_activity_id):
                 inbox_activity_id=rec.id,
                 remote_actor_id=remote_actor_id,
                 follower_id=follower.id,
+            )
+            return True
+
+        if activity_type in ("Create", "Update", "Delete", "Announce"):
+            # Only from an account somebody here follows. Anything else is an
+            # open invitation to fill the database with strangers' posts.
+            followed = bool(remote_actor_id) and FediFollowing.objects.filter(
+                remote_actor_id=remote_actor_id, state=FediFollowing.ACCEPTED
+            ).exists()
+            if followed:
+                if activity_type == "Delete":
+                    forget_remote_object(remote_actor_id, obj_id or "")
+                elif activity_type in ("Create", "Update"):
+                    record_remote_activity(remote_actor_id, activity)
+            rec.status = FediInboxActivity.PROCESSED
+            rec.last_error = ""
+            rec.save(update_fields=["status", "last_error"])
+            log_evt(
+                "inbox.object.processed",
+                inbox_activity_id=rec.id,
+                type=activity_type,
+                remote_actor_id=remote_actor_id,
+                followed=followed,
             )
             return True
 
