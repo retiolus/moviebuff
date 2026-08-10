@@ -10,6 +10,12 @@ MovieBuff is a Django-based web application that allows users to manage their mo
    pip install -r requirements.txt
    ```
 
+   To run the test suite, install the development dependencies instead:
+
+   ```bash
+   pip install -r requirements-dev.txt
+   ```
+
 ## ActivityPub Interoperability
 
 MovieBuff exposes ActivityPub collections for the [Outbox](docs/activitypub/activitypub.html#outbox), [Inbox](docs/activitypub/activitypub.html#inbox) and [Followers collection](docs/activitypub/activitypub.html#followers-collection) as defined in ActivityPub §5.1–§5.3. These endpoints allow federated servers to deliver and retrieve activities.

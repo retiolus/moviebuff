@@ -63,6 +63,7 @@ def movie_details(request, movie_id):
         not movie.tmdb_vote_count or
         not movie.imdb_id or
         not movie.tmdb_poster_path or
+        movie.last_updated is None or
         (current_time - movie.last_updated > 86400)  # Update if older than 24 hours
     )
 
@@ -72,7 +73,9 @@ def movie_details(request, movie_id):
 
         movie.title = movie_data.get('title', movie.title)
         movie.overview = movie_data.get('overview', movie.overview)
-        movie.release_date = movie_data.get('release_date', movie.release_date)
+        # TMDB sends an empty string when it has no release date; keep whatever
+        # we already know rather than storing a blank.
+        movie.release_date = movie_data.get('release_date') or movie.release_date
         movie.original_language = movie_data.get('original_language', movie.original_language)
         movie.budget = movie_data.get('budget', movie.budget)
         movie.runtime = movie_data.get('runtime', movie.runtime)
@@ -82,6 +85,10 @@ def movie_details(request, movie_id):
         movie.tmdb_poster_path = movie_data.get('poster_path', movie.poster_path)
         movie.last_updated = current_time
         movie.save()
+        # TMDB sends dates and numbers as strings and floats. Reload so the
+        # template renders them with the types the model declares, instead of
+        # the raw API values that only match after a second request.
+        movie.refresh_from_db()
 
     user_activity = None
     if request.user.is_authenticated:
@@ -345,7 +352,7 @@ def handle_tmdb_redirect(request, tmdb_id):
             tmdb_id=movie_data['id'],
             title=movie_data['title'],
             overview=movie_data['overview'],
-            release_date=movie_data['release_date'],
+            release_date=movie_data.get('release_date') or None,
             tmdb_poster_path=movie_data['poster_path']
         )
         return redirect('movie_details', movie_id=movie.id)

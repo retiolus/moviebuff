@@ -1,7 +1,7 @@
 <div class="poster-card card h-100 shadow-sm">
     <div class="ratio ratio-2x3">
         {% if poster_url %}
-            <img src="{{ poster_url }}" class="img-fluid w-100 h-100 object-fit-cover rounded-top" alt="Poster: {{ title }} ({{ year }})" loading="lazy">
+            <img src="{{ poster_url }}" class="img-fluid w-100 h-100 object-fit-cover rounded-top" alt="Poster: {{ title }}{% if year %} ({{ year }}){% endif %}" loading="lazy">
         {% else %}
             <div class="bg-light d-flex align-items-center justify-content-center rounded-top" style="height:100%;">
                 <span class="small text-muted px-2 text-center">No poster</span>
