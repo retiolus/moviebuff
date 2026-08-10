@@ -8,6 +8,7 @@ from urllib.parse import urlparse
 
 from django.conf import settings
 from django.utils import timezone
+from django.utils.datastructures import CaseInsensitiveMapping
 from celery import shared_task
 
 from .models import (
@@ -67,7 +68,10 @@ def process_inbox_activity(self, inbox_activity_id):
         return False
 
     body_bytes = rec.body.encode()
-    headers = rec.headers or {}
+    # HTTP header names are case-insensitive, and draft-cavage-12 lists the
+    # signed ones in lower case. Storing them as JSON keeps whatever case the
+    # sender used, so the lookup has to stay insensitive after the round trip.
+    headers = CaseInsensitiveMapping(rec.headers or {})
     req = SimpleNamespace(
         method=rec.method,
         body=body_bytes,
