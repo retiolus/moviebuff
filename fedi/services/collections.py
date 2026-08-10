@@ -1,0 +1,145 @@
+"""Walk an ActivityStreams collection without trusting what it returns.
+
+A remote collection is hostile input: it can page for ever, grow without bound,
+point somewhere else halfway through, or answer with something that is not JSON
+at all. Every walk is therefore capped in pages and items, refuses a page that
+leaves the actor's own host, and reads a bounded number of bytes.
+"""
+
+from __future__ import annotations
+
+import json
+from urllib.parse import urlparse
+
+import requests
+from django.conf import settings
+
+from fedi.utils import signed_get
+from moviebuff.logs import log_evt
+
+AP_MEDIA_TYPES = ("application/activity+json", "application/ld+json")
+AS2_PROFILE = "https://www.w3.org/ns/activitystreams"
+
+DEFAULT_MAX_PAGES = 3
+DEFAULT_MAX_ITEMS = 60
+MAX_BODY_BYTES = 1024 * 1024
+TIMEOUT_S = 10.0
+
+
+def _same_host(reference_uri: str, url: str) -> bool:
+    """Return whether ``url`` stays on the host that vouched for the collection."""
+    if not reference_uri:
+        return True
+    return (urlparse(reference_uri).hostname or "").lower() == (
+        urlparse(url).hostname or ""
+    ).lower()
+
+
+def _is_activitypub(response) -> bool:
+    """Return whether the response really is ActivityStreams, per ActivityPub §3.2."""
+    parts = [p.strip() for p in response.headers.get("Content-Type", "").split(";")]
+    if not parts:
+        return False
+    if parts[0] == "application/activity+json":
+        return True
+    if parts[0] != "application/ld+json":
+        return False
+    return any(p.startswith("profile=") and AS2_PROFILE in p for p in parts[1:])
+
+
+def fetch_page(url: str, *, reference_uri: str = "") -> dict | None:
+    """Fetch one collection page, or ``None`` when it cannot be trusted."""
+    if not url or not url.startswith("https://"):
+        return None
+    if not _same_host(reference_uri, url):
+        log_evt("collection.fetch.foreign_host", url=url, reference=reference_uri)
+        return None
+
+    headers = {
+        "Accept": ", ".join(AP_MEDIA_TYPES),
+        "User-Agent": settings.ACTIVITYPUB_USER_AGENT,
+    }
+    try:
+        response = signed_get(url, headers=headers, timeout=TIMEOUT_S)
+    except requests.RequestException as exc:
+        log_evt("collection.fetch.error", url=url, error=str(exc))
+        return None
+
+    if response.status_code != 200 or not _is_activitypub(response):
+        log_evt(
+            "collection.fetch.rejected",
+            url=url,
+            status=response.status_code,
+            content_type=response.headers.get("Content-Type", ""),
+        )
+        return None
+
+    body = response.content[: MAX_BODY_BYTES + 1]
+    if len(body) > MAX_BODY_BYTES:
+        log_evt("collection.fetch.too_large", url=url)
+        return None
+    try:
+        page = json.loads(body)
+    except ValueError:
+        log_evt("collection.fetch.invalid_json", url=url)
+        return None
+    return page if isinstance(page, dict) else None
+
+
+def _page_items(page: dict) -> list:
+    """Return a page's entries, ordered or not (ActivityStreams 2.0 §5.2)."""
+    items = page.get("orderedItems")
+    if items is None:
+        items = page.get("items")
+    if isinstance(items, dict):
+        return [items]
+    return items if isinstance(items, list) else []
+
+
+def collection_items(
+    collection_or_uri,
+    *,
+    reference_uri: str = "",
+    max_pages: int = DEFAULT_MAX_PAGES,
+    max_items: int = DEFAULT_MAX_ITEMS,
+) -> list:
+    """Return up to ``max_items`` entries from a collection, newest page first.
+
+    Accepts either an embedded collection or its IRI, follows ``first`` and then
+    ``next``, and stops at the first page it cannot trust.
+    """
+    page = (
+        collection_or_uri
+        if isinstance(collection_or_uri, dict)
+        else fetch_page(collection_or_uri, reference_uri=reference_uri)
+    )
+    if not isinstance(page, dict):
+        return []
+
+    first = page.get("first")
+    if first:
+        page = (
+            first
+            if isinstance(first, dict)
+            else fetch_page(first, reference_uri=reference_uri)
+        )
+
+    items: list = []
+    seen_pages: set[str] = set()
+    walked = 0
+    while isinstance(page, dict) and walked < max_pages:
+        items.extend(_page_items(page))
+        walked += 1
+        if len(items) >= max_items:
+            break
+
+        following = page.get("next")
+        if isinstance(following, dict):
+            following = following.get("id")
+        # A collection that points back at a page we already read would loop.
+        if not isinstance(following, str) or following in seen_pages:
+            break
+        seen_pages.add(following)
+        page = fetch_page(following, reference_uri=reference_uri)
+
+    return items[:max_items]

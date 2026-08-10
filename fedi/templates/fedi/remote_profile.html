@@ -1,64 +1,84 @@
 {% extends 'moviebuff/base.html' %}
+{% load i18n %}
 
-{% block title %}{{ remote_actor.display_name }}{% endblock %}
+{% block title %}{{ remote_actor.display_name|default:remote_actor.username }}{% endblock %}
 
 {% block content %}
 <div class="container-md">
-  <div class="d-flex align-items-center mb-4">
+  <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
     {% if remote_actor.avatar_url %}
-    <img src="{{ remote_actor.avatar_url }}" alt="" class="rounded-circle me-3" width="64" height="64">
+    <img src="{{ remote_actor.avatar_url }}" alt="" class="rounded-circle" width="64" height="64">
     {% endif %}
-    <h1 class="mb-0">{{ remote_actor.display_name|default:remote_actor.username }}</h1>
-    {% if request.user.is_authenticated %}
-    {% if is_following %}
-    <form method="post" action="{% url 'unfollow_remote' remote_actor.host remote_actor.username %}" class="ms-3">
-      {% csrf_token %}
-      <button type="submit" class="btn btn-outline-secondary">Unfollow</button>
-    </form>
-    {% else %}
-    <form method="post" action="{% url 'follow_remote' remote_actor.host remote_actor.username %}" class="ms-3">
-      {% csrf_token %}
-      <button type="submit" class="btn {% if supports_follow %}btn-primary{% else %}btn-secondary{% endif %}"{% if not supports_follow %} disabled title="Cet utilisateur n’utilise pas Movie Buff ; follow impossible"{% endif %}>Follow</button>
-    </form>
-    {% endif %}
-    {% endif %}
+    <div class="me-auto">
+      <h1 class="h3 mb-0">{{ remote_actor.display_name|default:remote_actor.username }}</h1>
+      <p class="text-secondary mb-0">@{{ remote_actor.username }}@{{ remote_actor.host }}</p>
+    </div>
+    {% include 'fedi/components/follow_button.html' %}
   </div>
+
+  {% if summary_html %}
+    <div class="remote-bio mb-4">{{ summary_html }}</div>
+  {% endif %}
+
+  {% if not remote_actor.is_moviebuff %}
+    <div class="alert alert-light border" role="note">
+      {% blocktranslate with host=remote_actor.host %}{{ host }} does not run MovieBuff, so this page only shows the account's profile. You can still follow it, and it will receive what you post.{% endblocktranslate %}
+      {% if remote_actor.profile_url %}
+        <a href="{{ remote_actor.profile_url }}" target="_blank" rel="noopener">{% translate "Open the original profile" %}</a>
+      {% endif %}
+    </div>
+  {% endif %}
+
+  {% if remote_actor.is_moviebuff %}
   <ul class="nav nav-tabs mb-4" role="tablist">
     <li class="nav-item" role="presentation">
-      <a id="activity-tab" class="nav-link{% if active_tab == 'activity' %} active{% endif %}" href="?tab=activity" role="tab" aria-controls="activity" aria-selected="{% if active_tab == 'activity' %}true{% else %}false{% endif %}">Activity</a>
+      <a id="activity-tab" class="nav-link{% if active_tab == 'activity' %} active{% endif %}" href="?tab=activity" role="tab" aria-controls="activity" aria-selected="{% if active_tab == 'activity' %}true{% else %}false{% endif %}">{% translate "Activity" %} <span class="badge text-bg-light">{{ counts.activity }}</span></a>
     </li>
     <li class="nav-item" role="presentation">
-      <a id="watched-tab" class="nav-link{% if active_tab == 'watched' %} active{% endif %}" href="?tab=watched" role="tab" aria-controls="watched" aria-selected="{% if active_tab == 'watched' %}true{% else %}false{% endif %}">Watched</a>
+      <a id="watched-tab" class="nav-link{% if active_tab == 'watched' %} active{% endif %}" href="?tab=watched" role="tab" aria-controls="watched" aria-selected="{% if active_tab == 'watched' %}true{% else %}false{% endif %}">{% translate "Watched" %} <span class="badge text-bg-light">{{ counts.watched }}</span></a>
     </li>
     <li class="nav-item" role="presentation">
-      <a id="watchlist-tab" class="nav-link{% if active_tab == 'watchlist' %} active{% endif %}" href="?tab=watchlist" role="tab" aria-controls="watchlist" aria-selected="{% if active_tab == 'watchlist' %}true{% else %}false{% endif %}">Watchlist</a>
+      <a id="watchlist-tab" class="nav-link{% if active_tab == 'watchlist' %} active{% endif %}" href="?tab=watchlist" role="tab" aria-controls="watchlist" aria-selected="{% if active_tab == 'watchlist' %}true{% else %}false{% endif %}">{% translate "Watchlist" %} <span class="badge text-bg-light">{{ counts.watchlist }}</span></a>
     </li>
   </ul>
-  <section role="tabpanel">
+  <section role="tabpanel" aria-labelledby="{{ active_tab }}-tab">
     <div role="feed">
       {% for act in activities %}
       <article role="article">
         {% include 'moviebuff/partials/activity_card.html' with thumb_url=act.thumb_url headline_text=act.headline_text body_html=act.body_html meta=act.meta headline_href=act.headline_href outer_class='p-3 border rounded mb-3' %}
       </article>
       {% empty %}
-      <p>No activity yet. <a href="{% url 'search_movies' %}">Search</a></p>
+      <p class="text-secondary py-3">
+        {% if never_synced %}
+          {% translate "Fetching this account's posts from its server. Reload in a moment." %}
+        {% elif active_tab == 'watched' %}
+          {% translate "This account has not logged a film we can see." %}
+        {% elif active_tab == 'watchlist' %}
+          {% translate "This account has not added a film to its watchlist that we can see." %}
+        {% else %}
+          {% translate "Nothing from this account yet." %}
+        {% endif %}
+      </p>
       {% endfor %}
     </div>
-    <nav aria-label="Pagination">
+    {% if page_obj.paginator.num_pages > 1 %}
+    <nav aria-label="{% translate 'Pagination' %}">
       <ul class="pagination">
         {% if page_obj.has_previous %}
-        <li class="page-item"><a class="page-link" href="?tab={{ active_tab }}&page={{ page_obj.previous_page_number }}">&laquo; Previous</a></li>
+        <li class="page-item"><a class="page-link" href="?tab={{ active_tab }}&page={{ page_obj.previous_page_number }}">&laquo; {% translate "Previous" %}</a></li>
         {% else %}
-        <li class="page-item disabled"><span class="page-link">&laquo; Previous</span></li>
+        <li class="page-item disabled"><span class="page-link">&laquo; {% translate "Previous" %}</span></li>
         {% endif %}
-        <li class="page-item disabled"><span class="page-link">Page {{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span></li>
+        <li class="page-item disabled"><span class="page-link">{% blocktranslate with current=page_obj.number total=page_obj.paginator.num_pages %}Page {{ current }} of {{ total }}{% endblocktranslate %}</span></li>
         {% if page_obj.has_next %}
-        <li class="page-item"><a class="page-link" href="?tab={{ active_tab }}&page={{ page_obj.next_page_number }}">Next &raquo;</a></li>
+        <li class="page-item"><a class="page-link" href="?tab={{ active_tab }}&page={{ page_obj.next_page_number }}">{% translate "Next" %} &raquo;</a></li>
         {% else %}
-        <li class="page-item disabled"><span class="page-link">Next &raquo;</span></li>
+        <li class="page-item disabled"><span class="page-link">{% translate "Next" %} &raquo;</span></li>
         {% endif %}
       </ul>
     </nav>
+    {% endif %}
   </section>
+  {% endif %}
 </div>
 {% endblock %}

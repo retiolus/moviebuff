@@ -71,8 +71,13 @@ class FediFollowing(models.Model):
     state = models.CharField(max_length=10, choices=STATE_CHOICES, default=PENDING)
     # ActivityPub §6.10 requires an Undo to reference the original Follow ID.
     follow_ap_id = models.URLField(blank=True)
+    # Why the Follow never reached its target, so a stuck request can say so.
+    last_error = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
 
 
 class FediActivity(models.Model):
@@ -138,9 +143,23 @@ class FediRemoteActor(models.Model):
     username = models.CharField(max_length=255)
     display_name = models.CharField(max_length=255, blank=True)
     avatar_url = models.URLField(blank=True)
+    # Remote HTML, never rendered raw. Sanitized on the way out.
+    summary = models.TextField(blank=True)
+    profile_url = models.URLField(blank=True)
+    # Only a MovieBuff server publishes viewings we know how to read.
+    is_moviebuff = models.BooleanField(default=False)
+    # When the outbox was last read, as opposed to updated_at which moves on
+    # every profile view.
+    last_synced_at = models.DateTimeField(null=True, blank=True)
     host = models.CharField(max_length=255, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["username", "host"]
+
+    def __str__(self) -> str:  # pragma: no cover - trivial
+        return f"@{self.username}@{self.host}"
 
 
 class FediRemoteActivity(models.Model):

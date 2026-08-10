@@ -45,6 +45,7 @@ class Command(BaseCommand):
         required_versions = {
             "bootstrap": settings.BOOTSTRAP_VERSION,
             "bootstrap_icons": settings.BOOTSTRAP_ICONS_VERSION,
+            "htmx": settings.HTMX_VERSION,
         }
 
         if manifest_versions == required_versions and self._assets_exist(vendor_dir):

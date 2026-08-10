@@ -183,6 +183,7 @@ STATIC_VENDOR_DIR = BASE_DIR / 'static' / 'vendor'
 
 BOOTSTRAP_VERSION = env('BOOTSTRAP_VERSION', default="5.3.3")
 BOOTSTRAP_ICONS_VERSION = env('BOOTSTRAP_ICONS_VERSION', default="1.11.3")
+HTMX_VERSION = env('HTMX_VERSION', default="2.0.7")
 
 BOOTSTRAP_CSS_URL = env(
     'BOOTSTRAP_CSS_URL',
@@ -199,6 +200,10 @@ BOOTSTRAP_ICONS_CSS_URL = env(
 BOOTSTRAP_ICONS_WOFF2_URL = env(
     'BOOTSTRAP_ICONS_WOFF2_URL',
     default=f"https://cdn.jsdelivr.net/npm/bootstrap-icons@{BOOTSTRAP_ICONS_VERSION}/font/fonts/bootstrap-icons.woff2",
+)
+HTMX_JS_URL = env(
+    'HTMX_JS_URL',
+    default=f"https://cdn.jsdelivr.net/npm/htmx.org@{HTMX_VERSION}/dist/htmx.min.js",
 )
 
 FRONTEND_ASSETS = {
@@ -221,6 +226,11 @@ FRONTEND_ASSETS = {
         "url": BOOTSTRAP_ICONS_WOFF2_URL,
         "path": "bootstrap-icons/fonts/bootstrap-icons.woff2",
         "sha256": "476adf42b40325098fcfa8b36ab3e769186bb4f6ce6a249753e2e1a9c22bf99e",
+    },
+    "htmx_js": {
+        "url": HTMX_JS_URL,
+        "path": "htmx/htmx.min.js",
+        "sha256": "60231ae6ba9db3825eb15a261122d5f55921c4d53b66bf637dc18b4ee27c79f9",
     },
 }
 

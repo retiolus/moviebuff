@@ -48,7 +48,23 @@ MovieBuff exposes ActivityPub collections for the [Outbox](docs/activitypub/acti
 
 ### Follow and subscribed timeline
 
-Following a remote actor sends a `Follow` activity and awaits an `Accept`. Once accepted, MovieBuff pulls public and followers-only notes from that actor's Outbox into the "subscribed" timeline, ordered by creation time and deduplicated by object identifier.
+Any ActivityPub actor can be followed, whether or not the remote server runs MovieBuff. The relationship is recorded straight away as *pending* and the `Follow` is handed to a worker, so the answer never waits on the remote server; the request carries a stable id that is reused across retries and referenced by a later `Undo` (ActivityPub §6.10). It becomes *accepted* when the `Accept` arrives, and is dropped on `Reject`. An inbound `Undo` of a `Follow` removes the follower. Unfollowing — or withdrawing a request that is still pending — drops the local relationship immediately and delivers the `Undo` in the background, so an unreachable server can never keep a member subscribed.
+
+The follow button shows those three states in words and refreshes itself for two minutes while a request settles, through `GET /users/<username>/follow-state` and `GET /remote/<host>/<username>/follow-state`, which return the button on its own. Without JavaScript the same forms post normally and redirect.
+
+When the remote server does not run MovieBuff, only the account's profile is shown — display name, handle, avatar and bio, sanitized through an allowlist. Its posts are not displayed, because MovieBuff cannot read them as viewings.
+
+### Getting a followed account's data
+
+ActivityPub only delivers what an account publishes *after* the follow is accepted, which leaves a profile you have just followed looking empty. Mastodon lives with that; MovieBuff does not, because a film log with no history is useless.
+
+When an `Accept` arrives, a worker reads the account's Outbox once and stores the `Create` and `Update` activities carrying a `Note`. The walk is bounded — three pages, sixty items, one megabyte per page, ten second timeout — follows `first` then `next`, refuses any page that leaves the actor's own host or that does not answer with an ActivityStreams content type, and stops if a collection points back at a page it already read. An activity whose id is not on the author's host is discarded, so an Outbox cannot publish under someone else's name. It runs again at most every six hours, and a profile page that has never been synced asks for one.
+
+Only a server that advertises MovieBuff through NodeInfo has its Outbox read: another server's posts are not viewings, and presenting them as such would be wrong. Its profile — display name, handle, avatar and bio — is still kept and shown.
+
+After that, notes arrive by delivery: `Create`, `Update` and `Delete` are accepted on the inbox from accounts somebody here follows, and ignored from anyone else. Rows are keyed on the activity id, so the same delivery twice leaves one row, and a `Delete` removes the note it names.
+
+Public and followers-only notes gathered this way feed the "subscribed" timeline and the remote profile's Activity, Watched and Watchlist tabs, ordered by creation time and deduplicated by object identifier.
 
 ## Configuration via .env
 

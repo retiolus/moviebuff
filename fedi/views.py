@@ -21,7 +21,6 @@ import re
 import time
 import uuid
 import logging
-import bleach
 import mimetypes
 from django.db.models import Count
 from django.db import transaction
@@ -47,29 +46,35 @@ from .utils import (
     verify_http_signature,
     fetch_actor,
     is_moviebuff_actor,
+    is_moviebuff_host,
     ap_actor,
     same_host_path,
     normalize_ap_id,
     ensure_movie,
+    sanitize_remote_html,
     save_activity,
 )
 from .utils_remote import parse_remote_movie_activity
-from .tasks import backfill_posts, deliver_activity, process_inbox_activity
+from .tasks import (
+    _queue,
+    backfill_posts,
+    deliver_activity,
+    process_inbox_activity,
+    sync_remote_actor_task,
+)
+from .services.remote_sync import sync_is_due
 from .utils_actor import canonicalize_local_actor
+from fedi.selectors import follow_panel
 from fedi.swr import schedule_revalidation
 from fedi.sse import event_stream
 from fedi.actors.services import create_following, delete_following
 from fedi.services.webfinger import discover_actor
 from moviebuff.logs import log_evt
+from django.contrib import messages
+from django.utils.translation import gettext as _
 
 PAGE_SIZE = 10
 TIMELINE_PAGE_SIZE = 20
-
-ALLOWED_TAGS = ["a", "b", "i", "em", "strong", "p", "br", "span"]
-ALLOWED_ATTRS = {
-    "a": ["href", "rel", "class"],
-    "span": ["class", "translate"],
-}
 
 
 def _wants_activitypub(request):
@@ -165,7 +170,7 @@ def _tags_from_parsed(parsed: dict) -> list[str]:
 
 
 def _sanitize_html(html: str) -> str:
-    return bleach.clean(html or "", tags=ALLOWED_TAGS, attributes=ALLOWED_ATTRS)
+    return sanitize_remote_html(html)
 
 
 def _attachment_url(obj: dict) -> str:
@@ -682,7 +687,6 @@ def remote_profile(request, actor_host, username):
     actor_id, actor_data, display_name, avatar_url = discover_actor(
         username, actor_host
     )
-    supports_follow = is_moviebuff_actor(actor_id, actor_data)
     host = urlparse(actor_id).hostname or actor_host
     remote_actor, _ = FediRemoteActor.objects.update_or_create(
         id=actor_id,
@@ -690,17 +694,19 @@ def remote_profile(request, actor_host, username):
             "username": username,
             "display_name": display_name or username,
             "avatar_url": avatar_url,
+            "summary": _sanitize_html(actor_data.get("summary") or ""),
+            "profile_url": _actor_profile_url(actor_data),
+            "is_moviebuff": is_moviebuff_actor(actor_id, actor_data),
             "host": host,
         },
     )
     schedule_revalidation([(actor_id, FediRemoteState.ACTOR)])
+    if sync_is_due(remote_actor):
+        # Reading the outbox is a network walk; it never happens inline.
+        _queue(sync_remote_actor_task, actor_id)
 
     tab = request.GET.get("tab", "activity")
-    desired_tag = None
-    if tab == "watched":
-        desired_tag = "Watched"
-    elif tab == "watchlist":
-        desired_tag = "Watchlist"
+    desired_tag = {"watched": "Watched", "watchlist": "Watchlist"}.get(tab)
 
     qs = (
         FediRemoteActivity.objects.filter(
@@ -713,6 +719,7 @@ def remote_profile(request, actor_host, username):
     )
     deduped = []
     seen = set()
+    counts = {"activity": 0, "watched": 0, "watchlist": 0}
     for act in qs:
         obj = act["payload"].get("object", {})
         obj_id = obj.get("id")
@@ -721,6 +728,11 @@ def remote_profile(request, actor_host, username):
         seen.add(obj_id)
         parsed = parse_remote_movie_activity(act["payload"])
         tags = _tags_from_parsed(parsed) if parsed else _build_tags(obj)
+        counts["activity"] += 1
+        if "Watched" in tags:
+            counts["watched"] += 1
+        if "Watchlist" in tags:
+            counts["watchlist"] += 1
         if desired_tag and desired_tag not in tags:
             continue
         act["tags"] = tags
@@ -805,26 +817,81 @@ def remote_profile(request, actor_host, username):
             }
         )
 
-    is_following = False
-    follow_state = None
-    if request.user.is_authenticated:
-        actor = getattr(request.user, "fediactor", None)
-        if actor:
-            following = actor.following.filter(remote_actor_id=remote_actor.id).first()
-            if following:
-                follow_state = following.state
-                is_following = following.state == FediFollowing.ACCEPTED
-
     context = {
         "remote_actor": remote_actor,
+        "summary_html": mark_safe(remote_actor.summary),
         "activities": activities,
         "page_obj": page_obj,
         "active_tab": tab,
-        "supports_follow": supports_follow,
-        "is_following": is_following,
-        "follow_state": follow_state,
+        "counts": counts,
+        "never_synced": remote_actor.is_moviebuff
+        and remote_actor.last_synced_at is None,
+        "follow": _remote_follow_panel(
+            request, actor_host, username, actor_id=remote_actor.id
+        ),
     }
     return render(request, "fedi/remote_profile.html", context)
+
+
+def _local_follow_panel(request, target_user):
+    """Return the follow button context for a local account."""
+    target_actor = getattr(target_user, "fediactor", None)
+    return follow_panel(
+        request.user,
+        getattr(target_actor, "actor_id", ""),
+        follow_url=reverse("follow_user", args=[target_user.username]),
+        unfollow_url=reverse("unfollow_user", args=[target_user.username]),
+        state_url=reverse("follow_state_user", args=[target_user.username]),
+        handle=f"@{target_user.username}",
+    )
+
+
+def _remote_follow_panel(request, actor_host, username, *, actor_id):
+    """Return the follow button context for a remote account."""
+    return follow_panel(
+        request.user,
+        actor_id,
+        follow_url=reverse("follow_remote", args=[actor_host, username]),
+        unfollow_url=reverse("unfollow_remote", args=[actor_host, username]),
+        state_url=reverse("follow_state_remote", args=[actor_host, username]),
+        handle=f"@{username}@{actor_host}",
+    )
+
+
+def _actor_profile_url(actor_data):
+    """Return the actor's human-readable page, which AS2 §4.1 allows to be a Link."""
+    url = actor_data.get("url")
+    if isinstance(url, list):
+        url = next((u for u in url if isinstance(u, str)), None) or (
+            url[0] if url else None
+        )
+    if isinstance(url, dict):
+        url = url.get("href")
+    return url if isinstance(url, str) else ""
+
+
+def _resolve_remote_actor(actor_host, username):
+    """Return the actor IRI, skipping WebFinger when the actor is already known.
+
+    The profile page caches the actor before the button is ever shown, so the
+    common path costs no network round trip at all.
+    """
+    known = FediRemoteActor.objects.filter(host=actor_host, username=username).first()
+    if known:
+        return known.id
+    actor_id, _data, _display, _avatar = discover_actor(username, actor_host)
+    return actor_id
+
+
+def _follow_response(request, panel, redirect_to, *, message=None):
+    """Swap the button in place for HTMX, otherwise redirect with a toast."""
+    if request.headers.get("HX-Request"):
+        return render(
+            request, "fedi/components/follow_button.html", {"follow": panel}
+        )
+    if message:
+        messages.success(request, message)
+    return redirect(redirect_to)
 
 
 @login_required
@@ -840,7 +907,13 @@ def follow_user(request, username):
     User = get_user_model()
     target = get_object_or_404(User, username=username)
     create_following(request.user.fediactor, target.fediactor.actor_id)
-    return redirect("actor", username=username)
+    panel = _local_follow_panel(request, target)
+    return _follow_response(
+        request,
+        panel,
+        reverse("actor", args=[username]),
+        message=_("You now follow %(handle)s.") % {"handle": panel["handle"]},
+    )
 
 
 @login_required
@@ -851,37 +924,79 @@ def unfollow_user(request, username):
     User = get_user_model()
     target = get_object_or_404(User, username=username)
     delete_following(request.user.fediactor, target.fediactor.actor_id)
-    return redirect("actor", username=username)
+    panel = _local_follow_panel(request, target)
+    return _follow_response(
+        request,
+        panel,
+        reverse("actor", args=[username]),
+        message=_("You no longer follow %(handle)s.") % {"handle": panel["handle"]},
+    )
 
 
 @login_required
 @require_POST
 def follow_remote(request, actor_host, username):
-    """Follow a remote actor discovered via WebFinger.
+    """Follow any remote ActivityPub actor.
 
-    Returns ``400`` if the remote actor does not advertise MovieBuff support.
+    The request is recorded and the ``Follow`` handed to a worker, so the answer
+    never waits on the remote server.
     """
 
-    actor_id, actor_data, _display, _avatar = discover_actor(username, actor_host)
-    if not is_moviebuff_actor(actor_id, actor_data):
-        return HttpResponse(status=400)
+    actor_id = _resolve_remote_actor(actor_host, username)
     create_following(request.user.fediactor, actor_id)
-    return redirect("remote_profile", actor_host=actor_host, username=username)
+    panel = _remote_follow_panel(request, actor_host, username, actor_id=actor_id)
+    return _follow_response(
+        request,
+        panel,
+        reverse("remote_profile", args=[actor_host, username]),
+        message=_("Follow request sent to %(handle)s.") % {"handle": panel["handle"]},
+    )
 
 
 @login_required
 @require_POST
 def unfollow_remote(request, actor_host, username):
-    """Unfollow a remote actor discovered via WebFinger."""
+    """Unfollow a remote actor, or withdraw a request that is still pending."""
 
+    actor_id = _resolve_remote_actor(actor_host, username)
+    was_pending = request.user.fediactor.following.filter(
+        remote_actor_id=actor_id, state=FediFollowing.PENDING
+    ).exists()
+    delete_following(request.user.fediactor, actor_id)
+    panel = _remote_follow_panel(request, actor_host, username, actor_id=actor_id)
+    if was_pending:
+        message = _("Follow request to %(handle)s withdrawn.")
+    else:
+        message = _("You no longer follow %(handle)s.")
+    return _follow_response(
+        request,
+        panel,
+        reverse("remote_profile", args=[actor_host, username]),
+        message=message % {"handle": panel["handle"]},
+    )
+
+
+@login_required
+def follow_state_user(request, username):
+    """Return the follow button for a local account, for in-place refreshes."""
+    User = get_user_model()
+    target = get_object_or_404(User, username=username)
+    panel = _local_follow_panel(request, target)
+    return render(request, "fedi/components/follow_button.html", {"follow": panel})
+
+
+@login_required
+def follow_state_remote(request, actor_host, username):
+    """Return the follow button for a remote account, for in-place refreshes."""
     remote_actor = FediRemoteActor.objects.filter(
         host=actor_host, username=username
     ).first()
-    actor_id = remote_actor.id if remote_actor else None
-    if not actor_id:
-        actor_id, _, _, _ = discover_actor(username, actor_host)
-    delete_following(request.user.fediactor, actor_id)
-    return redirect("remote_profile", actor_host=actor_host, username=username)
+    if remote_actor is None:
+        raise Http404
+    panel = _remote_follow_panel(
+        request, actor_host, username, actor_id=remote_actor.id
+    )
+    return render(request, "fedi/components/follow_button.html", {"follow": panel})
 
 
 def nodeinfo_wellknown(request):

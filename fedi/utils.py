@@ -8,6 +8,7 @@ from datetime import datetime, timezone, timedelta
 from email.utils import formatdate, parsedate_to_datetime
 from urllib.parse import urlparse, urlunparse
 
+import bleach
 import requests
 from django.conf import settings
 from django.urls import reverse
@@ -339,6 +340,26 @@ def fetch_actor(actor_id: str) -> dict:
         elapsed_ms=elapsed_ms,
     )
     return response.json()
+
+
+REMOTE_ALLOWED_TAGS = ["a", "b", "i", "em", "strong", "p", "br", "span"]
+REMOTE_ALLOWED_ATTRS = {
+    "a": ["href", "rel", "class"],
+    "span": ["class", "translate"],
+}
+
+
+def sanitize_remote_html(html: str) -> str:
+    """Return remote HTML reduced to the allowlist. Remote markup is user input."""
+    return bleach.clean(
+        html or "", tags=REMOTE_ALLOWED_TAGS, attributes=REMOTE_ALLOWED_ATTRS
+    )
+
+
+def inbox_for(actor_data: dict) -> str:
+    """Return the inbox to deliver to, preferring the personal one (ActivityPub §7)."""
+    endpoints = actor_data.get("endpoints") or {}
+    return actor_data.get("inbox") or endpoints.get("sharedInbox") or ""
 
 
 def parse_signature_header(header: str) -> dict:
