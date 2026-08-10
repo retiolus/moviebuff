@@ -297,3 +297,68 @@ msgstr "Supprimer"
 #: movies/templates/movies/movie_details.html:199
 msgid "Edit your log"
 msgstr "Modifier votre visionnage"
+
+#: fedi/templates/fedi/components/follow_button.html:12
+msgid "Following"
+msgstr "Abonné"
+
+#: fedi/templates/fedi/components/follow_button.html:17
+msgid "Unfollow"
+msgstr "Se désabonner"
+
+#: fedi/templates/fedi/components/follow_button.html:21
+msgid "Follow requested"
+msgstr "Demande envoyée"
+
+#: fedi/templates/fedi/components/follow_button.html:26
+msgid "Cancel request"
+msgstr "Annuler la demande"
+
+#: fedi/templates/fedi/components/follow_button.html:30
+#, python-format
+msgid "Not delivered yet: %(reason)s. It will be retried."
+msgstr "Pas encore transmise : %(reason)s. Une nouvelle tentative aura lieu."
+
+#: fedi/templates/fedi/components/follow_button.html:32
+msgid "Waiting for the other server to accept. This page updates on its own."
+msgstr ""
+"En attente de l'acceptation par l'autre serveur. Cette page se met à jour "
+"toute seule."
+
+#: fedi/templates/fedi/components/follow_button.html:41
+msgid "Follow"
+msgstr "S'abonner"
+
+#: fedi/templates/fedi/remote_profile.html:31
+#, python-format
+msgid ""
+"%(host)s does not run MovieBuff, so this page only shows the account's "
+"profile. You can still follow it, and it will receive what you post."
+msgstr ""
+"%(host)s ne fait pas tourner MovieBuff : cette page n'affiche donc que le "
+"profil du compte. Vous pouvez tout de même vous y abonner, et il recevra ce "
+"que vous publiez."
+
+#: fedi/templates/fedi/remote_profile.html:33
+msgid "Open the original profile"
+msgstr "Ouvrir le profil d'origine"
+
+#: fedi/views.py:906
+#, python-format
+msgid "You now follow %(handle)s."
+msgstr "Vous suivez désormais %(handle)s."
+
+#: fedi/views.py:921
+#, python-format
+msgid "You no longer follow %(handle)s."
+msgstr "Vous ne suivez plus %(handle)s."
+
+#: fedi/views.py:942
+#, python-format
+msgid "Follow request sent to %(handle)s."
+msgstr "Demande d'abonnement envoyée à %(handle)s."
+
+#: fedi/views.py:961
+#, python-format
+msgid "Follow request to %(handle)s withdrawn."
+msgstr "Demande d'abonnement à %(handle)s annulée."

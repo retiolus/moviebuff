@@ -48,7 +48,13 @@ MovieBuff exposes ActivityPub collections for the [Outbox](docs/activitypub/acti
 
 ### Follow and subscribed timeline
 
-Following a remote actor sends a `Follow` activity and awaits an `Accept`. Once accepted, MovieBuff pulls public and followers-only notes from that actor's Outbox into the "subscribed" timeline, ordered by creation time and deduplicated by object identifier.
+Any ActivityPub actor can be followed, whether or not the remote server runs MovieBuff. The relationship is recorded straight away as *pending* and the `Follow` is handed to a worker, so the answer never waits on the remote server; the request carries a stable id that is reused across retries and referenced by a later `Undo` (ActivityPub §6.10). It becomes *accepted* when the `Accept` arrives, and is dropped on `Reject`. An inbound `Undo` of a `Follow` removes the follower. Unfollowing — or withdrawing a request that is still pending — drops the local relationship immediately and delivers the `Undo` in the background, so an unreachable server can never keep a member subscribed.
+
+The follow button shows those three states in words and refreshes itself for two minutes while a request settles, through `GET /users/<username>/follow-state` and `GET /remote/<host>/<username>/follow-state`, which return the button on its own. Without JavaScript the same forms post normally and redirect.
+
+When the remote server does not run MovieBuff, only the account's profile is shown — display name, handle, avatar and bio, sanitized through an allowlist. Its posts are not displayed, because MovieBuff cannot read them as viewings.
+
+Once accepted, MovieBuff pulls public and followers-only notes from that actor's Outbox into the "subscribed" timeline, ordered by creation time and deduplicated by object identifier.
 
 ## Configuration via .env
 

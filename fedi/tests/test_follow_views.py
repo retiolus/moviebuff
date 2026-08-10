@@ -30,9 +30,8 @@ class FollowViewTests(TestCase):
         mock_create.assert_called_once_with(self.alice_actor, self.bob_actor.actor_id)
 
     @patch("fedi.views.create_following")
-    @patch("fedi.views.is_moviebuff_actor", return_value=True)
     @patch("fedi.views.discover_actor")
-    def test_follow_remote(self, mock_discover, mock_mb, mock_create):
+    def test_follow_remote(self, mock_discover, mock_create):
         mock_discover.return_value = (
             self.remote_actor_id,
             {"id": self.remote_actor_id},
@@ -48,16 +47,18 @@ class FollowViewTests(TestCase):
         mock_create.assert_called_once_with(self.alice_actor, self.remote_actor_id)
 
     @patch("fedi.views.create_following")
-    @patch("fedi.views.is_moviebuff_actor", return_value=False)
     @patch("fedi.views.discover_actor")
-    def test_follow_remote_rejects_non_moviebuff(self, mock_discover, mock_mb, mock_create):
+    def test_follow_remote_works_on_any_activitypub_server(
+        self, mock_discover, mock_create
+    ):
+        """A Follow is core ActivityPub, so a Mastodon account is fair game."""
         mock_discover.return_value = (
             self.remote_actor_id,
-            {"id": self.remote_actor_id},
+            {"id": self.remote_actor_id, "type": "Person"},
             "",
             "",
         )
         url = reverse("follow_remote", args=["remote.example", "carol"])
         resp = self.client.post(url)
-        self.assertEqual(resp.status_code, 400)
-        mock_create.assert_not_called()
+        self.assertEqual(resp.status_code, 302)
+        mock_create.assert_called_once_with(self.alice_actor, self.remote_actor_id)

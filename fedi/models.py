@@ -143,9 +143,20 @@ class FediRemoteActor(models.Model):
     username = models.CharField(max_length=255)
     display_name = models.CharField(max_length=255, blank=True)
     avatar_url = models.URLField(blank=True)
+    # Remote HTML, never rendered raw. Sanitized on the way out.
+    summary = models.TextField(blank=True)
+    profile_url = models.URLField(blank=True)
+    # Only a MovieBuff server publishes viewings we know how to read.
+    is_moviebuff = models.BooleanField(default=False)
     host = models.CharField(max_length=255, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["username", "host"]
+
+    def __str__(self) -> str:  # pragma: no cover - trivial
+        return f"@{self.username}@{self.host}"
 
 
 class FediRemoteActivity(models.Model):
