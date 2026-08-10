@@ -169,3 +169,34 @@ class RemoteProfileViewTests(TestCase):
         self.remote_actor.refresh_from_db()
         self.assertNotIn("<script>", self.remote_actor.summary)
         self.assertNotContains(resp, "<script>alert(1)</script>")
+
+    @patch("fedi.views.is_moviebuff_actor", return_value=True)
+    @patch("fedi.views.discover_actor")
+    def test_the_tabs_count_what_they_hold(self, mock_discover, mock_mb):
+        mock_discover.return_value = (
+            self.actor_id,
+            {"id": self.actor_id, "preferredUsername": "bob"},
+            "bob",
+            "",
+        )
+        with patch("fedi.views._queue"):
+            resp = self.client.get(reverse("remote_profile", args=["remote.example", "bob"]))
+        self.assertEqual(resp.context["counts"]["activity"], 2)
+        self.assertEqual(resp.context["counts"]["watched"], 1)
+        self.assertEqual(resp.context["counts"]["watchlist"], 1)
+
+    @patch("fedi.views.is_moviebuff_actor", return_value=True)
+    @patch("fedi.views.discover_actor")
+    def test_a_profile_never_synced_asks_for_a_backfill(self, mock_discover, mock_mb):
+        FediRemoteActivity.objects.all().delete()
+        mock_discover.return_value = (
+            self.actor_id,
+            {"id": self.actor_id, "preferredUsername": "bob"},
+            "bob",
+            "",
+        )
+        with patch("fedi.views._queue") as queued:
+            resp = self.client.get(reverse("remote_profile", args=["remote.example", "bob"]))
+        self.assertTrue(resp.context["never_synced"])
+        self.assertContains(resp, "Fetching this account")
+        self.assertEqual(queued.call_args.args[1], self.actor_id)

@@ -1,0 +1,144 @@
+"""A remote collection is hostile input; the walk has to stay bounded."""
+
+import json
+from unittest.mock import patch
+
+from django.test import TestCase, override_settings
+
+from fedi.services.collections import collection_items, fetch_page
+
+AP_CT = "application/activity+json"
+
+
+class FakeResponse:
+    def __init__(self, payload, *, status=200, content_type=AP_CT):
+        self.status_code = status
+        self.headers = {"Content-Type": content_type}
+        self.content = (
+            payload if isinstance(payload, bytes) else json.dumps(payload).encode()
+        )
+
+
+@override_settings(ACTIVITYPUB_USER_AGENT="MovieBuff")
+class CollectionWalkTests(TestCase):
+    def _pages(self, mapping):
+        def fake_get(url, **kwargs):
+            return FakeResponse(mapping[url])
+
+        return fake_get
+
+    def test_it_follows_first_then_next(self):
+        pages = {
+            "https://remote.example/outbox": {
+                "type": "OrderedCollection",
+                "first": "https://remote.example/outbox?page=1",
+            },
+            "https://remote.example/outbox?page=1": {
+                "type": "OrderedCollectionPage",
+                "orderedItems": [{"id": "a"}, {"id": "b"}],
+                "next": "https://remote.example/outbox?page=2",
+            },
+            "https://remote.example/outbox?page=2": {
+                "type": "OrderedCollectionPage",
+                "orderedItems": [{"id": "c"}],
+            },
+        }
+        with patch("fedi.services.collections.signed_get", self._pages(pages)):
+            items = collection_items(
+                "https://remote.example/outbox",
+                reference_uri="https://remote.example/users/bob",
+            )
+        self.assertEqual([i["id"] for i in items], ["a", "b", "c"])
+
+    def test_it_stops_at_the_page_budget(self):
+        page = {
+            "type": "OrderedCollectionPage",
+            "orderedItems": [{"id": "x"}],
+            "next": "https://remote.example/outbox?page=next",
+        }
+        calls = []
+
+        def fake_get(url, **kwargs):
+            calls.append(url)
+            return FakeResponse(page)
+
+        with patch("fedi.services.collections.signed_get", fake_get):
+            collection_items(
+                "https://remote.example/outbox",
+                reference_uri="https://remote.example/users/bob",
+                max_pages=2,
+            )
+        self.assertLessEqual(len(calls), 3)
+
+    def test_it_stops_at_the_item_budget(self):
+        pages = {
+            "https://remote.example/outbox": {
+                "type": "OrderedCollectionPage",
+                "orderedItems": [{"id": str(i)} for i in range(50)],
+                "next": "https://remote.example/outbox?page=2",
+            }
+        }
+        with patch("fedi.services.collections.signed_get", self._pages(pages)):
+            items = collection_items(
+                "https://remote.example/outbox",
+                reference_uri="https://remote.example/users/bob",
+                max_items=10,
+            )
+        self.assertEqual(len(items), 10)
+
+    def test_it_refuses_a_page_that_leaves_the_host(self):
+        with patch("fedi.services.collections.signed_get") as get:
+            page = fetch_page(
+                "https://elsewhere.example/outbox",
+                reference_uri="https://remote.example/users/bob",
+            )
+        self.assertIsNone(page)
+        get.assert_not_called()
+
+    def test_it_refuses_a_page_that_is_not_over_https(self):
+        with patch("fedi.services.collections.signed_get") as get:
+            self.assertIsNone(fetch_page("http://remote.example/outbox"))
+        get.assert_not_called()
+
+    def test_it_refuses_a_page_that_is_not_activitystreams(self):
+        with patch(
+            "fedi.services.collections.signed_get",
+            lambda url, **kw: FakeResponse({"items": []}, content_type="text/html"),
+        ):
+            self.assertIsNone(fetch_page("https://remote.example/outbox"))
+
+    def test_it_refuses_an_oversized_page(self):
+        payload = json.dumps({"orderedItems": ["x" * 2_000_000]}).encode()
+        with patch(
+            "fedi.services.collections.signed_get",
+            lambda url, **kw: FakeResponse(payload),
+        ):
+            self.assertIsNone(fetch_page("https://remote.example/outbox"))
+
+    def test_a_collection_that_points_at_itself_terminates(self):
+        page = {
+            "type": "OrderedCollectionPage",
+            "orderedItems": [{"id": "loop"}],
+            "next": "https://remote.example/outbox",
+        }
+        with patch(
+            "fedi.services.collections.signed_get",
+            lambda url, **kw: FakeResponse(page),
+        ):
+            items = collection_items(
+                "https://remote.example/outbox",
+                reference_uri="https://remote.example/users/bob",
+                max_pages=10,
+            )
+        self.assertEqual(len(items), 2)
+
+    def test_it_reads_an_unordered_collection_too(self):
+        pages = {
+            "https://remote.example/outbox": {
+                "type": "CollectionPage",
+                "items": [{"id": "a"}],
+            }
+        }
+        with patch("fedi.services.collections.signed_get", self._pages(pages)):
+            items = collection_items("https://remote.example/outbox")
+        self.assertEqual([i["id"] for i in items], ["a"])
