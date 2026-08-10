@@ -1,0 +1,42 @@
+{% load i18n %}
+<form method="post" action="{% url 'add_to_watched' movie.id %}">
+  {% csrf_token %}
+  {% if form.non_field_errors %}
+    <div class="alert alert-danger py-2" role="alert">{{ form.non_field_errors }}</div>
+  {% endif %}
+
+  <div class="row g-2 mb-3">
+    <div class="col-8">
+      <label class="form-label" for="{{ form.watched_date.id_for_label }}">{{ form.watched_date.label }}</label>
+      {{ form.watched_date }}
+      {% for error in form.watched_date.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+    </div>
+    <div class="col-4">
+      <label class="form-label" for="{{ form.watched_time.id_for_label }}">{{ form.watched_time.label }}</label>
+      {{ form.watched_time }}
+      {% for error in form.watched_time.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+    </div>
+  </div>
+
+  {% include 'movies/components/rating_input.html' with field=form.rating %}
+
+  <div class="mb-3">
+    <label class="form-label" for="{{ form.review.id_for_label }}">{{ form.review.label }}</label>
+    {{ form.review }}
+    {# The id is the one Django points aria-describedby at. #}
+    <div class="form-text" id="{{ form.review.auto_id }}_helptext">{{ form.review.help_text }}</div>
+    {% for error in form.review.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+  </div>
+
+  <div class="form-check mb-4">
+    {{ form.is_rewatch }}
+    <label class="form-check-label" for="{{ form.is_rewatch.id_for_label }}">{{ form.is_rewatch.label }}</label>
+  </div>
+
+  <div class="d-flex justify-content-end gap-2">
+    {% if in_dialog %}
+      <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">{% translate "Cancel" %}</button>
+    {% endif %}
+    <button type="submit" class="btn btn-primary">{% translate "Save" %}</button>
+  </div>
+</form>

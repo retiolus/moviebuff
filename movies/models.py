@@ -1,6 +1,7 @@
 from django.db import models
 from django.contrib.auth.models import User
 from django.core.validators import MaxValueValidator, MinValueValidator
+from django.utils.translation import get_language_info
 from urllib.parse import urlparse
 import uuid
 
@@ -34,6 +35,16 @@ class Movie(models.Model):
         if not path.startswith("/"):
             path = "/" + path
         return path
+
+    @property
+    def original_language_name(self):
+        """Return the readable language name, falling back to the raw TMDB code."""
+        if not self.original_language:
+            return ""
+        try:
+            return get_language_info(self.original_language)["name_translated"]
+        except KeyError:
+            return self.original_language.upper()
 
     @property
     def poster_url_small(self):

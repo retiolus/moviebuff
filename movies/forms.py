@@ -2,34 +2,83 @@ import datetime
 
 from django import forms
 from django.utils import timezone
+from django.utils.translation import gettext_lazy as _
 
-from .models import Watched, CustomWatchlist
+from .models import CustomWatchlist, Watched
+
+# Half a star at a time, lowest first, so that the star widget reads left to
+# right and the arrow keys move through it the way it looks.
+RATING_CHOICES = [(f"{half / 2:.1f}", f"{half / 2:.1f}") for half in range(1, 11)]
 
 
 class WatchedForm(forms.ModelForm):
-    watched_date = forms.DateField(widget=forms.DateInput(attrs={'type': 'date'}))
-    watched_time = forms.TimeField(
-        widget=forms.TimeInput(attrs={'type': 'time'}), required=False
+    # A date and a time input exchange ISO values whatever the active locale
+    # is, so the formats are pinned instead of following the translation.
+    watched_date = forms.DateField(
+        label=_("Watched on"),
+        widget=forms.DateInput(
+            attrs={'type': 'date', 'class': 'form-control'}, format='%Y-%m-%d'
+        ),
+        input_formats=['%Y-%m-%d'],
     )
-    is_rewatch = forms.BooleanField(required=False, label="Mark as rewatch")
+    watched_time = forms.TimeField(
+        label=_("At"),
+        required=False,
+        widget=forms.TimeInput(
+            attrs={'type': 'time', 'class': 'form-control'}, format='%H:%M'
+        ),
+        input_formats=['%H:%M', '%H:%M:%S'],
+    )
+    is_rewatch = forms.BooleanField(
+        label=_("I had already watched it"),
+        required=False,
+        widget=forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+    )
+    rating = forms.TypedChoiceField(
+        label=_("Rating"),
+        choices=RATING_CHOICES,
+        coerce=float,
+        required=False,
+        empty_value=None,
+    )
+    review = forms.CharField(
+        label=_("Review"),
+        max_length=500,
+        required=False,
+        help_text=_("Optional, 500 characters at most."),
+        widget=forms.Textarea(
+            attrs={'class': 'form-control', 'rows': 4, 'maxlength': 500}
+        ),
+    )
 
     class Meta:
         model = Watched
         fields = ['watched_date', 'watched_time', 'rating', 'review', 'is_rewatch']
-        widgets = {
-            'rating': forms.NumberInput(attrs={'step': 0.5, 'min': 0, 'max': 5}),
-            'review': forms.Textarea(attrs={'maxlength': 500}),
-        }
 
-    def save(self, commit=True):
-        instance = super().save(commit=False)
-        date = self.cleaned_data['watched_date']
-        time_val = self.cleaned_data.get('watched_time') or datetime.time(0, 0)
-        combined = datetime.datetime.combine(date, time_val)
-        instance.watched_date = timezone.make_aware(combined)
-        if commit:
-            instance.save()
-        return instance
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # A ModelForm seeds self.initial from the instance and prefers it over a
+        # field's own initial, so the split date and time boxes are filled here.
+        watched_at = timezone.localtime(self.instance.watched_date) if self.instance.pk else None
+        self.initial['watched_date'] = watched_at.date() if watched_at else timezone.localdate()
+        if watched_at:
+            self.initial['watched_time'] = watched_at.time().replace(second=0, microsecond=0)
+        if self.instance.pk and self.instance.rating is not None:
+            # A rating stored off the half-star scale would check no radio at
+            # all, and the next save would silently clear it.
+            half_star = min(max(round(self.instance.rating * 2) / 2, 0.5), 5.0)
+            self.initial['rating'] = f"{half_star:.1f}"
+
+    def clean(self):
+        # The model keeps one aware datetime; the form asks for a date and a time.
+        cleaned = super().clean()
+        watched_on = cleaned.get('watched_date')
+        if watched_on:
+            moment = datetime.datetime.combine(
+                watched_on, cleaned.get('watched_time') or datetime.time()
+            )
+            cleaned['watched_date'] = timezone.make_aware(moment)
+        return cleaned
 
 
 class WatchlistForm(forms.Form):
@@ -74,22 +123,3 @@ class WatchlistForm(forms.Form):
                 raise forms.ValidationError("New watchlist name is required.")
 
         return cleaned_data
-
-
-class ReviewForm(forms.ModelForm):
-    rating = forms.TypedChoiceField(
-        choices=[("", "---------")] + [(i / 2, f"{i / 2}") for i in range(1, 11)],
-        required=False,
-        coerce=float,
-        widget=forms.Select(attrs={"class": "form-select form-select-sm"}),
-    )
-    review = forms.CharField(
-        max_length=500,
-        required=False,
-        widget=forms.Textarea(attrs={"class": "form-control", "maxlength": 500}),
-    )
-
-    class Meta:
-        model = Watched
-        fields = ["rating", "review"]
-
