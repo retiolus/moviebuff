@@ -71,8 +71,13 @@ class FediFollowing(models.Model):
     state = models.CharField(max_length=10, choices=STATE_CHOICES, default=PENDING)
     # ActivityPub §6.10 requires an Undo to reference the original Follow ID.
     follow_ap_id = models.URLField(blank=True)
+    # Why the Follow never reached its target, so a stuck request can say so.
+    last_error = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
 
 
 class FediActivity(models.Model):

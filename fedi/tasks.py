@@ -13,6 +13,7 @@ from celery import shared_task
 
 from .models import (
     FediActivity,
+    FediActor,
     FediFollower,
     FediDelivery,
     FediInboxActivity,
@@ -21,6 +22,7 @@ from .models import (
 from .utils import (
     post_activity,
     fetch_actor,
+    inbox_for,
     HttpSignatureError,
     verify_http_signature,
     same_host_path,
@@ -403,6 +405,124 @@ def deliver_activity(self, activity_id, follower_id):
         if self.request.retries < MAX_RETRY:
             raise self.retry(exc=exc, countdown=next_backoff_s)
         return False
+
+
+@shared_task(bind=True, max_retries=MAX_RETRY)
+def send_follow(self, following_id):
+    """Deliver a recorded ``Follow`` to its target inbox (ActivityPub §7.1).
+
+    The relationship row exists before this runs, so the member sees the request
+    the moment they click; only the network call is retried here.
+    """
+    try:
+        following = FediFollowing.objects.select_related("actor", "actor__user").get(
+            id=following_id
+        )
+    except FediFollowing.DoesNotExist:
+        # Cancelled before the worker picked it up.
+        log_evt("follow.send.missing", following_id=following_id)
+        return False
+
+    if following.state != FediFollowing.PENDING:
+        log_evt("follow.send.skip", following_id=following.id, state=following.state)
+        return False
+
+    target = following.remote_actor_id
+    log_evt("follow.send.attempt", following_id=following.id, remote_actor=target)
+    try:
+        target_inbox = inbox_for(fetch_actor(target))
+    except HttpSignatureError as exc:
+        return _retry_follow(self, following, f"actor unreachable: {exc}")
+
+    if not target_inbox:
+        return _fail_follow(following, "the remote account advertises no inbox")
+
+    payload = {
+        "@context": ["https://www.w3.org/ns/activitystreams"],
+        "id": following.follow_ap_id,
+        "type": "Follow",
+        "actor": ap_actor(following.actor),
+        "object": target,
+    }
+    resp = post_activity(following.actor, target_inbox, payload)
+    status = getattr(resp, "status_code", None)
+    if resp is not None and 200 <= status < 300:
+        following.last_error = ""
+        following.save(update_fields=["last_error", "updated_at"])
+        log_evt("follow.send.sent", following_id=following.id, status=status)
+        return True
+    return _retry_follow(self, following, f"the remote server answered {status}")
+
+
+def _retry_follow(task, following, error):
+    """Record ``error`` on ``following`` and retry until the budget runs out."""
+    if task.request.retries >= MAX_RETRY:
+        return _fail_follow(following, error)
+    following.last_error = error
+    following.save(update_fields=["last_error", "updated_at"])
+    countdown = _calc_backoff(task.request.retries + 1)
+    log_evt(
+        "follow.send.retry",
+        following_id=following.id,
+        error=error,
+        next_backoff_s=countdown,
+    )
+    raise task.retry(countdown=countdown)
+
+
+def _fail_follow(following, error):
+    """Leave the request pending but explain why it never left the server."""
+    following.last_error = error
+    following.save(update_fields=["last_error", "updated_at"])
+    log_evt("follow.send.failed", following_id=following.id, error=error)
+    return False
+
+
+@shared_task(bind=True, max_retries=MAX_RETRY)
+def send_undo_follow(self, actor_id, target_actor_id, follow_ap_id):
+    """Deliver an ``Undo`` of a ``Follow`` (ActivityPub §6.10, §7.12).
+
+    Takes plain values rather than a row id: the local relationship is dropped
+    before this runs so the member never waits on the remote server.
+    """
+    try:
+        actor = FediActor.objects.select_related("user").get(id=actor_id)
+    except FediActor.DoesNotExist:
+        return False
+
+    log_evt("unfollow.send.attempt", actor_id=actor_id, remote_actor=target_actor_id)
+    try:
+        target_inbox = inbox_for(fetch_actor(target_actor_id))
+    except HttpSignatureError as exc:
+        if self.request.retries >= MAX_RETRY:
+            log_evt("unfollow.send.failed", remote_actor=target_actor_id, error=str(exc))
+            return False
+        raise self.retry(exc=exc, countdown=_calc_backoff(self.request.retries + 1))
+
+    if not target_inbox:
+        return False
+
+    payload = {
+        "@context": ["https://www.w3.org/ns/activitystreams"],
+        "id": f"{actor.actor_id}/activities/{uuid.uuid4()}",
+        "type": "Undo",
+        "actor": ap_actor(actor),
+        "object": {
+            "id": follow_ap_id,
+            "type": "Follow",
+            "actor": ap_actor(actor),
+            "object": target_actor_id,
+        },
+    }
+    resp = post_activity(actor, target_inbox, payload)
+    status = getattr(resp, "status_code", None)
+    if resp is not None and 200 <= status < 300:
+        log_evt("unfollow.send.sent", remote_actor=target_actor_id, status=status)
+        return True
+    if self.request.retries >= MAX_RETRY:
+        log_evt("unfollow.send.failed", remote_actor=target_actor_id, status=status)
+        return False
+    raise self.retry(countdown=_calc_backoff(self.request.retries + 1))
 
 
 def deliver_activity_locally(activity_id, follower_id):

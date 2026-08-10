@@ -341,6 +341,12 @@ def fetch_actor(actor_id: str) -> dict:
     return response.json()
 
 
+def inbox_for(actor_data: dict) -> str:
+    """Return the inbox to deliver to, preferring the personal one (ActivityPub §7)."""
+    endpoints = actor_data.get("endpoints") or {}
+    return actor_data.get("inbox") or endpoints.get("sharedInbox") or ""
+
+
 def parse_signature_header(header: str) -> dict:
     parts = header.split(",")
     params = {}

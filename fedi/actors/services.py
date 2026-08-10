@@ -7,14 +7,14 @@ from django.conf import settings
 from django.db import transaction
 
 from fedi.models import FediActor, FediFollower, FediFollowing
-from fedi.utils import fetch_actor, post_activity, ap_actor
-from fedi.tasks import backfill_posts
+from fedi.tasks import backfill_posts, send_follow, send_undo_follow
 
 
 def _is_local(actor_id: str) -> bool:
     """Return True if ``actor_id`` belongs to the local instance."""
     domain = urlparse(settings.ACTIVITYPUB_DOMAIN).hostname
     return urlparse(actor_id).hostname == domain
+
 
 @transaction.atomic
 def create_following(actor: FediActor, target_actor_id: str) -> FediFollowing:
@@ -23,8 +23,9 @@ def create_following(actor: FediActor, target_actor_id: str) -> FediFollowing:
     Handles both local and remote follows. When the target actor is local the
     relationship is created immediately with state ``accepted`` on both
     :class:`~fedi.models.FediFollowing` and :class:`~fedi.models.FediFollower`.
-    Remote follows send a ``Follow`` activity and remain ``pending`` until an
-    ``Accept`` is received (ActivityPub §7.1 *Following*).
+    Remote follows record the request first and hand the ``Follow`` to a worker,
+    staying ``pending`` until an ``Accept`` comes back (ActivityPub §7.1
+    *Following*).
     """
 
     if _is_local(target_actor_id):
@@ -35,7 +36,8 @@ def create_following(actor: FediActor, target_actor_id: str) -> FediFollowing:
             defaults={"state": FediFollowing.ACCEPTED},
         )
         following.state = FediFollowing.ACCEPTED
-        following.save(update_fields=["state"])
+        following.last_error = ""
+        following.save(update_fields=["state", "last_error", "updated_at"])
 
         follower, _ = FediFollower.objects.get_or_create(
             actor=target,
@@ -52,36 +54,30 @@ def create_following(actor: FediActor, target_actor_id: str) -> FediFollowing:
             pass
         return following
 
-    data = fetch_actor(target_actor_id)
-    inbox_url = data.get("inbox") or data.get("endpoints", {}).get("sharedInbox") or ""
-
     following, _ = FediFollowing.objects.get_or_create(
         actor=actor, remote_actor_id=target_actor_id
     )
     following.state = FediFollowing.PENDING
+    following.last_error = ""
+    # The id is minted once and reused across retries, because the Undo that may
+    # follow has to reference this exact Follow (ActivityPub §6.10).
+    if not following.follow_ap_id:
+        following.follow_ap_id = f"{actor.actor_id}/follows/{uuid.uuid4()}"
+    following.save(update_fields=["state", "follow_ap_id", "last_error", "updated_at"])
 
-    follow = {
-        "@context": ["https://www.w3.org/ns/activitystreams"],
-        "id": f"{actor.actor_id}/follows/{uuid.uuid4()}",
-        "type": "Follow",
-        "actor": ap_actor(actor),
-        "object": target_actor_id,
-    }
-    following.follow_ap_id = follow["id"]
-    following.save(update_fields=["state", "follow_ap_id"])
-
-    if inbox_url:
-        post_activity(actor, inbox_url, follow)
+    following_id = following.id
+    transaction.on_commit(lambda: send_follow.delay(following_id))
     return following
 
 
+@transaction.atomic
 def delete_following(actor: FediActor, target_actor_id: str) -> None:
     """Unfollow ``target_actor_id`` on behalf of ``actor``.
 
-    For local targets the reciprocal :class:`~fedi.models.FediFollower` and
-    :class:`~fedi.models.FediFollowing` rows are removed immediately. For
-    remote actors an ``Undo`` of the original ``Follow`` is sent as specified
-    in ActivityPub §6.10 *Undo* and §7.12 *Unfollow*.
+    Drops the local relationship at once — whether it was accepted or still
+    pending — and lets a worker deliver the ``Undo`` of the original ``Follow``
+    as specified in ActivityPub §6.10 *Undo* and §7.12 *Unfollow*. For local
+    targets the reciprocal :class:`~fedi.models.FediFollower` goes too.
     """
 
     if _is_local(target_actor_id):
@@ -95,30 +91,20 @@ def delete_following(actor: FediActor, target_actor_id: str) -> None:
             ).delete()
         return
 
-    try:
-        following = FediFollowing.objects.get(
-            actor=actor, remote_actor_id=target_actor_id
-        )
-    except FediFollowing.DoesNotExist:
-        return
-    follow_id = following.follow_ap_id
-
-    data = fetch_actor(target_actor_id)
-    inbox_url = data.get("inbox") or data.get("endpoints", {}).get("sharedInbox") or ""
-    if not inbox_url or not follow_id:
+    following = FediFollowing.objects.filter(
+        actor=actor, remote_actor_id=target_actor_id
+    ).first()
+    if following is None:
         return
 
-    undo = {
-        "@context": ["https://www.w3.org/ns/activitystreams"],
-        "id": f"{actor.actor_id}/activities/{uuid.uuid4()}",
-        "type": "Undo",
-        "actor": ap_actor(actor),
-        "object": {
-            "id": follow_id,
-            "type": "Follow",
-            "actor": ap_actor(actor),
-            "object": target_actor_id,
-        },
-    }
-    post_activity(actor, inbox_url, undo)
+    follow_ap_id = following.follow_ap_id
+    actor_id = actor.id
     following.delete()
+
+    if not follow_ap_id:
+        # Nothing to undo: the Follow never got an id, so the remote server
+        # cannot have a matching request.
+        return
+    transaction.on_commit(
+        lambda: send_undo_follow.delay(actor_id, target_actor_id, follow_ap_id)
+    )
