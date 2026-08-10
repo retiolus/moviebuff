@@ -82,6 +82,10 @@ def movie_details(request, movie_id):
         movie.tmdb_poster_path = movie_data.get('poster_path', movie.poster_path)
         movie.last_updated = current_time
         movie.save()
+        # TMDB sends dates and numbers as strings and floats. Reload so the
+        # template renders them with the types the model declares, instead of
+        # the raw API values that only match after a second request.
+        movie.refresh_from_db()
 
     user_activity = None
     if request.user.is_authenticated:
