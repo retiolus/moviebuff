@@ -719,6 +719,7 @@ def remote_profile(request, actor_host, username):
     )
     deduped = []
     seen = set()
+    counts = {"activity": 0, "watched": 0, "watchlist": 0}
     for act in qs:
         obj = act["payload"].get("object", {})
         obj_id = obj.get("id")
@@ -727,6 +728,11 @@ def remote_profile(request, actor_host, username):
         seen.add(obj_id)
         parsed = parse_remote_movie_activity(act["payload"])
         tags = _tags_from_parsed(parsed) if parsed else _build_tags(obj)
+        counts["activity"] += 1
+        if "Watched" in tags:
+            counts["watched"] += 1
+        if "Watchlist" in tags:
+            counts["watchlist"] += 1
         if desired_tag and desired_tag not in tags:
             continue
         act["tags"] = tags
@@ -817,6 +823,9 @@ def remote_profile(request, actor_host, username):
         "activities": activities,
         "page_obj": page_obj,
         "active_tab": tab,
+        "counts": counts,
+        "never_synced": remote_actor.is_moviebuff
+        and remote_actor.last_synced_at is None,
         "follow": _remote_follow_panel(
             request, actor_host, username, actor_id=remote_actor.id
         ),

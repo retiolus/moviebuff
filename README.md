@@ -54,7 +54,17 @@ The follow button shows those three states in words and refreshes itself for two
 
 When the remote server does not run MovieBuff, only the account's profile is shown — display name, handle, avatar and bio, sanitized through an allowlist. Its posts are not displayed, because MovieBuff cannot read them as viewings.
 
-Once accepted, MovieBuff pulls public and followers-only notes from that actor's Outbox into the "subscribed" timeline, ordered by creation time and deduplicated by object identifier.
+### Getting a followed account's data
+
+ActivityPub only delivers what an account publishes *after* the follow is accepted, which leaves a profile you have just followed looking empty. Mastodon lives with that; MovieBuff does not, because a film log with no history is useless.
+
+When an `Accept` arrives, a worker reads the account's Outbox once and stores the `Create` and `Update` activities carrying a `Note`. The walk is bounded — three pages, sixty items, one megabyte per page, ten second timeout — follows `first` then `next`, refuses any page that leaves the actor's own host or that does not answer with an ActivityStreams content type, and stops if a collection points back at a page it already read. An activity whose id is not on the author's host is discarded, so an Outbox cannot publish under someone else's name. It runs again at most every six hours, and a profile page that has never been synced asks for one.
+
+Only a server that advertises MovieBuff through NodeInfo has its Outbox read: another server's posts are not viewings, and presenting them as such would be wrong. Its profile — display name, handle, avatar and bio — is still kept and shown.
+
+After that, notes arrive by delivery: `Create`, `Update` and `Delete` are accepted on the inbox from accounts somebody here follows, and ignored from anyone else. Rows are keyed on the activity id, so the same delivery twice leaves one row, and a `Delete` removes the note it names.
+
+Public and followers-only notes gathered this way feed the "subscribed" timeline and the remote profile's Activity, Watched and Watchlist tabs, ordered by creation time and deduplicated by object identifier.
 
 ## Configuration via .env
 
