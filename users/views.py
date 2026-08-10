@@ -40,6 +40,7 @@ from fedi.views import (
     _attachment_url,
 )
 from fedi.utils import enqueue_fanout, ap_actor
+from fedi.selectors import follow_panel
 from fedi.services.webfinger import discover_actor
 from .models import get_or_create_profile
 
@@ -408,18 +409,15 @@ def user_profile(request, username):
         else None
     )
 
-    is_following = False
-    follow_state = None
-    if request.user.is_authenticated and request.user != user:
-        actor = getattr(request.user, "fediactor", None)
-        target_actor = getattr(user, "fediactor", None)
-        if actor and target_actor:
-            following = actor.following.filter(
-                remote_actor_id=target_actor.actor_id
-            ).first()
-            if following:
-                follow_state = following.state
-                is_following = following.state == FediFollowing.ACCEPTED
+    target_actor = getattr(user, "fediactor", None)
+    follow = follow_panel(
+        request.user,
+        getattr(target_actor, "actor_id", ""),
+        follow_url=reverse("follow_user", args=[user.username]),
+        unfollow_url=reverse("unfollow_user", args=[user.username]),
+        state_url=reverse("follow_state_user", args=[user.username]),
+        handle=f"@{user.username}",
+    )
 
     return render(
         request,
@@ -432,8 +430,7 @@ def user_profile(request, username):
             "page_obj": page_obj,
             "active_tab": tab,
             "delete_activity_url": delete_activity_url,
-            "is_following": is_following,
-            "follow_state": follow_state,
+            "follow": follow,
         },
     )
 
