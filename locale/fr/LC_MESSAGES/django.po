@@ -87,10 +87,6 @@ msgstr ""
 msgid "Watched on"
 msgstr "Vu le"
 
-#: movies/forms.py:25
-msgid "I had already watched it"
-msgstr "Je l'avais déjà vu"
-
 #: movies/forms.py:30
 msgid "Rating"
 msgstr "Note"
@@ -110,8 +106,10 @@ msgstr "Permalien"
 
 #: movies/views.py:162
 #, python-format
-msgid "%(count)s replies"
-msgstr "%(count)s réponses"
+msgid "%(count)s reply"
+msgid_plural "%(count)s replies"
+msgstr[0] "%(count)s réponse"
+msgstr[1] "%(count)s réponses"
 
 #: movies/views.py:254
 msgid "Your log has been saved."
@@ -125,12 +123,6 @@ msgstr "Votre visionnage n'a pas pu être enregistré, vérifiez le formulaire."
 #, python-format
 msgid "Log %(title)s"
 msgstr "Enregistrer %(title)s"
-
-#: movies/templates/movies/add_to_watched.html:14
-#: movies/templates/movies/movie_details.html:119
-#: movies/templates/movies/movie_details.html:197
-msgid "Edit your log"
-msgstr "Modifier votre visionnage"
 
 #: movies/templates/movies/add_to_watched.html:14
 #: movies/templates/movies/movie_details.html:197
@@ -157,17 +149,6 @@ msgstr "Attribuer la note de %(label)s sur 5"
 #: movies/templates/movies/components/rating_input.html:22
 msgid "No rating"
 msgstr "Aucune note"
-
-#: movies/templates/movies/components/review_row.html:13
-msgid "You"
-msgstr "Vous"
-
-#: movies/templates/movies/components/review_row.html:18
-#, python-format
-msgid "watched %(times)s time"
-msgid_plural "watched %(times)s times"
-msgstr[0] "vu %(times)s fois"
-msgstr[1] "vu %(times)s fois"
 
 #: movies/templates/movies/components/stars.html:2
 #, python-format
@@ -218,13 +199,6 @@ msgstr "Votre visionnage"
 msgid "Watched on %(watched_on)s"
 msgstr "Vu le %(watched_on)s"
 
-#: movies/templates/movies/movie_details.html:85
-#, python-format
-msgid "%(times)s time in total"
-msgid_plural "%(times)s times in total"
-msgstr[0] "%(times)s fois au total"
-msgstr[1] "%(times)s fois au total"
-
 #: movies/templates/movies/movie_details.html:90
 msgid "You have not logged this film"
 msgstr "Vous n'avez pas encore vu ce film"
@@ -249,10 +223,6 @@ msgstr "Pas de note"
 msgid "Log, rate or review"
 msgstr "Enregistrer, noter ou commenter"
 
-#: movies/templates/movies/movie_details.html:124
-msgid "Just mark as watched"
-msgstr "Marquer simplement comme vu"
-
 #: movies/templates/movies/movie_details.html:130
 msgid "Remove from watchlist"
 msgstr "Retirer de la liste à voir"
@@ -260,10 +230,6 @@ msgstr "Retirer de la liste à voir"
 #: movies/templates/movies/movie_details.html:134
 msgid "Add to watchlist"
 msgstr "Ajouter à la liste à voir"
-
-#: movies/templates/movies/movie_details.html:140
-msgid "Delete your log"
-msgstr "Supprimer votre visionnage"
 
 #: movies/templates/movies/movie_details.html:145
 msgid "Log in to track this film, rate it and write a review."
@@ -302,3 +268,34 @@ msgstr[1] "%(counter)s votes"
 #: movies/templates/movies/movie_details.html:199
 msgid "Close"
 msgstr "Fermer"
+
+#: movies/templates/movies/movie_details.html:91
+#, python-format
+msgid "%(times)s viewing in all"
+msgid_plural "%(times)s viewings in all"
+msgstr[0] "%(times)s visionnage au total"
+msgstr[1] "%(times)s visionnages au total"
+
+#: movies/templates/movies/movie_details.html:125
+msgid "Log another viewing"
+msgstr "Enregistrer un autre visionnage"
+
+#: movies/templates/movies/movie_details.html:130
+msgid "Just mark as watched today"
+msgstr "Marquer simplement comme vu aujourd'hui"
+
+#: movies/templates/movies/movie_details.html:157
+msgid "Your viewings"
+msgstr "Vos visionnages"
+
+#: movies/templates/movies/components/review_row.html:21
+msgid "Edit"
+msgstr "Modifier"
+
+#: movies/templates/movies/components/review_row.html:24
+msgid "Delete"
+msgstr "Supprimer"
+
+#: movies/templates/movies/add_to_watched.html:14
+msgid "Edit this viewing"
+msgstr "Modifier ce visionnage"

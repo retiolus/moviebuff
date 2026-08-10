@@ -1,5 +1,6 @@
 """What the film page shows about a film, its ratings and its reviews."""
 
+import datetime
 import uuid
 
 from django.contrib.auth.models import User
@@ -80,7 +81,7 @@ class FilmPageTests(TestCase):
         log_url = reverse('add_to_watched', args=[self.movie.id])
         self.assertContains(response, f'href="{log_url}"')
 
-    def test_the_viewer_sees_their_own_review_first(self):
+    def test_the_viewers_own_viewings_are_kept_apart_from_the_reviews(self):
         other = User.objects.create_user('other', password='pass-for-tests')
         Watched.objects.create(
             user=other,
@@ -95,11 +96,41 @@ class FilmPageTests(TestCase):
             review='Mine.',
         )
         self.client.force_login(self.user)
-        response = self.client.get(self.url)
-        body = response.content.decode()
+        body = self.client.get(self.url).content.decode()
+        diary = body[body.index('film-diary-title') : body.index('film-reviews-title')]
         reviews = body[body.index('film-reviews-title') : body.index('film-log-dialog')]
-        self.assertLess(reviews.index('Mine.'), reviews.index('Theirs.'))
-        self.assertEqual(reviews.count('Mine.'), 1)
+        self.assertIn('Mine.', diary)
+        self.assertNotIn('Theirs.', diary)
+        self.assertIn('Theirs.', reviews)
+        self.assertNotIn('Mine.', reviews)
+
+    def test_every_viewing_of_the_viewer_is_listed_and_editable(self):
+        first = Watched.objects.create(
+            user=self.user, movie=self.movie, watched_date=timezone.now(), review='First.'
+        )
+        second = Watched.objects.create(
+            user=self.user, movie=self.movie, watched_date=timezone.now(), review='Second.'
+        )
+        self.client.force_login(self.user)
+        response = self.client.get(self.url)
+        for entry in (first, second):
+            self.assertContains(response, reverse('edit_watched', args=[entry.id]))
+            self.assertContains(response, reverse('remove_watched', args=[entry.id]))
+
+    def test_a_rewatch_without_a_rating_keeps_the_one_already_given(self):
+        Watched.objects.create(
+            user=self.user,
+            movie=self.movie,
+            watched_date=timezone.now() - datetime.timedelta(days=30),
+            rating=4.5,
+        )
+        Watched.objects.create(
+            user=self.user, movie=self.movie, watched_date=timezone.now(), rating=None
+        )
+        self.client.force_login(self.user)
+        response = self.client.get(self.url)
+        self.assertContains(response, '4.5')
+        self.assertNotContains(response, 'Not rated')
 
 
 class MovieDetailsWatchedTests(TestCase):
@@ -110,16 +141,17 @@ class MovieDetailsWatchedTests(TestCase):
         self.movie = complete_movie(tmdb_id=1, title="Test Movie", runtime="0")
         self.client.login(username="user", password="pass")
 
-    def test_the_panel_offers_to_log_the_film_when_it_is_not_watched(self):
+    def test_the_panel_says_the_film_is_not_logged_yet(self):
         response = self.client.get(reverse("movie_details", args=[self.movie.id]))
-        self.assertContains(response, "Just mark as watched")
-        self.assertNotContains(response, "Delete your log")
+        self.assertContains(response, "You have not logged this film")
+        self.assertNotContains(response, "Your viewings")
 
-    def test_the_panel_offers_to_delete_the_log_once_the_film_is_watched(self):
-        Watched.objects.create(user=self.user, movie=self.movie, watched_date=timezone.now())
+    def test_the_panel_states_the_date_and_the_count_once_the_film_is_watched(self):
+        for _ in range(2):
+            Watched.objects.create(user=self.user, movie=self.movie, watched_date=timezone.now())
         response = self.client.get(reverse("movie_details", args=[self.movie.id]))
-        self.assertContains(response, "Delete your log")
-        self.assertNotContains(response, "Just mark as watched")
+        self.assertContains(response, "Watched on")
+        self.assertContains(response, "2 viewings in all")
 
     def test_a_runtime_tmdb_does_not_know_is_not_printed_as_zero_minutes(self):
         response = self.client.get(reverse("movie_details", args=[self.movie.id]))

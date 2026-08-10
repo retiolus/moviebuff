@@ -60,10 +60,11 @@ class Movie(models.Model):
 
 
 class Watched(models.Model):
+    """One viewing of a film by one member. A rewatch is another row."""
+
     user = models.ForeignKey(User, on_delete=models.CASCADE)
     movie = models.ForeignKey(Movie, on_delete=models.CASCADE)
     watched_date = models.DateTimeField()
-    rewatch_count = models.PositiveIntegerField(default=1)
     rating = models.FloatField(
         validators=[MinValueValidator(0.0), MaxValueValidator(5.0)],
         null=True,
@@ -80,6 +81,10 @@ class Watched(models.Model):
         related_name="watched_entries",
         editable=False,
     )
+
+    class Meta:
+        # Two viewings can share a day, so the id breaks the tie.
+        ordering = ["-watched_date", "-pk"]
 
 
 class Watchlist(models.Model):

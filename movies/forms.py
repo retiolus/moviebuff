@@ -21,11 +21,6 @@ class WatchedForm(forms.ModelForm):
         ),
         input_formats=['%Y-%m-%d'],
     )
-    is_rewatch = forms.BooleanField(
-        label=_("I had already watched it"),
-        required=False,
-        widget=forms.CheckboxInput(attrs={'class': 'form-check-input'}),
-    )
     rating = forms.TypedChoiceField(
         label=_("Rating"),
         choices=RATING_CHOICES,
@@ -45,7 +40,7 @@ class WatchedForm(forms.ModelForm):
 
     class Meta:
         model = Watched
-        fields = ['watched_date', 'rating', 'review', 'is_rewatch']
+        fields = ['watched_date', 'rating', 'review']
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

@@ -21,7 +21,8 @@ from django.utils import timezone
 from uuid import uuid4
 from hashlib import md5
 from .forms import RegisterForm
-from movies.models import Watched, Watchlist, CustomWatchlist, Movie
+from movies.models import Watchlist, CustomWatchlist, Movie
+from movies.selectors import watched_films
 from fedi.models import (
     FediActivity,
     FediReply,
@@ -274,7 +275,7 @@ def dashboard(request):
     page_number = request.GET.get("page")
 
     if tab == "watched":
-        watched_movies = Watched.objects.filter(user=request.user).order_by("-watched_date")
+        watched_movies = watched_films(request.user)
         paginator = Paginator(watched_movies, 12)
         page_obj = paginator.get_page(page_number)
     else:
@@ -307,11 +308,7 @@ def user_profile(request, username):
         .select_related("movie")
         .order_by("-added_date")
     )
-    watched_movies = (
-        Watched.objects.filter(user=user)
-        .select_related("movie")
-        .order_by("-watched_date")
-    )
+    watched_movies = watched_films(user)
 
     activities = []
     page_obj = None

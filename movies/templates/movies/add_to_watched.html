@@ -11,7 +11,7 @@
     <div class="col-12 col-md-8 col-lg-6">
       <section aria-labelledby="log-title">
         <h1 id="log-title" class="h4 mb-4">
-          {% if existing %}{% translate "Edit your log" %}{% else %}{% translate "Log this film" %}{% endif %}
+          {% if entry.pk %}{% translate "Edit this viewing" %}{% else %}{% translate "Log this film" %}{% endif %}
         </h1>
 
         <div class="d-flex gap-3 mb-4">

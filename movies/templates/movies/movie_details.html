@@ -64,6 +64,15 @@
             {% endif %}
           </ul>
 
+          {% if diary %}
+            <section class="mt-5" aria-labelledby="film-diary-title">
+              <h2 id="film-diary-title" class="film-section-title mb-2">{% translate "Your viewings" %}</h2>
+              {% for review in diary %}
+                {% include 'movies/components/review_row.html' %}
+              {% endfor %}
+            </section>
+          {% endif %}
+
           <section class="mt-5" aria-labelledby="film-reviews-title">
             <h2 id="film-reviews-title" class="film-section-title mb-2">{% translate "Reviews" %}</h2>
             {% if reviews %}
@@ -84,12 +93,12 @@
               {% if user.is_authenticated %}
                 <ul class="list-unstyled small mb-3">
                   <li class="d-flex gap-2 mb-2">
-                    {% if watched_entry %}
+                    {% if last_watched %}
                       <i class="bi bi-eye-fill text-success" aria-hidden="true"></i>
                       <span>
-                        {% blocktranslate with watched_on=watched_entry.watched_date|date:"DATE_FORMAT" %}Watched on {{ watched_on }}{% endblocktranslate %}
-                        {% if watched_entry.rewatch_count > 1 %}
-                          <span class="d-block text-secondary">{% blocktranslate count times=watched_entry.rewatch_count %}{{ times }} time in total{% plural %}{{ times }} times in total{% endblocktranslate %}</span>
+                        {% blocktranslate with watched_on=last_watched.watched_date|date:"DATE_FORMAT" %}Watched on {{ watched_on }}{% endblocktranslate %}
+                        {% if diary|length > 1 %}
+                          <span class="d-block text-secondary">{% blocktranslate count times=diary|length %}{{ times }} viewing in all{% plural %}{{ times }} viewings in all{% endblocktranslate %}</span>
                         {% endif %}
                       </span>
                     {% else %}
@@ -110,9 +119,9 @@
 
                 <div class="d-flex align-items-center justify-content-between border-top pt-2 mb-3">
                   <span class="small text-secondary">{% translate "Your rating" %}</span>
-                  {% if watched_entry.rating is not None %}
-                    <span>{% stars watched_entry.rating %}
-                      <span class="fw-semibold">{{ watched_entry.rating|floatformat:"-1" }}</span>
+                  {% if last_rating is not None %}
+                    <span>{% stars last_rating %}
+                      <span class="fw-semibold">{{ last_rating|floatformat:"-1" }}</span>
                     </span>
                   {% else %}
                     <span class="small text-secondary">{% translate "Not rated" %}</span>
@@ -123,14 +132,12 @@
                   <a class="btn btn-primary" href="{% url 'add_to_watched' movie.id %}"
                      data-bs-toggle="modal" data-bs-target="#film-log-dialog">
                     <i class="bi bi-pencil-square me-1" aria-hidden="true"></i>
-                    {% if watched_entry %}{% translate "Edit your log" %}{% else %}{% translate "Log, rate or review" %}{% endif %}
+                    {% if diary %}{% translate "Log another viewing" %}{% else %}{% translate "Log, rate or review" %}{% endif %}
                   </a>
 
-                  {% if not watched_entry %}
-                    <form method="post" action="{% url 'add_watched' movie.id %}">{% csrf_token %}
-                      <button class="btn btn-outline-secondary btn-sm w-100">{% translate "Just mark as watched" %}</button>
-                    </form>
-                  {% endif %}
+                  <form method="post" action="{% url 'add_watched' movie.id %}">{% csrf_token %}
+                    <button class="btn btn-outline-secondary btn-sm w-100">{% translate "Just mark as watched today" %}</button>
+                  </form>
 
                   {% if in_watchlist %}
                     <form method="post" action="{% url 'remove_watchlist' movie.id %}">{% csrf_token %}
@@ -139,12 +146,6 @@
                   {% else %}
                     <form method="post" action="{% url 'add_watchlist' movie.id %}">{% csrf_token %}
                       <button class="btn btn-outline-secondary btn-sm w-100">{% translate "Add to watchlist" %}</button>
-                    </form>
-                  {% endif %}
-
-                  {% if watched_entry %}
-                    <form method="post" action="{% url 'remove_watched' movie.id %}">{% csrf_token %}
-                      <button class="btn btn-outline-danger btn-sm w-100">{% translate "Delete your log" %}</button>
                     </form>
                   {% endif %}
                 </div>
@@ -198,9 +199,7 @@
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
       <div class="modal-content film-page">
         <div class="modal-header">
-          <h2 class="modal-title h5" id="film-log-dialog-title">
-            {% if watched_entry %}{% translate "Edit your log" %}{% else %}{% translate "Log this film" %}{% endif %}
-          </h2>
+          <h2 class="modal-title h5" id="film-log-dialog-title">{% translate "Log this film" %}</h2>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% translate 'Close' %}"></button>
         </div>
         <div class="modal-body">
