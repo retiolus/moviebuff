@@ -69,6 +69,7 @@ from .tasks import (
     sync_remote_actor_task,
 )
 from .services.movies import ensure_movie_from_note
+from .services.notes import note_document
 from .services.remote_sync import sync_is_due
 from .utils_actor import canonicalize_local_actor
 from fedi.selectors import (
@@ -1532,7 +1533,9 @@ def note_object(request, note_uuid):
 
     obj = act.payload.get("object", {})
     if wants_activitypub(request):
-        response = JsonResponse(obj, content_type="application/activity+json")
+        response = JsonResponse(
+            note_document(obj), content_type="application/activity+json"
+        )
         response["Vary"] = "Accept"
         return response
 
