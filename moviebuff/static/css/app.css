@@ -1,8 +1,22 @@
 .ratio-2x3 { --bs-aspect-ratio: 150%; } /* 2:3 => 3/2 * 100 = 150% */
 .object-fit-cover { object-fit: cover; }
 
-/* The navigation bar is fixed, and on a notched screen it sits under the status bar. */
-.app-body { padding-top: calc(56px + env(safe-area-inset-top, 0px)); }
+/* The navigation bar is fixed, and on a notched screen it sits under the status bar.
+   The page is also a column at least a screen tall, so the footer's own `mt-auto` has
+   slack to take up: a page with little on it ends against the bottom edge of the
+   window instead of floating halfway up it. */
+.app-body {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    /* Follows the browser chrome as it hides; vh above is the fallback. */
+    min-height: 100dvh;
+    padding-top: calc(56px + env(safe-area-inset-top, 0px));
+}
+
+/* Now that the footer really reaches the bottom edge, it has to clear the home
+   indicator of a phone running the installed app. */
+.app-body > footer { padding-bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px)); }
 
 /* In a list the follow button keeps to its own column; left to itself the note
    under a pending request would stretch the panel across the whole row. */
