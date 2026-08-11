@@ -114,7 +114,7 @@ celery -A moviebuff worker -l info
 ```
 Pour lancer simultanément le worker et le serveur, ainsi que pour un exemple `systemd` et le monitoring Flower, consultez [docs/deployment.md](docs/deployment.md).
 
-> Cette procédure n'est pas couverte par les spécifications ActivityPub ou WebFinger listées dans `AGENTS.md`.
+> Cette procédure est propre à MovieBuff : ni ActivityPub ni WebFinger ne la couvrent.
 
 ## Migration SQLite → PostgreSQL
 
@@ -149,7 +149,7 @@ Pour lancer simultanément le worker et le serveur, ainsi que pour un exemple `s
 
 3. Après avoir appliqué les migrations, vérifiez que les données ont bien été transférées puis redémarrez le serveur.
 
-> Cette fonctionnalité interne n’est pas couverte par les spécifications ActivityPub ou WebFinger référencées dans `AGENTS.md`.
+> Cette fonctionnalité est interne : ni ActivityPub ni WebFinger ne la couvrent.
 
 ## Deployment
 

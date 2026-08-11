@@ -136,7 +136,7 @@ Lancez le worker :
 celery -A moviebuff worker -l info
 ```
 
-> Cette configuration n'est pas couverte par les spécifications ActivityPub ou WebFinger listées dans `AGENTS.md`.
+> Cette configuration est propre à MovieBuff : ni ActivityPub ni WebFinger ne la couvrent.
 
 ## 6. Prepare the database, admin account, and static files
 
@@ -308,7 +308,7 @@ celery -A moviebuff flower
 
 It exposes http://localhost:5555.
 
-> This setup is not covered by the ActivityPub or WebFinger specs listed in `AGENTS.md`.
+> This setup is specific to MovieBuff: neither ActivityPub nor WebFinger covers it.
 ## 9. Recommended firewall (UFW)
 
 ```bash
