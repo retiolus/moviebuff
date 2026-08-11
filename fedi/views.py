@@ -41,7 +41,6 @@ from .models import (
 )
 from users.models import get_or_create_profile
 from movies.models import Movie
-from connectors.tmdb_connector import TMDbConnector
 from .utils import (
     HttpSignatureError,
     absolute_url,
@@ -52,7 +51,6 @@ from .utils import (
     ap_actor,
     same_host_path,
     normalize_ap_id,
-    ensure_movie,
     sanitize_remote_html,
     save_activity,
 )
@@ -69,6 +67,7 @@ from .tasks import (
     process_inbox_activity,
     sync_remote_actor_task,
 )
+from .services.movies import ensure_movie_from_note
 from .services.remote_sync import sync_is_due
 from .utils_actor import canonicalize_local_actor
 from fedi.selectors import (
@@ -241,67 +240,6 @@ def _extract_delete_target_id(obj) -> str:
     return ""
 
 
-def _ensure_movie_from_note(obj: dict) -> Movie | None:
-    """Ensure local ``Movie`` exists for a custom ``movie`` property and return it.
-
-    ActivityStreams 2.0 Core §3.3 allows objects to be extended with
-    non-standard properties such as ``movie``. MovieBuff uses ``tmdb_id`` and
-    ``imdb_id`` from this extension to populate its database.
-    """
-    movie_obj = obj.get("movie")
-    if not isinstance(movie_obj, dict):
-        return None
-    tmdb_id = movie_obj.get("tmdb_id")
-    imdb_id = movie_obj.get("imdb_id")
-    if tmdb_id is None and not imdb_id:
-        return None
-    # Leave the release date unset rather than inventing one: a placeholder here
-    # is indistinguishable from real data, and the enrichment below only fills
-    # fields that are still empty.
-    movie = ensure_movie(
-        tmdb_id=tmdb_id,
-        imdb_id=imdb_id,
-        title="",
-        overview="",
-        tmdb_poster_path="",
-    )
-    # Without a TMDb identifier we cannot enrich metadata, but we still return
-    # the ensured ``Movie`` instance.
-    if not movie.tmdb_id:
-        return movie
-    if movie.title and movie.overview and movie.release_date and movie.tmdb_poster_path:
-        return movie
-    try:
-        connector = TMDbConnector(api_key=settings.TMDB_API_KEY)
-        data = connector.get_movie_details(movie.tmdb_id)
-    except Exception:
-        return movie
-    mapping = {
-        "title": "title",
-        "overview": "overview",
-        "release_date": "release_date",
-        "original_language": "original_language",
-        "budget": "budget",
-        "runtime": "runtime",
-        "vote_average": "tmdb_vote_average",
-        "vote_count": "tmdb_vote_count",
-        "imdb_id": "imdb_id",
-        "poster_path": "tmdb_poster_path",
-    }
-    fields = []
-    for src, dest in mapping.items():
-        value = data.get(src)
-        if value and not getattr(movie, dest):
-            setattr(movie, dest, value)
-            fields.append(dest)
-    if fields:
-        movie.save(update_fields=fields)
-        # TMDB values arrive as strings and floats; reload so callers get them
-        # with the types the model declares.
-        movie.refresh_from_db()
-    return movie
-
-
 def render_timeline(request, user):
     actor = getattr(user, "fediactor", None)
     include_followers = request.user.is_authenticated and request.user == user
@@ -333,7 +271,7 @@ def render_timeline(request, user):
     note_movies: dict[str, int] = {}
     for act in page_obj.object_list:
         obj = act["payload"].get("object", {})
-        movie = _ensure_movie_from_note(obj)
+        movie = ensure_movie_from_note(obj)
         if movie:
             movie_ids.append(movie.id)
             note_movies[obj.get("id", "")] = movie.id
@@ -478,7 +416,7 @@ def subscribed_timeline(request):
     note_movies: dict[str, int] = {}
     for act in page_obj.object_list:
         obj = act["payload"].get("object", {})
-        movie = _ensure_movie_from_note(obj)
+        movie = ensure_movie_from_note(obj)
         if movie:
             movie_ids.append(movie.id)
             note_movies[obj.get("id", "")] = movie.id
@@ -601,7 +539,7 @@ def local_timeline(request):
     note_movies: dict[str, int] = {}
     for act in page_obj.object_list:
         obj = act["payload"].get("object", {})
-        movie = _ensure_movie_from_note(obj)
+        movie = ensure_movie_from_note(obj)
         if movie:
             movie_ids.append(movie.id)
             note_movies[obj.get("id", "")] = movie.id
@@ -753,7 +691,7 @@ def remote_profile(request, actor_host, username):
     note_movies: dict[str, int] = {}
     for act in page_obj.object_list:
         obj = act["payload"].get("object", {})
-        movie = _ensure_movie_from_note(obj)
+        movie = ensure_movie_from_note(obj)
         if movie:
             movie_ids.append(movie.id)
             note_movies[obj.get("id", "")] = movie.id
@@ -1627,7 +1565,7 @@ def note_object(request, note_uuid):
         return response
 
     url = obj.get("url")
-    movie = _ensure_movie_from_note(obj)
+    movie = ensure_movie_from_note(obj)
     if not movie:
         mid = _movie_id_from_links(obj)
         movie = Movie.objects.filter(id=mid).first() if mid else None
