@@ -11,9 +11,9 @@
         <button class="btn btn-primary" type="submit">Search</button>
     </form>
     {% if page_obj %}
-        <div id="movie-grid" class="row row-cols-2 row-cols-sm-3 row-cols-md-4 row-cols-lg-6 g-3">
-            {% include 'movies/components/search_result_cards.html' %}
-        </div>
+        <ul id="movie-grid" class="list-unstyled mb-0 border-top" data-placeholder="row">
+            {% include 'movies/components/search_result_rows.html' %}
+        </ul>
 
         <nav aria-label="pagination" class="mt-4">
             <ul class="pagination justify-content-center">

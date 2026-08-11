@@ -21,6 +21,7 @@ from .selectors import (
     logged_entry,
     member_rating,
 )
+from .services import attach_directors
 from .utils import tmdb_poster_url
 from connectors.tmdb_connector import TMDbConnector
 from django.conf import settings
@@ -38,14 +39,17 @@ def search_movies(request):
         tmdb_connector = TMDbConnector(api_key=settings.TMDB_API_KEY)
         results = tmdb_connector.search_movie(query)
         for m in results:
-            m["poster_url_card"] = tmdb_poster_url(m.get("poster_path"), size="w342")
+            m["poster_url_thumb"] = tmdb_poster_url(m.get("poster_path"), size="w185")
         paginator = Paginator(results, 10)
         page_number = request.GET.get('page')
         page_obj = paginator.get_page(page_number)
+        # Only for the ten results about to be shown: the credits of a whole TMDB page
+        # would be twice the calls for results nobody has scrolled to.
+        attach_directors(page_obj.object_list)
 
         if request.headers.get('x-requested-with') == 'XMLHttpRequest':
             html = render_to_string(
-                'movies/components/search_result_cards.html',
+                'movies/components/search_result_rows.html',
                 {'page_obj': page_obj},
                 request=request,
             )
