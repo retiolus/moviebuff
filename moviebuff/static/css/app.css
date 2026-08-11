@@ -18,6 +18,17 @@
    indicator of a phone running the installed app. */
 .app-body > footer { padding-bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px)); }
 
+/* A search result is read by its title; the poster is there to be recognised at a
+   glance, not to take the width a phone needs for the words next to it. */
+.search-result-poster {
+    width: 3.5rem;
+    aspect-ratio: 2 / 3;
+}
+
+@media (min-width: 576px) {
+    .search-result-poster { width: 5rem; }
+}
+
 /* In a list the follow button keeps to its own column; left to itself the note
    under a pending request would stretch the panel across the whole row. */
 .follow-row .follow-panel { max-width: 24rem; justify-content: flex-end; }

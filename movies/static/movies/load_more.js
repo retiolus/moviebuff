@@ -4,6 +4,25 @@ document.addEventListener('DOMContentLoaded', () => {
   if (!loadMoreBtn || !grid) return;
 
   const perPage = parseInt(loadMoreBtn.dataset.perPage || '0', 10);
+  // What is waiting for should look like what is coming: a wall of posters grows by
+  // posters, a list of results by lines of one.
+  const asRows = grid.dataset.placeholder === 'row';
+
+  const makePlaceholder = () => {
+    const item = document.createElement(asRows ? 'li' : 'div');
+    item.className = asRows ? 'd-flex gap-3 py-3 border-bottom' : 'col';
+    item.setAttribute('aria-hidden', 'true');
+    item.innerHTML = asRows
+      ? `<span class="search-result-poster flex-shrink-0 placeholder"></span>
+         <div class="flex-grow-1 placeholder-glow">
+           <span class="placeholder col-6 d-block mb-2"></span>
+           <span class="placeholder col-4 d-block"></span>
+         </div>`
+      : `<div class="card h-100 shadow-sm overflow-hidden placeholder-glow">
+           <div class="ratio ratio-2x3"><span class="placeholder"></span></div>
+         </div>`;
+    return item;
+  };
 
   loadMoreBtn.addEventListener('click', () => {
     const nextUrl = loadMoreBtn.dataset.nextUrl;
@@ -11,20 +30,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const placeholders = [];
     for (let i = 0; i < perPage; i++) {
-      const col = document.createElement('div');
-      col.className = 'col';
-      col.innerHTML = `
-        <div class="card h-100" aria-hidden="true">
-          <div class="ratio" style="--bs-aspect-ratio: 150%;">
-            <div class="card-img-top placeholder-glow w-100 h-100"></div>
-          </div>
-          <div class="card-body">
-            <h5 class="card-title placeholder-glow"><span class="placeholder col-6"></span></h5>
-            <p class="card-text placeholder-glow"><span class="placeholder col-7"></span></p>
-          </div>
-        </div>`;
-      grid.appendChild(col);
-      placeholders.push(col);
+      const item = makePlaceholder();
+      grid.appendChild(item);
+      placeholders.push(item);
     }
 
     fetch(nextUrl, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })

@@ -19,7 +19,7 @@
     <section id="watchlist" role="tabpanel" aria-labelledby="watchlist-tab">
         <h2 id="watchlist-heading" class="h4 mb-3">Watchlist</h2>
         {% if page_obj %}
-            <div id="movie-grid" class="row row-cols-2 row-cols-sm-3 row-cols-md-4 row-cols-lg-6 g-3">
+            <div id="movie-grid" class="row row-cols-3 row-cols-md-4 row-cols-lg-6 g-3">
                 {% include 'users/components/poster_card_list.html' %}
             </div>
 
@@ -54,7 +54,7 @@
                         <a href="{% url 'delete_custom_watchlist' watchlist.id %}" class="ms-2 text-danger">🗑️</a>
                     </h3>
                     {% if watchlist.items.all %}
-                        <div class="row row-cols-2 row-cols-sm-3 row-cols-md-4 row-cols-lg-6 g-3">
+                        <div class="row row-cols-3 row-cols-md-4 row-cols-lg-6 g-3">
                             {% for item in watchlist.items.all|slice:":6" %}
                             <div class="col">
                                 {% url 'movie_details' item.movie.id as movie_url %}
@@ -74,7 +74,7 @@
     <section id="watched" role="tabpanel" aria-labelledby="watched-tab">
         <h2 id="watched-heading" class="h4 mb-3">Watched Movies</h2>
         {% if page_obj %}
-            <div id="movie-grid" class="row row-cols-2 row-cols-sm-3 row-cols-md-4 row-cols-lg-6 g-3">
+            <div id="movie-grid" class="row row-cols-3 row-cols-md-4 row-cols-lg-6 g-3">
                 {% include 'users/components/poster_card_list.html' %}
             </div>
 
