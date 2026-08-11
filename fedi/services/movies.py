@@ -322,7 +322,7 @@ def _watched_date_of(obj: dict):
 
 
 def upsert_remote_review(
-    remote_actor: FediRemoteActor, obj: dict
+    remote_actor: FediRemoteActor, obj: dict, *, allow_fetch: bool = True
 ) -> FediRemoteReview | None:
     """File a peer's viewing under the local film, or drop it if it is no longer one.
 
@@ -335,7 +335,7 @@ def upsert_remote_review(
         return None
 
     # Ingestion is where a film may be fetched: it runs off the request cycle.
-    movie = ensure_movie_from_note(obj, allow_fetch=True)
+    movie = ensure_movie_from_note(obj, allow_fetch=allow_fetch)
     rating = _rating_of(obj)
     review = obj.get("review")
     # Kept as the plain text it is sent as, and escaped where it is rendered.
