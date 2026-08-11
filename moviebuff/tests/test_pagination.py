@@ -6,10 +6,13 @@ address has to answer both a reader arriving at the page and a reader arriving
 at the bottom of it.
 """
 
+import uuid
+
 from django.contrib.auth import get_user_model
-from django.test import RequestFactory, SimpleTestCase, TestCase
+from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
+from fedi.models import FediActivity, FediFollower
 from moviebuff.pagination import page_of
 from movies.models import Movie, Watchlist
 
@@ -109,3 +112,72 @@ class ScrollingAListTests(TestCase):
 
         body = response.content.decode()
         self.assertEqual(body.count("data-item-key="), 12)
+
+
+@override_settings(
+    ACTIVITYPUB_ENABLED=True,
+    ACTIVITYPUB_DOMAIN="https://example.com",
+    ROOT_URLCONF="moviebuff.urls",
+)
+class ScrollingAFeedTests(TestCase):
+    """The other two shapes a list comes in: a feed of posts, and a list of accounts."""
+
+    def setUp(self):
+        User = get_user_model()
+        self.user = User.objects.create_user(username="alice", password="pwd")
+        profile = self.user.userprofile
+        profile.fedi_enabled = True
+        profile.save()
+        self.actor = self.user.fediactor
+        for index in range(25):
+            note_id = f"https://example.com/notes/{uuid.uuid4()}"
+            payload = {
+                "id": f"https://example.com/activity/{uuid.uuid4()}",
+                "type": "Create",
+                "actor": self.actor.actor_id,
+                "object": {
+                    "id": note_id,
+                    "type": "Note",
+                    "content": f"Watched film {index}.",
+                },
+            }
+            FediActivity.objects.create(
+                actor=self.actor,
+                ap_id=payload["id"],
+                type="Create",
+                visibility="public",
+                payload=payload,
+            )
+            FediFollower.objects.create(
+                actor=self.actor,
+                remote_actor_id=f"https://remote.example/users/fan{index}",
+                state=FediFollower.ACCEPTED,
+            )
+
+    def scroll(self, url):
+        return self.client.get(url, headers={"hx-request": "true"})
+
+    def test_a_feed_hands_back_posts_and_the_way_to_more_of_them(self):
+        response = self.scroll(reverse("outbox", args=["alice"]) + "?page=2")
+
+        self.assertContains(response, 'role="article"')
+        self.assertContains(response, "Watched film")
+        self.assertNotContains(response, "<html")
+        # Twenty at a time, five left over, and nothing after them.
+        self.assertNotContains(response, "data-page-sentinel")
+
+    def test_a_feed_still_says_what_it_is_to_a_peer_asking_for_the_actor(self):
+        response = self.client.get(reverse("outbox", args=["alice"]))
+
+        self.assertContains(response, "data-page-sentinel")
+        self.assertIn("Accept", response["Vary"])
+        self.assertIn("HX-Request", response["Vary"])
+
+    def test_a_list_of_accounts_continues_inside_its_own_list(self):
+        response = self.scroll(reverse("followers", args=["alice"]))
+
+        self.assertContains(response, "follow-row")
+        self.assertNotContains(response, "<html")
+        # Twenty-four at a time: the marker closing the list is an <li>, because
+        # the list it closes is a <ul>.
+        self.assertContains(response, '<li class="page-sentinel')

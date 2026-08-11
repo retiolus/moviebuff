@@ -27,29 +27,8 @@
     </li>
   </ul>
 
-  <ul class="list-unstyled mb-4" role="list">
-    {% for row in rows %}
-    <li class="follow-row d-flex flex-wrap align-items-center gap-3 py-3 border-bottom">
-      {% if row.avatar_url %}
-      <img src="{{ row.avatar_url }}" alt="" class="rounded-circle" width="48" height="48" loading="lazy">
-      {% endif %}
-      <div class="me-auto">
-        {% if row.actionable %}
-          {% if row.is_local %}
-          <a class="fw-semibold" href="{% url 'actor' row.username %}">{{ row.display_name }}</a>
-          {% else %}
-          <a class="fw-semibold" href="{% url 'remote_profile' row.host row.username %}">{{ row.display_name }}</a>
-          {% endif %}
-        {% else %}
-          <span class="fw-semibold">{{ row.display_name }}</span>
-        {% endif %}
-        <div class="text-secondary small">{{ row.handle }}</div>
-      </div>
-      {% if row.follow %}
-        {% include 'fedi/components/follow_button.html' with follow=row.follow %}
-      {% endif %}
-    </li>
-    {% empty %}
+  <ul class="list-unstyled mb-4" role="list" data-infinite-list>
+    {% if not rows %}
     <li class="text-secondary py-3">
       {% if active_tab == 'following' %}
         {% if is_owner %}
@@ -66,25 +45,8 @@
         {% endif %}
       {% endif %}
     </li>
-    {% endfor %}
+    {% endif %}
+    {% include 'fedi/components/follow_rows.html' %}
   </ul>
-
-  {% if page_obj.paginator.num_pages > 1 %}
-  <nav aria-label="{% translate 'Pagination' %}">
-    <ul class="pagination">
-      {% if page_obj.has_previous %}
-      <li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}">&laquo; {% translate "Previous" %}</a></li>
-      {% else %}
-      <li class="page-item disabled"><span class="page-link">&laquo; {% translate "Previous" %}</span></li>
-      {% endif %}
-      <li class="page-item disabled"><span class="page-link">{% blocktranslate with current=page_obj.number total=page_obj.paginator.num_pages %}Page {{ current }} of {{ total }}{% endblocktranslate %}</span></li>
-      {% if page_obj.has_next %}
-      <li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}">{% translate "Next" %} &raquo;</a></li>
-      {% else %}
-      <li class="page-item disabled"><span class="page-link">{% translate "Next" %} &raquo;</span></li>
-      {% endif %}
-    </ul>
-  </nav>
-  {% endif %}
 </div>
 {% endblock %}

@@ -7,7 +7,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 from django.core.cache import cache
 from django.shortcuts import get_object_or_404, render, redirect
-from django.core.paginator import Paginator
+from django.utils.cache import patch_vary_headers
 from django.utils.safestring import mark_safe
 from django.utils.dateparse import parse_datetime
 from django.utils.encoding import iri_to_uri
@@ -83,6 +83,7 @@ from fedi.sse import event_stream
 from fedi.actors.services import create_following, delete_following
 from fedi.services.webfinger import discover_actor
 from moviebuff.logs import log_evt
+from moviebuff.pagination import page_of, paged_render
 from django.contrib import messages
 from django.utils.translation import gettext as _
 
@@ -150,8 +151,7 @@ def render_timeline(request, user):
             continue
         seen.add(obj_id)
         deduped.append(act)
-    paginator = Paginator(deduped, TIMELINE_PAGE_SIZE)
-    page_obj = paginator.get_page(request.GET.get("page"))
+    page_obj, next_page_url = page_of(request, deduped, TIMELINE_PAGE_SIZE)
     movie_ids = []
     note_ids = []
     note_movies: dict[str, int] = {}
@@ -196,10 +196,13 @@ def render_timeline(request, user):
         "profile_user": user,
         "activities": activities,
         "page_obj": page_obj,
+        "next_page_url": next_page_url,
         "actor_url": actor_url,
     }
-    response = render(request, "fedi/timeline.html", context)
-    response["Vary"] = "Accept"
+    response = paged_render(
+        request, "fedi/timeline.html", "moviebuff/partials/activity_feed.html", context
+    )
+    patch_vary_headers(response, ["Accept"])
     return response
 
 
@@ -259,8 +262,7 @@ def subscribed_timeline(request):
             continue
         seen.add(obj_id)
         deduped.append(act)
-    paginator = Paginator(deduped, TIMELINE_PAGE_SIZE)
-    page_obj = paginator.get_page(request.GET.get("page"))
+    page_obj, next_page_url = page_of(request, deduped, TIMELINE_PAGE_SIZE)
     movie_ids = []
     note_ids = []
     note_movies: dict[str, int] = {}
@@ -312,9 +314,18 @@ def subscribed_timeline(request):
                 author_url=author_url,
             )
         )
-    context = {"activities": activities, "page_obj": page_obj}
-    response = render(request, "fedi/subscribed_timeline.html", context)
-    response["Vary"] = "Accept"
+    context = {
+        "activities": activities,
+        "page_obj": page_obj,
+        "next_page_url": next_page_url,
+    }
+    response = paged_render(
+        request,
+        "fedi/subscribed_timeline.html",
+        "moviebuff/partials/activity_feed.html",
+        context,
+    )
+    patch_vary_headers(response, ["Accept"])
     return response
 
 
@@ -344,8 +355,7 @@ def local_timeline(request):
             continue
         seen.add(obj_id)
         deduped.append(act)
-    paginator = Paginator(deduped, TIMELINE_PAGE_SIZE)
-    page_obj = paginator.get_page(request.GET.get("page"))
+    page_obj, next_page_url = page_of(request, deduped, TIMELINE_PAGE_SIZE)
     movie_ids = []
     note_ids = []
     note_movies: dict[str, int] = {}
@@ -388,9 +398,18 @@ def local_timeline(request):
                 author_url=reverse("actor", args=[username]),
             )
         )
-    context = {"activities": activities, "page_obj": page_obj}
-    response = render(request, "fedi/local_timeline.html", context)
-    response["Vary"] = "Accept"
+    context = {
+        "activities": activities,
+        "page_obj": page_obj,
+        "next_page_url": next_page_url,
+    }
+    response = paged_render(
+        request,
+        "fedi/local_timeline.html",
+        "moviebuff/partials/activity_feed.html",
+        context,
+    )
+    patch_vary_headers(response, ["Accept"])
     return response
 
 
@@ -455,8 +474,7 @@ def remote_profile(request, actor_host, username):
             continue
         deduped.append(act)
 
-    paginator = Paginator(deduped, TIMELINE_PAGE_SIZE)
-    page_obj = paginator.get_page(request.GET.get("page"))
+    page_obj, next_page_url = page_of(request, deduped, TIMELINE_PAGE_SIZE)
 
     movie_ids = []
     note_ids = []
@@ -504,6 +522,7 @@ def remote_profile(request, actor_host, username):
         "summary_html": mark_safe(remote_actor.summary),
         "activities": activities,
         "page_obj": page_obj,
+        "next_page_url": next_page_url,
         "active_tab": tab,
         "counts": counts,
         "never_synced": remote_actor.is_moviebuff
@@ -512,7 +531,12 @@ def remote_profile(request, actor_host, username):
             request, actor_host, username, actor_id=remote_actor.id
         ),
     }
-    return render(request, "fedi/remote_profile.html", context)
+    return paged_render(
+        request,
+        "fedi/remote_profile.html",
+        "moviebuff/partials/activity_feed.html",
+        context,
+    )
 
 
 def _local_follow_panel(request, target_user):
@@ -1104,7 +1128,7 @@ def _follow_collection_page(request, username, *, kind):
 
     actor = getattr(user, "fediactor", None)
     rows = follow_rows(actor, kind, include_pending=is_owner)
-    page_obj = Paginator(rows, FOLLOW_LIST_PAGE_SIZE).get_page(request.GET.get("page"))
+    page_obj, next_page_url = page_of(request, rows, FOLLOW_LIST_PAGE_SIZE)
     here = request.get_full_path()
     relations = relations_of(request.user, [r["actor_id"] for r in page_obj.object_list])
     for row in page_obj.object_list:
@@ -1123,14 +1147,16 @@ def _follow_collection_page(request, username, *, kind):
                 relation=relations.get(row["actor_id"]),
             )
         )
-    return render(
+    return paged_render(
         request,
         "fedi/follow_list.html",
+        "fedi/components/follow_rows.html",
         {
             "profile_user": user,
             "active_tab": kind,
             "rows": page_obj.object_list,
             "page_obj": page_obj,
+            "next_page_url": next_page_url,
             "is_owner": is_owner,
             "counts": follow_counts(actor, include_pending=is_owner),
         },

@@ -42,12 +42,8 @@
     </li>
   </ul>
   <section role="tabpanel" aria-labelledby="{{ active_tab }}-tab">
-    <div role="feed">
-      {% for act in activities %}
-      <article role="article">
-        {% include 'moviebuff/partials/activity_card.html' with card=act outer_class='p-3 border rounded mb-3' %}
-      </article>
-      {% empty %}
+    <div role="feed" data-infinite-list>
+      {% if not activities %}
       <p class="text-secondary py-3">
         {% if never_synced %}
           {% translate "Fetching this account's posts from its server. Reload in a moment." %}
@@ -59,25 +55,9 @@
           {% translate "Nothing from this account yet." %}
         {% endif %}
       </p>
-      {% endfor %}
+      {% endif %}
+      {% include 'moviebuff/partials/activity_feed.html' %}
     </div>
-    {% if page_obj.paginator.num_pages > 1 %}
-    <nav aria-label="{% translate 'Pagination' %}">
-      <ul class="pagination">
-        {% if page_obj.has_previous %}
-        <li class="page-item"><a class="page-link" href="?tab={{ active_tab }}&page={{ page_obj.previous_page_number }}">&laquo; {% translate "Previous" %}</a></li>
-        {% else %}
-        <li class="page-item disabled"><span class="page-link">&laquo; {% translate "Previous" %}</span></li>
-        {% endif %}
-        <li class="page-item disabled"><span class="page-link">{% blocktranslate with current=page_obj.number total=page_obj.paginator.num_pages %}Page {{ current }} of {{ total }}{% endblocktranslate %}</span></li>
-        {% if page_obj.has_next %}
-        <li class="page-item"><a class="page-link" href="?tab={{ active_tab }}&page={{ page_obj.next_page_number }}">{% translate "Next" %} &raquo;</a></li>
-        {% else %}
-        <li class="page-item disabled"><span class="page-link">{% translate "Next" %} &raquo;</span></li>
-        {% endif %}
-      </ul>
-    </nav>
-    {% endif %}
   </section>
   {% endif %}
 </div>
