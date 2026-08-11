@@ -18,6 +18,15 @@
    indicator of a phone running the installed app. */
 .app-body > footer { padding-bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px)); }
 
+/* The other names of a film explain why it turned up in the results; nobody is
+   reading the line for them. Smaller and paler than the rest, so the eye lands on the
+   title and the director and only then wanders. */
+.search-result-aside {
+    font-size: 0.8125rem;
+    line-height: 1.35;
+    color: var(--bs-tertiary-color);
+}
+
 /* A search result is read by its title; the poster is there to be recognised at a
    glance, not to take the width a phone needs for the words next to it. */
 .search-result-poster {
