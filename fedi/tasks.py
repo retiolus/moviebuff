@@ -10,6 +10,7 @@ from django.conf import settings
 from django.utils import timezone
 from django.utils.datastructures import CaseInsensitiveMapping
 from celery import shared_task
+from celery.exceptions import Retry
 
 from .models import (
     FediActivity,
@@ -36,10 +37,19 @@ from .services.remote_sync import forget_remote_object, record_remote_activity
 from moviebuff.logs import log_evt
 
 
-MAX_RETRY = getattr(settings, "FEDI_MAX_RETRY", 5)
-BACKOFF_BASE = getattr(settings, "FEDI_BACKOFF_BASE", 2)
+# Eight tries on a base of three spans a bit over an hour, which is what a peer
+# needs to be restarted, upgraded or briefly unreachable without a post being
+# lost. Five on a base of two spanned one minute.
+MAX_RETRY = getattr(settings, "FEDI_MAX_RETRY", 8)
+BACKOFF_BASE = getattr(settings, "FEDI_BACKOFF_BASE", 3)
 JITTER_MIN = 0.8
 JITTER_MAX = 1.2
+
+# A Celery countdown is an ETA, and a Redis broker hands a message back to
+# another worker once its visibility timeout passes — an hour, by default. Past
+# that a retry stops being one delayed task and becomes two running tasks, so
+# the wait is capped below it and anything longer is `manage.py redeliver`.
+MAX_BACKOFF_S = 30 * 60
 
 
 def _choose_target(f: FediFollower) -> str:
@@ -49,7 +59,7 @@ def _choose_target(f: FediFollower) -> str:
 def _calc_backoff(retry_count: int) -> int:
     base = BACKOFF_BASE ** retry_count
     jitter = random.uniform(JITTER_MIN, JITTER_MAX)
-    return max(1, int(round(base * jitter)))
+    return max(1, min(MAX_BACKOFF_S, int(round(base * jitter))))
 
 
 @shared_task(bind=True, max_retries=MAX_RETRY)
@@ -484,6 +494,12 @@ def deliver_activity(self, activity_id, follower_id):
             if d.status == FediDelivery.QUEUED:
                 raise self.retry(countdown=next_backoff_s)
             return False
+    except Retry:
+        # `self.retry` signals by raising, and a `Retry` is an `Exception`. Left
+        # to the handler below, every ordinary failed delivery was re-raised as a
+        # surprise: logged as one, and rescheduled on a backoff counted from the
+        # task's own attempts rather than the one just persisted on the row.
+        raise
     except Exception as exc:  # pragma: no cover - unexpected errors
         next_backoff_s = _calc_backoff(self.request.retries + 1)
         log_evt("delivery.exception", error=str(exc), next_backoff_s=next_backoff_s)
