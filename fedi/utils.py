@@ -31,6 +31,17 @@ from .models import FediActivity, FediFollower, FediDelivery
 AP_MEDIA_TYPE = 'application/ld+json; profile="https://www.w3.org/ns/activitystreams"'
 
 
+def same_actor(one: str | None, other: str | None) -> bool:
+    """Return whether two actor ids name the same actor.
+
+    Compared as written, bar a trailing slash: an actor id is an opaque address
+    and two that differ anywhere else are two different people.
+    """
+    if not one or not other:
+        return False
+    return one.rstrip("/") == other.rstrip("/")
+
+
 def absolute_url(path: str) -> str:
     """Return an absolute HTTPS URL for ``path`` using ``ACTIVITYPUB_DOMAIN``.
 
