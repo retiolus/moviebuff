@@ -67,6 +67,7 @@ from .tasks import (
 from .services.movies import ensure_movie_from_note
 from .services.notes import note_document
 from .services.remote_sync import actor_defaults, sync_is_due
+from .services.replies import local_note_activity
 from .utils_actor import canonicalize_local_actor
 from fedi.selectors import (
     FOLLOW_LIST_PAGE_SIZE,
@@ -107,38 +108,6 @@ def _movie_id_from_links(obj: dict) -> int | None:
 
 def _sanitize_html(html: str) -> str:
     return sanitize_remote_html(html)
-
-
-def _find_activity_by_note_id(note_id: str | None) -> FediActivity | None:
-    """Return the latest non-deleted activity for a given Note ID."""
-    if not note_id:
-        return None
-    note_id = normalize_ap_id(note_id)
-    return (
-        FediActivity.objects.filter(
-            deleted_at__isnull=True, payload__object__id=note_id
-        )
-        .order_by("-created_at")
-        .first()
-    )
-
-
-def _actor_brief(actor: dict) -> dict:
-    """Extract minimal actor information for storage in ``FediReply``."""
-    icon = actor.get("icon")
-    if isinstance(icon, dict):
-        icon_url = icon.get("url", "")
-    else:
-        icon_url = ""
-    username = actor.get("preferredUsername", "")
-    display_name = actor.get("name", "") or username
-    return {
-        "author_actor_id": actor.get("id", ""),
-        "author_display_name": display_name,
-        "author_username": username,
-        "author_avatar_url": icon_url,
-        "author_profile_url": actor.get("url", actor.get("id", "")),
-    }
 
 
 def _extract_delete_target_id(obj) -> str:
@@ -1404,7 +1373,7 @@ def note_likes(request, note_uuid):
         raise Http404
 
     note_id = absolute_url(reverse("note_object", args=[note_uuid]))
-    if not _find_activity_by_note_id(note_id):
+    if not local_note_activity(note_id):
         raise Http404
 
     likes_url = absolute_url(reverse("note_likes", args=[note_uuid]))
@@ -1434,7 +1403,7 @@ def note_shares(request, note_uuid):
         raise Http404
 
     note_id = absolute_url(reverse("note_object", args=[note_uuid]))
-    if not _find_activity_by_note_id(note_id):
+    if not local_note_activity(note_id):
         raise Http404
 
     shares_url = absolute_url(reverse("note_shares", args=[note_uuid]))
