@@ -1,0 +1,184 @@
+"""A member must be able to see who they follow, and who follows them."""
+
+from unittest.mock import patch
+
+from django.contrib.auth import get_user_model
+from django.db import connection
+from django.test import TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
+
+from fedi.models import FediFollower, FediFollowing, FediRemoteActor
+from fedi.selectors import panel_id_for
+
+CHARLIE = "https://remote.example/users/charlie"
+DANA = "https://remote.example/users/dana"
+
+
+@override_settings(
+    ACTIVITYPUB_ENABLED=True,
+    ACTIVITYPUB_DOMAIN="https://example.com",
+    ROOT_URLCONF="moviebuff.urls",
+)
+class FollowListTests(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.alice = User.objects.create_user(username="alice", password="pwd")
+        self.bob = User.objects.create_user(username="bob", password="pwd")
+        for user in (self.alice, self.bob):
+            profile = user.userprofile
+            profile.fedi_enabled = True
+            profile.save()
+        self.actor = self.alice.fediactor
+        FediRemoteActor.objects.create(
+            id=CHARLIE,
+            username="charlie",
+            display_name="Charlie Chaplin",
+            host="remote.example",
+        )
+        self.following_url = reverse("following", args=["alice"])
+        self.followers_url = reverse("followers", args=["alice"])
+
+    def _follows(self, actor_id, state=FediFollowing.ACCEPTED):
+        return FediFollowing.objects.create(
+            actor=self.actor,
+            remote_actor_id=actor_id,
+            state=state,
+            follow_ap_id="https://example.com/users/alice/follows/1",
+        )
+
+    def _followed_by(self, actor_id, **kwargs):
+        return FediFollower.objects.create(
+            actor=self.actor,
+            remote_actor_id=actor_id,
+            inbox=f"{actor_id}/inbox",
+            state=FediFollower.ACCEPTED,
+            **kwargs,
+        )
+
+    # --- content negotiation -------------------------------------------------
+
+    def test_a_peer_still_gets_the_activitypub_collection(self):
+        self._follows(CHARLIE)
+        resp = self.client.get(
+            self.following_url, HTTP_ACCEPT="application/activity+json"
+        )
+        self.assertEqual(resp["Content-Type"], "application/activity+json")
+        self.assertEqual(resp.json()["totalItems"], 1)
+
+    def test_a_browser_gets_a_readable_page(self):
+        self._follows(CHARLIE)
+        resp = self.client.get(self.following_url)
+        self.assertEqual(resp.status_code, 200)
+        self.assertTemplateUsed(resp, "fedi/follow_list.html")
+        self.assertContains(resp, "Charlie Chaplin")
+        self.assertContains(resp, "@charlie@remote.example")
+
+    # --- what each list holds ------------------------------------------------
+
+    def test_the_followers_page_names_the_accounts_that_subscribed(self):
+        self._followed_by(CHARLIE, display_name="Charlie Chaplin")
+        resp = self.client.get(self.followers_url)
+        self.assertContains(resp, "Charlie Chaplin")
+
+    def test_a_local_account_is_linked_to_its_profile(self):
+        self._follows(self.bob.fediactor.actor_id)
+        resp = self.client.get(self.following_url)
+        self.assertContains(resp, reverse("actor", args=["bob"]))
+        self.assertContains(resp, "@bob")
+
+    def test_an_account_never_looked_up_is_named_from_its_address(self):
+        self._follows("https://elsewhere.example/users/erin")
+        resp = self.client.get(self.following_url)
+        self.assertContains(resp, "@erin@elsewhere.example")
+
+    # --- a request nobody answered is nobody else's business -----------------
+
+    def test_a_pending_request_is_shown_to_the_member_who_made_it(self):
+        self._follows(CHARLIE, state=FediFollowing.PENDING)
+        self.client.force_login(self.alice)
+        resp = self.client.get(self.following_url)
+        self.assertContains(resp, "Charlie Chaplin")
+        self.assertContains(resp, "Follow requested")
+
+    def test_a_pending_request_is_hidden_from_everybody_else(self):
+        self._follows(CHARLIE, state=FediFollowing.PENDING)
+        self.client.force_login(self.bob)
+        resp = self.client.get(self.following_url)
+        self.assertNotContains(resp, "Charlie Chaplin")
+
+    # --- acting on a row -----------------------------------------------------
+
+    def test_an_account_can_be_unfollowed_from_the_list(self):
+        self._follows(CHARLIE)
+        self.client.force_login(self.alice)
+        resp = self.client.get(self.following_url)
+        self.assertContains(
+            resp, reverse("unfollow_remote", args=["remote.example", "charlie"])
+        )
+
+        with (
+            patch("fedi.tasks.send_undo_follow.delay"),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            done = self.client.post(
+                reverse("unfollow_remote", args=["remote.example", "charlie"]),
+                {"next": self.following_url},
+            )
+        self.assertRedirects(done, self.following_url)
+        self.assertFalse(
+            FediFollowing.objects.filter(
+                actor=self.actor, remote_actor_id=CHARLIE
+            ).exists()
+        )
+
+    def test_a_member_is_offered_no_button_against_themselves(self):
+        self._followed_by(self.bob.fediactor.actor_id)
+        self.client.force_login(self.bob)
+        resp = self.client.get(self.followers_url)
+        self.assertContains(resp, "@bob")
+        # Bob is the only row, so no panel at all means none against himself.
+        self.assertNotContains(resp, "follow-panel")
+
+    def test_each_row_carries_a_button_of_its_own(self):
+        self._follows(CHARLIE)
+        self._follows(DANA)
+        self.client.force_login(self.alice)
+        resp = self.client.get(self.following_url)
+        body = resp.content.decode()
+        self.assertIn(f'id="{panel_id_for(CHARLIE)}"', body)
+        self.assertIn(f'id="{panel_id_for(DANA)}"', body)
+
+    def test_the_list_does_not_poll_once_per_pending_row(self):
+        self._follows(CHARLIE, state=FediFollowing.PENDING)
+        self._follows(DANA, state=FediFollowing.PENDING)
+        self.client.force_login(self.alice)
+        resp = self.client.get(self.following_url)
+        self.assertContains(resp, "Follow requested", count=2)
+        self.assertNotContains(resp, "hx-trigger")
+
+    # --- privacy and cost ----------------------------------------------------
+
+    def test_a_member_who_left_the_fediverse_shows_nobody(self):
+        profile = self.alice.userprofile
+        profile.fedi_enabled = False
+        profile.save()
+        self.assertEqual(self.client.get(self.following_url).status_code, 404)
+
+    def test_a_member_who_left_the_fediverse_keeps_their_own_list(self):
+        profile = self.alice.userprofile
+        profile.fedi_enabled = False
+        profile.save()
+        self.client.force_login(self.alice)
+        self.assertEqual(self.client.get(self.following_url).status_code, 200)
+
+    def test_a_longer_list_does_not_cost_more_queries(self):
+        self.client.force_login(self.alice)
+        self._follows(CHARLIE)
+        with CaptureQueriesContext(connection) as short:
+            self.client.get(self.following_url)
+        for index in range(8):
+            self._follows(f"https://remote.example/users/extra{index}")
+        with CaptureQueriesContext(connection) as long:
+            self.client.get(self.following_url)
+        self.assertEqual(len(long), len(short))

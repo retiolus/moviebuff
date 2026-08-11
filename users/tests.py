@@ -9,7 +9,13 @@ from django.urls import reverse
 from django.utils import timezone
 
 from movies.models import Movie, Watchlist, Watched
-from fedi.models import FediActivity, FediRemoteActor, FediRemoteActivity, FediFollower
+from fedi.models import (
+    FediActivity,
+    FediFollower,
+    FediFollowing,
+    FediRemoteActivity,
+    FediRemoteActor,
+)
 
 
 @override_settings(
@@ -105,6 +111,57 @@ class UserProfileTabsTests(TestCase):
         resp = self.client.get(url + "?tab=watched")
         self.assertContains(resp, "Watched Movie")
         self.assertNotContains(resp, "Watchlist Movie")
+
+
+@override_settings(
+    ACTIVITYPUB_ENABLED=True,
+    ACTIVITYPUB_DOMAIN="https://example.com",
+    ROOT_URLCONF="moviebuff.urls",
+)
+class ProfileFollowLinksTests(TestCase):
+    """A profile must say how many accounts it deals with, and lead to them."""
+
+    def setUp(self):
+        User = get_user_model()
+        self.user = User.objects.create_user(username="bob", password="pwd")
+        profile = self.user.userprofile
+        profile.fedi_enabled = True
+        profile.save()
+        self.actor = self.user.fediactor
+        self.url = reverse("user_profile_legacy", args=["bob"])
+
+    def test_the_profile_counts_both_sides_and_links_to_them(self):
+        FediFollowing.objects.create(
+            actor=self.actor,
+            remote_actor_id="https://remote.example/users/carol",
+            state=FediFollowing.ACCEPTED,
+        )
+        FediFollower.objects.create(
+            actor=self.actor,
+            remote_actor_id="https://remote.example/users/dave",
+            inbox="https://remote.example/users/dave/inbox",
+            state=FediFollower.ACCEPTED,
+        )
+        resp = self.client.get(self.url)
+        self.assertContains(resp, reverse("following", args=["bob"]))
+        self.assertContains(resp, reverse("followers", args=["bob"]))
+        self.assertContains(resp, "1 following")
+        self.assertContains(resp, "1 follower")
+
+    def test_a_pending_request_is_counted_for_its_author_only(self):
+        FediFollowing.objects.create(
+            actor=self.actor,
+            remote_actor_id="https://remote.example/users/carol",
+            state=FediFollowing.PENDING,
+        )
+        self.assertContains(self.client.get(self.url), "0 following")
+        self.client.force_login(self.user)
+        self.assertContains(self.client.get(self.url), "1 following")
+
+    def test_the_account_menu_leads_to_the_list(self):
+        self.client.force_login(self.user)
+        resp = self.client.get(self.url)
+        self.assertContains(resp, reverse("following", args=["bob"]))
 
 
 @override_settings(

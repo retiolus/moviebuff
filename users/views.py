@@ -40,7 +40,7 @@ from fedi.views import (
     _attachment_url,
 )
 from fedi.utils import enqueue_fanout, ap_actor
-from fedi.selectors import follow_panel
+from fedi.selectors import follow_counts, follow_panel
 from fedi.services.webfinger import discover_actor
 from .models import get_or_create_profile
 
@@ -431,6 +431,10 @@ def user_profile(request, username):
             "active_tab": tab,
             "delete_activity_url": delete_activity_url,
             "follow": follow,
+            "follow_counts": follow_counts(
+                target_actor,
+                include_pending=request.user.is_authenticated and request.user == user,
+            ),
         },
     )
 

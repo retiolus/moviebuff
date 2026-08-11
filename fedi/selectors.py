@@ -2,16 +2,38 @@
 
 from __future__ import annotations
 
+import hashlib
 from datetime import timedelta
+from urllib.parse import urlparse
 
 from django.utils import timezone
 
-from fedi.models import FediFollowing
+from fedi.models import FediActor, FediFollower, FediFollowing, FediRemoteActor
 
 # How long a pending request keeps refreshing itself before the page gives up
 # and waits for the member to come back. An Accept normally lands in seconds;
 # a locked account can sit pending for days and must not poll forever.
 FOLLOW_SETTLE_SECONDS = 120
+
+FOLLOW_LIST_PAGE_SIZE = 24
+
+FOLLOWING = "following"
+FOLLOWERS = "followers"
+
+# Distinguishes "nobody looked it up yet" from "looked it up, there is none".
+_UNKNOWN = object()
+
+
+def panel_id_for(target_actor_id: str) -> str:
+    """Return the DOM id of the button that acts on ``target_actor_id``.
+
+    A page may carry one button per account, and HTMX swaps whatever the id
+    selects: sharing a single id would redraw the first row whichever one the
+    reader clicked. Deriving it from the target also keeps the id stable across
+    the reply to the POST, which is rendered by a different view.
+    """
+    digest = hashlib.blake2s(target_actor_id.encode("utf-8"), digest_size=6).hexdigest()
+    return f"follow-{digest}"
 
 
 def following_for(viewer, target_actor_id: str) -> FediFollowing | None:
@@ -24,6 +46,19 @@ def following_for(viewer, target_actor_id: str) -> FediFollowing | None:
     return actor.following.filter(remote_actor_id=target_actor_id).first()
 
 
+def relations_of(viewer, target_actor_ids) -> dict:
+    """Return ``viewer``'s relationship with each id, in a single query."""
+    if viewer is None or not viewer.is_authenticated:
+        return {}
+    actor = getattr(viewer, "fediactor", None)
+    if actor is None:
+        return {}
+    return {
+        row.remote_actor_id: row
+        for row in actor.following.filter(remote_actor_id__in=list(target_actor_ids))
+    }
+
+
 def follow_panel(
     viewer,
     target_actor_id: str,
@@ -32,17 +67,30 @@ def follow_panel(
     unfollow_url: str,
     state_url: str,
     handle: str = "",
+    next_url: str = "",
+    live: bool = True,
+    relation=_UNKNOWN,
 ) -> dict:
-    """Return the context the follow button needs to render its three states."""
-    following = following_for(viewer, target_actor_id)
+    """Return the context the follow button needs to render its three states.
+
+    ``live`` is turned off where a page shows many buttons at once: one poll
+    per pending row would multiply a page into a burst of requests. ``relation``
+    lets such a page hand over the row it already read, so the buttons cost one
+    query between them rather than one each.
+    """
+    if relation is _UNKNOWN:
+        following = following_for(viewer, target_actor_id)
+    else:
+        following = relation
     state = following.state if following else None
     is_pending = state == FediFollowing.PENDING
     settling = False
-    if is_pending:
+    if is_pending and live:
         settling = following.created_at > timezone.now() - timedelta(
             seconds=FOLLOW_SETTLE_SECONDS
         )
     return {
+        "panel_id": panel_id_for(target_actor_id),
         "state": state,
         "is_following": state == FediFollowing.ACCEPTED,
         "is_pending": is_pending,
@@ -52,5 +100,109 @@ def follow_panel(
         "unfollow_url": unfollow_url,
         "state_url": state_url,
         "handle": handle,
+        "next_url": next_url,
         "can_act": viewer is not None and viewer.is_authenticated,
     }
+
+
+def follow_counts(actor, *, include_pending: bool = False) -> dict:
+    """Return how many accounts ``actor`` follows and is followed by."""
+    if actor is None:
+        return {FOLLOWING: 0, FOLLOWERS: 0}
+    states = [FediFollowing.ACCEPTED]
+    if include_pending:
+        states.append(FediFollowing.PENDING)
+    return {
+        FOLLOWING: actor.following.filter(state__in=states).count(),
+        FOLLOWERS: actor.followers.filter(state=FediFollower.ACCEPTED).count(),
+    }
+
+
+def follow_rows(actor, kind: str, *, include_pending: bool = False) -> list[dict]:
+    """Describe the accounts on one side of ``actor``'s relationships.
+
+    ``kind`` is :data:`FOLLOWING` or :data:`FOLLOWERS`. A request nobody has
+    accepted yet is shown to the member who made it and to no one else, which
+    is also what the ActivityPub collections publish.
+    """
+    if actor is None:
+        return []
+    if kind == FOLLOWING:
+        states = [FediFollowing.ACCEPTED]
+        if include_pending:
+            states.append(FediFollowing.PENDING)
+        rows = list(actor.following.filter(state__in=states))
+    else:
+        rows = list(
+            actor.followers.filter(state=FediFollower.ACCEPTED).order_by(
+                "-created_at", "-pk"
+            )
+        )
+    return _describe(rows)
+
+
+def _describe(rows) -> list[dict]:
+    """Put a name and a face on each relationship, in two queries whatever the count."""
+    ids = {row.remote_actor_id for row in rows}
+    local = {
+        a.actor_id: a
+        for a in FediActor.objects.filter(actor_id__in=ids).select_related(
+            "user", "user__userprofile"
+        )
+    }
+    remote = {a.id: a for a in FediRemoteActor.objects.filter(id__in=ids)}
+    return [
+        _describe_one(
+            row, local.get(row.remote_actor_id), remote.get(row.remote_actor_id)
+        )
+        for row in rows
+    ]
+
+
+def _describe_one(row, local_actor, remote_actor) -> dict:
+    """Return what a list needs to show one account and act on it."""
+    actor_id = row.remote_actor_id
+    if local_actor is not None:
+        user = local_actor.user
+        profile = getattr(user, "userprofile", None)
+        return {
+            "actor_id": actor_id,
+            "is_local": True,
+            "actionable": True,
+            "username": user.username,
+            "host": "",
+            "handle": f"@{user.username}",
+            "display_name": user.username,
+            "avatar_url": getattr(profile, "avatar_url", "") or "",
+        }
+
+    username, host = _handle_of(actor_id)
+    display_name = ""
+    avatar_url = ""
+    if remote_actor is not None:
+        username = remote_actor.username or username
+        host = remote_actor.host or host
+        display_name = remote_actor.display_name
+        avatar_url = remote_actor.avatar_url
+    # A follower row carries what the other server said about itself when it
+    # subscribed, which is all we have for an account nobody here looked up.
+    display_name = display_name or getattr(row, "display_name", "") or username
+    avatar_url = avatar_url or getattr(row, "avatar_url", "")
+    return {
+        "actor_id": actor_id,
+        "is_local": False,
+        # An IRI with no name in it cannot be turned back into a follow URL.
+        "actionable": bool(username and host),
+        "username": username,
+        "host": host,
+        "handle": f"@{username}@{host}" if username and host else actor_id,
+        "display_name": display_name or actor_id,
+        "avatar_url": avatar_url,
+    }
+
+
+def _handle_of(actor_id: str) -> tuple[str, str]:
+    """Return the handle an actor IRI implies, for an account never cached here."""
+    parsed = urlparse(actor_id)
+    username = parsed.path.rstrip("/").rsplit("/", 1)[-1].lstrip("@")
+    return username, parsed.hostname or ""

@@ -329,6 +329,51 @@ msgstr ""
 msgid "Follow"
 msgstr "S'abonner"
 
+#: fedi/templates/fedi/components/follow_button.html:34
+msgid "Waiting for the other server to accept."
+msgstr "En attente de l'acceptation par l'autre serveur."
+
+#: fedi/templates/fedi/follow_list.html:4
+#, python-format
+msgid "Accounts @%(name)s follows"
+msgstr "Comptes suivis par @%(name)s"
+
+#: fedi/templates/fedi/follow_list.html:4
+#, python-format
+msgid "Accounts following @%(name)s"
+msgstr "Comptes abonnés à @%(name)s"
+
+#: fedi/templates/fedi/follow_list.html:18
+msgctxt "list of accounts"
+msgid "Following"
+msgstr "Abonnements"
+
+#: fedi/templates/fedi/follow_list.html:25
+msgid "Followers"
+msgstr "Abonnés"
+
+#: fedi/templates/fedi/follow_list.html:56
+msgid "You do not follow anyone yet."
+msgstr "Vous ne suivez encore personne."
+
+#: fedi/templates/fedi/follow_list.html:57
+msgid "Find someone to follow"
+msgstr "Trouver quelqu'un à suivre"
+
+#: fedi/templates/fedi/follow_list.html:59
+#, python-format
+msgid "@%(name)s does not follow anyone yet."
+msgstr "@%(name)s ne suit encore personne."
+
+#: fedi/templates/fedi/follow_list.html:63
+msgid "Nobody follows you yet."
+msgstr "Personne ne vous suit encore."
+
+#: fedi/templates/fedi/follow_list.html:65
+#, python-format
+msgid "Nobody follows @%(name)s yet."
+msgstr "Personne ne suit encore @%(name)s."
+
 #: fedi/templates/fedi/remote_profile.html:31
 #, python-format
 msgid ""
@@ -440,6 +485,52 @@ msgstr "Fil local"
 #: moviebuff/pwa/views.py:56
 msgid "Local"
 msgstr "Local"
+
+#: moviebuff/templates/moviebuff/components/nav.html:5
+msgid "Toggle navigation"
+msgstr "Afficher ou masquer la navigation"
+
+#: moviebuff/templates/moviebuff/components/nav.html:17
+msgid "Subscribed"
+msgstr "Fil des abonnements"
+
+#: moviebuff/templates/moviebuff/components/nav.html:24
+msgid "Login"
+msgstr "Connexion"
+
+#: moviebuff/templates/moviebuff/components/nav.html:27
+msgid "Register"
+msgstr "Inscription"
+
+#: moviebuff/templates/moviebuff/components/nav.html:34
+msgid "Account menu"
+msgstr "Menu du compte"
+
+#: moviebuff/templates/moviebuff/components/nav.html:38
+msgid "Profile"
+msgstr "Profil"
+
+#: moviebuff/templates/moviebuff/components/nav.html:39
+msgid "Settings"
+msgstr "Paramètres"
+
+#: moviebuff/templates/moviebuff/components/nav.html:41
+msgid "Logout"
+msgstr "Déconnexion"
+
+#: users/templates/users/user_profile.html:16
+#, python-format
+msgid "%(counter)s following"
+msgid_plural "%(counter)s following"
+msgstr[0] "%(counter)s abonnement"
+msgstr[1] "%(counter)s abonnements"
+
+#: users/templates/users/user_profile.html:17
+#, python-format
+msgid "%(counter)s follower"
+msgid_plural "%(counter)s followers"
+msgstr[0] "%(counter)s abonné"
+msgstr[1] "%(counter)s abonnés"
 
 #: moviebuff/pwa/views.py:70
 msgid "The timeline of films logged on this server"
