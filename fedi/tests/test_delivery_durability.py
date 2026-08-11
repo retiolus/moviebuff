@@ -161,6 +161,17 @@ class RedeliverCommandTests(TestCase):
         delivery.refresh_from_db()
         self.assertEqual(delivery.status, FediDelivery.FAILED)
 
+    def test_a_duplicate_of_something_already_delivered_is_left_alone(self):
+        # Fanout can leave a second row for the same activity and follower, and
+        # only the first is ever updated. Its twin looks stranded for ever.
+        self.make_delivery(FediDelivery.SENT, minutes_old=180)
+        self.make_delivery(FediDelivery.QUEUED, minutes_old=180, retry_count=0)
+
+        report, queued = self.run_command()
+
+        self.assertEqual(report["count"], 0)
+        queued.assert_not_called()
+
     def test_it_can_be_pointed_at_one_peer(self):
         self.make_delivery(FediDelivery.FAILED, minutes_old=180)
 
