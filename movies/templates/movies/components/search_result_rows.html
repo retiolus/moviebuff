@@ -17,12 +17,12 @@
                 {% endif %}
             </h2>
             {% if movie.original_title and movie.original_title != movie.title %}
-                <p class="small text-secondary mb-1">
+                <p class="search-result-aside mb-1">
                     {% blocktranslate with original_title=movie.original_title %}Original title: {{ original_title }}{% endblocktranslate %}
                 </p>
             {% endif %}
             {% if movie.alternative_titles %}
-                <p class="small text-secondary mb-1">
+                <p class="search-result-aside mb-1">
                     {% blocktranslate with titles=movie.alternative_titles|join:", " %}Alternative titles: {{ titles }}{% endblocktranslate %}
                 </p>
             {% endif %}
