@@ -1,19 +1,14 @@
-<div class="poster-card card h-100 shadow-sm">
+<a href="{{ href }}" class="poster-card card h-100 shadow-sm overflow-hidden text-decoration-none">
     <div class="ratio ratio-2x3">
         {% if poster_url %}
-            <img src="{{ poster_url }}" class="img-fluid w-100 h-100 object-fit-cover rounded-top" alt="Poster: {{ title }}{% if year %} ({{ year }}){% endif %}" loading="lazy">
+            {% comment %}Nothing is printed under the poster, so the title travels in the
+            alt text: it is the name of the link for anyone who cannot see the artwork.
+            {% endcomment %}
+            <img src="{{ poster_url }}" class="img-fluid w-100 h-100 object-fit-cover" alt="{{ title }}{% if year %} ({{ year }}){% endif %}" loading="lazy">
         {% else %}
-            <div class="bg-light d-flex align-items-center justify-content-center rounded-top" style="height:100%;">
-                <span class="small text-muted px-2 text-center">No poster</span>
+            <div class="bg-light d-flex align-items-center justify-content-center p-2">
+                <span class="small text-muted text-center">{{ title }}{% if year %} ({{ year }}){% endif %}</span>
             </div>
         {% endif %}
     </div>
-    <div class="card-body p-2">
-        <div class="fw-semibold text-truncate">{{ title }}</div>
-        <div class="small text-muted">{{ year }}</div>
-    </div>
-    {% if footer_html %}
-        <div class="card-footer p-2 small text-muted">{{ footer_html|safe }}</div>
-    {% endif %}
-    <a href="{{ href }}" class="stretched-link"><span class="visually-hidden">{{ title }}</span></a>
-</div>
+</a>

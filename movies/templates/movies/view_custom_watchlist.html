@@ -7,7 +7,7 @@
 <section aria-labelledby="custom-watchlist-heading">
     <h2 id="custom-watchlist-heading" class="mb-4">{{ custom_watchlist.name }}</h2>
     {% if page_obj %}
-        <div id="movie-grid" class="row row-cols-2 row-cols-md-3 row-cols-lg-4 g-3 g-lg-4">
+        <div id="movie-grid" class="row row-cols-3 row-cols-lg-4 g-3 g-lg-4">
             {% include 'movies/components/movie_card_list.html' %}
         </div>
 
