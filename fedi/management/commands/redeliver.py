@@ -4,6 +4,7 @@ import json
 from datetime import timedelta
 
 from django.core.management.base import BaseCommand, CommandParser
+from django.db.models import Exists, OuterRef
 from django.utils import timezone
 
 from fedi.models import FediDelivery
@@ -48,6 +49,16 @@ class Command(BaseCommand):
             status__in=[FediDelivery.FAILED, FediDelivery.QUEUED],
             updated_at__lt=stranded_before,
         ).select_related("follower")
+        # More than one row can exist for the same activity and follower, and
+        # only the first is ever updated: the rest sit queued for ever, looking
+        # exactly like a post that never went out. Re-sending on their word
+        # would deliver again what the peer already has.
+        delivered = FediDelivery.objects.filter(
+            activity_id=OuterRef("activity_id"),
+            follower_id=OuterRef("follower_id"),
+            status=FediDelivery.SENT,
+        )
+        deliveries = deliveries.exclude(Exists(delivered))
         if opts["host"]:
             deliveries = deliveries.filter(
                 follower__remote_actor_id__contains=opts["host"]
