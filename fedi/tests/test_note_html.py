@@ -83,7 +83,7 @@ class NoteHTMLTests(TestCase):
             published=timezone.now(),
         )
         response = self.client.get(f"/notes/{self.note_uuid}")
-        self.assertContains(response, "1 replies")
+        self.assertContains(response, "1 reply")
         self.assertContains(response, "Bob")
         self.assertContains(response, "hi", html=True)
 

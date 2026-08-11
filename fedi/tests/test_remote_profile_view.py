@@ -103,7 +103,7 @@ class RemoteProfileViewTests(TestCase):
         )
         url = reverse("remote_profile", args=["remote.example", "bob"])
         resp = self.client.get(url)
-        self.assertContains(resp, "Rated 4/5")
+        self.assertContains(resp, "Rated 4.0 out of 5")
         self.assertContains(resp, "Great!")
 
     @patch("fedi.views.is_moviebuff_actor", return_value=True)

@@ -4,9 +4,6 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.contrib import messages
 from django.core.paginator import Paginator
-from django.utils.safestring import mark_safe
-from django.utils.html import format_html
-from django.utils.timesince import timesince
 from django.views.decorators.http import require_POST
 from django.http import (
     HttpResponseBadRequest,
@@ -33,15 +30,11 @@ from fedi.models import (
 from django.urls import reverse
 from django.conf import settings
 from urllib.parse import urlparse
-from fedi.views import (
-    _sanitize_html,
-    TIMELINE_PAGE_SIZE,
-    _attachment_url,
-)
+from fedi.views import TIMELINE_PAGE_SIZE
+from fedi.cards import build_card
 from fedi.utils_remote import (
     local_movie_id,
     local_movie_id_in,
-    localize_movie_links,
 )
 from fedi.utils import enqueue_fanout, ap_actor
 from fedi.selectors import follow_counts, follow_panel
@@ -371,48 +364,17 @@ def user_profile(request, username):
         }
         for act in page_obj.object_list:
             obj = act["payload"].get("object", {})
-            url = obj.get("url")
-            note_id = obj.get("id")
-            mid = local_movie_id_in(obj.get("content")) or local_movie_id(url)
-            movie = movies.get(mid)
-            movie_page = reverse("movie_details", args=[movie.id]) if movie else ""
-            title = movie.title if movie else obj.get("content", "")
-            year = movie.release_date.year if movie and movie.release_date else None
-            attachment_url = _attachment_url(obj)
-            poster = movie.poster_url_small if movie else attachment_url
-            content = _sanitize_html(obj.get("content", ""))
-            rating = obj.get("rating")
-            review = obj.get("review")
-            parts = [content] if content else []
-            if rating is not None:
-                parts.append(f"Rated {rating}/5")
-            if review:
-                parts.append(f"<p>{_sanitize_html(review)}</p>")
-            content = localize_movie_links(
-                "<br>".join([p for p in parts if p]), movie_page
+            mid = local_movie_id_in(obj.get("content")) or local_movie_id(
+                obj.get("url")
             )
-            created = act["created_at"]
-            replies = reply_counts.get(note_id, 0)
-            meta = format_html(
-                '<time datetime="{}" title="{}">{} ago</time> • <a href="{}">Permalink</a> • <a href="{}">{} replies</a> • {}',
-                created.isoformat(),
-                created.strftime("%Y-%m-%d %H:%M"),
-                timesince(created),
-                note_id,
-                note_id,
-                replies,
-                act["visibility"].capitalize(),
-            )
-            headline_text = f"{title} ({year})" if year else title
             activities.append(
-                {
-                    "headline_text": headline_text,
-                    "headline_href": movie_page or url,
-                    "thumb_url": poster,
-                    "body_html": mark_safe(content),
-                    "note_id": note_id,
-                    "meta": meta,
-                }
+                build_card(
+                    obj,
+                    movie=movies.get(mid),
+                    created=act["created_at"],
+                    replies=reply_counts.get(obj.get("id"), 0),
+                    visibility=act["visibility"],
+                )
             )
     delete_activity_url = (
         reverse("delete_activity", args=[user.username])

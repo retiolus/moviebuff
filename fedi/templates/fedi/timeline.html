@@ -12,7 +12,7 @@
 <div role="feed">
 {% for act in activities %}
   <article role="article">
-    {% include 'moviebuff/partials/activity_card.html' with thumb_url=act.thumb_url headline_text=act.headline_text body_html=act.body_html meta=act.meta headline_href=act.headline_href outer_class='p-3 border rounded mb-3' %}
+    {% include 'moviebuff/partials/activity_card.html' with card=act outer_class='p-3 border rounded mb-3' %}
   </article>
 {% empty %}
   <p>No activity yet. <a href="{% url 'search_movies' %}">Search</a></p>
