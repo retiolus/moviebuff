@@ -19,14 +19,23 @@ shown here when there is nothing else to show.
             </div>
         </div>
         <div class="flex-grow-1 min-w-0">
-            {% if card.headline %}
-                <a href="{{ card.href }}" class="fw-semibold link-body-emphasis text-decoration-none">{{ card.headline }}</a>
+            {% if card.headline or card.state %}
+            {% comment %}
+            The badge qualifies the title, so it sits with it. Baseline, not centre:
+            a badge beside a word should sit on the line the word sits on. On a
+            narrow screen a long title wraps and takes the badge down with it.
+            {% endcomment %}
+            <p class="mb-1 d-flex flex-wrap align-items-baseline gap-2">
+                {% if card.headline %}
+                    <a href="{{ card.href }}" class="fw-semibold link-body-emphasis text-decoration-none">{{ card.headline }}</a>
+                {% endif %}
+                {% include 'moviebuff/partials/state_badge.html' with state=card.state %}
+            </p>
             {% endif %}
 
-            {% if card.state or card.rating is not None or card.watched_date %}
-            {# What the film is to them, then the grade, then the day: left to right, one line. #}
+            {% if card.rating is not None or card.watched_date %}
+            {# The grade, then the day it was seen. #}
             <p class="mb-1 small d-flex flex-wrap align-items-center gap-2">
-                {% include 'moviebuff/partials/state_badge.html' with state=card.state %}
                 {% if card.rating is not None %}{% stars card.rating %}{% endif %}
                 {% if card.watched_date %}
                     <time class="text-secondary" datetime="{{ card.watched_date|date:'Y-m-d' }}">{% blocktranslate with day=card.watched_date|date:"DATE_FORMAT" %}watched {{ day }}{% endblocktranslate %}</time>

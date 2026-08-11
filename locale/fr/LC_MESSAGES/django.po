@@ -651,15 +651,15 @@ msgctxt "activity badge"
 msgid "Watched"
 msgstr "Vu"
 
-#: moviebuff/templates/moviebuff/partials/activity_card.html:32
+#: moviebuff/templates/moviebuff/partials/activity_card.html:41
 #, python-format
 msgid "watched %(day)s"
 msgstr "vu le %(day)s"
 
-#: moviebuff/templates/moviebuff/partials/activity_card.html:52
+#: moviebuff/templates/moviebuff/partials/activity_card.html:61
 msgid "Public"
 msgstr "Public"
 
-#: moviebuff/templates/moviebuff/partials/activity_card.html:63
+#: moviebuff/templates/moviebuff/partials/activity_card.html:72
 msgid "Delete this activity for everyone?"
 msgstr "Supprimer cette activité pour tout le monde ?"
