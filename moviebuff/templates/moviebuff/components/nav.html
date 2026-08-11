@@ -1,7 +1,8 @@
+{% load i18n %}
 <nav class="navbar navbar-expand-lg navbar-light bg-body-tertiary fixed-top" role="navigation" aria-label="Primary">
     <div class="container">
         <a class="navbar-brand" href="{% url 'dashboard' %}">MovieBuff</a>
-        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="{% translate 'Toggle navigation' %}">
             <span class="navbar-toggler-icon"></span>
         </button>
         <div class="collapse navbar-collapse" id="navbarNav">
@@ -13,31 +14,31 @@
                     </li>
                     {% endfor %}
                     <li class="nav-item">
-                        <a class="nav-link {% if request.resolver_match.url_name == 'subscribed_timeline' %}active{% endif %}" href="{% url 'subscribed_timeline' %}">Subscribed</a>
+                        <a class="nav-link {% if request.resolver_match.url_name == 'subscribed_timeline' %}active{% endif %}" href="{% url 'subscribed_timeline' %}">{% translate "Subscribed" %}</a>
                     </li>
                 {% else %}
                     <li class="nav-item">
-                        <a class="nav-link {% if request.resolver_match.url_name == 'home' %}active{% endif %}" href="/">Home</a>
+                        <a class="nav-link {% if request.resolver_match.url_name == 'home' %}active{% endif %}" href="/">{% translate "Home" %}</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link {% if request.resolver_match.url_name == 'login' %}active{% endif %}" href="{% url 'login' %}">Login</a>
+                        <a class="nav-link {% if request.resolver_match.url_name == 'login' %}active{% endif %}" href="{% url 'login' %}">{% translate "Login" %}</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link {% if request.resolver_match.url_name == 'register' %}active{% endif %}" href="{% url 'register' %}">Register</a>
+                        <a class="nav-link {% if request.resolver_match.url_name == 'register' %}active{% endif %}" href="{% url 'register' %}">{% translate "Register" %}</a>
                     </li>
                 {% endif %}
             </ul>
             {% if user.is_authenticated %}
             <ul class="navbar-nav ms-auto">
                 <li class="nav-item dropdown">
-                    <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Account menu">
+                    <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="{% translate 'Account menu' %}">
                         {{ request.user.username }}
                     </a>
                     <ul class="dropdown-menu dropdown-menu-end">
-                        <li><a class="dropdown-item" href="{% url 'actor' request.user.username %}#watchlist">Profile</a></li>
-                        <li><a class="dropdown-item" href="{% url 'settings' %}">Settings</a></li>
+                        <li><a class="dropdown-item" href="{% url 'actor' request.user.username %}#watchlist">{% translate "Profile" %}</a></li>
+                        <li><a class="dropdown-item" href="{% url 'settings' %}">{% translate "Settings" %}</a></li>
                         <li><hr class="dropdown-divider"></li>
-                        <li><a class="dropdown-item" href="{% url 'logout' %}">Logout</a></li>
+                        <li><a class="dropdown-item" href="{% url 'logout' %}">{% translate "Logout" %}</a></li>
                     </ul>
                 </li>
             </ul>

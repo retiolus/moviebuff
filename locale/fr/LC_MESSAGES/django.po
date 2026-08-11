@@ -486,6 +486,38 @@ msgstr "Fil local"
 msgid "Local"
 msgstr "Local"
 
+#: moviebuff/templates/moviebuff/components/nav.html:5
+msgid "Toggle navigation"
+msgstr "Afficher ou masquer la navigation"
+
+#: moviebuff/templates/moviebuff/components/nav.html:17
+msgid "Subscribed"
+msgstr "Fil des abonnements"
+
+#: moviebuff/templates/moviebuff/components/nav.html:24
+msgid "Login"
+msgstr "Connexion"
+
+#: moviebuff/templates/moviebuff/components/nav.html:27
+msgid "Register"
+msgstr "Inscription"
+
+#: moviebuff/templates/moviebuff/components/nav.html:34
+msgid "Account menu"
+msgstr "Menu du compte"
+
+#: moviebuff/templates/moviebuff/components/nav.html:38
+msgid "Profile"
+msgstr "Profil"
+
+#: moviebuff/templates/moviebuff/components/nav.html:39
+msgid "Settings"
+msgstr "Paramètres"
+
+#: moviebuff/templates/moviebuff/components/nav.html:41
+msgid "Logout"
+msgstr "Déconnexion"
+
 #: moviebuff/pwa/views.py:70
 msgid "The timeline of films logged on this server"
 msgstr "Le fil des films vus sur ce serveur"
