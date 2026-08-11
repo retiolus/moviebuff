@@ -9,6 +9,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from movies.models import Movie, Watchlist, Watched
+from fedi.tests.fakes import actor_response, resolving_publicly
 from fedi.models import (
     FediActivity,
     FediFollower,
@@ -261,10 +262,7 @@ class ProfileSearchTests(TestCase):
         jrd_resp = Mock()
         jrd_resp.status_code = 200
         jrd_resp.json.return_value = jrd
-        actor_resp = Mock()
-        actor_resp.status_code = 200
-        actor_resp.json.return_value = actor
-        actor_resp.raise_for_status.return_value = None
+        actor_resp = actor_response(actor)
 
         def side_effect(url, *args, **kwargs):
             if url == "https://remote.example/.well-known/webfinger":
@@ -275,7 +273,8 @@ class ProfileSearchTests(TestCase):
 
         mock_get.side_effect = side_effect
         url = reverse("search_movies")
-        resp = self.client.get(url, {"q": "@alice@remote.example"})
+        with resolving_publicly():
+            resp = self.client.get(url, {"q": "@alice@remote.example"})
         self.assertContains(
             resp, reverse("remote_profile", args=["remote.example", "alice"])
         )

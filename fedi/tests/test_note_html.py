@@ -3,6 +3,7 @@ from django.contrib.auth import get_user_model
 from django.utils import timezone
 from movies.models import Movie
 from fedi.models import FediActivity, FediReply
+from fedi.services.notes import NOTE_CONTEXT
 from django.urls import reverse
 import uuid
 
@@ -92,7 +93,10 @@ class NoteHTMLTests(TestCase):
         )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["Content-Type"], "application/activity+json")
-        self.assertJSONEqual(response.content, self.note_obj)
+        # The stored note, plus the context it needs to stand on its own.
+        self.assertJSONEqual(
+            response.content, {"@context": NOTE_CONTEXT, **self.note_obj}
+        )
         self.assertIn("Accept", response["Vary"])
 
     def test_note_likes_collection(self):
@@ -134,8 +138,24 @@ class NoteHTMLTests(TestCase):
         )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["Content-Type"], "application/activity+json")
-        self.assertJSONEqual(response.content, self.note_obj)
+        # The stored note, plus the context it needs to stand on its own.
+        self.assertJSONEqual(
+            response.content, {"@context": NOTE_CONTEXT, **self.note_obj}
+        )
         self.assertIn("Accept", response["Vary"])
+
+    def test_a_dereferenced_note_declares_its_own_extensions(self):
+        # Mastodon drops a body whose context does not name ActivityStreams, and
+        # `rating`, `review` and `movie` mean nothing to anyone undeclared.
+        response = self.client.get(
+            f"/notes/{self.note_uuid}", HTTP_ACCEPT="application/activity+json"
+        )
+
+        context = response.json()["@context"]
+        self.assertIn("https://www.w3.org/ns/activitystreams", context)
+        terms = next(part for part in context if isinstance(part, dict))
+        for term in ("movie", "rating", "review"):
+            self.assertIn(term, terms)
 
     def test_note_ld_json_without_profile(self):
         response = self.client.get(
