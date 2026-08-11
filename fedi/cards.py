@@ -104,6 +104,17 @@ def note_film(obj: dict) -> tuple[str, str]:
     return "", ""
 
 
+def card_state(action: str) -> str:
+    """Return what the card says the film is to whoever posted it.
+
+    Two states, because a film is one of two things to somebody: seen, or on the
+    list. A grade is not a third — it is a value the viewing carries, and the
+    stars beside the badge already say it. A note we cannot classify claims
+    nothing about the film at all.
+    """
+    return action if action in (WATCHED, WATCHLIST) else ""
+
+
 def _attachment_url(obj: dict) -> str:
     """Return the first attachment URL an ActivityPub object carries."""
     attachments = obj.get("attachment")
@@ -163,6 +174,7 @@ def build_card(
 
     return {
         "action": action,
+        "state": card_state(action),
         "headline": headline,
         "href": href,
         "poster": movie.poster_url_small if movie else _attachment_url(obj),

@@ -18,6 +18,64 @@
     color: var(--film-star-empty);
 }
 
+/* What a film is to somebody, said the same way everywhere it is said: green for
+   seen, blue for on the list. The film page chose those two first, in the colours
+   of its own icons; naming them here is what stops the next page from picking its
+   own and meaning something else by them.
+
+   Gold is not a third state — it belongs to the grade, and lives on .film-stars
+   above, which every page can already reach. */
+:root {
+    --state-watched: var(--bs-success);
+    --state-watched-tint: var(--bs-success-bg-subtle);
+    --state-watched-edge: var(--bs-success-border-subtle);
+    --state-watched-ink: var(--bs-success-text-emphasis);
+
+    --state-watchlist: var(--bs-primary);
+    --state-watchlist-tint: var(--bs-primary-bg-subtle);
+    --state-watchlist-edge: var(--bs-primary-border-subtle);
+    --state-watchlist-ink: var(--bs-primary-text-emphasis);
+}
+
+.state-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3em;
+    padding: 0.15em 0.5em;
+    border: 1px solid var(--state-edge);
+    border-radius: var(--bs-border-radius-sm);
+    background-color: var(--state-tint);
+    color: var(--state-ink);
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.5;
+    /* Two words about one film: breaking them apart would read as two badges. */
+    white-space: nowrap;
+}
+
+/* The glyph keeps the full colour; the words step back to a darker shade of it,
+   which is the only way the label passes contrast on a tint this light. */
+.state-badge .bi { color: var(--state-icon); }
+
+.state-watched {
+    --state-icon: var(--state-watched);
+    --state-tint: var(--state-watched-tint);
+    --state-edge: var(--state-watched-edge);
+    --state-ink: var(--state-watched-ink);
+}
+
+.state-watchlist {
+    --state-icon: var(--state-watchlist);
+    --state-tint: var(--state-watchlist-tint);
+    --state-edge: var(--state-watchlist-edge);
+    --state-ink: var(--state-watchlist-ink);
+}
+
+/* The same two colours where there is no room for a badge — a tab label, a line
+   in a panel — so an icon on its own still says which state it names. */
+.state-ink-watched { color: var(--state-watched); }
+.state-ink-watchlist { color: var(--state-watchlist); }
+
 /* The poster of an activity is there to be recognised, not read; on a phone the
    words beside it need the width more than it does. */
 .activity-poster { width: 4rem; }

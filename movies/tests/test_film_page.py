@@ -10,7 +10,7 @@ from django.utils import timezone
 
 from fedi.models import FediActivity
 from fedi.utils_actor import ensure_activitypub_identity
-from movies.models import Watched
+from movies.models import Watched, Watchlist
 from movies.selectors import film_reviews, member_rating
 from movies.templatetags.movie_tags import stars
 from movies.tests.test_logging import complete_movie
@@ -156,6 +156,16 @@ class MovieDetailsWatchedTests(TestCase):
     def test_a_runtime_tmdb_does_not_know_is_not_printed_as_zero_minutes(self):
         response = self.client.get(reverse("movie_details", args=[self.movie.id]))
         self.assertNotContains(response, "0 mins")
+
+    def test_the_panel_names_the_two_states_in_the_colours_the_whole_site_uses(self):
+        # Green for seen and blue for on the list are shared with the badges on
+        # every activity card; a page picking its own would be saying something
+        # else by the same colour.
+        Watched.objects.create(user=self.user, movie=self.movie, watched_date=timezone.now())
+        Watchlist.objects.create(user=self.user, movie=self.movie)
+        response = self.client.get(reverse("movie_details", args=[self.movie.id]))
+        self.assertContains(response, "bi-eye-fill state-ink-watched")
+        self.assertContains(response, "bi-bookmark-fill state-ink-watchlist")
 
     def test_the_own_review_carries_its_reply_count(self):
         watched = Watched.objects.create(

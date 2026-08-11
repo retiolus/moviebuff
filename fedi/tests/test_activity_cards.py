@@ -7,9 +7,16 @@ from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
-from fedi.cards import NOTE, build_card, note_action, note_film, note_watched_date
+from fedi.cards import (
+    NOTE,
+    build_card,
+    card_state,
+    note_action,
+    note_film,
+    note_watched_date,
+)
 from fedi.services.movies import ACTION_FIELD, WATCHED, WATCHLIST
-from movies.models import Movie, Watched
+from movies.models import Movie, Watched, Watchlist
 
 
 class NoteActionTests(TestCase):
@@ -58,6 +65,19 @@ class WatchedDateTests(TestCase):
     def test_a_date_inside_a_review_is_not_the_viewing(self):
         obj = {"content": "Watched <a>X</a>.<br><p>Better than on 1999-12-31.</p>"}
         self.assertIsNone(note_watched_date(obj))
+
+
+class CardStateTests(TestCase):
+    def test_a_viewing_is_a_viewing_whether_or_not_it_carries_a_grade(self):
+        # The stars beside the badge say the grade; a second label saying it
+        # would be the duplication the card was rebuilt to be rid of.
+        self.assertEqual(card_state(WATCHED), WATCHED)
+
+    def test_a_watchlist_entry_says_so(self):
+        self.assertEqual(card_state(WATCHLIST), WATCHLIST)
+
+    def test_a_note_claims_nothing_about_the_film(self):
+        self.assertEqual(card_state(NOTE), "")
 
 
 class NoteFilmTests(TestCase):
@@ -112,6 +132,7 @@ class BuildCardTests(TestCase):
         self.assertEqual(card["rating"], 4.0)
         self.assertEqual(card["review"], "Great!")
         self.assertEqual(card["watched_date"], date(2019, 5, 4))
+        self.assertEqual(card["state"], WATCHED)
         # The sentence is for servers that cannot read the fields above.
         self.assertEqual(card["content_html"], "")
 
@@ -182,3 +203,17 @@ class RenderedCardTests(TestCase):
         # A `{# … #}` comment ends at the newline; spanning one prints it.
         self.assertNotIn("{#", body)
         self.assertNotIn("{%", body)
+
+    def test_a_viewing_wears_the_colour_the_whole_site_gives_that_state(self):
+        Watched.objects.create(
+            user=self.user, movie=self.movie, watched_date=timezone.now()
+        )
+        response = self.client.get(f"/users/{self.user.username}?tab=activity")
+        self.assertContains(response, "state-badge state-watched")
+        # The grade has its own colour already, on the stars.
+        self.assertNotContains(response, "state-rated")
+
+    def test_a_watchlist_entry_wears_the_other_one(self):
+        Watchlist.objects.create(user=self.user, movie=self.movie)
+        response = self.client.get(f"/users/{self.user.username}?tab=activity")
+        self.assertContains(response, "state-badge state-watchlist")

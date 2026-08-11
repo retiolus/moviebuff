@@ -19,29 +19,15 @@ shown here when there is nothing else to show.
             </div>
         </div>
         <div class="flex-grow-1 min-w-0">
-            <div class="d-flex gap-2 align-items-start">
-                {% if card.headline %}
-                    <a href="{{ card.href }}" class="fw-semibold link-body-emphasis text-decoration-none flex-grow-1">{{ card.headline }}</a>
-                {% else %}
-                    <span class="flex-grow-1"></span>
-                {% endif %}
-                {% comment %}
-                One card, one film: these read in the singular, unlike the tab
-                labels that share their wording.
-                {% endcomment %}
-                {% if card.action == 'watchlist' %}
-                    <span class="badge text-bg-light border flex-shrink-0">{% translate "Watchlist" context "activity badge" %}</span>
-                {% elif card.rating is not None %}
-                    <span class="badge text-bg-light border flex-shrink-0">{% translate "Rated" context "activity badge" %}</span>
-                {% elif card.action == 'watched' %}
-                    <span class="badge text-bg-light border flex-shrink-0">{% translate "Watched" context "activity badge" %}</span>
-                {% endif %}
-            </div>
+            {% if card.headline %}
+                <a href="{{ card.href }}" class="fw-semibold link-body-emphasis text-decoration-none">{{ card.headline }}</a>
+            {% endif %}
 
-            {% if card.rating is not None or card.watched_date %}
-            <p class="mb-1 small">
+            {% if card.state or card.rating is not None or card.watched_date %}
+            {# What the film is to them, then the grade, then the day: left to right, one line. #}
+            <p class="mb-1 small d-flex flex-wrap align-items-center gap-2">
+                {% include 'moviebuff/partials/state_badge.html' with state=card.state %}
                 {% if card.rating is not None %}{% stars card.rating %}{% endif %}
-                {% if card.rating is not None and card.watched_date %}<span class="text-secondary"> · </span>{% endif %}
                 {% if card.watched_date %}
                     <time class="text-secondary" datetime="{{ card.watched_date|date:'Y-m-d' }}">{% blocktranslate with day=card.watched_date|date:"DATE_FORMAT" %}watched {{ day }}{% endblocktranslate %}</time>
                 {% endif %}

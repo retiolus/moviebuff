@@ -641,30 +641,25 @@ msgstr "Réalisé par %(directors)s"
 msgid "Alternative titles: %(titles)s"
 msgstr "Autres titres : %(titles)s"
 
-#: moviebuff/templates/moviebuff/partials/activity_card.html:33
+#: moviebuff/templates/moviebuff/partials/state_badge.html:15
 msgctxt "activity badge"
 msgid "Watchlist"
 msgstr "À voir"
 
-#: moviebuff/templates/moviebuff/partials/activity_card.html:35
-msgctxt "activity badge"
-msgid "Rated"
-msgstr "Noté"
-
-#: moviebuff/templates/moviebuff/partials/activity_card.html:37
+#: moviebuff/templates/moviebuff/partials/state_badge.html:17
 msgctxt "activity badge"
 msgid "Watched"
 msgstr "Vu"
 
-#: moviebuff/templates/moviebuff/partials/activity_card.html:46
+#: moviebuff/templates/moviebuff/partials/activity_card.html:32
 #, python-format
 msgid "watched %(day)s"
 msgstr "vu le %(day)s"
 
-#: moviebuff/templates/moviebuff/partials/activity_card.html:66
+#: moviebuff/templates/moviebuff/partials/activity_card.html:52
 msgid "Public"
 msgstr "Public"
 
-#: moviebuff/templates/moviebuff/partials/activity_card.html:77
+#: moviebuff/templates/moviebuff/partials/activity_card.html:63
 msgid "Delete this activity for everyone?"
 msgstr "Supprimer cette activité pour tout le monde ?"
