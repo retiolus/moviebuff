@@ -1,17 +1,16 @@
 import time
 from django.contrib import messages
-from django.core.paginator import Paginator
 from django.shortcuts import render, get_object_or_404, redirect
 from django.http import JsonResponse
 from django.urls import reverse
-from django.template.loader import render_to_string
 from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 from django.views.decorators.http import require_POST
 from django.contrib.auth.decorators import login_required
-from django.utils.html import escape, format_html
+from django.utils.html import format_html
 from django.utils.timesince import timesince
+from moviebuff.pagination import page_of, paged_render
 from .models import Movie, Watched, Watchlist, CustomWatchlist, CustomWatchlistItem
 from .selectors import (
     federated_rating,
@@ -40,27 +39,16 @@ def search_movies(request):
         results = tmdb_connector.search_movie(query)
         for m in results:
             m["poster_url_thumb"] = tmdb_poster_url(m.get("poster_path"), size="w185")
-        paginator = Paginator(results, 10)
-        page_number = request.GET.get('page')
-        page_obj = paginator.get_page(page_number)
+        page_obj, next_page_url = page_of(request, results, 10)
         # Only for the ten results about to be shown: the details of a whole TMDB page
         # would be twice the calls for results nobody has scrolled to.
         attach_extras(page_obj.object_list)
-
-        if request.headers.get('x-requested-with') == 'XMLHttpRequest':
-            html = render_to_string(
-                'movies/components/search_result_rows.html',
-                {'page_obj': page_obj},
-                request=request,
-            )
-            next_url = None
-            if page_obj.has_next():
-                next_url = (
-                    f"{request.path}?page={page_obj.next_page_number}&q={escape(query)}"
-                )
-            return JsonResponse({'html': html, 'next_url': next_url})
-
-        return render(request, 'movies/search_results.html', {'page_obj': page_obj, 'query': query})
+        return paged_render(
+            request,
+            'movies/search_results.html',
+            'movies/components/search_result_rows.html',
+            {'page_obj': page_obj, 'next_page_url': next_page_url, 'query': query},
+        )
     return render(request, 'movies/search_results.html')
 
 def movie_details(request, movie_id):
@@ -354,25 +342,16 @@ def delete_custom_watchlist(request, watchlist_id):
 def view_custom_watchlist(request, watchlist_id):
     custom_watchlist = get_object_or_404(CustomWatchlist, id=watchlist_id, users=request.user)
     custom_watchlist_items = custom_watchlist.items.all().order_by('-added_date')
-    paginator = Paginator(custom_watchlist_items, 12)
-    page_number = request.GET.get('page')
-    page_obj = paginator.get_page(page_number)
-
-    if request.headers.get('x-requested-with') == 'XMLHttpRequest':
-        html = render_to_string(
-            'movies/components/movie_card_list.html',
-            {'page_obj': page_obj},
-            request=request,
-        )
-        next_url = None
-        if page_obj.has_next():
-            next_url = f"{request.path}?page={page_obj.next_page_number}"
-        return JsonResponse({'html': html, 'next_url': next_url})
-
-    return render(
+    page_obj, next_page_url = page_of(request, custom_watchlist_items, 12)
+    return paged_render(
         request,
         'movies/view_custom_watchlist.html',
-        {'custom_watchlist': custom_watchlist, 'page_obj': page_obj},
+        'movies/components/movie_card_list.html',
+        {
+            'custom_watchlist': custom_watchlist,
+            'page_obj': page_obj,
+            'next_page_url': next_page_url,
+        },
     )
 
 def handle_tmdb_redirect(request, tmdb_id):

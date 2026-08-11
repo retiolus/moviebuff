@@ -1,13 +1,17 @@
 """A long list is read by scrolling it, and the scroll asks for the rest.
 
-The address of what comes next has to be the address of *this* list — the tab
-being read, the words searched for — or continuing it would start it over
-somewhere else.
+Two things have to hold for that. The address of what comes next has to be the
+address of *this* list — the tab being read, the words searched for — and one
+address has to answer both a reader arriving at the page and a reader arriving
+at the bottom of it.
 """
 
-from django.test import RequestFactory, SimpleTestCase
+from django.contrib.auth import get_user_model
+from django.test import RequestFactory, SimpleTestCase, TestCase
+from django.urls import reverse
 
 from moviebuff.pagination import page_of
+from movies.models import Movie, Watchlist
 
 
 class WhatComesNextTests(SimpleTestCase):
@@ -48,3 +52,60 @@ class WhatComesNextTests(SimpleTestCase):
 
         self.assertEqual(page.number, 3)
         self.assertEqual(next_page_url, "")
+
+
+class ScrollingAListTests(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.user = User.objects.create_user(username="alice", password="pwd")
+        self.client.force_login(self.user)
+        for index in range(20):
+            movie = Movie.objects.create(
+                title=f"Film {index}", overview="", tmdb_poster_path=""
+            )
+            Watchlist.objects.create(user=self.user, movie=movie)
+
+    def scroll(self, url):
+        """Ask the way a reader reaching the bottom of the list asks."""
+        return self.client.get(url, headers={"hx-request": "true"})
+
+    def test_the_first_slice_says_where_the_rest_is(self):
+        response = self.client.get(reverse("dashboard"))
+
+        self.assertContains(response, "data-page-sentinel")
+        self.assertContains(response, "page=2")
+
+    def test_reaching_the_bottom_is_answered_with_entries_and_nothing_else(self):
+        response = self.scroll(reverse("dashboard") + "?page=2")
+
+        self.assertEqual(response.status_code, 200)
+        body = response.content.decode()
+        self.assertIn("Film ", body)
+        self.assertNotIn("<html", body)
+        self.assertNotIn("navbar", body)
+
+    def test_one_address_answers_both_readers(self):
+        response = self.client.get(reverse("dashboard"))
+
+        self.assertIn("HX-Request", response["Vary"])
+
+    def test_the_end_of_the_list_asks_for_nothing_more(self):
+        response = self.scroll(reverse("dashboard") + "?page=2")
+
+        self.assertNotContains(response, "data-page-sentinel")
+
+    def test_the_marker_says_what_it_is_in_every_state_it_can_be_in(self):
+        # Whichever of the three the stylesheet is showing, the link has words
+        # in it: a control whose only content is a spinner has nothing to
+        # announce to somebody who cannot see it turning.
+        response = self.client.get(reverse("dashboard"))
+
+        self.assertContains(response, "Show more")
+        self.assertContains(response, "Loading more")
+        self.assertContains(response, "Try again")
+
+    def test_every_entry_is_named_so_the_same_one_cannot_arrive_twice(self):
+        response = self.client.get(reverse("dashboard"))
+
+        body = response.content.decode()
+        self.assertEqual(body.count("data-item-key="), 12)

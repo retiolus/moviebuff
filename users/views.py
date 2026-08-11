@@ -3,16 +3,13 @@ from django.contrib.auth import login, authenticate, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.contrib import messages
-from django.core.paginator import Paginator
 from django.views.decorators.http import require_POST
 from django.http import (
     HttpResponseBadRequest,
     HttpResponseForbidden,
     HttpResponseRedirect,
-    JsonResponse,
     Http404,
 )
-from django.template.loader import render_to_string
 from django.db.models import Count
 from django.utils import timezone
 from uuid import uuid4
@@ -38,6 +35,7 @@ from fedi.utils_remote import (
 )
 from fedi.utils import enqueue_fanout, ap_actor
 from fedi.selectors import follow_counts, follow_panel
+from moviebuff.pagination import page_of, paged_render
 from fedi.services.webfinger import discover_actor
 from .models import get_or_create_profile
 
@@ -275,33 +273,27 @@ def register(request):
 def dashboard(request):
     """Dashboard with local tabs for watchlist and watched movies."""
     tab = request.GET.get("tab", "watchlist")
-    page_number = request.GET.get("page")
 
     if tab == "watched":
-        watched_movies = watched_films(request.user)
-        paginator = Paginator(watched_movies, 12)
-        page_obj = paginator.get_page(page_number)
+        entries = watched_films(request.user)
     else:
-        watchlist_movies = Watchlist.objects.filter(user=request.user).order_by("-added_date")
-        paginator = Paginator(watchlist_movies, 12)
-        page_obj = paginator.get_page(page_number)
+        entries = Watchlist.objects.filter(user=request.user).order_by("-added_date")
         custom_watchlists = CustomWatchlist.objects.filter(users=request.user).order_by("name")
+    page_obj, next_page_url = page_of(request, entries, 12)
 
-    if request.headers.get("x-requested-with") == "XMLHttpRequest":
-        html = render_to_string(
-            "users/components/poster_card_list.html",
-            {"page_obj": page_obj},
-            request=request,
-        )
-        next_url = None
-        if page_obj.has_next():
-            next_url = f"{request.path}?tab={tab}&page={page_obj.next_page_number}"
-        return JsonResponse({"html": html, "next_url": next_url})
-
-    context = {"page_obj": page_obj, "active_tab": tab}
+    context = {
+        "page_obj": page_obj,
+        "next_page_url": next_page_url,
+        "active_tab": tab,
+    }
     if tab == "watchlist":
         context["custom_watchlists"] = custom_watchlists
-    return render(request, "users/dashboard.html", context)
+    return paged_render(
+        request,
+        "users/dashboard.html",
+        "users/components/poster_card_list.html",
+        context,
+    )
 
 def user_profile(request, username):
     user = get_object_or_404(User, username=username)
@@ -315,6 +307,7 @@ def user_profile(request, username):
 
     activities = []
     page_obj = None
+    next_page_url = ""
     if tab == "activity":
         actor = getattr(user, "fediactor", None)
         include_followers = request.user.is_authenticated and request.user == user
@@ -339,8 +332,7 @@ def user_profile(request, username):
                 continue
             seen.add(obj_id)
             deduped.append(act)
-        paginator = Paginator(deduped, TIMELINE_PAGE_SIZE)
-        page_obj = paginator.get_page(request.GET.get("page"))
+        page_obj, next_page_url = page_of(request, deduped, TIMELINE_PAGE_SIZE)
         movie_ids = []
         note_ids = []
         for act in page_obj.object_list:
@@ -392,15 +384,17 @@ def user_profile(request, username):
         handle=f"@{user.username}",
     )
 
-    return render(
+    return paged_render(
         request,
         "users/user_profile.html",
+        "moviebuff/partials/activity_feed.html",
         {
             "profile_user": user,
             "watchlist_movies": watchlist_movies,
             "watched_movies": watched_movies,
             "activities": activities,
             "page_obj": page_obj,
+            "next_page_url": next_page_url,
             "active_tab": tab,
             "delete_activity_url": delete_activity_url,
             "follow": follow,
