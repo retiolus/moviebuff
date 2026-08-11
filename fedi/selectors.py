@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from datetime import timedelta
 
 from django.utils import timezone
@@ -12,6 +13,18 @@ from fedi.models import FediFollowing
 # and waits for the member to come back. An Accept normally lands in seconds;
 # a locked account can sit pending for days and must not poll forever.
 FOLLOW_SETTLE_SECONDS = 120
+
+
+def panel_id_for(target_actor_id: str) -> str:
+    """Return the DOM id of the button that acts on ``target_actor_id``.
+
+    A page may carry one button per account, and HTMX swaps whatever the id
+    selects: sharing a single id would redraw the first row whichever one the
+    reader clicked. Deriving it from the target also keeps the id stable across
+    the reply to the POST, which is rendered by a different view.
+    """
+    digest = hashlib.blake2s(target_actor_id.encode("utf-8"), digest_size=6).hexdigest()
+    return f"follow-{digest}"
 
 
 def following_for(viewer, target_actor_id: str) -> FediFollowing | None:
@@ -43,6 +56,7 @@ def follow_panel(
             seconds=FOLLOW_SETTLE_SECONDS
         )
     return {
+        "panel_id": panel_id_for(target_actor_id),
         "state": state,
         "is_following": state == FediFollowing.ACCEPTED,
         "is_pending": is_pending,

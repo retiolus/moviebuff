@@ -3,7 +3,7 @@
 Three states in words: not following, requested, following. While a request is
 settling the panel refreshes itself, so an Accept lands without a page reload.
 {% endcomment %}
-<div id="follow-panel" class="follow-panel d-flex flex-wrap align-items-center gap-2"
+<div id="{{ follow.panel_id }}" class="follow-panel d-flex flex-wrap align-items-center gap-2"
      {% if follow.is_settling %}hx-get="{{ follow.state_url }}" hx-trigger="every 3s" hx-target="this" hx-swap="outerHTML"{% endif %}>
   {% if follow.can_act %}
     {% if follow.is_following %}
@@ -11,7 +11,7 @@ settling the panel refreshes itself, so an Accept lands without a page reload.
         <i class="bi bi-check-circle-fill me-1" aria-hidden="true"></i>{% translate "Following" %}
       </span>
       <form method="post" action="{{ follow.unfollow_url }}"
-            hx-post="{{ follow.unfollow_url }}" hx-target="#follow-panel" hx-swap="outerHTML">
+            hx-post="{{ follow.unfollow_url }}" hx-target="#{{ follow.panel_id }}" hx-swap="outerHTML">
         {% csrf_token %}
         <button type="submit" class="btn btn-outline-secondary btn-sm">{% translate "Unfollow" %}</button>
       </form>
@@ -20,7 +20,7 @@ settling the panel refreshes itself, so an Accept lands without a page reload.
         <i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>{% translate "Follow requested" %}
       </span>
       <form method="post" action="{{ follow.unfollow_url }}"
-            hx-post="{{ follow.unfollow_url }}" hx-target="#follow-panel" hx-swap="outerHTML">
+            hx-post="{{ follow.unfollow_url }}" hx-target="#{{ follow.panel_id }}" hx-swap="outerHTML">
         {% csrf_token %}
         <button type="submit" class="btn btn-outline-secondary btn-sm">{% translate "Cancel request" %}</button>
       </form>
@@ -33,7 +33,7 @@ settling the panel refreshes itself, so an Accept lands without a page reload.
       </p>
     {% else %}
       <form method="post" action="{{ follow.follow_url }}"
-            hx-post="{{ follow.follow_url }}" hx-target="#follow-panel" hx-swap="outerHTML">
+            hx-post="{{ follow.follow_url }}" hx-target="#{{ follow.panel_id }}" hx-swap="outerHTML">
         {% csrf_token %}
         <button type="submit" class="btn btn-primary btn-sm">
           <i class="bi bi-person-plus me-1" aria-hidden="true"></i>{% translate "Follow" %}
