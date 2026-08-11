@@ -625,3 +625,13 @@ msgid "%(counter)s account elsewhere rated it"
 msgid_plural "%(counter)s accounts elsewhere rated it"
 msgstr[0] "%(counter)s compte ailleurs l'a noté"
 msgstr[1] "%(counter)s comptes ailleurs l'ont noté"
+
+#: movies/templates/movies/components/search_result_rows.html:21
+#, python-format
+msgid "Original title: %(original_title)s"
+msgstr "Titre original : %(original_title)s"
+
+#: movies/templates/movies/components/search_result_rows.html:26
+#, python-format
+msgid "Directed by %(directors)s"
+msgstr "Réalisé par %(directors)s"
