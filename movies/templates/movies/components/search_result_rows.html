@@ -21,6 +21,11 @@
                     {% blocktranslate with original_title=movie.original_title %}Original title: {{ original_title }}{% endblocktranslate %}
                 </p>
             {% endif %}
+            {% if movie.alternative_titles %}
+                <p class="small text-secondary mb-1">
+                    {% blocktranslate with titles=movie.alternative_titles|join:", " %}Alternative titles: {{ titles }}{% endblocktranslate %}
+                </p>
+            {% endif %}
             {% if movie.directors %}
                 <p class="small text-secondary mb-0">
                     {% blocktranslate with directors=movie.directors|join:", " %}Directed by {{ directors }}{% endblocktranslate %}

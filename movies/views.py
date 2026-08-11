@@ -21,7 +21,7 @@ from .selectors import (
     logged_entry,
     member_rating,
 )
-from .services import attach_directors
+from .services import attach_extras
 from .utils import tmdb_poster_url
 from connectors.tmdb_connector import TMDbConnector
 from django.conf import settings
@@ -43,9 +43,9 @@ def search_movies(request):
         paginator = Paginator(results, 10)
         page_number = request.GET.get('page')
         page_obj = paginator.get_page(page_number)
-        # Only for the ten results about to be shown: the credits of a whole TMDB page
+        # Only for the ten results about to be shown: the details of a whole TMDB page
         # would be twice the calls for results nobody has scrolled to.
-        attach_directors(page_obj.object_list)
+        attach_extras(page_obj.object_list)
 
         if request.headers.get('x-requested-with') == 'XMLHttpRequest':
             html = render_to_string(
