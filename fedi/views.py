@@ -44,7 +44,6 @@ from .utils import (
     absolute_url,
     verify_http_signature,
     fetch_actor,
-    is_moviebuff_actor,
     is_moviebuff_host,
     ap_actor,
     same_host_path,
@@ -67,7 +66,7 @@ from .tasks import (
 )
 from .services.movies import ensure_movie_from_note
 from .services.notes import note_document
-from .services.remote_sync import sync_is_due
+from .services.remote_sync import actor_defaults, sync_is_due
 from .utils_actor import canonicalize_local_actor
 from fedi.selectors import (
     FOLLOW_LIST_PAGE_SIZE,
@@ -429,34 +428,32 @@ def local_timeline(request):
 def remote_profile(request, actor_host, username):
     """Render a profile page for a remote ActivityPub actor.
 
-    The actor is discovered using WebFinger (RFC7033 §3.1) and retrieved
-    per ActivityPub §3.2. Data are cached in :class:`FediRemoteActor` and
-    recent activities are displayed.
+    An account we have never seen is discovered with WebFinger (RFC7033 §3.1)
+    and retrieved per ActivityPub §3.2, because there is no other way to learn
+    who it is. Every visit after that one is answered from
+    :class:`FediRemoteActor`, and the profile is brought up to date in the
+    background: reading this page waits on no other server, and still shows
+    what we know when that server is down.
     """
 
     if not settings.ACTIVITYPUB_ENABLED:
         raise Http404
 
-    actor_id, actor_data, display_name, avatar_url = discover_actor(
-        username, actor_host
-    )
-    host = urlparse(actor_id).hostname or actor_host
-    remote_actor, _ = FediRemoteActor.objects.update_or_create(
-        id=actor_id,
-        defaults={
-            "username": username,
-            "display_name": display_name or username,
-            "avatar_url": avatar_url,
-            "summary": _sanitize_html(actor_data.get("summary") or ""),
-            "profile_url": _actor_profile_url(actor_data),
-            "is_moviebuff": is_moviebuff_actor(actor_id, actor_data),
-            "host": host,
-        },
-    )
-    schedule_revalidation([(actor_id, FediRemoteState.ACTOR)])
+    remote_actor = _cached_remote_actor(actor_host, username)
+    if remote_actor is None:
+        actor_id, actor_data, _display, _avatar = discover_actor(username, actor_host)
+        defaults = actor_defaults(actor_id, actor_data)
+        # The page has to print something under the avatar, and an account that
+        # names itself nothing is still reachable by its handle.
+        defaults["display_name"] = defaults["display_name"] or username
+        remote_actor, _ = FediRemoteActor.objects.update_or_create(
+            id=actor_id, defaults=defaults
+        )
+    schedule_revalidation([(remote_actor.id, FediRemoteState.ACTOR)])
     if sync_is_due(remote_actor):
-        # Reading the outbox is a network walk; it never happens inline.
-        _queue(sync_remote_actor_task, actor_id)
+        # Both the profile and the outbox are a network walk, and neither one
+        # happens inline.
+        _queue(sync_remote_actor_task, remote_actor.id)
 
     tab = request.GET.get("tab", "activity")
     desired_action = {"watched": WATCHED, "watchlist": WATCHLIST}.get(tab)
@@ -574,16 +571,18 @@ def _remote_follow_panel(request, actor_host, username, *, actor_id):
     )
 
 
-def _actor_profile_url(actor_data):
-    """Return the actor's human-readable page, which AS2 §4.1 allows to be a Link."""
-    url = actor_data.get("url")
-    if isinstance(url, list):
-        url = next((u for u in url if isinstance(u, str)), None) or (
-            url[0] if url else None
-        )
-    if isinstance(url, dict):
-        url = url.get("href")
-    return url if isinstance(url, str) else ""
+def _cached_remote_actor(actor_host, username):
+    """Return what this server already knows about a handle, if anything.
+
+    A handle is matched case-insensitively because the same account is written
+    both ways, and a miss here means an unnecessary walk to another server. The
+    lookup can still miss legitimately when a domain delegates its WebFinger to
+    another host: the handle says one host and the actor lives on another, and
+    only discovery can tell us so.
+    """
+    return FediRemoteActor.objects.filter(
+        host__iexact=actor_host, username__iexact=username
+    ).first()
 
 
 def _resolve_remote_actor(actor_host, username):
@@ -592,7 +591,7 @@ def _resolve_remote_actor(actor_host, username):
     The profile page caches the actor before the button is ever shown, so the
     common path costs no network round trip at all.
     """
-    known = FediRemoteActor.objects.filter(host=actor_host, username=username).first()
+    known = _cached_remote_actor(actor_host, username)
     if known:
         return known.id
     actor_id, _data, _display, _avatar = discover_actor(username, actor_host)

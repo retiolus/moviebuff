@@ -1,9 +1,21 @@
 from django.test import TestCase, override_settings
+from django.utils import timezone
 from unittest.mock import patch
 from django.urls import reverse
 from django.contrib.auth import get_user_model
 from fedi.models import FediRemoteActor, FediRemoteActivity
 from movies.models import Movie
+
+ACTOR_ID = "https://remote.example/actors/bob"
+
+
+def discovered(**extra):
+    """What WebFinger and the actor document hand back for an unknown account."""
+    data = {"id": ACTOR_ID, "preferredUsername": "bob", "name": "Bobby"}
+    data.update(extra)
+    icon = data.get("icon") or {}
+    return ACTOR_ID, data, data["name"], icon.get("url", "")
+
 
 @override_settings(
     ACTIVITYPUB_ENABLED=True,
@@ -12,9 +24,17 @@ from movies.models import Movie
 )
 class RemoteProfileViewTests(TestCase):
     def setUp(self):
-        self.actor_id = "https://remote.example/actors/bob"
+        self.actor_id = ACTOR_ID
+        # An account this server has already met: the page is rendered from
+        # what was stored the first time, which is the ordinary case.
         self.remote_actor = FediRemoteActor.objects.create(
-            id=self.actor_id, username="bob", host="remote.example"
+            id=self.actor_id,
+            username="bob",
+            host="remote.example",
+            display_name="Bobby",
+            avatar_url="https://remote.example/bob.jpg",
+            is_moviebuff=True,
+            last_synced_at=timezone.now(),
         )
         for idx, content in enumerate(["I watched this", "Added to watchlist"]):
             payload = {
@@ -35,20 +55,7 @@ class RemoteProfileViewTests(TestCase):
                 payload=payload,
             )
 
-    @patch("fedi.views.is_moviebuff_actor", return_value=True)
-    @patch("fedi.views.discover_actor")
-    def test_remote_profile_tabs(self, mock_discover, mock_mb):
-        mock_discover.return_value = (
-            self.actor_id,
-            {
-                "id": self.actor_id,
-                "preferredUsername": "bob",
-                "name": "Bobby",
-                "icon": {"url": "https://remote.example/bob.jpg"},
-            },
-            "Bobby",
-            "https://remote.example/bob.jpg",
-        )
+    def test_remote_profile_tabs(self):
         url = reverse("remote_profile", args=["remote.example", "bob"])
         resp = self.client.get(url + "?tab=watched")
         self.assertContains(resp, "I watched this")
@@ -56,13 +63,45 @@ class RemoteProfileViewTests(TestCase):
         resp = self.client.get(url + "?tab=watchlist")
         self.assertContains(resp, "Added to watchlist")
         self.assertNotContains(resp, "I watched this")
-        self.remote_actor.refresh_from_db()
-        self.assertEqual(self.remote_actor.display_name, "Bobby")
-        self.assertEqual(self.remote_actor.avatar_url, "https://remote.example/bob.jpg")
+        self.assertContains(resp, "Bobby")
 
-    @patch("fedi.views.is_moviebuff_actor", return_value=True)
     @patch("fedi.views.discover_actor")
-    def test_remote_profile_renders_movie_activity(self, mock_discover, mock_mb):
+    def test_a_known_account_is_read_without_asking_its_server(self, mock_discover):
+        # The page used to walk to the other server twice before it drew
+        # anything — on every tab, every time. It is all in hand already.
+        url = reverse("remote_profile", args=["remote.example", "bob"])
+        for query in ("", "?tab=watched", "?tab=watchlist"):
+            self.assertEqual(self.client.get(url + query).status_code, 200)
+        mock_discover.assert_not_called()
+
+    @patch("fedi.views.discover_actor")
+    def test_a_handle_written_in_another_case_is_the_same_handle(self, mock_discover):
+        resp = self.client.get(
+            reverse("remote_profile", args=["Remote.Example", "Bob"])
+        )
+        self.assertEqual(resp.status_code, 200)
+        mock_discover.assert_not_called()
+
+    @patch("fedi.views.discover_actor")
+    def test_an_account_never_seen_before_is_discovered_once(self, mock_discover):
+        FediRemoteActivity.objects.all().delete()
+        FediRemoteActor.objects.all().delete()
+        mock_discover.return_value = discovered(
+            summary="<p>Film critic</p>",
+            url="https://remote.example/@bob",
+            icon={"url": "https://remote.example/bob.jpg"},
+        )
+        url = reverse("remote_profile", args=["remote.example", "bob"])
+        with patch("fedi.views._queue"):
+            self.assertEqual(self.client.get(url).status_code, 200)
+            self.assertEqual(self.client.get(url).status_code, 200)
+        self.assertEqual(mock_discover.call_count, 1)
+        stored = FediRemoteActor.objects.get(id=self.actor_id)
+        self.assertEqual(stored.display_name, "Bobby")
+        self.assertEqual(stored.avatar_url, "https://remote.example/bob.jpg")
+        self.assertEqual(stored.profile_url, "https://remote.example/@bob")
+
+    def test_remote_profile_renders_movie_activity(self):
         Movie.objects.create(
             tmdb_id=1,
             title="The Film",
@@ -90,56 +129,29 @@ class RemoteProfileViewTests(TestCase):
             type="Create",
             payload=payload,
         )
-        mock_discover.return_value = (
-            self.actor_id,
-            {
-                "id": self.actor_id,
-                "preferredUsername": "bob",
-                "name": "Bobby",
-                "icon": {"url": "https://remote.example/bob.jpg"},
-            },
-            "Bobby",
-            "https://remote.example/bob.jpg",
-        )
         url = reverse("remote_profile", args=["remote.example", "bob"])
         resp = self.client.get(url)
         self.assertContains(resp, "Rated 4.0 out of 5")
         self.assertContains(resp, "Great!")
 
-    @patch("fedi.views.is_moviebuff_actor", return_value=True)
-    @patch("fedi.views.discover_actor")
-    def test_remote_profile_follow_button_enabled(self, mock_discover, mock_mb):
+    def test_remote_profile_follow_button_enabled(self):
         User = get_user_model()
         User.objects.create_user(username="alice", password="pwd")
         self.client.login(username="alice", password="pwd")
-        mock_discover.return_value = (
-            self.actor_id,
-            {"id": self.actor_id, "preferredUsername": "bob"},
-            "bob",
-            "",
-        )
         url = reverse("remote_profile", args=["remote.example", "bob"])
         resp = self.client.get(url)
         self.assertContains(resp, "btn btn-primary")
         self.assertNotContains(resp, "does not run MovieBuff")
 
-    @patch("fedi.views.is_moviebuff_actor", return_value=False)
-    @patch("fedi.views.discover_actor")
-    def test_a_non_moviebuff_account_is_still_followable(self, mock_discover, mock_mb):
+    def test_a_non_moviebuff_account_is_still_followable(self):
+        FediRemoteActor.objects.filter(pk=self.remote_actor.pk).update(
+            is_moviebuff=False,
+            summary="<p>Film critic</p>",
+            profile_url="https://remote.example/@bob",
+        )
         User = get_user_model()
         User.objects.create_user(username="alice", password="pwd")
         self.client.login(username="alice", password="pwd")
-        mock_discover.return_value = (
-            self.actor_id,
-            {
-                "id": self.actor_id,
-                "preferredUsername": "bob",
-                "summary": "<p>Film critic</p>",
-                "url": "https://remote.example/@bob",
-            },
-            "bob",
-            "",
-        )
         url = reverse("remote_profile", args=["remote.example", "bob"])
         resp = self.client.get(url)
         # The button stays live: a Follow is plain ActivityPub, not a MovieBuff
@@ -150,53 +162,38 @@ class RemoteProfileViewTests(TestCase):
         self.assertContains(resp, "https://remote.example/@bob")
         self.assertNotContains(resp, "I watched this")
 
-    @patch("fedi.views.is_moviebuff_actor", return_value=False)
     @patch("fedi.views.discover_actor")
-    def test_a_remote_bio_is_sanitized_before_it_is_stored(
-        self, mock_discover, mock_mb
-    ):
-        mock_discover.return_value = (
-            self.actor_id,
-            {
-                "id": self.actor_id,
-                "preferredUsername": "bob",
-                "summary": '<p>Hi<script>alert(1)</script></p>',
-            },
-            "bob",
-            "",
-        )
-        resp = self.client.get(reverse("remote_profile", args=["remote.example", "bob"]))
-        self.remote_actor.refresh_from_db()
-        self.assertNotIn("<script>", self.remote_actor.summary)
-        self.assertNotContains(resp, "<script>alert(1)</script>")
-
-    @patch("fedi.views.is_moviebuff_actor", return_value=True)
-    @patch("fedi.views.discover_actor")
-    def test_the_tabs_count_what_they_hold(self, mock_discover, mock_mb):
-        mock_discover.return_value = (
-            self.actor_id,
-            {"id": self.actor_id, "preferredUsername": "bob"},
-            "bob",
-            "",
+    def test_a_remote_bio_is_sanitized_before_it_is_stored(self, mock_discover):
+        FediRemoteActivity.objects.all().delete()
+        FediRemoteActor.objects.all().delete()
+        mock_discover.return_value = discovered(
+            summary="<p>Hi<script>alert(1)</script></p>"
         )
         with patch("fedi.views._queue"):
-            resp = self.client.get(reverse("remote_profile", args=["remote.example", "bob"]))
+            resp = self.client.get(
+                reverse("remote_profile", args=["remote.example", "bob"])
+            )
+        stored = FediRemoteActor.objects.get(id=self.actor_id)
+        self.assertNotIn("<script>", stored.summary)
+        self.assertNotContains(resp, "<script>alert(1)</script>")
+
+    def test_the_tabs_count_what_they_hold(self):
+        resp = self.client.get(
+            reverse("remote_profile", args=["remote.example", "bob"])
+        )
         self.assertEqual(resp.context["counts"]["activity"], 2)
         self.assertEqual(resp.context["counts"]["watched"], 1)
         self.assertEqual(resp.context["counts"]["watchlist"], 1)
 
-    @patch("fedi.views.is_moviebuff_actor", return_value=True)
-    @patch("fedi.views.discover_actor")
-    def test_a_profile_never_synced_asks_for_a_backfill(self, mock_discover, mock_mb):
+    def test_a_profile_never_synced_asks_for_a_backfill(self):
         FediRemoteActivity.objects.all().delete()
-        mock_discover.return_value = (
-            self.actor_id,
-            {"id": self.actor_id, "preferredUsername": "bob"},
-            "bob",
-            "",
+        FediRemoteActor.objects.filter(pk=self.remote_actor.pk).update(
+            last_synced_at=None
         )
         with patch("fedi.views._queue") as queued:
-            resp = self.client.get(reverse("remote_profile", args=["remote.example", "bob"]))
+            resp = self.client.get(
+                reverse("remote_profile", args=["remote.example", "bob"])
+            )
         self.assertTrue(resp.context["never_synced"])
         self.assertContains(resp, "Fetching this account")
         self.assertEqual(queued.call_args.args[1], self.actor_id)

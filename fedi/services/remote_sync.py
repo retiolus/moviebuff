@@ -111,7 +111,16 @@ def sync_remote_actor(actor_id: str, *, max_items: int = OUTBOX_MAX_ITEMS) -> di
     outbox = data.get("outbox")
     if isinstance(outbox, dict):
         outbox = outbox.get("id")
-    if not defaults["is_moviebuff"] or not isinstance(outbox, str):
+    if not defaults["is_moviebuff"]:
+        # There is no outbox to read here, but the profile above was just
+        # refreshed, and that is the whole of what this account gets. Saying so
+        # is what starts the clock: without it every page view would ask for
+        # this work again.
+        FediRemoteActor.objects.filter(pk=remote_actor.pk).update(
+            last_synced_at=timezone.now()
+        )
+        return result
+    if not isinstance(outbox, str):
         return result
 
     result["read_outbox"] = True
@@ -183,9 +192,12 @@ def forget_remote_object(remote_actor_id: str, object_id: str) -> int:
 
 
 def sync_is_due(remote_actor: FediRemoteActor, *, ttl_hours: int = SYNC_TTL_HOURS) -> bool:
-    """Return whether this actor's outbox is worth reading again."""
-    if not remote_actor.is_moviebuff:
-        return False
+    """Return whether this actor is worth asking about again.
+
+    Every cached account ages, not only the ones running MovieBuff: a page that
+    no longer fetches a profile as it renders it is a page showing whatever the
+    last refresh stored, and this is what decides that there was one.
+    """
     if remote_actor.last_synced_at is None:
         return True
     return timezone.now() - remote_actor.last_synced_at > timedelta(hours=ttl_hours)
