@@ -22,29 +22,45 @@ MovieBuff exposes ActivityPub collections for the [Outbox](docs/activitypub/acti
 
 ### ActivityStreams examples
 
-**Watched**
+MovieBuff invents no activity type. Everything it publishes is a `Create` — or
+an `Update` when a viewing is edited — whose object is a `Note`, so a server
+that knows nothing about films still shows something readable. What makes it a
+film is the `movie` extension on the note, described in
+[docs/README.md](docs/README.md).
+
+**A viewing, rated and reviewed**
 
 ```json
 {
-  "@context": "https://www.w3.org/ns/activitystreams",
-  "type": "Watched",
-  "actor": "https://moviebuff.example/@alice",
-  "object": "https://moviebuff.example/movies/123",
-  "to": ["https://www.w3.org/ns/activitystreams#Public"]
+  "@context": ["https://www.w3.org/ns/activitystreams"],
+  "id": "https://moviebuff.example/activities/<uuid>",
+  "type": "Create",
+  "actor": { "id": "https://moviebuff.example/users/alice", "type": "Person" },
+  "to": ["https://www.w3.org/ns/activitystreams#Public"],
+  "cc": ["https://moviebuff.example/users/alice/followers"],
+  "published": "2026-08-11T09:15:00+00:00",
+  "object": {
+    "id": "https://moviebuff.example/notes/<uuid>",
+    "type": "Note",
+    "attributedTo": "https://moviebuff.example/users/alice",
+    "url": "https://moviebuff.example/notes/<uuid>",
+    "content": "Watched <a href=\"…/movies/details/123/\">Stalker (1979)</a> on 2026-08-10.<br>Rated 4.5/5 ⭐️⭐️⭐️⭐️½<br><p>Still the slowest hour I would happily lose again.</p>",
+    "published": "2026-08-11T09:15:00+00:00",
+    "movie": { "tmdb_id": 1398, "imdb_id": "tt0079944" },
+    "rating": 4.5,
+    "review": "Still the slowest hour I would happily lose again.",
+    "attachment": [
+      { "type": "Document", "mediaType": "image/jpeg", "url": "https://image.tmdb.org/…", "name": "Poster: Stalker" }
+    ],
+    "likes": { "id": "https://moviebuff.example/notes/<uuid>/likes", "type": "Collection" },
+    "shares": { "id": "https://moviebuff.example/notes/<uuid>/shares", "type": "Collection" }
+  }
 }
 ```
 
-**AddedToWatchList**
-
-```json
-{
-  "@context": "https://www.w3.org/ns/activitystreams",
-  "type": "AddedToWatchList",
-  "actor": "https://moviebuff.example/@alice",
-  "object": "https://moviebuff.example/movies/456",
-  "to": ["https://www.w3.org/ns/activitystreams#Public"]
-}
-```
+**A film added to a watchlist** — the same envelope, with a note whose
+`content` reads `Added <a href="…">Stalker</a> to watchlist` and which carries
+the `movie` extension but neither `rating` nor `review`.
 
 ### Follow and subscribed timeline
 
@@ -52,7 +68,7 @@ Any ActivityPub actor can be followed, whether or not the remote server runs Mov
 
 The follow button shows those three states in words and refreshes itself for two minutes while a request settles, through `GET /users/<username>/follow-state` and `GET /remote/<host>/<username>/follow-state`, which return the button on its own. Without JavaScript the same forms post normally and redirect.
 
-When the remote server does not run MovieBuff, only the account's profile is shown — display name, handle, avatar and bio, sanitized through an allowlist. Its posts are not displayed, because MovieBuff cannot read them as viewings.
+When the remote server does not run MovieBuff, its profile page shows only the account itself — display name, handle, avatar and bio, sanitized through an allowlist — and hides the tabs, because MovieBuff cannot read those posts as viewings. This applies to the profile page. Notes such an account delivers to the inbox are still stored and still appear in the subscribed timeline of whoever follows it, rendered as the plain notes they are.
 
 ### Getting a followed account's data
 
@@ -64,7 +80,7 @@ Only a server that advertises MovieBuff through NodeInfo has its Outbox read: an
 
 After that, notes arrive by delivery: `Create`, `Update` and `Delete` are accepted on the inbox from accounts somebody here follows, and ignored from anyone else. Rows are keyed on the activity id, so the same delivery twice leaves one row, and a `Delete` removes the note it names.
 
-Public and followers-only notes gathered this way feed the "subscribed" timeline and the remote profile's Activity, Watched and Watchlist tabs, ordered by creation time and deduplicated by object identifier.
+Notes gathered this way feed the "subscribed" timeline and the remote profile's Activity, Watched and Watchlist tabs, ordered by creation time and deduplicated by object identifier. Local activities in that timeline are filtered to public and followers-only; remote ones are shown as received, since a remote server sends only what it has decided we may see.
 
 ## Installable web app
 
@@ -74,7 +90,7 @@ Every page advertises a web app manifest and registers a service worker, so Movi
 - `GET /sw.js` — the worker, rendered from the running configuration and served with `Service-Worker-Allowed: /` so that it controls the whole site.
 - `GET /offline/` — what a reader sees when they ask for a page they never opened and have no connection.
 
-The worker precaches the stylesheets, scripts and icons under a cache name stamped with a digest of those files, so a deployment invalidates it by itself. Visited pages and remote posters are kept as they are read; private pages (`/admin/`, sign-in, sign-out, settings) never are, and the page cache is emptied whenever someone signs in or out. A new release is announced to open tabs, which reload on demand rather than under the reader's feet.
+The worker precaches the stylesheets, scripts and icons under a cache name stamped with a digest of those files, so a deployment invalidates it by itself. Visited pages and remote posters are kept as they are read. Never kept: `/admin/`, sign-in, sign-out, registration, settings, password change, and the machine-readable endpoints `/.well-known/`, `/nodeinfo/`, `/inbox` and `/stream` — stale copies of those are private, useless, or actively wrong. The page cache is emptied whenever someone signs in or out. A new release is announced to open tabs, which reload on demand rather than under the reader's feet.
 
 Icons, favicons and the iOS launch images all come from one description of the mark:
 
@@ -94,8 +110,15 @@ That command needs Pillow, which is in `requirements-dev.txt`; its output is com
 
    See [Installing PostgreSQL on Debian 13](docs/deployment.md#installing-postgresql-on-debian-13) for setup instructions.
 
-3. The `DJANGO_ENV` variable selects the context (`development` or `production`) and toggles `DEBUG` outside of production.
-4. Start:
+3. The `DJANGO_ENV` variable selects the context (`development` or `production`) and toggles `DEBUG` outside of production. `DEBUG` is derived from it and is never read from the environment itself.
+4. Create the schema and the translations — nothing does it for you at start-up:
+
+   ```bash
+   python manage.py migrate
+   python manage.py compilemessages   # otherwise French silently serves English
+   ```
+
+5. Start:
    - Development: `python manage.py runserver`
    - Production: `gunicorn moviebuff.wsgi`
 
@@ -114,7 +137,7 @@ celery -A moviebuff worker -l info
 ```
 Pour lancer simultanément le worker et le serveur, ainsi que pour un exemple `systemd` et le monitoring Flower, consultez [docs/deployment.md](docs/deployment.md).
 
-> Cette procédure n'est pas couverte par les spécifications ActivityPub ou WebFinger listées dans `AGENTS.md`.
+> Cette procédure est propre à MovieBuff : ni ActivityPub ni WebFinger ne la couvrent.
 
 ## Migration SQLite → PostgreSQL
 
@@ -139,20 +162,38 @@ Pour lancer simultanément le worker et le serveur, ainsi que pour un exemple `s
    python manage.py migrate_sqlite_to_postgres
    ```
 
-   Cette commande tente d'appliquer les migrations en attente sur la
-   base SQLite avant de transférer les données. En cas d'échec,
-   exécutez manuellement `python manage.py migrate --database sqlite_source`
-   puis relancez la migration. Elle désactive temporairement la
-   vérification de sécurité qui empêche l'exécution du projet si
-   `db.sqlite3` est présent lors de l'utilisation de PostgreSQL. Elle
-   peut donc être lancée alors que le fichier SQLite existe encore.
+   Cette commande applique d'abord les migrations en attente sur la base
+   SQLite, puis transfère les données. Elle déclare l'alias
+   `sqlite_source` à la volée, le temps de son exécution : cet alias
+   n'existe pas dans les réglages et ne peut donc pas être utilisé depuis
+   une autre commande.
+
+   Elle peut tourner alors que `db.sqlite3` est encore présent, parce que
+   la vérification de démarrage de `moviebuff/apps.py` s'exempte
+   elle-même pour `migrate` et `migrate_sqlite_to_postgres` — elle n'est
+   pas « désactivée », elle ne s'applique simplement pas à ces deux
+   commandes.
+
+   **À la fin, la commande renomme `db.sqlite3` en `db.bak`** et affiche
+   `Backup at …`. Ce renommage n'est pas décoratif : c'est exactement ce
+   que la vérification de démarrage attend ensuite. Tant que
+   `db.sqlite3` existe, ou que `db.bak` manque, le projet refuse de
+   démarrer sur PostgreSQL. Ne supprimez pas `db.bak`.
 
 3. Après avoir appliqué les migrations, vérifiez que les données ont bien été transférées puis redémarrez le serveur.
 
-> Cette fonctionnalité interne n’est pas couverte par les spécifications ActivityPub ou WebFinger référencées dans `AGENTS.md`.
+> Cette fonctionnalité est interne : ni ActivityPub ni WebFinger ne la couvrent.
 
 ## Deployment
 
 A step-by-step guide to configure a development or production server
-(Gunicorn + NGINX) is available in [docs/deployment.md](docs/deployment.md).
+(Gunicorn + NGINX) is available in [docs/deployment.md](docs/deployment.md), and
+the sequence for [updating a running server](docs/deployment.md#12-updating-a-running-server)
+is at the end of it.
+
+The Celery worker is not optional in production. Every outgoing activity leaves
+through it — follow requests, unfollows, the read of a followed account's
+outbox, and every delivery to a remote inbox — and every inbound activity is
+processed there once its signature has been verified. Stop the worker and the
+site keeps serving pages while federation stops dead, without an error anywhere.
 
