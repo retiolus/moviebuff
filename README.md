@@ -68,6 +68,8 @@ Any ActivityPub actor can be followed, whether or not the remote server runs Mov
 
 The follow button shows those three states in words and refreshes itself for two minutes while a request settles, through `GET /users/<username>/follow-state` and `GET /remote/<host>/<username>/follow-state`, which return the button on its own. Without JavaScript the same forms post normally and redirect.
 
+`GET /users/<username>/followers` and `GET /users/<username>/following` answer both audiences on the one URL, as ActivityPub §3.2 intends: a peer asking for `application/activity+json` gets the `OrderedCollection` it always got, a browser gets the same accounts as a page. Each row names the account, links to its profile and carries its own button, so somebody can be unfollowed from the list without going to find them first. A request nobody has answered yet is shown to the member who made it and to no one else, which is also what the JSON publishes. The lists refuse to poll: one pending row asking for its own state every three seconds would turn a page into a burst of requests, so a list says where a request stands and leaves it there until the page is asked for again.
+
 When the remote server does not run MovieBuff, its profile page shows only the account itself — display name, handle, avatar and bio, sanitized through an allowlist — and hides the tabs, because MovieBuff cannot read those posts as viewings. This applies to the profile page. Notes such an account delivers to the inbox are still stored and still appear in the subscribed timeline of whoever follows it, rendered as the plain notes they are.
 
 ### Getting a followed account's data

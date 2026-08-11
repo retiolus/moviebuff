@@ -1,15 +1,20 @@
 {% extends 'moviebuff/base.html' %}
+{% load i18n %}
 
 {% block title %}@{{ profile_user.username }}{% endblock %}
 
 {% block content %}
 <div class="container-md">
-  <div class="d-flex flex-wrap align-items-center gap-3 mb-4">
+  <div class="d-flex flex-wrap align-items-center gap-3 mb-2">
     <h1 class="h3 mb-0 me-auto">@{{ profile_user.username }}</h1>
     {% if request.user != profile_user %}
       {% include 'fedi/components/follow_button.html' %}
     {% endif %}
   </div>
+  <p class="d-flex flex-wrap gap-3 small mb-4">
+    <a href="{% url 'following' profile_user.username %}">{% blocktranslate count counter=follow_counts.following %}{{ counter }} following{% plural %}{{ counter }} following{% endblocktranslate %}</a>
+    <a href="{% url 'followers' profile_user.username %}">{% blocktranslate count counter=follow_counts.followers %}{{ counter }} follower{% plural %}{{ counter }} followers{% endblocktranslate %}</a>
+  </p>
   <ul class="nav nav-tabs mb-4" role="tablist">
     <li class="nav-item" role="presentation">
       <a id="watchlist-tab" class="nav-link{% if active_tab == 'watchlist' %} active{% endif %}" href="?tab=watchlist" role="tab" aria-controls="watchlist" aria-selected="{% if active_tab == 'watchlist' %}true{% else %}false{% endif %}">Watchlist</a>

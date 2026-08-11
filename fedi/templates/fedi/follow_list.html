@@ -1,0 +1,90 @@
+{% extends 'moviebuff/base.html' %}
+{% load i18n %}
+
+{% block title %}{% if active_tab == 'following' %}{% blocktranslate with name=profile_user.username %}Accounts @{{ name }} follows{% endblocktranslate %}{% else %}{% blocktranslate with name=profile_user.username %}Accounts following @{{ name }}{% endblocktranslate %}{% endif %}{% endblock %}
+
+{% block content %}
+<div class="container-md">
+  <h1 class="h3 mb-3">
+    <a class="link-body-emphasis text-decoration-none"
+       href="{% url 'actor' profile_user.username %}">@{{ profile_user.username }}</a>
+  </h1>
+
+  <ul class="nav nav-tabs mb-4" role="tablist">
+    <li class="nav-item" role="presentation">
+      <a id="following-tab" class="nav-link{% if active_tab == 'following' %} active{% endif %}"
+         href="{% url 'following' profile_user.username %}" role="tab"
+         aria-selected="{% if active_tab == 'following' %}true{% else %}false{% endif %}">
+        {% translate "Following" context "list of accounts" %} <span class="badge text-bg-light">{{ counts.following }}</span>
+      </a>
+    </li>
+    <li class="nav-item" role="presentation">
+      <a id="followers-tab" class="nav-link{% if active_tab == 'followers' %} active{% endif %}"
+         href="{% url 'followers' profile_user.username %}" role="tab"
+         aria-selected="{% if active_tab == 'followers' %}true{% else %}false{% endif %}">
+        {% translate "Followers" %} <span class="badge text-bg-light">{{ counts.followers }}</span>
+      </a>
+    </li>
+  </ul>
+
+  <ul class="list-unstyled mb-4" role="list">
+    {% for row in rows %}
+    <li class="follow-row d-flex flex-wrap align-items-center gap-3 py-3 border-bottom">
+      {% if row.avatar_url %}
+      <img src="{{ row.avatar_url }}" alt="" class="rounded-circle" width="48" height="48" loading="lazy">
+      {% endif %}
+      <div class="me-auto">
+        {% if row.actionable %}
+          {% if row.is_local %}
+          <a class="fw-semibold" href="{% url 'actor' row.username %}">{{ row.display_name }}</a>
+          {% else %}
+          <a class="fw-semibold" href="{% url 'remote_profile' row.host row.username %}">{{ row.display_name }}</a>
+          {% endif %}
+        {% else %}
+          <span class="fw-semibold">{{ row.display_name }}</span>
+        {% endif %}
+        <div class="text-secondary small">{{ row.handle }}</div>
+      </div>
+      {% if row.follow %}
+        {% include 'fedi/components/follow_button.html' with follow=row.follow %}
+      {% endif %}
+    </li>
+    {% empty %}
+    <li class="text-secondary py-3">
+      {% if active_tab == 'following' %}
+        {% if is_owner %}
+          {% translate "You do not follow anyone yet." %}
+          <a href="{% url 'search_movies' %}">{% translate "Find someone to follow" %}</a>
+        {% else %}
+          {% blocktranslate with name=profile_user.username %}@{{ name }} does not follow anyone yet.{% endblocktranslate %}
+        {% endif %}
+      {% else %}
+        {% if is_owner %}
+          {% translate "Nobody follows you yet." %}
+        {% else %}
+          {% blocktranslate with name=profile_user.username %}Nobody follows @{{ name }} yet.{% endblocktranslate %}
+        {% endif %}
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+
+  {% if page_obj.paginator.num_pages > 1 %}
+  <nav aria-label="{% translate 'Pagination' %}">
+    <ul class="pagination">
+      {% if page_obj.has_previous %}
+      <li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}">&laquo; {% translate "Previous" %}</a></li>
+      {% else %}
+      <li class="page-item disabled"><span class="page-link">&laquo; {% translate "Previous" %}</span></li>
+      {% endif %}
+      <li class="page-item disabled"><span class="page-link">{% blocktranslate with current=page_obj.number total=page_obj.paginator.num_pages %}Page {{ current }} of {{ total }}{% endblocktranslate %}</span></li>
+      {% if page_obj.has_next %}
+      <li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}">{% translate "Next" %} &raquo;</a></li>
+      {% else %}
+      <li class="page-item disabled"><span class="page-link">{% translate "Next" %} &raquo;</span></li>
+      {% endif %}
+    </ul>
+  </nav>
+  {% endif %}
+</div>
+{% endblock %}

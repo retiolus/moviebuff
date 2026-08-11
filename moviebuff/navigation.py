@@ -1,14 +1,18 @@
+from django.utils.translation import gettext_lazy as _
+
+# Read once at import, rendered on every request: the labels have to stay lazy
+# so each reader gets them in their own language.
 PRIMARY_NAV_ITEMS = [
     {
-        "label": "Dashboard",
+        "label": _("Dashboard"),
         "url_name": "dashboard",
     },
     {
-        "label": "Search",
+        "label": _("Search"),
         "url_name": "search_movies",
     },
     {
-        "label": "Local",
+        "label": _("Local"),
         "url_name": "local_timeline",
     },
 ]
