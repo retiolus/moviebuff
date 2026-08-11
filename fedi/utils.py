@@ -1,7 +1,9 @@
 import base64
 import hashlib
+import ipaddress
 import json
 import logging
+import socket
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timezone, timedelta
@@ -249,7 +251,13 @@ def _get_signed_fetch_actor() -> _AppSigner:
     return _signed_fetch_actor
 
 
-def signed_get(url: str, *, headers: dict | None = None, timeout: float = 10.0):
+def signed_get(
+    url: str,
+    *,
+    headers: dict | None = None,
+    timeout: float = 10.0,
+    **kwargs,
+):
     """Perform an HTTP GET with optional HTTP signatures."""
     headers = dict(headers or {})
     if getattr(settings, "FEDI_SIGNED_FETCH_ENABLED", False):
@@ -259,7 +267,81 @@ def signed_get(url: str, *, headers: dict | None = None, timeout: float = 10.0):
             actor = _get_signed_fetch_actor()
             sig_headers, _ = build_signed_headers(actor, url, b"", method="get")
             headers.update(sig_headers)
-    return requests.get(url, headers=headers, timeout=timeout)
+    return requests.get(url, headers=headers, timeout=timeout, **kwargs)
+
+
+# An address lifted out of a payload can name this host's own network as easily
+# as a peer's, so what a fetch may reach and bring back is bounded.
+FETCH_TIMEOUT_S = 5.0
+FETCH_MAX_BYTES = 256 * 1024
+
+
+def is_public_https_url(url: str) -> bool:
+    """Return whether ``url`` names a host on the public internet over HTTPS.
+
+    Every address the name resolves to has to be public: one A record pointing
+    inside is enough to make the request useful to an attacker. This closes the
+    address, not the connection — a name that resolves differently a moment
+    later is not caught here.
+    """
+    parsed = urlparse(url)
+    if parsed.scheme != "https" or not parsed.hostname:
+        return False
+    try:
+        infos = socket.getaddrinfo(
+            parsed.hostname, parsed.port or 443, proto=socket.IPPROTO_TCP
+        )
+    except (socket.gaierror, UnicodeError, ValueError):
+        return False
+    if not infos:
+        return False
+    for info in infos:
+        try:
+            address = ipaddress.ip_address(info[4][0])
+        except ValueError:
+            return False
+        if not address.is_global or address.is_multicast:
+            return False
+    return True
+
+
+def fetch_ap_object(url: str) -> dict | None:
+    """Fetch an ActivityStreams object a remote payload pointed at.
+
+    Redirects are not followed: a redirect names a second address that the check
+    above never saw.
+    """
+    if not is_public_https_url(url):
+        log_evt("remote.object.refused", target_url=url)
+        return None
+    headers = {
+        "Accept": AP_MEDIA_TYPE,
+        "User-Agent": settings.ACTIVITYPUB_USER_AGENT,
+    }
+    try:
+        response = signed_get(
+            url,
+            headers=headers,
+            timeout=FETCH_TIMEOUT_S,
+            allow_redirects=False,
+            stream=True,
+        )
+        if response.status_code != 200:
+            log_evt("remote.object.failed", target_url=url, status=response.status_code)
+            return None
+        body = response.raw.read(FETCH_MAX_BYTES + 1, decode_content=True)
+    except (requests.RequestException, OSError) as exc:
+        log_evt("remote.object.failed", target_url=url, error_message=str(exc))
+        return None
+    if len(body) > FETCH_MAX_BYTES:
+        log_evt("remote.object.too_large", target_url=url)
+        return None
+    try:
+        data = json.loads(body)
+    except ValueError:
+        log_evt("remote.object.unreadable", target_url=url)
+        return None
+    return data if isinstance(data, dict) else None
 
 
 def wants_activitypub(request) -> bool:

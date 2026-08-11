@@ -17,8 +17,9 @@ from django.utils.dateparse import parse_date, parse_datetime
 
 from connectors.tmdb_connector import TMDbConnector
 from fedi.models import FediRemoteActor, FediRemoteReview
-from fedi.utils import absolute_url, ensure_movie
-from movies.models import Movie
+from fedi.utils import absolute_url, ensure_movie, fetch_ap_object
+from fedi.utils_remote import local_movie_id
+from movies.models import Movie, MovieAlias
 
 AS2 = "https://www.w3.org/ns/activitystreams"
 
@@ -51,8 +52,26 @@ TMDB_FIELDS = {
 }
 
 
-def ensure_movie_from_note(obj: dict) -> Movie | None:
+def ensure_movie_from_note(obj: dict, *, allow_fetch: bool = False) -> Movie | None:
     """Return the local film a note is about, creating it when it is unknown.
+
+    Resolution runs cheapest first: the identifiers the note carries, then the
+    film object it points at — this server's own page, an address already paired
+    with a film, and only then the network. ``allow_fetch`` stays off by default
+    so a page render can never turn into an outbound request; ingestion, which
+    runs off the request cycle, turns it on.
+    """
+    reference = _movie_reference(obj)
+    movie = _movie_from_identifiers(obj) or _movie_from_reference(
+        reference, allow_fetch=allow_fetch
+    )
+    if movie is not None:
+        remember_alias(movie, reference)
+    return movie
+
+
+def _movie_from_identifiers(obj: dict) -> Movie | None:
+    """Return the film named by the ``movie`` extension a note carries.
 
     ActivityStreams 2.0 Core §3.3 allows objects to be extended with
     non-standard properties such as ``movie``. MovieBuff uses ``tmdb_id`` and
@@ -97,6 +116,109 @@ def ensure_movie_from_note(obj: dict) -> Movie | None:
         # TMDB values arrive as strings and floats; reload so callers get them
         # with the types the model declares.
         movie.refresh_from_db()
+    return movie
+
+
+def _movie_reference(obj: dict) -> str:
+    """Return the address of the film object a note points at, if it names one.
+
+    Carried in ``tag`` the way NeoDB carries its catalogue items, so a server
+    that knows nothing of films still shows the note and ignores the entry.
+    """
+    for tag in obj.get("tag") or []:
+        if not isinstance(tag, dict) or tag.get("type") != MOVIE_TYPE:
+            continue
+        href = tag.get("href")
+        if isinstance(href, str) and href:
+            return href
+    return ""
+
+
+def remember_alias(movie: Movie, url: str) -> None:
+    """Record that ``url`` names ``movie``, so it resolves without asking again."""
+    if not url or local_movie_id(url) is not None:
+        return
+    MovieAlias.objects.get_or_create(url=url, defaults={"movie": movie})
+
+
+def _movie_from_reference(reference: str, *, allow_fetch: bool) -> Movie | None:
+    """Return the film a peer's address names, fetching it only when allowed."""
+    if not reference:
+        return None
+    local_id = local_movie_id(reference)
+    if local_id is not None:
+        return Movie.objects.filter(id=local_id).first()
+    alias = MovieAlias.objects.filter(url=reference).select_related("movie").first()
+    if alias is not None:
+        return alias.movie
+    if not allow_fetch:
+        return None
+    data = fetch_ap_object(reference)
+    if not isinstance(data, dict):
+        return None
+    # A document is only allowed to speak for the address it was fetched from.
+    if data.get("id") != reference:
+        return None
+    return _movie_from_catalogue_object(data)
+
+
+def _identifiers_in(data: dict) -> tuple[int | None, str]:
+    """Return the TMDB and IMDb ids a catalogue object carries, however spelled."""
+    tmdb_id = data.get("tmdb_id")
+    try:
+        tmdb_id = int(tmdb_id) if tmdb_id is not None else None
+    except (TypeError, ValueError):
+        tmdb_id = None
+    imdb_id = data.get("imdb")
+    imdb_id = imdb_id if isinstance(imdb_id, str) else ""
+    for url in _external_urls(data):
+        match = _TMDB_URL_RE.match(url)
+        if match and tmdb_id is None:
+            tmdb_id = int(match.group(1))
+        match = _IMDB_URL_RE.match(url)
+        if match and not imdb_id:
+            imdb_id = match.group(1)
+    return tmdb_id, imdb_id
+
+
+def _external_urls(data: dict) -> list[str]:
+    """Return the addresses a catalogue object lists for the same film."""
+    urls = []
+    for resource in data.get("external_resources") or []:
+        if isinstance(resource, dict) and isinstance(resource.get("url"), str):
+            urls.append(resource["url"])
+    return urls
+
+
+def _movie_from_catalogue_object(data: dict) -> Movie | None:
+    """Return the local film a peer's catalogue object describes.
+
+    A peer republishes the addresses it already pairs with the film, so one of
+    them may be this server's own page — which settles the question without
+    matching identifiers at all.
+    """
+    for url in _external_urls(data):
+        local_id = local_movie_id(url)
+        if local_id is not None:
+            movie = Movie.objects.filter(id=local_id).first()
+            if movie is not None:
+                return movie
+
+    tmdb_id, imdb_id = _identifiers_in(data)
+    if tmdb_id is None and not imdb_id:
+        return None
+    name = data.get("name")
+    summary = data.get("summary")
+    movie = ensure_movie(
+        tmdb_id=tmdb_id,
+        imdb_id=imdb_id,
+        title=name if isinstance(name, str) else "",
+        overview=summary if isinstance(summary, str) else "",
+        tmdb_poster_path="",
+    )
+    for url in _external_urls(data):
+        if not (_TMDB_URL_RE.match(url) or _IMDB_URL_RE.match(url)):
+            remember_alias(movie, url)
     return movie
 
 
@@ -212,7 +334,8 @@ def upsert_remote_review(
     if not isinstance(ap_id, str) or not ap_id:
         return None
 
-    movie = ensure_movie_from_note(obj)
+    # Ingestion is where a film may be fetched: it runs off the request cycle.
+    movie = ensure_movie_from_note(obj, allow_fetch=True)
     rating = _rating_of(obj)
     review = obj.get("review")
     # Kept as the plain text it is sent as, and escaped where it is rendered.
