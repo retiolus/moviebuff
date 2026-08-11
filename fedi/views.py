@@ -56,7 +56,12 @@ from .utils import (
     sanitize_remote_html,
     save_activity,
 )
-from .utils_remote import parse_remote_movie_activity
+from .utils_remote import (
+    local_movie_id,
+    local_movie_id_in,
+    localize_movie_links,
+    parse_remote_movie_activity,
+)
 from .tasks import (
     _queue,
     backfill_posts,
@@ -127,19 +132,14 @@ def _is_activitypub_content_type(request) -> bool:
     return False
 
 
-_movie_re = re.compile(r"/movies/details/(?P<id>\d+)")
+def _movie_id_from_links(obj: dict) -> int | None:
+    """Return the film a note links to, when this server is the one serving it."""
+    return local_movie_id_in(obj.get("content")) or local_movie_id(obj.get("url"))
 
 
-def _extract_movie_id(url: str | None) -> int | None:
-    if not url:
-        return None
-    match = _movie_re.search(url)
-    if match:
-        try:
-            return int(match.group("id"))
-        except ValueError:
-            return None
-    return None
+def _movie_page(movie) -> str:
+    """Return the path of this server's page for ``movie``."""
+    return reverse("movie_details", args=[movie.id]) if movie else ""
 
 
 def _build_tags(obj: dict) -> list[str]:
@@ -338,10 +338,7 @@ def render_timeline(request, user):
             movie_ids.append(movie.id)
             note_movies[obj.get("id", "")] = movie.id
         else:
-            mid = (
-                _extract_movie_id(obj.get("content"))
-                or _extract_movie_id(obj.get("url"))
-            )
+            mid = _movie_id_from_links(obj)
             if mid:
                 movie_ids.append(mid)
                 note_movies[obj.get("id", "")] = mid
@@ -363,6 +360,7 @@ def render_timeline(request, user):
         url = obj.get("url")
         mid = note_movies.get(obj.get("id"))
         movie = movies.get(mid) if mid else None
+        movie_page = _movie_page(movie)
         title = movie.title if movie else obj.get("content", "")
         year = (
             movie.release_date.year if movie and movie.release_date else None
@@ -377,7 +375,7 @@ def render_timeline(request, user):
             parts.append(f"Rated {rating}/5")
         if review:
             parts.append(f"<p>{_sanitize_html(review)}</p>")
-        content = "<br>".join([p for p in parts if p])
+        content = localize_movie_links("<br>".join([p for p in parts if p]), movie_page)
         tags = _build_tags(obj)
         created = act["created_at"]
         note_id = obj.get("id")
@@ -396,7 +394,7 @@ def render_timeline(request, user):
         activities.append(
             {
                 "headline_text": headline_text,
-                "headline_href": url,
+                "headline_href": movie_page or url,
                 "thumb_url": poster,
                 "body_html": mark_safe(content),
                 "tags": tags,
@@ -485,9 +483,7 @@ def subscribed_timeline(request):
             movie_ids.append(movie.id)
             note_movies[obj.get("id", "")] = movie.id
         else:
-            mid = _extract_movie_id(obj.get("content")) or _extract_movie_id(
-                obj.get("url")
-            )
+            mid = _movie_id_from_links(obj)
             if mid:
                 movie_ids.append(mid)
                 note_movies[obj.get("id", "")] = mid
@@ -509,6 +505,7 @@ def subscribed_timeline(request):
         url = obj.get("url")
         mid = note_movies.get(obj.get("id"))
         movie = movies.get(mid) if mid else None
+        movie_page = _movie_page(movie)
         title = movie.title if movie else obj.get("content", "")
         year = movie.release_date.year if movie and movie.release_date else None
         attachment_url = _attachment_url(obj)
@@ -522,7 +519,7 @@ def subscribed_timeline(request):
             parts.append(f"Rated {rating}/5")
         if review:
             parts.append(f"<p>{_sanitize_html(review)}</p>")
-        content = "<br>".join([p for p in parts if p])
+        content = localize_movie_links("<br>".join([p for p in parts if p]), movie_page)
         tags = _tags_from_parsed(parsed) if parsed else _build_tags(obj)
         created = act["created_at"]
         note_id = obj.get("id")
@@ -557,7 +554,7 @@ def subscribed_timeline(request):
         activities.append(
             {
                 "headline_text": headline_text,
-                "headline_href": url,
+                "headline_href": movie_page or url,
                 "thumb_url": poster,
                 "body_html": mark_safe(content),
                 "tags": tags,
@@ -609,9 +606,7 @@ def local_timeline(request):
             movie_ids.append(movie.id)
             note_movies[obj.get("id", "")] = movie.id
         else:
-            mid = _extract_movie_id(obj.get("content")) or _extract_movie_id(
-                obj.get("url")
-            )
+            mid = _movie_id_from_links(obj)
             if mid:
                 movie_ids.append(mid)
                 note_movies[obj.get("id", "")] = mid
@@ -633,6 +628,7 @@ def local_timeline(request):
         url = obj.get("url")
         mid = note_movies.get(obj.get("id"))
         movie = movies.get(mid) if mid else None
+        movie_page = _movie_page(movie)
         title = movie.title if movie else obj.get("content", "")
         year = movie.release_date.year if movie and movie.release_date else None
         attachment_url = _attachment_url(obj)
@@ -645,7 +641,7 @@ def local_timeline(request):
             parts.append(f"Rated {rating}/5")
         if review:
             parts.append(f"<p>{_sanitize_html(review)}</p>")
-        content = "<br>".join([p for p in parts if p])
+        content = localize_movie_links("<br>".join([p for p in parts if p]), movie_page)
         tags = _build_tags(obj)
         created = act["created_at"]
         note_id = obj.get("id")
@@ -669,7 +665,7 @@ def local_timeline(request):
         activities.append(
             {
                 "headline_text": headline_text,
-                "headline_href": url,
+                "headline_href": movie_page or url,
                 "thumb_url": poster,
                 "body_html": mark_safe(content),
                 "tags": tags,
@@ -762,9 +758,7 @@ def remote_profile(request, actor_host, username):
             movie_ids.append(movie.id)
             note_movies[obj.get("id", "")] = movie.id
         else:
-            mid = _extract_movie_id(obj.get("content")) or _extract_movie_id(
-                obj.get("url")
-            )
+            mid = _movie_id_from_links(obj)
             if mid:
                 movie_ids.append(mid)
                 note_movies[obj.get("id", "")] = mid
@@ -788,6 +782,7 @@ def remote_profile(request, actor_host, username):
         url = obj.get("url")
         mid = note_movies.get(obj.get("id"))
         movie = movies.get(mid) if mid else None
+        movie_page = _movie_page(movie)
         title = movie.title if movie else obj.get("content", "")
         year = movie.release_date.year if movie and movie.release_date else None
         attachment_url = _attachment_url(obj)
@@ -801,7 +796,7 @@ def remote_profile(request, actor_host, username):
             parts.append(f"Rated {rating}/5")
         if review:
             parts.append(f"<p>{_sanitize_html(review)}</p>")
-        content = "<br>".join([p for p in parts if p])
+        content = localize_movie_links("<br>".join([p for p in parts if p]), movie_page)
         created = act["created_at"]
         note_id = obj.get("id")
         replies = reply_counts.get(note_id, 0)
@@ -818,7 +813,7 @@ def remote_profile(request, actor_host, username):
         activities.append(
             {
                 "headline_text": headline_text,
-                "headline_href": url,
+                "headline_href": movie_page or url,
                 "thumb_url": poster,
                 "body_html": mark_safe(content),
                 "tags": act["tags"],
@@ -1634,8 +1629,9 @@ def note_object(request, note_uuid):
     url = obj.get("url")
     movie = _ensure_movie_from_note(obj)
     if not movie:
-        mid = _extract_movie_id(obj.get("content")) or _extract_movie_id(url)
+        mid = _movie_id_from_links(obj)
         movie = Movie.objects.filter(id=mid).first() if mid else None
+    movie_page = _movie_page(movie)
     title = movie.title if movie else obj.get("content", "")
     year = movie.release_date.year if movie and movie.release_date else None
     attachment_url = _attachment_url(obj)
@@ -1648,7 +1644,9 @@ def note_object(request, note_uuid):
         parts.append(f"Rated {rating}/5")
     if review:
         parts.append(f"<p>{_sanitize_html(review)}</p>")
-    content = mark_safe("<br>".join([p for p in parts if p]))
+    content = mark_safe(
+        localize_movie_links("<br>".join([p for p in parts if p]), movie_page)
+    )
     tags = _build_tags(obj)
     created = act.created_at
     reply_count = (
