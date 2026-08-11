@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 """Utilities for handling remote ActivityPub movie activities.
 
 ActivityStreams 2.0 Core §3.3 allows objects to be extended with
@@ -7,7 +5,72 @@ application-specific properties.  ``parse_remote_movie_activity`` validates
 and extracts the MovieBuff extension.
 """
 
+from __future__ import annotations
+
+import re
 from typing import Any, Dict, Optional
+from urllib.parse import urlparse
+
+from django.conf import settings
+
+# The film page every MovieBuff server serves, as its notes spell it.
+MOVIE_PATH = re.compile(r"^/movies/details/(?P<id>\d+)/?$")
+
+_HREF = re.compile(r'href="([^"]*)"')
+
+
+def _local_host() -> str:
+    """Return the host this server answers for."""
+    return (urlparse(settings.ACTIVITYPUB_DOMAIN).hostname or "").lower()
+
+
+def local_movie_id(url: str | None) -> int | None:
+    """Return the film ``url`` names, but only when this server serves it.
+
+    Every instance numbers its films its own way, so the same path on a peer
+    names a different film here. A foreign URL therefore yields nothing rather
+    than a plausible wrong answer.
+    """
+    if not url:
+        return None
+    parsed = urlparse(url)
+    host = (parsed.hostname or "").lower()
+    if host and host != _local_host():
+        return None
+    match = MOVIE_PATH.match(parsed.path)
+    if not match:
+        return None
+    try:
+        return int(match.group("id"))
+    except ValueError:  # pragma: no cover - the pattern only matches digits
+        return None
+
+
+def local_movie_id_in(html: str | None) -> int | None:
+    """Return the film a note of ours links to, from the first matching link."""
+    for href in _HREF.findall(html or ""):
+        movie_id = local_movie_id(href)
+        if movie_id is not None:
+            return movie_id
+    return None
+
+
+def localize_movie_links(html: str, movie_path: str) -> str:
+    """Point a note's film links at this server's page for the same film.
+
+    A peer writes its own address into the note it publishes. Once both servers
+    agree on which film is meant, following that link has no reason to leave the
+    site the reader is on.
+    """
+    if not html or not movie_path:
+        return html
+
+    def swap(match: re.Match) -> str:
+        if MOVIE_PATH.match(urlparse(match.group(1)).path):
+            return f'href="{movie_path}"'
+        return match.group(0)
+
+    return _HREF.sub(swap, html)
 
 
 def parse_remote_movie_activity(payload: Dict[str, Any]) -> Optional[Dict[str, Any]]:

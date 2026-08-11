@@ -3,7 +3,7 @@ from unittest.mock import patch
 
 from django.test import TestCase
 
-from fedi.views import _ensure_movie_from_note
+from fedi.services.movies import ensure_movie_from_note
 
 
 # A movie this instance has never seen, as TMDB describes it.
@@ -26,21 +26,21 @@ NOTE = {"movie": {"tmdb_id": 9323}}
 class EnsureMovieFromNoteTests(TestCase):
     """A movie discovered through federation must carry TMDB's own metadata."""
 
-    @patch("fedi.views.TMDbConnector")
+    @patch("fedi.services.movies.TMDbConnector")
     def test_release_date_comes_from_tmdb_rather_than_today(self, connector_cls):
         connector_cls.return_value.get_movie_details.return_value = TMDB_PAYLOAD
 
-        movie = _ensure_movie_from_note(NOTE)
+        movie = ensure_movie_from_note(NOTE)
 
         self.assertEqual(movie.release_date, date(1995, 11, 18))
 
-    @patch("fedi.views.TMDbConnector")
+    @patch("fedi.services.movies.TMDbConnector")
     def test_release_date_stays_unknown_when_tmdb_has_none(self, connector_cls):
         connector_cls.return_value.get_movie_details.return_value = {
             **TMDB_PAYLOAD,
             "release_date": "",
         }
 
-        movie = _ensure_movie_from_note(NOTE)
+        movie = ensure_movie_from_note(NOTE)
 
         self.assertIsNone(movie.release_date)

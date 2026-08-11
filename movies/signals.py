@@ -10,6 +10,7 @@ import mimetypes
 
 from .models import Watchlist, Watched
 from fedi.models import FediActivity
+from fedi.services.movies import movie_tag
 from fedi.utils import absolute_url, enqueue_fanout, should_publish_event, ap_actor
 from activities.utils import build_activity_content
 
@@ -69,6 +70,12 @@ def _upsert_review_note(user, movie, watched):
         if movie_obj:
             # ActivityStreams 2.0 § 3.3 allows custom extension properties
             note["movie"] = movie_obj
+        # The identifiers above only resolve for a peer reading the same
+        # catalogues; this points at the film itself, which anyone can fetch.
+        note["tag"] = [movie_tag(movie)]
+    if watched.watched_date:
+        # ActivityStreams 2.0 §4.5: when the viewing being described happened.
+        note["startTime"] = watched.watched_date.isoformat()
     if watched.rating is not None:
         # ActivityStreams 2.0 §5 allows custom extension properties
         note["rating"] = watched.rating
@@ -181,6 +188,7 @@ def _create_note(user, content, attachment_url=None, kind=None, movie=None):
         if movie_obj:
             # ActivityStreams 2.0 § 3.3 allows custom extension properties
             note["movie"] = movie_obj
+        note["tag"] = [movie_tag(movie)]
     if attachment_url:
         note["attachment"] = _build_attachment(attachment_url, movie)
 

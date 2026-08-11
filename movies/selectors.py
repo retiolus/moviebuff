@@ -1,6 +1,8 @@
 """Read queries about films, viewings and reviews."""
 
-from django.db.models import Avg, Count, OuterRef, Subquery
+from django.db.models import Avg, Count, F, OuterRef, Subquery
+
+from fedi.models import FediRemoteReview
 
 from .models import Watched
 
@@ -54,6 +56,43 @@ def logged_entry(movie, user):
     """
     entries = film_diary(movie, user)
     return entries.exclude(rating__isnull=True, review='').first() or entries.first()
+
+
+def _latest_remote_per_actor(movie):
+    """Return a subquery picking each peer account's most recent graded viewing."""
+    return Subquery(
+        FediRemoteReview.objects.filter(
+            movie=movie,
+            rating__isnull=False,
+            remote_actor=OuterRef('remote_actor'),
+        )
+        # A note without a published date sorts last rather than winning by
+        # default, which is what a NULL does in a plain descending order.
+        .order_by(F('published').desc(nulls_last=True), '-pk')
+        .values('pk')[:1]
+    )
+
+
+def federated_reviews(movie):
+    """Return the reviews peers published about ``movie``, most recent first."""
+    return (
+        FediRemoteReview.objects.filter(movie=movie)
+        .exclude(review='')
+        .select_related('remote_actor')
+    )
+
+
+def federated_rating(movie):
+    """Return the average grade peers gave ``movie`` and how many gave one.
+
+    Counted like the local one: an account that logged the film twice counts
+    once, with the grade it gave most recently. It only covers what reached this
+    server — accounts nobody here follows are not in it.
+    """
+    stats = FediRemoteReview.objects.filter(
+        movie=movie, rating__isnull=False, pk=_latest_remote_per_actor(movie)
+    ).aggregate(average=Avg('rating'), count=Count('rating'))
+    return stats['average'], stats['count']
 
 
 def watched_films(user):

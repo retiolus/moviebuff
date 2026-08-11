@@ -610,3 +610,18 @@ msgstr "Une nouvelle version est prête."
 #: moviebuff/templates/moviebuff/pwa/prompts.html:27
 msgid "Reload"
 msgstr "Recharger"
+
+#: movies/templates/movies/components/remote_review_row.html:22
+msgid "Read it where it was written"
+msgstr "Lire là où c'est écrit"
+
+#: movies/templates/movies/movie_details.html:172
+msgid "Fediverse"
+msgstr "Fédiverse"
+
+#: movies/templates/movies/movie_details.html:176
+#, python-format
+msgid "%(counter)s account elsewhere rated it"
+msgid_plural "%(counter)s accounts elsewhere rated it"
+msgstr[0] "%(counter)s compte ailleurs l'a noté"
+msgstr[1] "%(counter)s comptes ailleurs l'ont noté"
