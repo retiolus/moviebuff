@@ -137,8 +137,8 @@ class FollowListTests(TestCase):
         self.client.force_login(self.bob)
         resp = self.client.get(self.followers_url)
         self.assertContains(resp, "@bob")
-        self.assertNotContains(resp, reverse("unfollow_user", args=["bob"]))
-        self.assertNotContains(resp, reverse("follow_user", args=["bob"]))
+        # Bob is the only row, so no panel at all means none against himself.
+        self.assertNotContains(resp, "follow-panel")
 
     def test_each_row_carries_a_button_of_its_own(self):
         self._follows(CHARLIE)

@@ -518,6 +518,20 @@ msgstr "Paramètres"
 msgid "Logout"
 msgstr "Déconnexion"
 
+#: users/templates/users/user_profile.html:16
+#, python-format
+msgid "%(counter)s following"
+msgid_plural "%(counter)s following"
+msgstr[0] "%(counter)s abonnement"
+msgstr[1] "%(counter)s abonnements"
+
+#: users/templates/users/user_profile.html:17
+#, python-format
+msgid "%(counter)s follower"
+msgid_plural "%(counter)s followers"
+msgstr[0] "%(counter)s abonné"
+msgstr[1] "%(counter)s abonnés"
+
 #: moviebuff/pwa/views.py:70
 msgid "The timeline of films logged on this server"
 msgstr "Le fil des films vus sur ce serveur"
