@@ -28,6 +28,7 @@ from .utils import (
     same_host_path,
     normalize_ap_id,
     ap_actor,
+    same_actor,
     save_activity,
 )
 from .utils_actor import canonicalize_local_actor
@@ -112,6 +113,24 @@ def process_inbox_activity(self, inbox_activity_id):
         remote_actor_id = remote_actor_id.get("id")
     obj = activity.get("object")
     obj_id = obj.get("id") if isinstance(obj, dict) else obj
+
+    # A valid signature proves who held the key, and nothing more. Every branch
+    # below acts on the actor the *body* names, so without this the two can be
+    # different people: anyone able to run an instance signs with their own key,
+    # writes someone else's address in `actor`, and speaks in their name.
+    signer_id = signed_actor.get("id") or key_id.split("#", 1)[0]
+    if not same_actor(remote_actor_id, signer_id):
+        rec.status = FediInboxActivity.FAILED
+        rec.last_error = f"actor {remote_actor_id} is not the signer {signer_id}"
+        rec.save(update_fields=["status", "last_error"])
+        log_evt(
+            "inbox.actor.mismatch",
+            inbox_activity_id=rec.id,
+            type=activity_type,
+            actor=remote_actor_id,
+            signer=signer_id,
+        )
+        return False
 
     try:
         if activity_type == "Accept":
