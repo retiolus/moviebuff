@@ -26,7 +26,8 @@ MovieBuff invents no activity type. Everything it publishes is a `Create` — or
 an `Update` when a viewing is edited — whose object is a `Note`, so a server
 that knows nothing about films still shows something readable. What makes it a
 film is the `movie` extension on the note, described in
-[docs/README.md](docs/README.md).
+[docs/README.md](docs/README.md), and the `tag` entry pointing at the film
+itself.
 
 **A viewing, rated and reviewed**
 
@@ -46,7 +47,11 @@ film is the `movie` extension on the note, described in
     "url": "https://moviebuff.example/notes/<uuid>",
     "content": "Watched <a href=\"…/movies/details/123/\">Stalker (1979)</a> on 2026-08-10.<br>Rated 4.5/5 ⭐️⭐️⭐️⭐️½<br><p>Still the slowest hour I would happily lose again.</p>",
     "published": "2026-08-11T09:15:00+00:00",
+    "startTime": "2026-08-10T21:30:00+00:00",
     "movie": { "tmdb_id": 1398, "imdb_id": "tt0079944" },
+    "tag": [
+      { "type": "Movie", "href": "https://moviebuff.example/movies/details/123/", "name": "Stalker (1979)" }
+    ],
     "rating": 4.5,
     "review": "Still the slowest hour I would happily lose again.",
     "attachment": [
@@ -61,6 +66,78 @@ film is the `movie` extension on the note, described in
 **A film added to a watchlist** — the same envelope, with a note whose
 `content` reads `Added <a href="…">Stalker</a> to watchlist` and which carries
 the `movie` extension but neither `rating` nor `review`.
+
+### Talking about the same film as another server
+
+Every instance numbers its own catalogue, so the address a peer writes into a
+note names a film here only by accident. Reading an id out of a foreign address
+is therefore refused outright, and identity is established three ways instead,
+cheapest first.
+
+The `movie` extension carries `tmdb_id` and `imdb_id`. That settles it between
+two servers reading the same catalogues, which is most of them, and costs
+nothing.
+
+When it does not, the note's `tag` points at the film itself. The same address
+answers with the film when asked for ActivityStreams, and that document lists
+where the film is catalogued outside the Fediverse together with every address
+it has already been paired with:
+
+```json
+{
+  "id": "https://moviebuff.example/movies/details/123/",
+  "type": "Movie",
+  "name": "Stalker",
+  "release_date": "1979-05-13",
+  "imdb": "tt0079944",
+  "tmdb_id": 1398,
+  "external_resources": [
+    { "url": "https://www.themoviedb.org/movie/1398" },
+    { "url": "https://www.imdb.com/title/tt0079944/" },
+    { "url": "https://peer.example/movies/details/7/" }
+  ]
+}
+```
+
+`Movie`, `imdb` and `external_resources` are spelled the way NeoDB spells them,
+because identity is the one thing two catalogues must agree on and a private
+vocabulary for it agrees with nobody. Interoperability with a running NeoDB
+instance has not been tested.
+
+Resolving a peer's address tries this server's own pages, then addresses already
+paired with a film, and only then the network — and the network only while
+ingesting, never while rendering a page. Since a peer republishes the pairings
+it holds, one of them may be an address here, which settles the question without
+matching identifiers at all; each new pairing is kept, so agreements between two
+servers accumulate into one identity across all of them.
+
+An address taken out of a payload is checked before it is dialled: HTTPS only,
+every address the name resolves to has to be global, redirects are refused, the
+reply is size-bounded, and a document is only trusted to speak for the address
+it was fetched from.
+
+### Reviews from other servers
+
+A viewing delivered by an account somebody here follows is filed against the
+local film as it arrives, and appears on that film's page under the reviews
+written here, with the handle that wrote it and a link back to the note on its
+own server.
+
+Their grades are averaged apart from the members'. The two are not the same
+measurement: ActivityPub delivers only what the accounts this server follows
+publish, so a federated average covers what happened to reach here and claims
+nothing more.
+
+Entries are keyed on the note's object id, not on the activity that carried it.
+An edit arrives as an `Update` with a fresh activity id naming the same object,
+so it replaces the entry; a `Delete` removes it; and an edit that takes away
+both the grade and the text drops it rather than leaving an empty review behind.
+
+Only what arrives from now on is filed this way, so a server that already holds
+delivered viewings files them once with
+`python manage.py backfill_remote_reviews`. It can be run again safely, and
+`--fetch` lets it dereference the films it could not resolve from the
+identifiers alone.
 
 ### Follow and subscribed timeline
 
