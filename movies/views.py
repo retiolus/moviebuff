@@ -3,6 +3,7 @@ from django.contrib import messages
 from django.core.paginator import Paginator
 from django.shortcuts import render, get_object_or_404, redirect
 from django.http import JsonResponse
+from django.urls import reverse
 from django.template.loader import render_to_string
 from django.utils import timezone
 from django.utils.translation import gettext as _
@@ -12,7 +13,14 @@ from django.contrib.auth.decorators import login_required
 from django.utils.html import escape, format_html
 from django.utils.timesince import timesince
 from .models import Movie, Watched, Watchlist, CustomWatchlist, CustomWatchlistItem
-from .selectors import film_diary, film_reviews, logged_entry, member_rating
+from .selectors import (
+    federated_rating,
+    federated_reviews,
+    film_diary,
+    film_reviews,
+    logged_entry,
+    member_rating,
+)
 from .utils import tmdb_poster_url
 from connectors.tmdb_connector import TMDbConnector
 from django.conf import settings
@@ -113,6 +121,7 @@ def movie_details(request, movie_id):
     ]
 
     average, rating_count = member_rating(movie)
+    fedi_average, fedi_rating_count = federated_rating(movie)
 
     return render(
         request,
@@ -127,6 +136,9 @@ def movie_details(request, movie_id):
             'reviews': reviews,
             'member_rating_average': average,
             'member_rating_count': rating_count,
+            'fedi_reviews': [_remote_review_row(entry) for entry in federated_reviews(movie)],
+            'fedi_rating_average': fedi_average,
+            'fedi_rating_count': fedi_rating_count,
         },
     )
 
@@ -143,6 +155,23 @@ def _review_row(entry, own=False, meta=None):
         'review': entry.review,
         'own': own,
         'meta': meta,
+    }
+
+
+def _remote_review_row(entry):
+    """Shape a review read from a peer for the film page."""
+    actor = entry.remote_actor
+    return {
+        'handle': f'@{actor.username}@{actor.host}',
+        'display_name': actor.display_name or actor.username,
+        'avatar_url': actor.avatar_url,
+        'profile_url': reverse('remote_profile', args=[actor.host, actor.username]),
+        'rating': entry.rating,
+        'review': entry.review,
+        # A peer only tells us when it was watched if it says so; the date the
+        # note was published stands in, rather than showing nothing.
+        'date': entry.watched_date or entry.published,
+        'permalink': entry.url or entry.ap_id,
     }
 
 
