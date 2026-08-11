@@ -75,11 +75,13 @@
 
           <section class="mt-5" aria-labelledby="film-reviews-title">
             <h2 id="film-reviews-title" class="film-section-title mb-2">{% translate "Reviews" %}</h2>
-            {% if reviews %}
-              {% for review in reviews %}
-                {% include 'movies/components/review_row.html' %}
-              {% endfor %}
-            {% else %}
+            {% for review in reviews %}
+              {% include 'movies/components/review_row.html' %}
+            {% endfor %}
+            {% for review in fedi_reviews %}
+              {% include 'movies/components/remote_review_row.html' %}
+            {% endfor %}
+            {% if not reviews and not fedi_reviews %}
               <p class="text-secondary py-3 mb-0">{% translate "No one has reviewed this film yet." %}</p>
             {% endif %}
           </section>
@@ -174,6 +176,16 @@
                 </p>
               {% else %}
                 <p class="small text-secondary mb-0">{% translate "No member has rated this film yet." %}</p>
+              {% endif %}
+
+              {% if fedi_rating_count %}
+                <div class="d-flex justify-content-between align-items-baseline border-top mt-3 pt-3">
+                  <span class="small text-secondary">{% translate "Fediverse" %}</span>
+                  <span><span class="fw-semibold">{{ fedi_rating_average|floatformat:1 }}</span><span class="small text-secondary">/5</span></span>
+                </div>
+                <p class="small text-secondary mb-0">
+                  {% blocktranslate count counter=fedi_rating_count %}{{ counter }} account elsewhere rated it{% plural %}{{ counter }} accounts elsewhere rated it{% endblocktranslate %}
+                </p>
               {% endif %}
 
               {% if movie.tmdb_vote_average %}

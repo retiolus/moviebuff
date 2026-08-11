@@ -1,0 +1,140 @@
+from unittest.mock import patch
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase, override_settings
+from django.urls import reverse
+from django.utils import timezone
+
+from fedi.models import FediActivity
+from fedi.services.movies import movie_ap_object
+from movies.models import Movie, MovieAlias, Watched
+
+PEER_FILM = "https://peer.example/movies/details/4/"
+
+
+def catalogue_object(**overrides):
+    """Return the film object a peer serves at its own film address."""
+    data = {
+        "id": PEER_FILM,
+        "type": "Movie",
+        "url": PEER_FILM,
+        "name": "Gladiator",
+        "imdb": "tt0172495",
+        "tmdb_id": 98,
+        "external_resources": [
+            {"url": "https://www.themoviedb.org/movie/98"},
+            {"url": "https://www.imdb.com/title/tt0172495/"},
+        ],
+    }
+    data.update(overrides)
+    return data
+
+
+@override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
+class MovieApObjectTests(TestCase):
+    def setUp(self):
+        self.movie = Movie.objects.create(
+            tmdb_id=98,
+            imdb_id="tt0172495",
+            title="Gladiator",
+            overview="A general turned gladiator.",
+            release_date="2000-05-01",
+            tmdb_poster_path="/poster.jpg",
+        )
+
+    def test_the_object_speaks_for_the_address_it_is_served_at(self):
+        obj = movie_ap_object(self.movie)
+        expected = f"https://example.com/movies/details/{self.movie.id}/"
+
+        self.assertEqual(obj["id"], expected)
+        self.assertEqual(obj["url"], expected)
+        self.assertEqual(obj["type"], "Movie")
+
+    def test_the_object_carries_the_identifiers_a_peer_matches_on(self):
+        obj = movie_ap_object(self.movie)
+
+        self.assertEqual(obj["imdb"], "tt0172495")
+        self.assertEqual(obj["tmdb_id"], 98)
+        self.assertEqual(obj["release_date"], "2000-05-01")
+        urls = [resource["url"] for resource in obj["external_resources"]]
+        self.assertIn("https://www.themoviedb.org/movie/98", urls)
+        self.assertIn("https://www.imdb.com/title/tt0172495/", urls)
+
+    def test_the_object_republishes_the_addresses_it_has_been_paired_with(self):
+        MovieAlias.objects.create(movie=self.movie, url=PEER_FILM)
+
+        urls = [r["url"] for r in movie_ap_object(self.movie)["external_resources"]]
+
+        self.assertIn(PEER_FILM, urls)
+
+
+@override_settings(
+    ACTIVITYPUB_ENABLED=True,
+    ACTIVITYPUB_DOMAIN="https://example.com",
+    ROOT_URLCONF="moviebuff.urls",
+)
+class FilmAddressNegotiationTests(TestCase):
+    def setUp(self):
+        self.movie = Movie.objects.create(
+            tmdb_id=98, title="Gladiator", overview="", tmdb_poster_path=""
+        )
+
+    def test_a_peer_asking_for_activitystreams_gets_the_film(self):
+        response = self.client.get(
+            reverse("movie_details", args=[self.movie.id]),
+            headers={"accept": "application/activity+json"},
+        )
+
+        self.assertEqual(response["Content-Type"], "application/activity+json")
+        # Locale negotiation adds its own entry; only ours has to be there.
+        self.assertIn("Accept", response["Vary"].split(", "))
+        self.assertEqual(response.json()["type"], "Movie")
+
+    def test_a_browser_still_gets_the_page(self):
+        with patch("movies.views.TMDbConnector") as connector:
+            connector.return_value.get_movie_details.return_value = {}
+            response = self.client.get(reverse("movie_details", args=[self.movie.id]))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("text/html", response["Content-Type"])
+
+
+@override_settings(
+    ACTIVITYPUB_ENABLED=True,
+    ACTIVITYPUB_DOMAIN="https://example.com",
+    ROOT_URLCONF="moviebuff.urls",
+)
+class NoteReferencesTheFilmTests(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.user = User.objects.create_user(username="alice", password="pwd")
+        profile = self.user.userprofile
+        profile.fedi_enabled = True
+        profile.save()
+        self.movie = Movie.objects.create(
+            tmdb_id=98,
+            imdb_id="tt0172495",
+            title="Gladiator",
+            overview="",
+            release_date="2000-05-01",
+            tmdb_poster_path="",
+        )
+
+    def test_a_viewing_points_at_the_film_and_says_when(self):
+        watched = Watched.objects.create(
+            user=self.user, movie=self.movie, watched_date=timezone.now()
+        )
+
+        obj = FediActivity.objects.order_by("-id").first().payload["object"]
+
+        self.assertEqual(
+            obj["tag"],
+            [
+                {
+                    "type": "Movie",
+                    "href": f"https://example.com/movies/details/{self.movie.id}/",
+                    "name": "Gladiator (2000)",
+                }
+            ],
+        )
+        self.assertTrue(obj["startTime"].startswith(str(watched.watched_date.date())))

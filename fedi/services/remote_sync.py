@@ -16,6 +16,7 @@ from django.utils import timezone
 
 from fedi.models import FediRemoteActivity, FediRemoteActor
 from fedi.services.collections import collection_items
+from fedi.services.movies import forget_remote_review, upsert_remote_review
 from fedi.utils import fetch_actor, is_moviebuff_actor, sanitize_remote_html
 from moviebuff.logs import log_evt
 
@@ -75,6 +76,11 @@ def _store(remote_actor: FediRemoteActor, ap_id: str, payload: dict) -> bool:
             "payload": payload,
         },
     )
+    # Filed against the film here and now, while the payload is at hand: the
+    # pages that show it must not resolve a film, let alone fetch one, inline.
+    obj = payload.get("object")
+    if isinstance(obj, dict):
+        upsert_remote_review(remote_actor, obj)
     return created
 
 
@@ -168,6 +174,7 @@ def forget_remote_object(remote_actor_id: str, object_id: str) -> int:
     removed, _ = FediRemoteActivity.objects.filter(
         remote_actor_id=remote_actor_id, payload__object__id=object_id
     ).delete()
+    forget_remote_review(object_id)
     if removed:
         log_evt(
             "remote.record.deleted", remote_actor=remote_actor_id, object_id=object_id

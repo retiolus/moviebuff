@@ -34,10 +34,14 @@ from django.urls import reverse
 from django.conf import settings
 from urllib.parse import urlparse
 from fedi.views import (
-    _extract_movie_id,
     _sanitize_html,
     TIMELINE_PAGE_SIZE,
     _attachment_url,
+)
+from fedi.utils_remote import (
+    local_movie_id,
+    local_movie_id_in,
+    localize_movie_links,
 )
 from fedi.utils import enqueue_fanout, ap_actor
 from fedi.selectors import follow_counts, follow_panel
@@ -343,9 +347,8 @@ def user_profile(request, username):
         note_ids = []
         for act in page_obj.object_list:
             obj = act["payload"].get("object", {})
-            mid = (
-                _extract_movie_id(obj.get("content"))
-                or _extract_movie_id(obj.get("url"))
+            mid = local_movie_id_in(obj.get("content")) or local_movie_id(
+                obj.get("url")
             )
             if mid:
                 movie_ids.append(mid)
@@ -365,8 +368,9 @@ def user_profile(request, username):
             obj = act["payload"].get("object", {})
             url = obj.get("url")
             note_id = obj.get("id")
-            mid = _extract_movie_id(obj.get("content")) or _extract_movie_id(url)
+            mid = local_movie_id_in(obj.get("content")) or local_movie_id(url)
             movie = movies.get(mid)
+            movie_page = reverse("movie_details", args=[movie.id]) if movie else ""
             title = movie.title if movie else obj.get("content", "")
             year = movie.release_date.year if movie and movie.release_date else None
             attachment_url = _attachment_url(obj)
@@ -379,7 +383,9 @@ def user_profile(request, username):
                 parts.append(f"Rated {rating}/5")
             if review:
                 parts.append(f"<p>{_sanitize_html(review)}</p>")
-            content = "<br>".join([p for p in parts if p])
+            content = localize_movie_links(
+                "<br>".join([p for p in parts if p]), movie_page
+            )
             created = act["created_at"]
             replies = reply_counts.get(note_id, 0)
             meta = format_html(
@@ -396,7 +402,7 @@ def user_profile(request, username):
             activities.append(
                 {
                     "headline_text": headline_text,
-                    "headline_href": url,
+                    "headline_href": movie_page or url,
                     "thumb_url": poster,
                     "body_html": mark_safe(content),
                     "note_id": note_id,

@@ -174,6 +174,46 @@ class FediRemoteActivity(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
 
+class FediRemoteReview(models.Model):
+    """A viewing a peer published, filed under the film it is about.
+
+    Keyed on the Note's object id and not on the activity that carried it: an
+    edit arrives as an ``Update`` with a fresh activity id but the same object,
+    so the row is replaced rather than duplicated (ActivityPub §6.3).
+    """
+
+    ap_id = models.URLField(unique=True)
+    remote_actor = models.ForeignKey(
+        FediRemoteActor, on_delete=models.CASCADE, related_name="reviews"
+    )
+    movie = models.ForeignKey(
+        "movies.Movie", on_delete=models.CASCADE, related_name="remote_reviews"
+    )
+    rating = models.FloatField(null=True, blank=True)
+    review = models.TextField(blank=True)
+    # What the peer says it watched the film on, when it says so at all.
+    watched_date = models.DateField(null=True, blank=True)
+    published = models.DateTimeField(null=True, blank=True)
+    # The note on the instance that published it, so the origin stays reachable.
+    url = models.URLField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-published", "-pk"]
+        indexes = [models.Index(fields=["movie", "-published"])]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(rating__isnull=True)
+                | models.Q(rating__gte=0.0, rating__lte=5.0),
+                name="remote_review_rating_range",
+            ),
+        ]
+
+    def __str__(self) -> str:  # pragma: no cover - trivial
+        return f"RemoteReview<{self.ap_id}>"
+
+
 class FediRemoteState(models.Model):
     """Durable state for remote ActivityPub entities."""
 
