@@ -14,14 +14,8 @@ document.addEventListener('DOMContentLoaded', () => {
       const col = document.createElement('div');
       col.className = 'col';
       col.innerHTML = `
-        <div class="card h-100" aria-hidden="true">
-          <div class="ratio" style="--bs-aspect-ratio: 150%;">
-            <div class="card-img-top placeholder-glow w-100 h-100"></div>
-          </div>
-          <div class="card-body">
-            <h5 class="card-title placeholder-glow"><span class="placeholder col-6"></span></h5>
-            <p class="card-text placeholder-glow"><span class="placeholder col-7"></span></p>
-          </div>
+        <div class="card h-100 shadow-sm overflow-hidden placeholder-glow" aria-hidden="true">
+          <div class="ratio ratio-2x3"><span class="placeholder"></span></div>
         </div>`;
       grid.appendChild(col);
       placeholders.push(col);
