@@ -168,6 +168,14 @@ class FilmPageFederatedReviewTests(TestCase):
         self.assertContains(response, "@bob@peer.example")
         self.assertContains(response, reverse("remote_profile", args=["peer.example", "bob"]))
 
+    def test_a_grade_with_nothing_written_under_it_still_shows(self):
+        FediRemoteReview.objects.update(review="")
+
+        response = self.client.get(reverse("movie_details", args=[self.movie.id]))
+
+        self.assertContains(response, "@bob@peer.example")
+        self.assertNotContains(response, "No one has reviewed this film yet")
+
     def test_the_film_page_averages_what_peers_graded(self):
         response = self.client.get(reverse("movie_details", args=[self.movie.id]))
 
