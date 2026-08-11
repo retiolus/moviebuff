@@ -45,6 +45,7 @@ def follow_panel(
     unfollow_url: str,
     state_url: str,
     handle: str = "",
+    next_url: str = "",
 ) -> dict:
     """Return the context the follow button needs to render its three states."""
     following = following_for(viewer, target_actor_id)
@@ -66,5 +67,6 @@ def follow_panel(
         "unfollow_url": unfollow_url,
         "state_url": state_url,
         "handle": handle,
+        "next_url": next_url,
         "can_act": viewer is not None and viewer.is_authenticated,
     }

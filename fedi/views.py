@@ -12,6 +12,8 @@ from django.utils.safestring import mark_safe
 from django.utils.timesince import timesince
 from django.utils.html import format_html
 from django.utils.dateparse import parse_datetime
+from django.utils.encoding import iri_to_uri
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils import timezone
 from urllib.parse import urlparse
 from math import ceil
@@ -883,6 +885,18 @@ def _resolve_remote_actor(actor_host, username):
     return actor_id
 
 
+def _safe_next(request):
+    """Return the caller's ``next`` when it points back into this site."""
+    candidate = request.POST.get("next", "")
+    if candidate and url_has_allowed_host_and_scheme(
+        candidate,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        return iri_to_uri(candidate)
+    return ""
+
+
 def _follow_response(request, panel, redirect_to, *, message=None):
     """Swap the button in place for HTMX, otherwise redirect with a toast."""
     if request.headers.get("HX-Request"):
@@ -891,7 +905,9 @@ def _follow_response(request, panel, redirect_to, *, message=None):
         )
     if message:
         messages.success(request, message)
-    return redirect(redirect_to)
+    # A follow acted on from a list belongs back on that list, not on the
+    # profile of whoever was followed.
+    return redirect(_safe_next(request) or redirect_to)
 
 
 @login_required

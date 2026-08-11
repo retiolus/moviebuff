@@ -12,7 +12,7 @@ settling the panel refreshes itself, so an Accept lands without a page reload.
       </span>
       <form method="post" action="{{ follow.unfollow_url }}"
             hx-post="{{ follow.unfollow_url }}" hx-target="#{{ follow.panel_id }}" hx-swap="outerHTML">
-        {% csrf_token %}
+        {% csrf_token %}{% if follow.next_url %}<input type="hidden" name="next" value="{{ follow.next_url }}">{% endif %}
         <button type="submit" class="btn btn-outline-secondary btn-sm">{% translate "Unfollow" %}</button>
       </form>
     {% elif follow.is_pending %}
@@ -21,7 +21,7 @@ settling the panel refreshes itself, so an Accept lands without a page reload.
       </span>
       <form method="post" action="{{ follow.unfollow_url }}"
             hx-post="{{ follow.unfollow_url }}" hx-target="#{{ follow.panel_id }}" hx-swap="outerHTML">
-        {% csrf_token %}
+        {% csrf_token %}{% if follow.next_url %}<input type="hidden" name="next" value="{{ follow.next_url }}">{% endif %}
         <button type="submit" class="btn btn-outline-secondary btn-sm">{% translate "Cancel request" %}</button>
       </form>
       <p class="small text-secondary w-100 mb-0">
@@ -34,7 +34,7 @@ settling the panel refreshes itself, so an Accept lands without a page reload.
     {% else %}
       <form method="post" action="{{ follow.follow_url }}"
             hx-post="{{ follow.follow_url }}" hx-target="#{{ follow.panel_id }}" hx-swap="outerHTML">
-        {% csrf_token %}
+        {% csrf_token %}{% if follow.next_url %}<input type="hidden" name="next" value="{{ follow.next_url }}">{% endif %}
         <button type="submit" class="btn btn-primary btn-sm">
           <i class="bi bi-person-plus me-1" aria-hidden="true"></i>{% translate "Follow" %}
         </button>
