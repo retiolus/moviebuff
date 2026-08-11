@@ -66,7 +66,15 @@ from .tasks import (
 )
 from .services.remote_sync import sync_is_due
 from .utils_actor import canonicalize_local_actor
-from fedi.selectors import follow_panel
+from fedi.selectors import (
+    FOLLOW_LIST_PAGE_SIZE,
+    FOLLOWERS,
+    FOLLOWING,
+    follow_counts,
+    follow_panel,
+    follow_rows,
+    relations_of,
+)
 from fedi.swr import schedule_revalidation
 from fedi.sse import event_stream
 from fedi.actors.services import create_following, delete_following
@@ -1381,14 +1389,87 @@ def outbox(request, username):
     return response
 
 
+def _wants_collection_json(request) -> bool:
+    """Return True when a peer asks a follow collection for its wire form."""
+    accept = request.META.get("HTTP_ACCEPT", "")
+    return "application/activity+json" in accept or "application/ld+json" in accept
+
+
+def _row_follow_panel(request, row, *, next_url, relation):
+    """Return the button for one row of a follow list."""
+    if row["is_local"]:
+        args = [row["username"]]
+        names = ("follow_user", "unfollow_user", "follow_state_user")
+    else:
+        args = [row["host"], row["username"]]
+        names = ("follow_remote", "unfollow_remote", "follow_state_remote")
+    follow_url, unfollow_url, state_url = (reverse(n, args=args) for n in names)
+    return follow_panel(
+        request.user,
+        row["actor_id"],
+        follow_url=follow_url,
+        unfollow_url=unfollow_url,
+        state_url=state_url,
+        handle=row["handle"],
+        next_url=next_url,
+        # One poll per pending row would turn a page into a burst of requests.
+        live=False,
+        relation=relation,
+    )
+
+
+def _follow_collection_page(request, username, *, kind):
+    """Render the readable side of a followers or following collection."""
+    User = get_user_model()
+    user = get_object_or_404(User, username=username)
+    profile = get_or_create_profile(user)
+    is_owner = request.user.is_authenticated and request.user == user
+    # A member who left the Fediverse keeps their own lists, and shows nobody else.
+    if not profile.fedi_enabled and not is_owner:
+        raise Http404
+
+    actor = getattr(user, "fediactor", None)
+    rows = follow_rows(actor, kind, include_pending=is_owner)
+    page_obj = Paginator(rows, FOLLOW_LIST_PAGE_SIZE).get_page(request.GET.get("page"))
+    here = request.get_full_path()
+    relations = relations_of(request.user, [r["actor_id"] for r in page_obj.object_list])
+    for row in page_obj.object_list:
+        row["is_self"] = (
+            row["is_local"]
+            and request.user.is_authenticated
+            and row["username"] == request.user.username
+        )
+        row["follow"] = (
+            None
+            if row["is_self"] or not row["actionable"]
+            else _row_follow_panel(
+                request,
+                row,
+                next_url=here,
+                relation=relations.get(row["actor_id"]),
+            )
+        )
+    return render(
+        request,
+        "fedi/follow_list.html",
+        {
+            "profile_user": user,
+            "active_tab": kind,
+            "rows": page_obj.object_list,
+            "page_obj": page_obj,
+            "is_owner": is_owner,
+            "counts": follow_counts(actor, include_pending=is_owner),
+        },
+    )
+
+
 def followers(request, username):
     """Return a paginated followers collection for a local user."""
     if not settings.ACTIVITYPUB_ENABLED:
         raise Http404
 
-    accept = request.META.get("HTTP_ACCEPT", "")
-    if "application/activity+json" not in accept and "application/ld+json" not in accept:
-        raise Http404
+    if not _wants_collection_json(request):
+        return _follow_collection_page(request, username, kind=FOLLOWERS)
 
     User = get_user_model()
     try:
@@ -1449,9 +1530,8 @@ def following(request, username):
     if not settings.ACTIVITYPUB_ENABLED:
         raise Http404
 
-    accept = request.META.get("HTTP_ACCEPT", "")
-    if "application/activity+json" not in accept and "application/ld+json" not in accept:
-        raise Http404
+    if not _wants_collection_json(request):
+        return _follow_collection_page(request, username, kind=FOLLOWING)
 
     User = get_user_model()
     try:

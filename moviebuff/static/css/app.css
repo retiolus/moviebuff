@@ -3,3 +3,7 @@
 
 /* The navigation bar is fixed, and on a notched screen it sits under the status bar. */
 .app-body { padding-top: calc(56px + env(safe-area-inset-top, 0px)); }
+
+/* In a list the follow button keeps to its own column; left to itself the note
+   under a pending request would stretch the panel across the whole row. */
+.follow-row .follow-panel { max-width: 24rem; justify-content: flex-end; }

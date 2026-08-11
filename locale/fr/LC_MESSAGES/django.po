@@ -329,6 +329,51 @@ msgstr ""
 msgid "Follow"
 msgstr "S'abonner"
 
+#: fedi/templates/fedi/components/follow_button.html:34
+msgid "Waiting for the other server to accept."
+msgstr "En attente de l'acceptation par l'autre serveur."
+
+#: fedi/templates/fedi/follow_list.html:4
+#, python-format
+msgid "Accounts @%(name)s follows"
+msgstr "Comptes suivis par @%(name)s"
+
+#: fedi/templates/fedi/follow_list.html:4
+#, python-format
+msgid "Accounts following @%(name)s"
+msgstr "Comptes abonnés à @%(name)s"
+
+#: fedi/templates/fedi/follow_list.html:18
+msgctxt "list of accounts"
+msgid "Following"
+msgstr "Abonnements"
+
+#: fedi/templates/fedi/follow_list.html:25
+msgid "Followers"
+msgstr "Abonnés"
+
+#: fedi/templates/fedi/follow_list.html:56
+msgid "You do not follow anyone yet."
+msgstr "Vous ne suivez encore personne."
+
+#: fedi/templates/fedi/follow_list.html:57
+msgid "Find someone to follow"
+msgstr "Trouver quelqu'un à suivre"
+
+#: fedi/templates/fedi/follow_list.html:59
+#, python-format
+msgid "@%(name)s does not follow anyone yet."
+msgstr "@%(name)s ne suit encore personne."
+
+#: fedi/templates/fedi/follow_list.html:63
+msgid "Nobody follows you yet."
+msgstr "Personne ne vous suit encore."
+
+#: fedi/templates/fedi/follow_list.html:65
+#, python-format
+msgid "Nobody follows @%(name)s yet."
+msgstr "Personne ne suit encore @%(name)s."
+
 #: fedi/templates/fedi/remote_profile.html:31
 #, python-format
 msgid ""
