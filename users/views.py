@@ -49,6 +49,11 @@ from fedi.services.webfinger import discover_actor
 from .models import get_or_create_profile
 
 def home(request):
+    """Show the landing page, or the dashboard to whoever is already signed in."""
+    # The installed app starts at "/", so this is also what opens it on the
+    # dashboard instead of on the pitch for a site the reader has already joined.
+    if request.user.is_authenticated:
+        return redirect("dashboard")
     return render(request, "users/home.html")
 
 

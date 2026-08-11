@@ -164,6 +164,22 @@ class ProfileFollowLinksTests(TestCase):
         self.assertContains(resp, reverse("following", args=["bob"]))
 
 
+class HomeTests(TestCase):
+    """The landing page is for guests, and a member lands on their dashboard."""
+
+    def test_a_guest_gets_the_landing_page(self):
+        resp = self.client.get(reverse("home"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertTemplateUsed(resp, "users/home.html")
+
+    def test_a_signed_in_member_goes_to_the_dashboard(self):
+        # "/" is the start_url of the installed app, so this is also what
+        # decides which page opens when the app is launched from a home screen.
+        User = get_user_model()
+        self.client.force_login(User.objects.create_user(username="bob", password="pwd"))
+        self.assertRedirects(self.client.get(reverse("home")), reverse("dashboard"))
+
+
 @override_settings(
     ACTIVITYPUB_ENABLED=True,
     ACTIVITYPUB_DOMAIN="https://example.com",
