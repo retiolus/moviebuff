@@ -16,10 +16,10 @@ class TMDbConnector:
         response = search.movie(query=query)
         return search.results
 
-    def get_movie_details(self, movie_id):
+    def get_movie_details(self, movie_id, append=None):
         movie = tmdb.Movies(movie_id)
+        # `append` names the extra sections TMDB folds into the same response, so
+        # credits or alternative titles cost nothing beyond this one request.
+        if append:
+            return movie.info(append_to_response=append)
         return movie.info()
-
-    def get_movie_credits(self, movie_id):
-        movie = tmdb.Movies(movie_id)
-        return movie.credits()
