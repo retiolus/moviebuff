@@ -4,6 +4,7 @@ from unittest.mock import patch
 from django.test import TestCase, RequestFactory, override_settings
 
 from fedi.models import FediFollower, FediActivity, FediDelivery
+from fedi.tests.fakes import actor_response, resolving_publicly
 from fedi.views import inbox
 from fedi.tasks import process_inbox_activity
 
@@ -32,8 +33,7 @@ class AcceptAsyncTests(TestCase):
     @patch("django.db.transaction.on_commit", lambda f: f())
     @patch("fedi.tasks.deliver_activity.delay")
     def test_accept_queued(self, mock_delay, mock_get):
-        mock_get.return_value.json.return_value = {"inbox": self.remote_inbox}
-        mock_get.return_value.raise_for_status.return_value = None
+        mock_get.return_value = actor_response({"inbox": self.remote_inbox})
         follow = {
             "type": "Follow",
             "id": "https://remote.example/follow/1",
@@ -47,9 +47,9 @@ class AcceptAsyncTests(TestCase):
             content_type=AP_CT,
             HTTP_SIGNATURE="sig",
         )
-        with patch("fedi.tasks.verify_http_signature") as mock_verify, patch(
-            "fedi.views.process_inbox_activity.delay"
-        ) as mock_proc:
+        with resolving_publicly(), patch(
+            "fedi.tasks.verify_http_signature"
+        ) as mock_verify, patch("fedi.views.process_inbox_activity.delay") as mock_proc:
             mock_verify.return_value = (
                 {"id": self.remote_actor}, f"{self.remote_actor}#main-key"
             )

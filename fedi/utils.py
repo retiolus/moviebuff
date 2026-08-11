@@ -286,6 +286,11 @@ def signed_get(
 FETCH_TIMEOUT_S = 5.0
 FETCH_MAX_BYTES = 256 * 1024
 
+# An actor is fetched on the critical path of verifying an inbound signature, and
+# a peer under load is slower than one serving a note, so this one keeps the
+# longer patience it always had.
+ACTOR_FETCH_TIMEOUT_S = 10.0
+
 
 def is_public_https_url(url: str) -> bool:
     """Return whether ``url`` names a host on the public internet over HTTPS.
@@ -418,7 +423,16 @@ def webfinger_discover(username: str, host: str) -> str | None:
 
 
 def fetch_actor(actor_id: str) -> dict:
-    """Fetch a remote actor and return its JSON data."""
+    """Fetch a remote actor and return its JSON data.
+
+    The address is one a stranger put in the ``keyId`` of a header, so it is
+    checked and the answer is bounded exactly as for any other address out of a
+    payload. Redirects are not followed: a redirect names a second address the
+    check never saw.
+    """
+    if not is_public_https_url(actor_id):
+        log_evt("actor.fetch.refused", remote_actor=actor_id, target_url=actor_id)
+        raise HttpSignatureError(f"Refusing to fetch actor {actor_id}")
     headers = {
         "Accept": AP_MEDIA_TYPE,
         "User-Agent": settings.ACTIVITYPUB_USER_AGENT,
@@ -427,15 +441,26 @@ def fetch_actor(actor_id: str) -> dict:
         "actor.fetch.start",
         remote_actor=actor_id,
         target_url=actor_id,
-        timeout_s=10,
+        timeout_s=ACTOR_FETCH_TIMEOUT_S,
     )
     start = time.monotonic()
     error_class = error_msg = None
     try:
-        response = signed_get(actor_id, headers=headers, timeout=10)
+        response = signed_get(
+            actor_id,
+            headers=headers,
+            timeout=ACTOR_FETCH_TIMEOUT_S,
+            allow_redirects=False,
+            stream=True,
+        )
         status = response.status_code
         response.raise_for_status()
-    except requests.RequestException as exc:
+        # `raise_for_status` lets a 3xx through, and with redirects off that is
+        # a body nobody meant to serve as an actor.
+        if status != 200:
+            raise requests.HTTPError(f"status {status}", response=response)
+        body = response.raw.read(FETCH_MAX_BYTES + 1, decode_content=True)
+    except (requests.RequestException, OSError) as exc:
         status = getattr(getattr(exc, "response", None), "status_code", None)
         error_class = exc.__class__.__name__
         error_msg = str(exc)
@@ -451,6 +476,17 @@ def fetch_actor(actor_id: str) -> dict:
         )
         msg = f"Error fetching actor {actor_id}: {exc}"
         raise HttpSignatureError(msg) from exc
+    if len(body) > FETCH_MAX_BYTES:
+        log_evt("actor.fetch.too_large", remote_actor=actor_id, target_url=actor_id)
+        raise HttpSignatureError(f"Actor document too large: {actor_id}")
+    try:
+        data = json.loads(body)
+    except ValueError as exc:
+        log_evt("actor.fetch.unreadable", remote_actor=actor_id, target_url=actor_id)
+        raise HttpSignatureError(f"Unreadable actor {actor_id}") from exc
+    if not isinstance(data, dict):
+        log_evt("actor.fetch.unreadable", remote_actor=actor_id, target_url=actor_id)
+        raise HttpSignatureError(f"Unreadable actor {actor_id}")
     elapsed_ms = int((time.monotonic() - start) * 1000)
     log_evt(
         "actor.fetch.result",
@@ -459,7 +495,7 @@ def fetch_actor(actor_id: str) -> dict:
         ok=True,
         elapsed_ms=elapsed_ms,
     )
-    return response.json()
+    return data
 
 
 REMOTE_ALLOWED_TAGS = ["a", "b", "i", "em", "strong", "p", "br", "span"]
