@@ -23,6 +23,10 @@
 .search-result-poster {
     width: 3.5rem;
     aspect-ratio: 2 / 3;
+    /* A flex child stretches to the height of its row by default, and a stretched
+       height beats the aspect ratio: a result with many alternative titles would
+       hand its poster the shape of the paragraph next to it. */
+    align-self: flex-start;
 }
 
 @media (min-width: 576px) {

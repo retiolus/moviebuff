@@ -635,3 +635,8 @@ msgstr "Titre original : %(original_title)s"
 #, python-format
 msgid "Directed by %(directors)s"
 msgstr "Réalisé par %(directors)s"
+
+#: movies/templates/movies/components/search_result_rows.html:26
+#, python-format
+msgid "Alternative titles: %(titles)s"
+msgstr "Autres titres : %(titles)s"

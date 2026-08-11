@@ -5,6 +5,8 @@ from django.core.cache import cache
 from django.test import TestCase
 from django.urls import reverse
 
+from movies.services import MAX_ALTERNATIVE_TITLES
+
 # Shaped like a real TMDB search response: two films, one of them under a title
 # translated from its own.
 SEARCH_RESULTS = [
@@ -24,14 +26,32 @@ SEARCH_RESULTS = [
     },
 ]
 
-CREDITS = {
+# One request per film, with `credits` and `alternative_titles` folded in, which is
+# how TMDB answers `append_to_response`.
+DETAILS = {
     550: {
-        "crew": [
-            {"job": "Writer", "name": "Jim Uhls"},
-            {"job": "Director", "name": "David Fincher"},
-        ]
+        "title": "Fight Club",
+        "original_title": "Fight Club",
+        "credits": {
+            "crew": [
+                {"job": "Writer", "name": "Jim Uhls"},
+                {"job": "Director", "name": "David Fincher"},
+            ]
+        },
+        "alternative_titles": {
+            "titles": [
+                {"iso_3166_1": "US", "title": "Fight Club"},
+                {"iso_3166_1": "DE", "title": "Fight Club - Der Club der Kämpfer"},
+                {"iso_3166_1": "BR", "title": "Clube da Luta"},
+            ]
+        },
     },
-    194: {"crew": [{"job": "Director", "name": "Jean-Pierre Jeunet"}]},
+    194: {
+        "title": "Amélie",
+        "original_title": "Le Fabuleux Destin d'Amélie Poulain",
+        "credits": {"crew": [{"job": "Director", "name": "Jean-Pierre Jeunet"}]},
+        "alternative_titles": {"titles": []},
+    },
 }
 
 
@@ -42,17 +62,19 @@ class SearchResultsTests(TestCase):
         cache.clear()
         self.url = reverse("search_movies")
 
-    def search(self, credits=None, side_effect=None):
+    def search(self, details=None, side_effect=None):
         with (
             patch("movies.views.TMDbConnector") as search_connector,
-            patch("movies.services.TMDbConnector") as credits_connector,
+            patch("movies.services.TMDbConnector") as details_connector,
         ):
             search_connector.return_value.search_movie.return_value = SEARCH_RESULTS
-            lookup = credits_connector.return_value.get_movie_credits
+            lookup = details_connector.return_value.get_movie_details
             if side_effect is not None:
                 lookup.side_effect = side_effect
             else:
-                lookup.side_effect = lambda tmdb_id: (credits or CREDITS)[tmdb_id]
+                lookup.side_effect = lambda tmdb_id, append=None: (details or DETAILS)[
+                    tmdb_id
+                ]
             response = self.client.get(self.url, {"q": "fight"})
         return response, lookup
 
@@ -70,13 +92,50 @@ class SearchResultsTests(TestCase):
         )
         self.assertNotContains(response, "Original title: Fight Club")
 
-    def test_a_result_still_lists_when_the_credits_are_unreachable(self):
+    def test_a_result_lists_the_names_the_film_was_sold_under(self):
+        response, _ = self.search()
+
+        self.assertContains(
+            response,
+            "Alternative titles: Fight Club - Der Club der Kämpfer, Clube da Luta",
+        )
+
+    def test_a_name_the_result_already_shows_is_not_repeated(self):
+        response, _ = self.search()
+
+        # "Fight Club" is the film's own title; only the two others are worth printing.
+        self.assertNotContains(response, "Alternative titles: Fight Club,")
+
+    def test_a_film_with_no_other_name_says_nothing(self):
+        response, _ = self.search()
+
+        # Amélie has an empty list, so only Fight Club prints the line.
+        self.assertContains(response, "Alternative titles:", count=1)
+
+    def test_the_list_of_other_names_is_cut_short(self):
+        crowded = {
+            550: {
+                **DETAILS[550],
+                "alternative_titles": {
+                    "titles": [{"title": f"Name {i}"} for i in range(30)]
+                },
+            },
+            194: DETAILS[194],
+        }
+
+        response, _ = self.search(details=crowded)
+
+        self.assertContains(response, f"Name {MAX_ALTERNATIVE_TITLES - 1}")
+        self.assertNotContains(response, f"Name {MAX_ALTERNATIVE_TITLES}")
+
+    def test_a_result_still_lists_when_the_details_are_unreachable(self):
         response, _ = self.search(side_effect=requests.Timeout("too slow"))
 
         self.assertContains(response, "Fight Club")
         self.assertNotContains(response, "Directed by")
+        self.assertNotContains(response, "Alternative titles")
 
-    def test_the_directors_of_a_film_are_fetched_once_and_remembered(self):
+    def test_the_extras_of_a_film_are_fetched_once_and_remembered(self):
         self.search()
         _, second_lookup = self.search()
 
