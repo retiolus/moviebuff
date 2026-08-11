@@ -52,6 +52,7 @@ from .utils import (
     same_host_path,
     normalize_ap_id,
     sanitize_remote_html,
+    wants_activitypub,
     save_activity,
 )
 from .utils_remote import (
@@ -89,35 +90,6 @@ from django.utils.translation import gettext as _
 
 PAGE_SIZE = 10
 TIMELINE_PAGE_SIZE = 20
-
-
-def _wants_activitypub(request):
-    """Return ``True`` if the client requests an ActivityStreams representation.
-
-    See ActivityPub §3.2 "Retrieving objects": servers MUST serve the
-    ActivityStreams object representation when the ``Accept`` header contains
-    ``application/ld+json; profile="https://www.w3.org/ns/activitystreams"`` and
-    SHOULD also do so for ``application/activity+json``.
-    """
-    accept = request.META.get("HTTP_ACCEPT", "")
-    for media_range in accept.split(","):
-        parts = [p.strip() for p in media_range.split(";")]
-        if not parts:
-            continue
-        mtype = parts[0]
-        params = {}
-        for param in parts[1:]:
-            if "=" in param:
-                k, v = param.split("=", 1)
-                params[k.strip()] = v.strip().strip('"')
-        if mtype == "application/activity+json":
-            return True
-        if (
-            mtype == "application/ld+json"
-            and params.get("profile") == "https://www.w3.org/ns/activitystreams"
-        ):
-            return True
-    return False
 
 
 def _is_activitypub_content_type(request) -> bool:
@@ -1177,7 +1149,7 @@ def actor(request, username):
     user = get_object_or_404(User, username=username)
     profile = get_or_create_profile(user)
 
-    if not _wants_activitypub(request):
+    if not wants_activitypub(request):
         from users.views import user_profile as html_user_profile
         return html_user_profile(request, username)
 
@@ -1254,7 +1226,7 @@ def outbox(request, username):
     User = get_user_model()
     user = get_object_or_404(User, username=username)
     profile = get_or_create_profile(user)
-    if not _wants_activitypub(request):
+    if not wants_activitypub(request):
         return render_timeline(request, user)
 
     if not profile.fedi_enabled:
@@ -1559,7 +1531,7 @@ def note_object(request, note_uuid):
         return HttpResponse(status=404)
 
     obj = act.payload.get("object", {})
-    if _wants_activitypub(request):
+    if wants_activitypub(request):
         response = JsonResponse(obj, content_type="application/activity+json")
         response["Vary"] = "Accept"
         return response

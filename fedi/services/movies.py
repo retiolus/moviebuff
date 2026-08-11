@@ -9,13 +9,29 @@ read from a peer is filed against it.
 
 from __future__ import annotations
 
+import re
+
 from django.conf import settings
+from django.urls import reverse
 from django.utils.dateparse import parse_date, parse_datetime
 
 from connectors.tmdb_connector import TMDbConnector
 from fedi.models import FediRemoteActor, FediRemoteReview
-from fedi.utils import ensure_movie
+from fedi.utils import absolute_url, ensure_movie
 from movies.models import Movie
+
+AS2 = "https://www.w3.org/ns/activitystreams"
+
+# The type NeoDB gives a film in its catalogue. Reusing it, rather than minting
+# a private one, is what lets the other federated film catalogue read this.
+MOVIE_TYPE = "Movie"
+
+# Where a film is catalogued outside the Fediverse, in both directions: written
+# into what this server publishes, and read back out of what a peer publishes.
+TMDB_URL = "https://www.themoviedb.org/movie/{}"
+IMDB_URL = "https://www.imdb.com/title/{}/"
+_TMDB_URL_RE = re.compile(r"^https?://(?:www\.)?themoviedb\.org/movie/(\d+)")
+_IMDB_URL_RE = re.compile(r"^https?://(?:www\.)?imdb\.com/title/(tt\d+)")
 
 # A peer decides how long its own reviews are; this bounds what we keep of one.
 MAX_REVIEW_CHARS = 2000
@@ -82,6 +98,77 @@ def ensure_movie_from_note(obj: dict) -> Movie | None:
         # with the types the model declares.
         movie.refresh_from_db()
     return movie
+
+
+def _release_date(movie: Movie):
+    """Return the release date as a date, however the caller assigned it.
+
+    Django keeps whatever was assigned until the row is reloaded, so a film
+    built in memory can still be holding the string it was given.
+    """
+    value = movie.release_date
+    return parse_date(value) if isinstance(value, str) else value
+
+
+def movie_tag(movie: Movie) -> dict:
+    """Return the ``tag`` entry that points a note at the film it is about.
+
+    A server that knows nothing about films still renders the note and drops
+    this, which is the whole point of putting it in ``tag``.
+    """
+    release_date = _release_date(movie)
+    year = release_date.year if release_date else None
+    return {
+        "type": MOVIE_TYPE,
+        "href": absolute_url(reverse("movie_details", args=[movie.id])),
+        "name": f"{movie.title} ({year})" if year else movie.title,
+    }
+
+
+def movie_ap_object(movie: Movie) -> dict:
+    """Return the ActivityStreams representation of a film this server holds.
+
+    ``imdb`` and ``external_resources`` are spelled the way NeoDB spells them:
+    identity is the one thing two catalogues have to agree on, and a private
+    vocabulary for it would agree with nobody.
+    """
+    movie_url = absolute_url(reverse("movie_details", args=[movie.id]))
+    external = []
+    if movie.tmdb_id is not None:
+        external.append({"url": TMDB_URL.format(movie.tmdb_id)})
+    if movie.imdb_id:
+        external.append({"url": IMDB_URL.format(movie.imdb_id)})
+    external.extend({"url": alias.url} for alias in movie.aliases.all())
+
+    obj = {
+        "@context": [
+            AS2,
+            {
+                "moviebuff": "https://moviebuff.social/ns#",
+                "imdb": "moviebuff:imdb",
+                "tmdb_id": "moviebuff:tmdb_id",
+                "release_date": "moviebuff:release_date",
+                "external_resources": "moviebuff:external_resources",
+            },
+        ],
+        "id": movie_url,
+        "type": MOVIE_TYPE,
+        "url": movie_url,
+        "name": movie.title,
+        "external_resources": external,
+    }
+    release_date = _release_date(movie)
+    if movie.overview:
+        obj["summary"] = movie.overview
+    if release_date:
+        obj["release_date"] = release_date.isoformat()
+    if movie.imdb_id:
+        obj["imdb"] = movie.imdb_id
+    if movie.tmdb_id is not None:
+        obj["tmdb_id"] = movie.tmdb_id
+    if movie.poster_url_large:
+        obj["image"] = {"type": "Image", "url": movie.poster_url_large}
+    return obj
 
 
 def _rating_of(obj: dict) -> float | None:

@@ -262,6 +262,33 @@ def signed_get(url: str, *, headers: dict | None = None, timeout: float = 10.0):
     return requests.get(url, headers=headers, timeout=timeout)
 
 
+def wants_activitypub(request) -> bool:
+    """Return whether the client asked for the ActivityStreams representation.
+
+    ActivityPub §3.2 requires the ActivityStreams representation when ``Accept``
+    carries the profiled ``application/ld+json``, and recommends it for
+    ``application/activity+json``.
+    """
+    accept = request.META.get("HTTP_ACCEPT", "")
+    for media_range in accept.split(","):
+        parts = [p.strip() for p in media_range.split(";")]
+        if not parts:
+            continue
+        params = {}
+        for param in parts[1:]:
+            if "=" in param:
+                key, value = param.split("=", 1)
+                params[key.strip()] = value.strip().strip('"')
+        if parts[0] == "application/activity+json":
+            return True
+        if (
+            parts[0] == "application/ld+json"
+            and params.get("profile") == "https://www.w3.org/ns/activitystreams"
+        ):
+            return True
+    return False
+
+
 def webfinger_discover(username: str, host: str) -> str | None:
     """Return the actor IRI discovered via WebFinger.
 

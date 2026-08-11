@@ -26,6 +26,8 @@ from connectors.tmdb_connector import TMDbConnector
 from django.conf import settings
 from .forms import WatchedForm, WatchlistForm
 from fedi.models import FediReply
+from fedi.services.movies import movie_ap_object
+from fedi.utils import wants_activitypub
 
 def search_movies(request):
     query = request.GET.get('q')
@@ -59,6 +61,16 @@ def search_movies(request):
 
 def movie_details(request, movie_id):
     movie = get_object_or_404(Movie, id=movie_id)
+
+    # ActivityPub §3.2: the same address answers with the film itself when a
+    # peer asks for it that way. Served from what is already known — a peer
+    # dereferencing an identifier must not set off a call to TMDB.
+    if settings.ACTIVITYPUB_ENABLED and wants_activitypub(request):
+        response = JsonResponse(
+            movie_ap_object(movie), content_type="application/activity+json"
+        )
+        response["Vary"] = "Accept"
+        return response
 
     # Check if any data is missing or outdated
     current_time = int(time.time())
