@@ -2901,24 +2901,5 @@ github.com style (c) Vasily Polovnyov <vast@whiteants.net>
 </dd><dt id="bib-RFC6749">[RFC6749]</dt><dd><a href="https://tools.ietf.org/html/rfc6749"><cite>The OAuth 2.0 Authorization Framework</cite></a>. D. Hardt, Ed.. IETF. October 2012. Proposed Standard. URL: <a href="https://tools.ietf.org/html/rfc6749">https://tools.ietf.org/html/rfc6749</a>
 </dd><dt id="bib-RFC6750">[RFC6750]</dt><dd><a href="https://tools.ietf.org/html/rfc6750"><cite>The OAuth 2.0 Authorization Framework: Bearer Token Usage</cite></a>. M. Jones; D. Hardt. IETF. October 2012. Proposed Standard. URL: <a href="https://tools.ietf.org/html/rfc6750">https://tools.ietf.org/html/rfc6750</a>
 </dd><dt id="bib-Social-Web-Protocols">[Social-Web-Protocols]</dt><dd><a href="https://www.w3.org/TR/social-web-protocols/"><cite>Social Web Protocols</cite></a>. Amy Guy. W3C. 25 December 2017. W3C Note. URL: <a href="https://www.w3.org/TR/social-web-protocols/">https://www.w3.org/TR/social-web-protocols/</a>
-</dd></dl></section></section><p role="navigation" id="back-to-top"><a href="#toc"><abbr title="Back to Top">↑</abbr></a></p><script src="https://www.w3.org/scripts/TR/2016/fixup.js"></script><section id="moviebuff-interop">
-<h2>MovieBuff interoperability</h2>
-<p>MovieBuff implements the <a href="#outbox">Outbox</a>, <a href="#inbox">Inbox</a>, and <a href="#followers-collection">Followers Collection</a> as defined in ActivityPub §5.1–§5.3.</p>
-<pre><code class="language-json">{
-  "@context": "https://www.w3.org/ns/activitystreams",
-  "type": "Watched",
-  "actor": "https://moviebuff.example/@alice",
-  "object": "https://moviebuff.example/movies/123",
-  "to": ["https://www.w3.org/ns/activitystreams#Public"]
-}</code></pre>
-<pre><code class="language-json">{
-  "@context": "https://www.w3.org/ns/activitystreams",
-  "type": "AddedToWatchList",
-  "actor": "https://moviebuff.example/@alice",
-  "object": "https://moviebuff.example/movies/456",
-  "to": ["https://www.w3.org/ns/activitystreams#Public"]
-}</code></pre>
-<p>Following a remote actor sends a <code>Follow</code> activity and awaits an <code>Accept</code>; accepted follows populate the user's subscribed timeline with public and followers-only notes.</p>
-</section>
-
+</dd></dl></section></section><p role="navigation" id="back-to-top"><a href="#toc"><abbr title="Back to Top">↑</abbr></a></p><script src="https://www.w3.org/scripts/TR/2016/fixup.js"></script>
 </body></html>
