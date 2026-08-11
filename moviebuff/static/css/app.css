@@ -132,3 +132,76 @@
 /* In a list the follow button keeps to its own column; left to itself the note
    under a pending request would stretch the panel across the whole row. */
 .follow-row .follow-panel { max-width: 24rem; justify-content: flex-end; }
+
+/* Lists are read by scrolling them, so every list on the site ends the same
+   way: with the marker below, which is what asks for the rest. */
+.page-sentinel {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 1rem 0;
+}
+
+/* Asking starts a screenful before the marker is reached, so what comes next is
+   usually already there when the reader arrives. This is what watches for it:
+   it takes no room, it lies over the last stretch of the list, and it lets
+   everything through to what it lies over. */
+.page-sentinel-lead {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 100%;
+    height: 20rem;
+    pointer-events: none;
+}
+
+/* Exactly one of the three words is shown, according to what the marker is
+   doing: waiting to be reached, fetching, or unable to. Never none of them —
+   what is written inside the link is the whole of its name. */
+.page-sentinel-spinner,
+.page-sentinel-waiting,
+.page-sentinel-again { display: none; }
+.page-sentinel.htmx-request .page-sentinel-label { display: none; }
+.page-sentinel.htmx-request .page-sentinel-spinner { display: inline-block; }
+.page-sentinel.htmx-request .page-sentinel-waiting { display: inline; }
+.page-sentinel[data-page-error] .page-sentinel-label,
+.page-sentinel[data-page-error] .page-sentinel-waiting { display: none; }
+.page-sentinel[data-page-error] .page-sentinel-again { display: inline; }
+
+/* A grid gives every one of its children the width of a cell, and this is not a
+   cell: it closes the row. Bootstrap's .row-cols-* rules are declared after
+   .col-12, so the class alone would size the marker like a poster. */
+.row > .page-sentinel { width: 100%; }
+
+/* Written into by the script when a request fails, and empty the rest of the
+   time — which is when it must take up no room. */
+.page-sentinel-error {
+    margin: 0;
+    font-size: 0.875rem;
+    color: var(--bs-danger-text-emphasis);
+}
+
+.page-sentinel-error:empty { display: none; }
+
+/* An entry nobody has scrolled to is laid out and painted all the same, and
+   down a long enough list that is most of what a scroll costs. Saying it may be
+   skipped lets the browser do neither until the entry is about to be read, and
+   the reserved size keeps the scrollbar meaning roughly what it says until then
+   — after which the browser remembers the real one.
+
+   Reserved for entries that draw nothing outside their own edges. Asking to
+   skip an entry contains it, and a contained entry clips whatever crosses its
+   boundary — a card's shadow, and, worse, the ring a browser draws around a
+   button sitting flush against that edge to say the keyboard is on it. So a row
+   whose control reaches its edge keeps every entry it holds, and is kept in
+   hand by the count instead. */
+.page-entry-deferred {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 10rem;
+}
+
+/* An entry put away while it is far off screen keeps the height it had, so the
+   list around it does not move. */
+[data-page-aside] { overflow: hidden; }
