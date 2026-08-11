@@ -1,6 +1,35 @@
 .ratio-2x3 { --bs-aspect-ratio: 150%; } /* 2:3 => 3/2 * 100 = 150% */
 .object-fit-cover { object-fit: cover; }
 
+/* A grade is drawn the same way wherever it is read — on a film page, in a
+   feed — so the stars and the two colours they need live here rather than in
+   the stylesheet of any one page. */
+:root {
+    --film-star-colour: #d99e1f;
+    --film-star-empty: var(--bs-border-color);
+}
+
+.film-stars {
+    color: var(--film-star-colour);
+    white-space: nowrap;
+}
+
+.film-stars .bi-star {
+    color: var(--film-star-empty);
+}
+
+/* The poster of an activity is there to be recognised, not read; on a phone the
+   words beside it need the width more than it does. */
+.activity-poster { width: 4rem; }
+
+@media (min-width: 576px) {
+    .activity-poster { width: 5.5rem; }
+}
+
+/* A flex child is as wide as its content by default, so a long unbroken word in
+   a review would push the card past the edge of the screen instead of wrapping. */
+.min-w-0 { min-width: 0; }
+
 /* The navigation bar is fixed, and on a notched screen it sits under the status bar.
    The page is also a column at least a screen tall, so the footer's own `mt-auto` has
    slack to take up: a page with little on it ends against the bottom edge of the
