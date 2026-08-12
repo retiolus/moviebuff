@@ -1,0 +1,18 @@
+{% load i18n %}
+{% comment %}
+What a film is to the person whose activity this is: seen, or on the list. One
+place, so the wording, the glyph and the colour cannot drift apart between the
+pages that show it.
+
+A grade is deliberately not a third state. It is a value the viewing carries,
+and the stars that sit beside this badge already say it in the same gold; a
+label repeating them would be the duplication the card exists to be rid of.
+
+Takes `state`: "watched" or "watchlist". These read in the singular — one card,
+one film — unlike the tab labels that share their wording.
+{% endcomment %}
+{% if state == 'watchlist' %}
+    <span class="state-badge state-watchlist"><i class="bi bi-bookmark-fill" aria-hidden="true"></i>{% translate "Watchlist" context "activity badge" %}</span>
+{% elif state == 'watched' %}
+    <span class="state-badge state-watched"><i class="bi bi-eye-fill" aria-hidden="true"></i>{% translate "Watched" context "activity badge" %}</span>
+{% endif %}

@@ -1,0 +1,195 @@
+"""Somebody answering a note of ours has to end up under that note.
+
+The answer comes from a server nobody here follows and knows nothing about
+films: what it says is a sentence, and where it belongs is the thread.
+"""
+
+import json
+from unittest.mock import patch
+
+from django.contrib.auth import get_user_model
+from django.core.cache import cache
+from django.test import RequestFactory, TestCase, override_settings
+from django.urls import reverse
+
+from fedi.models import FediActivity, FediReply
+from fedi.tasks import process_inbox_activity
+from fedi.views import inbox
+
+AP_CT = 'application/ld+json; profile="https://www.w3.org/ns/activitystreams"'
+STRANGER = "https://mamot.example/users/someone"
+NOTE_ID = "https://example.com/notes/11111111-2222-3333-4444-555555555555"
+
+
+def actor_doc(actor_id=STRANGER, username="someone", name="Someone"):
+    return {
+        "id": actor_id,
+        "preferredUsername": username,
+        "name": name,
+        "url": f"{actor_id}/page",
+        "icon": {"url": f"{actor_id}/avatar.png"},
+    }
+
+
+@override_settings(
+    ACTIVITYPUB_ENABLED=True,
+    ACTIVITYPUB_DOMAIN="https://example.com",
+    ROOT_URLCONF="moviebuff.urls",
+)
+class IncomingReplyTests(TestCase):
+    def setUp(self):
+        # The inbox rate-limits per IP through the cache, and the cache outlives
+        # a test: without this, whether a delivery lands depends on how many
+        # other inbox tests ran first.
+        cache.clear()
+        User = get_user_model()
+        self.user = User.objects.create_user(username="alice", password="pwd")
+        profile = self.user.userprofile
+        profile.fedi_enabled = True
+        profile.save()
+        self.actor = self.user.fediactor
+        self.note = FediActivity.objects.create(
+            actor=self.actor,
+            ap_id="https://example.com/activity/1",
+            type="Create",
+            visibility="public",
+            payload={
+                "id": "https://example.com/activity/1",
+                "type": "Create",
+                "actor": self.actor.actor_id,
+                "object": {
+                    "id": NOTE_ID,
+                    "type": "Note",
+                    "content": "Watched a film.",
+                },
+            },
+        )
+
+    def deliver(self, activity, *, signer=None):
+        req = RequestFactory().post(
+            "/users/alice/inbox",
+            json.dumps(activity),
+            content_type=AP_CT,
+            HTTP_SIGNATURE="sig",
+        )
+        signer = signer or actor_doc()
+        with patch("fedi.tasks.verify_http_signature") as verify, patch(
+            "fedi.views.process_inbox_activity.delay"
+        ) as queued:
+            verify.return_value = (signer, f"{signer['id']}#main-key")
+            queued.side_effect = lambda rec_id: process_inbox_activity(rec_id)
+            return inbox(req, "alice")
+
+    def reply_activity(self, ap_id, in_reply_to, content="C VRAI.", type="Create"):
+        return {
+            "id": f"{ap_id}/activity",
+            "type": type,
+            "actor": STRANGER,
+            "object": {
+                "id": ap_id,
+                "type": "Note",
+                "attributedTo": STRANGER,
+                "content": content,
+                "inReplyTo": in_reply_to,
+                "published": "2026-08-11T18:10:26Z",
+            },
+        }
+
+    def test_a_reply_from_a_stranger_is_kept_under_the_note(self):
+        # Nobody follows this account, and nobody needs to: it is answering us.
+        self.deliver(self.reply_activity("https://mamot.example/notes/1", NOTE_ID))
+
+        reply = FediReply.objects.get()
+        self.assertEqual(reply.parent_note_id, NOTE_ID)
+        self.assertEqual(reply.parent, self.note)
+        self.assertEqual(reply.depth, 1)
+        self.assertIn("C VRAI.", reply.content_html)
+        self.assertEqual(reply.author_actor_id, STRANGER)
+        self.assertEqual(reply.author_display_name, "Someone")
+        self.assertEqual(reply.author_avatar_url, f"{STRANGER}/avatar.png")
+
+    def test_the_note_page_shows_it_and_counts_it(self):
+        self.deliver(self.reply_activity("https://mamot.example/notes/1", NOTE_ID))
+
+        page = self.client.get(
+            reverse("note_object", args=[NOTE_ID.rsplit("/", 1)[-1]])
+        )
+        self.assertContains(page, "C VRAI.")
+        self.assertContains(page, "1 reply")
+        self.assertNotContains(page, "No replies yet")
+
+    def test_an_answer_to_an_answer_hangs_from_it(self):
+        self.deliver(self.reply_activity("https://mamot.example/notes/1", NOTE_ID))
+        self.deliver(
+            self.reply_activity(
+                "https://mamot.example/notes/2",
+                "https://mamot.example/notes/1",
+                "moi aussi",
+            )
+        )
+
+        nested = FediReply.objects.get(ap_id="https://mamot.example/notes/2")
+        self.assertEqual(nested.parent_note_id, NOTE_ID)
+        self.assertEqual(nested.parent_reply.ap_id, "https://mamot.example/notes/1")
+        self.assertEqual(nested.depth, 2)
+
+    def test_a_conversation_we_are_not_part_of_is_not_ours_to_keep(self):
+        self.deliver(
+            self.reply_activity(
+                "https://mamot.example/notes/9", "https://elsewhere.example/notes/7"
+            )
+        )
+        self.assertEqual(FediReply.objects.count(), 0)
+
+    def test_the_same_delivery_twice_leaves_one_reply(self):
+        activity = self.reply_activity("https://mamot.example/notes/1", NOTE_ID)
+        self.deliver(activity)
+        self.deliver(activity)
+        self.assertEqual(FediReply.objects.count(), 1)
+
+    def test_an_edit_replaces_the_text(self):
+        self.deliver(self.reply_activity("https://mamot.example/notes/1", NOTE_ID))
+        self.deliver(
+            self.reply_activity(
+                "https://mamot.example/notes/1", NOTE_ID, "c faux", type="Update"
+            )
+        )
+
+        reply = FediReply.objects.get()
+        self.assertIn("c faux", reply.content_html)
+        self.assertEqual(reply.edit_count, 1)
+
+    def test_an_author_taking_their_words_back_is_obeyed(self):
+        self.deliver(self.reply_activity("https://mamot.example/notes/1", NOTE_ID))
+        self.deliver(
+            {
+                "id": "https://mamot.example/deletes/1",
+                "type": "Delete",
+                "actor": STRANGER,
+                "object": {
+                    "id": "https://mamot.example/notes/1",
+                    "type": "Tombstone",
+                },
+            }
+        )
+
+        self.assertIsNotNone(FediReply.objects.get().deleted_at)
+        page = self.client.get(
+            reverse("note_object", args=[NOTE_ID.rsplit("/", 1)[-1]])
+        )
+        self.assertNotContains(page, "C VRAI.")
+
+    def test_nobody_else_may_delete_it(self):
+        self.deliver(self.reply_activity("https://mamot.example/notes/1", NOTE_ID))
+        other = "https://mamot.example/users/nosy"
+        self.deliver(
+            {
+                "id": f"{other}/deletes/1",
+                "type": "Delete",
+                "actor": other,
+                "object": "https://mamot.example/notes/1",
+            },
+            signer=actor_doc(other, "nosy", "Nosy"),
+        )
+
+        self.assertIsNone(FediReply.objects.get().deleted_at)

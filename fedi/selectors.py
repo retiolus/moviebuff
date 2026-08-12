@@ -6,6 +6,7 @@ import hashlib
 from datetime import timedelta
 from urllib.parse import urlparse
 
+from django.db.models import Max
 from django.utils import timezone
 
 from fedi.models import FediActor, FediFollower, FediFollowing, FediRemoteActor
@@ -22,6 +23,27 @@ FOLLOWERS = "followers"
 
 # Distinguishes "nobody looked it up yet" from "looked it up, there is none".
 _UNKNOWN = object()
+
+
+def newest_per_note(qs):
+    """Narrow ``qs`` to one activity per note: the last one stored about it.
+
+    An edit federates as a second activity carrying the same object
+    (ActivityPub §6.3), so a feed that showed every activity would show the
+    viewing once for the grade and once for the correction. Which of the two
+    wins is settled here, and settled in SQL: what the page reads is the twenty
+    rows it is going to draw, not every row the account ever posted so that
+    Python can throw all but twenty of them away.
+
+    The last one stored, not the latest ``published`` — that is what walking the
+    rows newest-first and keeping the first of each note came to, and a peer is
+    free to send us an edit before the post it edits.
+    """
+    known = qs.exclude(object_id="")
+    # values() before annotate() is what makes this a GROUP BY; the trailing
+    # values() is what makes it usable as the right-hand side of an IN.
+    keep = known.order_by().values("object_id").annotate(newest=Max("id")).values("newest")
+    return known.filter(id__in=keep)
 
 
 def panel_id_for(target_actor_id: str) -> str:

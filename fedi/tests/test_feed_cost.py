@@ -1,0 +1,297 @@
+"""What a feed reads to draw a screenful, and what it shows once it has.
+
+Every feed on the site shows one card per note, and a note can be carried by
+more than one activity: an edit federates as a second ``Update`` holding the
+first one's object. Deciding between the two used to mean reading every
+activity the account had ever posted — payloads and all — and throwing all but
+twenty of them away in Python. It is decided in SQL now, on a column, and these
+tests pin both halves of that: that the answer is the same, and that the reading
+stops at the page being asked for.
+"""
+
+from __future__ import annotations
+
+import uuid
+
+from django.contrib.auth import get_user_model
+from django.db import connection
+from django.test import TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
+from django.utils import timezone
+
+from fedi.models import (
+    FediActivity,
+    FediFollowing,
+    FediRemoteActivity,
+    FediRemoteActor,
+)
+
+REMOTE_HOST = "remote.example"
+REMOTE_ACTOR_ID = f"https://{REMOTE_HOST}/actors/bob"
+
+
+def note_payload(*, activity_id, note_id, content, kind="Create", actor=""):
+    """One activity, shaped the way both sides of the federation send them."""
+    return {
+        "@context": ["https://www.w3.org/ns/activitystreams"],
+        "id": activity_id,
+        "type": kind,
+        "actor": actor,
+        "object": {
+            "id": note_id,
+            "type": "Note",
+            "content": content,
+        },
+    }
+
+
+def reads_every_payload(queries) -> list[str]:
+    """Return the queries that fetch payloads without saying how many.
+
+    A page draws twenty cards. Any query that selects the JSON of an activity
+    and puts no bound on how many rows it wants is reading the whole account to
+    show a screenful of it — which is the thing being fixed.
+    """
+    offenders = []
+    for sql in queries:
+        selected = sql.split(" FROM ")[0]
+        if '"payload"' in selected and " LIMIT " not in sql:
+            offenders.append(sql)
+    return offenders
+
+
+@override_settings(
+    ACTIVITYPUB_ENABLED=True,
+    ACTIVITYPUB_DOMAIN="https://example.com",
+    ROOT_URLCONF="moviebuff.urls",
+)
+class FeedTestCase(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.alice = User.objects.create_user(username="alice", password="pwd")
+        self.bob = User.objects.create_user(username="bob", password="pwd")
+        self.alice_actor = self.alice.fediactor
+        self.bob_actor = self.bob.fediactor
+        self.remote_actor = FediRemoteActor.objects.create(
+            id=REMOTE_ACTOR_ID,
+            username="bob",
+            host=REMOTE_HOST,
+            display_name="Bobby",
+            is_moviebuff=True,
+            # Already known, so drawing the page walks to nobody.
+            last_synced_at=timezone.now(),
+        )
+
+    def follow(self, actor_id):
+        FediFollowing.objects.create(
+            actor=self.alice_actor,
+            remote_actor_id=actor_id,
+            state=FediFollowing.ACCEPTED,
+        )
+
+    def local_note(self, actor, content, *, note_id=None, kind="Create", when=None):
+        note_id = note_id or f"https://example.com/notes/{uuid.uuid4()}"
+        activity_id = f"https://example.com/activity/{uuid.uuid4()}"
+        row = FediActivity.objects.create(
+            actor=actor,
+            ap_id=activity_id,
+            type=kind,
+            payload=note_payload(
+                activity_id=activity_id,
+                note_id=note_id,
+                content=content,
+                kind=kind,
+                actor=actor.actor_id,
+            ),
+            visibility="public",
+        )
+        if when is not None:
+            FediActivity.objects.filter(pk=row.pk).update(created_at=when)
+        return note_id
+
+    def remote_note(self, content, *, note_id=None, kind="Create", when=None):
+        note_id = note_id or f"https://{REMOTE_HOST}/note/{uuid.uuid4()}"
+        activity_id = f"https://{REMOTE_HOST}/act/{uuid.uuid4()}"
+        row = FediRemoteActivity.objects.create(
+            remote_actor=self.remote_actor,
+            ap_id=activity_id,
+            type=kind,
+            payload=note_payload(
+                activity_id=activity_id,
+                note_id=note_id,
+                content=content,
+                kind=kind,
+                actor=REMOTE_ACTOR_ID,
+            ),
+        )
+        if when is not None:
+            FediRemoteActivity.objects.filter(pk=row.pk).update(created_at=when)
+        return note_id
+
+    def body_of(self, url, **kwargs):
+        response = self.client.get(url, **kwargs)
+        self.assertEqual(response.status_code, 200)
+        return response.content.decode()
+
+    def queries_for(self, url, **kwargs):
+        with CaptureQueriesContext(connection) as captured:
+            self.client.get(url, **kwargs)
+        return [q["sql"] for q in captured.captured_queries]
+
+
+class AnEditIsTheSameViewingTests(FeedTestCase):
+    """A note that was corrected is one card, showing the correction."""
+
+    def test_a_page_of_somebody_s_films_shows_the_edit(self):
+        note_id = self.local_note(self.alice_actor, "said first")
+        self.local_note(self.alice_actor, "said better", note_id=note_id, kind="Update")
+
+        body = self.body_of(reverse("actor", args=["alice"]) + "?tab=activity")
+
+        self.assertIn("said better", body)
+        self.assertNotIn("said first", body)
+        self.assertEqual(body.count(f'data-item-key="{note_id}"'), 1)
+
+    def test_the_number_beside_the_tab_counts_notes_not_activities(self):
+        note_id = self.local_note(self.alice_actor, "said first")
+        self.local_note(self.alice_actor, "said better", note_id=note_id, kind="Update")
+        self.local_note(self.alice_actor, "something else")
+
+        self.client.force_login(self.alice)
+        body = self.body_of(reverse("actor", args=["alice"]) + "?tab=watched")
+
+        # Two notes, three activities. The strip is drawn while another tab is
+        # open, so this is the count asked for on its own rather than one the
+        # feed happened to work out along the way.
+        self.assertRegex(
+            body,
+            r'(?s)\?tab=activity".*?Activity\s*<span class="badge[^>]*>\s*2\s*</span>',
+        )
+
+    def test_this_server_s_feed_shows_the_edit(self):
+        note_id = self.local_note(self.bob_actor, "said first")
+        self.local_note(self.bob_actor, "said better", note_id=note_id, kind="Update")
+
+        body = self.body_of(reverse("local_timeline"))
+
+        self.assertIn("said better", body)
+        self.assertNotIn("said first", body)
+
+    def test_a_peer_s_page_shows_the_edit(self):
+        note_id = self.remote_note("said first")
+        self.remote_note("said better", note_id=note_id, kind="Update")
+
+        body = self.body_of(reverse("remote_profile", args=[REMOTE_HOST, "bob"]))
+
+        self.assertIn("said better", body)
+        self.assertNotIn("said first", body)
+
+    def test_the_feed_of_accounts_you_follow_shows_the_edit_from_either_side(self):
+        self.follow(self.bob_actor.actor_id)
+        self.follow(REMOTE_ACTOR_ID)
+        local_note = self.local_note(self.bob_actor, "here first")
+        self.local_note(
+            self.bob_actor, "here better", note_id=local_note, kind="Update"
+        )
+        remote_note = self.remote_note("there first")
+        self.remote_note("there better", note_id=remote_note, kind="Update")
+
+        self.client.force_login(self.alice)
+        body = self.body_of(reverse("subscribed_timeline"))
+
+        self.assertIn("here better", body)
+        self.assertIn("there better", body)
+        self.assertNotIn("here first", body)
+        self.assertNotIn("there first", body)
+
+
+class AFeedReadsThePageNotTheAccountTests(FeedTestCase):
+    """Nothing on a feed reads a payload it is not going to draw."""
+
+    HOW_MANY = 40
+
+    def fill(self):
+        self.follow(self.bob_actor.actor_id)
+        self.follow(REMOTE_ACTOR_ID)
+        for index in range(self.HOW_MANY):
+            self.local_note(self.alice_actor, f"alice {index}")
+            self.local_note(self.bob_actor, f"bob {index}")
+            self.remote_note(f"remote {index}")
+
+    def assert_bounded(self, url, **kwargs):
+        offenders = reads_every_payload(self.queries_for(url, **kwargs))
+        self.assertEqual(offenders, [], f"{url} reads every payload it could show")
+
+    def test_a_page_of_somebody_s_films(self):
+        self.fill()
+        self.assert_bounded(reverse("actor", args=["alice"]) + "?tab=activity")
+
+    def test_this_server_s_feed(self):
+        self.fill()
+        self.assert_bounded(reverse("local_timeline"))
+
+    def test_the_feed_of_accounts_you_follow(self):
+        self.fill()
+        self.client.force_login(self.alice)
+        self.assert_bounded(reverse("subscribed_timeline"))
+
+    def test_a_peer_s_page_including_its_counts(self):
+        self.fill()
+        # The counts under the tabs are what used to read the account twice
+        # over: once to say how many, once to show twenty.
+        self.assert_bounded(reverse("remote_profile", args=[REMOTE_HOST, "bob"]))
+        self.assert_bounded(
+            reverse("remote_profile", args=[REMOTE_HOST, "bob"]) + "?tab=watched"
+        )
+
+
+class TwoTablesReadAsOneListTests(FeedTestCase):
+    """The feed that merges this server with the rest still reads as one list."""
+
+    def setUp(self):
+        super().setUp()
+        self.follow(self.bob_actor.actor_id)
+        self.follow(REMOTE_ACTOR_ID)
+        # Interleaved on purpose: a page boundary that fell between the two
+        # tables would show the wrong thing if either side were read alone.
+        now = timezone.now()
+        self.expected = []
+        for index in range(30):
+            when = now - timezone.timedelta(minutes=index)
+            # Padded, so that looking for one name in the page cannot find it
+            # inside another: "note-1" would be part of "note-10".
+            name = f"note-{index:02d}"
+            if index % 2:
+                self.local_note(self.bob_actor, name, when=when)
+            else:
+                self.remote_note(name, when=when)
+            self.expected.append(name)
+
+    def read_page(self, number):
+        body = self.body_of(
+            reverse("subscribed_timeline") + f"?page={number}",
+            headers={"hx-request": "true"},
+        )
+        return [name for name in self.expected if name in body]
+
+    def test_the_pages_together_are_the_whole_list_in_order(self):
+        self.client.force_login(self.alice)
+
+        first = self.read_page(1)
+        second = self.read_page(2)
+
+        self.assertEqual(len(first), 20)
+        self.assertEqual(len(second), 10)
+        self.assertEqual(first + second, self.expected)
+        self.assertEqual(len(set(first + second)), 30)
+
+    def test_the_last_page_says_it_is_the_last(self):
+        self.client.force_login(self.alice)
+
+        second = self.body_of(
+            reverse("subscribed_timeline") + "?page=2",
+            headers={"hx-request": "true"},
+        )
+
+        self.assertNotIn("page=3", second)

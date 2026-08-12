@@ -163,9 +163,9 @@ Notes gathered this way feed the "subscribed" timeline and the remote profile's 
 
 ## Installable web app
 
-Every page advertises a web app manifest and registers a service worker, so MovieBuff installs from the browser and opens full screen from the home screen of a phone. It starts at `/`, which is the dashboard for whoever is signed in and the landing page for everyone else. Three endpoints serve it:
+Every page advertises a web app manifest and registers a service worker, so MovieBuff installs from the browser and opens full screen from the home screen of a phone. It starts at `/`, which sends whoever is signed in to their own page and shows everyone else the landing page. Three endpoints serve it:
 
-- `GET /manifest.webmanifest` — name, colours, icons, screenshots and the shortcuts to search, dashboard and local timeline, in the language of the request.
+- `GET /manifest.webmanifest` — name, colours, icons, screenshots and the launcher shortcuts, in the language of the request. The shortcuts are read from the same description of the navigation as the bar itself, so the two cannot drift apart.
 - `GET /sw.js` — the worker, rendered from the running configuration and served with `Service-Worker-Allowed: /` so that it controls the whole site.
 - `GET /offline/` — what a reader sees when they ask for a page they never opened and have no connection.
 

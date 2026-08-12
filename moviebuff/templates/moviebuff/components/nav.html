@@ -1,49 +1,90 @@
 {% load i18n %}
-<nav class="navbar navbar-expand-lg navbar-light bg-body-tertiary fixed-top" role="navigation" aria-label="Primary">
-    <div class="container">
-        <a class="navbar-brand" href="{% url 'dashboard' %}">MovieBuff</a>
-        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="{% translate 'Toggle navigation' %}">
+{% comment %}
+The bar is the same bar for everybody. What a guest may not do it does not
+offer, but everything a guest may read — this server's films, anyone's page,
+the search — it offers, because a link shared out of a federated instance that
+lands on a login form is a link that told nobody anything.
+
+Three things sit outside the collapse, so that a phone, and the installed app
+where there is no browser chrome to fall back on, always shows them: what this
+is, how to look for something, and who you are.
+{% endcomment %}
+<nav class="navbar navbar-expand-lg bg-body-tertiary fixed-top app-navbar" aria-label="{% translate 'Primary' %}">
+    <div class="container gap-2">
+        <button class="navbar-toggler border-0 px-1 d-lg-none" type="button" data-bs-toggle="collapse" data-bs-target="#primary-nav" aria-controls="primary-nav" aria-expanded="false" aria-label="{% translate 'Toggle navigation' %}">
             <span class="navbar-toggler-icon"></span>
         </button>
-        <div class="collapse navbar-collapse" id="navbarNav">
-            <ul class="navbar-nav me-auto mb-2 mb-lg-0">
-                {% if user.is_authenticated %}
-                    {% for item in PRIMARY_NAV_ITEMS %}
-                    <li class="nav-item">
-                        <a class="nav-link {% if request.resolver_match.url_name == item.url_name %}active{% endif %}" href="{% url item.url_name %}">{{ item.label }}</a>
-                    </li>
-                    {% endfor %}
-                    <li class="nav-item">
-                        <a class="nav-link {% if request.resolver_match.url_name == 'subscribed_timeline' %}active{% endif %}" href="{% url 'subscribed_timeline' %}">{% translate "Subscribed" %}</a>
-                    </li>
+
+        <a class="navbar-brand d-flex align-items-center gap-2 me-0 py-0" href="{% url 'home' %}">
+            <i class="bi bi-film" aria-hidden="true"></i>
+            {# Below sm the name gives up its room to the search field; the icon still names the app. #}
+            <span class="d-none d-sm-inline">MovieBuff</span>
+        </a>
+
+        <form class="app-navbar-search ms-lg-auto order-lg-2" role="search" method="get" action="{% url 'search_movies' %}">
+            <label class="visually-hidden" for="navbar-search">{% translate "Search" %}</label>
+            <div class="input-group input-group-sm flex-nowrap">
+                <span class="input-group-text bg-body border-end-0" aria-hidden="true"><i class="bi bi-search"></i></span>
+                {# The @ prefix is the only way to reach people search, so the field is where it has to be said. #}
+                <input id="navbar-search" class="form-control border-start-0 ps-0" type="search" name="q"
+                       value="{{ request.GET.q|default:'' }}"
+                       placeholder="{% translate 'a film, or @someone' %}"
+                       aria-describedby="navbar-search-hint">
+            </div>
+            <span id="navbar-search-hint" class="visually-hidden">{% translate "Type a film title, or a handle beginning with @ to find people." %}</span>
+        </form>
+
+        {% if user.is_authenticated %}
+        <div class="dropdown order-lg-3">
+            <button class="btn btn-link p-0 border-0 lh-1 rounded-circle" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="{% translate 'Your account' %}">
+                {% if user.userprofile.avatar_url %}
+                <img class="rounded-circle app-avatar" src="{{ user.userprofile.avatar_url }}" alt="" width="32" height="32">
                 {% else %}
-                    <li class="nav-item">
-                        <a class="nav-link {% if request.resolver_match.url_name == 'home' %}active{% endif %}" href="/">{% translate "Home" %}</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link {% if request.resolver_match.url_name == 'login' %}active{% endif %}" href="{% url 'login' %}">{% translate "Login" %}</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link {% if request.resolver_match.url_name == 'register' %}active{% endif %}" href="{% url 'register' %}">{% translate "Register" %}</a>
-                    </li>
+                <i class="bi bi-person-circle fs-4 text-body-secondary" aria-hidden="true"></i>
                 {% endif %}
-            </ul>
-            {% if user.is_authenticated %}
-            <ul class="navbar-nav ms-auto">
-                <li class="nav-item dropdown">
-                    <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="{% translate 'Account menu' %}">
-                        {{ request.user.username }}
-                    </a>
-                    <ul class="dropdown-menu dropdown-menu-end">
-                        <li><a class="dropdown-item" href="{% url 'actor' request.user.username %}#watchlist">{% translate "Profile" %}</a></li>
-                        <li><a class="dropdown-item" href="{% url 'following' request.user.username %}">{% translate "Following" context "list of accounts" %}</a></li>
-                        <li><a class="dropdown-item" href="{% url 'settings' %}">{% translate "Settings" %}</a></li>
-                        <li><hr class="dropdown-divider"></li>
-                        <li><a class="dropdown-item" href="{% url 'logout' %}">{% translate "Logout" %}</a></li>
-                    </ul>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end">
+                {% comment %}Who you are, not where to go: the bar already
+                holds your page. A span, not a heading — a heading here would
+                open the outline of every page in the site with the reader's
+                own name.{% endcomment %}
+                <li><span class="dropdown-header fw-semibold">@{{ user.username }}</span></li>
+                <li><hr class="dropdown-divider"></li>
+                <li><a class="dropdown-item" href="{% url 'settings' %}">{% translate "Settings" %}</a></li>
+                <li>
+                    {# Signing out changes state, so it cannot be a link a prefetcher may follow. #}
+                    <form method="post" action="{% url 'logout' %}">
+                        {% csrf_token %}
+                        <button type="submit" class="dropdown-item">{% translate "Logout" %}</button>
+                    </form>
                 </li>
             </ul>
-            {% endif %}
+        </div>
+        {% else %}
+        <div class="d-flex align-items-center gap-2 order-lg-3">
+            <a class="btn btn-sm btn-link text-decoration-none px-1" href="{% url 'login' %}">{% translate "Login" %}</a>
+            <a class="btn btn-sm btn-primary" href="{% url 'register' %}">{% translate "Register" %}</a>
+        </div>
+        {% endif %}
+
+        {% comment %}
+        Last in the markup, and put back between the brand and the search on a
+        wide screen. A collapse is a full flex line whenever it is open, so
+        anything written after it on a phone is pushed below it: with the
+        sections written first, opening the menu took the search field and the
+        avatar off the bar and down the page with it.
+        {% endcomment %}
+        <div class="collapse navbar-collapse order-lg-1" id="primary-nav">
+            <ul class="navbar-nav">
+                {% for item in PRIMARY_NAV %}
+                <li class="nav-item">
+                    <a class="nav-link{% if item.current %} active{% endif %}"
+                       href="{{ item.url }}"{% if item.current %} aria-current="page"{% endif %}>
+                        <i class="bi {{ item.icon }} me-1" aria-hidden="true"></i>{{ item.label }}
+                    </a>
+                </li>
+                {% endfor %}
+            </ul>
         </div>
     </div>
 </nav>

@@ -135,6 +135,6 @@ class SubscribedTimelineHTMLTests(TestCase):
         self.client.login(username="alice", password="pwd")
         response = self.client.get("/subscribed")
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Rated 4/5")
+        self.assertContains(response, "Rated 4.0 out of 5")
         self.assertContains(response, "Great!")
 

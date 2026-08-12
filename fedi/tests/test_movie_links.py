@@ -1,7 +1,6 @@
-from unittest.mock import patch
-
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from fedi.models import FediRemoteActivity, FediRemoteActor
 from fedi.utils_remote import (
@@ -77,7 +76,11 @@ class RemoteProfileMovieLinkTests(TestCase):
     def setUp(self):
         self.actor_id = "https://peer.example/actors/bob"
         self.remote_actor = FediRemoteActor.objects.create(
-            id=self.actor_id, username="bob", host="peer.example"
+            id=self.actor_id,
+            username="bob",
+            host="peer.example",
+            is_moviebuff=True,
+            last_synced_at=timezone.now(),
         )
         self.movie = Movie.objects.create(
             tmdb_id=98,
@@ -103,18 +106,7 @@ class RemoteProfileMovieLinkTests(TestCase):
         )
 
     def _render(self):
-        with patch("fedi.views.is_moviebuff_actor", return_value=True), patch(
-            "fedi.views.discover_actor"
-        ) as discover, patch("fedi.views._queue"):
-            discover.return_value = (
-                self.actor_id,
-                {"id": self.actor_id, "preferredUsername": "bob"},
-                "bob",
-                "",
-            )
-            return self.client.get(
-                reverse("remote_profile", args=["peer.example", "bob"])
-            )
+        return self.client.get(reverse("remote_profile", args=["peer.example", "bob"]))
 
     def test_the_film_link_in_a_peers_note_points_at_our_own_page(self):
         self._publish(

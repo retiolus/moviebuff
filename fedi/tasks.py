@@ -34,6 +34,7 @@ from .utils import (
 )
 from .utils_actor import canonicalize_local_actor
 from .services.remote_sync import forget_remote_object, record_remote_activity
+from .services.replies import forget_reply, ingest_reply
 from moviebuff.logs import log_evt
 
 
@@ -322,12 +323,23 @@ def process_inbox_activity(self, inbox_activity_id):
             return True
 
         if activity_type in ("Create", "Update", "Delete", "Announce"):
-            # Only from an account somebody here follows. Anything else is an
-            # open invitation to fill the database with strangers' posts.
+            # An answer to one of our notes is addressed to us, whoever wrote
+            # it, so it is taken before the question of who follows whom.
+            answered = False
+            if activity_type in ("Create", "Update") and isinstance(obj, dict):
+                answered = ingest_reply(obj, author=signed_actor) is not None
+            elif activity_type == "Delete":
+                answered = forget_reply(
+                    obj_id or "", author_actor_id=remote_actor_id or ""
+                )
+
+            # A post, on the other hand, is only kept when somebody here
+            # follows its author. Anything else is an open invitation to fill
+            # the database with strangers' posts.
             followed = bool(remote_actor_id) and FediFollowing.objects.filter(
                 remote_actor_id=remote_actor_id, state=FediFollowing.ACCEPTED
             ).exists()
-            if followed:
+            if followed and not answered:
                 if activity_type == "Delete":
                     forget_remote_object(remote_actor_id, obj_id or "")
                 elif activity_type in ("Create", "Update"):
@@ -341,6 +353,7 @@ def process_inbox_activity(self, inbox_activity_id):
                 type=activity_type,
                 remote_actor_id=remote_actor_id,
                 followed=followed,
+                reply=answered,
             )
             return True
 

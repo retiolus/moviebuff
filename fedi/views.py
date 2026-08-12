@@ -7,10 +7,8 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 from django.core.cache import cache
 from django.shortcuts import get_object_or_404, render, redirect
-from django.core.paginator import Paginator
+from django.utils.cache import patch_vary_headers
 from django.utils.safestring import mark_safe
-from django.utils.timesince import timesince
-from django.utils.html import format_html
 from django.utils.dateparse import parse_datetime
 from django.utils.encoding import iri_to_uri
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -24,7 +22,7 @@ import time
 import uuid
 import logging
 import mimetypes
-from django.db.models import Count
+from django.db.models import Count, Q
 from django.db import transaction
 from .models import (
     FediFollower,
@@ -46,7 +44,6 @@ from .utils import (
     absolute_url,
     verify_http_signature,
     fetch_actor,
-    is_moviebuff_actor,
     is_moviebuff_host,
     ap_actor,
     same_host_path,
@@ -58,9 +55,8 @@ from .utils import (
 from .utils_remote import (
     local_movie_id,
     local_movie_id_in,
-    localize_movie_links,
-    parse_remote_movie_activity,
 )
+from .cards import WATCHED, WATCHLIST, build_card, remote_author
 from .tasks import (
     _queue,
     backfill_posts,
@@ -70,7 +66,8 @@ from .tasks import (
 )
 from .services.movies import ensure_movie_from_note
 from .services.notes import note_document
-from .services.remote_sync import sync_is_due
+from .services.remote_sync import actor_defaults, sync_is_due
+from .services.replies import local_note_activity
 from .utils_actor import canonicalize_local_actor
 from fedi.selectors import (
     FOLLOW_LIST_PAGE_SIZE,
@@ -79,6 +76,7 @@ from fedi.selectors import (
     follow_counts,
     follow_panel,
     follow_rows,
+    newest_per_note,
     relations_of,
 )
 from fedi.swr import schedule_revalidation
@@ -86,6 +84,7 @@ from fedi.sse import event_stream
 from fedi.actors.services import create_following, delete_following
 from fedi.services.webfinger import discover_actor
 from moviebuff.logs import log_evt
+from moviebuff.pagination import merge_newest_first, page_of, paged_render
 from django.contrib import messages
 from django.utils.translation import gettext as _
 
@@ -109,92 +108,8 @@ def _movie_id_from_links(obj: dict) -> int | None:
     return local_movie_id_in(obj.get("content")) or local_movie_id(obj.get("url"))
 
 
-def _movie_page(movie) -> str:
-    """Return the path of this server's page for ``movie``."""
-    return reverse("movie_details", args=[movie.id]) if movie else ""
-
-
-def _build_tags(obj: dict) -> list[str]:
-    """Return tags based on the custom ``movie`` extension.
-
-    ActivityStreams 2.0 Core §3.3 permits extending objects with
-    application-specific properties. MovieBuff interprets these extensions
-    as tags such as ``Watched`` or ``Watchlist`` to classify activities.
-    """
-
-    tags = ["Movie"]
-    content = (obj.get("content") or "").lower()
-    if "watchlist" in content:
-        tags.append("Watchlist")
-    if "watched" in content:
-        tags.append("Watched")
-    if obj.get("rating") is not None:
-        tags.append("Rated")
-    if obj.get("review"):
-        tags.append("Review")
-    return tags
-
-
-def _tags_from_parsed(parsed: dict) -> list[str]:
-    """Return tags derived from :func:`parse_remote_movie_activity` data."""
-
-    tags = ["Movie"]
-    activity_type = parsed.get("type")
-    if activity_type == "Watched":
-        tags.append("Watched")
-    elif activity_type == "AddedToWatchList":
-        tags.append("Watchlist")
-    if parsed.get("rating") is not None:
-        tags.append("Rated")
-    if parsed.get("review"):
-        tags.append("Review")
-    return tags
-
-
 def _sanitize_html(html: str) -> str:
     return sanitize_remote_html(html)
-
-
-def _attachment_url(obj: dict) -> str:
-    """Return the first attachment URL from an ActivityPub object."""
-    attachments = obj.get("attachment")
-    if isinstance(attachments, list) and attachments:
-        first = attachments[0]
-        if isinstance(first, dict):
-            return first.get("url", "")
-    return ""
-
-
-def _find_activity_by_note_id(note_id: str | None) -> FediActivity | None:
-    """Return the latest non-deleted activity for a given Note ID."""
-    if not note_id:
-        return None
-    note_id = normalize_ap_id(note_id)
-    return (
-        FediActivity.objects.filter(
-            deleted_at__isnull=True, payload__object__id=note_id
-        )
-        .order_by("-created_at")
-        .first()
-    )
-
-
-def _actor_brief(actor: dict) -> dict:
-    """Extract minimal actor information for storage in ``FediReply``."""
-    icon = actor.get("icon")
-    if isinstance(icon, dict):
-        icon_url = icon.get("url", "")
-    else:
-        icon_url = ""
-    username = actor.get("preferredUsername", "")
-    display_name = actor.get("name", "") or username
-    return {
-        "author_actor_id": actor.get("id", ""),
-        "author_display_name": display_name,
-        "author_username": username,
-        "author_avatar_url": icon_url,
-        "author_profile_url": actor.get("url", actor.get("id", "")),
-    }
 
 
 def _extract_delete_target_id(obj) -> str:
@@ -213,118 +128,6 @@ def _extract_delete_target_id(obj) -> str:
     return ""
 
 
-def render_timeline(request, user):
-    actor = getattr(user, "fediactor", None)
-    include_followers = request.user.is_authenticated and request.user == user
-    qs = (
-        actor.activities.filter(
-            type__in=["Create", "Update"],
-            payload__object__type="Note",
-            deleted_at__isnull=True,
-        )
-        if actor
-        else FediActivity.objects.none()
-    )
-    if not include_followers:
-        qs = qs.filter(visibility="public")
-    qs = qs.order_by("-created_at").values("id", "payload", "created_at", "visibility")
-    deduped = []
-    seen = set()
-    for act in qs:
-        obj = act["payload"].get("object", {})
-        obj_id = obj.get("id")
-        if not obj_id or obj_id in seen:
-            continue
-        seen.add(obj_id)
-        deduped.append(act)
-    paginator = Paginator(deduped, TIMELINE_PAGE_SIZE)
-    page_obj = paginator.get_page(request.GET.get("page"))
-    movie_ids = []
-    note_ids = []
-    note_movies: dict[str, int] = {}
-    for act in page_obj.object_list:
-        obj = act["payload"].get("object", {})
-        movie = ensure_movie_from_note(obj)
-        if movie:
-            movie_ids.append(movie.id)
-            note_movies[obj.get("id", "")] = movie.id
-        else:
-            mid = _movie_id_from_links(obj)
-            if mid:
-                movie_ids.append(mid)
-                note_movies[obj.get("id", "")] = mid
-        note_id = obj.get("id")
-        if note_id:
-            note_ids.append(note_id)
-    movies = Movie.objects.in_bulk(movie_ids)
-    reply_counts = {
-        r["parent_note_id"]: r["c"]
-        for r in FediReply.objects.filter(
-            parent_note_id__in=note_ids, deleted_at__isnull=True
-        )
-        .values("parent_note_id")
-        .annotate(c=Count("id"))
-    }
-    activities = []
-    for act in page_obj.object_list:
-        obj = act["payload"].get("object", {})
-        url = obj.get("url")
-        mid = note_movies.get(obj.get("id"))
-        movie = movies.get(mid) if mid else None
-        movie_page = _movie_page(movie)
-        title = movie.title if movie else obj.get("content", "")
-        year = (
-            movie.release_date.year if movie and movie.release_date else None
-        )
-        attachment_url = _attachment_url(obj)
-        poster = movie.poster_url_small if movie else attachment_url
-        content = _sanitize_html(obj.get("content", ""))
-        rating = obj.get("rating")
-        review = obj.get("review")
-        parts = [content] if content else []
-        if rating is not None:
-            parts.append(f"Rated {rating}/5")
-        if review:
-            parts.append(f"<p>{_sanitize_html(review)}</p>")
-        content = localize_movie_links("<br>".join([p for p in parts if p]), movie_page)
-        tags = _build_tags(obj)
-        created = act["created_at"]
-        note_id = obj.get("id")
-        replies = reply_counts.get(note_id, 0)
-        meta = format_html(
-            '<time datetime="{}" title="{}">{} ago</time> • <a href="{}">Permalink</a> • <a href="{}">{} replies</a> • {}',
-            created.isoformat(),
-            created.strftime("%Y-%m-%d %H:%M"),
-            timesince(created),
-            note_id,
-            note_id,
-            replies,
-            act["visibility"].capitalize(),
-        )
-        headline_text = f"{title} ({year})" if year else title
-        activities.append(
-            {
-                "headline_text": headline_text,
-                "headline_href": movie_page or url,
-                "thumb_url": poster,
-                "body_html": mark_safe(content),
-                "tags": tags,
-                "meta": meta,
-                "note_id": note_id,
-            }
-        )
-    actor_url = absolute_url(reverse("actor", args=[user.username]))
-    context = {
-        "profile_user": user,
-        "activities": activities,
-        "page_obj": page_obj,
-        "actor_url": actor_url,
-    }
-    response = render(request, "fedi/timeline.html", context)
-    response["Vary"] = "Accept"
-    return response
-
-
 def subscribed_timeline(request):
     if not request.user.is_authenticated:
         return redirect("login")
@@ -335,12 +138,14 @@ def subscribed_timeline(request):
         )
     )
     local_qs = (
-        FediActivity.objects.filter(
-            actor__actor_id__in=following_ids,
-            type__in=["Create", "Update"],
-            payload__object__type="Note",
-            deleted_at__isnull=True,
-            visibility__in=["public", "followers"],
+        newest_per_note(
+            FediActivity.objects.filter(
+                actor__actor_id__in=following_ids,
+                type__in=["Create", "Update"],
+                payload__object__type="Note",
+                deleted_at__isnull=True,
+                visibility__in=["public", "followers"],
+            )
         )
         .order_by("-created_at")
         .values(
@@ -353,10 +158,12 @@ def subscribed_timeline(request):
         )
     )
     remote_qs = (
-        FediRemoteActivity.objects.filter(
-            remote_actor_id__in=following_ids,
-            type__in=["Create", "Update"],
-            payload__object__type="Note",
+        newest_per_note(
+            FediRemoteActivity.objects.filter(
+                remote_actor_id__in=following_ids,
+                type__in=["Create", "Update"],
+                payload__object__type="Note",
+            )
         )
         .order_by("-created_at")
         .values(
@@ -368,22 +175,12 @@ def subscribed_timeline(request):
             "remote_actor__id",
         )
     )
-    combined = list(local_qs) + list(remote_qs)
+    combined = merge_newest_first(
+        (local_qs, remote_qs), request, TIMELINE_PAGE_SIZE, key="created_at"
+    )
     for act in combined:
         act.setdefault("visibility", "public")
-    combined.sort(key=lambda a: a["created_at"], reverse=True)
-    deduped = []
-    seen = set()
-    for act in combined:
-        obj = act["payload"].get("object", {})
-        obj_id = obj.get("id")
-        if not obj_id or obj_id in seen:
-            continue
-        seen.add(obj_id)
-        act["parsed"] = parse_remote_movie_activity(act["payload"])
-        deduped.append(act)
-    paginator = Paginator(deduped, TIMELINE_PAGE_SIZE)
-    page_obj = paginator.get_page(request.GET.get("page"))
+    page_obj, next_page_url = page_of(request, combined, TIMELINE_PAGE_SIZE)
     movie_ids = []
     note_ids = []
     note_movies: dict[str, int] = {}
@@ -413,79 +210,53 @@ def subscribed_timeline(request):
     activities = []
     for act in page_obj.object_list:
         obj = act["payload"].get("object", {})
-        url = obj.get("url")
         mid = note_movies.get(obj.get("id"))
-        movie = movies.get(mid) if mid else None
-        movie_page = _movie_page(movie)
-        title = movie.title if movie else obj.get("content", "")
-        year = movie.release_date.year if movie and movie.release_date else None
-        attachment_url = _attachment_url(obj)
-        poster = movie.poster_url_small if movie else attachment_url
-        parsed = act.get("parsed")
-        content = _sanitize_html(obj.get("content", ""))
-        rating = parsed.get("rating") if parsed else obj.get("rating")
-        review = parsed.get("review") if parsed else obj.get("review")
-        parts = [content] if content else []
-        if rating is not None:
-            parts.append(f"Rated {rating}/5")
-        if review:
-            parts.append(f"<p>{_sanitize_html(review)}</p>")
-        content = localize_movie_links("<br>".join([p for p in parts if p]), movie_page)
-        tags = _tags_from_parsed(parsed) if parsed else _build_tags(obj)
-        created = act["created_at"]
-        note_id = obj.get("id")
-        replies = reply_counts.get(note_id, 0)
         if "actor__user__username" in act:
             username = act["actor__user__username"]
-            user_link = format_html(
-                '<a href="{}">@{}</a>',
-                reverse("actor", args=[username]),
-                username,
-            )
-            visibility = act["visibility"].capitalize()
+            handle = f"@{username}"
+            author_url = reverse("actor", args=[username])
+            visibility = act["visibility"]
         else:
-            username = act.get("remote_actor__username")
-            actor_id = act.get("remote_actor__id")
-            host = urlparse(actor_id).hostname or ""
-            actor_url = reverse("remote_profile", args=[host, username])
-            user_link = format_html('<a href="{}">@{}</a>', actor_url, username)
-            visibility = "Public"
-        meta = format_html(
-            '{} • <time datetime="{}" title="{}">{} ago</time> • <a href="{}">Permalink</a> • <a href="{}">{} replies</a> • {}',
-            user_link,
-            created.isoformat(),
-            created.strftime("%Y-%m-%d %H:%M"),
-            timesince(created),
-            note_id,
-            note_id,
-            replies,
-            visibility,
-        )
-        headline_text = f"{title} ({year})" if year else title
+            handle, author_url = remote_author(
+                act.get("remote_actor__id"), act.get("remote_actor__username")
+            )
+            visibility = "public"
         activities.append(
-            {
-                "headline_text": headline_text,
-                "headline_href": movie_page or url,
-                "thumb_url": poster,
-                "body_html": mark_safe(content),
-                "tags": tags,
-                "meta": meta,
-                "note_id": note_id,
-            }
+            build_card(
+                obj,
+                movie=movies.get(mid) if mid else None,
+                created=act["created_at"],
+                replies=reply_counts.get(obj.get("id"), 0),
+                visibility=visibility,
+                author_handle=handle,
+                author_url=author_url,
+            )
         )
-    context = {"activities": activities, "page_obj": page_obj}
-    response = render(request, "fedi/subscribed_timeline.html", context)
-    response["Vary"] = "Accept"
+    context = {
+        "activities": activities,
+        "page_obj": page_obj,
+        "next_page_url": next_page_url,
+        "scope": "subscribed",
+    }
+    response = paged_render(
+        request,
+        "fedi/feed.html",
+        "moviebuff/partials/activity_feed.html",
+        context,
+    )
+    patch_vary_headers(response, ["Accept"])
     return response
 
 
 def local_timeline(request):
     qs = (
-        FediActivity.objects.filter(
-            type__in=["Create", "Update"],
-            payload__object__type="Note",
-            deleted_at__isnull=True,
-            visibility="public",
+        newest_per_note(
+            FediActivity.objects.filter(
+                type__in=["Create", "Update"],
+                payload__object__type="Note",
+                deleted_at__isnull=True,
+                visibility="public",
+            )
         )
         .order_by("-created_at")
         .values(
@@ -496,17 +267,7 @@ def local_timeline(request):
             "actor__user__username",
         )
     )
-    deduped = []
-    seen = set()
-    for act in qs:
-        obj = act["payload"].get("object", {})
-        obj_id = obj.get("id")
-        if not obj_id or obj_id in seen:
-            continue
-        seen.add(obj_id)
-        deduped.append(act)
-    paginator = Paginator(deduped, TIMELINE_PAGE_SIZE)
-    page_obj = paginator.get_page(request.GET.get("page"))
+    page_obj, next_page_url = page_of(request, qs, TIMELINE_PAGE_SIZE)
     movie_ids = []
     note_ids = []
     note_movies: dict[str, int] = {}
@@ -536,128 +297,89 @@ def local_timeline(request):
     activities = []
     for act in page_obj.object_list:
         obj = act["payload"].get("object", {})
-        url = obj.get("url")
         mid = note_movies.get(obj.get("id"))
-        movie = movies.get(mid) if mid else None
-        movie_page = _movie_page(movie)
-        title = movie.title if movie else obj.get("content", "")
-        year = movie.release_date.year if movie and movie.release_date else None
-        attachment_url = _attachment_url(obj)
-        poster = movie.poster_url_small if movie else attachment_url
-        content = _sanitize_html(obj.get("content", ""))
-        rating = obj.get("rating")
-        review = obj.get("review")
-        parts = [content] if content else []
-        if rating is not None:
-            parts.append(f"Rated {rating}/5")
-        if review:
-            parts.append(f"<p>{_sanitize_html(review)}</p>")
-        content = localize_movie_links("<br>".join([p for p in parts if p]), movie_page)
-        tags = _build_tags(obj)
-        created = act["created_at"]
-        note_id = obj.get("id")
-        replies = reply_counts.get(note_id, 0)
         username = act["actor__user__username"]
-        user_link = format_html(
-            '<a href="{}">@{}</a>', reverse("actor", args=[username]), username
-        )
-        meta = format_html(
-            '{} • <time datetime="{}" title="{}">{} ago</time> • <a href="{}">Permalink</a> • <a href="{}">{} replies</a> • {}',
-            user_link,
-            created.isoformat(),
-            created.strftime("%Y-%m-%d %H:%M"),
-            timesince(created),
-            note_id,
-            note_id,
-            replies,
-            act["visibility"].capitalize(),
-        )
-        headline_text = f"{title} ({year})" if year else title
         activities.append(
-            {
-                "headline_text": headline_text,
-                "headline_href": movie_page or url,
-                "thumb_url": poster,
-                "body_html": mark_safe(content),
-                "tags": tags,
-                "meta": meta,
-                "note_id": note_id,
-            }
+            build_card(
+                obj,
+                movie=movies.get(mid) if mid else None,
+                created=act["created_at"],
+                replies=reply_counts.get(obj.get("id"), 0),
+                visibility=act["visibility"],
+                author_handle=f"@{username}",
+                author_url=reverse("actor", args=[username]),
+            )
         )
-    context = {"activities": activities, "page_obj": page_obj}
-    response = render(request, "fedi/local_timeline.html", context)
-    response["Vary"] = "Accept"
+    context = {
+        "activities": activities,
+        "page_obj": page_obj,
+        "next_page_url": next_page_url,
+        "scope": "local",
+    }
+    response = paged_render(
+        request,
+        "fedi/feed.html",
+        "moviebuff/partials/activity_feed.html",
+        context,
+    )
+    patch_vary_headers(response, ["Accept"])
     return response
 
 
 def remote_profile(request, actor_host, username):
     """Render a profile page for a remote ActivityPub actor.
 
-    The actor is discovered using WebFinger (RFC7033 §3.1) and retrieved
-    per ActivityPub §3.2. Data are cached in :class:`FediRemoteActor` and
-    recent activities are displayed.
+    An account we have never seen is discovered with WebFinger (RFC7033 §3.1)
+    and retrieved per ActivityPub §3.2, because there is no other way to learn
+    who it is. Every visit after that one is answered from
+    :class:`FediRemoteActor`, and the profile is brought up to date in the
+    background: reading this page waits on no other server, and still shows
+    what we know when that server is down.
     """
 
     if not settings.ACTIVITYPUB_ENABLED:
         raise Http404
 
-    actor_id, actor_data, display_name, avatar_url = discover_actor(
-        username, actor_host
-    )
-    host = urlparse(actor_id).hostname or actor_host
-    remote_actor, _ = FediRemoteActor.objects.update_or_create(
-        id=actor_id,
-        defaults={
-            "username": username,
-            "display_name": display_name or username,
-            "avatar_url": avatar_url,
-            "summary": _sanitize_html(actor_data.get("summary") or ""),
-            "profile_url": _actor_profile_url(actor_data),
-            "is_moviebuff": is_moviebuff_actor(actor_id, actor_data),
-            "host": host,
-        },
-    )
-    schedule_revalidation([(actor_id, FediRemoteState.ACTOR)])
+    remote_actor = _cached_remote_actor(actor_host, username)
+    if remote_actor is None:
+        actor_id, actor_data, _display, _avatar = discover_actor(username, actor_host)
+        defaults = actor_defaults(actor_id, actor_data)
+        # The page has to print something under the avatar, and an account that
+        # names itself nothing is still reachable by its handle.
+        defaults["display_name"] = defaults["display_name"] or username
+        remote_actor, _ = FediRemoteActor.objects.update_or_create(
+            id=actor_id, defaults=defaults
+        )
+    schedule_revalidation([(remote_actor.id, FediRemoteState.ACTOR)])
     if sync_is_due(remote_actor):
-        # Reading the outbox is a network walk; it never happens inline.
-        _queue(sync_remote_actor_task, actor_id)
+        # Both the profile and the outbox are a network walk, and neither one
+        # happens inline.
+        _queue(sync_remote_actor_task, remote_actor.id)
 
     tab = request.GET.get("tab", "activity")
-    desired_tag = {"watched": "Watched", "watchlist": "Watchlist"}.get(tab)
+    desired_action = {"watched": WATCHED, "watchlist": WATCHLIST}.get(tab)
 
-    qs = (
+    notes = newest_per_note(
         FediRemoteActivity.objects.filter(
             remote_actor=remote_actor,
             type__in=["Create", "Update"],
             payload__object__type="Note",
         )
-        .order_by("-created_at")
-        .values("payload", "created_at")
     )
-    deduped = []
-    seen = set()
-    counts = {"activity": 0, "watched": 0, "watchlist": 0}
-    for act in qs:
-        obj = act["payload"].get("object", {})
-        obj_id = obj.get("id")
-        if not obj_id or obj_id in seen:
-            continue
-        seen.add(obj_id)
-        parsed = parse_remote_movie_activity(act["payload"])
-        tags = _tags_from_parsed(parsed) if parsed else _build_tags(obj)
-        counts["activity"] += 1
-        if "Watched" in tags:
-            counts["watched"] += 1
-        if "Watchlist" in tags:
-            counts["watchlist"] += 1
-        if desired_tag and desired_tag not in tags:
-            continue
-        act["tags"] = tags
-        act["parsed"] = parsed
-        deduped.append(act)
-
-    paginator = Paginator(deduped, TIMELINE_PAGE_SIZE)
-    page_obj = paginator.get_page(request.GET.get("page"))
+    # What each tab is worth, in one pass over the account rather than one per
+    # tab — and none of it a payload, because what the note records was settled
+    # when it arrived.
+    counts = notes.aggregate(
+        activity=Count("id"),
+        watched=Count("id", filter=Q(action=WATCHED)),
+        watchlist=Count("id", filter=Q(action=WATCHLIST)),
+    )
+    rows = notes.filter(action=desired_action) if desired_action else notes
+    page_obj, next_page_url = page_of(
+        request,
+        rows.order_by("-created_at").values("payload", "created_at"),
+        TIMELINE_PAGE_SIZE,
+    )
 
     movie_ids = []
     note_ids = []
@@ -690,47 +412,14 @@ def remote_profile(request, actor_host, username):
     activities = []
     for act in page_obj.object_list:
         obj = act["payload"].get("object", {})
-        url = obj.get("url")
         mid = note_movies.get(obj.get("id"))
-        movie = movies.get(mid) if mid else None
-        movie_page = _movie_page(movie)
-        title = movie.title if movie else obj.get("content", "")
-        year = movie.release_date.year if movie and movie.release_date else None
-        attachment_url = _attachment_url(obj)
-        poster = movie.poster_url_small if movie else attachment_url
-        parsed = act.get("parsed")
-        content = _sanitize_html(obj.get("content", ""))
-        rating = parsed.get("rating") if parsed else obj.get("rating")
-        review = parsed.get("review") if parsed else obj.get("review")
-        parts = [content] if content else []
-        if rating is not None:
-            parts.append(f"Rated {rating}/5")
-        if review:
-            parts.append(f"<p>{_sanitize_html(review)}</p>")
-        content = localize_movie_links("<br>".join([p for p in parts if p]), movie_page)
-        created = act["created_at"]
-        note_id = obj.get("id")
-        replies = reply_counts.get(note_id, 0)
-        meta = format_html(
-            '<time datetime="{}" title="{}">{} ago</time> • <a href="{}">Permalink</a> • <a href="{}">{} replies</a>',
-            created.isoformat(),
-            created.strftime("%Y-%m-%d %H:%M"),
-            timesince(created),
-            note_id,
-            note_id,
-            replies,
-        )
-        headline_text = f"{title} ({year})" if year else title
         activities.append(
-            {
-                "headline_text": headline_text,
-                "headline_href": movie_page or url,
-                "thumb_url": poster,
-                "body_html": mark_safe(content),
-                "tags": act["tags"],
-                "meta": meta,
-                "note_id": note_id,
-            }
+            build_card(
+                obj,
+                movie=movies.get(mid) if mid else None,
+                created=act["created_at"],
+                replies=reply_counts.get(obj.get("id"), 0),
+            )
         )
 
     context = {
@@ -738,6 +427,7 @@ def remote_profile(request, actor_host, username):
         "summary_html": mark_safe(remote_actor.summary),
         "activities": activities,
         "page_obj": page_obj,
+        "next_page_url": next_page_url,
         "active_tab": tab,
         "counts": counts,
         "never_synced": remote_actor.is_moviebuff
@@ -746,7 +436,12 @@ def remote_profile(request, actor_host, username):
             request, actor_host, username, actor_id=remote_actor.id
         ),
     }
-    return render(request, "fedi/remote_profile.html", context)
+    return paged_render(
+        request,
+        "fedi/remote_profile.html",
+        "moviebuff/partials/activity_feed.html",
+        context,
+    )
 
 
 def _local_follow_panel(request, target_user):
@@ -774,16 +469,18 @@ def _remote_follow_panel(request, actor_host, username, *, actor_id):
     )
 
 
-def _actor_profile_url(actor_data):
-    """Return the actor's human-readable page, which AS2 §4.1 allows to be a Link."""
-    url = actor_data.get("url")
-    if isinstance(url, list):
-        url = next((u for u in url if isinstance(u, str)), None) or (
-            url[0] if url else None
-        )
-    if isinstance(url, dict):
-        url = url.get("href")
-    return url if isinstance(url, str) else ""
+def _cached_remote_actor(actor_host, username):
+    """Return what this server already knows about a handle, if anything.
+
+    A handle is matched case-insensitively because the same account is written
+    both ways, and a miss here means an unnecessary walk to another server. The
+    lookup can still miss legitimately when a domain delegates its WebFinger to
+    another host: the handle says one host and the actor lives on another, and
+    only discovery can tell us so.
+    """
+    return FediRemoteActor.objects.filter(
+        host__iexact=actor_host, username__iexact=username
+    ).first()
 
 
 def _resolve_remote_actor(actor_host, username):
@@ -792,7 +489,7 @@ def _resolve_remote_actor(actor_host, username):
     The profile page caches the actor before the button is ever shown, so the
     common path costs no network round trip at all.
     """
-    known = FediRemoteActor.objects.filter(host=actor_host, username=username).first()
+    known = _cached_remote_actor(actor_host, username)
     if known:
         return known.id
     actor_id, _data, _display, _avatar = discover_actor(username, actor_host)
@@ -1152,7 +849,12 @@ def actor(request, username):
 
     if not wants_activitypub(request):
         from users.views import user_profile as html_user_profile
-        return html_user_profile(request, username)
+
+        # One address, two representations: whatever caches it has to be told
+        # that which one it gets back depends on what it asked for.
+        response = html_user_profile(request, username)
+        patch_vary_headers(response, ["Accept"])
+        return response
 
     if not settings.ACTIVITYPUB_ENABLED or not profile.fedi_enabled:
         raise Http404
@@ -1228,7 +930,14 @@ def outbox(request, username):
     user = get_object_or_404(User, username=username)
     profile = get_or_create_profile(user)
     if not wants_activitypub(request):
-        return render_timeline(request, user)
+        # An outbox is an address for other servers. A reader who lands on it
+        # wants the account, and the account has one page — which used to draw
+        # this same feed a fourth time, under a title of its own, canonical to
+        # somewhere else. The redirect still has to say it is one of two
+        # answers this address gives, or a cache will hand it to the next peer.
+        response = redirect(f"{reverse('actor', args=[username])}?tab=activity")
+        patch_vary_headers(response, ["Accept"])
+        return response
 
     if not profile.fedi_enabled:
         raise Http404
@@ -1336,7 +1045,7 @@ def _follow_collection_page(request, username, *, kind):
 
     actor = getattr(user, "fediactor", None)
     rows = follow_rows(actor, kind, include_pending=is_owner)
-    page_obj = Paginator(rows, FOLLOW_LIST_PAGE_SIZE).get_page(request.GET.get("page"))
+    page_obj, next_page_url = page_of(request, rows, FOLLOW_LIST_PAGE_SIZE)
     here = request.get_full_path()
     relations = relations_of(request.user, [r["actor_id"] for r in page_obj.object_list])
     for row in page_obj.object_list:
@@ -1355,14 +1064,16 @@ def _follow_collection_page(request, username, *, kind):
                 relation=relations.get(row["actor_id"]),
             )
         )
-    return render(
+    return paged_render(
         request,
         "fedi/follow_list.html",
+        "fedi/components/follow_rows.html",
         {
             "profile_user": user,
             "active_tab": kind,
             "rows": page_obj.object_list,
             "page_obj": page_obj,
+            "next_page_url": next_page_url,
             "is_owner": is_owner,
             "counts": follow_counts(actor, include_pending=is_owner),
         },
@@ -1539,52 +1250,22 @@ def note_object(request, note_uuid):
         response["Vary"] = "Accept"
         return response
 
-    url = obj.get("url")
     movie = ensure_movie_from_note(obj)
     if not movie:
         mid = _movie_id_from_links(obj)
         movie = Movie.objects.filter(id=mid).first() if mid else None
-    movie_page = _movie_page(movie)
-    title = movie.title if movie else obj.get("content", "")
-    year = movie.release_date.year if movie and movie.release_date else None
-    attachment_url = _attachment_url(obj)
-    poster = movie.poster_url_small if movie else attachment_url
-    content = _sanitize_html(obj.get("content", ""))
-    rating = obj.get("rating")
-    review = obj.get("review")
-    parts = [content] if content else []
-    if rating is not None:
-        parts.append(f"Rated {rating}/5")
-    if review:
-        parts.append(f"<p>{_sanitize_html(review)}</p>")
-    content = mark_safe(
-        localize_movie_links("<br>".join([p for p in parts if p]), movie_page)
-    )
-    tags = _build_tags(obj)
-    created = act.created_at
-    reply_count = (
-        FediReply.objects.filter(parent_note_id=note_id, deleted_at__isnull=True)
-        .count()
-    )
-    meta = format_html(
-        '<time datetime="{}" title="{}">{} ago</time> • <a href="{}">Permalink</a> • <a href="{}">{} replies</a> • {}',
-        created.isoformat(),
-        created.strftime("%Y-%m-%d %H:%M"),
-        timesince(created),
-        note_id,
-        note_id,
-        reply_count,
-        act.visibility.capitalize(),
-    )
-    headline_text = f"{title} ({year})" if year else title
+    reply_count = FediReply.objects.filter(
+        parent_note_id=note_id, deleted_at__isnull=True
+    ).count()
 
     context = {
-        "headline_text": headline_text,
-        "headline_href": url,
-        "thumb_url": poster,
-        "body_html": content,
-        "tags": tags,
-        "meta": meta,
+        "card": build_card(
+            obj,
+            movie=movie,
+            created=act.created_at,
+            replies=reply_count,
+            visibility=act.visibility,
+        ),
         "note_id": note_id,
         "owner": getattr(act.actor, "user", None),
         "movie_id": getattr(movie, "id", None),
@@ -1635,7 +1316,7 @@ def note_likes(request, note_uuid):
         raise Http404
 
     note_id = absolute_url(reverse("note_object", args=[note_uuid]))
-    if not _find_activity_by_note_id(note_id):
+    if not local_note_activity(note_id):
         raise Http404
 
     likes_url = absolute_url(reverse("note_likes", args=[note_uuid]))
@@ -1665,7 +1346,7 @@ def note_shares(request, note_uuid):
         raise Http404
 
     note_id = absolute_url(reverse("note_object", args=[note_uuid]))
-    if not _find_activity_by_note_id(note_id):
+    if not local_note_activity(note_id):
         raise Http404
 
     shares_url = absolute_url(reverse("note_shares", args=[note_uuid]))

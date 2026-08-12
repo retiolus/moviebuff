@@ -1,0 +1,23 @@
+{% load i18n %}{% for row in rows %}
+<li class="follow-row d-flex flex-wrap align-items-center gap-3 py-3 border-bottom" data-item-key="{{ row.actor_id }}">
+  {% if row.avatar_url %}
+  <img src="{{ row.avatar_url }}" alt="" class="rounded-circle" width="48" height="48" loading="lazy">
+  {% endif %}
+  <div class="me-auto">
+    {% if row.actionable %}
+      {% if row.is_local %}
+      <a class="fw-semibold" href="{% url 'actor' row.username %}">{{ row.display_name }}</a>
+      {% else %}
+      <a class="fw-semibold" href="{% url 'remote_profile' row.host row.username %}">{{ row.display_name }}</a>
+      {% endif %}
+    {% else %}
+      <span class="fw-semibold">{{ row.display_name }}</span>
+    {% endif %}
+    <div class="text-secondary small">{{ row.handle }}</div>
+  </div>
+  {% if row.follow %}
+    {% include 'fedi/components/follow_button.html' with follow=row.follow %}
+  {% endif %}
+</li>
+{% endfor %}
+{% include 'moviebuff/partials/page_sentinel.html' with sentinel_tag="li" %}

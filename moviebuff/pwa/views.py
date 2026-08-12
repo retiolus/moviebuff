@@ -14,6 +14,7 @@ from django.utils.cache import patch_vary_headers
 from django.utils.translation import get_language
 from django.utils.translation import gettext as _
 
+from moviebuff.navigation import SHORTCUT_ITEMS
 from moviebuff.pwa.assets import (
     APPLE_TOUCH_ICON,
     ICONS,
@@ -35,29 +36,34 @@ REMOTE_IMAGE_LIMIT = 120
 
 
 def _shortcuts() -> list[dict]:
-    """Return the long-press menu of the installed icon."""
+    """Return the long-press menu of the installed icon.
+
+    Read from the same list the bar is drawn from. Written out separately, it
+    drifted without anyone noticing: it went on offering a timeline the bar had
+    replaced, and never learnt about the one that replaced it.
+    """
     # A launcher shortcut is drawn small: the 192 pixel icon is all it needs.
     icon = [{"src": SHORTCUT_ICON.url, "sizes": SHORTCUT_ICON.sizes, "type": "image/png"}]
-    return [
+    shortcuts = [
+        {
+            "name": item["name"],
+            "short_name": item["short_name"],
+            "url": reverse(item["url_name"]),
+            "icons": icon,
+        }
+        for item in SHORTCUT_ITEMS
+    ]
+    # Searching is a thing to do rather than a place to be, so it has no entry
+    # in the bar — but it is the fastest of these from a cold start.
+    shortcuts.append(
         {
             "name": _("Search for a film"),
             "short_name": _("Search"),
             "url": reverse("search_movies"),
             "icons": icon,
-        },
-        {
-            "name": _("My dashboard"),
-            "short_name": _("Dashboard"),
-            "url": reverse("dashboard"),
-            "icons": icon,
-        },
-        {
-            "name": _("Local timeline"),
-            "short_name": _("Local"),
-            "url": reverse("local_timeline"),
-            "icons": icon,
-        },
-    ]
+        }
+    )
+    return shortcuts
 
 
 def _screenshots() -> list[dict]:

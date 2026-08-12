@@ -1,0 +1,40 @@
+{% load i18n %}{% if next_page_url %}{% comment %}
+The end of what has been read, and the way past it. Scripted, arriving here is
+enough — the lead below starts asking a screenful early, and htmx swaps the next
+entries in where this stands, inside the list. Unscripted, it is a link like any
+other and the rest of the list arrives as a whole page.
+
+The tag varies because this is a child of the list it closes, and a list of <li>
+takes an <li>.
+{% endcomment %}<{{ sentinel_tag|default:"div" }} class="page-sentinel{% if sentinel_class %} {{ sentinel_class }}{% endif %}" data-page-sentinel data-error-text="{% translate 'Could not load the rest of the list.' %}">
+  <span class="page-sentinel-lead" aria-hidden="true"
+        hx-get="{{ next_page_url }}"
+        hx-trigger="revealed"
+        hx-target="closest .page-sentinel"
+        hx-swap="outerHTML"
+        hx-indicator="closest .page-sentinel"
+        hx-sync="closest .page-sentinel:drop"></span>
+  {% comment %}
+  Named, and named the same in whatever replaces it: htmx puts the cursor back on
+  the element carrying the id it had, so following this from the keyboard lands
+  on the next one rather than at the top of the page.
+  {% endcomment %}
+  <a id="{{ sentinel_id|default:'page-sentinel-link' }}"
+     class="page-sentinel-link btn btn-outline-secondary btn-sm" href="{{ next_page_url }}"
+     hx-get="{{ next_page_url }}"
+     hx-target="closest .page-sentinel"
+     hx-swap="outerHTML"
+     hx-indicator="closest .page-sentinel"
+     hx-sync="closest .page-sentinel:drop">
+    <span class="page-sentinel-spinner spinner-border spinner-border-sm" aria-hidden="true"></span>
+    {% comment %}
+    One of the three is shown at a time, and never none of them: a link whose
+    only remaining child is a spinner is a link with no name to read out.
+    {% endcomment %}
+    <span class="page-sentinel-label">{% translate "Show more" %}</span>
+    <span class="page-sentinel-waiting">{% translate "Loading more…" %}</span>
+    <span class="page-sentinel-again">{% translate "Try again" %}</span>
+  </a>
+  <p class="page-sentinel-error" aria-live="polite"></p>
+</{{ sentinel_tag|default:"div" }}>
+{% endif %}

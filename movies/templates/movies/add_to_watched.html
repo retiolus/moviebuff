@@ -1,12 +1,18 @@
 {% extends 'moviebuff/base.html' %}
 {% load i18n static %}
 
-{% block title %}{% blocktranslate with title=movie.title %}Log {{ title }}{% endblocktranslate %}{% endblock %}
+{% block page_title %}{% blocktranslate with title=movie.title %}Log {{ title }}{% endblocktranslate %}{% endblock %}
+
+{% block breadcrumb %}
+{% url 'movie_details' movie.id as film_url %}
+{% translate "Log this film" as here %}
+{% include 'moviebuff/components/breadcrumb.html' with parent_url=film_url parent_label=movie.title current=here %}
+{% endblock %}
 
 {% block head_extra %}<link href="{% static 'movies/movie_details.css' %}" rel="stylesheet">{% endblock %}
 
 {% block content %}
-<div class="film-page container-lg my-4">
+<div class="film-page container-lg">
   <div class="row justify-content-center">
     <div class="col-12 col-md-8 col-lg-6">
       <section aria-labelledby="log-title">

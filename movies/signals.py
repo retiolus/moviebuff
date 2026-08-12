@@ -10,7 +10,7 @@ import mimetypes
 
 from .models import Watchlist, Watched
 from fedi.models import FediActivity
-from fedi.services.movies import movie_tag
+from fedi.services.movies import ACTION_FIELD, WATCHED, WATCHLIST, movie_tag
 from fedi.utils import absolute_url, enqueue_fanout, should_publish_event, ap_actor
 from activities.utils import build_activity_content
 
@@ -73,6 +73,10 @@ def _upsert_review_note(user, movie, watched):
         # The identifiers above only resolve for a peer reading the same
         # catalogues; this points at the film itself, which anyone can fetch.
         note["tag"] = [movie_tag(movie)]
+    # What the note is a record of, said outright. The sentence in ``content``
+    # says it too, but only in English and only to a reader, and a peer should
+    # not have to parse prose to know it is looking at a viewing.
+    note[ACTION_FIELD] = WATCHED
     if watched.watched_date:
         # ActivityStreams 2.0 §4.5: when the viewing being described happened.
         note["startTime"] = watched.watched_date.isoformat()
@@ -142,7 +146,7 @@ def _upsert_review_note(user, movie, watched):
     return act
 
 
-def _create_note(user, content, attachment_url=None, kind=None, movie=None):
+def _create_note(user, content, attachment_url=None, kind=None, movie=None, action=None):
     profile = getattr(user, "userprofile", None)
     if not profile:
         return
@@ -189,6 +193,9 @@ def _create_note(user, content, attachment_url=None, kind=None, movie=None):
             # ActivityStreams 2.0 § 3.3 allows custom extension properties
             note["movie"] = movie_obj
         note["tag"] = [movie_tag(movie)]
+    if action:
+        # See ``_upsert_review_note``: what the note records, not left to prose.
+        note[ACTION_FIELD] = action
     if attachment_url:
         note["attachment"] = _build_attachment(attachment_url, movie)
 
@@ -228,6 +235,7 @@ def watchlist_added(sender, instance, created, **kwargs):
         attachment_url=movie.poster_url_card,
         kind="WATCHLIST_ADD",
         movie=movie,
+        action=WATCHLIST,
     )
 
 

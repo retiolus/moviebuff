@@ -1,0 +1,22 @@
+{% load i18n %}
+{% comment %}
+Where a page is, for the pages the bar cannot honestly light: a film, a
+permalink, somebody else's account, a form opened from one of them.
+
+The ancestor is fixed, never the page you happened to come from. A film's
+address is also its name in the Fediverse — every server that dereferences it
+must get the same page back, so it cannot vary by who arrived from where.
+
+    parent_url / parent_label — optional, the one step up
+    current                   — the page itself, not a link
+{% endcomment %}
+<nav class="app-breadcrumb" aria-label="{% translate 'Breadcrumb' %}">
+    <div class="container">
+        <ol class="breadcrumb mb-0 small">
+            {% if parent_label %}
+            <li class="breadcrumb-item"><a href="{{ parent_url }}">{{ parent_label }}</a></li>
+            {% endif %}
+            <li class="breadcrumb-item active" aria-current="page">{{ current }}</li>
+        </ol>
+    </div>
+</nav>

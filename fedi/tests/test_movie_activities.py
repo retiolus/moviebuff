@@ -232,8 +232,11 @@ class MovieActivityTests(TestCase):
         watched.review = "Great!"
         watched.save()
         response = self.client.get(f"/users/{self.user.username}?tab=activity")
-        self.assertContains(response, "Rated 4.0/5")
+        # The grade is drawn as stars; this is what it says out loud.
+        self.assertContains(response, "Rated 4.0 out of 5")
         self.assertContains(response, "Great!")
+        # The sentence written for the Fediverse is not shown twice over.
+        self.assertNotContains(response, "#Movie")
 
     def test_review_delete_marks_activity_deleted(self):
         watched = Watched.objects.create(

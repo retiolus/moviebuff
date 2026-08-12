@@ -1,10 +1,18 @@
 {% extends 'moviebuff/base.html' %}
+{% load i18n %}
 
-{% block title %}Page Not Found{% endblock %}
+{% block page_title %}{% translate "Page not found" %}{% endblock %}
 
 {% block content %}
-<div class="container py-5">
-  <p class="display-6">Page not found</p>
-  <p><a href="{% url 'dashboard' %}">Return to Dashboard</a></p>
-</div>
+<h1 class="display-6 mb-3">{% translate "Page not found" %}</h1>
+<p class="text-secondary">{% translate "Nothing lives at this address — it may have been removed, or the link may be wrong." %}</p>
+{# Somewhere that exists for whoever is reading, signed in or not. #}
+<p class="mt-4">
+  {% if user.is_authenticated %}
+    <a class="btn btn-primary" href="{% url 'my_films' %}">{% translate "Your films" %}</a>
+  {% else %}
+    <a class="btn btn-primary" href="{% url 'local_timeline' %}">{% translate "See what people are watching" %}</a>
+  {% endif %}
+  <a class="btn btn-link" href="{% url 'search_movies' %}">{% translate "Search" %}</a>
+</p>
 {% endblock %}

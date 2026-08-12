@@ -1,5 +1,6 @@
 {% for movie in page_obj %}
-    <div class="col">
+    <div class="col" data-item-key="movie-{{ movie.movie.id }}">
         {% include 'movies/components/movie_card.html' %}
     </div>
 {% endfor %}
+{% include 'moviebuff/partials/page_sentinel.html' with sentinel_class="col-12" %}
