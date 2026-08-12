@@ -172,6 +172,18 @@ class SearchResultsTests(TestCase):
         self.assertNotContains(response, "Nobody")
         self.assertContains(response, "3 results")
 
+    def test_the_page_offers_the_kind_filter(self):
+        response, _, _ = self.search()
+
+        self.assertContains(response, f"{reverse('search')}?q=fight&amp;type=movie")
+        self.assertContains(response, f"{reverse('search')}?q=fight&amp;type=tv")
+
+    def test_each_result_wears_its_kind(self):
+        response, _, _ = self.search()
+
+        self.assertContains(response, "bi-tv")
+        self.assertContains(response, "bi-film")
+
 
 class SearchFilterTests(TestCase):
     """Unified by default; a kind can be asked for, and then only that kind's endpoint."""
