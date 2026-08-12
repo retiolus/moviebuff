@@ -19,6 +19,8 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.urls import reverse
 
+from movies.utils import tmdb_poster_url
+
 # The order an episode list is presented in. The token names a source and its
 # scheme together, because one source can expose several (TheTVDB aired vs DVD).
 # Only ``tmdb_aired`` is canonical; the rest are display projections laid over the
@@ -161,6 +163,12 @@ class TvShow(models.Model):
 
     def get_absolute_url(self):
         return reverse("tv_show", args=[self.pk])
+
+    @property
+    def poster_url_card(self):
+        # The size a poster grid draws at, matching ``Movie.poster_url_card`` so a
+        # show and a film sit the same on a shared shelf.
+        return tmdb_poster_url(self.tmdb_poster_path, size="w342")
 
 
 class TvSeason(models.Model):

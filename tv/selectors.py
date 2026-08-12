@@ -347,3 +347,21 @@ def shelved_shows(user, states):
         TvShelf.objects.filter(user=user, show__isnull=False, state__in=states)
         .select_related("show")
     )
+
+
+# The two standings a member's own page reads a show under, next to their films:
+# a show watched or under way sits with the films they have seen, a show wished
+# for with the films they mean to. A show's standing is what its shelf says —
+# the same manual mark the rest of the section keeps, never derived from logs.
+WATCHED_SHELF_STATES = (TvShelf.WATCHED, TvShelf.WATCHING)
+WISHLIST_SHELF_STATES = (TvShelf.WISHLIST,)
+
+
+def watched_shows(user):
+    """Return the shelf rows for the shows a member counts as watched or under way."""
+    return shelved_shows(user, WATCHED_SHELF_STATES)
+
+
+def wishlist_shows(user):
+    """Return the shelf rows for the shows a member means to watch."""
+    return shelved_shows(user, WISHLIST_SHELF_STATES)

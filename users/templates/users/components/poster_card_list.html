@@ -1,7 +1,21 @@
-{% for item in page_obj %}
-    <div class="col" data-item-key="movie-{{ item.movie.id }}">
-        {% url 'movie_details' item.movie.id as movie_url %}
-        {% include 'partials/poster_card.html' with poster_url=item.movie.poster_url_card title=item.movie.title year=item.movie.release_date|date:'Y' href=movie_url %}
+{% load i18n %}
+{% comment %}
+A grid of posters for a member's watched or wished-for things, films and series
+side by side. Each card is a normalised dict — kind, poster, title, year, and
+the address of its page — built in users.views, so this reads one shape whether
+the poster is a movie or a show. A small corner mark names the kind, the only
+thing that tells the two apart at a glance.
+{% endcomment %}
+{% for card in page_obj %}
+    <div class="col position-relative" data-item-key="{{ card.key }}">
+        {% include 'partials/poster_card.html' with href=card.href poster_url=card.poster_url title=card.title year=card.year %}
+        {% if card.kind == 'tv' %}
+            <span class="badge text-bg-dark position-absolute top-0 start-0 m-1 opacity-75"
+                  title="{% translate 'Series' %}"><i class="bi bi-tv" aria-hidden="true"></i><span class="visually-hidden">{% translate "Series" %}</span></span>
+        {% else %}
+            <span class="badge text-bg-dark position-absolute top-0 start-0 m-1 opacity-75"
+                  title="{% translate 'Movie' %}"><i class="bi bi-film" aria-hidden="true"></i><span class="visually-hidden">{% translate "Movie" %}</span></span>
+        {% endif %}
     </div>
 {% endfor %}
 {% include 'moviebuff/partials/page_sentinel.html' with sentinel_class="col-12" %}

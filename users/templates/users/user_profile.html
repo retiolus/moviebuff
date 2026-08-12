@@ -68,9 +68,9 @@ already said.
 <p class="text-secondary">
   {% if active_tab == 'watched' %}
     {% if is_owner %}
-      {% translate "No movie logged as watched yet." %} <a href="{% url 'search' %}">{% translate "Find one" %}</a>
+      {% translate "Nothing watched yet." %} <a href="{% url 'search' %}">{% translate "Find a movie or series" %}</a>
     {% else %}
-      {% blocktranslate with name=profile_user.username %}@{{ name }} has not logged a movie yet.{% endblocktranslate %}
+      {% blocktranslate with name=profile_user.username %}@{{ name }} has not watched anything yet.{% endblocktranslate %}
     {% endif %}
   {% else %}
     {% if is_owner %}
