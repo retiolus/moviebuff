@@ -17,6 +17,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+from django.urls import reverse
 
 # The order an episode list is presented in. The token names a source and its
 # scheme together, because one source can expose several (TheTVDB aired vs DVD).
@@ -158,6 +159,9 @@ class TvShow(models.Model):
     def __str__(self):  # pragma: no cover - trivial
         return self.title or f"TvShow<{self.pk}>"
 
+    def get_absolute_url(self):
+        return reverse("tv_show", args=[self.pk])
+
 
 class TvSeason(models.Model):
     """A season, anchored on ``(show, season_number)``.
@@ -172,6 +176,11 @@ class TvSeason(models.Model):
     overview = models.TextField(blank=True, default="")
     air_date = models.DateField(null=True, blank=True)
     tmdb_poster_path = models.TextField(blank=True, default="")
+    # How many episodes TMDB says the season holds, kept apart from how many rows
+    # are catalogued. Episodes ingest lazily, so a member can watch what has been
+    # opened while more exist; progress must count against this, not the rows, or
+    # a half-browsed show reads as complete. Zero when TMDB has not said.
+    episode_count = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -185,6 +194,9 @@ class TvSeason(models.Model):
 
     def __str__(self):  # pragma: no cover - trivial
         return f"{self.show_id}:S{self.season_number}"
+
+    def get_absolute_url(self):
+        return reverse("tv_season", args=[self.show_id, self.season_number])
 
 
 class TvEpisode(models.Model):
@@ -211,9 +223,29 @@ class TvEpisode(models.Model):
     def __str__(self):  # pragma: no cover - trivial
         return f"{self.season_id}:E{self.episode_number}"
 
+    def get_absolute_url(self):
+        return reverse("tv_episode", args=[self.pk])
+
     @property
     def show(self):
         return self.season.show
+
+
+def subject_field(subject):
+    """Return the trio-of-FK field naming a catalogue object's level.
+
+    The tracking tables (:class:`TvShelf`, :class:`TvWatch`) reach a show,
+    season or episode through one of three nullable columns; a write or a read
+    keyed on a catalogue object needs to know which. ``"show"``, ``"season"``
+    or ``"episode"`` — the same words :attr:`SubjectMixin.level` reports.
+    """
+    if isinstance(subject, TvEpisode):
+        return "episode"
+    if isinstance(subject, TvSeason):
+        return "season"
+    if isinstance(subject, TvShow):
+        return "show"
+    raise TypeError(f"{subject!r} is not a TV subject")
 
 
 class TvExternalId(SubjectMixin, models.Model):
