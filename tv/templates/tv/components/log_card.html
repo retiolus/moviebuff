@@ -1,0 +1,57 @@
+{% load i18n tv_tags %}
+{% comment %}
+A member's standing on a subject: the shelf, the derived progress, and the log
+they keep. Reads level, subject_id, state, own_log, progress_watched and
+progress_total from context. Progress shows only where a subject has episodes
+under it.
+{% endcomment %}
+<section class="card" aria-labelledby="tv-log-title">
+  <div class="card-body">
+    <h2 id="tv-log-title" class="tv-section-title mb-3">{% translate "Your tracking" %}</h2>
+
+    {% if user.is_authenticated %}
+      {% include 'tv/components/shelf_control.html' %}
+
+      {% if progress_total %}
+        <div class="mt-3">
+          <div class="d-flex justify-content-between small mb-1">
+            <span class="text-secondary">{% translate "Progress" %}</span>
+            <span>{% blocktranslate %}{{ progress_watched }} of {{ progress_total }} episodes{% endblocktranslate %}</span>
+          </div>
+          <div class="progress" role="progressbar" aria-label="{% translate 'Episodes watched' %}"
+               aria-valuenow="{{ progress_watched }}" aria-valuemin="0" aria-valuemax="{{ progress_total }}">
+            <div class="progress-bar" style="width: {% widthratio progress_watched progress_total 100 %}%"></div>
+          </div>
+        </div>
+      {% endif %}
+
+      <div class="d-flex align-items-center justify-content-between border-top pt-3 mt-3 mb-3">
+        <span class="small text-secondary">{% translate "Your rating" %}</span>
+        {% if own_log and own_log.rating is not None %}
+          <span>{% stars own_log.rating %} <span class="fw-semibold">{{ own_log.rating|floatformat:"-1" }}</span></span>
+        {% else %}
+          <span class="small text-secondary">{% translate "Not rated" %}</span>
+        {% endif %}
+      </div>
+
+      <div class="d-grid gap-2">
+        <a class="btn btn-primary" href="{% url 'tv_log' level subject_id %}">
+          <i class="bi bi-pencil-square me-1" aria-hidden="true"></i>
+          {% if own_log %}{% translate "Edit your log" %}{% else %}{% translate "Log, rate or review" %}{% endif %}
+        </a>
+        {% if level == 'episode' and not own_log %}
+          <form method="post" action="{% url 'tv_quick_watch' level subject_id %}">
+            {% csrf_token %}
+            <button class="btn btn-outline-secondary btn-sm w-100">{% translate "Mark watched today" %}</button>
+          </form>
+        {% endif %}
+      </div>
+    {% else %}
+      <p class="small text-secondary">{% translate "Log in to track this, rate it and write a review." %}</p>
+      <div class="d-grid gap-2">
+        <a class="btn btn-primary" href="{% url 'login' %}?next={{ request.path|urlencode }}">{% translate "Log in" %}</a>
+        <a class="btn btn-outline-secondary btn-sm" href="{% url 'register' %}">{% translate "Create an account" %}</a>
+      </div>
+    {% endif %}
+  </div>
+</section>

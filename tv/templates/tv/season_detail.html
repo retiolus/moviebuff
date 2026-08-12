@@ -1,0 +1,85 @@
+{% extends 'moviebuff/base.html' %}
+{% load i18n static %}
+
+{% block page_title %}{% blocktranslate with show=show.title season=season_label %}{{ show }} — {{ season }}{% endblocktranslate %}{% endblock %}
+
+{% block breadcrumb %}
+{% include 'moviebuff/components/breadcrumb.html' with parent_url=show.get_absolute_url parent_label=show.title current=season_label %}
+{% endblock %}
+
+{% block head_extra %}<link href="{% static 'tv/tv.css' %}" rel="stylesheet">{% endblock %}
+
+{% block content %}
+<div class="tv-page container-lg">
+  <div class="row g-4 g-lg-5">
+
+    <div class="col-12 col-md-4 col-lg-3">
+      <div class="tv-poster tv-poster-rail mx-auto mx-md-0">
+        <div class="ratio ratio-2x3">
+          {% with poster=season.tmdb_poster_path|default:show.tmdb_poster_path %}
+            {% if poster %}
+              <img src="https://image.tmdb.org/t/p/w500{{ poster }}" class="img-fluid w-100 h-100 object-fit-cover rounded shadow-sm" alt="">
+            {% else %}
+              <div class="bg-body-secondary d-flex align-items-center justify-content-center rounded">
+                <span class="small text-secondary px-2 text-center">{% translate "No poster" %}</span>
+              </div>
+            {% endif %}
+          {% endwith %}
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12 col-md-8 col-lg-9">
+      <p class="text-secondary small mb-1"><a href="{{ show.get_absolute_url }}" class="text-decoration-none">{{ show.title }}</a></p>
+      <h1 class="tv-title mb-3">{{ season_label }}</h1>
+
+      <div class="row g-4 g-lg-5">
+        <div class="col-12 col-lg-8 order-2 order-lg-1">
+          {% if season.overview %}<p class="tv-synopsis mb-0">{{ season.overview }}</p>{% endif %}
+
+          <ul class="tv-meta list-inline small text-secondary border-top pt-3 mt-4 mb-0">
+            {% if progress_total %}
+              <li class="list-inline-item">{% blocktranslate count counter=progress_total %}{{ counter }} episode{% plural %}{{ counter }} episodes{% endblocktranslate %}</li>
+            {% endif %}
+            {% if season.air_date %}
+              <li class="list-inline-item">{% blocktranslate with aired=season.air_date|date:"DATE_FORMAT" %}First aired {{ aired }}{% endblocktranslate %}</li>
+            {% endif %}
+          </ul>
+
+          <section class="mt-5" aria-labelledby="tv-episodes-title">
+            <h2 id="tv-episodes-title" class="tv-section-title mb-2">{% translate "Episodes" %}</h2>
+            {% if episodes %}
+              <ul class="list-unstyled mb-0">
+                {% for episode in episodes %}{% include 'tv/components/episode_row.html' %}{% endfor %}
+              </ul>
+            {% else %}
+              <p class="text-secondary py-3 mb-0">{% translate "No episodes are catalogued yet." %}</p>
+            {% endif %}
+          </section>
+
+          {% if diary %}
+            <section class="mt-5" aria-labelledby="tv-diary-title">
+              <h2 id="tv-diary-title" class="tv-section-title mb-2">{% translate "Your viewings" %}</h2>
+              {% for entry in diary %}{% include 'tv/components/watch_row.html' %}{% endfor %}
+            </section>
+          {% endif %}
+
+          <section class="mt-5" aria-labelledby="tv-reviews-title">
+            <h2 id="tv-reviews-title" class="tv-section-title mb-2">{% translate "Reviews" %}</h2>
+            {% for review in reviews %}
+              {% include 'tv/components/review_row.html' %}
+            {% empty %}
+              <p class="text-secondary py-3 mb-0">{% translate "No one has reviewed this season yet." %}</p>
+            {% endfor %}
+          </section>
+        </div>
+
+        <div class="col-12 col-lg-4 order-1 order-lg-2">
+          {% include 'tv/components/log_card.html' %}
+          {% include 'tv/components/rating_summary.html' %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

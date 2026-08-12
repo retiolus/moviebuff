@@ -1,0 +1,34 @@
+{% load i18n tv_tags %}
+{% comment %}One episode on a season page: number, title, and either the member's
+log of it or a one-tap way to mark it watched. Takes `episode` (with own_log set)
+from context.{% endcomment %}
+<li class="tv-episode-row d-flex gap-3 py-2 border-bottom align-items-start" data-item-key="episode-{{ episode.id }}">
+  <div class="tv-episode-number text-secondary flex-shrink-0">{{ episode.episode_number }}</div>
+  <div class="flex-grow-1">
+    <a href="{{ episode.get_absolute_url }}" class="text-decoration-none fw-semibold">
+      {% if episode.name %}{{ episode.name }}{% else %}{% blocktranslate with number=episode.episode_number %}Episode {{ number }}{% endblocktranslate %}{% endif %}
+    </a>
+    {% if episode.air_date %}<span class="small text-secondary ms-1">{{ episode.air_date|date:"DATE_FORMAT" }}</span>{% endif %}
+    {% if episode.own_log %}
+      <div class="small mt-1">
+        <i class="bi bi-eye-fill state-ink-watched" aria-hidden="true"></i>
+        <span class="text-secondary">{% blocktranslate with date=episode.own_log.watched_date|date:"DATE_FORMAT" %}Watched {{ date }}{% endblocktranslate %}</span>
+        {% if episode.own_log.rating is not None %}{% stars episode.own_log.rating %}{% endif %}
+      </div>
+    {% endif %}
+  </div>
+  <div class="flex-shrink-0 d-flex align-items-center gap-1">
+    {% if user.is_authenticated and not episode.own_log %}
+      <form method="post" action="{% url 'tv_quick_watch' 'episode' episode.id %}">
+        {% csrf_token %}
+        <button class="btn btn-outline-secondary btn-sm"
+                aria-label="{% blocktranslate with number=episode.episode_number %}Mark episode {{ number }} watched{% endblocktranslate %}">
+          <i class="bi bi-check-lg" aria-hidden="true"></i>
+        </button>
+      </form>
+    {% endif %}
+    <a class="btn btn-link btn-sm" href="{% url 'tv_log' 'episode' episode.id %}">
+      {% if episode.own_log %}{% translate "Edit" %}{% else %}{% translate "Log" %}{% endif %}
+    </a>
+  </div>
+</li>

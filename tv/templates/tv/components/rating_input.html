@@ -1,0 +1,31 @@
+{% load i18n %}
+{% comment %}
+A plain radio group drawn as half stars. No script is involved: the browser
+keeps the state and the stylesheet fills every star up to the checked one.
+The "no rating" radio comes first so that an empty group means a cleared
+rating, and its label comes last so the strip reads as stars then an escape.
+{% endcomment %}
+<fieldset class="rating-fieldset mb-3">
+  <legend class="form-label">{{ field.label }}</legend>
+  {% with current=field.value|floatformat:1 %}
+    <div class="rating-field">
+      <input class="rating-input rating-input-none" type="radio" name="{{ field.html_name }}"
+             id="{{ field.auto_id }}_none" value="" {% if not current %}checked{% endif %}>
+      <span class="rating-input-group">
+        {% for value, label in field.field.choices %}
+          <input class="rating-input" type="radio" name="{{ field.html_name }}"
+                 id="{{ field.auto_id }}_{{ forloop.counter }}" value="{{ value }}"
+                 {% if current == value|floatformat:1 %}checked{% endif %}>
+          <label class="rating-star {% cycle 'rating-star-left' 'rating-star-right' %}"
+                 for="{{ field.auto_id }}_{{ forloop.counter }}">
+            <i class="bi bi-star-fill rating-star-glyph rating-star-on" aria-hidden="true"></i>
+            <i class="bi bi-star rating-star-glyph rating-star-off" aria-hidden="true"></i>
+            <span class="visually-hidden">{% blocktranslate %}Rate {{ label }} out of 5{% endblocktranslate %}</span>
+          </label>
+        {% endfor %}
+      </span>
+      <label class="rating-clear" for="{{ field.auto_id }}_none">{% translate "No rating" %}</label>
+    </div>
+  {% endwith %}
+  {% for error in field.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+</fieldset>
