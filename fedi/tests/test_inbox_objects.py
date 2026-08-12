@@ -15,7 +15,7 @@ ACTOR_ID = "https://remote.example/users/bob"
 AP_CT = 'application/ld+json; profile="https://www.w3.org/ns/activitystreams"'
 
 
-def note_activity(index, content="Watched a film"):
+def note_activity(index, content="Watched a movie"):
     return {
         "id": f"https://remote.example/activities/{index}",
         "type": "Create",
@@ -34,7 +34,7 @@ ACTOR_DOC = {
     "type": "Person",
     "preferredUsername": "bob",
     "name": "Bobby",
-    "summary": "<p>Watches films</p>",
+    "summary": "<p>Watches movies</p>",
     "url": "https://remote.example/@bob",
     "outbox": "https://remote.example/users/bob/outbox",
     "icon": {"url": "https://remote.example/bob.png"},
@@ -106,9 +106,9 @@ class InboundActivityTests(TestCase):
 
     def test_an_update_replaces_the_stored_payload(self):
         self._follow()
-        self._deliver(note_activity(1, content="Watched a film"))
+        self._deliver(note_activity(1, content="Watched a movie"))
 
-        edited = note_activity(1, content="Watched a film. Actually great.")
+        edited = note_activity(1, content="Watched a movie. Actually great.")
         edited["type"] = "Update"
         self._deliver(edited)
 

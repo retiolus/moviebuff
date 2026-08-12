@@ -71,7 +71,7 @@ def _upsert_review_note(user, movie, watched):
             # ActivityStreams 2.0 § 3.3 allows custom extension properties
             note["movie"] = movie_obj
         # The identifiers above only resolve for a peer reading the same
-        # catalogues; this points at the film itself, which anyone can fetch.
+        # catalogues; this points at the movie itself, which anyone can fetch.
         note["tag"] = [movie_tag(movie)]
     # What the note is a record of, said outright. The sentence in ``content``
     # says it too, but only in English and only to a reader, and a peer should

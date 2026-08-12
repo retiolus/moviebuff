@@ -26,7 +26,7 @@ def expand_rewatch_counts(apps, schema_editor):
 
 
 def collapse_into_rewatch_counts(apps, schema_editor):
-    """Fold a member's viewings of a film back into one counted entry."""
+    """Fold a member's viewings of a movie back into one counted entry."""
     Watched = apps.get_model("movies", "Watched")
     seen = {}
     for entry in Watched.objects.order_by("user_id", "movie_id", "-watched_date", "-pk"):

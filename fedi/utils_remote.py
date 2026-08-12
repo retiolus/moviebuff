@@ -13,7 +13,7 @@ from urllib.parse import urlparse
 
 from django.conf import settings
 
-# The film page every MovieBuff server serves, as its notes spell it.
+# The movie page every MovieBuff server serves, as its notes spell it.
 MOVIE_PATH = re.compile(r"^/movies/details/(?P<id>\d+)/?$")
 
 _HREF = re.compile(r'href="([^"]*)"')
@@ -25,10 +25,10 @@ def _local_host() -> str:
 
 
 def local_movie_id(url: str | None) -> int | None:
-    """Return the film ``url`` names, but only when this server serves it.
+    """Return the movie ``url`` names, but only when this server serves it.
 
-    Every instance numbers its films its own way, so the same path on a peer
-    names a different film here. A foreign URL therefore yields nothing rather
+    Every instance numbers its movies its own way, so the same path on a peer
+    names a different movie here. A foreign URL therefore yields nothing rather
     than a plausible wrong answer.
     """
     if not url:
@@ -47,7 +47,7 @@ def local_movie_id(url: str | None) -> int | None:
 
 
 def local_movie_id_in(html: str | None) -> int | None:
-    """Return the film a note of ours links to, from the first matching link."""
+    """Return the movie a note of ours links to, from the first matching link."""
     for href in _HREF.findall(html or ""):
         movie_id = local_movie_id(href)
         if movie_id is not None:
@@ -56,10 +56,10 @@ def local_movie_id_in(html: str | None) -> int | None:
 
 
 def localize_movie_links(html: str, movie_path: str) -> str:
-    """Point a note's film links at this server's page for the same film.
+    """Point a note's movie links at this server's page for the same movie.
 
     A peer writes its own address into the note it publishes. Once both servers
-    agree on which film is meant, following that link has no reason to leave the
+    agree on which movie is meant, following that link has no reason to leave the
     site the reader is on.
     """
     if not html or not movie_path:

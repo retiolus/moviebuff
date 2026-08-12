@@ -10,7 +10,7 @@ from __future__ import annotations
 
 AS2 = "https://www.w3.org/ns/activitystreams"
 
-# Spelled the way the film object spells its own extensions: a namespace only
+# Spelled the way the movie object spells its own extensions: a namespace only
 # means anything if the same term means the same thing on every instance.
 MOVIEBUFF_NS = "https://moviebuff.social/ns#"
 

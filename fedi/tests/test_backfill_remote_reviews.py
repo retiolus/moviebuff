@@ -39,7 +39,7 @@ class BackfillRemoteReviewsTests(TestCase):
             "id": note_id,
             "type": "Note",
             "url": note_id,
-            "content": "Watched a film.",
+            "content": "Watched a movie.",
             "movie": {"tmdb_id": 98},
             "rating": 4.0,
             "review": "Still holds up.",
@@ -58,7 +58,7 @@ class BackfillRemoteReviewsTests(TestCase):
         entry = FediRemoteReview.objects.get()
         self.assertEqual(entry.movie, self.movie)
         self.assertEqual(entry.rating, 4.0)
-        self.assertIn("1 filed against a film", out.getvalue())
+        self.assertIn("1 filed against a movie", out.getvalue())
 
     def test_running_it_twice_files_the_same_viewing_once(self):
         self._store(

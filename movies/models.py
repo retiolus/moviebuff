@@ -60,10 +60,10 @@ class Movie(models.Model):
 
 
 class MovieAlias(models.Model):
-    """Another address that names this film.
+    """Another address that names this movie.
 
     A peer numbers its catalogue its own way, so the only durable way to know
-    that its film page and ours are the same film is to remember the pairing
+    that its movie page and ours are the same movie is to remember the pairing
     once it has been established. Peers publish the addresses they already know
     alongside their own, so following those turns pairwise agreements into one
     shared identity across the servers that have met.
@@ -81,7 +81,7 @@ class MovieAlias(models.Model):
 
 
 class Watched(models.Model):
-    """One viewing of a film by one member. A rewatch is another row."""
+    """One viewing of a movie by one member. A rewatch is another row."""
 
     user = models.ForeignKey(User, on_delete=models.CASCADE)
     movie = models.ForeignKey(Movie, on_delete=models.CASCADE)

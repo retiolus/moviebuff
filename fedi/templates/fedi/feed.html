@@ -46,7 +46,7 @@ of the page is here for whoever cannot see which tab is lit.{% endcomment %}
 {% if not activities %}
   <p class="text-secondary">
     {% if scope == 'local' %}
-      {% translate "Nobody here has logged a film yet." %}
+      {% translate "Nobody here has logged a movie yet." %}
       <a href="{% url 'search_movies' %}">{% translate "Be the first" %}</a>
     {% else %}
       {% translate "The accounts you follow have not posted anything." %}

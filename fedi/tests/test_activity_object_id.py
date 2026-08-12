@@ -53,7 +53,7 @@ class TheColumnFollowsThePayloadTests(TestCase):
         profile.fedi_rating_review = True
         profile.save()
         self.movie = Movie.objects.create(
-            title="The Film", overview="", tmdb_poster_path=""
+            title="The Movie", overview="", tmdb_poster_path=""
         )
 
     def stored(self):

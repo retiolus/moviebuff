@@ -1,4 +1,4 @@
-"""Read queries about films, viewings and reviews."""
+"""Read queries about movies, viewings and reviews."""
 
 from django.db.models import Avg, Count, F, OuterRef, Subquery
 
@@ -19,7 +19,7 @@ def _latest_entry_per(field, **filters):
 def member_rating(movie):
     """Return the average rating members gave ``movie`` and how many rated it.
 
-    A member who logged the same film three times counts once, with the rating
+    A member who logged the same movie three times counts once, with the rating
     they gave it most recently.
     """
     latest_rated = _latest_entry_per('user', movie=movie, rating__isnull=False)
@@ -29,7 +29,7 @@ def member_rating(movie):
     return stats['average'], stats['count']
 
 
-def film_reviews(movie, exclude_user=None):
+def movie_reviews(movie, exclude_user=None):
     """Return the reviews written about ``movie``, most recent first."""
     reviews = (
         Watched.objects.filter(movie=movie)
@@ -41,7 +41,7 @@ def film_reviews(movie, exclude_user=None):
     return reviews
 
 
-def film_diary(movie, user):
+def movie_diary(movie, user):
     """Return everything ``user`` logged about ``movie``, most recent first."""
     return Watched.objects.filter(movie=movie, user=user)
 
@@ -50,11 +50,11 @@ def logged_entry(movie, user):
     """Return the entry the interface treats as this member's log of ``movie``.
 
     The model records one entry per viewing, but the interface offers a single
-    log per film, so a member who already has one edits it instead of adding
+    log per movie, so a member who already has one edits it instead of adding
     another. Entries expanded from an old rewatch counter carry neither a
     rating nor a review; the one that carries something wins over them.
     """
-    entries = film_diary(movie, user)
+    entries = movie_diary(movie, user)
     return entries.exclude(rating__isnull=True, review='').first() or entries.first()
 
 
@@ -89,7 +89,7 @@ def federated_reviews(movie):
 def federated_rating(movie):
     """Return the average grade peers gave ``movie`` and how many gave one.
 
-    Counted like the local one: an account that logged the film twice counts
+    Counted like the local one: an account that logged the movie twice counts
     once, with the grade it gave most recently. It only covers what reached this
     server — accounts nobody here follows are not in it.
     """
@@ -99,8 +99,8 @@ def federated_rating(movie):
     return stats['average'], stats['count']
 
 
-def watched_films(user):
-    """Return one entry per film ``user`` has logged, most recently watched first."""
+def watched_movies(user):
+    """Return one entry per movie ``user`` has logged, most recently watched first."""
     return (
         Watched.objects.filter(user=user, pk=_latest_entry_per('movie', user=user))
         .select_related('movie')

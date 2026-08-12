@@ -1,44 +1,44 @@
-/* Film page: poster rail, synopsis column, action panel and reviews. */
+/* Movie page: poster rail, synopsis column, action panel and reviews. */
 
-/* --film-star-colour, --film-star-empty and .film-stars are global: a grade is
+/* --movie-star-colour, --movie-star-empty and .movie-stars are global: a grade is
    read the same way here and in a feed. See css/app.css. */
 
-.film-poster {
+.movie-poster {
     max-width: 15rem;
 }
 
 /* The poster column is as tall as everything else, so it can follow the scroll. */
 @media (min-width: 768px) {
-    .film-poster-rail {
+    .movie-poster-rail {
         position: sticky;
         top: 4.5rem;
     }
 }
 
-.film-title {
+.movie-title {
     font-size: calc(1.5rem + 1vw);
     font-weight: 600;
     letter-spacing: -0.015em;
 }
 
-.film-title-year {
+.movie-title-year {
     font-weight: 400;
     color: var(--bs-secondary-color);
 }
 
-.film-synopsis {
+.movie-synopsis {
     max-width: 62ch;
     line-height: 1.65;
 }
 
 /* Separators trail their item, so a wrap never starts a line with a dot. */
-.film-meta .list-inline-item:not(:last-child)::after {
+.movie-meta .list-inline-item:not(:last-child)::after {
     content: "·";
     margin-left: 0.5rem;
     color: var(--bs-tertiary-color);
 }
 
-.film-section-title {
+.movie-section-title {
     font-size: 0.75rem;
     font-weight: 600;
     letter-spacing: 0.08em;
@@ -101,11 +101,11 @@
 }
 
 .rating-star-on {
-    color: var(--film-star-colour);
+    color: var(--movie-star-colour);
 }
 
 .rating-star-off {
-    color: var(--film-star-empty);
+    color: var(--movie-star-empty);
     visibility: hidden;
 }
 
@@ -163,7 +163,7 @@
     outline-offset: 2px;
 }
 
-.film-review-avatar {
+.movie-review-avatar {
     width: 2.5rem;
     height: 2.5rem;
     object-fit: cover;

@@ -2,7 +2,7 @@
 {% load i18n %}
 
 {% comment %}
-One page of one person's films. There is no second, private copy of it: the
+One page of one person's movies. There is no second, private copy of it: the
 page you read about yourself is the page your followers read, minus the things
 only you may act on. That is the same rule the rest of the site federates by —
 one address, one answer — and it is why nothing here repeats what the bar above
@@ -39,7 +39,7 @@ already said.
   {% if not activities %}
   <p class="text-secondary">
     {% if is_owner %}
-      {% translate "Nothing logged yet." %} <a href="{% url 'search_movies' %}">{% translate "Find a film to start with" %}</a>
+      {% translate "Nothing logged yet." %} <a href="{% url 'search_movies' %}">{% translate "Find a movie to start with" %}</a>
     {% else %}
       {% blocktranslate with name=profile_user.username %}@{{ name }} has not logged anything yet.{% endblocktranslate %}
     {% endif %}
@@ -53,8 +53,8 @@ already said.
   {% if not page_obj.object_list %}
   <p class="text-secondary">
     {% translate "No lists yet." %}
-    {# A list is made by putting a film on it, so this is the only place it can start. #}
-    {% blocktranslate %}Open a film and add it to a new list.{% endblocktranslate %}
+    {# A list is made by putting a movie on it, so this is the only place it can start. #}
+    {% blocktranslate %}Open a movie and add it to a new list.{% endblocktranslate %}
   </p>
   {% endif %}
   {% include 'users/components/custom_watchlist_rows.html' %}
@@ -68,9 +68,9 @@ already said.
 <p class="text-secondary">
   {% if active_tab == 'watched' %}
     {% if is_owner %}
-      {% translate "No film logged as watched yet." %} <a href="{% url 'search_movies' %}">{% translate "Find one" %}</a>
+      {% translate "No movie logged as watched yet." %} <a href="{% url 'search_movies' %}">{% translate "Find one" %}</a>
     {% else %}
-      {% blocktranslate with name=profile_user.username %}@{{ name }} has not logged a film yet.{% endblocktranslate %}
+      {% blocktranslate with name=profile_user.username %}@{{ name }} has not logged a movie yet.{% endblocktranslate %}
     {% endif %}
   {% else %}
     {% if is_owner %}

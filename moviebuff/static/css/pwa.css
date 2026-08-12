@@ -83,6 +83,17 @@
     box-shadow: 0 0.5rem 1.5rem rgba(18, 21, 30, 0.25);
 }
 
+/* Both are fixed to the edge the tab bar occupies on a phone, and would open
+   across it. The clearance already counts the home indicator, so it replaces the
+   inset here rather than adding to it. Above lg there is no tab bar and the
+   inset on its own is the whole of what has to be cleared. */
+@media (max-width: 991.98px) {
+    .pwa-offer,
+    .pwa-update {
+        bottom: calc(0.75rem + var(--app-tabbar-clearance));
+    }
+}
+
 @media (prefers-reduced-motion: no-preference) {
     .pwa-offer:not([hidden]) {
         animation: pwa-rise 220ms ease-out;

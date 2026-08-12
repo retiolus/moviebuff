@@ -1,12 +1,16 @@
 """The bar names the site's places, and it is the only thing allowed to."""
 
 import json
+import re
 
 from django.contrib.auth import get_user_model
-from django.test import RequestFactory, TestCase
+from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
 
 from moviebuff.navigation import PRIMARY_NAV_ITEMS, SHORTCUT_ITEMS, items_for
+
+TABBAR = re.compile(r'<nav class="[^"]*app-tabbar[^"]*".*?</nav>', re.DOTALL)
+TAB_LINK = re.compile(r'<a class="app-tabbar-link([^"]*)" href="([^"]+)"')
 
 
 class OneListTests(TestCase):
@@ -55,7 +59,7 @@ class WhoSeesWhatTests(TestCase):
 
     def test_a_member_is_offered_their_own_page_and_their_own_feed(self):
         bar = self.bar_for("/local", self.user)
-        self.assertEqual([item["key"] for item in bar], ["films", "feed"])
+        self.assertEqual([item["key"] for item in bar], ["movies", "feed"])
         self.assertEqual(bar[0]["url"], reverse("actor", args=["alice"]))
         self.assertEqual(bar[1]["url"], reverse("subscribed_timeline"))
 
@@ -80,13 +84,13 @@ class WhereAmITests(TestCase):
 
     def test_your_own_page_lights_your_own_entry(self):
         current = self.bar_for(reverse("actor", args=["alice"]), "actor")
-        self.assertTrue(current["films"])
+        self.assertTrue(current["movies"])
 
     def test_somebody_else_page_lights_nothing(self):
         # The entry links away from this page, and saying it is current would
         # be the bar claiming whose account this is.
         current = self.bar_for(reverse("actor", args=["bob"]), "actor")
-        self.assertFalse(current["films"])
+        self.assertFalse(current["movies"])
         self.assertFalse(current["feed"])
 
     def test_either_scope_of_the_feed_lights_the_feed(self):
@@ -100,3 +104,65 @@ class WhereAmITests(TestCase):
     def test_a_page_the_bar_cannot_name_lights_nothing(self):
         current = self.bar_for("/movies/details/1/", "movie_details")
         self.assertFalse(any(current.values()))
+
+
+@override_settings(
+    ACTIVITYPUB_ENABLED=True,
+    ACTIVITYPUB_DOMAIN="https://example.com",
+    ROOT_URLCONF="moviebuff.urls",
+)
+class TabBarTests(TestCase):
+    """On a phone the destinations are along the bottom, and nowhere else.
+
+    They used to be behind a control that had to be tapped before it would say
+    it held two entries, one of which was where the brand already led.
+    """
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username="alice", password="pwd"
+        )
+
+    def tabs(self, path):
+        body = self.client.get(path).content.decode()
+        bar = TABBAR.search(body)
+        return TAB_LINK.findall(bar.group(0) if bar else "")
+
+    def test_the_tab_bar_offers_what_the_bar_offers(self):
+        self.client.force_login(self.user)
+        request = RequestFactory().get(reverse("search_movies"))
+        request.user = self.user
+        request.resolver_match = None
+        expected = [item["url"] for item in items_for(request)]
+        self.assertEqual([url for _, url in self.tabs(reverse("search_movies"))], expected)
+
+    def test_a_guest_is_given_the_bottom_bar_too(self):
+        # A guest may read the feed, and on a phone this is the only thing that
+        # says so — the strip at the top is not drawn at that width.
+        self.assertEqual(
+            [url for _, url in self.tabs(reverse("local_timeline"))],
+            [reverse("local_timeline")],
+        )
+
+    def test_the_tab_being_read_is_the_one_that_lights(self):
+        self.client.force_login(self.user)
+        lit = [url for classes, url in self.tabs(reverse("subscribed_timeline")) if "active" in classes]
+        self.assertEqual(lit, [reverse("subscribed_timeline")])
+
+    def test_nothing_has_to_be_opened_to_reach_a_destination(self):
+        self.client.force_login(self.user)
+        body = self.client.get(reverse("search_movies")).content.decode()
+        self.assertNotIn("navbar-toggler", body)
+        self.assertNotIn("navbar-collapse", body)
+
+    def test_a_destination_is_offered_once(self):
+        # Both lists are in the document and one of the two is always display:
+        # none, which is what keeps a screen reader from reading the site's
+        # places out twice. Only the count of link elements can be checked here.
+        self.client.force_login(self.user)
+        body = self.client.get(reverse("search_movies")).content.decode()
+        top = re.search(r'<ul class="navbar-nav([^"]*)"', body)
+        self.assertIsNotNone(top, "the bar at the top lost its list of entries")
+        self.assertIn("d-none", top.group(1))
+        self.assertIn("d-lg-flex", top.group(1))
+        self.assertIn("d-lg-none", TABBAR.search(body).group(0))

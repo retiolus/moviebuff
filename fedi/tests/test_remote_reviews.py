@@ -48,7 +48,7 @@ class RemoteReviewIngestionTests(TestCase):
             host="peer.example",
             is_moviebuff=True,
         )
-        # Complete on purpose: an incomplete film sends the resolver to TMDB.
+        # Complete on purpose: an incomplete movie sends the resolver to TMDB.
         self.movie = Movie.objects.create(
             tmdb_id=98,
             imdb_id="tt0172495",
@@ -58,7 +58,7 @@ class RemoteReviewIngestionTests(TestCase):
             tmdb_poster_path="/poster.jpg",
         )
 
-    def test_a_graded_viewing_is_filed_against_the_local_film(self):
+    def test_a_graded_viewing_is_filed_against_the_local_movie(self):
         record_remote_activity(ACTOR_ID, activity(note()))
 
         entry = FediRemoteReview.objects.get()
@@ -102,7 +102,7 @@ class RemoteReviewIngestionTests(TestCase):
 
         self.assertFalse(FediRemoteReview.objects.exists())
 
-    def test_a_note_about_no_film_is_not_a_review(self):
+    def test_a_note_about_no_movie_is_not_a_review(self):
         anonymous = note()
         del anonymous["movie"]
         record_remote_activity(ACTOR_ID, activity(anonymous))
@@ -110,7 +110,7 @@ class RemoteReviewIngestionTests(TestCase):
         self.assertFalse(FediRemoteReview.objects.exists())
 
     def test_a_watchlist_note_is_not_a_review(self):
-        added = note(content="Added a film to watchlist")
+        added = note(content="Added a movie to watchlist")
         del added["rating"]
         del added["review"]
         record_remote_activity(ACTOR_ID, activity(added))
@@ -135,7 +135,7 @@ class RemoteReviewIngestionTests(TestCase):
     ACTIVITYPUB_DOMAIN="https://example.com",
     ROOT_URLCONF="moviebuff.urls",
 )
-class FilmPageFederatedReviewTests(TestCase):
+class MoviePageFederatedReviewTests(TestCase):
     def setUp(self):
         FediRemoteActor.objects.create(
             id=ACTOR_ID,
@@ -161,7 +161,7 @@ class FilmPageFederatedReviewTests(TestCase):
         )
         record_remote_activity(ACTOR_ID, activity(note()))
 
-    def test_the_film_page_shows_what_a_peer_wrote(self):
+    def test_the_movie_page_shows_what_a_peer_wrote(self):
         response = self.client.get(reverse("movie_details", args=[self.movie.id]))
 
         self.assertContains(response, "Still holds up.")
@@ -174,9 +174,9 @@ class FilmPageFederatedReviewTests(TestCase):
         response = self.client.get(reverse("movie_details", args=[self.movie.id]))
 
         self.assertContains(response, "@bob@peer.example")
-        self.assertNotContains(response, "No one has reviewed this film yet")
+        self.assertNotContains(response, "No one has reviewed this movie yet")
 
-    def test_the_film_page_averages_what_peers_graded(self):
+    def test_the_movie_page_averages_what_peers_graded(self):
         response = self.client.get(reverse("movie_details", args=[self.movie.id]))
 
         self.assertEqual(response.context["fedi_rating_average"], 4.0)

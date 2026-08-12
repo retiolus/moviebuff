@@ -67,7 +67,7 @@ class ScrollingAListTests(TestCase):
         self.url = reverse("actor", args=["alice"]) + "?tab=watchlist"
         for index in range(20):
             movie = Movie.objects.create(
-                title=f"Film {index}", overview="", tmdb_poster_path=""
+                title=f"Movie {index}", overview="", tmdb_poster_path=""
             )
             Watchlist.objects.create(user=self.user, movie=movie)
 
@@ -86,7 +86,7 @@ class ScrollingAListTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         body = response.content.decode()
-        self.assertIn("Film ", body)
+        self.assertIn("Movie ", body)
         self.assertNotIn("<html", body)
         self.assertNotIn("navbar", body)
 
@@ -142,7 +142,7 @@ class ScrollingAFeedTests(TestCase):
                 "object": {
                     "id": note_id,
                     "type": "Note",
-                    "content": f"Watched film {index}.",
+                    "content": f"Watched movie {index}.",
                 },
             }
             FediActivity.objects.create(
@@ -165,7 +165,7 @@ class ScrollingAFeedTests(TestCase):
         response = self.scroll(self.feed_url + "&page=2")
 
         self.assertContains(response, 'role="article"')
-        self.assertContains(response, "Watched film")
+        self.assertContains(response, "Watched movie")
         self.assertNotContains(response, "<html")
         # Twenty at a time, five left over, and nothing after them.
         self.assertNotContains(response, "data-page-sentinel")

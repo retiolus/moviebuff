@@ -3,7 +3,7 @@
 ActivityPub delivers what an account publishes *after* you follow it. Everything
 it published before is only reachable by reading its outbox, which is what this
 module does once a follow is accepted. Mastodon deliberately skips this step;
-for a film log an empty profile is useless, so MovieBuff reads the outbox, but
+for a movie log an empty profile is useless, so MovieBuff reads the outbox, but
 bounded and only from a server whose posts it can actually interpret.
 """
 
@@ -76,8 +76,8 @@ def _store(remote_actor: FediRemoteActor, ap_id: str, payload: dict) -> bool:
             "payload": payload,
         },
     )
-    # Filed against the film here and now, while the payload is at hand: the
-    # pages that show it must not resolve a film, let alone fetch one, inline.
+    # Filed against the movie here and now, while the payload is at hand: the
+    # pages that show it must not resolve a movie, let alone fetch one, inline.
     obj = payload.get("object")
     if isinstance(obj, dict):
         upsert_remote_review(remote_actor, obj)

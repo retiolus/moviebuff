@@ -104,7 +104,7 @@ def _is_activitypub_content_type(request) -> bool:
 
 
 def _movie_id_from_links(obj: dict) -> int | None:
-    """Return the film a note links to, when this server is the one serving it."""
+    """Return the movie a note links to, when this server is the one serving it."""
     return local_movie_id_in(obj.get("content")) or local_movie_id(obj.get("url"))
 
 
@@ -131,11 +131,20 @@ def _extract_delete_target_id(obj) -> str:
 def subscribed_timeline(request):
     if not request.user.is_authenticated:
         return redirect("login")
-    actor = request.user.fediactor
-    following_ids = list(
-        actor.following.filter(state=FediFollowing.ACCEPTED).values_list(
-            "remote_actor_id", flat=True
+    # An identity is minted when a profile is saved, and only while ActivityPub
+    # is switched on — so a member who joined before it was, or on a server
+    # running with it off, has none. They follow nobody, which is what the page
+    # already knows how to say. This is where "/" now sends a member, and the
+    # page that opens the app is the last one allowed to fail on a missing row.
+    actor = getattr(request.user, "fediactor", None)
+    following_ids = (
+        list(
+            actor.following.filter(state=FediFollowing.ACCEPTED).values_list(
+                "remote_actor_id", flat=True
+            )
         )
+        if actor
+        else []
     )
     local_qs = (
         newest_per_note(

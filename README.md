@@ -24,9 +24,9 @@ MovieBuff exposes ActivityPub collections for the [Outbox](docs/activitypub/acti
 
 MovieBuff invents no activity type. Everything it publishes is a `Create` — or
 an `Update` when a viewing is edited — whose object is a `Note`, so a server
-that knows nothing about films still shows something readable. What makes it a
-film is the `movie` extension on the note, described in
-[docs/README.md](docs/README.md), and the `tag` entry pointing at the film
+that knows nothing about movies still shows something readable. What makes it a
+movie is the `movie` extension on the note, described in
+[docs/README.md](docs/README.md), and the `tag` entry pointing at the movie
 itself.
 
 **A viewing, rated and reviewed**
@@ -63,14 +63,14 @@ itself.
 }
 ```
 
-**A film added to a watchlist** — the same envelope, with a note whose
+**A movie added to a watchlist** — the same envelope, with a note whose
 `content` reads `Added <a href="…">Stalker</a> to watchlist` and which carries
 the `movie` extension but neither `rating` nor `review`.
 
-### Talking about the same film as another server
+### Talking about the same movie as another server
 
 Every instance numbers its own catalogue, so the address a peer writes into a
-note names a film here only by accident. Reading an id out of a foreign address
+note names a movie here only by accident. Reading an id out of a foreign address
 is therefore refused outright, and identity is established three ways instead,
 cheapest first.
 
@@ -78,9 +78,9 @@ The `movie` extension carries `tmdb_id` and `imdb_id`. That settles it between
 two servers reading the same catalogues, which is most of them, and costs
 nothing.
 
-When it does not, the note's `tag` points at the film itself. The same address
-answers with the film when asked for ActivityStreams, and that document lists
-where the film is catalogued outside the Fediverse together with every address
+When it does not, the note's `tag` points at the movie itself. The same address
+answers with the movie when asked for ActivityStreams, and that document lists
+where the movie is catalogued outside the Fediverse together with every address
 it has already been paired with:
 
 ```json
@@ -105,7 +105,7 @@ vocabulary for it agrees with nobody. Interoperability with a running NeoDB
 instance has not been tested.
 
 Resolving a peer's address tries this server's own pages, then addresses already
-paired with a film, and only then the network — and the network only while
+paired with a movie, and only then the network — and the network only while
 ingesting, never while rendering a page. Since a peer republishes the pairings
 it holds, one of them may be an address here, which settles the question without
 matching identifiers at all; each new pairing is kept, so agreements between two
@@ -119,7 +119,7 @@ it was fetched from.
 ### Reviews from other servers
 
 A viewing delivered by an account somebody here follows is filed against the
-local film as it arrives, and appears on that film's page under the reviews
+local movie as it arrives, and appears on that movie's page under the reviews
 written here, with the handle that wrote it and a link back to the note on its
 own server.
 
@@ -136,7 +136,7 @@ both the grade and the text drops it rather than leaving an empty review behind.
 Only what arrives from now on is filed this way, so a server that already holds
 delivered viewings files them once with
 `python manage.py backfill_remote_reviews`. It can be run again safely, and
-`--fetch` lets it dereference the films it could not resolve from the
+`--fetch` lets it dereference the movies it could not resolve from the
 identifiers alone.
 
 ### Follow and subscribed timeline
@@ -151,7 +151,7 @@ When the remote server does not run MovieBuff, its profile page shows only the a
 
 ### Getting a followed account's data
 
-ActivityPub only delivers what an account publishes *after* the follow is accepted, which leaves a profile you have just followed looking empty. Mastodon lives with that; MovieBuff does not, because a film log with no history is useless.
+ActivityPub only delivers what an account publishes *after* the follow is accepted, which leaves a profile you have just followed looking empty. Mastodon lives with that; MovieBuff does not, because a movie log with no history is useless.
 
 When an `Accept` arrives, a worker reads the account's Outbox once and stores the `Create` and `Update` activities carrying a `Note`. The walk is bounded — three pages, sixty items, one megabyte per page, ten second timeout — follows `first` then `next`, refuses any page that leaves the actor's own host or that does not answer with an ActivityStreams content type, and stops if a collection points back at a page it already read. An activity whose id is not on the author's host is discarded, so an Outbox cannot publish under someone else's name. It runs again at most every six hours, and a profile page that has never been synced asks for one.
 

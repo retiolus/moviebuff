@@ -4,20 +4,20 @@
 {% block page_title %}{% blocktranslate with title=movie.title %}Log {{ title }}{% endblocktranslate %}{% endblock %}
 
 {% block breadcrumb %}
-{% url 'movie_details' movie.id as film_url %}
-{% translate "Log this film" as here %}
-{% include 'moviebuff/components/breadcrumb.html' with parent_url=film_url parent_label=movie.title current=here %}
+{% url 'movie_details' movie.id as movie_url %}
+{% translate "Log this movie" as here %}
+{% include 'moviebuff/components/breadcrumb.html' with parent_url=movie_url parent_label=movie.title current=here %}
 {% endblock %}
 
 {% block head_extra %}<link href="{% static 'movies/movie_details.css' %}" rel="stylesheet">{% endblock %}
 
 {% block content %}
-<div class="film-page container-lg">
+<div class="movie-page container-lg">
   <div class="row justify-content-center">
     <div class="col-12 col-md-8 col-lg-6">
       <section aria-labelledby="log-title">
         <h1 id="log-title" class="h4 mb-4">
-          {% if form.instance.pk %}{% translate "Edit your log" %}{% else %}{% translate "Log this film" %}{% endif %}
+          {% if form.instance.pk %}{% translate "Edit your log" %}{% else %}{% translate "Log this movie" %}{% endif %}
         </h1>
 
         <div class="d-flex gap-3 mb-4">
@@ -26,7 +26,7 @@
           {% endif %}
           <p class="mb-0 fw-semibold">
             <a href="{% url 'movie_details' movie.id %}">{{ movie.title }}</a>{% if movie.release_date %}
-              <span class="film-title-year">({{ movie.release_date|date:'Y' }})</span>
+              <span class="movie-title-year">({{ movie.release_date|date:'Y' }})</span>
             {% endif %}
           </p>
         </div>

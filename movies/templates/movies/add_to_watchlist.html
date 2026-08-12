@@ -4,9 +4,9 @@
 {% block page_title %}{% blocktranslate with title=movie.title %}Add {{ title }} to a list{% endblocktranslate %}{% endblock %}
 
 {% block breadcrumb %}
-{% url 'movie_details' movie.id as film_url %}
+{% url 'movie_details' movie.id as movie_url %}
 {% translate "Add to a list" as here %}
-{% include 'moviebuff/components/breadcrumb.html' with parent_url=film_url parent_label=movie.title current=here %}
+{% include 'moviebuff/components/breadcrumb.html' with parent_url=movie_url parent_label=movie.title current=here %}
 {% endblock %}
 
 {% block content %}

@@ -16,7 +16,7 @@
 
     {% include 'moviebuff/components/nav.html' %}
 
-    {% comment %}Where the bar cannot honestly point — a film, a permalink,
+    {% comment %}Where the bar cannot honestly point — a movie, a permalink,
     somebody else's account — the page says for itself what it is under.{% endcomment %}
     {% block breadcrumb %}{% endblock %}
 
@@ -29,6 +29,11 @@
             {% include 'moviebuff/components/footer.html' %}
         </div>
     </footer>
+
+    {% comment %}Last, where it is read: a bar fixed to the foot of the screen
+    that came before the content would be a keyboard reaching the navigation on
+    the way out of a page it has not started.{% endcomment %}
+    {% include 'moviebuff/components/tab_bar.html' %}
 
     {# Cleared of the fixed bar, which is otherwise what the first toast covers. #}
     <div class="toast-container position-fixed end-0 p-3 app-toasts">

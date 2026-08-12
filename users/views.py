@@ -18,7 +18,7 @@ from uuid import uuid4
 from hashlib import md5
 from .forms import RegisterForm
 from movies.models import Watchlist, CustomWatchlist, CustomWatchlistItem, Movie
-from movies.selectors import watched_films
+from movies.selectors import watched_movies
 from fedi.models import (
     FediActivity,
     FediReply,
@@ -42,11 +42,14 @@ from fedi.services.webfinger import discover_actor
 from .models import get_or_create_profile
 
 def home(request):
-    """Show the landing page, or their own films to whoever is already signed in."""
-    # The installed app starts at "/", so this is also what opens it on the
-    # reader's own page instead of on the pitch for a site they have joined.
+    """Show the landing page, or the feed to whoever is already signed in."""
+    # The installed app starts at "/", so this is also what opens it — never on
+    # the pitch for a site the reader has already joined. It opens on what the
+    # accounts they follow have watched rather than on their own page: their own
+    # page holds what they wrote themselves, which is the one thing they have
+    # already read, and the bar reaches it in one tap from anywhere.
     if request.user.is_authenticated:
-        return redirect("my_films")
+        return redirect("subscribed_timeline")
     return render(request, "users/home.html")
 
 
@@ -71,7 +74,7 @@ def search_profiles(request, query=None):
     """Find accounts, here and on other servers, by handle.
 
     Reached only through :func:`movies.views.search_movies`, which decides that
-    a query beginning with @ is about people rather than films and hands the
+    a query beginning with @ is about people rather than movies and hands the
     words it decided on over with it.
     """
     if query is None:
@@ -279,10 +282,10 @@ def register(request):
     return render(request, "users/register.html", {"form": form})
 
 @login_required
-def my_films(request):
+def my_movies(request):
     """Send whoever is signed in to their own page.
 
-    There is one page of somebody's films, and it is the page their followers
+    There is one page of somebody's movies, and it is the page their followers
     read. This address exists because the things that have to name it before
     they know who is asking — the launcher shortcut, where signing in lands, the
     way back from a page that is not there — cannot spell out a username.
@@ -290,7 +293,7 @@ def my_films(request):
     return redirect("actor", username=request.user.username)
 
 
-# What a page of somebody's films is read by, in the order it is read. The same
+# What a page of somebody's movies is read by, in the order it is read. The same
 # four everywhere: on your own page, on another member's, and — for the three
 # a remote server can tell us about — on an account from anywhere else.
 PROFILE_TABS = ("activity", "watched", "watchlist", "lists")
@@ -335,7 +338,7 @@ def _profile_counts(user, actor, *, include_followers: bool, known=None) -> dict
             _profile_activities(actor, include_followers=include_followers)
         ).count()
     for key, query in (
-        ("watched", lambda: watched_films(user).count()),
+        ("watched", lambda: watched_movies(user).count()),
         ("watchlist", lambda: Watchlist.objects.filter(user=user).count()),
         ("lists", lambda: CustomWatchlist.objects.filter(users=user).count()),
     ):
@@ -366,7 +369,7 @@ def user_profile(request, username):
 
     if tab == "watched":
         page_obj, next_page_url = page_of(
-            request, watched_films(user), PROFILE_POSTERS_PER_PAGE
+            request, watched_movies(user), PROFILE_POSTERS_PER_PAGE
         )
         known_counts["watched"] = page_obj.paginator.count
     elif tab == "watchlist":
@@ -383,15 +386,15 @@ def user_profile(request, username):
         page_obj, next_page_url = page_of(
             request,
             CustomWatchlist.objects.filter(users=user)
-            .annotate(film_count=Count("items"))
-            # Six posters is all a row shows, and a list of two hundred films
+            .annotate(movie_count=Count("items"))
+            # Six posters is all a row shows, and a list of two hundred movies
             # would otherwise be read in full to draw them.
             .prefetch_related(
                 Prefetch(
                     "items",
                     queryset=CustomWatchlistItem.objects.select_related("movie")
                     .order_by("-added_date")[:6],
-                    to_attr="first_films",
+                    to_attr="first_movies",
                 )
             )
             .order_by("name"),

@@ -1,7 +1,7 @@
 """Somebody answering a note of ours has to end up under that note.
 
 The answer comes from a server nobody here follows and knows nothing about
-films: what it says is a sentence, and where it belongs is the thread.
+movies: what it says is a sentence, and where it belongs is the thread.
 """
 
 import json
@@ -60,7 +60,7 @@ class IncomingReplyTests(TestCase):
                 "object": {
                     "id": NOTE_ID,
                     "type": "Note",
-                    "content": "Watched a film.",
+                    "content": "Watched a movie.",
                 },
             },
         )

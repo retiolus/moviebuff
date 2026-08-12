@@ -27,10 +27,10 @@ class SubscribedTimelineHTMLTests(TestCase):
 
         self.movie = Movie.objects.create(
             tmdb_id=1,
-            title="The Film",
+            title="The Movie",
             overview="Test",
             release_date="2020-01-01",
-            tmdb_poster_path="https://img.example/film.jpg",
+            tmdb_poster_path="https://img.example/movie.jpg",
         )
 
         self._create_local_actor("bob", followed=True, content="hello from bob")
@@ -112,7 +112,7 @@ class SubscribedTimelineHTMLTests(TestCase):
         obj = {
             "id": f"https://remote/actors/erin/notes/{uuid.uuid4()}",
             "type": "Note",
-            "content": "Watched The Film",
+            "content": "Watched The Movie",
             "movie": {"tmdb_id": self.movie.tmdb_id},
             "rating": 4,
             "review": "Great!",
@@ -138,3 +138,34 @@ class SubscribedTimelineHTMLTests(TestCase):
         self.assertContains(response, "Rated 4.0 out of 5")
         self.assertContains(response, "Great!")
 
+
+
+@override_settings(ROOT_URLCONF="moviebuff.urls")
+class NoIdentityTests(TestCase):
+    """The feed opens for a member who never got an ActivityPub identity.
+
+    One is minted when a profile is saved, and only while ActivityPub is on, so
+    a member who joined before it was — or on a server running with it off — has
+    none. "/" sends every member here, which makes this the page that opens the
+    installed app: it is the last one allowed to fail on a missing row.
+    """
+
+    @override_settings(ACTIVITYPUB_ENABLED=False)
+    def setUp(self):
+        User = get_user_model()
+        self.user = User.objects.create_user(username="alice", password="pwd")
+
+    def test_a_member_without_one_has_no_identity_to_read(self):
+        self.assertIsNone(getattr(self.user, "fediactor", None))
+
+    def test_the_feed_opens_and_says_it_is_empty(self):
+        self.client.login(username="alice", password="pwd")
+        response = self.client.get(reverse("subscribed_timeline"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "have not posted anything")
+
+    def test_the_page_that_opens_the_app_is_the_one_that_opens(self):
+        self.client.login(username="alice", password="pwd")
+        self.assertRedirects(
+            self.client.get(reverse("home")), reverse("subscribed_timeline")
+        )

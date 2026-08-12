@@ -54,18 +54,18 @@ class EveryPageTests(TestCase):
         cls.user = get_user_model().objects.create_user(
             username="alice", password="pwd", email="a@example.com"
         )
-        film = Movie.objects.create(
+        movie = Movie.objects.create(
             title="Ponyo",
             overview="",
             release_date="2008-07-19",
             tmdb_poster_path="/p.jpg",
         )
-        Watchlist.objects.create(user=cls.user, movie=film)
-        Watched.objects.create(user=cls.user, movie=film, watched_date=timezone.now())
+        Watchlist.objects.create(user=cls.user, movie=movie)
+        Watched.objects.create(user=cls.user, movie=movie, watched_date=timezone.now())
         cls.list = CustomWatchlist.objects.create(name="Christmas", created_by=cls.user)
         cls.list.users.add(cls.user)
         CustomWatchlistItem.objects.create(
-            watchlist=cls.list, movie=film, added_by=cls.user
+            watchlist=cls.list, movie=movie, added_by=cls.user
         )
 
     def pages(self):

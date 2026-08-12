@@ -97,7 +97,7 @@ class WatchlistForm(forms.Form):
             required=False,
             label=_('Name of the new list'),
             widget=forms.TextInput(
-                attrs={'class': 'form-control', 'placeholder': _('Christmas films')}
+                attrs={'class': 'form-control', 'placeholder': _('Christmas movies')}
             ),
         )
         self.fields['new_watchlist_description'] = forms.CharField(

@@ -12,11 +12,11 @@
 {% block head_extra %}<link href="{% static 'movies/movie_details.css' %}" rel="stylesheet">{% endblock %}
 
 {% block content %}
-<div class="film-page container-lg">
+<div class="movie-page container-lg">
   <div class="row g-4 g-lg-5">
 
     <div class="col-12 col-md-4 col-lg-3">
-      <div class="film-poster film-poster-rail mx-auto mx-md-0">
+      <div class="movie-poster movie-poster-rail mx-auto mx-md-0">
         <div class="ratio ratio-2x3">
           {% if movie.poster_url_large %}
             <img src="{{ movie.poster_url_large }}" class="img-fluid w-100 h-100 object-fit-cover rounded shadow-sm"
@@ -31,9 +31,9 @@
     </div>
 
     <div class="col-12 col-md-8 col-lg-9">
-      <h1 class="film-title mb-4">
+      <h1 class="movie-title mb-4">
         {{ movie.title }}{% if movie.release_date %}
-          <span class="film-title-year">({{ movie.release_date|date:'Y' }})</span>
+          <span class="movie-title-year">({{ movie.release_date|date:'Y' }})</span>
         {% endif %}
       </h1>
 
@@ -41,12 +41,12 @@
 
         <div class="col-12 col-lg-8 order-2 order-lg-1">
           {% if movie.overview %}
-            <p class="film-synopsis mb-0">{{ movie.overview }}</p>
+            <p class="movie-synopsis mb-0">{{ movie.overview }}</p>
           {% else %}
-            <p class="film-synopsis text-secondary mb-0">{% translate "No synopsis available yet." %}</p>
+            <p class="movie-synopsis text-secondary mb-0">{% translate "No synopsis available yet." %}</p>
           {% endif %}
 
-          <ul class="film-meta list-inline small text-secondary border-top pt-3 mt-4 mb-0">
+          <ul class="movie-meta list-inline small text-secondary border-top pt-3 mt-4 mb-0">
             {# TMDB sends "0" for a runtime it does not know. #}
             {% if movie.runtime and movie.runtime != '0' %}
               <li class="list-inline-item">{% blocktranslate with minutes=movie.runtime %}{{ minutes }} mins{% endblocktranslate %}</li>
@@ -71,16 +71,16 @@
           </ul>
 
           {% if diary %}
-            <section class="mt-5" aria-labelledby="film-diary-title">
-              <h2 id="film-diary-title" class="film-section-title mb-2">{% translate "Your viewings" %}</h2>
+            <section class="mt-5" aria-labelledby="movie-diary-title">
+              <h2 id="movie-diary-title" class="movie-section-title mb-2">{% translate "Your viewings" %}</h2>
               {% for review in diary %}
                 {% include 'movies/components/review_row.html' %}
               {% endfor %}
             </section>
           {% endif %}
 
-          <section class="mt-5" aria-labelledby="film-reviews-title">
-            <h2 id="film-reviews-title" class="film-section-title mb-2">{% translate "Reviews" %}</h2>
+          <section class="mt-5" aria-labelledby="movie-reviews-title">
+            <h2 id="movie-reviews-title" class="movie-section-title mb-2">{% translate "Reviews" %}</h2>
             {% for review in reviews %}
               {% include 'movies/components/review_row.html' %}
             {% endfor %}
@@ -88,15 +88,15 @@
               {% include 'movies/components/remote_review_row.html' %}
             {% endfor %}
             {% if not reviews and not fedi_reviews %}
-              <p class="text-secondary py-3 mb-0">{% translate "No one has reviewed this film yet." %}</p>
+              <p class="text-secondary py-3 mb-0">{% translate "No one has reviewed this movie yet." %}</p>
             {% endif %}
           </section>
         </div>
 
         <div class="col-12 col-lg-4 order-1 order-lg-2">
-          <section class="card" aria-labelledby="film-log-title">
+          <section class="card" aria-labelledby="movie-log-title">
             <div class="card-body">
-              <h2 id="film-log-title" class="film-section-title mb-3">{% translate "Your log" %}</h2>
+              <h2 id="movie-log-title" class="movie-section-title mb-3">{% translate "Your log" %}</h2>
 
               {% if user.is_authenticated %}
                 <ul class="list-unstyled small mb-3">
@@ -111,7 +111,7 @@
                       </span>
                     {% else %}
                       <i class="bi bi-eye text-secondary" aria-hidden="true"></i>
-                      <span class="text-secondary">{% translate "You have not logged this film" %}</span>
+                      <span class="text-secondary">{% translate "You have not logged this movie" %}</span>
                     {% endif %}
                   </li>
                   <li class="d-flex gap-2 mb-0">
@@ -138,7 +138,7 @@
 
                 <div class="d-grid gap-2">
                   <a class="btn btn-primary" href="{% url 'add_to_watched' movie.id %}"
-                     data-bs-toggle="modal" data-bs-target="#film-log-dialog">
+                     data-bs-toggle="modal" data-bs-target="#movie-log-dialog">
                     <i class="bi bi-pencil-square me-1" aria-hidden="true"></i>
                     {% if diary %}{% translate "Edit your log" %}{% else %}{% translate "Log, rate or review" %}{% endif %}
                   </a>
@@ -159,7 +159,7 @@
                     </form>
                   {% endif %}
 
-                  {% comment %}A list is made by putting a film on one, so this
+                  {% comment %}A list is made by putting a movie on one, so this
                   is where a list is born as well as where it grows.{% endcomment %}
                   <a class="btn btn-outline-secondary btn-sm" href="{% url 'add_to_watchlist' movie.id %}">
                     <i class="bi bi-list-ul me-1" aria-hidden="true"></i>{% translate "Add to a list…" %}
@@ -182,7 +182,7 @@
                 </ul>
                 {% endif %}
               {% else %}
-                <p class="small text-secondary">{% translate "Log in to track this film, rate it and write a review." %}</p>
+                <p class="small text-secondary">{% translate "Log in to track this movie, rate it and write a review." %}</p>
                 <div class="d-grid gap-2">
                   <a class="btn btn-primary" href="{% url 'login' %}?next={{ request.path|urlencode }}">{% translate "Log in" %}</a>
                   <a class="btn btn-outline-secondary btn-sm" href="{% url 'register' %}">{% translate "Create an account" %}</a>
@@ -191,9 +191,9 @@
             </div>
           </section>
 
-          <section class="card mt-3" aria-labelledby="film-ratings-title">
+          <section class="card mt-3" aria-labelledby="movie-ratings-title">
             <div class="card-body">
-              <h2 id="film-ratings-title" class="film-section-title mb-3">{% translate "Ratings" %}</h2>
+              <h2 id="movie-ratings-title" class="movie-section-title mb-3">{% translate "Ratings" %}</h2>
               {% if member_rating_count %}
                 <p class="mb-1">
                   <span class="fs-4 fw-semibold">{{ member_rating_average|floatformat:1 }}</span>
@@ -203,7 +203,7 @@
                   {% blocktranslate count counter=member_rating_count %}{{ counter }} member rated it{% plural %}{{ counter }} members rated it{% endblocktranslate %}
                 </p>
               {% else %}
-                <p class="small text-secondary mb-0">{% translate "No member has rated this film yet." %}</p>
+                <p class="small text-secondary mb-0">{% translate "No member has rated this movie yet." %}</p>
               {% endif %}
 
               {% if fedi_rating_count %}
@@ -237,12 +237,12 @@
 </div>
 
 {% if user.is_authenticated %}
-  <div class="modal fade" id="film-log-dialog" tabindex="-1" aria-labelledby="film-log-dialog-title" aria-hidden="true">
+  <div class="modal fade" id="movie-log-dialog" tabindex="-1" aria-labelledby="movie-log-dialog-title" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
-      <div class="modal-content film-page">
+      <div class="modal-content movie-page">
         <div class="modal-header">
-          <h2 class="modal-title h5" id="film-log-dialog-title">
-            {% if diary %}{% translate "Edit your log" %}{% else %}{% translate "Log this film" %}{% endif %}
+          <h2 class="modal-title h5" id="movie-log-dialog-title">
+            {% if diary %}{% translate "Edit your log" %}{% else %}{% translate "Log this movie" %}{% endif %}
           </h2>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% translate 'Close' %}"></button>
         </div>
@@ -253,7 +253,7 @@
             {% endif %}
             <p class="mb-0 fw-semibold">
               {{ movie.title }}{% if movie.release_date %}
-                <span class="film-title-year">({{ movie.release_date|date:'Y' }})</span>
+                <span class="movie-title-year">({{ movie.release_date|date:'Y' }})</span>
               {% endif %}
             </p>
           </div>

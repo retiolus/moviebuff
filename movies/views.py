@@ -15,10 +15,10 @@ from .models import Movie, Watched, Watchlist, CustomWatchlist, CustomWatchlistI
 from .selectors import (
     federated_rating,
     federated_reviews,
-    film_diary,
-    film_reviews,
     logged_entry,
     member_rating,
+    movie_diary,
+    movie_reviews,
 )
 from .services import attach_extras
 from .utils import tmdb_poster_url
@@ -61,7 +61,7 @@ def search_movies(request):
 def movie_details(request, movie_id):
     movie = get_object_or_404(Movie, id=movie_id)
 
-    # ActivityPub §3.2: the same address answers with the film itself when a
+    # ActivityPub §3.2: the same address answers with the movie itself when a
     # peer asks for it that way. Served from what is already known — a peer
     # dereferencing an identifier must not set off a call to TMDB.
     if settings.ACTIVITYPUB_ENABLED and wants_activitypub(request):
@@ -117,8 +117,8 @@ def movie_details(request, movie_id):
     own_log = None
     if request.user.is_authenticated:
         in_watchlist = Watchlist.objects.filter(user=request.user, movie=movie).exists()
-        # Which of the reader's own lists already hold this film. Naming them
-        # here is what makes a list a place a film can be taken off again: the
+        # Which of the reader's own lists already hold this movie. Naming them
+        # here is what makes a list a place a movie can be taken off again: the
         # only page that could say so never asked.
         on_lists = CustomWatchlist.objects.filter(
             users=request.user, items__movie=movie
@@ -126,14 +126,14 @@ def movie_details(request, movie_id):
         own_log = logged_entry(movie, request.user)
         diary = [
             _review_row(entry, own=True, meta=_federation_meta(entry))
-            for entry in film_diary(movie, request.user)
+            for entry in movie_diary(movie, request.user)
         ]
         # A rewatch logged without a rating does not undo the last one given.
         last_rating = next((row['rating'] for row in diary if row['rating'] is not None), None)
 
     reviews = [
         _review_row(entry)
-        for entry in film_reviews(
+        for entry in movie_reviews(
             movie, exclude_user=request.user if request.user.is_authenticated else None
         )
     ]
@@ -141,8 +141,8 @@ def movie_details(request, movie_id):
     average, rating_count = member_rating(movie)
     fedi_average, fedi_rating_count = federated_rating(movie)
 
-    # This address is also the film's identity in the Fediverse, and it answers
-    # a peer with the film itself. Two representations, so anything caching it
+    # This address is also the movie's identity in the Fediverse, and it answers
+    # a peer with the movie itself. Two representations, so anything caching it
     # is told which one it holds.
     response = render(
         request,
@@ -183,7 +183,7 @@ def _review_row(entry, own=False, meta=None):
 
 
 def _remote_review_row(entry):
-    """Shape a review read from a peer for the film page."""
+    """Shape a review read from a peer for the movie page."""
     actor = entry.remote_actor
     return {
         'handle': f'@{actor.username}@{actor.host}',
@@ -241,7 +241,7 @@ def remove_watchlist(request, movie_id):
 @login_required
 @require_POST
 def add_watched(request, movie_id):
-    """Log a film today, without asking for anything else."""
+    """Log a movie today, without asking for anything else."""
     movie = get_object_or_404(Movie, id=movie_id)
     if not Watched.objects.filter(user=request.user, movie=movie).exists():
         Watched.objects.create(user=request.user, movie=movie, watched_date=timezone.now())
@@ -260,9 +260,9 @@ def remove_watched(request, entry_id):
 
 @login_required
 def add_to_watched(request, movie_id):
-    """Log a film, with an optional rating and an optional review.
+    """Log a movie, with an optional rating and an optional review.
 
-    A member gets one log per film: logging a film they already logged reopens
+    A member gets one log per movie: logging a movie they already logged reopens
     that entry rather than adding a second one.
     """
     movie = get_object_or_404(Movie, id=movie_id)
@@ -298,10 +298,10 @@ def _log_viewing(request, entry):
 
 @login_required
 def add_to_watchlist(request, movie_id):
-    """Put a film on a list — the plain watchlist, an existing one, or a new one.
+    """Put a movie on a list — the plain watchlist, an existing one, or a new one.
 
     Every one of these three has always worked; nothing linked here, so the only
-    list anybody could reach was the one the film page toggled.
+    list anybody could reach was the one the movie page toggled.
     """
     movie = get_object_or_404(Movie, id=movie_id)
     if request.method == 'POST':
@@ -321,7 +321,7 @@ def add_to_watchlist(request, movie_id):
                 CustomWatchlistItem.objects.create(watchlist=new_watchlist, movie=movie, added_by=request.user)
                 messages.success(
                     request,
-                    _("“%(name)s” created, with this film on it.") % {"name": new_watchlist.name},
+                    _("“%(name)s” created, with this movie on it.") % {"name": new_watchlist.name},
                 )
             else:
                 # A list the reader is not on is not a list they may add to, and
@@ -338,7 +338,7 @@ def add_to_watchlist(request, movie_id):
                     request,
                     _("Added to “%(name)s”.") % {"name": custom_watchlist.name},
                 )
-            # Back to the film, which is where the reader was and what the
+            # Back to the movie, which is where the reader was and what the
             # message they are about to read is about.
             return redirect('movie_details', movie_id=movie.id)
     else:
@@ -352,7 +352,7 @@ def add_to_watchlist(request, movie_id):
 def remove_from_custom_watchlist(request, movie_id, watchlist_id):
     movie = get_object_or_404(Movie, id=movie_id)
     # Scoped to the reader's own lists: without it, the id in the address was
-    # enough to take a film off anybody's.
+    # enough to take a movie off anybody's.
     custom_watchlist_item = get_object_or_404(
         CustomWatchlistItem,
         watchlist_id=watchlist_id,
@@ -376,8 +376,8 @@ def delete_custom_watchlist(request, watchlist_id):
 @login_required
 def view_custom_watchlist(request, watchlist_id):
     custom_watchlist = get_object_or_404(CustomWatchlist, id=watchlist_id, users=request.user)
-    # The card of every film on the page reads its title, year and poster, so
-    # the film comes back with the row rather than one query per poster.
+    # The card of every movie on the page reads its title, year and poster, so
+    # the movie comes back with the row rather than one query per poster.
     custom_watchlist_items = (
         custom_watchlist.items.select_related('movie').order_by('-added_date')
     )

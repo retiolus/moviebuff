@@ -17,7 +17,7 @@ from typing import Any
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
-# Who an entry is drawn for. A site that lets a stranger read a film page and
+# Who an entry is drawn for. A site that lets a stranger read a movie page and
 # refuses to say so in its own bar is hiding the only thing it has to offer.
 EVERYONE = "everyone"
 MEMBERS = "members"
@@ -55,8 +55,8 @@ class NavItem:
 # you follow once there are any, this server while there are none.
 PRIMARY_NAV_ITEMS: tuple[NavItem, ...] = (
     NavItem(
-        key="films",
-        label=_("Films"),
+        key="movies",
+        label=_("Movies"),
         url_name="actor",
         icon="bi-collection-play",
         audience=MEMBERS,
@@ -90,10 +90,10 @@ PRIMARY_NAV_ITEMS: tuple[NavItem, ...] = (
 # their own page by name, this sends them to the address that stands for it.
 SHORTCUT_ITEMS: tuple[dict, ...] = (
     {
-        "key": "films",
-        "url_name": "my_films",
-        "name": _("My films"),
-        "short_name": _("Films"),
+        "key": "movies",
+        "url_name": "my_movies",
+        "name": _("My movies"),
+        "short_name": _("Movies"),
     },
     {
         "key": "feed",
@@ -113,7 +113,7 @@ def items_for(request) -> list[dict]:
             continue
         url = reverse(item.url_name, args=item.args(request) if item.args else None)
         # An entry whose address is the reader's own page is only current when
-        # the page being read is theirs: on somebody else's films the entry
+        # the page being read is theirs: on somebody else's movies the entry
         # links away, and saying otherwise would make the bar lie about whose
         # page this is.
         current = url == request.path or current_url_name in item.current_on

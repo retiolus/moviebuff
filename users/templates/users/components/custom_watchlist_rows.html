@@ -1,7 +1,7 @@
 {% load i18n %}
 {% comment %}
 One slice of somebody's lists. A row shows what the list is called, what its
-maker said it was for, and the first few films on it — enough to tell two lists
+maker said it was for, and the first few movies on it — enough to tell two lists
 apart without opening either.
 {% endcomment %}
 {% for watchlist in page_obj %}
@@ -15,15 +15,15 @@ apart without opening either.
       <p class="text-secondary small mb-0">{{ watchlist.description }}</p>
       {% endif %}
     </div>
-    <span class="badge text-bg-light">{% blocktranslate count counter=watchlist.film_count %}{{ counter }} film{% plural %}{{ counter }} films{% endblocktranslate %}</span>
+    <span class="badge text-bg-light">{% blocktranslate count counter=watchlist.movie_count %}{{ counter }} movie{% plural %}{{ counter }} movies{% endblocktranslate %}</span>
   </div>
   {% comment %}
   The six the view fetched, not the whole list: a row shows six posters however
-  many films are on it, and the number beside the name is counted in SQL.
+  many movies are on it, and the number beside the name is counted in SQL.
   {% endcomment %}
-  {% if watchlist.first_films %}
+  {% if watchlist.first_movies %}
   <div class="row row-cols-3 row-cols-md-4 row-cols-lg-6 g-3">
-    {% for item in watchlist.first_films %}
+    {% for item in watchlist.first_movies %}
     <div class="col">
       {% url 'movie_details' item.movie.id as movie_url %}
       {% include 'partials/poster_card.html' with poster_url=item.movie.poster_url_card title=item.movie.title year=item.movie.release_date|date:'Y' href=movie_url %}

@@ -1,7 +1,7 @@
 # MovieBuff ActivityPub extensions
 
 MovieBuff extends ActivityStreams objects with a `movie` property when
-publishing notes related to a film. This is permitted by ActivityStreams 2.0
+publishing notes related to a movie. This is permitted by ActivityStreams 2.0
 Core (§5 *Extensibility*), which allows additional, non-standard properties.
 
 ```json
@@ -60,7 +60,7 @@ Outgoing:
 
 | Verb | When | Notes |
 | --- | --- | --- |
-| `Create` / `Update` | a viewing is logged, rated or reviewed; a film is added to a watchlist | carries the `movie` extension |
+| `Create` / `Update` | a viewing is logged, rated or reviewed; a movie is added to a watchlist | carries the `movie` extension |
 | `Delete` | a viewing is removed | `object` is the note id |
 | `Follow` | a member follows an actor | id minted once and reused across retries |
 | `Undo` of `Follow` | unfollow, or withdrawal of a pending request | references the original `Follow` id (ActivityPub §6.10) |
