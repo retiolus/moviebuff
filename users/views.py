@@ -36,7 +36,7 @@ from fedi.utils_remote import (
     local_movie_id_in,
 )
 from fedi.utils import enqueue_fanout, ap_actor
-from fedi.selectors import follow_counts, follow_panel
+from fedi.selectors import follow_counts, follow_panel, newest_per_note
 from moviebuff.pagination import page_of, paged_render
 from fedi.services.webfinger import discover_actor
 from .models import get_or_create_profile
@@ -331,12 +331,9 @@ def _profile_counts(user, actor, *, include_followers: bool, known=None) -> dict
         # An edit posts a second activity about the same note, so what is
         # counted is the notes, not the activities — the same thing the feed
         # itself shows when it draws one card per note.
-        counts["activity"] = (
+        counts["activity"] = newest_per_note(
             _profile_activities(actor, include_followers=include_followers)
-            .values("payload__object__id")
-            .distinct()
-            .count()
-        )
+        ).count()
     for key, query in (
         ("watched", lambda: watched_films(user).count()),
         ("watchlist", lambda: Watchlist.objects.filter(user=user).count()),
@@ -404,23 +401,14 @@ def user_profile(request, username):
     else:
         fragment = "moviebuff/partials/activity_feed.html"
         qs = (
-            _profile_activities(actor, include_followers=is_owner)
+            newest_per_note(_profile_activities(actor, include_followers=is_owner))
             .order_by("-created_at")
             .values("payload", "created_at", "visibility")
         )
-        deduped = []
-        seen = set()
-        for act in qs:
-            obj = act["payload"].get("object", {})
-            obj_id = obj.get("id")
-            if not obj_id or obj_id in seen:
-                continue
-            seen.add(obj_id)
-            deduped.append(act)
-        page_obj, next_page_url = page_of(request, deduped, TIMELINE_PAGE_SIZE)
-        # Walking every note to drop the ones already shown is what counting
-        # them costs, and it has just been done.
-        known_counts["activity"] = len(deduped)
+        page_obj, next_page_url = page_of(request, qs, TIMELINE_PAGE_SIZE)
+        # The paginator has just counted the rows it is showing a slice of, and
+        # counting them is all the number above the tab is.
+        known_counts["activity"] = page_obj.paginator.count
         movie_ids = []
         note_ids = []
         for act in page_obj.object_list:

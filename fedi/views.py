@@ -22,7 +22,7 @@ import time
 import uuid
 import logging
 import mimetypes
-from django.db.models import Count
+from django.db.models import Count, Q
 from django.db import transaction
 from .models import (
     FediFollower,
@@ -56,7 +56,7 @@ from .utils_remote import (
     local_movie_id,
     local_movie_id_in,
 )
-from .cards import WATCHED, WATCHLIST, build_card, note_action, remote_author
+from .cards import WATCHED, WATCHLIST, build_card, remote_author
 from .tasks import (
     _queue,
     backfill_posts,
@@ -76,6 +76,7 @@ from fedi.selectors import (
     follow_counts,
     follow_panel,
     follow_rows,
+    newest_per_note,
     relations_of,
 )
 from fedi.swr import schedule_revalidation
@@ -83,7 +84,7 @@ from fedi.sse import event_stream
 from fedi.actors.services import create_following, delete_following
 from fedi.services.webfinger import discover_actor
 from moviebuff.logs import log_evt
-from moviebuff.pagination import page_of, paged_render
+from moviebuff.pagination import merge_newest_first, page_of, paged_render
 from django.contrib import messages
 from django.utils.translation import gettext as _
 
@@ -137,12 +138,14 @@ def subscribed_timeline(request):
         )
     )
     local_qs = (
-        FediActivity.objects.filter(
-            actor__actor_id__in=following_ids,
-            type__in=["Create", "Update"],
-            payload__object__type="Note",
-            deleted_at__isnull=True,
-            visibility__in=["public", "followers"],
+        newest_per_note(
+            FediActivity.objects.filter(
+                actor__actor_id__in=following_ids,
+                type__in=["Create", "Update"],
+                payload__object__type="Note",
+                deleted_at__isnull=True,
+                visibility__in=["public", "followers"],
+            )
         )
         .order_by("-created_at")
         .values(
@@ -155,10 +158,12 @@ def subscribed_timeline(request):
         )
     )
     remote_qs = (
-        FediRemoteActivity.objects.filter(
-            remote_actor_id__in=following_ids,
-            type__in=["Create", "Update"],
-            payload__object__type="Note",
+        newest_per_note(
+            FediRemoteActivity.objects.filter(
+                remote_actor_id__in=following_ids,
+                type__in=["Create", "Update"],
+                payload__object__type="Note",
+            )
         )
         .order_by("-created_at")
         .values(
@@ -170,20 +175,12 @@ def subscribed_timeline(request):
             "remote_actor__id",
         )
     )
-    combined = list(local_qs) + list(remote_qs)
+    combined = merge_newest_first(
+        (local_qs, remote_qs), request, TIMELINE_PAGE_SIZE, key="created_at"
+    )
     for act in combined:
         act.setdefault("visibility", "public")
-    combined.sort(key=lambda a: a["created_at"], reverse=True)
-    deduped = []
-    seen = set()
-    for act in combined:
-        obj = act["payload"].get("object", {})
-        obj_id = obj.get("id")
-        if not obj_id or obj_id in seen:
-            continue
-        seen.add(obj_id)
-        deduped.append(act)
-    page_obj, next_page_url = page_of(request, deduped, TIMELINE_PAGE_SIZE)
+    page_obj, next_page_url = page_of(request, combined, TIMELINE_PAGE_SIZE)
     movie_ids = []
     note_ids = []
     note_movies: dict[str, int] = {}
@@ -253,11 +250,13 @@ def subscribed_timeline(request):
 
 def local_timeline(request):
     qs = (
-        FediActivity.objects.filter(
-            type__in=["Create", "Update"],
-            payload__object__type="Note",
-            deleted_at__isnull=True,
-            visibility="public",
+        newest_per_note(
+            FediActivity.objects.filter(
+                type__in=["Create", "Update"],
+                payload__object__type="Note",
+                deleted_at__isnull=True,
+                visibility="public",
+            )
         )
         .order_by("-created_at")
         .values(
@@ -268,16 +267,7 @@ def local_timeline(request):
             "actor__user__username",
         )
     )
-    deduped = []
-    seen = set()
-    for act in qs:
-        obj = act["payload"].get("object", {})
-        obj_id = obj.get("id")
-        if not obj_id or obj_id in seen:
-            continue
-        seen.add(obj_id)
-        deduped.append(act)
-    page_obj, next_page_url = page_of(request, deduped, TIMELINE_PAGE_SIZE)
+    page_obj, next_page_url = page_of(request, qs, TIMELINE_PAGE_SIZE)
     movie_ids = []
     note_ids = []
     note_movies: dict[str, int] = {}
@@ -369,35 +359,27 @@ def remote_profile(request, actor_host, username):
     tab = request.GET.get("tab", "activity")
     desired_action = {"watched": WATCHED, "watchlist": WATCHLIST}.get(tab)
 
-    qs = (
+    notes = newest_per_note(
         FediRemoteActivity.objects.filter(
             remote_actor=remote_actor,
             type__in=["Create", "Update"],
             payload__object__type="Note",
         )
-        .order_by("-created_at")
-        .values("payload", "created_at")
     )
-    deduped = []
-    seen = set()
-    counts = {"activity": 0, "watched": 0, "watchlist": 0}
-    for act in qs:
-        obj = act["payload"].get("object", {})
-        obj_id = obj.get("id")
-        if not obj_id or obj_id in seen:
-            continue
-        seen.add(obj_id)
-        action = note_action(obj)
-        counts["activity"] += 1
-        if action == WATCHED:
-            counts["watched"] += 1
-        elif action == WATCHLIST:
-            counts["watchlist"] += 1
-        if desired_action and action != desired_action:
-            continue
-        deduped.append(act)
-
-    page_obj, next_page_url = page_of(request, deduped, TIMELINE_PAGE_SIZE)
+    # What each tab is worth, in one pass over the account rather than one per
+    # tab — and none of it a payload, because what the note records was settled
+    # when it arrived.
+    counts = notes.aggregate(
+        activity=Count("id"),
+        watched=Count("id", filter=Q(action=WATCHED)),
+        watchlist=Count("id", filter=Q(action=WATCHLIST)),
+    )
+    rows = notes.filter(action=desired_action) if desired_action else notes
+    page_obj, next_page_url = page_of(
+        request,
+        rows.order_by("-created_at").values("payload", "created_at"),
+        TIMELINE_PAGE_SIZE,
+    )
 
     movie_ids = []
     note_ids = []

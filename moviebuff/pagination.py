@@ -29,6 +29,31 @@ def page_of(request, object_list, per_page, *, param="page") -> tuple[Page, str]
     return page, f"{request.path}?{query.urlencode()}"
 
 
+def _page_number(request, param: str) -> int:
+    """Return the page being asked for, however the address spells it."""
+    try:
+        asked = int(request.GET.get(param, 1))
+    except (TypeError, ValueError):
+        return 1
+    return asked if asked > 0 else 1
+
+
+def merge_newest_first(streams, request, per_page, *, key, param="page") -> list:
+    """Interleave several ordered streams, reading only as far as the page asked.
+
+    Two tables cannot be paginated by one query, so a feed drawn from both is
+    merged here instead. What makes that affordable is that each stream is
+    already sorted: everything on the page being asked for lies within the first
+    ``page × per_page`` rows of one stream or the other, so that is all either of
+    them is asked for. One row beyond is read as well — it is what tells the
+    marker at the bottom of the list whether there is more to come.
+    """
+    window = per_page * _page_number(request, param) + 1
+    rows = [row for stream in streams for row in stream[:window]]
+    rows.sort(key=lambda row: row[key], reverse=True)
+    return rows
+
+
 def wants_page_fragment(request) -> bool:
     """Say whether the browser is asking for one more slice, not a whole page."""
     return request.headers.get("HX-Request") == "true"
