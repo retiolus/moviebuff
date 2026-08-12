@@ -7,15 +7,15 @@ from fedi.services.movies import ensure_movie_from_note
 from fedi.utils import is_public_https_url
 from movies.models import Movie, MovieAlias
 
-PEER_FILM = "https://peer.example/movies/details/4/"
+PEER_MOVIE = "https://peer.example/movies/details/4/"
 
 
 def catalogue_object(**overrides):
-    """Return the film object a peer serves at its own film address."""
+    """Return the movie object a peer serves at its own movie address."""
     data = {
-        "id": PEER_FILM,
+        "id": PEER_MOVIE,
         "type": "Movie",
-        "url": PEER_FILM,
+        "url": PEER_MOVIE,
         "name": "Gladiator",
         "imdb": "tt0172495",
         "tmdb_id": 98,
@@ -40,7 +40,7 @@ class MovieReferenceResolutionTests(TestCase):
             tmdb_poster_path="/poster.jpg",
         )
 
-    def note(self, href=PEER_FILM):
+    def note(self, href=PEER_MOVIE):
         return {
             "id": "https://peer.example/notes/1",
             "type": "Note",
@@ -57,7 +57,7 @@ class MovieReferenceResolutionTests(TestCase):
         fetch.assert_not_called()
 
     def test_an_address_already_paired_needs_no_network(self):
-        MovieAlias.objects.create(movie=self.movie, url=PEER_FILM)
+        MovieAlias.objects.create(movie=self.movie, url=PEER_MOVIE)
 
         with patch("fedi.services.movies.fetch_ap_object") as fetch:
             movie = ensure_movie_from_note(self.note(), allow_fetch=True)
@@ -79,7 +79,7 @@ class MovieReferenceResolutionTests(TestCase):
             movie = ensure_movie_from_note(self.note(), allow_fetch=True)
 
         self.assertEqual(movie, self.movie)
-        self.assertTrue(MovieAlias.objects.filter(url=PEER_FILM, movie=movie).exists())
+        self.assertTrue(MovieAlias.objects.filter(url=PEER_MOVIE, movie=movie).exists())
 
     def test_a_document_may_not_speak_for_another_address(self):
         impostor = catalogue_object(id="https://peer.example/movies/details/9/")
@@ -100,7 +100,7 @@ class MovieReferenceResolutionTests(TestCase):
 
         self.assertEqual(movie, self.movie)
 
-    def test_a_film_nobody_here_knows_is_created_from_what_the_peer_says(self):
+    def test_a_movie_nobody_here_knows_is_created_from_what_the_peer_says(self):
         unknown = catalogue_object(
             id="https://peer.example/movies/details/9/",
             name="Stalker",

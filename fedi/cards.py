@@ -1,7 +1,7 @@
 """What a card shows, as opposed to what a note says to the Fediverse.
 
 A note's ``content`` is written for a reader whose server knows nothing about
-films: it names the title again, spells the grade out in stars and ends on
+movies: it names the title again, spells the grade out in stars and ends on
 hashtags, because ``content`` is the only thing such a server will render.  The
 same note carries the grade, the text and the day of the viewing as fields of
 their own, and between MovieBuff servers those are what a card is built from.
@@ -67,7 +67,7 @@ def note_action(obj: dict) -> str:
 
 
 def note_watched_date(obj: dict):
-    """Return the day the note says the film was seen on."""
+    """Return the day the note says the movie was seen on."""
     day = watched_date_of(obj)
     if day is not None:
         return day
@@ -83,10 +83,10 @@ def note_review(obj: dict) -> str:
     return review.strip()[:MAX_REVIEW_CHARS]
 
 
-def note_film(obj: dict) -> tuple[str, str]:
-    """Return the name and address of the film a note links to.
+def note_movie(obj: dict) -> tuple[str, str]:
+    """Return the name and address of the movie a note links to.
 
-    ``movie_tag`` puts both on every note we emit, so a film we do not hold
+    ``movie_tag`` puts both on every note we emit, so a movie we do not hold
     locally can still be named and pointed at rather than left blank.
     """
     tags = obj.get("tag")
@@ -105,12 +105,12 @@ def note_film(obj: dict) -> tuple[str, str]:
 
 
 def card_state(action: str) -> str:
-    """Return what the card says the film is to whoever posted it.
+    """Return what the card says the movie is to whoever posted it.
 
-    Two states, because a film is one of two things to somebody: seen, or on the
+    Two states, because a movie is one of two things to somebody: seen, or on the
     list. A grade is not a third — it is a value the viewing carries, and the
     stars beside the badge already say it. A note we cannot classify claims
-    nothing about the film at all.
+    nothing about the movie at all.
     """
     return action if action in (WATCHED, WATCHLIST) else ""
 
@@ -138,15 +138,15 @@ def build_card(
 ) -> dict:
     """Return everything a card needs, read from the note's fields.
 
-    ``movie`` is this server's row for the film, when it has one.  Without it
-    the note still names the film it is about, and the card says so rather than
+    ``movie`` is this server's row for the movie, when it has one.  Without it
+    the note still names the movie it is about, and the card says so rather than
     falling back to printing the note's markup as a title.
     """
     action = note_action(obj)
     note_id = obj.get("id") or ""
     movie_page = reverse("movie_details", args=[movie.id]) if movie else ""
 
-    tag_name, tag_href = note_film(obj)
+    tag_name, tag_href = note_movie(obj)
     if movie:
         released = release_date_of(movie)
         year = released.year if released else None

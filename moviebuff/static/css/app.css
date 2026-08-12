@@ -1,29 +1,29 @@
 .ratio-2x3 { --bs-aspect-ratio: 150%; } /* 2:3 => 3/2 * 100 = 150% */
 .object-fit-cover { object-fit: cover; }
 
-/* A grade is drawn the same way wherever it is read — on a film page, in a
+/* A grade is drawn the same way wherever it is read — on a movie page, in a
    feed — so the stars and the two colours they need live here rather than in
    the stylesheet of any one page. */
 :root {
-    --film-star-colour: #d99e1f;
-    --film-star-empty: var(--bs-border-color);
+    --movie-star-colour: #d99e1f;
+    --movie-star-empty: var(--bs-border-color);
 }
 
-.film-stars {
-    color: var(--film-star-colour);
+.movie-stars {
+    color: var(--movie-star-colour);
     white-space: nowrap;
 }
 
-.film-stars .bi-star {
-    color: var(--film-star-empty);
+.movie-stars .bi-star {
+    color: var(--movie-star-empty);
 }
 
-/* What a film is to somebody, said the same way everywhere it is said: green for
-   seen, blue for on the list. The film page chose those two first, in the colours
+/* What a movie is to somebody, said the same way everywhere it is said: green for
+   seen, blue for on the list. The movie page chose those two first, in the colours
    of its own icons; naming them here is what stops the next page from picking its
    own and meaning something else by them.
 
-   Gold is not a third state — it belongs to the grade, and lives on .film-stars
+   Gold is not a third state — it belongs to the grade, and lives on .movie-stars
    above, which every page can already reach. */
 :root {
     --state-watched: var(--bs-success);
@@ -49,7 +49,7 @@
     font-size: 0.75rem;
     font-weight: 600;
     line-height: 1.5;
-    /* Two words about one film: breaking them apart would read as two badges. */
+    /* Two words about one movie: breaking them apart would read as two badges. */
     white-space: nowrap;
 }
 
@@ -105,10 +105,15 @@
 
 /* How tall the fixed bar is, said once. Three things need the number and used to
    guess it separately: the room the page leaves for the bar, where a toast may
-   start, and how far an anchor must stop short so its target is not under it. */
+   start, and how far an anchor must stop short so its target is not under it.
+
+   The tab bar along the bottom is the same arrangement upside down, and the
+   inset it clears is the home indicator rather than the notch. */
 :root {
     --app-navbar-height: 3.5rem;
     --app-navbar-clearance: calc(var(--app-navbar-height) + env(safe-area-inset-top, 0px));
+    --app-tabbar-height: 3.25rem;
+    --app-tabbar-clearance: calc(var(--app-tabbar-height) + env(safe-area-inset-bottom, 0px));
 }
 
 /* The navigation bar is fixed, and on a notched screen it sits under the status bar.
@@ -143,11 +148,29 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
 .app-toasts { top: var(--app-navbar-clearance); }
 
 /* The one control in the bar that may take whatever room the others leave, down
-   to the width of a couple of words on the narrowest phone. */
+   to the width of a couple of words on the narrowest phone.
+
+   The basis is zero rather than the field's own width: a flex line wraps before
+   it shrinks, so a field asking for its content width first took the login and
+   register buttons onto a second line, and the bar grew to 86px against the
+   56px the page reserves for it — which put the top of every guest page under
+   the bar.
+
+   The floor is what the field keeps once the room runs out, and it only ever
+   binds on a 320px screen reading French, where "Connexion" and "Inscription"
+   together are 50px wider than the English pair. Anywhere above that the field
+   takes the remainder and the floor never comes up. */
 .app-navbar-search {
-    flex: 1 1 auto;
-    min-width: 6rem;
+    flex: 1 1 0;
+    min-width: 5.25rem;
     max-width: 22rem;
+}
+
+/* Said outright, so that a longer word in another language cannot put the bar
+   on two lines again. Above lg the bar has room to spare and Bootstrap's own
+   nowrap already applies. */
+@media (max-width: 991.98px) {
+    .app-navbar > .container { flex-wrap: nowrap; }
 }
 
 .app-navbar-search .form-control:focus,
@@ -179,10 +202,118 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
 .app-breadcrumb .breadcrumb { --bs-breadcrumb-divider: '›'; }
 
 /* Now that the footer really reaches the bottom edge, it has to clear the home
-   indicator of a phone running the installed app. */
+   indicator of a phone running the installed app. Below lg the tab bar stands
+   between the two and clears it instead — see the rule that hands the room back. */
 .app-body > footer { padding-bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px)); }
 
-/* The other names of a film explain why it turned up in the results; nobody is
+/* The destinations, on a screen too narrow to keep them in the bar at the top.
+   Fixed to the foot rather than collapsed behind a control, because a menu that
+   has to be opened to say what it holds is a menu nobody opens twice. */
+.app-tabbar {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    /* Level with the bar at the top: both are chrome, and neither may cover a
+       toast or the offer to install. */
+    z-index: 1030;
+    border-top: 1px solid var(--bs-border-color);
+    background-color: var(--bs-tertiary-bg);
+    /* The bar's own colour reaches the bottom edge; its contents stop above the
+       home indicator rather than sitting under it. */
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.app-tabbar-list {
+    display: flex;
+    justify-content: center;
+    height: var(--app-tabbar-height);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+/* Each entry takes an equal share, up to a width past which a bar holding one
+   or two of them reads as a banner rather than as a row of tabs. */
+.app-tabbar-item {
+    flex: 1 1 0;
+    max-width: 12rem;
+}
+
+.app-tabbar-link {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.1875rem;
+    height: 100%;
+    padding: 0.25rem 0.5rem;
+    color: var(--bs-secondary-color);
+    text-decoration: none;
+}
+
+.app-tabbar-link:hover,
+.app-tabbar-link.active {
+    color: var(--bs-body-color);
+}
+
+/* Inside the bar, so the ring is not clipped by the screen edge the bar sits on. */
+.app-tabbar-link:focus-visible {
+    outline: 2px solid var(--bs-body-color);
+    outline-offset: -2px;
+    border-radius: var(--bs-border-radius);
+}
+
+/* Which entry is being read, said in the shape the app is drawn from: the pair
+   of sprocket holes the icon is punched along, at the ratio the icon punches
+   them. Not in the gold of the mark — that belongs to the grade, and a bar that
+   borrowed it would make "where you are" look like a rating. */
+.app-tabbar-mark {
+    display: flex;
+    gap: 0.25rem;
+    /* Hidden rather than absent: the row keeps the height either way, so a tab
+       does not jump as it becomes the current one. */
+    visibility: hidden;
+}
+
+.app-tabbar-mark::before,
+.app-tabbar-mark::after {
+    content: "";
+    width: 0.3125rem;
+    height: 0.3125rem;
+    border-radius: 0.104rem;
+    background-color: currentColor;
+}
+
+.app-tabbar-link.active .app-tabbar-mark { visibility: visible; }
+
+.app-tabbar-icon {
+    font-size: 1.125rem;
+    line-height: 1;
+}
+
+.app-tabbar-label {
+    font-size: 0.6875rem;
+    line-height: 1;
+}
+
+@media (max-width: 991.98px) {
+    /* The room the tab bar stands in, taken out of the page the way the bar at
+       the top takes its own — so the licence line at the foot ends above it
+       instead of behind it. */
+    .app-body { padding-bottom: var(--app-tabbar-clearance); }
+
+    /* Handed back: the clearance above already counts the home indicator, and
+       the footer counting it a second time left a band of empty page under the
+       last line of text. */
+    .app-body > footer { padding-bottom: 1.5rem; }
+
+    /* An anchor jumped to from its address stops short of the tab bar, the same
+       way `scroll-padding-top` keeps it clear of the bar at the top. */
+    html { scroll-padding-bottom: calc(var(--app-tabbar-clearance) + 1rem); }
+}
+
+/* The other names of a movie explain why it turned up in the results; nobody is
    reading the line for them. Smaller and paler than the rest, so the eye lands on the
    title and the director and only then wanders. */
 .search-result-aside {

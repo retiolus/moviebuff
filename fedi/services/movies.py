@@ -1,6 +1,6 @@
-"""Tie a film a peer talks about to the film this server holds.
+"""Tie a movie a peer talks about to the movie this server holds.
 
-Two instances name the same film differently — each numbers its own catalogue —
+Two instances name the same movie differently — each numbers its own catalogue —
 so the only thing they can agree on is an identifier neither of them owns. The
 `movie` extension carries those (ActivityStreams 2.0 Core §3.3), and everything
 here resolves them to a local :class:`~movies.models.Movie` before a viewing
@@ -23,8 +23,8 @@ from movies.models import Movie, MovieAlias
 
 AS2 = "https://www.w3.org/ns/activitystreams"
 
-# The type NeoDB gives a film in its catalogue. Reusing it, rather than minting
-# a private one, is what lets the other federated film catalogue read this.
+# The type NeoDB gives a movie in its catalogue. Reusing it, rather than minting
+# a private one, is what lets the other federated movie catalogue read this.
 MOVIE_TYPE = "Movie"
 
 # ActivityStreams 2.0 Core §3.3: what a note is a record of, said outright.  The
@@ -35,7 +35,7 @@ WATCHED = "watched"
 WATCHLIST = "watchlist"
 KNOWN_ACTIONS = frozenset({WATCHED, WATCHLIST})
 
-# Where a film is catalogued outside the Fediverse, in both directions: written
+# Where a movie is catalogued outside the Fediverse, in both directions: written
 # into what this server publishes, and read back out of what a peer publishes.
 TMDB_URL = "https://www.themoviedb.org/movie/{}"
 IMDB_URL = "https://www.imdb.com/title/{}/"
@@ -61,11 +61,11 @@ TMDB_FIELDS = {
 
 
 def ensure_movie_from_note(obj: dict, *, allow_fetch: bool = False) -> Movie | None:
-    """Return the local film a note is about, creating it when it is unknown.
+    """Return the local movie a note is about, creating it when it is unknown.
 
     Resolution runs cheapest first: the identifiers the note carries, then the
-    film object it points at — this server's own page, an address already paired
-    with a film, and only then the network. ``allow_fetch`` stays off by default
+    movie object it points at — this server's own page, an address already paired
+    with a movie, and only then the network. ``allow_fetch`` stays off by default
     so a page render can never turn into an outbound request; ingestion, which
     runs off the request cycle, turns it on.
     """
@@ -79,7 +79,7 @@ def ensure_movie_from_note(obj: dict, *, allow_fetch: bool = False) -> Movie | N
 
 
 def _movie_from_identifiers(obj: dict) -> Movie | None:
-    """Return the film named by the ``movie`` extension a note carries.
+    """Return the movie named by the ``movie`` extension a note carries.
 
     ActivityStreams 2.0 Core §3.3 allows objects to be extended with
     non-standard properties such as ``movie``. MovieBuff uses ``tmdb_id`` and
@@ -128,10 +128,10 @@ def _movie_from_identifiers(obj: dict) -> Movie | None:
 
 
 def _movie_reference(obj: dict) -> str:
-    """Return the address of the film object a note points at, if it names one.
+    """Return the address of the movie object a note points at, if it names one.
 
     Carried in ``tag`` the way NeoDB carries its catalogue items, so a server
-    that knows nothing of films still shows the note and ignores the entry.
+    that knows nothing of movies still shows the note and ignores the entry.
     """
     for tag in obj.get("tag") or []:
         if not isinstance(tag, dict) or tag.get("type") != MOVIE_TYPE:
@@ -150,7 +150,7 @@ def remember_alias(movie: Movie, url: str) -> None:
 
 
 def _movie_from_reference(reference: str, *, allow_fetch: bool) -> Movie | None:
-    """Return the film a peer's address names, fetching it only when allowed."""
+    """Return the movie a peer's address names, fetching it only when allowed."""
     if not reference:
         return None
     local_id = local_movie_id(reference)
@@ -190,7 +190,7 @@ def _identifiers_in(data: dict) -> tuple[int | None, str]:
 
 
 def _external_urls(data: dict) -> list[str]:
-    """Return the addresses a catalogue object lists for the same film."""
+    """Return the addresses a catalogue object lists for the same movie."""
     urls = []
     for resource in data.get("external_resources") or []:
         if isinstance(resource, dict) and isinstance(resource.get("url"), str):
@@ -199,9 +199,9 @@ def _external_urls(data: dict) -> list[str]:
 
 
 def _movie_from_catalogue_object(data: dict) -> Movie | None:
-    """Return the local film a peer's catalogue object describes.
+    """Return the local movie a peer's catalogue object describes.
 
-    A peer republishes the addresses it already pairs with the film, so one of
+    A peer republishes the addresses it already pairs with the movie, so one of
     them may be this server's own page — which settles the question without
     matching identifiers at all.
     """
@@ -233,7 +233,7 @@ def _movie_from_catalogue_object(data: dict) -> Movie | None:
 def release_date_of(movie: Movie):
     """Return the release date as a date, however the caller assigned it.
 
-    Django keeps whatever was assigned until the row is reloaded, so a film
+    Django keeps whatever was assigned until the row is reloaded, so a movie
     built in memory can still be holding the string it was given.
     """
     value = movie.release_date
@@ -241,9 +241,9 @@ def release_date_of(movie: Movie):
 
 
 def movie_tag(movie: Movie) -> dict:
-    """Return the ``tag`` entry that points a note at the film it is about.
+    """Return the ``tag`` entry that points a note at the movie it is about.
 
-    A server that knows nothing about films still renders the note and drops
+    A server that knows nothing about movies still renders the note and drops
     this, which is the whole point of putting it in ``tag``.
     """
     release_date = release_date_of(movie)
@@ -256,7 +256,7 @@ def movie_tag(movie: Movie) -> dict:
 
 
 def movie_ap_object(movie: Movie) -> dict:
-    """Return the ActivityStreams representation of a film this server holds.
+    """Return the ActivityStreams representation of a movie this server holds.
 
     ``imdb`` and ``external_resources`` are spelled the way NeoDB spells them:
     identity is the one thing two catalogues have to agree on, and a private
@@ -315,7 +315,7 @@ def rating_of(obj: dict) -> float | None:
 
 
 def watched_date_of(obj: dict):
-    """Return the day a note says the film was watched on.
+    """Return the day a note says the movie was watched on.
 
     ActivityStreams 2.0 §4.5 types ``startTime`` as a dateTime, but a viewing is
     logged as a day, so both spellings are accepted.
@@ -332,7 +332,7 @@ def watched_date_of(obj: dict):
 def upsert_remote_review(
     remote_actor: FediRemoteActor, obj: dict, *, allow_fetch: bool = True
 ) -> FediRemoteReview | None:
-    """File a peer's viewing under the local film, or drop it if it is no longer one.
+    """File a peer's viewing under the local movie, or drop it if it is no longer one.
 
     An edit reaches us as an ``Update`` naming the same object, so the row is
     replaced. An edit that removes both the grade and the text leaves nothing
@@ -342,7 +342,7 @@ def upsert_remote_review(
     if not isinstance(ap_id, str) or not ap_id:
         return None
 
-    # Ingestion is where a film may be fetched: it runs off the request cycle.
+    # Ingestion is where a movie may be fetched: it runs off the request cycle.
     movie = ensure_movie_from_note(obj, allow_fetch=allow_fetch)
     rating = rating_of(obj)
     review = obj.get("review")

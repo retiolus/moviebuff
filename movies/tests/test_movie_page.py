@@ -1,4 +1,4 @@
-"""What the film page shows about a film, its ratings and its reviews."""
+"""What the movie page shows about a movie, its ratings and its reviews."""
 
 import datetime
 import uuid
@@ -11,7 +11,7 @@ from django.utils import timezone
 from fedi.models import FediActivity
 from fedi.utils_actor import ensure_activitypub_identity
 from movies.models import Watched, Watchlist
-from movies.selectors import film_reviews, member_rating
+from movies.selectors import member_rating, movie_reviews
 from movies.templatetags.movie_tags import stars
 from movies.tests.test_logging import complete_movie
 
@@ -26,7 +26,7 @@ class MemberRatingTests(TestCase):
             user=user, movie=self.movie, watched_date=timezone.now(), rating=rating
         )
 
-    def test_a_film_nobody_rated_has_no_average(self):
+    def test_a_movie_nobody_rated_has_no_average(self):
         average, count = member_rating(self.movie)
         self.assertIsNone(average)
         self.assertEqual(count, 0)
@@ -40,7 +40,7 @@ class MemberRatingTests(TestCase):
         self.assertEqual(count, 2)
 
 
-class FilmReviewsTests(TestCase):
+class MovieReviewsTests(TestCase):
     def setUp(self):
         self.movie = complete_movie()
         self.author = User.objects.create_user('author', password='pass-for-tests')
@@ -50,7 +50,7 @@ class FilmReviewsTests(TestCase):
         Watched.objects.create(
             user=self.author, movie=self.movie, watched_date=timezone.now(), rating=4.0
         )
-        self.assertEqual(film_reviews(self.movie).count(), 0)
+        self.assertEqual(movie_reviews(self.movie).count(), 0)
 
     def test_reviews_can_exclude_one_member(self):
         Watched.objects.create(
@@ -59,11 +59,11 @@ class FilmReviewsTests(TestCase):
             watched_date=timezone.now(),
             review='Blistering.',
         )
-        self.assertEqual(film_reviews(self.movie).count(), 1)
-        self.assertEqual(film_reviews(self.movie, exclude_user=self.author).count(), 0)
+        self.assertEqual(movie_reviews(self.movie).count(), 1)
+        self.assertEqual(movie_reviews(self.movie, exclude_user=self.author).count(), 0)
 
 
-class FilmPageTests(TestCase):
+class MoviePageTests(TestCase):
     def setUp(self):
         self.movie = complete_movie()
         self.user = User.objects.create_user('viewer', password='pass-for-tests')
@@ -71,13 +71,13 @@ class FilmPageTests(TestCase):
 
     def test_a_visitor_is_invited_to_log_in_rather_than_to_log(self):
         response = self.client.get(self.url)
-        self.assertContains(response, 'Log in to track this film')
-        self.assertNotContains(response, 'film-log-dialog')
+        self.assertContains(response, 'Log in to track this movie')
+        self.assertNotContains(response, 'movie-log-dialog')
 
     def test_a_member_gets_the_log_dialog_and_a_link_that_works_without_it(self):
         self.client.force_login(self.user)
         response = self.client.get(self.url)
-        self.assertContains(response, 'id="film-log-dialog"')
+        self.assertContains(response, 'id="movie-log-dialog"')
         log_url = reverse('add_to_watched', args=[self.movie.id])
         self.assertContains(response, f'href="{log_url}"')
 
@@ -97,8 +97,8 @@ class FilmPageTests(TestCase):
         )
         self.client.force_login(self.user)
         body = self.client.get(self.url).content.decode()
-        diary = body[body.index('film-diary-title') : body.index('film-reviews-title')]
-        reviews = body[body.index('film-reviews-title') : body.index('film-log-dialog')]
+        diary = body[body.index('movie-diary-title') : body.index('movie-reviews-title')]
+        reviews = body[body.index('movie-reviews-title') : body.index('movie-log-dialog')]
         self.assertIn('Mine.', diary)
         self.assertNotIn('Theirs.', diary)
         self.assertIn('Theirs.', reviews)
@@ -141,12 +141,12 @@ class MovieDetailsWatchedTests(TestCase):
         self.movie = complete_movie(tmdb_id=1, title="Test Movie", runtime="0")
         self.client.login(username="user", password="pass")
 
-    def test_the_panel_says_the_film_is_not_logged_yet(self):
+    def test_the_panel_says_the_movie_is_not_logged_yet(self):
         response = self.client.get(reverse("movie_details", args=[self.movie.id]))
-        self.assertContains(response, "You have not logged this film")
+        self.assertContains(response, "You have not logged this movie")
         self.assertNotContains(response, "Your viewings")
 
-    def test_the_panel_states_the_date_and_the_count_once_the_film_is_watched(self):
+    def test_the_panel_states_the_date_and_the_count_once_the_movie_is_watched(self):
         for _ in range(2):
             Watched.objects.create(user=self.user, movie=self.movie, watched_date=timezone.now())
         response = self.client.get(reverse("movie_details", args=[self.movie.id]))

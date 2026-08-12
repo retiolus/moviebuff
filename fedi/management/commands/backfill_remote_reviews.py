@@ -1,8 +1,8 @@
-"""File the viewings already received against the films they are about.
+"""File the viewings already received against the movies they are about.
 
 Peers' viewings only become reviews as they are ingested, so everything that
 arrived before there was somewhere to put it sits in ``FediRemoteActivity`` and
-shows on no film page. This walks what is already stored and files it.
+shows on no movie page. This walks what is already stored and files it.
 """
 
 from django.core.management.base import BaseCommand, CommandParser
@@ -12,7 +12,7 @@ from fedi.services.movies import upsert_remote_review
 
 
 class Command(BaseCommand):
-    help = "Rebuild film reviews from the remote activities already stored"
+    help = "Rebuild movie reviews from the remote activities already stored"
 
     def add_arguments(self, parser: CommandParser) -> None:
         parser.add_argument(
@@ -24,8 +24,8 @@ class Command(BaseCommand):
             "--fetch",
             action="store_true",
             help=(
-                "Dereference a film this server cannot resolve from the "
-                "identifiers the note carries. Costs one request per film."
+                "Dereference a movie this server cannot resolve from the "
+                "identifiers the note carries. Costs one request per movie."
             ),
         )
 
@@ -48,4 +48,4 @@ class Command(BaseCommand):
             ):
                 filed += 1
 
-        self.stdout.write(f"{seen} notes read, {filed} filed against a film")
+        self.stdout.write(f"{seen} notes read, {filed} filed against a movie")

@@ -1,4 +1,4 @@
-"""Logging a film: the rating and the review are optional and independent."""
+"""Logging a movie: the rating and the review are optional and independent."""
 
 import datetime
 import re
@@ -13,7 +13,7 @@ from movies.models import Movie, Watched
 
 
 def complete_movie(**overrides):
-    """Return a film TMDB has nothing left to add to, so no view refetches it."""
+    """Return a movie TMDB has nothing left to add to, so no view refetches it."""
     fields = {
         'tmdb_id': 550,
         'title': 'Fight Club',
@@ -32,7 +32,7 @@ def complete_movie(**overrides):
     return Movie.objects.create(**fields)
 
 
-class LogFilmTests(TestCase):
+class LogMovieTests(TestCase):
     def setUp(self):
         self.movie = complete_movie()
         self.user = User.objects.create_user('viewer', password='pass-for-tests')
@@ -74,11 +74,11 @@ class LogFilmTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertFalse(Watched.objects.exists())
 
-    def test_log_returns_to_the_film_page(self):
+    def test_log_returns_to_the_movie_page(self):
         response = self.client.post(self.url, self.payload(rating='2.0'))
         self.assertRedirects(response, reverse('movie_details', args=[self.movie.id]))
 
-    def test_logging_a_film_twice_edits_the_log_instead_of_adding_one(self):
+    def test_logging_a_movie_twice_edits_the_log_instead_of_adding_one(self):
         Watched.objects.create(
             user=self.user,
             movie=self.movie,

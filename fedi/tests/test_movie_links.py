@@ -13,7 +13,7 @@ from movies.models import Movie
 
 @override_settings(ACTIVITYPUB_DOMAIN="https://example.com")
 class LocalMovieIdTests(TestCase):
-    """A film id only means something on the server that issued it."""
+    """A movie id only means something on the server that issued it."""
 
     def test_reads_the_id_out_of_our_own_url(self):
         self.assertEqual(local_movie_id("https://example.com/movies/details/12/"), 12)
@@ -21,25 +21,25 @@ class LocalMovieIdTests(TestCase):
     def test_reads_the_id_out_of_a_relative_path(self):
         self.assertEqual(local_movie_id("/movies/details/12/"), 12)
 
-    def test_ignores_a_film_url_served_by_another_instance(self):
+    def test_ignores_a_movie_url_served_by_another_instance(self):
         self.assertIsNone(local_movie_id("https://peer.example/movies/details/12/"))
 
-    def test_ignores_a_url_that_is_not_a_film_page(self):
+    def test_ignores_a_url_that_is_not_a_movie_page(self):
         self.assertIsNone(local_movie_id("https://example.com/notes/12"))
 
-    def test_ignores_a_path_that_only_contains_a_film_url(self):
+    def test_ignores_a_path_that_only_contains_a_movie_url(self):
         # Anchored on purpose: a note id that happens to embed the pattern is
-        # not a film page.
+        # not a movie page.
         self.assertIsNone(local_movie_id("https://example.com/x/movies/details/12/"))
 
 
 @override_settings(ACTIVITYPUB_DOMAIN="https://example.com")
 class LocalMovieIdInTests(TestCase):
-    def test_finds_the_film_our_own_note_links_to(self):
+    def test_finds_the_movie_our_own_note_links_to(self):
         html = 'Watched <a href="https://example.com/movies/details/7/">Solaris</a>.'
         self.assertEqual(local_movie_id_in(html), 7)
 
-    def test_a_peers_note_names_no_film_of_ours(self):
+    def test_a_peers_note_names_no_movie_of_ours(self):
         html = 'Watched <a href="https://peer.example/movies/details/7/">Solaris</a>.'
         self.assertIsNone(local_movie_id_in(html))
 
@@ -49,7 +49,7 @@ class LocalMovieIdInTests(TestCase):
 
 
 class LocalizeMovieLinksTests(TestCase):
-    def test_a_peers_film_link_points_here_instead(self):
+    def test_a_peers_movie_link_points_here_instead(self):
         html = 'Watched <a href="https://peer.example/movies/details/7/">Solaris</a>.'
         self.assertEqual(
             localize_movie_links(html, "/movies/details/3/"),
@@ -108,7 +108,7 @@ class RemoteProfileMovieLinkTests(TestCase):
     def _render(self):
         return self.client.get(reverse("remote_profile", args=["peer.example", "bob"]))
 
-    def test_the_film_link_in_a_peers_note_points_at_our_own_page(self):
+    def test_the_movie_link_in_a_peers_note_points_at_our_own_page(self):
         self._publish(
             {
                 "id": "https://peer.example/note/1",
@@ -126,9 +126,9 @@ class RemoteProfileMovieLinkTests(TestCase):
         self.assertContains(response, f'href="{page}"')
         self.assertNotContains(response, "peer.example/movies/details/4/")
 
-    def test_a_peers_film_id_never_names_a_film_of_ours(self):
+    def test_a_peers_movie_id_never_names_a_movie_of_ours(self):
         # No ``movie`` extension to match on: the id in the peer's own URL must
-        # not be read as if it were ours, or the page shows another film.
+        # not be read as if it were ours, or the page shows another movie.
         other = Movie.objects.create(
             tmdb_id=1,
             title="Something Else Entirely",

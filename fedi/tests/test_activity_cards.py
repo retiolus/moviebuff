@@ -12,7 +12,7 @@ from fedi.cards import (
     build_card,
     card_state,
     note_action,
-    note_film,
+    note_movie,
     note_watched_date,
 )
 from fedi.services.movies import ACTION_FIELD, WATCHED, WATCHLIST
@@ -76,12 +76,12 @@ class CardStateTests(TestCase):
     def test_a_watchlist_entry_says_so(self):
         self.assertEqual(card_state(WATCHLIST), WATCHLIST)
 
-    def test_a_note_claims_nothing_about_the_film(self):
+    def test_a_note_claims_nothing_about_the_movie(self):
         self.assertEqual(card_state(NOTE), "")
 
 
-class NoteFilmTests(TestCase):
-    def test_the_tag_names_the_film(self):
+class NoteMovieTests(TestCase):
+    def test_the_tag_names_the_movie(self):
         obj = {
             "tag": [
                 {"type": "Mention", "name": "@bob", "href": "https://remote/bob"},
@@ -93,11 +93,11 @@ class NoteFilmTests(TestCase):
             ]
         }
         self.assertEqual(
-            note_film(obj), ("Ponyo (2008)", "https://remote/movies/details/3/")
+            note_movie(obj), ("Ponyo (2008)", "https://remote/movies/details/3/")
         )
 
     def test_a_note_without_a_tag_names_nothing(self):
-        self.assertEqual(note_film({"content": "hi"}), ("", ""))
+        self.assertEqual(note_movie({"content": "hi"}), ("", ""))
 
 
 @override_settings(
@@ -109,17 +109,17 @@ class BuildCardTests(TestCase):
     def setUp(self):
         self.movie = Movie.objects.create(
             tmdb_id=1,
-            title="The Film",
+            title="The Movie",
             overview="Test",
             release_date="2020-01-01",
-            tmdb_poster_path="https://img.example/film.jpg",
+            tmdb_poster_path="https://img.example/movie.jpg",
         )
 
     def test_a_viewing_is_read_from_its_fields_and_not_from_its_sentence(self):
         obj = {
             "id": "https://remote/note/1",
             ACTION_FIELD: WATCHED,
-            "content": "Watched <a>The Film (2020)</a> on 2019-05-04.<br>"
+            "content": "Watched <a>The Movie (2020)</a> on 2019-05-04.<br>"
             "Rated 4.0/5 ⭐️⭐️⭐️⭐️<br><p>Great!</p><br>#Movie #Watched #Rated",
             "rating": 4.0,
             "review": "Great!",
@@ -127,7 +127,7 @@ class BuildCardTests(TestCase):
         }
         card = build_card(obj, movie=self.movie, created=timezone.now())
         self.assertEqual(card["action"], WATCHED)
-        self.assertEqual(card["headline"], "The Film (2020)")
+        self.assertEqual(card["headline"], "The Movie (2020)")
         self.assertEqual(card["href"], f"/movies/details/{self.movie.id}/")
         self.assertEqual(card["rating"], 4.0)
         self.assertEqual(card["review"], "Great!")
@@ -147,7 +147,7 @@ class BuildCardTests(TestCase):
         self.assertEqual(card["action"], WATCHED)
         self.assertIn("I watched this", card["content_html"])
 
-    def test_a_film_we_do_not_hold_is_still_named_and_pointed_at(self):
+    def test_a_movie_we_do_not_hold_is_still_named_and_pointed_at(self):
         obj = {
             "id": "https://remote/note/4",
             ACTION_FIELD: WATCHLIST,
@@ -181,10 +181,10 @@ class RenderedCardTests(TestCase):
         profile.save()
         self.movie = Movie.objects.create(
             tmdb_id=1,
-            title="The Film",
+            title="The Movie",
             overview="Test",
             release_date="2020-01-01",
-            tmdb_poster_path="https://img.example/film.jpg",
+            tmdb_poster_path="https://img.example/movie.jpg",
         )
 
     def test_the_timeline_says_each_thing_once(self):

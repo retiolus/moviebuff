@@ -121,7 +121,7 @@ class FediActivity(models.Model):
 
     class Meta:
         indexes = [
-            # How a page of somebody's films is read: their activities, newest
+            # How a page of somebody's movies is read: their activities, newest
             # first.
             models.Index(fields=["actor", "-created_at"]),
         ]
@@ -224,7 +224,7 @@ class FediRemoteActivity(models.Model):
     payload = models.JSONField()
     object_id = models.CharField(max_length=NOTE_ID_MAX, blank=True, default="", db_index=True)
     # What the note records — a viewing, a watchlist entry, or neither — worked
-    # out once, on arrival. A page of somebody's films counts each kind and
+    # out once, on arrival. A page of somebody's movies counts each kind and
     # shows one of them; reading the payload to find out would mean reading
     # every payload.
     action = models.CharField(max_length=20, blank=True, default="")
@@ -250,7 +250,7 @@ class FediRemoteActivity(models.Model):
 
 
 class FediRemoteReview(models.Model):
-    """A viewing a peer published, filed under the film it is about.
+    """A viewing a peer published, filed under the movie it is about.
 
     Keyed on the Note's object id and not on the activity that carried it: an
     edit arrives as an ``Update`` with a fresh activity id but the same object,
@@ -266,7 +266,7 @@ class FediRemoteReview(models.Model):
     )
     rating = models.FloatField(null=True, blank=True)
     review = models.TextField(blank=True)
-    # What the peer says it watched the film on, when it says so at all.
+    # What the peer says it watched the movie on, when it says so at all.
     watched_date = models.DateField(null=True, blank=True)
     published = models.DateTimeField(null=True, blank=True)
     # The note on the instance that published it, so the origin stays reachable.

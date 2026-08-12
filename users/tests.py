@@ -3,6 +3,7 @@ import uuid
 import hashlib
 from unittest.mock import patch, Mock
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -186,27 +187,47 @@ class ProfileFollowLinksTests(TestCase):
 
 
 class HomeTests(TestCase):
-    """The landing page is for guests, and a member lands on their own films."""
+    """The landing page is for guests, and a member lands on the feed."""
 
     def test_a_guest_gets_the_landing_page(self):
         resp = self.client.get(reverse("home"))
         self.assertEqual(resp.status_code, 200)
         self.assertTemplateUsed(resp, "users/home.html")
 
-    def test_a_signed_in_member_goes_to_their_own_films(self):
+    def test_a_signed_in_member_goes_to_the_feed(self):
         # "/" is the start_url of the installed app, so this is also what
         # decides which page opens when the app is launched from a home screen.
         User = get_user_model()
         self.client.force_login(User.objects.create_user(username="bob", password="pwd"))
-        # One stable address stands for "your own page" wherever a username
-        # cannot be spelled out; it is what forwards to the page itself.
         self.assertRedirects(
-            self.client.get(reverse("home")),
-            reverse("my_films"),
-            target_status_code=302,
+            self.client.get(reverse("home")), reverse("subscribed_timeline")
         )
+
+    def test_the_page_the_bar_leads_to_is_not_the_one_the_brand_leads_to(self):
+        # The brand and one of two entries used to land on the same page, which
+        # is what made a menu holding two of them worth nobody's tap.
+        User = get_user_model()
+        self.client.force_login(User.objects.create_user(username="bob", password="pwd"))
+        landed_on = self.client.get(reverse("home"), follow=True).redirect_chain[-1][0]
+        self.assertNotEqual(landed_on, reverse("actor", args=["bob"]))
+
+    def test_signing_in_lands_where_opening_the_app_lands(self):
+        # Two ways in, one idea of where a member starts.
+        User = get_user_model()
+        User.objects.create_user(username="bob", password="hunter2hunter2")
+        signed_in = self.client.post(
+            reverse("login"), {"username": "bob", "password": "hunter2hunter2"}
+        )
+        self.assertRedirects(signed_in, settings.LOGIN_REDIRECT_URL)
+        self.assertEqual(settings.LOGIN_REDIRECT_URL, reverse("subscribed_timeline"))
+
+    def test_the_address_that_stands_for_your_own_page_still_leads_to_it(self):
+        # Nothing opens on it any more, but the launcher shortcut and the way
+        # back from a page that is not there still cannot spell out a username.
+        User = get_user_model()
+        self.client.force_login(User.objects.create_user(username="bob", password="pwd"))
         self.assertRedirects(
-            self.client.get(reverse("my_films")), reverse("actor", args=["bob"])
+            self.client.get(reverse("my_movies")), reverse("actor", args=["bob"])
         )
 
     def test_the_address_the_dashboard_had_still_leads_somewhere(self):
@@ -214,7 +235,7 @@ class HomeTests(TestCase):
         self.client.force_login(User.objects.create_user(username="bob", password="pwd"))
         self.assertRedirects(
             self.client.get(reverse("dashboard")),
-            reverse("my_films"),
+            reverse("my_movies"),
             target_status_code=302,
         )
 

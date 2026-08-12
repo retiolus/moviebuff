@@ -244,7 +244,9 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 # Authentication URLs
 LOGIN_URL = 'login'
-LOGIN_REDIRECT_URL = '/films/'
+# Where "/" sends a member, so that signing in and opening the installed app
+# land on the same page rather than on two different ideas of where to start.
+LOGIN_REDIRECT_URL = '/subscribed'
 
 TMDB_API_KEY = env('TMDB_API_KEY')
 

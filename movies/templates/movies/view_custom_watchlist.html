@@ -25,7 +25,7 @@
     escape that escaping, so a name with an apostrophe in it would reach the
     dialog spelled out as an entity.
     {% endcomment %}
-    {% translate "Delete this list? The films stay on the site." as confirm_delete %}
+    {% translate "Delete this list? The movies stay on the site." as confirm_delete %}
     <form method="post" action="{% url 'delete_custom_watchlist' custom_watchlist.id %}"
           onsubmit="return confirm('{{ confirm_delete|escapejs }}');">
         {% csrf_token %}
@@ -41,7 +41,7 @@
 </div>
 {% else %}
 <p class="text-secondary">
-    {% translate "No film on this list yet." %}
+    {% translate "No movie on this list yet." %}
     <a href="{% url 'search_movies' %}">{% translate "Find one" %}</a>
 </p>
 {% endif %}

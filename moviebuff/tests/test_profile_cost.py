@@ -1,4 +1,4 @@
-"""What a page of somebody's films costs to answer."""
+"""What a page of somebody's movies costs to answer."""
 
 from django.contrib.auth import get_user_model
 from django.db import connection
@@ -23,7 +23,7 @@ class ScrollingCostsLessThanArrivingTests(TestCase):
         )
         for index in range(20):
             movie = Movie.objects.create(
-                title=f"Film {index}", overview="", tmdb_poster_path=""
+                title=f"Movie {index}", overview="", tmdb_poster_path=""
             )
             Watchlist.objects.create(user=cls.user, movie=movie)
             Watched.objects.create(

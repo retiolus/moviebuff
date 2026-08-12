@@ -2,10 +2,10 @@
 <article class="d-flex gap-3 py-3 border-bottom">
   {% if not review.own %}
     {% if review.avatar_url %}
-      <img src="{{ review.avatar_url }}" class="film-review-avatar rounded-circle flex-shrink-0"
+      <img src="{{ review.avatar_url }}" class="movie-review-avatar rounded-circle flex-shrink-0"
            alt="" loading="lazy">
     {% else %}
-      <span class="film-review-avatar rounded-circle flex-shrink-0 bg-body-secondary d-flex align-items-center justify-content-center"
+      <span class="movie-review-avatar rounded-circle flex-shrink-0 bg-body-secondary d-flex align-items-center justify-content-center"
             aria-hidden="true"><i class="bi bi-person"></i></span>
     {% endif %}
   {% endif %}

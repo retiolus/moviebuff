@@ -9,15 +9,15 @@ from fedi.models import FediActivity
 from fedi.services.movies import movie_ap_object
 from movies.models import Movie, MovieAlias, Watched
 
-PEER_FILM = "https://peer.example/movies/details/4/"
+PEER_MOVIE = "https://peer.example/movies/details/4/"
 
 
 def catalogue_object(**overrides):
-    """Return the film object a peer serves at its own film address."""
+    """Return the movie object a peer serves at its own movie address."""
     data = {
-        "id": PEER_FILM,
+        "id": PEER_MOVIE,
         "type": "Movie",
-        "url": PEER_FILM,
+        "url": PEER_MOVIE,
         "name": "Gladiator",
         "imdb": "tt0172495",
         "tmdb_id": 98,
@@ -61,11 +61,11 @@ class MovieApObjectTests(TestCase):
         self.assertIn("https://www.imdb.com/title/tt0172495/", urls)
 
     def test_the_object_republishes_the_addresses_it_has_been_paired_with(self):
-        MovieAlias.objects.create(movie=self.movie, url=PEER_FILM)
+        MovieAlias.objects.create(movie=self.movie, url=PEER_MOVIE)
 
         urls = [r["url"] for r in movie_ap_object(self.movie)["external_resources"]]
 
-        self.assertIn(PEER_FILM, urls)
+        self.assertIn(PEER_MOVIE, urls)
 
 
 @override_settings(
@@ -73,13 +73,13 @@ class MovieApObjectTests(TestCase):
     ACTIVITYPUB_DOMAIN="https://example.com",
     ROOT_URLCONF="moviebuff.urls",
 )
-class FilmAddressNegotiationTests(TestCase):
+class MovieAddressNegotiationTests(TestCase):
     def setUp(self):
         self.movie = Movie.objects.create(
             tmdb_id=98, title="Gladiator", overview="", tmdb_poster_path=""
         )
 
-    def test_a_peer_asking_for_activitystreams_gets_the_film(self):
+    def test_a_peer_asking_for_activitystreams_gets_the_movie(self):
         response = self.client.get(
             reverse("movie_details", args=[self.movie.id]),
             headers={"accept": "application/activity+json"},
@@ -104,7 +104,7 @@ class FilmAddressNegotiationTests(TestCase):
     ACTIVITYPUB_DOMAIN="https://example.com",
     ROOT_URLCONF="moviebuff.urls",
 )
-class NoteReferencesTheFilmTests(TestCase):
+class NoteReferencesTheMovieTests(TestCase):
     def setUp(self):
         User = get_user_model()
         self.user = User.objects.create_user(username="alice", password="pwd")
@@ -120,7 +120,7 @@ class NoteReferencesTheFilmTests(TestCase):
             tmdb_poster_path="",
         )
 
-    def test_a_viewing_points_at_the_film_and_says_when(self):
+    def test_a_viewing_points_at_the_movie_and_says_when(self):
         watched = Watched.objects.create(
             user=self.user, movie=self.movie, watched_date=timezone.now()
         )

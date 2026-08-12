@@ -1,4 +1,4 @@
-"""What a film needs on top of what TMDB hands back from a search."""
+"""What a movie needs on top of what TMDB hands back from a search."""
 
 from concurrent.futures import ThreadPoolExecutor
 
@@ -8,18 +8,18 @@ from django.core.cache import cache
 
 from connectors.tmdb_connector import TMDbConnector
 
-# Neither the director of a film nor the names it was released under change. Caching
+# Neither the director of a movie nor the names it was released under change. Caching
 # them for a month means a search costs one extra call per unseen result and none at
 # all for anything already looked at.
 EXTRAS_CACHE_SECONDS = 30 * 24 * 60 * 60
 EXTRAS_CACHE_KEY = "tmdb:search-extras:{tmdb_id}"
 
-# Both come back from the same request as the film itself, so asking for them costs
+# Both come back from the same request as the movie itself, so asking for them costs
 # nothing beyond the one call.
 EXTRAS_SECTIONS = "credits,alternative_titles"
 
-# A popular film carries dozens of them, one per country it was sold in. Enough to
-# recognise the film under another name, not the whole distribution history.
+# A popular movie carries dozens of them, one per country it was sold in. Enough to
+# recognise the movie under another name, not the whole distribution history.
 MAX_ALTERNATIVE_TITLES = 10
 
 # The extras of a page of results are fetched side by side, so the page waits for the
@@ -37,7 +37,7 @@ def attach_extras(results):
 
 
 def extras_for(tmdb_ids):
-    """Map each TMDB film id to what a search result shows beyond its own title."""
+    """Map each TMDB movie id to what a search result shows beyond its own title."""
     tmdb_ids = list(dict.fromkeys(tmdb_ids))
     cached = cache.get_many([EXTRAS_CACHE_KEY.format(tmdb_id=i) for i in tmdb_ids])
     found = {
@@ -56,7 +56,7 @@ def extras_for(tmdb_ids):
 
     for tmdb_id, extras in zip(missing, fetched, strict=True):
         # A lookup that failed is not remembered: TMDB being briefly unreachable must
-        # not cost this film its director for a month.
+        # not cost this movie its director for a month.
         if extras is None:
             continue
         cache.set(
@@ -67,11 +67,11 @@ def extras_for(tmdb_ids):
 
 
 def _fetch_extras(connector, tmdb_id):
-    """Return one film's directors and other names, or None if TMDB could not be asked."""
+    """Return one movie's directors and other names, or None if TMDB could not be asked."""
     try:
         payload = connector.get_movie_details(tmdb_id, append=EXTRAS_SECTIONS)
     except (requests.RequestException, ValueError):
-        # A result whose details are out of reach still names its film; showing it
+        # A result whose details are out of reach still names its movie; showing it
         # without a director beats failing the whole search.
         return None
     return {
@@ -89,7 +89,7 @@ def _directors(credits):
 
 
 def _alternative_titles(payload):
-    """List the other names of a film, skipping the two the result already shows."""
+    """List the other names of a movie, skipping the two the result already shows."""
     seen = {
         (payload.get(field) or "").casefold() for field in ("title", "original_title")
     }

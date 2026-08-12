@@ -9,7 +9,7 @@
 {# Somewhere that exists for whoever is reading, signed in or not. #}
 <p class="mt-4">
   {% if user.is_authenticated %}
-    <a class="btn btn-primary" href="{% url 'my_films' %}">{% translate "Your films" %}</a>
+    <a class="btn btn-primary" href="{% url 'my_movies' %}">{% translate "Your movies" %}</a>
   {% else %}
     <a class="btn btn-primary" href="{% url 'local_timeline' %}">{% translate "See what people are watching" %}</a>
   {% endif %}

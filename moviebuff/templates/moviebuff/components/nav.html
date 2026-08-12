@@ -1,20 +1,18 @@
 {% load i18n %}
 {% comment %}
 The bar is the same bar for everybody. What a guest may not do it does not
-offer, but everything a guest may read — this server's films, anyone's page,
+offer, but everything a guest may read — this server's movies, anyone's page,
 the search — it offers, because a link shared out of a federated instance that
 lands on a login form is a link that told nobody anything.
 
-Three things sit outside the collapse, so that a phone, and the installed app
-where there is no browser chrome to fall back on, always shows them: what this
-is, how to look for something, and who you are.
+Three things sit here on a phone, and the installed app where there is no
+browser chrome to fall back on shows nothing else: what this is, how to look for
+something, and who you are. The destinations are not among them — they are in
+the tab bar along the bottom, where a thumb reaches them without opening
+anything first.
 {% endcomment %}
 <nav class="navbar navbar-expand-lg bg-body-tertiary fixed-top app-navbar" aria-label="{% translate 'Primary' %}">
     <div class="container gap-2">
-        <button class="navbar-toggler border-0 px-1 d-lg-none" type="button" data-bs-toggle="collapse" data-bs-target="#primary-nav" aria-controls="primary-nav" aria-expanded="false" aria-label="{% translate 'Toggle navigation' %}">
-            <span class="navbar-toggler-icon"></span>
-        </button>
-
         <a class="navbar-brand d-flex align-items-center gap-2 me-0 py-0" href="{% url 'home' %}">
             <i class="bi bi-film" aria-hidden="true"></i>
             {# Below sm the name gives up its room to the search field; the icon still names the app. #}
@@ -28,10 +26,10 @@ is, how to look for something, and who you are.
                 {# The @ prefix is the only way to reach people search, so the field is where it has to be said. #}
                 <input id="navbar-search" class="form-control border-start-0 ps-0" type="search" name="q"
                        value="{{ request.GET.q|default:'' }}"
-                       placeholder="{% translate 'a film, or @someone' %}"
+                       placeholder="{% translate 'a movie, or @someone' %}"
                        aria-describedby="navbar-search-hint">
             </div>
-            <span id="navbar-search-hint" class="visually-hidden">{% translate "Type a film title, or a handle beginning with @ to find people." %}</span>
+            <span id="navbar-search-hint" class="visually-hidden">{% translate "Type a movie title, or a handle beginning with @ to find people." %}</span>
         </form>
 
         {% if user.is_authenticated %}
@@ -69,22 +67,20 @@ is, how to look for something, and who you are.
 
         {% comment %}
         Last in the markup, and put back between the brand and the search on a
-        wide screen. A collapse is a full flex line whenever it is open, so
-        anything written after it on a phone is pushed below it: with the
-        sections written first, opening the menu took the search field and the
-        avatar off the bar and down the page with it.
+        wide screen. Hidden below lg, where the tab bar carries the same entries:
+        `display: none` takes it out of the accessibility tree, so exactly one of
+        the two is ever offered and both may call themselves the primary
+        navigation without a reader being told the same thing twice.
         {% endcomment %}
-        <div class="collapse navbar-collapse order-lg-1" id="primary-nav">
-            <ul class="navbar-nav">
-                {% for item in PRIMARY_NAV %}
-                <li class="nav-item">
-                    <a class="nav-link{% if item.current %} active{% endif %}"
-                       href="{{ item.url }}"{% if item.current %} aria-current="page"{% endif %}>
-                        <i class="bi {{ item.icon }} me-1" aria-hidden="true"></i>{{ item.label }}
-                    </a>
-                </li>
-                {% endfor %}
-            </ul>
-        </div>
+        <ul class="navbar-nav d-none d-lg-flex order-lg-1">
+            {% for item in PRIMARY_NAV %}
+            <li class="nav-item">
+                <a class="nav-link{% if item.current %} active{% endif %}"
+                   href="{{ item.url }}"{% if item.current %} aria-current="page"{% endif %}>
+                    <i class="bi {{ item.icon }} me-1" aria-hidden="true"></i>{{ item.label }}
+                </a>
+            </li>
+            {% endfor %}
+        </ul>
     </div>
 </nav>

@@ -1,4 +1,4 @@
-"""Presentation helpers for film data."""
+"""Presentation helpers for movie data."""
 
 import math
 

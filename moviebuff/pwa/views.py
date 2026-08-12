@@ -57,7 +57,7 @@ def _shortcuts() -> list[dict]:
     # in the bar — but it is the fastest of these from a cold start.
     shortcuts.append(
         {
-            "name": _("Search for a film"),
+            "name": _("Search for a movie"),
             "short_name": _("Search"),
             "url": reverse("search_movies"),
             "icons": icon,
@@ -73,7 +73,7 @@ def _screenshots() -> list[dict]:
             "sizes": f"{width}x{height}",
             "type": "image/jpeg",
             "form_factor": form_factor,
-            "label": _("The timeline of films logged on this server"),
+            "label": _("The timeline of movies logged on this server"),
         }
         for path, width, height, form_factor in SCREENSHOTS
         if finders.find(path)
@@ -87,7 +87,7 @@ def build_manifest() -> dict:
         "name": APP_NAME,
         "short_name": APP_NAME,
         "description": _(
-            "Log the films you watch, rate them, review them, and follow film "
+            "Log the movies you watch, rate them, review them, and follow movie "
             "lovers anywhere on the Fediverse."
         ),
         "lang": get_language() or settings.LANGUAGE_CODE,

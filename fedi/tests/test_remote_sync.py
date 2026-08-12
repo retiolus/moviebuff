@@ -16,7 +16,7 @@ ACTOR_ID = "https://remote.example/users/bob"
 AP_CT = 'application/ld+json; profile="https://www.w3.org/ns/activitystreams"'
 
 
-def note_activity(index, content="Watched a film"):
+def note_activity(index, content="Watched a movie"):
     return {
         "id": f"https://remote.example/activities/{index}",
         "type": "Create",
@@ -35,7 +35,7 @@ ACTOR_DOC = {
     "type": "Person",
     "preferredUsername": "bob",
     "name": "Bobby",
-    "summary": "<p>Watches films</p>",
+    "summary": "<p>Watches movies</p>",
     "url": "https://remote.example/@bob",
     "outbox": "https://remote.example/users/bob/outbox",
     "icon": {"url": "https://remote.example/bob.png"},
@@ -67,7 +67,7 @@ class OutboxBackfillTests(TestCase):
         remote_actor = FediRemoteActor.objects.get(id=ACTOR_ID)
         self.assertEqual(remote_actor.display_name, "Bobby")
         self.assertEqual(remote_actor.avatar_url, "https://remote.example/bob.png")
-        self.assertIn("Watches films", remote_actor.summary)
+        self.assertIn("Watches movies", remote_actor.summary)
         self.assertTrue(remote_actor.is_moviebuff)
         self.assertIsNotNone(remote_actor.last_synced_at)
 

@@ -20,18 +20,18 @@ heading here counts what came back instead of repeating them.
     <form class="input-group mb-2" method="get" action="{% url 'search_movies' %}" role="search">
         <label class="visually-hidden" for="search-q">{% translate "Search" %}</label>
         <input id="search-q" type="search" name="q" class="form-control" autofocus
-               placeholder="{% translate 'a film, or @someone' %}">
+               placeholder="{% translate 'a movie, or @someone' %}">
         <button class="btn btn-primary" type="submit">{% translate "Search" %}</button>
     </form>
     <p class="text-secondary small">
-        {% blocktranslate %}Type a film title. To look for people instead, begin with @ — <code>@alice</code> on this server, <code>@alice@example.social</code> anywhere else.{% endblocktranslate %}
+        {% blocktranslate %}Type a movie title. To look for people instead, begin with @ — <code>@alice</code> on this server, <code>@alice@example.social</code> anywhere else.{% endblocktranslate %}
     </p>
 </section>
 
 {% else %}
 <h1 class="h4 mb-4">
     {% if page_obj.paginator.count %}
-        {% blocktranslate count counter=page_obj.paginator.count %}{{ counter }} film{% plural %}{{ counter }} films{% endblocktranslate %}
+        {% blocktranslate count counter=page_obj.paginator.count %}{{ counter }} movie{% plural %}{{ counter }} movies{% endblocktranslate %}
     {% else %}
         {% blocktranslate %}Nothing found for “{{ query }}”{% endblocktranslate %}
     {% endif %}

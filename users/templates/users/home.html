@@ -23,7 +23,7 @@
       </form>
 
       {% comment %}This page only ever answers a guest: whoever is signed in
-      is sent to their own films before it renders.{% endcomment %}
+      is sent to their own movies before it renders.{% endcomment %}
       <div class="d-flex flex-wrap gap-2">
         <a class="btn btn-primary" href="{% url 'register' %}"><i class="bi bi-person-plus me-1" aria-hidden="true"></i>{% trans "Register" %}</a>
         <a class="btn btn-outline-secondary" href="{% url 'local_timeline' %}"><i class="bi bi-broadcast me-1" aria-hidden="true"></i>{% trans "See what people are watching" %}</a>

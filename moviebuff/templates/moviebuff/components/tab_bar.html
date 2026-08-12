@@ -1,0 +1,35 @@
+{% load i18n %}
+{% comment %}
+Where a phone navigates from. The entries are the bar's entries, read from the
+same list in navigation.py, so a destination is added to the site once and turns
+up in both.
+
+Along the bottom because that is where a thumb rests, and because the installed
+app has no browser chrome under it to borrow. What stood here before was a menu
+that had to be opened before it would admit to holding two entries, one of which
+was where the brand already led.
+
+Hidden from lg up, where the same entries are a strip in the bar. `display: none`
+takes whichever is hidden out of the accessibility tree, so only one of the two
+is ever offered and both may name themselves the primary navigation.
+{% endcomment %}
+{% if PRIMARY_NAV %}
+<nav class="app-tabbar d-lg-none" aria-label="{% translate 'Primary' %}">
+    <ul class="app-tabbar-list">
+        {% for item in PRIMARY_NAV %}
+        <li class="app-tabbar-item">
+            <a class="app-tabbar-link{% if item.current %} active{% endif %}" href="{{ item.url }}"{% if item.current %} aria-current="page"{% endif %}>
+                {% comment %}
+                Two sprocket holes, in the pair of columns the app icon is
+                punched along. Present on every entry and shown only on the
+                current one, so a tab does not shift by a pixel as it lights.
+                {% endcomment %}
+                <span class="app-tabbar-mark" aria-hidden="true"></span>
+                <i class="bi {{ item.icon }} app-tabbar-icon" aria-hidden="true"></i>
+                <span class="app-tabbar-label">{{ item.label }}</span>
+            </a>
+        </li>
+        {% endfor %}
+    </ul>
+</nav>
+{% endif %}

@@ -41,9 +41,10 @@ msgstr "Pas encore transmise : %(reason)s. Une nouvelle tentative aura lieu."
 
 #: fedi/templates/fedi/components/follow_button.html:31
 msgid "Waiting for the other server to accept. This page updates on its own."
-msgstr "En attente de l’acceptation par l’autre serveur. Cette page se met à jour toute seule."
-"En attente de l'acceptation par l'autre serveur. Cette page se met à jour "
-"toute seule."
+msgstr ""
+"En attente de l’acceptation par l’autre serveur. Cette page se met à jour "
+"toute seule.En attente de l'acceptation par l'autre serveur. Cette page se "
+"met à jour toute seule."
 
 #: fedi/templates/fedi/components/follow_button.html:33
 msgid "Waiting for the other server to accept."
@@ -68,7 +69,7 @@ msgid "What people here are watching"
 msgstr "Ce qu’on regarde sur ce serveur"
 
 #: fedi/templates/fedi/feed.html:51
-msgid "Nobody here has logged a film yet."
+msgid "Nobody here has logged a movie yet."
 msgstr "Personne ici n’a encore enregistré de film."
 
 #: fedi/templates/fedi/feed.html:52
@@ -165,16 +166,17 @@ msgstr "Ouvrir le profil d'origine"
 
 #: fedi/templates/fedi/remote_profile.html:56
 msgid "Fetching this account's posts from its server. Reload in a moment."
-msgstr "Récupération des publications de ce compte depuis son serveur. Rechargez dans un instant."
+msgstr ""
 "Récupération des publications de ce compte depuis son serveur. Rechargez "
-"dans un instant."
+"dans un instant.Récupération des publications de ce compte depuis son "
+"serveur. Rechargez dans un instant."
 
 #: fedi/templates/fedi/remote_profile.html:58
-msgid "This account has not logged a film we can see."
+msgid "This account has not logged a movie we can see."
 msgstr "Ce compte n'a aucun visionnage visible d'ici."
 
 #: fedi/templates/fedi/remote_profile.html:60
-msgid "This account has not added a film to its watchlist that we can see."
+msgid "This account has not added a movie to its watchlist that we can see."
 msgstr "Ce compte n'a aucun film à voir visible d'ici."
 
 #: fedi/templates/fedi/remote_profile.html:62
@@ -202,11 +204,11 @@ msgid "Follow request to %(handle)s withdrawn."
 msgstr "Demande d'abonnement à %(handle)s annulée."
 
 #: moviebuff/navigation.py:59 moviebuff/navigation.py:96
-msgid "Films"
+msgid "Movies"
 msgstr "Films"
 
 #: moviebuff/navigation.py:95
-msgid "My films"
+msgid "My movies"
 msgstr "Mes films"
 
 #: moviebuff/navigation.py:101
@@ -214,7 +216,7 @@ msgid "What people are watching"
 msgstr "Ce que les autres regardent"
 
 #: moviebuff/pwa/views.py:60
-msgid "Search for a film"
+msgid "Search for a movie"
 msgstr "Chercher un film"
 
 #: moviebuff/pwa/views.py:61 moviebuff/templates/404.html:16
@@ -229,12 +231,12 @@ msgid "Search"
 msgstr "Recherche"
 
 #: moviebuff/pwa/views.py:76
-msgid "The timeline of films logged on this server"
+msgid "The timeline of movies logged on this server"
 msgstr "Le fil des films vus sur ce serveur"
 
 #: moviebuff/pwa/views.py:90
 msgid ""
-"Log the films you watch, rate them, review them, and follow film lovers "
+"Log the movies you watch, rate them, review them, and follow movie lovers "
 "anywhere on the Fediverse."
 msgstr ""
 "Notez et critiquez les films que vous voyez, gardez-en la trace, et suivez "
@@ -254,12 +256,14 @@ msgstr "Page introuvable"
 
 #: moviebuff/templates/404.html:8
 msgid ""
-"Nothing lives at this address — it may have been removed, or the link may be "
-"wrong."
-msgstr "Rien n’habite à cette adresse — elle a peut-être été supprimée, ou le lien est erroné."
+"Nothing lives at this address — it may have been removed, or the link may be"
+" wrong."
+msgstr ""
+"Rien n’habite à cette adresse — elle a peut-être été supprimée, ou le lien "
+"est erroné."
 
 #: moviebuff/templates/404.html:12
-msgid "Your films"
+msgid "Your movies"
 msgstr "Vos films"
 
 #: moviebuff/templates/404.html:14 users/templates/users/home.html:30
@@ -288,18 +292,16 @@ msgstr "Installer l'application"
 msgid "Primary"
 msgstr "Principale"
 
-#: moviebuff/templates/moviebuff/components/nav.html:14
-msgid "Toggle navigation"
-msgstr "Afficher ou masquer la navigation"
-
 #: moviebuff/templates/moviebuff/components/nav.html:31
 #: movies/templates/movies/search_results.html:23
-msgid "a film, or @someone"
+msgid "a movie, or @someone"
 msgstr "un film, ou @quelqu’un"
 
 #: moviebuff/templates/moviebuff/components/nav.html:34
-msgid "Type a film title, or a handle beginning with @ to find people."
-msgstr "Tapez un titre de film, ou un identifiant commençant par @ pour trouver des comptes."
+msgid "Type a movie title, or a handle beginning with @ to find people."
+msgstr ""
+"Tapez un titre de film, ou un identifiant commençant par @ pour trouver des "
+"comptes."
 
 #: moviebuff/templates/moviebuff/components/nav.html:39
 msgid "Your account"
@@ -461,8 +463,9 @@ msgstr "Ajoutez %(app_name)s à votre écran d'accueil"
 
 #: moviebuff/templates/moviebuff/pwa/prompts.html:18
 msgid "In Safari, tap the Share button, then “Add to Home Screen”."
-msgstr "Dans Safari, touchez le bouton Partager, puis « Sur l’écran d’accueil »."
-"Dans Safari, touchez le bouton Partager, puis « Sur l'écran d'accueil »."
+msgstr ""
+"Dans Safari, touchez le bouton Partager, puis « Sur l’écran d’accueil ».Dans"
+" Safari, touchez le bouton Partager, puis « Sur l'écran d'accueil »."
 
 #: moviebuff/templates/moviebuff/pwa/prompts.html:21
 msgid "Got it"
@@ -509,7 +512,7 @@ msgid "Name of the new list"
 msgstr "Nom de la nouvelle liste"
 
 #: movies/forms.py:100
-msgid "Christmas films"
+msgid "Christmas movies"
 msgstr "Films de Noël"
 
 #: movies/forms.py:105
@@ -532,7 +535,7 @@ msgstr "Enregistrer %(title)s"
 #: movies/templates/movies/add_to_watched.html:8
 #: movies/templates/movies/add_to_watched.html:20
 #: movies/templates/movies/movie_details.html:246
-msgid "Log this film"
+msgid "Log this movie"
 msgstr "Enregistrer ce film"
 
 #: movies/templates/movies/add_to_watched.html:20
@@ -640,7 +643,7 @@ msgid "Reviews"
 msgstr "Critiques"
 
 #: movies/templates/movies/movie_details.html:91
-msgid "No one has reviewed this film yet."
+msgid "No one has reviewed this movie yet."
 msgstr "Personne n'a encore écrit de critique sur ce film."
 
 #: movies/templates/movies/movie_details.html:99
@@ -660,7 +663,7 @@ msgstr[0] "%(times)s visionnage au total"
 msgstr[1] "%(times)s visionnages au total"
 
 #: movies/templates/movies/movie_details.html:114
-msgid "You have not logged this film"
+msgid "You have not logged this movie"
 msgstr "Vous n'avez pas encore vu ce film"
 
 #: movies/templates/movies/movie_details.html:120
@@ -705,7 +708,7 @@ msgid "Remove from %(name)s"
 msgstr "Retirer de %(name)s"
 
 #: movies/templates/movies/movie_details.html:186
-msgid "Log in to track this film, rate it and write a review."
+msgid "Log in to track this movie, rate it and write a review."
 msgstr "Connectez-vous pour suivre ce film, le noter et écrire une critique."
 
 #: movies/templates/movies/movie_details.html:188
@@ -728,7 +731,7 @@ msgstr[0] "%(counter)s membre l'a noté"
 msgstr[1] "%(counter)s membres l'ont noté"
 
 #: movies/templates/movies/movie_details.html:207
-msgid "No member has rated this film yet."
+msgid "No member has rated this movie yet."
 msgstr "Aucun membre n'a encore noté ce film."
 
 #: movies/templates/movies/movie_details.html:212
@@ -751,15 +754,19 @@ msgstr[1] "%(counter)s votes"
 
 #: movies/templates/movies/search_results.html:27
 msgid ""
-"Type a film title. To look for people instead, begin with @ — <code>@alice</"
-"code> on this server, <code>@alice@example.social</code> anywhere else."
-msgstr "Tapez un titre de film. Pour chercher des comptes, commencez par @ — <code>@alice</code> sur ce serveur, <code>@alice@example.social</code> ailleurs."
+"Type a movie title. To look for people instead, begin with @ — "
+"<code>@alice</code> on this server, <code>@alice@example.social</code> "
+"anywhere else."
+msgstr ""
+"Tapez un titre de film. Pour chercher des comptes, commencez par @ — "
+"<code>@alice</code> sur ce serveur, <code>@alice@example.social</code> "
+"ailleurs."
 
 #: movies/templates/movies/search_results.html:34
 #: users/templates/users/components/custom_watchlist_rows.html:18
 #, python-format
-msgid "%(counter)s film"
-msgid_plural "%(counter)s films"
+msgid "%(counter)s movie"
+msgid_plural "%(counter)s movies"
 msgstr[0] "%(counter)s film"
 msgstr[1] "%(counter)s films"
 
@@ -772,10 +779,12 @@ msgstr "Rien trouvé pour « %(query)s »"
 msgid ""
 "Check the spelling, or try the original title. To look for people, begin "
 "with @."
-msgstr "Vérifiez l’orthographe, ou essayez le titre original. Pour chercher des comptes, commencez par @."
+msgstr ""
+"Vérifiez l’orthographe, ou essayez le titre original. Pour chercher des "
+"comptes, commencez par @."
 
 #: movies/templates/movies/view_custom_watchlist.html:29
-msgid "Delete this list? The films stay on the site."
+msgid "Delete this list? The movies stay on the site."
 msgstr "Supprimer cette liste ? Les films restent sur le site."
 
 #: movies/templates/movies/view_custom_watchlist.html:34
@@ -783,7 +792,7 @@ msgid "Delete this list"
 msgstr "Supprimer cette liste"
 
 #: movies/templates/movies/view_custom_watchlist.html:45
-msgid "No film on this list yet."
+msgid "No movie on this list yet."
 msgstr "Aucun film sur cette liste pour l’instant."
 
 #: movies/templates/movies/view_custom_watchlist.html:46
@@ -805,7 +814,7 @@ msgstr "Ajouté à votre liste à voir."
 
 #: movies/views.py:324
 #, python-format
-msgid "“%(name)s” created, with this film on it."
+msgid "“%(name)s” created, with this movie on it."
 msgstr "« %(name)s » créée, avec ce film dessus."
 
 #: movies/views.py:339
@@ -852,7 +861,9 @@ msgstr "Bienvenue sur MovieBuff"
 msgid ""
 "Track what you watch, discover new favorites, and share reviews — all in a "
 "clean, fast interface."
-msgstr "Suivez ce que vous regardez, découvrez de nouveaux favoris et partagez vos critiques — le tout dans une interface simple et rapide."
+msgstr ""
+"Suivez ce que vous regardez, découvrez de nouveaux favoris et partagez vos "
+"critiques — le tout dans une interface simple et rapide."
 
 #: users/templates/users/home.html:18
 msgid "Search for a movie"
@@ -876,9 +887,11 @@ msgstr "Découvrir"
 
 #: users/templates/users/home.html:44
 msgid ""
-"Find movies by title and explore details like ratings, runtime, posters, and "
-"more."
-msgstr "Trouvez des films par leur titre et explorez les notes, la durée, les affiches et le reste."
+"Find movies by title and explore details like ratings, runtime, posters, and"
+" more."
+msgstr ""
+"Trouvez des films par leur titre et explorez les notes, la durée, les "
+"affiches et le reste."
 
 #: users/templates/users/home.html:53
 msgid "Track"
@@ -888,11 +901,14 @@ msgstr "Suivre"
 msgid ""
 "Add movies to your watchlist or mark them as watched to keep your history "
 "tidy."
-msgstr "Ajoutez des films à votre liste à voir ou marquez-les comme vus pour garder un historique net."
+msgstr ""
+"Ajoutez des films à votre liste à voir ou marquez-les comme vus pour garder "
+"un historique net."
 
 #: users/templates/users/home.html:66
 msgid "Rate and review what you’ve seen, and revisit your thoughts anytime."
-msgstr "Notez et commentez ce que vous avez vu, et relisez-vous quand vous voulez."
+msgstr ""
+"Notez et commentez ce que vous avez vu, et relisez-vous quand vous voulez."
 
 #: users/templates/users/home.html:74
 msgid "Disclaimer"
@@ -903,7 +919,11 @@ msgid ""
 "This server is for demonstration and development only. It runs the latest "
 "development commits and data may be reset or deleted at any time. Do not "
 "store critical or sensitive information."
-msgstr "Ce serveur est réservé à la démonstration et au développement. Il tourne sur les derniers commits de développement et les données peuvent être réinitialisées ou supprimées à tout moment. N’y conservez rien de critique ni de sensible."
+msgstr ""
+"Ce serveur est réservé à la démonstration et au développement. Il tourne sur"
+" les derniers commits de développement et les données peuvent être "
+"réinitialisées ou supprimées à tout moment. N’y conservez rien de critique "
+"ni de sensible."
 
 #: users/templates/users/home.html:79
 msgid "For more information, visit the"
@@ -945,7 +965,9 @@ msgstr[1] "%(counter)s abonnements"
 msgid ""
 "An account on another server is found by its full handle — "
 "<code>@alice@example.social</code>. One here needs only <code>@alice</code>."
-msgstr "Un compte sur un autre serveur se trouve par son identifiant complet — <code>@alice@example.social</code>. Ici, <code>@alice</code> suffit."
+msgstr ""
+"Un compte sur un autre serveur se trouve par son identifiant complet — "
+"<code>@alice@example.social</code>. Ici, <code>@alice</code> suffit."
 
 #: users/templates/users/settings.html:11
 msgid "Account"
@@ -994,11 +1016,11 @@ msgid "Kept for when you switch posting back on."
 msgstr "Conservé pour le jour où vous réactiverez la publication."
 
 #: users/templates/users/settings.html:61
-msgid "Films I add to my watchlist"
+msgid "Movies I add to my watchlist"
 msgstr "Les films que j’ajoute à ma liste à voir"
 
 #: users/templates/users/settings.html:65
-msgid "Films I log as watched"
+msgid "Movies I log as watched"
 msgstr "Les films que j’enregistre comme vus"
 
 #: users/templates/users/settings.html:69
@@ -1009,11 +1031,15 @@ msgstr "Mes notes et mes critiques"
 msgid ""
 "What you switch on above leaves this server, and cannot be taken back from "
 "the servers that received it."
-msgstr "Ce que vous activez ci-dessus quitte ce serveur, et ne peut pas être repris aux serveurs qui l’ont reçu."
+msgstr ""
+"Ce que vous activez ci-dessus quitte ce serveur, et ne peut pas être repris "
+"aux serveurs qui l’ont reçu."
 
 #: users/templates/users/settings.html:80
 msgid "Nothing you do here leaves this server while the switch above is off."
-msgstr "Rien de ce que vous faites ici ne quitte ce serveur tant que l’interrupteur ci-dessus est éteint."
+msgstr ""
+"Rien de ce que vous faites ici ne quitte ce serveur tant que l’interrupteur "
+"ci-dessus est éteint."
 
 #: users/templates/users/settings.html:87
 msgid "Default visibility coming soon."
@@ -1024,7 +1050,7 @@ msgid "Nothing logged yet."
 msgstr "Rien d’enregistré pour l’instant."
 
 #: users/templates/users/user_profile.html:42
-msgid "Find a film to start with"
+msgid "Find a movie to start with"
 msgstr "Trouvez un film pour commencer"
 
 #: users/templates/users/user_profile.html:44
@@ -1037,16 +1063,16 @@ msgid "No lists yet."
 msgstr "Aucune liste pour l’instant."
 
 #: users/templates/users/user_profile.html:57
-msgid "Open a film and add it to a new list."
+msgid "Open a movie and add it to a new list."
 msgstr "Ouvrez un film et ajoutez-le à une nouvelle liste."
 
 #: users/templates/users/user_profile.html:71
-msgid "No film logged as watched yet."
+msgid "No movie logged as watched yet."
 msgstr "Aucun film enregistré comme vu pour l’instant."
 
 #: users/templates/users/user_profile.html:73
 #, python-format
-msgid "@%(name)s has not logged a film yet."
+msgid "@%(name)s has not logged a movie yet."
 msgstr "@%(name)s n’a pas encore enregistré de film."
 
 #: users/templates/users/user_profile.html:77

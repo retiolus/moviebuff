@@ -1,5 +1,5 @@
 {% load i18n %}
-{% comment %}Editing goes straight to the entry; a first log goes through the film.{% endcomment %}
+{% comment %}Editing goes straight to the entry; a first log goes through the movie.{% endcomment %}
 {% if form.instance.pk %}
   {% url 'edit_watched' form.instance.pk as log_action %}
 {% else %}

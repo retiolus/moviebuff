@@ -143,7 +143,7 @@ class FeedTestCase(TestCase):
 class AnEditIsTheSameViewingTests(FeedTestCase):
     """A note that was corrected is one card, showing the correction."""
 
-    def test_a_page_of_somebody_s_films_shows_the_edit(self):
+    def test_a_page_of_somebody_s_movies_shows_the_edit(self):
         note_id = self.local_note(self.alice_actor, "said first")
         self.local_note(self.alice_actor, "said better", note_id=note_id, kind="Update")
 
@@ -223,7 +223,7 @@ class AFeedReadsThePageNotTheAccountTests(FeedTestCase):
         offenders = reads_every_payload(self.queries_for(url, **kwargs))
         self.assertEqual(offenders, [], f"{url} reads every payload it could show")
 
-    def test_a_page_of_somebody_s_films(self):
+    def test_a_page_of_somebody_s_movies(self):
         self.fill()
         self.assert_bounded(reverse("actor", args=["alice"]) + "?tab=activity")
 

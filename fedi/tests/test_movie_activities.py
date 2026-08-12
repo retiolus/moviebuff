@@ -26,10 +26,10 @@ class MovieActivityTests(TestCase):
         self.movie = Movie.objects.create(
             tmdb_id=1,
             imdb_id="tt123",
-            title="The Film",
+            title="The Movie",
             overview="Test",
             release_date="2020-01-01",
-            tmdb_poster_path="https://img.example/film.jpg",
+            tmdb_poster_path="https://img.example/movie.jpg",
         )
 
     def test_watchlist_add_creates_activity(self):

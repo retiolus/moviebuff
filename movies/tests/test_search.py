@@ -7,7 +7,7 @@ from django.urls import reverse
 
 from movies.services import MAX_ALTERNATIVE_TITLES
 
-# Shaped like a real TMDB search response: two films, one of them under a title
+# Shaped like a real TMDB search response: two movies, one of them under a title
 # translated from its own.
 SEARCH_RESULTS = [
     {
@@ -26,7 +26,7 @@ SEARCH_RESULTS = [
     },
 ]
 
-# One request per film, with `credits` and `alternative_titles` folded in, which is
+# One request per movie, with `credits` and `alternative_titles` folded in, which is
 # how TMDB answers `append_to_response`.
 DETAILS = {
     550: {
@@ -56,7 +56,7 @@ DETAILS = {
 
 
 class SearchResultsTests(TestCase):
-    """A search result carries what it takes to tell two films of the same name apart."""
+    """A search result carries what it takes to tell two movies of the same name apart."""
 
     def setUp(self):
         cache.clear()
@@ -78,7 +78,7 @@ class SearchResultsTests(TestCase):
             response = self.client.get(self.url, {"q": "fight"})
         return response, lookup
 
-    def test_a_result_names_who_directed_the_film(self):
+    def test_a_result_names_who_directed_the_movie(self):
         response, _ = self.search()
 
         self.assertContains(response, "Directed by David Fincher")
@@ -92,7 +92,7 @@ class SearchResultsTests(TestCase):
         )
         self.assertNotContains(response, "Original title: Fight Club")
 
-    def test_a_result_lists_the_names_the_film_was_sold_under(self):
+    def test_a_result_lists_the_names_the_movie_was_sold_under(self):
         response, _ = self.search()
 
         self.assertContains(
@@ -103,10 +103,10 @@ class SearchResultsTests(TestCase):
     def test_a_name_the_result_already_shows_is_not_repeated(self):
         response, _ = self.search()
 
-        # "Fight Club" is the film's own title; only the two others are worth printing.
+        # "Fight Club" is the movie's own title; only the two others are worth printing.
         self.assertNotContains(response, "Alternative titles: Fight Club,")
 
-    def test_a_film_with_no_other_name_says_nothing(self):
+    def test_a_movie_with_no_other_name_says_nothing(self):
         response, _ = self.search()
 
         # Amélie has an empty list, so only Fight Club prints the line.
@@ -135,7 +135,7 @@ class SearchResultsTests(TestCase):
         self.assertNotContains(response, "Directed by")
         self.assertNotContains(response, "Alternative titles")
 
-    def test_the_extras_of_a_film_are_fetched_once_and_remembered(self):
+    def test_the_extras_of_a_movie_are_fetched_once_and_remembered(self):
         self.search()
         _, second_lookup = self.search()
 

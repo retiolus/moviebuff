@@ -87,7 +87,7 @@ class RemoteProfileViewTests(TestCase):
         FediRemoteActivity.objects.all().delete()
         FediRemoteActor.objects.all().delete()
         mock_discover.return_value = discovered(
-            summary="<p>Film critic</p>",
+            summary="<p>Movie critic</p>",
             url="https://remote.example/@bob",
             icon={"url": "https://remote.example/bob.jpg"},
         )
@@ -104,10 +104,10 @@ class RemoteProfileViewTests(TestCase):
     def test_remote_profile_renders_movie_activity(self):
         Movie.objects.create(
             tmdb_id=1,
-            title="The Film",
+            title="The Movie",
             overview="Test",
             release_date="2020-01-01",
-            tmdb_poster_path="https://img.example/film.jpg",
+            tmdb_poster_path="https://img.example/movie.jpg",
         )
         payload = {
             "@context": ["https://www.w3.org/ns/activitystreams"],
@@ -117,7 +117,7 @@ class RemoteProfileViewTests(TestCase):
             "object": {
                 "id": "https://remote.example/note/99",
                 "type": "Note",
-                "content": "Watched The Film",
+                "content": "Watched The Movie",
                 "movie": {"tmdb_id": 1},
                 "rating": 4,
                 "review": "Great!",
@@ -146,7 +146,7 @@ class RemoteProfileViewTests(TestCase):
     def test_a_non_moviebuff_account_is_still_followable(self):
         FediRemoteActor.objects.filter(pk=self.remote_actor.pk).update(
             is_moviebuff=False,
-            summary="<p>Film critic</p>",
+            summary="<p>Movie critic</p>",
             profile_url="https://remote.example/@bob",
         )
         User = get_user_model()
@@ -158,7 +158,7 @@ class RemoteProfileViewTests(TestCase):
         # extension. Only the posts below it are out of reach.
         self.assertContains(resp, "btn btn-primary")
         self.assertContains(resp, "does not run MovieBuff")
-        self.assertContains(resp, "Film critic")
+        self.assertContains(resp, "Movie critic")
         self.assertContains(resp, "https://remote.example/@bob")
         self.assertNotContains(resp, "I watched this")
 
