@@ -1,0 +1,58 @@
+{% extends 'moviebuff/base.html' %}
+{% load i18n %}
+
+{% comment %}
+The results of one search across the whole catalogue — movies and series in a
+single list — and, when nothing has been searched for yet, the invitation to
+make one. The words searched for stay in the field at the top of every page, so
+the heading here counts what came back rather than repeating them.
+{% endcomment %}
+
+{% block page_title %}{% if query %}{{ query }}{% else %}{% translate "Search" %}{% endif %}{% endblock %}
+
+{% block content %}
+{% if not query %}
+<section class="col-lg-7">
+    <h1 class="h3 mb-3">{% translate "Search" %}</h1>
+    <form class="input-group mb-2" method="get" action="{% url 'search' %}" role="search">
+        <label class="visually-hidden" for="search-q">{% translate "Search" %}</label>
+        <input id="search-q" type="search" name="q" class="form-control" autofocus
+               placeholder="{% translate 'a movie or series, or @someone' %}">
+        <button class="btn btn-primary" type="submit">{% translate "Search" %}</button>
+    </form>
+    <p class="text-secondary small">
+        {% blocktranslate %}Type a movie or series title. To look for people instead, begin with @ — <code>@alice</code> on this server, <code>@alice@example.social</code> anywhere else.{% endblocktranslate %}
+    </p>
+</section>
+
+{% else %}
+<div class="d-flex flex-wrap align-items-center gap-3 mb-4">
+    <h1 class="h4 mb-0">
+        {% if page_obj.paginator.count %}
+            {% blocktranslate count counter=page_obj.paginator.count %}{{ counter }} result{% plural %}{{ counter }} results{% endblocktranslate %}
+        {% else %}
+            {% blocktranslate %}Nothing found for “{{ query }}”{% endblocktranslate %}
+        {% endif %}
+    </h1>
+    {% comment %}Unified by default; the reader may narrow it to one kind. The
+    words are carried on every pill so switching kind keeps the same search.{% endcomment %}
+    <div class="btn-group btn-group-sm ms-auto" role="group" aria-label="{% translate 'Filter by kind' %}">
+        <a class="btn {% if active_type == 'all' %}btn-primary{% else %}btn-outline-secondary{% endif %}"
+           href="{% url 'search' %}?q={{ query|urlencode }}">{% translate "All" %}</a>
+        <a class="btn {% if active_type == 'movie' %}btn-primary{% else %}btn-outline-secondary{% endif %}"
+           href="{% url 'search' %}?q={{ query|urlencode }}&amp;type=movie">{% translate "Movies" %}</a>
+        <a class="btn {% if active_type == 'tv' %}btn-primary{% else %}btn-outline-secondary{% endif %}"
+           href="{% url 'search' %}?q={{ query|urlencode }}&amp;type=tv">{% translate "Series" %}</a>
+    </div>
+</div>
+{% if page_obj.paginator.count %}
+<ul id="search-grid" class="list-unstyled mb-0 border-top" data-infinite-list>
+    {% include 'moviebuff/components/search_result_rows.html' %}
+</ul>
+{% else %}
+<p class="text-secondary">
+    {% blocktranslate %}Check the spelling, or try the original title. To look for people, begin with @.{% endblocktranslate %}
+</p>
+{% endif %}
+{% endif %}
+{% endblock %}

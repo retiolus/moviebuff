@@ -1,0 +1,234 @@
+"""The one catalogue search: movies and series in a single ranked list.
+
+Unified by default over TMDB's ``/search/multi``; narrowable to one kind, which
+asks that kind's own endpoint instead. A movie carries its directors and the
+other titles it was sold under, fetched from TMDB for the shown page only; a
+show carries neither.
+"""
+
+from unittest.mock import patch
+
+import requests
+from django.core.cache import cache
+from django.test import TestCase
+from django.urls import reverse
+
+from movies.services import MAX_ALTERNATIVE_TITLES
+
+# Shaped like a real TMDB multi-search response: two movies, one of them under a
+# title translated from its own, and a series between them. Each hit says which
+# kind it is, the way the multi endpoint tags them.
+MULTI_RESULTS = [
+    {
+        "media_type": "movie",
+        "id": 550,
+        "title": "Fight Club",
+        "original_title": "Fight Club",
+        "release_date": "1999-10-15",
+        "poster_path": "/fight.jpg",
+    },
+    {
+        "media_type": "tv",
+        "id": 1396,
+        "name": "Breaking Bad",
+        "original_name": "Breaking Bad",
+        "first_air_date": "2008-01-20",
+        "poster_path": "/bb.jpg",
+        "overview": "A chemistry teacher turns to crime.",
+    },
+    {
+        "media_type": "movie",
+        "id": 194,
+        "title": "Amélie",
+        "original_title": "Le Fabuleux Destin d'Amélie Poulain",
+        "release_date": "2001-04-25",
+        "poster_path": "/amelie.jpg",
+    },
+]
+
+# One request per movie, with `credits` and `alternative_titles` folded in, which
+# is how TMDB answers `append_to_response`.
+DETAILS = {
+    550: {
+        "title": "Fight Club",
+        "original_title": "Fight Club",
+        "credits": {
+            "crew": [
+                {"job": "Writer", "name": "Jim Uhls"},
+                {"job": "Director", "name": "David Fincher"},
+            ]
+        },
+        "alternative_titles": {
+            "titles": [
+                {"iso_3166_1": "US", "title": "Fight Club"},
+                {"iso_3166_1": "DE", "title": "Fight Club - Der Club der Kämpfer"},
+                {"iso_3166_1": "BR", "title": "Clube da Luta"},
+            ]
+        },
+    },
+    194: {
+        "title": "Amélie",
+        "original_title": "Le Fabuleux Destin d'Amélie Poulain",
+        "credits": {"crew": [{"job": "Director", "name": "Jean-Pierre Jeunet"}]},
+        "alternative_titles": {"titles": []},
+    },
+}
+
+
+class SearchResultsTests(TestCase):
+    """A result carries what it takes to tell a title apart, and which kind it is."""
+
+    def setUp(self):
+        cache.clear()
+        self.url = reverse("search")
+
+    def search(self, params=None, details=None, side_effect=None, multi=None):
+        with (
+            patch("moviebuff.search.TMDbConnector") as search_connector,
+            patch("movies.services.TMDbConnector") as details_connector,
+        ):
+            search_connector.return_value.search_multi.return_value = (
+                MULTI_RESULTS if multi is None else multi
+            )
+            lookup = details_connector.return_value.get_movie_details
+            if side_effect is not None:
+                lookup.side_effect = side_effect
+            else:
+                lookup.side_effect = lambda tmdb_id, append=None: (details or DETAILS)[tmdb_id]
+            response = self.client.get(self.url, {"q": "fight", **(params or {})})
+        return response, search_connector, lookup
+
+    def test_a_movie_result_names_who_directed_it(self):
+        response, _, _ = self.search()
+
+        self.assertContains(response, "Directed by David Fincher")
+        self.assertContains(response, "Directed by Jean-Pierre Jeunet")
+
+    def test_a_series_result_is_marked_and_links_to_the_tv_page(self):
+        response, _, _ = self.search()
+
+        self.assertContains(response, "Breaking Bad")
+        self.assertContains(response, reverse("tv_tmdb_redirect", args=[1396]))
+
+    def test_a_movie_result_links_to_the_movie_page(self):
+        response, _, _ = self.search()
+
+        self.assertContains(response, reverse("handle_movie_redirect", args=[550]))
+
+    def test_a_result_shows_the_original_title_when_it_differs(self):
+        response, _, _ = self.search()
+
+        self.assertContains(
+            response, "Original title: Le Fabuleux Destin d&#x27;Amélie Poulain"
+        )
+        self.assertNotContains(response, "Original title: Fight Club")
+
+    def test_a_movie_result_lists_the_names_it_was_sold_under(self):
+        response, _, _ = self.search()
+
+        self.assertContains(
+            response,
+            "Alternative titles: Fight Club - Der Club der Kämpfer, Clube da Luta",
+        )
+
+    def test_a_name_the_result_already_shows_is_not_repeated(self):
+        response, _, _ = self.search()
+
+        self.assertNotContains(response, "Alternative titles: Fight Club,")
+
+    def test_the_list_of_other_names_is_cut_short(self):
+        crowded = {
+            550: {
+                **DETAILS[550],
+                "alternative_titles": {"titles": [{"title": f"Name {i}"} for i in range(30)]},
+            },
+            194: DETAILS[194],
+        }
+
+        response, _, _ = self.search(details=crowded)
+
+        self.assertContains(response, f"Name {MAX_ALTERNATIVE_TITLES - 1}")
+        self.assertNotContains(response, f"Name {MAX_ALTERNATIVE_TITLES}")
+
+    def test_a_result_still_lists_when_the_movie_details_are_unreachable(self):
+        response, _, _ = self.search(side_effect=requests.Timeout("too slow"))
+
+        self.assertContains(response, "Fight Club")
+        self.assertContains(response, "Breaking Bad")
+        self.assertNotContains(response, "Directed by")
+        self.assertNotContains(response, "Alternative titles")
+
+    def test_the_extras_of_a_movie_are_fetched_once_and_remembered(self):
+        self.search()
+        _, _, second_lookup = self.search()
+
+        self.assertEqual(second_lookup.call_count, 0)
+
+    def test_a_person_hit_is_dropped(self):
+        with_person = [*MULTI_RESULTS, {"media_type": "person", "id": 9, "name": "Nobody"}]
+
+        response, _, _ = self.search(multi=with_person)
+
+        self.assertNotContains(response, "Nobody")
+        self.assertContains(response, "3 results")
+
+
+class SearchFilterTests(TestCase):
+    """Unified by default; a kind can be asked for, and then only that kind's endpoint."""
+
+    def setUp(self):
+        cache.clear()
+        self.url = reverse("search")
+
+    def connector(self):
+        patcher = patch("moviebuff.search.TMDbConnector")
+        mock = patcher.start()
+        self.addCleanup(patcher.stop)
+        instance = mock.return_value
+        instance.search_multi.return_value = []
+        instance.search_movie.return_value = []
+        instance.search_tv.return_value = []
+        return instance
+
+    def test_the_default_asks_the_blended_endpoint(self):
+        instance = self.connector()
+        self.client.get(self.url, {"q": "dune"})
+        instance.search_multi.assert_called_once()
+        instance.search_movie.assert_not_called()
+        instance.search_tv.assert_not_called()
+
+    def test_the_movies_filter_asks_only_for_movies(self):
+        instance = self.connector()
+        self.client.get(self.url, {"q": "dune", "type": "movie"})
+        instance.search_movie.assert_called_once()
+        instance.search_multi.assert_not_called()
+
+    def test_the_series_filter_asks_only_for_series(self):
+        instance = self.connector()
+        self.client.get(self.url, {"q": "dune", "type": "tv"})
+        instance.search_tv.assert_called_once()
+        instance.search_multi.assert_not_called()
+
+    def test_an_unknown_filter_falls_back_to_unified(self):
+        instance = self.connector()
+        self.client.get(self.url, {"q": "dune", "type": "bogus"})
+        instance.search_multi.assert_called_once()
+
+    def test_the_narrowed_hits_carry_their_kind(self):
+        instance = self.connector()
+        instance.search_tv.return_value = [
+            {"id": 1396, "name": "Breaking Bad", "first_air_date": "2008-01-20"}
+        ]
+        response = self.client.get(self.url, {"q": "breaking", "type": "tv"})
+        self.assertContains(response, reverse("tv_tmdb_redirect", args=[1396]))
+
+
+class SearchUnavailableTests(TestCase):
+    def setUp(self):
+        cache.clear()
+
+    def test_a_failing_search_says_so_and_finds_nothing(self):
+        with patch("moviebuff.search.TMDbConnector") as connector:
+            connector.return_value.search_multi.side_effect = requests.Timeout("slow")
+            response = self.client.get(reverse("search"), {"q": "dune"})
+        self.assertContains(response, "Nothing found")

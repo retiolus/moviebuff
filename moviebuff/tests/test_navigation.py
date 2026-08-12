@@ -133,11 +133,11 @@ class TabBarTests(TestCase):
 
     def test_the_tab_bar_offers_what_the_bar_offers(self):
         self.client.force_login(self.user)
-        request = RequestFactory().get(reverse("search_movies"))
+        request = RequestFactory().get(reverse("search"))
         request.user = self.user
         request.resolver_match = None
         expected = [item["url"] for item in items_for(request)]
-        self.assertEqual([url for _, url in self.tabs(reverse("search_movies"))], expected)
+        self.assertEqual([url for _, url in self.tabs(reverse("search"))], expected)
 
     def test_a_guest_is_given_the_bottom_bar_too(self):
         # A guest may read the feed, and on a phone this is the only thing that
@@ -154,7 +154,7 @@ class TabBarTests(TestCase):
 
     def test_nothing_has_to_be_opened_to_reach_a_destination(self):
         self.client.force_login(self.user)
-        body = self.client.get(reverse("search_movies")).content.decode()
+        body = self.client.get(reverse("search")).content.decode()
         self.assertNotIn("navbar-toggler", body)
         self.assertNotIn("navbar-collapse", body)
 
@@ -163,7 +163,7 @@ class TabBarTests(TestCase):
         # none, which is what keeps a screen reader from reading the site's
         # places out twice. Only the count of link elements can be checked here.
         self.client.force_login(self.user)
-        body = self.client.get(reverse("search_movies")).content.decode()
+        body = self.client.get(reverse("search")).content.decode()
         top = re.search(r'<ul class="navbar-nav([^"]*)"', body)
         self.assertIsNotNone(top, "the bar at the top lost its list of entries")
         self.assertIn("d-none", top.group(1))

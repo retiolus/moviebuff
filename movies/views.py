@@ -20,8 +20,6 @@ from .selectors import (
     movie_diary,
     movie_reviews,
 )
-from .services import attach_extras
-from .utils import tmdb_poster_url
 from connectors.tmdb_connector import TMDbConnector
 from django.conf import settings
 from .forms import WatchedForm, WatchlistForm
@@ -29,34 +27,6 @@ from fedi.models import FediReply
 from fedi.services.movies import movie_ap_object
 from fedi.utils import wants_activitypub
 
-def search_movies(request):
-    # The field at the top of every page submits here, and so does the form on
-    # this page when it is opened with nothing asked for yet. An address with no
-    # words in it is a page inviting a search, not a search that found nothing.
-    query = (request.GET.get('q') or '').strip()
-    if query.startswith('@'):
-        from users.views import search_profiles
-
-        # The words, not the request: both halves of one address have to be
-        # looking at the same query, or a handle pasted with a space in front
-        # of it is read as a handle here and as something else over there.
-        return search_profiles(request, query)
-    if query:
-        tmdb_connector = TMDbConnector(api_key=settings.TMDB_API_KEY)
-        results = tmdb_connector.search_movie(query)
-        for m in results:
-            m["poster_url_thumb"] = tmdb_poster_url(m.get("poster_path"), size="w185")
-        page_obj, next_page_url = page_of(request, results, 10)
-        # Only for the ten results about to be shown: the details of a whole TMDB page
-        # would be twice the calls for results nobody has scrolled to.
-        attach_extras(page_obj.object_list)
-        return paged_render(
-            request,
-            'movies/search_results.html',
-            'movies/components/search_result_rows.html',
-            {'page_obj': page_obj, 'next_page_url': next_page_url, 'query': query},
-        )
-    return render(request, 'movies/search_results.html', {'query': ''})
 
 def movie_details(request, movie_id):
     movie = get_object_or_404(Movie, id=movie_id)

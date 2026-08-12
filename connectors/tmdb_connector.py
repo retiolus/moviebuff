@@ -13,7 +13,7 @@ class TMDbConnector:
 
     def search_movie(self, query):
         search = tmdb.Search()
-        response = search.movie(query=query)
+        search.movie(query=query)
         return search.results
 
     def get_movie_details(self, movie_id, append=None):
@@ -27,6 +27,14 @@ class TMDbConnector:
     def search_tv(self, query):
         search = tmdb.Search()
         search.tv(query=query)
+        return search.results
+
+    def search_multi(self, query):
+        # One ranked list across movies, shows and people, so a single search box
+        # need not guess which of the three it was handed. Each result carries a
+        # ``media_type`` saying which it is; the caller keeps the kinds it wants.
+        search = tmdb.Search()
+        search.multi(query=query)
         return search.results
 
     def get_tv_details(self, tv_id, append=None):

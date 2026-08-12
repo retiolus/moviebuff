@@ -1,10 +1,17 @@
 from django.urls import path
+from django.views.generic.base import RedirectView
 
 from . import views
 
 urlpatterns = [
     path("", views.tv_home, name="tv_home"),
-    path("search/", views.tv_search, name="tv_search"),
+    # Series search folded into the one catalogue search; the show-only address
+    # forwards its words there for anything that still points at it.
+    path(
+        "search/",
+        RedirectView.as_view(pattern_name="search", query_string=True),
+        name="tv_search",
+    ),
     path("tmdb/<int:tmdb_id>/", views.tv_tmdb_redirect, name="tv_tmdb_redirect"),
     path("show/<int:show_id>/", views.tv_show, name="tv_show"),
     path(

@@ -5,10 +5,15 @@ from django.templatetags.static import static
 from django.urls import include, path
 from django.views.generic.base import RedirectView
 
+from moviebuff import search as search_views
 from moviebuff.pwa import views as pwa_views
 
 urlpatterns = [
     path("admin/", admin.site.urls),
+    # One search across the whole catalogue — movies and series together, and
+    # people behind the @ prefix. The movie- and show-only addresses that came
+    # before it redirect here (see movies/urls.py and tv/urls.py).
+    path("search/", search_views.search, name="search"),
     # The worker is served from the root: nothing below it may fall outside its scope.
     path("sw.js", pwa_views.service_worker, name="service_worker"),
     path("manifest.webmanifest", pwa_views.manifest, name="manifest"),

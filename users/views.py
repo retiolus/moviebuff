@@ -73,14 +73,14 @@ def _parse_actor_handle(iri: str, username: str | None = None) -> tuple[str, str
 def search_profiles(request, query=None):
     """Find accounts, here and on other servers, by handle.
 
-    Reached only through :func:`movies.views.search_movies`, which decides that
-    a query beginning with @ is about people rather than movies and hands the
-    words it decided on over with it.
+    Reached only through :func:`moviebuff.search.search`, which decides that a
+    query beginning with @ is about people rather than the catalogue and hands
+    the words it decided on over with it.
     """
     if query is None:
         query = (request.GET.get("q") or "").strip()
     if not query.startswith("@"):
-        return redirect("search_movies")
+        return redirect("search")
 
     handle = query[1:].strip()
     if "@" in handle:

@@ -57,9 +57,9 @@ def _shortcuts() -> list[dict]:
     # in the bar — but it is the fastest of these from a cold start.
     shortcuts.append(
         {
-            "name": _("Search for a movie"),
+            "name": _("Search for a movie or series"),
             "short_name": _("Search"),
-            "url": reverse("search_movies"),
+            "url": reverse("search"),
             "icons": icon,
         }
     )

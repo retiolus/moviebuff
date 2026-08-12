@@ -38,24 +38,16 @@ class CataloguePageTests(TestCase):
         self.assertContains(response, "Winter Is Coming")
 
 
-class SearchTests(TestCase):
-    @patch("tv.views.TMDbConnector")
-    def test_search_lists_the_shows_it_finds(self, connector_cls):
-        connector_cls.return_value.search_tv.return_value = [
-            {
-                "id": 1399,
-                "name": "Game of Thrones",
-                "first_air_date": "2011-04-17",
-                "poster_path": "/p.jpg",
-                "overview": "Nine noble families.",
-            }
-        ]
-        response = self.client.get(reverse("tv_search"), {"q": "thrones"})
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Game of Thrones")
+class LegacySearchTests(TestCase):
+    """Finding a show is the one catalogue search now; the show-only address forwards there."""
 
-    def test_an_empty_query_returns_to_the_landing(self):
-        self.assertRedirects(self.client.get(reverse("tv_search"), {"q": ""}), reverse("tv_home"))
+    def test_the_show_only_address_forwards_to_the_unified_search(self):
+        response = self.client.get(reverse("tv_search"), {"q": "thrones"})
+        self.assertRedirects(
+            response,
+            f"{reverse('search')}?q=thrones",
+            fetch_redirect_response=False,
+        )
 
 
 class TmdbRedirectTests(TestCase):

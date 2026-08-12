@@ -1,0 +1,54 @@
+{% load i18n %}
+{% comment %}
+One row per catalogue hit, movie or series alike. Each carries the kind it is,
+so the row can say which and send the reader to the right page: a movie to the
+movie redirect, a show to the TV one. Both take the TMDB id the card holds,
+ingesting the title into the local catalogue the first time it is opened.
+{% endcomment %}
+{% for card in page_obj %}
+    {% if card.kind == 'tv' %}
+        {% url 'tv_tmdb_redirect' card.tmdb_id as card_url %}
+    {% else %}
+        {% url 'handle_movie_redirect' card.tmdb_id as card_url %}
+    {% endif %}
+    <li class="search-result d-flex gap-3 py-3 border-bottom" data-item-key="{{ card.kind }}-{{ card.tmdb_id }}">
+        <a href="{{ card_url }}" class="search-result-poster flex-shrink-0" tabindex="-1" aria-hidden="true">
+            {% if card.poster_url_thumb %}
+                <img src="{{ card.poster_url_thumb }}" class="w-100 h-100 object-fit-cover rounded" alt="" loading="lazy">
+            {% else %}
+                <span class="d-block w-100 h-100 bg-body-secondary rounded"></span>
+            {% endif %}
+        </a>
+        <div class="flex-grow-1">
+            <h2 class="h5 mb-1">
+                <a href="{{ card_url }}" class="text-decoration-none">{{ card.title }}</a>
+                {% if card.year %}<span class="fw-normal text-secondary">{{ card.year }}</span>{% endif %}
+                {% if card.kind == 'tv' %}
+                    <span class="badge rounded-pill text-bg-secondary align-middle ms-1"><i class="bi bi-tv me-1" aria-hidden="true"></i>{% translate "Series" %}</span>
+                {% else %}
+                    <span class="badge rounded-pill text-bg-light align-middle ms-1"><i class="bi bi-film me-1" aria-hidden="true"></i>{% translate "Movie" %}</span>
+                {% endif %}
+            </h2>
+            {% if card.original_title and card.original_title != card.title %}
+                <p class="search-result-aside mb-1">
+                    {% blocktranslate with original_title=card.original_title %}Original title: {{ original_title }}{% endblocktranslate %}
+                </p>
+            {% endif %}
+            {% if card.kind == 'tv' %}
+                {% if card.overview %}<p class="small text-secondary mb-0">{{ card.overview|truncatewords:28 }}</p>{% endif %}
+            {% else %}
+                {% if card.alternative_titles %}
+                    <p class="search-result-aside mb-1">
+                        {% blocktranslate with titles=card.alternative_titles|join:", " %}Alternative titles: {{ titles }}{% endblocktranslate %}
+                    </p>
+                {% endif %}
+                {% if card.directors %}
+                    <p class="small text-secondary mb-0">
+                        {% blocktranslate with directors=card.directors|join:", " %}Directed by {{ directors }}{% endblocktranslate %}
+                    </p>
+                {% endif %}
+            {% endif %}
+        </div>
+    </li>
+{% endfor %}
+{% include 'moviebuff/partials/page_sentinel.html' with sentinel_tag="li" %}

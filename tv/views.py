@@ -1,12 +1,11 @@
-"""Pages and actions for the local TV catalogue: search, browse, shelve, log.
+"""Pages and actions for the local TV catalogue: browse, shelve, log.
 
 Single instance, zero wire. Nothing here builds or accepts ActivityPub — the
 federation of a mark is Phase 2, gated. What a member does is stored and shown
-locally, and read back through :mod:`tv.selectors`.
+locally, and read back through :mod:`tv.selectors`. Finding a show is the one
+catalogue search at :mod:`moviebuff.search`, shared with the movies.
 """
 
-import requests
-from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count
@@ -15,8 +14,6 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
-from connectors.tmdb_connector import TMDbConnector
-from moviebuff.pagination import page_of, paged_render
 from movies.utils import tmdb_poster_url
 
 from .forms import TvShelfForm, TvWatchForm
@@ -66,27 +63,6 @@ def _shelf_posters(shelves):
         show.poster_url = tmdb_poster_url(show.tmdb_poster_path, size="w185")
         shows.append(show)
     return shows
-
-
-def tv_search(request):
-    """Search TMDB for a show. An address with no words is the landing, not a miss."""
-    query = (request.GET.get("q") or "").strip()
-    if not query:
-        return redirect("tv_home")
-    results = []
-    try:
-        results = TMDbConnector(api_key=settings.TMDB_API_KEY).search_tv(query)
-    except (requests.RequestException, ValueError):
-        messages.error(request, _("TV search is unavailable right now. Please try again."))
-    for show in results:
-        show["poster_url_thumb"] = tmdb_poster_url(show.get("poster_path"), size="w185")
-    page_obj, next_page_url = page_of(request, results, 10)
-    return paged_render(
-        request,
-        "tv/search_results.html",
-        "tv/components/search_result_rows.html",
-        {"page_obj": page_obj, "next_page_url": next_page_url, "query": query},
-    )
 
 
 def tv_tmdb_redirect(request, tmdb_id):

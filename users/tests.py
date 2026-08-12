@@ -253,7 +253,7 @@ class ProfileSearchTests(TestCase):
         )
 
     def test_search_profiles_returns_profile_link(self):
-        url = reverse("search_movies")
+        url = reverse("search")
         resp = self.client.get(url, {"q": f"@{self.user.username}"})
         self.assertContains(
             resp, reverse("user_profile_legacy", args=[self.user.username])
@@ -279,7 +279,7 @@ class ProfileSearchTests(TestCase):
         FediRemoteActivity.objects.create(
             remote_actor=remote, ap_id=payload["id"], type="Create", payload=payload
         )
-        url = reverse("search_movies")
+        url = reverse("search")
         resp = self.client.get(url, {"q": "@alice@remote"})
         self.assertContains(resp, reverse("remote_profile", args=["remote", "alice"]))
         self.assertNotContains(resp, 'target="_blank"')
@@ -293,7 +293,7 @@ class ProfileSearchTests(TestCase):
             "Erin",
             "https://remote.example/erin.jpg",
         )
-        url = reverse("search_movies")
+        url = reverse("search")
         resp = self.client.get(url, {"q": "@erin@remote.example"})
         self.assertContains(
             resp, reverse("remote_profile", args=["remote.example", "erin"])
@@ -331,7 +331,7 @@ class ProfileSearchTests(TestCase):
             raise AssertionError(f"unexpected url {url}")
 
         mock_get.side_effect = side_effect
-        url = reverse("search_movies")
+        url = reverse("search")
         with resolving_publicly():
             resp = self.client.get(url, {"q": "@alice@remote.example"})
         self.assertContains(
@@ -347,7 +347,7 @@ class ProfileSearchTests(TestCase):
         jrd_resp.status_code = 200
         jrd_resp.json.return_value = {"links": []}
         mock_get.return_value = jrd_resp
-        url = reverse("search_movies")
+        url = reverse("search")
         resp = self.client.get(url, {"q": "@alice@remote.example"})
         self.assertEqual(resp.context["results"], [])
         self.assertFalse(FediRemoteActor.objects.exists())
@@ -358,7 +358,7 @@ class ProfileSearchTests(TestCase):
         from fedi.actors.services import create_following
 
         create_following(self.user.fediactor, target.fediactor.actor_id)
-        url = reverse("search_movies")
+        url = reverse("search")
         resp = self.client.get(url, {"q": "@dave"})
         self.assertContains(resp, reverse("user_profile_legacy", args=["dave"]))
         self.assertNotContains(
@@ -369,12 +369,12 @@ class ProfileSearchTests(TestCase):
         profile = self.user.userprofile
         profile.avatar_url = "https://example.com/avatar.jpg"
         profile.save()
-        url = reverse("search_movies")
+        url = reverse("search")
         resp = self.client.get(url, {"q": f"@{self.user.username}"})
         self.assertContains(resp, profile.avatar_url)
 
     def test_search_profiles_uses_gravatar_fallback(self):
-        url = reverse("search_movies")
+        url = reverse("search")
         resp = self.client.get(url, {"q": f"@{self.user.username}"})
         email_hash = hashlib.md5(self.user.email.lower().encode("utf-8")).hexdigest()
         expected = f"https://gravatar.com/avatar/{email_hash}?s=400&d=mp&r=g"
@@ -519,6 +519,6 @@ class SearchingForPeopleTests(TestCase):
         # that adds a space, is the same handle.
         for query in ("@alice", " @alice", "@alice ", "  @alice  "):
             with self.subTest(query=query):
-                response = self.client.get(reverse("search_movies"), {"q": query})
+                response = self.client.get(reverse("search"), {"q": query})
                 self.assertEqual(response.status_code, 200, f"{query!r} bounced")
                 self.assertContains(response, "alice")
