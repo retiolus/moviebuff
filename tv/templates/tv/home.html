@@ -1,0 +1,47 @@
+{% extends 'moviebuff/base.html' %}
+{% load i18n static %}
+
+{% block page_title %}{% translate "TV" %}{% endblock %}
+
+{% block head_extra %}<link href="{% static 'tv/tv.css' %}" rel="stylesheet">{% endblock %}
+
+{% block content %}
+<div class="row">
+  <section class="col-lg-8">
+    <h1 class="h3 mb-3">{% translate "TV" %}</h1>
+    <form class="input-group mb-2" method="get" action="{% url 'tv_search' %}" role="search">
+      <label class="visually-hidden" for="tv-search-q">{% translate "Search for a show" %}</label>
+      <input id="tv-search-q" type="search" name="q" class="form-control" autofocus
+             placeholder="{% translate 'a series or show' %}">
+      <button class="btn btn-primary" type="submit">{% translate "Search" %}</button>
+    </form>
+    <p class="text-secondary small">{% blocktranslate %}Find a series to track its seasons and episodes, keep shelves, and log what you watch.{% endblocktranslate %}</p>
+
+    {% if user.is_authenticated %}
+      {% if watching %}
+        <h2 class="tv-section-title mt-4 mb-3">{% translate "Watching" %}</h2>
+        <div class="row row-cols-3 row-cols-md-5 g-3">
+          {% for show in watching %}
+            <div class="col">
+              {% include 'partials/poster_card.html' with href=show.get_absolute_url poster_url=show.poster_url title=show.title year=show.first_air_date|date:'Y' %}
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+      {% if wishlist %}
+        <h2 class="tv-section-title mt-4 mb-3">{% translate "Wishlist" %}</h2>
+        <div class="row row-cols-3 row-cols-md-5 g-3">
+          {% for show in wishlist %}
+            <div class="col">
+              {% include 'partials/poster_card.html' with href=show.get_absolute_url poster_url=show.poster_url title=show.title year=show.first_air_date|date:'Y' %}
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+      {% if not watching and not wishlist %}
+        <p class="text-secondary mt-4">{% translate "Shows you shelve show up here." %}</p>
+      {% endif %}
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

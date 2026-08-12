@@ -1,0 +1,29 @@
+{% extends 'moviebuff/base.html' %}
+{% load i18n static %}
+
+{% block page_title %}{% if query %}{{ query }}{% else %}{% translate "TV" %}{% endif %}{% endblock %}
+
+{% block breadcrumb %}
+{% translate "TV" as tv_label %}
+{% url 'tv_home' as tv_url %}
+{% include 'moviebuff/components/breadcrumb.html' with parent_url=tv_url parent_label=tv_label current=query %}
+{% endblock %}
+
+{% block head_extra %}<link href="{% static 'tv/tv.css' %}" rel="stylesheet">{% endblock %}
+
+{% block content %}
+<h1 class="h4 mb-4">
+  {% if page_obj.paginator.count %}
+    {% blocktranslate count counter=page_obj.paginator.count %}{{ counter }} show{% plural %}{{ counter }} shows{% endblocktranslate %}
+  {% else %}
+    {% blocktranslate %}Nothing found for “{{ query }}”{% endblocktranslate %}
+  {% endif %}
+</h1>
+{% if page_obj.paginator.count %}
+<ul id="tv-grid" class="list-unstyled mb-0 border-top" data-infinite-list>
+  {% include 'tv/components/search_result_rows.html' %}
+</ul>
+{% else %}
+<p class="text-secondary">{% blocktranslate %}Check the spelling, or try the original title.{% endblocktranslate %}</p>
+{% endif %}
+{% endblock %}

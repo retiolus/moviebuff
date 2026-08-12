@@ -1,0 +1,31 @@
+{% load i18n %}
+{% comment %}One season on a show page: poster, name, and the member's progress
+through it. Takes `season` (annotated with episode_total and watched_count) and
+`show` from context.{% endcomment %}
+<li class="tv-season-row d-flex gap-3 py-2 border-bottom align-items-center" data-item-key="season-{{ season.id }}">
+  <a href="{{ season.get_absolute_url }}" class="tv-season-poster flex-shrink-0" tabindex="-1" aria-hidden="true">
+    {% if season.poster_url %}
+      <img src="{{ season.poster_url }}" class="w-100 h-100 object-fit-cover rounded" alt="" loading="lazy">
+    {% else %}
+      <span class="d-block w-100 h-100 bg-body-secondary rounded"></span>
+    {% endif %}
+  </a>
+  <div class="flex-grow-1">
+    <a href="{{ season.get_absolute_url }}" class="text-decoration-none fw-semibold">
+      {% if season.name %}{{ season.name }}{% elif season.season_number == 0 %}{% translate "Specials" %}{% else %}{% blocktranslate with number=season.season_number %}Season {{ number }}{% endblocktranslate %}{% endif %}
+    </a>
+    <div class="small text-secondary">
+      {% if season.episode_total %}
+        {% if season.watched_count %}
+          {% blocktranslate with watched=season.watched_count total=season.episode_total %}{{ watched }} of {{ total }} watched{% endblocktranslate %}
+        {% else %}
+          {% blocktranslate count counter=season.episode_total %}{{ counter }} episode{% plural %}{{ counter }} episodes{% endblocktranslate %}
+        {% endif %}
+      {% endif %}
+    </div>
+  </div>
+  {% if season.watched_count and season.watched_count >= season.episode_total %}
+    <i class="bi bi-check-circle-fill state-ink-watched flex-shrink-0" aria-hidden="true"
+       title="{% translate 'All episodes watched' %}"></i>
+  {% endif %}
+</li>

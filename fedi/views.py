@@ -883,6 +883,9 @@ def actor(request, username):
     data = {
         "@context": [
             "https://www.w3.org/ns/activitystreams",
+            # Defines publicKey/owner/publicKeyPem; a strict JSON-LD consumer
+            # drops those terms (and can't verify our signatures) without it.
+            "https://w3id.org/security/v1",
             {"mb": mb_ns},
         ],
         "id": actor_url,

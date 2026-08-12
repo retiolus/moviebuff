@@ -1,0 +1,349 @@
+"""Read queries over the TV catalogue, identity and tracking."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from statistics import fmean
+
+from django.db.models import Count
+
+from .models import (
+    PROVIDER_TMDB,
+    PROVIDER_TMDB_EPISODE,
+    TMDB_AIRED,
+    TvEpisode,
+    TvExternalId,
+    TvSeason,
+    TvShelf,
+    TvShow,
+    TvSourceNumbering,
+    TvWatch,
+    subject_field,
+)
+
+
+@dataclass(frozen=True)
+class Positional:
+    """A subject named only by its place in a source's numbering.
+
+    The last resort, when no external id pins the subject down: which show, in
+    which scheme, at which season and episode number.
+    """
+
+    show: TvShow
+    ordering_scheme: str
+    season_number: int
+    episode_number: int
+
+
+def resolve_subject(provider=None, value=None, *, positional=None):
+    """Return the canonical TV subject an external reference names, or ``None``.
+
+    Certainty first: an external id resolves an exact object, so it is tried
+    before a mere position in a numbering a source is free to renumber. The
+    canonical TMDB anchors are matched on the rows themselves; every other id is
+    read from :class:`~tv.models.TvExternalId`. Only when no id resolves does
+    ``positional`` fall back to matching a source's own numbers, and then the
+    canonical numbers.
+
+    Pure database work: it never reaches the network. A caller that first has to
+    fetch and ingest an unknown subject does that off the request cycle, on
+    Celery, and calls this once the rows exist.
+    """
+    subject = _from_external_id(provider, value)
+    if subject is not None:
+        return subject
+    if positional is not None:
+        return _from_positional(positional)
+    return None
+
+
+def _from_external_id(provider, value):
+    if not provider or value in (None, ""):
+        return None
+    value = str(value)
+    if provider == PROVIDER_TMDB:
+        return _by_int(TvShow.objects, "tmdb_id", value)
+    if provider == PROVIDER_TMDB_EPISODE:
+        return _by_int(TvEpisode.objects, "tmdb_episode_id", value)
+    external = (
+        TvExternalId.objects.filter(provider=provider, value=value)
+        .select_related("show", "season", "episode")
+        .first()
+    )
+    return external.subject if external is not None else None
+
+
+def _by_int(manager, field, value):
+    try:
+        number = int(value)
+    except (TypeError, ValueError):
+        return None
+    return manager.filter(**{field: number}).first()
+
+
+def _from_positional(positional):
+    # The last resort, and the only path without a uniqueness guard behind it: a
+    # source is trusted to number each episode at most once per scheme, so a slot
+    # names one canonical episode. ``.first()`` under the model's ordering is a
+    # deterministic tie-break should a future writer ever break that assumption;
+    # the enforcing constraint belongs with that writer, not this read.
+    match = (
+        TvSourceNumbering.objects.filter(
+            episode__season__show=positional.show,
+            ordering_scheme=positional.ordering_scheme,
+            season_number=positional.season_number,
+            episode_number=positional.episode_number,
+        )
+        .select_related("episode")
+        .first()
+    )
+    if match is not None:
+        return match.episode
+    # The canonical scheme carries no numbering row: its numbers are the episode's
+    # own, so fall through to them rather than expecting a redundant projection.
+    if positional.ordering_scheme == TMDB_AIRED:
+        return TvEpisode.objects.filter(
+            season__show=positional.show,
+            season__season_number=positional.season_number,
+            episode_number=positional.episode_number,
+        ).first()
+    return None
+
+
+# --- Member tracking reads --------------------------------------------------
+
+
+def shelf_state(user, subject):
+    """Return the member's current shelf state for a subject, or ``None``."""
+    if not user.is_authenticated:
+        return None
+    field = subject_field(subject)
+    return (
+        TvShelf.objects.filter(user=user, **{field: subject})
+        .values_list("state", flat=True)
+        .first()
+    )
+
+
+def logged_watch(subject, user):
+    """Return the viewing the interface treats as this member's log of subject.
+
+    One log per subject in the interface, edited in place, though the model can
+    hold several — a future import, a rewatch. An entry carrying a grade or a
+    review wins over a bare one, exactly as it does for a movie.
+    """
+    field = subject_field(subject)
+    entries = TvWatch.objects.filter(user=user, **{field: subject})
+    return entries.exclude(rating__isnull=True, review="").first() or entries.first()
+
+
+def watch_diary(subject, user):
+    """Return everything a member logged about subject, most recent first."""
+    field = subject_field(subject)
+    return TvWatch.objects.filter(user=user, **{field: subject})
+
+
+def subject_reviews(subject, *, exclude_user=None):
+    """Return members' logged reviews of subject, most recent first."""
+    field = subject_field(subject)
+    reviews = (
+        TvWatch.objects.filter(**{field: subject})
+        .exclude(review="")
+        .select_related("user", "user__userprofile")
+    )
+    if exclude_user is not None:
+        reviews = reviews.exclude(user=exclude_user)
+    return reviews
+
+
+def episode_logs(user, season):
+    """Map each episode of a season to the member's representative log of it.
+
+    One query for the whole season, so an episode list does not ask per row
+    whether it has been seen. The representative is picked the way
+    :func:`logged_watch` picks one: a graded or reviewed viewing over a bare one.
+    """
+    if not user.is_authenticated:
+        return {}
+    best = {}
+    for watch in TvWatch.objects.filter(
+        user=user, episode__season=season
+    ).order_by("-watched_date", "-pk"):
+        if _outranks(watch, best.get(watch.episode_id)):
+            best[watch.episode_id] = watch
+    return best
+
+
+def _outranks(candidate, current):
+    """Say whether a viewing should represent its episode over the one held.
+
+    Nothing beats an empty slot; a graded or reviewed viewing beats a bare one.
+    Rows are seen newest first, so the first to fill a slot is the most recent.
+    """
+    if current is None:
+        return True
+    return (
+        current.rating is None
+        and not current.review
+        and (candidate.rating is not None or bool(candidate.review))
+    )
+
+
+# --- Ratings, member and rolled up ------------------------------------------
+
+
+def member_rating(subject):
+    """Return the average grade members gave subject and how many gave one.
+
+    One grade per member: someone who logged it more than once counts with the
+    grade they gave most recently. Leaf reading — the grade on the subject
+    itself, not on anything under it.
+    """
+    field = subject_field(subject)
+    grades = _latest_grades(TvWatch.objects.filter(**{field: subject}), ("user_id",))
+    if not grades:
+        return None, 0
+    return fmean(grades), len(grades)
+
+
+def season_rating(season, *, direct=None):
+    """Return a season's grade, folding its episodes' grades into its own.
+
+    A display figure: the average of what members gave the season as a whole and
+    what they gave its episodes, whichever of the two exist. Nothing about it is
+    stored or tracked. Returns ``(value, episodes_counted)``. A caller that has
+    already read the direct ``(average, count)`` passes it in rather than paying
+    for :func:`member_rating` twice.
+    """
+    direct_average = (direct if direct is not None else member_rating(season))[0]
+    episodes = _average_latest_grades(
+        TvWatch.objects.filter(episode__season=season), ("user_id", "episode_id")
+    )
+    return _blend(direct_average, episodes), episodes is not None
+
+
+def show_rating(show, *, direct=None):
+    """Return a show's grade, folding its seasons' and episodes' grades in.
+
+    Returns ``(value, children_counted)``. Bounded to three aggregates however
+    many seasons the show has, rather than recursing season by season. Takes the
+    direct ``(average, count)`` when the caller already has it.
+    """
+    direct_average = (direct if direct is not None else member_rating(show))[0]
+    seasons = _average_latest_grades(
+        TvWatch.objects.filter(season__show=show), ("user_id", "season_id")
+    )
+    episodes = _average_latest_grades(
+        TvWatch.objects.filter(episode__season__show=show), ("user_id", "episode_id")
+    )
+    value = _blend(direct_average, seasons, episodes)
+    return value, (seasons is not None or episodes is not None)
+
+
+def _latest_grades(queryset, keys):
+    """Return one grade per group named by ``keys``, its most recent."""
+    rows = (
+        queryset.filter(rating__isnull=False)
+        .values(*keys, "rating", "watched_date", "pk")
+        .order_by("-watched_date", "-pk")
+    )
+    seen = set()
+    grades = []
+    for row in rows:
+        group = tuple(row[key] for key in keys)
+        if group in seen:
+            continue
+        seen.add(group)
+        grades.append(row["rating"])
+    return grades
+
+
+def _average_latest_grades(queryset, keys):
+    grades = _latest_grades(queryset, keys)
+    return fmean(grades) if grades else None
+
+
+def _blend(*values):
+    present = [value for value in values if value is not None]
+    return fmean(present) if present else None
+
+
+# --- Derived progression ----------------------------------------------------
+
+
+def season_progress(user, season):
+    """Return how many of a season's episodes a member logged, and how many exist.
+
+    The total is what TMDB says the season holds, not how many rows happen to be
+    catalogued — episodes ingest lazily, so counting rows would call a
+    half-browsed season complete. It falls back to the row count only when TMDB
+    gave no count.
+    """
+    total = season.episode_count or season.episodes.count()
+    if not user.is_authenticated:
+        return 0, total
+    watched = (
+        TvWatch.objects.filter(user=user, episode__season=season)
+        .values("episode")
+        .distinct()
+        .count()
+    )
+    return watched, total
+
+
+def show_progress(user, show):
+    """Return how many of a show's episodes a member logged, and how many exist.
+
+    The total sums each season's declared episode count (see
+    :func:`season_progress` for why rows would lie), so it stands for the whole
+    show even when only some seasons have been opened.
+    """
+    total = show_episode_total(show)
+    if not user.is_authenticated:
+        return 0, total
+    watched = (
+        TvWatch.objects.filter(user=user, episode__season__show=show)
+        .values("episode")
+        .distinct()
+        .count()
+    )
+    return watched, total
+
+
+def show_episode_total(show):
+    """Sum a show's episodes as TMDB counts them, falling back to rows per season."""
+    rows = (
+        TvSeason.objects.filter(show=show)
+        .annotate(ingested=Count("episodes"))
+        .values("episode_count", "ingested")
+    )
+    return sum(max(row["episode_count"], row["ingested"]) for row in rows)
+
+
+def watched_episode_counts(user, show):
+    """Map each season id to how many of its episodes the member logged.
+
+    One query for a show's whole season list, so the show page does not count
+    progress a season at a time.
+    """
+    if not user.is_authenticated:
+        return {}
+    rows = (
+        TvWatch.objects.filter(user=user, episode__season__show=show)
+        .values("episode__season")
+        .annotate(n=Count("episode", distinct=True))
+    )
+    return {row["episode__season"]: row["n"] for row in rows}
+
+
+def shelved_shows(user, states):
+    """Return the shows a member has on any of the given shelf states.
+
+    The landing page reads a member's own shelves from here — the shows they are
+    watching, the ones they mean to. Newest move first, the shelf's own ordering.
+    """
+    return (
+        TvShelf.objects.filter(user=user, show__isnull=False, state__in=states)
+        .select_related("show")
+    )

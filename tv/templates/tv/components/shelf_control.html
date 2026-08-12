@@ -1,0 +1,38 @@
+{% load i18n %}
+{% comment %}
+The member's manual shelf state for a subject. One form, four submit buttons, so
+it works with no script and a thumb: each button posts its own state. The current
+one is filled and marked. Reads level, subject_id and state from context.
+
+Logging a viewing never lands here — the shelf is the member's to advance, and
+progress is derived for display, not written back onto it.
+{% endcomment %}
+<div class="tv-shelf">
+  <form method="post" action="{% url 'tv_set_shelf' level subject_id %}"
+        class="btn-group btn-group-sm tv-shelf-states w-100" role="group"
+        aria-label="{% translate 'Shelf' %}">
+    {% csrf_token %}
+    <button name="state" value="wishlist" class="btn {% if state == 'wishlist' %}btn-primary{% else %}btn-outline-secondary{% endif %}"{% if state == 'wishlist' %} aria-current="true"{% endif %}>
+      <i class="bi bi-bookmark{% if state == 'wishlist' %}-fill{% endif %}" aria-hidden="true"></i>
+      <span class="tv-shelf-label">{% translate "Wishlist" %}</span>
+    </button>
+    <button name="state" value="watching" class="btn {% if state == 'watching' %}btn-primary{% else %}btn-outline-secondary{% endif %}"{% if state == 'watching' %} aria-current="true"{% endif %}>
+      <i class="bi bi-play-circle{% if state == 'watching' %}-fill{% endif %}" aria-hidden="true"></i>
+      <span class="tv-shelf-label">{% translate "Watching" %}</span>
+    </button>
+    <button name="state" value="watched" class="btn {% if state == 'watched' %}btn-primary{% else %}btn-outline-secondary{% endif %}"{% if state == 'watched' %} aria-current="true"{% endif %}>
+      <i class="bi bi-check-circle{% if state == 'watched' %}-fill{% endif %}" aria-hidden="true"></i>
+      <span class="tv-shelf-label">{% translate "Watched" %}</span>
+    </button>
+    <button name="state" value="dropped" class="btn {% if state == 'dropped' %}btn-primary{% else %}btn-outline-secondary{% endif %}"{% if state == 'dropped' %} aria-current="true"{% endif %}>
+      <i class="bi bi-x-circle{% if state == 'dropped' %}-fill{% endif %}" aria-hidden="true"></i>
+      <span class="tv-shelf-label">{% translate "Dropped" %}</span>
+    </button>
+  </form>
+  {% if state %}
+    <form method="post" action="{% url 'tv_clear_shelf' level subject_id %}" class="mt-2">
+      {% csrf_token %}
+      <button class="btn btn-link btn-sm p-0 text-secondary">{% translate "Remove from shelf" %}</button>
+    </form>
+  {% endif %}
+</div>

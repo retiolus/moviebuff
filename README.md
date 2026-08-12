@@ -179,6 +179,14 @@ python manage.py generate_pwa_icons
 
 That command needs Pillow, which is in `requirements-dev.txt`; its output is committed, so a deployment only runs `collectstatic`. The two screenshots the manifest offers to the install dialog are captures of the running site and are replaced by hand when the interface changes.
 
+## TV shows
+
+Alongside movies, MovieBuff tracks television. A show, its seasons and its episodes are separate pages, catalogued from TMDB the way movies are and reached through the **TV** entry in the navigation, which is open to everyone the way a movie page is. `GET /tv/` searches, and for a signed-in member also shows the series they are watching or mean to; a result opens the show at `/tv/show/<id>/`, a season at `/tv/show/<id>/season/<n>/`, and an episode at `/tv/episode/<id>/`. The catalogue fills lazily and in bounded steps: opening a show reads it and its season list in one TMDB request, opening a season reads that season's episodes in one more, and nothing walks a whole series inside a request.
+
+A member keeps a **shelf** at any of the three levels — *wishlist*, *watching*, *watched* or *dropped* — set by hand and only by hand: logging an episode never advances a shelf on its own. Progress ("12 of 40 episodes") is derived from what has been logged and shown, never written onto the shelf. Logging works at any level too — one log per member and subject, reopened and updated rather than duplicated, carrying an optional half-star rating and a review, the same shape as a movie log. A season's or a show's rating folds in the grades given to the levels beneath it, as a display figure only.
+
+None of this federates yet. The catalogue, the shelves and the logs are local; serving TV objects over ActivityPub and publishing what a member watches is a later, separately gated step, and TMDB stays the only catalogue source.
+
 ## Configuration via .env
 
 1. Copy `env/.env.example` to `.env` at the project root and edit the values.
