@@ -1258,6 +1258,62 @@ msgid_plural "%(counter)s shows"
 msgstr[0] "%(counter)s série"
 msgstr[1] "%(counter)s séries"
 
+msgid "a movie or series, or @someone"
+msgstr "un film ou une série, ou @quelqu’un"
+
+msgid ""
+"Type a movie or series title, or a handle beginning with @ to find people."
+msgstr ""
+"Tapez le titre d’un film ou d’une série, ou un identifiant commençant par @ "
+"pour trouver des gens."
+
+msgid ""
+"Type a movie or series title. To look for people instead, begin with @ — "
+"<code>@alice</code> on this server, <code>@alice@example.social</code> "
+"anywhere else."
+msgstr ""
+"Tapez le titre d’un film ou d’une série. Pour chercher des gens, commencez "
+"plutôt par @ — <code>@alice</code> sur ce serveur, "
+"<code>@alice@example.social</code> ailleurs."
+
+msgid "Filter by kind"
+msgstr "Filtrer par type"
+
+msgid "All"
+msgstr "Tous"
+
+msgid "Series"
+msgstr "Séries"
+
+msgid "Movie"
+msgstr "Film"
+
+msgid "Search is unavailable right now. Please try again."
+msgstr "La recherche est indisponible pour le moment. Veuillez réessayer."
+
+msgid "Search for a movie or series"
+msgstr "Rechercher un film ou une série"
+
+msgid "Search for a movie or series…"
+msgstr "Rechercher un film ou une série…"
+
+msgid "Movie or series title"
+msgstr "Titre du film ou de la série"
+
+msgid "Nothing watched yet."
+msgstr "Rien de visionné pour l’instant."
+
+msgid "Find a movie or series"
+msgstr "Trouver un film ou une série"
+
+msgid "@%(name)s has not watched anything yet."
+msgstr "@%(name)s n’a encore rien visionné."
+
+msgid "%(counter)s result"
+msgid_plural "%(counter)s results"
+msgstr[0] "%(counter)s résultat"
+msgstr[1] "%(counter)s résultats"
+
 #~ msgid "My dashboard"
 #~ msgstr "Mon tableau de bord"
 
