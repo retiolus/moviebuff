@@ -102,15 +102,16 @@ class MovieActivityTests(TestCase):
         self.assertEqual(obj["movie"]["tmdb_id"], self.movie.tmdb_id)
         self.assertEqual(obj["movie"]["imdb_id"], self.movie.imdb_id)
 
-    def test_activity_includes_actor_icon(self):
+    def test_activity_actor_is_bare_iri(self):
+        # An activity references its actor by IRI, not by an embedded object:
+        # Takahe/NeoDB answers 500 on a dict in the ``actor`` field. The avatar
+        # belongs on the actor document, not repeated inside every activity.
         profile = self.user.userprofile
         profile.avatar_url = "https://example.com/avatar.jpg"
         profile.save()
         Watchlist.objects.create(user=self.user, movie=self.movie)
         activity = FediActivity.objects.order_by("-id").first()
-        self.assertEqual(
-            activity.payload["actor"]["icon"]["url"], profile.avatar_url
-        )
+        self.assertEqual(activity.payload["actor"], self.user.fediactor.actor_id)
 
     @patch("fedi.tasks.deliver_activity")
     def test_watched_logged_delivers_to_followers(self, task_mock):
