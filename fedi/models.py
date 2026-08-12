@@ -80,15 +80,60 @@ class FediFollowing(models.Model):
         ordering = ["-created_at", "-pk"]
 
 
+# The longest note IRI we will store. Nothing near it exists in practice; the
+# cap is here because a column can be indexed and a JSON document cannot, and an
+# index needs a bound. A peer that sent something longer would have it kept
+# short rather than have its delivery fail.
+NOTE_ID_MAX = 500
+
+
+def note_id_of(payload) -> str:
+    """Return the IRI of the note an activity is about.
+
+    Read once, when the activity is stored, rather than by every page that has
+    to tell two activities about the same note apart. An edit is a second
+    activity carrying the first one's object (ActivityPub §6.3), so this is what
+    says the two belong together — and being a column, it is something the
+    database can group by.
+    """
+    obj = payload.get("object") if isinstance(payload, dict) else None
+    if isinstance(obj, dict):
+        found = obj.get("id")
+    elif isinstance(obj, str):
+        # A Delete names its target as a bare IRI.
+        found = obj
+    else:
+        found = None
+    return found[:NOTE_ID_MAX] if isinstance(found, str) else ""
+
+
 class FediActivity(models.Model):
     actor = models.ForeignKey(FediActor, on_delete=models.CASCADE, related_name="activities")
     ap_id = models.URLField(unique=True)
     type = models.CharField(max_length=50)
     payload = models.JSONField()
+    # What ``payload["object"]["id"]`` says, kept where it can be indexed.
+    object_id = models.CharField(max_length=NOTE_ID_MAX, blank=True, default="", db_index=True)
     visibility = models.CharField(max_length=20, default="public")
     deleted_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        indexes = [
+            # How a page of somebody's films is read: their activities, newest
+            # first.
+            models.Index(fields=["actor", "-created_at"]),
+        ]
+
+    def save(self, *args, **kwargs):
+        self.object_id = note_id_of(self.payload)
+        fields = kwargs.get("update_fields")
+        # An edit rewrites the payload in place and says which columns it
+        # touched; the note it now carries is one of them.
+        if fields is not None and "payload" in fields:
+            kwargs["update_fields"] = [*fields, "object_id"]
+        super().save(*args, **kwargs)
 
 
 class FediDelivery(models.Model):
@@ -163,7 +208,13 @@ class FediRemoteActor(models.Model):
 
 
 class FediRemoteActivity(models.Model):
-    """Activity received from a followed remote actor."""
+    """Activity received from a followed remote actor.
+
+    Rows are keyed on the activity, not on the note it carries: an edit arrives
+    with a fresh activity id and is stored beside the one it supersedes. Which
+    of the two a page shows is decided by :func:`fedi.selectors.newest_per_note`,
+    and ``object_id`` is what lets it be decided in SQL.
+    """
 
     remote_actor = models.ForeignKey(
         FediRemoteActor, on_delete=models.CASCADE, related_name="activities"
@@ -171,7 +222,31 @@ class FediRemoteActivity(models.Model):
     ap_id = models.URLField(unique=True)
     type = models.CharField(max_length=50)
     payload = models.JSONField()
+    object_id = models.CharField(max_length=NOTE_ID_MAX, blank=True, default="", db_index=True)
+    # What the note records — a viewing, a watchlist entry, or neither — worked
+    # out once, on arrival. A page of somebody's films counts each kind and
+    # shows one of them; reading the payload to find out would mean reading
+    # every payload.
+    action = models.CharField(max_length=20, blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=["remote_actor", "-created_at"]),
+        ]
+
+    def save(self, *args, **kwargs):
+        # Imported here and not at module scope: what reads a note imports what
+        # stores one, so naming it up here would close the circle.
+        from fedi.cards import note_action
+
+        self.object_id = note_id_of(self.payload)
+        obj = self.payload.get("object") if isinstance(self.payload, dict) else None
+        self.action = note_action(obj) if isinstance(obj, dict) else ""
+        fields = kwargs.get("update_fields")
+        if fields is not None and "payload" in fields:
+            kwargs["update_fields"] = [*fields, "object_id", "action"]
+        super().save(*args, **kwargs)
 
 
 class FediRemoteReview(models.Model):
