@@ -23,3 +23,32 @@ class TMDbConnector:
         if append:
             return movie.info(append_to_response=append)
         return movie.info()
+
+    def search_tv(self, query):
+        search = tmdb.Search()
+        search.tv(query=query)
+        return search.results
+
+    def get_tv_details(self, tv_id, append=None):
+        show = tmdb.TV(tv_id)
+        if append:
+            return show.info(append_to_response=append)
+        return show.info()
+
+    def get_tv_season_details(self, tv_id, season_number, append=None):
+        season = tmdb.TV_Seasons(tv_id, season_number)
+        if append:
+            return season.info(append_to_response=append)
+        return season.info()
+
+    def get_tv_episode_details(self, tv_id, season_number, episode_number, append=None):
+        episode = tmdb.TV_Episodes(tv_id, season_number, episode_number)
+        if append:
+            return episode.info(append_to_response=append)
+        return episode.info()
+
+    def get_tv_episode_external_ids(self, tv_id, season_number, episode_number):
+        # TMDB folds each episode's TheTVDB and IMDb ids into external_ids, the
+        # free bridge to a library a PVR numbered the TheTVDB way.
+        episode = tmdb.TV_Episodes(tv_id, season_number, episode_number)
+        return episode.external_ids()
