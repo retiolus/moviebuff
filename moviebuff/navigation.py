@@ -62,6 +62,17 @@ PRIMARY_NAV_ITEMS: tuple[NavItem, ...] = (
         audience=MEMBERS,
         args=lambda request: [request.user.username],
     ),
+    # Open to everyone, the way a movie page is: a show shared out of a federated
+    # instance lands on the catalogue, not a login form. The detail pages have no
+    # entry of their own, so the bar stays lit on them through current_on.
+    NavItem(
+        key="tv",
+        label=_("TV"),
+        url_name="tv_home",
+        icon="bi-tv",
+        audience=EVERYONE,
+        current_on=("tv_search", "tv_show", "tv_season", "tv_episode", "tv_log"),
+    ),
     NavItem(
         key="feed",
         label=_("Feed"),
@@ -94,6 +105,12 @@ SHORTCUT_ITEMS: tuple[dict, ...] = (
         "url_name": "my_movies",
         "name": _("My movies"),
         "short_name": _("Movies"),
+    },
+    {
+        "key": "tv",
+        "url_name": "tv_home",
+        "name": _("TV shows"),
+        "short_name": _("TV"),
     },
     {
         "key": "feed",
