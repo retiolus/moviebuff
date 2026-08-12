@@ -1,18 +1,26 @@
 {% extends 'moviebuff/base.html' %}
+{% load i18n %}
 
-{% block title %}Add to Watchlist{% endblock %}
+{% block page_title %}{% blocktranslate with title=movie.title %}Add {{ title }} to a list{% endblocktranslate %}{% endblock %}
+
+{% block breadcrumb %}
+{% url 'movie_details' movie.id as film_url %}
+{% translate "Add to a list" as here %}
+{% include 'moviebuff/components/breadcrumb.html' with parent_url=film_url parent_label=movie.title current=here %}
+{% endblock %}
 
 {% block content %}
-<section aria-labelledby="watchlist-title">
-    <h2 id="watchlist-title" class="mb-4">Add {{ movie.title }} to Watchlist</h2>
-    <div class="row">
-        <div class="col-md-6">
-            <form method="post" class="mb-3">
-                {% csrf_token %}
-                {{ form.as_p }}
-                <button type="submit" class="btn btn-primary">Submit</button>
-            </form>
-        </div>
+<div class="row">
+    <div class="col-12 col-md-7 col-lg-5">
+        <h1 class="h4 mb-4">
+            {% blocktranslate with title=movie.title %}Add {{ title }} to a list{% endblocktranslate %}
+        </h1>
+        <form method="post">
+            {% csrf_token %}
+            {{ form.as_p }}
+            <button type="submit" class="btn btn-primary">{% translate "Add" %}</button>
+            <a class="btn btn-link" href="{% url 'movie_details' movie.id %}">{% translate "Cancel" %}</a>
+        </form>
     </div>
-</section>
+</div>
 {% endblock %}

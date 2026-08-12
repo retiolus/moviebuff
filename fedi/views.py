@@ -127,85 +127,6 @@ def _extract_delete_target_id(obj) -> str:
     return ""
 
 
-def render_timeline(request, user):
-    actor = getattr(user, "fediactor", None)
-    include_followers = request.user.is_authenticated and request.user == user
-    qs = (
-        actor.activities.filter(
-            type__in=["Create", "Update"],
-            payload__object__type="Note",
-            deleted_at__isnull=True,
-        )
-        if actor
-        else FediActivity.objects.none()
-    )
-    if not include_followers:
-        qs = qs.filter(visibility="public")
-    qs = qs.order_by("-created_at").values("id", "payload", "created_at", "visibility")
-    deduped = []
-    seen = set()
-    for act in qs:
-        obj = act["payload"].get("object", {})
-        obj_id = obj.get("id")
-        if not obj_id or obj_id in seen:
-            continue
-        seen.add(obj_id)
-        deduped.append(act)
-    page_obj, next_page_url = page_of(request, deduped, TIMELINE_PAGE_SIZE)
-    movie_ids = []
-    note_ids = []
-    note_movies: dict[str, int] = {}
-    for act in page_obj.object_list:
-        obj = act["payload"].get("object", {})
-        movie = ensure_movie_from_note(obj)
-        if movie:
-            movie_ids.append(movie.id)
-            note_movies[obj.get("id", "")] = movie.id
-        else:
-            mid = _movie_id_from_links(obj)
-            if mid:
-                movie_ids.append(mid)
-                note_movies[obj.get("id", "")] = mid
-        note_id = obj.get("id")
-        if note_id:
-            note_ids.append(note_id)
-    movies = Movie.objects.in_bulk(movie_ids)
-    reply_counts = {
-        r["parent_note_id"]: r["c"]
-        for r in FediReply.objects.filter(
-            parent_note_id__in=note_ids, deleted_at__isnull=True
-        )
-        .values("parent_note_id")
-        .annotate(c=Count("id"))
-    }
-    activities = []
-    for act in page_obj.object_list:
-        obj = act["payload"].get("object", {})
-        mid = note_movies.get(obj.get("id"))
-        activities.append(
-            build_card(
-                obj,
-                movie=movies.get(mid) if mid else None,
-                created=act["created_at"],
-                replies=reply_counts.get(obj.get("id"), 0),
-                visibility=act["visibility"],
-            )
-        )
-    actor_url = absolute_url(reverse("actor", args=[user.username]))
-    context = {
-        "profile_user": user,
-        "activities": activities,
-        "page_obj": page_obj,
-        "next_page_url": next_page_url,
-        "actor_url": actor_url,
-    }
-    response = paged_render(
-        request, "fedi/timeline.html", "moviebuff/partials/activity_feed.html", context
-    )
-    patch_vary_headers(response, ["Accept"])
-    return response
-
-
 def subscribed_timeline(request):
     if not request.user.is_authenticated:
         return redirect("login")
@@ -318,10 +239,11 @@ def subscribed_timeline(request):
         "activities": activities,
         "page_obj": page_obj,
         "next_page_url": next_page_url,
+        "scope": "subscribed",
     }
     response = paged_render(
         request,
-        "fedi/subscribed_timeline.html",
+        "fedi/feed.html",
         "moviebuff/partials/activity_feed.html",
         context,
     )
@@ -402,10 +324,11 @@ def local_timeline(request):
         "activities": activities,
         "page_obj": page_obj,
         "next_page_url": next_page_url,
+        "scope": "local",
     }
     response = paged_render(
         request,
-        "fedi/local_timeline.html",
+        "fedi/feed.html",
         "moviebuff/partials/activity_feed.html",
         context,
     )
@@ -944,7 +867,12 @@ def actor(request, username):
 
     if not wants_activitypub(request):
         from users.views import user_profile as html_user_profile
-        return html_user_profile(request, username)
+
+        # One address, two representations: whatever caches it has to be told
+        # that which one it gets back depends on what it asked for.
+        response = html_user_profile(request, username)
+        patch_vary_headers(response, ["Accept"])
+        return response
 
     if not settings.ACTIVITYPUB_ENABLED or not profile.fedi_enabled:
         raise Http404
@@ -1020,7 +948,14 @@ def outbox(request, username):
     user = get_object_or_404(User, username=username)
     profile = get_or_create_profile(user)
     if not wants_activitypub(request):
-        return render_timeline(request, user)
+        # An outbox is an address for other servers. A reader who lands on it
+        # wants the account, and the account has one page — which used to draw
+        # this same feed a fourth time, under a title of its own, canonical to
+        # somewhere else. The redirect still has to say it is one of two
+        # answers this address gives, or a cache will hand it to the next peer.
+        response = redirect(f"{reverse('actor', args=[username])}?tab=activity")
+        patch_vary_headers(response, ["Accept"])
+        return response
 
     if not profile.fedi_enabled:
         raise Http404

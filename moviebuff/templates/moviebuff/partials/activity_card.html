@@ -47,19 +47,27 @@ shown here when there is nothing else to show.
 
             {% if card.content_html %}<div class="mb-1">{{ card.content_html }}</div>{% endif %}
 
-            <p class="mb-0 small text-secondary">
+            {% comment %}
+            The dots between these were typed into the line, so a piece that did
+            not apply left its separator behind. Each is its own item now, and
+            the separator belongs to the item that follows one.
+            {% endcomment %}
+            <p class="mb-0 small text-secondary activity-meta">
                 {% if card.author_handle %}
-                    {% if card.author_url %}<a href="{{ card.author_url }}">{{ card.author_handle }}</a>{% else %}{{ card.author_handle }}{% endif %} ·
+                    <span>{% if card.author_url %}<a href="{{ card.author_url }}">{{ card.author_handle }}</a>{% else %}{{ card.author_handle }}{% endif %}</span>
                 {% endif %}
                 {% if card.created %}
-                    <time datetime="{{ card.created|date:'c' }}" title="{{ card.created|date:'Y-m-d H:i' }}">{% blocktranslate with age=card.created|timesince %}{{ age }} ago{% endblocktranslate %}</time> ·
+                    <span><time datetime="{{ card.created|date:'c' }}" title="{{ card.created|date:'Y-m-d H:i' }}">{% blocktranslate with age=card.created|timesince %}{{ age }} ago{% endblocktranslate %}</time></span>
                 {% endif %}
-                {% if card.note_id %}
-                    <a href="{{ card.note_id }}">{% translate "Permalink" %}</a> ·
-                    <a href="{{ card.note_id }}">{% blocktranslate count count=card.replies %}{{ count }} reply{% plural %}{{ count }} replies{% endblocktranslate %}</a>
+                {% comment %}On the note's own page both of these link to the
+                page being read, and the replies they count are already below
+                it.{% endcomment %}
+                {% if card.note_id and not is_permalink %}
+                    <span><a href="{{ card.note_id }}">{% translate "Permalink" %}</a></span>
+                    <span><a href="{{ card.note_id }}">{% blocktranslate count count=card.replies %}{{ count }} reply{% plural %}{{ count }} replies{% endblocktranslate %}</a></span>
                 {% endif %}
-                {% if card.visibility == 'public' %} · {% translate "Public" %}
-                {% elif card.visibility == 'followers' %} · {% translate "Followers" %}
+                {% if card.visibility == 'public' %}<span>{% translate "Public" context "who may read a post" %}</span>
+                {% elif card.visibility == 'followers' %}<span>{% translate "Followers" context "who may read a post" %}</span>
                 {% endif %}
             </p>
 

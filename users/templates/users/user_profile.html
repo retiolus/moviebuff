@@ -1,93 +1,85 @@
 {% extends 'moviebuff/base.html' %}
 {% load i18n %}
 
-{% block title %}@{{ profile_user.username }}{% endblock %}
+{% comment %}
+One page of one person's films. There is no second, private copy of it: the
+page you read about yourself is the page your followers read, minus the things
+only you may act on. That is the same rule the rest of the site federates by —
+one address, one answer — and it is why nothing here repeats what the bar above
+already said.
+{% endcomment %}
+
+{% block page_title %}@{{ profile_user.username }}{% endblock %}
 
 {% block content %}
-<div class="container-md">
-  <div class="d-flex flex-wrap align-items-center gap-3 mb-2">
-    <h1 class="h3 mb-0 me-auto">@{{ profile_user.username }}</h1>
-    {% if request.user != profile_user %}
-      {% include 'fedi/components/follow_button.html' %}
-    {% endif %}
-  </div>
-  <p class="d-flex flex-wrap gap-3 small mb-4">
-    <a href="{% url 'following' profile_user.username %}">{% blocktranslate count counter=follow_counts.following %}{{ counter }} following{% plural %}{{ counter }} following{% endblocktranslate %}</a>
-    <a href="{% url 'followers' profile_user.username %}">{% blocktranslate count counter=follow_counts.followers %}{{ counter }} follower{% plural %}{{ counter }} followers{% endblocktranslate %}</a>
-  </p>
-  <ul class="nav nav-tabs mb-4" role="tablist">
-    <li class="nav-item" role="presentation">
-      <a id="watchlist-tab" class="nav-link{% if active_tab == 'watchlist' %} active{% endif %}" href="?tab=watchlist" role="tab" aria-controls="watchlist" aria-selected="{% if active_tab == 'watchlist' %}true{% else %}false{% endif %}">Watchlist</a>
-    </li>
-    <li class="nav-item" role="presentation">
-      <a id="watched-tab" class="nav-link{% if active_tab == 'watched' %} active{% endif %}" href="?tab=watched" role="tab" aria-controls="watched" aria-selected="{% if active_tab == 'watched' %}true{% else %}false{% endif %}">Watched</a>
-    </li>
-    <li class="nav-item" role="presentation">
-      <a id="activity-tab" class="nav-link{% if active_tab == 'activity' %} active{% endif %}" href="?tab=activity" role="tab" aria-controls="activity" aria-selected="{% if active_tab == 'activity' %}true{% else %}false{% endif %}">Activity</a>
-    </li>
-    <li class="nav-item" role="presentation">
-      <a id="about-tab" class="nav-link{% if active_tab == 'about' %} active{% endif %}" href="?tab=about" role="tab" aria-controls="about" aria-selected="{% if active_tab == 'about' %}true{% else %}false{% endif %}">About</a>
-    </li>
-  </ul>
-
-  {% if active_tab == 'watchlist' %}
-  <section id="watchlist" role="tabpanel" aria-labelledby="watchlist-tab">
-    <h2 class="h4 mb-3">Watchlist</h2>
-    {% if watchlist_movies %}
-    <div class="row row-cols-3 row-cols-md-4 row-cols-lg-6 g-3 mb-4">
-      {% for item in watchlist_movies %}
-      <div class="col">
-        {% url 'movie_details' item.movie.id as movie_url %}
-        {% include 'partials/poster_card.html' with poster_url=item.movie.poster_url_card title=item.movie.title year=item.movie.release_date|date:'Y' href=movie_url %}
-      </div>
-      {% endfor %}
-    </div>
-    {% else %}
-    <p>No movies yet. <a href="{% url 'search_movies' %}">Search</a></p>
-    {% endif %}
-  </section>
-  {% elif active_tab == 'watched' %}
-  <section id="watched" role="tabpanel" aria-labelledby="watched-tab">
-    <h2 class="h4 mb-3">Watched Movies</h2>
-    {% if watched_movies %}
-    <div class="row row-cols-3 row-cols-md-4 row-cols-lg-6 g-3">
-      {% for item in watched_movies %}
-      <div class="col">
-        {% url 'movie_details' item.movie.id as movie_url %}
-        {% include 'partials/poster_card.html' with poster_url=item.movie.poster_url_card title=item.movie.title year=item.movie.release_date|date:'Y' href=movie_url %}
-      </div>
-      {% endfor %}
-    </div>
-    {% else %}
-    <p>No movies yet. <a href="{% url 'search_movies' %}">Search</a></p>
-    {% endif %}
-  </section>
-  {% elif active_tab == 'activity' %}
-  <section id="activity" role="tabpanel" aria-labelledby="activity-tab">
-    <div role="feed" data-infinite-list>
-      {% if not activities %}
-      <p>No activity yet. <a href="{% url 'search_movies' %}">Search</a></p>
-      {% endif %}
-      {% include 'moviebuff/partials/activity_feed.html' %}
-    </div>
-  </section>
+<header class="d-flex flex-wrap align-items-center gap-3 mb-3">
+  {% if profile_user.userprofile.avatar_url %}
+  <img class="rounded-circle app-avatar" src="{{ profile_user.userprofile.avatar_url }}" alt="" width="64" height="64">
   {% else %}
-  <section id="about" role="tabpanel" aria-labelledby="about-tab">
-    <p>Bio coming soon.</p>
-  </section>
+  <i class="bi bi-person-circle text-body-secondary" style="font-size:4rem;line-height:1" aria-hidden="true"></i>
   {% endif %}
-</div>
-{% endblock %}
+  <div class="me-auto min-w-0">
+    <h1 class="h3 mb-1">@{{ profile_user.username }}</h1>
+    <p class="d-flex flex-wrap gap-3 small mb-0">
+      <a href="{% url 'following' profile_user.username %}">{% blocktranslate count counter=follow_counts.following %}{{ counter }} following{% plural %}{{ counter }} following{% endblocktranslate %}</a>
+      <a href="{% url 'followers' profile_user.username %}">{% blocktranslate count counter=follow_counts.followers %}{{ counter }} follower{% plural %}{{ counter }} followers{% endblocktranslate %}</a>
+    </p>
+  </div>
+  {% if is_owner %}
+    <a class="btn btn-sm btn-outline-secondary" href="{% url 'settings' %}"><i class="bi bi-gear me-1" aria-hidden="true"></i>{% translate "Settings" %}</a>
+  {% else %}
+    {% include 'fedi/components/follow_button.html' %}
+  {% endif %}
+</header>
 
-{% block scripts %}
-<script>
-  (function(){
-    const hash = window.location.hash.substring(1);
-    if (hash && !new URLSearchParams(window.location.search).get('tab')) {
-      const url = new URL(window.location);
-      url.searchParams.set('tab', hash);
-      window.location.replace(url.toString());
-    }
-  })();
-</script>
+{% include 'moviebuff/components/profile_tabs.html' with show_lists=is_owner %}
+
+{% if active_tab == 'activity' %}
+<div role="feed" data-infinite-list>
+  {% if not activities %}
+  <p class="text-secondary">
+    {% if is_owner %}
+      {% translate "Nothing logged yet." %} <a href="{% url 'search_movies' %}">{% translate "Find a film to start with" %}</a>
+    {% else %}
+      {% blocktranslate with name=profile_user.username %}@{{ name }} has not logged anything yet.{% endblocktranslate %}
+    {% endif %}
+  </p>
+  {% endif %}
+  {% include 'moviebuff/partials/activity_feed.html' %}
+</div>
+
+{% elif active_tab == 'lists' %}
+<div data-infinite-list>
+  {% if not page_obj.object_list %}
+  <p class="text-secondary">
+    {% translate "No lists yet." %}
+    {# A list is made by putting a film on it, so this is the only place it can start. #}
+    {% blocktranslate %}Open a film and add it to a new list.{% endblocktranslate %}
+  </p>
+  {% endif %}
+  {% include 'users/components/custom_watchlist_rows.html' %}
+</div>
+
+{% else %}
+<div class="row row-cols-3 row-cols-md-4 row-cols-lg-6 g-3" data-infinite-list>
+  {% include 'users/components/poster_card_list.html' %}
+</div>
+{% if not page_obj.object_list %}
+<p class="text-secondary">
+  {% if active_tab == 'watched' %}
+    {% if is_owner %}
+      {% translate "No film logged as watched yet." %} <a href="{% url 'search_movies' %}">{% translate "Find one" %}</a>
+    {% else %}
+      {% blocktranslate with name=profile_user.username %}@{{ name }} has not logged a film yet.{% endblocktranslate %}
+    {% endif %}
+  {% else %}
+    {% if is_owner %}
+      {% translate "Nothing on your watchlist." %} <a href="{% url 'search_movies' %}">{% translate "Find something to watch" %}</a>
+    {% else %}
+      {% blocktranslate with name=profile_user.username %}@{{ name }} has nothing on their watchlist.{% endblocktranslate %}
+    {% endif %}
+  {% endif %}
+</p>
+{% endif %}
+{% endif %}
 {% endblock %}

@@ -62,7 +62,8 @@ class NoteHTMLTests(TestCase):
         response = self.client.get(f"/notes/{self.note_uuid}")
         self.assertEqual(response.status_code, 200)
         self.assertIn("Accept", response["Vary"])
-        self.assertContains(response, "Permalink")
+        # This page is the permalink: a link to it from inside it said nothing.
+        self.assertNotContains(response, "Permalink")
         self.assertContains(response, "hello world")
         self.assertContains(
             response,

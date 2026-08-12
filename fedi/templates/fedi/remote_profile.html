@@ -1,64 +1,68 @@
 {% extends 'moviebuff/base.html' %}
 {% load i18n %}
 
-{% block title %}{{ remote_actor.display_name|default:remote_actor.username }}{% endblock %}
+{% comment %}
+An account living on another server, drawn as much like a local one as what
+that server tells us allows. The tab strip is the same include as a local page,
+so the two cannot drift apart again: they used to name the same three things in
+opposite orders, with the counts on this page only.
+{% endcomment %}
+
+{% block page_title %}{{ remote_actor.display_name|default:remote_actor.username }}{% endblock %}
+
+{% block breadcrumb %}
+{% translate "Feed" as feed_label %}
+{% url 'local_timeline' as feed_url %}
+{% include 'moviebuff/components/breadcrumb.html' with parent_url=feed_url parent_label=feed_label current="@"|add:remote_actor.username|add:"@"|add:remote_actor.host %}
+{% endblock %}
 
 {% block content %}
-<div class="container-md">
-  <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+<header class="d-flex flex-wrap align-items-center gap-3 mb-3">
     {% if remote_actor.avatar_url %}
-    <img src="{{ remote_actor.avatar_url }}" alt="" class="rounded-circle" width="64" height="64">
+    <img src="{{ remote_actor.avatar_url }}" alt="" class="rounded-circle app-avatar" width="64" height="64">
+    {% else %}
+    <i class="bi bi-person-circle text-body-secondary" style="font-size:4rem;line-height:1" aria-hidden="true"></i>
     {% endif %}
-    <div class="me-auto">
-      <h1 class="h3 mb-0">{{ remote_actor.display_name|default:remote_actor.username }}</h1>
+    <div class="me-auto min-w-0">
+      <h1 class="h3 mb-1">{{ remote_actor.display_name|default:remote_actor.username }}</h1>
       <p class="text-secondary mb-0">@{{ remote_actor.username }}@{{ remote_actor.host }}</p>
     </div>
     {% include 'fedi/components/follow_button.html' %}
+</header>
+
+{% if summary_html %}
+  {% comment %}Remote HTML, stripped of everything but text and links when it
+  was stored — see actor_defaults() — which is why it is printed rather than
+  escaped.{% endcomment %}
+  <div class="remote-bio mb-4">{{ summary_html }}</div>
+{% endif %}
+
+{% if not remote_actor.is_moviebuff %}
+  <div class="alert alert-light border" role="note">
+    {% blocktranslate with host=remote_actor.host %}{{ host }} does not run MovieBuff, so this page only shows the account's profile. You can still follow it, and it will receive what you post.{% endblocktranslate %}
+    {% if remote_actor.profile_url %}
+      <a href="{{ remote_actor.profile_url }}" target="_blank" rel="noopener">{% translate "Open the original profile" %}</a>
+    {% endif %}
   </div>
+{% endif %}
 
-  {% if summary_html %}
-    <div class="remote-bio mb-4">{{ summary_html }}</div>
+{% if remote_actor.is_moviebuff %}
+{% include 'moviebuff/components/profile_tabs.html' with show_lists=False %}
+<div role="feed" data-infinite-list>
+  {% if not activities %}
+  <p class="text-secondary py-3">
+    {% if never_synced %}
+      {% translate "Fetching this account's posts from its server. Reload in a moment." %}
+    {% elif active_tab == 'watched' %}
+      {% translate "This account has not logged a film we can see." %}
+    {% elif active_tab == 'watchlist' %}
+      {% translate "This account has not added a film to its watchlist that we can see." %}
+    {% else %}
+      {% translate "Nothing from this account yet." %}
+    {% endif %}
+  </p>
   {% endif %}
-
-  {% if not remote_actor.is_moviebuff %}
-    <div class="alert alert-light border" role="note">
-      {% blocktranslate with host=remote_actor.host %}{{ host }} does not run MovieBuff, so this page only shows the account's profile. You can still follow it, and it will receive what you post.{% endblocktranslate %}
-      {% if remote_actor.profile_url %}
-        <a href="{{ remote_actor.profile_url }}" target="_blank" rel="noopener">{% translate "Open the original profile" %}</a>
-      {% endif %}
-    </div>
-  {% endif %}
-
-  {% if remote_actor.is_moviebuff %}
-  <ul class="nav nav-tabs mb-4" role="tablist">
-    <li class="nav-item" role="presentation">
-      <a id="activity-tab" class="nav-link{% if active_tab == 'activity' %} active{% endif %}" href="?tab=activity" role="tab" aria-controls="activity" aria-selected="{% if active_tab == 'activity' %}true{% else %}false{% endif %}">{% translate "Activity" %} <span class="badge text-bg-light">{{ counts.activity }}</span></a>
-    </li>
-    <li class="nav-item" role="presentation">
-      <a id="watched-tab" class="nav-link{% if active_tab == 'watched' %} active{% endif %}" href="?tab=watched" role="tab" aria-controls="watched" aria-selected="{% if active_tab == 'watched' %}true{% else %}false{% endif %}"><i class="bi bi-eye-fill state-ink-watched me-1" aria-hidden="true"></i>{% translate "Watched" %} <span class="badge text-bg-light">{{ counts.watched }}</span></a>
-    </li>
-    <li class="nav-item" role="presentation">
-      <a id="watchlist-tab" class="nav-link{% if active_tab == 'watchlist' %} active{% endif %}" href="?tab=watchlist" role="tab" aria-controls="watchlist" aria-selected="{% if active_tab == 'watchlist' %}true{% else %}false{% endif %}"><i class="bi bi-bookmark-fill state-ink-watchlist me-1" aria-hidden="true"></i>{% translate "Watchlist" %} <span class="badge text-bg-light">{{ counts.watchlist }}</span></a>
-    </li>
-  </ul>
-  <section role="tabpanel" aria-labelledby="{{ active_tab }}-tab">
-    <div role="feed" data-infinite-list>
-      {% if not activities %}
-      <p class="text-secondary py-3">
-        {% if never_synced %}
-          {% translate "Fetching this account's posts from its server. Reload in a moment." %}
-        {% elif active_tab == 'watched' %}
-          {% translate "This account has not logged a film we can see." %}
-        {% elif active_tab == 'watchlist' %}
-          {% translate "This account has not added a film to its watchlist that we can see." %}
-        {% else %}
-          {% translate "Nothing from this account yet." %}
-        {% endif %}
-      </p>
-      {% endif %}
-      {% include 'moviebuff/partials/activity_feed.html' %}
-    </div>
-  </section>
-  {% endif %}
+  {% include 'moviebuff/partials/activity_feed.html' %}
 </div>
+{% endif %}
 {% endblock %}

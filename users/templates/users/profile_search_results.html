@@ -1,32 +1,46 @@
 {% extends 'moviebuff/base.html' %}
-{% load static %}
+{% load i18n %}
 
-{% block title %}Profile Search{% endblock %}
+{% comment %}
+The other half of what one address answers: a query beginning with @ is a
+search for people, not for films. It used to call itself "Profile Search" in
+the tab and "Profile Results" on the page, for a link the bar called "Search".
+{% endcomment %}
+
+{% block page_title %}{{ query }}{% endblock %}
 
 {% block content %}
-<section aria-labelledby="search-title">
-  <h1 id="search-title" class="h2 mb-4">Profile Results</h1>
-  <form class="input-group mb-4" method="get" action="{% url 'search_movies' %}">
-      <input type="text" name="q" class="form-control" placeholder="Search for a movie or @user" value="{{ query }}">
-      <button class="btn btn-primary" type="submit">Search</button>
-  </form>
-  {% if results %}
+<h1 class="h4 mb-4">
+    {% if results %}
+        {% blocktranslate count counter=results|length %}{{ counter }} account{% plural %}{{ counter }} accounts{% endblocktranslate %}
+    {% else %}
+        {% blocktranslate %}Nobody found for “{{ query }}”{% endblocktranslate %}
+    {% endif %}
+</h1>
+
+{% if results %}
+<ul class="list-unstyled mb-0">
     {% for prof in results %}
-      <div class="d-flex align-items-center mb-3">
+    <li class="d-flex align-items-center gap-3 py-3 border-bottom">
         {% if prof.avatar_url %}
-          <img src="{{ prof.avatar_url }}" alt="" class="rounded-circle me-3" width="48" height="48">
+        <img src="{{ prof.avatar_url }}" alt="" class="rounded-circle app-avatar flex-shrink-0" width="48" height="48">
         {% else %}
-          <div class="rounded-circle bg-secondary me-3" style="width:48px;height:48px;"></div>
+        <i class="bi bi-person-circle text-body-secondary flex-shrink-0" style="font-size:3rem;line-height:1" aria-hidden="true"></i>
         {% endif %}
-        <div>
-          <a href="{{ prof.url }}">{{ prof.display_name }}</a>
-          <div class="text-muted small">{{ prof.handle }}</div>
-          <div class="text-muted small">{{ prof.followers }} followers • {{ prof.following }} following</div>
+        <div class="min-w-0">
+            <a class="link-body-emphasis fw-semibold" href="{{ prof.url }}">{{ prof.display_name }}</a>
+            <div class="text-secondary small">{{ prof.handle }}</div>
+            <div class="text-secondary small">
+                {% blocktranslate count counter=prof.followers %}{{ counter }} follower{% plural %}{{ counter }} followers{% endblocktranslate %} ·
+                {% blocktranslate count counter=prof.following %}{{ counter }} following{% plural %}{{ counter }} following{% endblocktranslate %}
+            </div>
         </div>
-      </div>
+    </li>
     {% endfor %}
-  {% else %}
-    <p>No users found.</p>
-  {% endif %}
-</section>
+</ul>
+{% else %}
+<p class="text-secondary">
+    {% blocktranslate %}An account on another server is found by its full handle — <code>@alice@example.social</code>. One here needs only <code>@alice</code>.{% endblocktranslate %}
+</p>
+{% endif %}
 {% endblock %}

@@ -7,11 +7,10 @@
         padding-left: max(calc(var(--bs-gutter-x, 1.5rem) * 0.5), env(safe-area-inset-left));
         padding-right: max(calc(var(--bs-gutter-x, 1.5rem) * 0.5), env(safe-area-inset-right));
     }
-
-    footer {
-        padding-bottom: calc(1.5rem + env(safe-area-inset-bottom));
-    }
 }
+
+/* The footer clearing the home indicator is declared once, in app.css, beside
+   the rule that makes the footer reach the bottom edge in the first place. */
 
 .pwa-offer,
 .pwa-update {

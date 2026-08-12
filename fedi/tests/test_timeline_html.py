@@ -63,11 +63,9 @@ class TimelineHTMLTests(TestCase):
         self.assertEqual(response["Content-Type"], "application/activity+json")
 
     def test_outbox_html(self):
+        """An outbox is an address for servers; a reader is sent to the account."""
         response = self.client.get("/users/alice/outbox")
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "new content")
-        self.assertContains(response, f'href="{self.note_id}"')
-        self.assertContains(response, "0 replies")
+        self.assertRedirects(response, "/users/alice?tab=activity")
 
     def test_profile_activity_permalink(self):
         response = self.client.get("/users/alice?tab=activity")

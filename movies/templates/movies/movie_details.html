@@ -1,12 +1,18 @@
 {% extends 'moviebuff/base.html' %}
 {% load i18n static movie_tags %}
 
-{% block title %}{{ movie.title }}{% endblock %}
+{% block page_title %}{{ movie.title }}{% endblock %}
+
+{% block breadcrumb %}
+{% translate "Search" as search_label %}
+{% url 'search_movies' as search_url %}
+{% include 'moviebuff/components/breadcrumb.html' with parent_url=search_url parent_label=search_label current=movie.title %}
+{% endblock %}
 
 {% block head_extra %}<link href="{% static 'movies/movie_details.css' %}" rel="stylesheet">{% endblock %}
 
 {% block content %}
-<div class="film-page container-lg my-4">
+<div class="film-page container-lg">
   <div class="row g-4 g-lg-5">
 
     <div class="col-12 col-md-4 col-lg-3">
@@ -152,7 +158,29 @@
                       <button class="btn btn-outline-secondary btn-sm w-100">{% translate "Add to watchlist" %}</button>
                     </form>
                   {% endif %}
+
+                  {% comment %}A list is made by putting a film on one, so this
+                  is where a list is born as well as where it grows.{% endcomment %}
+                  <a class="btn btn-outline-secondary btn-sm" href="{% url 'add_to_watchlist' movie.id %}">
+                    <i class="bi bi-list-ul me-1" aria-hidden="true"></i>{% translate "Add to a list…" %}
+                  </a>
                 </div>
+
+                {% if on_lists %}
+                <ul class="list-unstyled small border-top mt-3 pt-3 mb-0">
+                  {% for list in on_lists %}
+                  <li class="d-flex align-items-center gap-2 mb-1">
+                    <a class="me-auto text-truncate" href="{% url 'view_custom_watchlist' list.id %}">{{ list.name }}</a>
+                    <form method="post" action="{% url 'remove_from_custom_watchlist' movie.id list.id %}">{% csrf_token %}
+                      <button class="btn btn-link btn-sm p-0 text-secondary"
+                              aria-label="{% blocktranslate with name=list.name %}Remove from {{ name }}{% endblocktranslate %}">
+                        <i class="bi bi-x-lg" aria-hidden="true"></i>
+                      </button>
+                    </form>
+                  </li>
+                  {% endfor %}
+                </ul>
+                {% endif %}
               {% else %}
                 <p class="small text-secondary">{% translate "Log in to track this film, rate it and write a review." %}</p>
                 <div class="d-grid gap-2">

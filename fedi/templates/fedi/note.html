@@ -1,38 +1,40 @@
 {% extends 'moviebuff/base.html' %}
+{% load i18n %}
 
-{% block title %}Permalink{% endblock %}
+{% comment %}
+One activity on a page of its own, with what people said back. It used to call
+itself "Permalink" in three places — the tab, the heading, and a link inside
+the card pointing at the page it was already on.
+{% endcomment %}
+
+{% block page_title %}{% if card.headline %}{{ card.headline }}{% else %}{% translate "Activity" %}{% endif %}{% endblock %}
 
 {% block head_extra %}
 <link rel="alternate" type="application/activity+json" href="{{ note_id }}">
 {% endblock %}
 
+{% block breadcrumb %}
+{% if owner %}
+{% url 'actor' owner.username as owner_url %}
+{% translate "Activity" as fallback %}
+{% include 'moviebuff/components/breadcrumb.html' with parent_url=owner_url parent_label="@"|add:owner.username current=card.headline|default:fallback %}
+{% endif %}
+{% endblock %}
+
 {% block content %}
-<div class="container my-4">
-  <h1 class="h5 mb-3">Permalink</h1>
-  {% include 'moviebuff/partials/activity_card.html' with card=card outer_class='p-3 border rounded' %}
-  <h2 class="h5 mt-4">Replies</h2>
-  {% if reply_tree %}
-  <ol class="list-unstyled mt-3">
-    {% for r in reply_tree %}
-      {% include 'fedi/partials/reply_item.html' with reply=r level=1 %}
-    {% endfor %}
-  </ol>
-  {% else %}
-  <p class="text-muted">No replies yet.</p>
-  {% endif %}
-  {% if request.user.is_authenticated and owner and request.user == owner and note_id %}
-  <div class="mt-3">
-    <form method="post" action="{% url 'delete_activity' owner.username %}" class="d-inline">
-      {% csrf_token %}
-      <input type="hidden" name="note_id" value="{{ note_id }}">
-      <button type="submit" class="btn btn-sm btn-outline-danger" onclick="return confirm('Delete this activity for everyone?');">
-        <i class="bi bi-trash"></i> Delete
-      </button>
-    </form>
-    {% if movie_id %}
-    <a href="{% url 'movie_details' movie_id %}" class="btn btn-sm btn-outline-secondary ms-1">Edit</a>
-    {% endif %}
-  </div>
-  {% endif %}
-</div>
+{% if request.user.is_authenticated and owner and request.user == owner and note_id %}
+  {% url 'delete_activity' owner.username as delete_url %}
+{% endif %}
+{% include 'moviebuff/partials/activity_card.html' with card=card outer_class='p-3 border rounded' delete_url=delete_url is_permalink=True %}
+
+<h2 class="h5 mt-4 mb-3">{% blocktranslate count counter=reply_tree|length %}{{ counter }} reply{% plural %}{{ counter }} replies{% endblocktranslate %}</h2>
+{% if reply_tree %}
+<ol class="list-unstyled">
+  {% for r in reply_tree %}
+    {% include 'fedi/partials/reply_item.html' with reply=r level=1 %}
+  {% endfor %}
+</ol>
+{% else %}
+<p class="text-secondary">{% translate "Nobody has replied yet." %}</p>
+{% endif %}
 {% endblock %}

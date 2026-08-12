@@ -1,0 +1,36 @@
+{% load i18n %}
+{% comment %}
+One slice of somebody's lists. A row shows what the list is called, what its
+maker said it was for, and the first few films on it — enough to tell two lists
+apart without opening either.
+{% endcomment %}
+{% for watchlist in page_obj %}
+<section class="border rounded p-3 mb-3" data-item-key="list-{{ watchlist.id }}">
+  <div class="d-flex flex-wrap align-items-start gap-2 mb-2">
+    <div class="me-auto min-w-0">
+      <h2 class="h5 mb-1">
+        <a class="link-body-emphasis" href="{% url 'view_custom_watchlist' watchlist.id %}">{{ watchlist.name }}</a>
+      </h2>
+      {% if watchlist.description %}
+      <p class="text-secondary small mb-0">{{ watchlist.description }}</p>
+      {% endif %}
+    </div>
+    <span class="badge text-bg-light">{% blocktranslate count counter=watchlist.film_count %}{{ counter }} film{% plural %}{{ counter }} films{% endblocktranslate %}</span>
+  </div>
+  {% comment %}
+  The six the view fetched, not the whole list: a row shows six posters however
+  many films are on it, and the number beside the name is counted in SQL.
+  {% endcomment %}
+  {% if watchlist.first_films %}
+  <div class="row row-cols-3 row-cols-md-4 row-cols-lg-6 g-3">
+    {% for item in watchlist.first_films %}
+    <div class="col">
+      {% url 'movie_details' item.movie.id as movie_url %}
+      {% include 'partials/poster_card.html' with poster_url=item.movie.poster_url_card title=item.movie.title year=item.movie.release_date|date:'Y' href=movie_url %}
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+</section>
+{% endfor %}
+{% include 'moviebuff/partials/page_sentinel.html' %}

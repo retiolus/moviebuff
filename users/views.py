@@ -10,12 +10,14 @@ from django.http import (
     HttpResponseRedirect,
     Http404,
 )
-from django.db.models import Count
+from django.db.models import Count, Prefetch
 from django.utils import timezone
+from django.utils.functional import SimpleLazyObject
+from django.utils.translation import gettext as _
 from uuid import uuid4
 from hashlib import md5
 from .forms import RegisterForm
-from movies.models import Watchlist, CustomWatchlist, Movie
+from movies.models import Watchlist, CustomWatchlist, CustomWatchlistItem, Movie
 from movies.selectors import watched_films
 from fedi.models import (
     FediActivity,
@@ -40,11 +42,11 @@ from fedi.services.webfinger import discover_actor
 from .models import get_or_create_profile
 
 def home(request):
-    """Show the landing page, or the dashboard to whoever is already signed in."""
+    """Show the landing page, or their own films to whoever is already signed in."""
     # The installed app starts at "/", so this is also what opens it on the
-    # dashboard instead of on the pitch for a site the reader has already joined.
+    # reader's own page instead of on the pitch for a site they have joined.
     if request.user.is_authenticated:
-        return redirect("dashboard")
+        return redirect("my_films")
     return render(request, "users/home.html")
 
 
@@ -65,12 +67,19 @@ def _parse_actor_handle(iri: str, username: str | None = None) -> tuple[str, str
     return username or "", host
 
 
-def search_profiles(request):
-    query = request.GET.get("q", "")
+def search_profiles(request, query=None):
+    """Find accounts, here and on other servers, by handle.
+
+    Reached only through :func:`movies.views.search_movies`, which decides that
+    a query beginning with @ is about people rather than films and hands the
+    words it decided on over with it.
+    """
+    if query is None:
+        query = (request.GET.get("q") or "").strip()
     if not query.startswith("@"):
         return redirect("search_movies")
 
-    handle = query[1:]
+    handle = query[1:].strip()
     if "@" in handle:
         username, host = handle.split("@", 1)
     else:
@@ -270,59 +279,135 @@ def register(request):
     return render(request, "users/register.html", {"form": form})
 
 @login_required
-def dashboard(request):
-    """Dashboard with local tabs for watchlist and watched movies."""
-    tab = request.GET.get("tab", "watchlist")
+def my_films(request):
+    """Send whoever is signed in to their own page.
 
-    if tab == "watched":
-        entries = watched_films(request.user)
-    else:
-        entries = Watchlist.objects.filter(user=request.user).order_by("-added_date")
-        custom_watchlists = CustomWatchlist.objects.filter(users=request.user).order_by("name")
-    page_obj, next_page_url = page_of(request, entries, 12)
+    There is one page of somebody's films, and it is the page their followers
+    read. This address exists because the things that have to name it before
+    they know who is asking — the launcher shortcut, where signing in lands, the
+    way back from a page that is not there — cannot spell out a username.
+    """
+    return redirect("actor", username=request.user.username)
 
-    context = {
-        "page_obj": page_obj,
-        "next_page_url": next_page_url,
-        "active_tab": tab,
-    }
-    if tab == "watchlist":
-        context["custom_watchlists"] = custom_watchlists
-    return paged_render(
-        request,
-        "users/dashboard.html",
-        "users/components/poster_card_list.html",
-        context,
+
+# What a page of somebody's films is read by, in the order it is read. The same
+# four everywhere: on your own page, on another member's, and — for the three
+# a remote server can tell us about — on an account from anywhere else.
+PROFILE_TABS = ("activity", "watched", "watchlist", "lists")
+PROFILE_POSTERS_PER_PAGE = 12
+
+
+def _profile_activities(actor, *, include_followers: bool):
+    """Return what ``actor`` has posted that the reader is allowed to see."""
+    if not actor:
+        return FediActivity.objects.none()
+    qs = actor.activities.filter(
+        type__in=["Create", "Update"],
+        payload__object__type="Note",
+        deleted_at__isnull=True,
     )
+    if not include_followers:
+        qs = qs.filter(visibility="public")
+    return qs
+
+
+def _profile_counts(user, actor, *, include_followers: bool, known=None) -> dict:
+    """Return how much there is to read under each tab of ``user``'s page.
+
+    Only the strip of tabs reads these, and a scroll asking for twelve more
+    posters draws no strip — so the caller hands the whole dict over unrun, and
+    a continuation pays for none of it.
+
+    Whatever drawing the open tab already worked out is passed in as ``known``
+    rather than asked for a second time: the paginator has just counted the
+    watchlist it is showing, and the feed has just walked every note to drop the
+    ones it had seen.
+    """
+    known = known or {}
+    counts = {}
+    if "activity" in known:
+        counts["activity"] = known["activity"]
+    else:
+        # An edit posts a second activity about the same note, so what is
+        # counted is the notes, not the activities — the same thing the feed
+        # itself shows when it draws one card per note.
+        counts["activity"] = (
+            _profile_activities(actor, include_followers=include_followers)
+            .values("payload__object__id")
+            .distinct()
+            .count()
+        )
+    for key, query in (
+        ("watched", lambda: watched_films(user).count()),
+        ("watchlist", lambda: Watchlist.objects.filter(user=user).count()),
+        ("lists", lambda: CustomWatchlist.objects.filter(users=user).count()),
+    ):
+        counts[key] = known[key] if key in known else query()
+    return counts
+
 
 def user_profile(request, username):
     user = get_object_or_404(User, username=username)
-    tab = request.GET.get("tab", "watchlist")
-    watchlist_movies = (
-        Watchlist.objects.filter(user=user)
-        .select_related("movie")
-        .order_by("-added_date")
-    )
-    watched_movies = watched_films(user)
+    actor = getattr(user, "fediactor", None)
+    tab = request.GET.get("tab", "activity")
+    if tab not in PROFILE_TABS:
+        tab = "activity"
+    is_owner = request.user.is_authenticated and request.user == user
+    # A list can be shared with other accounts, and nothing on it says whether
+    # its owner meant it to be read by strangers. Until it can, only the person
+    # whose page this is is shown it.
+    if tab == "lists" and not is_owner:
+        tab = "activity"
 
     activities = []
     page_obj = None
     next_page_url = ""
-    if tab == "activity":
-        actor = getattr(user, "fediactor", None)
-        include_followers = request.user.is_authenticated and request.user == user
-        qs = (
-            actor.activities.filter(
-                type__in=["Create", "Update"],
-                payload__object__type="Note",
-                deleted_at__isnull=True,
-            )
-            if actor
-            else FediActivity.objects.none()
+    fragment = "users/components/poster_card_list.html"
+    # What drawing this tab worked out along the way, so the strip of tabs above
+    # it does not go and ask the database the same question over again.
+    known_counts = {}
+
+    if tab == "watched":
+        page_obj, next_page_url = page_of(
+            request, watched_films(user), PROFILE_POSTERS_PER_PAGE
         )
-        if not include_followers:
-            qs = qs.filter(visibility="public")
-        qs = qs.order_by("-created_at").values("payload", "created_at", "visibility")
+        known_counts["watched"] = page_obj.paginator.count
+    elif tab == "watchlist":
+        page_obj, next_page_url = page_of(
+            request,
+            Watchlist.objects.filter(user=user)
+            .select_related("movie")
+            .order_by("-added_date"),
+            PROFILE_POSTERS_PER_PAGE,
+        )
+        known_counts["watchlist"] = page_obj.paginator.count
+    elif tab == "lists":
+        fragment = "users/components/custom_watchlist_rows.html"
+        page_obj, next_page_url = page_of(
+            request,
+            CustomWatchlist.objects.filter(users=user)
+            .annotate(film_count=Count("items"))
+            # Six posters is all a row shows, and a list of two hundred films
+            # would otherwise be read in full to draw them.
+            .prefetch_related(
+                Prefetch(
+                    "items",
+                    queryset=CustomWatchlistItem.objects.select_related("movie")
+                    .order_by("-added_date")[:6],
+                    to_attr="first_films",
+                )
+            )
+            .order_by("name"),
+            PROFILE_POSTERS_PER_PAGE,
+        )
+        known_counts["lists"] = page_obj.paginator.count
+    else:
+        fragment = "moviebuff/partials/activity_feed.html"
+        qs = (
+            _profile_activities(actor, include_followers=is_owner)
+            .order_by("-created_at")
+            .values("payload", "created_at", "visibility")
+        )
         deduped = []
         seen = set()
         for act in qs:
@@ -333,6 +418,9 @@ def user_profile(request, username):
             seen.add(obj_id)
             deduped.append(act)
         page_obj, next_page_url = page_of(request, deduped, TIMELINE_PAGE_SIZE)
+        # Walking every note to drop the ones already shown is what counting
+        # them costs, and it has just been done.
+        known_counts["activity"] = len(deduped)
         movie_ids = []
         note_ids = []
         for act in page_obj.object_list:
@@ -369,15 +457,12 @@ def user_profile(request, username):
                 )
             )
     delete_activity_url = (
-        reverse("delete_activity", args=[user.username])
-        if request.user.is_authenticated and request.user == user
-        else None
+        reverse("delete_activity", args=[user.username]) if is_owner else None
     )
 
-    target_actor = getattr(user, "fediactor", None)
     follow = follow_panel(
         request.user,
-        getattr(target_actor, "actor_id", ""),
+        getattr(actor, "actor_id", ""),
         follow_url=reverse("follow_user", args=[user.username]),
         unfollow_url=reverse("unfollow_user", args=[user.username]),
         state_url=reverse("follow_state_user", args=[user.username]),
@@ -387,21 +472,22 @@ def user_profile(request, username):
     return paged_render(
         request,
         "users/user_profile.html",
-        "moviebuff/partials/activity_feed.html",
+        fragment,
         {
             "profile_user": user,
-            "watchlist_movies": watchlist_movies,
-            "watched_movies": watched_movies,
+            "is_owner": is_owner,
             "activities": activities,
             "page_obj": page_obj,
             "next_page_url": next_page_url,
             "active_tab": tab,
+            "counts": SimpleLazyObject(
+                lambda: _profile_counts(
+                    user, actor, include_followers=is_owner, known=known_counts
+                )
+            ),
             "delete_activity_url": delete_activity_url,
             "follow": follow,
-            "follow_counts": follow_counts(
-                target_actor,
-                include_pending=request.user.is_authenticated and request.user == user,
-            ),
+            "follow_counts": follow_counts(actor, include_pending=is_owner),
         },
     )
 
@@ -451,45 +537,58 @@ def delete_activity(request, username):
     return HttpResponseRedirect(request.META.get("HTTP_REFERER", "/"))
 
 
+SETTINGS_TABS = ("account", "federation", "privacy")
+
+FEDERATION_SWITCHES = (
+    "fedi_enabled",
+    "fedi_discoverable",
+    "fedi_watchlist",
+    "fedi_watched",
+    "fedi_rating_review",
+)
+
+
 @login_required
 def settings_view(request):
     profile = get_or_create_profile(request.user)
+    tab = request.POST.get("tab") or request.GET.get("tab", "account")
+    if tab not in SETTINGS_TABS:
+        tab = "account"
+
     if request.method == "POST":
         updated_fields = []
-        # --- Federation settings -----------------------------------------
-        for field in [
-            "fedi_enabled",
-            "fedi_discoverable",
-            "fedi_watchlist",
-            "fedi_watched",
-            "fedi_rating_review",
-        ]:
-            if field in request.POST:
-                setattr(profile, field, bool(request.POST.get(field)))
-                updated_fields.append(field)
-        # --- Gravatar ----------------------------------------------------
-        if "gravatar_slug" in request.POST:
+        if tab == "federation":
+            # A switch that is off sends nothing at all, so what the form says is
+            # what is here — not what is missing from it. Read the other way
+            # round, as it was, a switch could be turned on and never off again.
+            for field in FEDERATION_SWITCHES:
+                value = field in request.POST
+                if getattr(profile, field) != value:
+                    setattr(profile, field, value)
+                    updated_fields.append(field)
+        elif tab == "account" and "gravatar_slug" in request.POST:
             slug = request.POST.get("gravatar_slug", "").strip()
             if profile.gravatar_slug != slug:
                 profile.gravatar_slug = slug or None
                 updated_fields.append("gravatar_slug")
                 if slug:
                     if profile.update_avatar_from_gravatar():
-                        messages.success(request, "Avatar updated from Gravatar")
+                        messages.success(request, _("Picture updated from Gravatar."))
                     else:
                         messages.error(
-                            request, "Could not fetch Gravatar profile"
+                            request, _("That Gravatar profile could not be read.")
                         )
         if updated_fields:
             profile.save(update_fields=updated_fields)
-        messages.success(request, "Settings saved")
-        return redirect("settings")
-    return render(
-        request,
-        "users/settings.html",
-        {"profile": profile, "tab": request.GET.get("tab", "account")},
-    )
+        messages.success(request, _("Settings saved."))
+        # Back to the panel the form was in: saving a federation switch used to
+        # answer with the account panel, so there was no way to save and stay.
+        return redirect(f"{reverse('settings')}?tab={tab}")
 
+    return render(request, "users/settings.html", {"profile": profile, "tab": tab})
+
+@require_POST
 def logout_view(request):
+    """Sign out. A POST, because a link a prefetcher follows would do it too."""
     logout(request)
     return redirect('login')

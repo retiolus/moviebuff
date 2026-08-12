@@ -76,6 +76,21 @@
 .state-ink-watched { color: var(--state-watched); }
 .state-ink-watchlist { color: var(--state-watchlist); }
 
+/* The line under an activity: who, when, and what may be done with it. Its
+   pieces come and go — a card on somebody's own page names no author, a card on
+   its own page links to no permalink — so the dot between two of them is drawn
+   by whichever one has something before it, and never typed into the line. */
+.activity-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+}
+
+.activity-meta > span + span::before {
+    content: '·';
+    margin: 0 0.4em;
+}
+
 /* The poster of an activity is there to be recognised, not read; on a phone the
    words beside it need the width more than it does. */
 .activity-poster { width: 4rem; }
@@ -88,6 +103,14 @@
    a review would push the card past the edge of the screen instead of wrapping. */
 .min-w-0 { min-width: 0; }
 
+/* How tall the fixed bar is, said once. Three things need the number and used to
+   guess it separately: the room the page leaves for the bar, where a toast may
+   start, and how far an anchor must stop short so its target is not under it. */
+:root {
+    --app-navbar-height: 3.5rem;
+    --app-navbar-clearance: calc(var(--app-navbar-height) + env(safe-area-inset-top, 0px));
+}
+
 /* The navigation bar is fixed, and on a notched screen it sits under the status bar.
    The page is also a column at least a screen tall, so the footer's own `mt-auto` has
    slack to take up: a page with little on it ends against the bottom edge of the
@@ -98,8 +121,62 @@
     min-height: 100vh;
     /* Follows the browser chrome as it hides; vh above is the fallback. */
     min-height: 100dvh;
-    padding-top: calc(56px + env(safe-area-inset-top, 0px));
+    padding-top: var(--app-navbar-clearance);
 }
+
+/* The room above is exactly the height of the bar, which leaves the first thing
+   on a page starting on the line where the bar ends. The gap that separates
+   chrome from content is said once, here, rather than by whichever page
+   remembered to open with a margin — which is why some pages had one and most
+   did not. Below is the same account, so a short page is not lopsided. */
+.app-main {
+    padding-top: 1.5rem;
+    padding-bottom: 3rem;
+}
+
+/* A fixed bar hides whatever an in-page link jumps to, so anything scrolled to
+   by its address stops short of the bar instead of landing under it. */
+html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
+
+/* Toasts sit above the bar in the stacking order, so without this the first one
+   covers the account menu for as long as it is shown. */
+.app-toasts { top: var(--app-navbar-clearance); }
+
+/* The one control in the bar that may take whatever room the others leave, down
+   to the width of a couple of words on the narrowest phone. */
+.app-navbar-search {
+    flex: 1 1 auto;
+    min-width: 6rem;
+    max-width: 22rem;
+}
+
+.app-navbar-search .form-control:focus,
+.app-navbar-search .form-control:focus + .input-group-text {
+    box-shadow: none;
+}
+
+.app-avatar { object-fit: cover; }
+
+/* Hidden until a keyboard reaches it, and then over everything, including the
+   fixed bar it is offering to skip. */
+.app-skip-link {
+    position: absolute;
+    z-index: 1100;
+    margin: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: var(--bs-border-radius);
+    background-color: var(--bs-body-bg);
+}
+
+/* The trail is chrome, not content: it belongs to the bar above it rather than
+   to the page below, and is read at the size of a caption. */
+.app-breadcrumb {
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--bs-border-color);
+    background-color: var(--bs-body-bg);
+}
+
+.app-breadcrumb .breadcrumb { --bs-breadcrumb-divider: '›'; }
 
 /* Now that the footer really reaches the bottom edge, it has to clear the home
    indicator of a phone running the installed app. */

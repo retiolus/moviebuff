@@ -58,10 +58,13 @@ class WhatComesNextTests(SimpleTestCase):
 
 
 class ScrollingAListTests(TestCase):
+    """A grid of posters: the watchlist on a member's own page."""
+
     def setUp(self):
         User = get_user_model()
         self.user = User.objects.create_user(username="alice", password="pwd")
         self.client.force_login(self.user)
+        self.url = reverse("actor", args=["alice"]) + "?tab=watchlist"
         for index in range(20):
             movie = Movie.objects.create(
                 title=f"Film {index}", overview="", tmdb_poster_path=""
@@ -73,13 +76,13 @@ class ScrollingAListTests(TestCase):
         return self.client.get(url, headers={"hx-request": "true"})
 
     def test_the_first_slice_says_where_the_rest_is(self):
-        response = self.client.get(reverse("dashboard"))
+        response = self.client.get(self.url)
 
         self.assertContains(response, "data-page-sentinel")
         self.assertContains(response, "page=2")
 
     def test_reaching_the_bottom_is_answered_with_entries_and_nothing_else(self):
-        response = self.scroll(reverse("dashboard") + "?page=2")
+        response = self.scroll(self.url + "&page=2")
 
         self.assertEqual(response.status_code, 200)
         body = response.content.decode()
@@ -88,12 +91,12 @@ class ScrollingAListTests(TestCase):
         self.assertNotIn("navbar", body)
 
     def test_one_address_answers_both_readers(self):
-        response = self.client.get(reverse("dashboard"))
+        response = self.client.get(self.url)
 
         self.assertIn("HX-Request", response["Vary"])
 
     def test_the_end_of_the_list_asks_for_nothing_more(self):
-        response = self.scroll(reverse("dashboard") + "?page=2")
+        response = self.scroll(self.url + "&page=2")
 
         self.assertNotContains(response, "data-page-sentinel")
 
@@ -101,14 +104,14 @@ class ScrollingAListTests(TestCase):
         # Whichever of the three the stylesheet is showing, the link has words
         # in it: a control whose only content is a spinner has nothing to
         # announce to somebody who cannot see it turning.
-        response = self.client.get(reverse("dashboard"))
+        response = self.client.get(self.url)
 
         self.assertContains(response, "Show more")
         self.assertContains(response, "Loading more")
         self.assertContains(response, "Try again")
 
     def test_every_entry_is_named_so_the_same_one_cannot_arrive_twice(self):
-        response = self.client.get(reverse("dashboard"))
+        response = self.client.get(self.url)
 
         body = response.content.decode()
         self.assertEqual(body.count("data-item-key="), 12)
@@ -129,6 +132,7 @@ class ScrollingAFeedTests(TestCase):
         profile.fedi_enabled = True
         profile.save()
         self.actor = self.user.fediactor
+        self.feed_url = reverse("actor", args=["alice"]) + "?tab=activity"
         for index in range(25):
             note_id = f"https://example.com/notes/{uuid.uuid4()}"
             payload = {
@@ -158,7 +162,7 @@ class ScrollingAFeedTests(TestCase):
         return self.client.get(url, headers={"hx-request": "true"})
 
     def test_a_feed_hands_back_posts_and_the_way_to_more_of_them(self):
-        response = self.scroll(reverse("outbox", args=["alice"]) + "?page=2")
+        response = self.scroll(self.feed_url + "&page=2")
 
         self.assertContains(response, 'role="article"')
         self.assertContains(response, "Watched film")
@@ -167,7 +171,7 @@ class ScrollingAFeedTests(TestCase):
         self.assertNotContains(response, "data-page-sentinel")
 
     def test_a_feed_still_says_what_it_is_to_a_peer_asking_for_the_actor(self):
-        response = self.client.get(reverse("outbox", args=["alice"]))
+        response = self.client.get(self.feed_url)
 
         self.assertContains(response, "data-page-sentinel")
         self.assertIn("Accept", response["Vary"])

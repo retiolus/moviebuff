@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <title>{% block title %}MovieBuff{% endblock %}</title>
+    {# A page names itself and nothing else; the site's own name is added once, here. #}
+    <title>{% block page_title %}{% endblock %}{% block title_suffix %} · MovieBuff{% endblock %}</title>
     {% pwa_head %}
     <link href="{% static 'vendor/bootstrap/bootstrap.min.css' %}" rel="stylesheet">
     <link href="{% static 'vendor/bootstrap-icons/bootstrap-icons.css' %}" rel="stylesheet">
@@ -11,19 +12,26 @@
     {% block head_extra %}{% endblock %}
 </head>
 <body class="app-body">
+    <a class="visually-hidden-focusable app-skip-link" href="#main">{% translate "Skip to content" %}</a>
+
     {% include 'moviebuff/components/nav.html' %}
 
-    <main class="container mb-5">
+    {% comment %}Where the bar cannot honestly point — a film, a permalink,
+    somebody else's account — the page says for itself what it is under.{% endcomment %}
+    {% block breadcrumb %}{% endblock %}
+
+    <main id="main" class="container app-main">
         {% block content %}{% endblock %}
     </main>
 
-    <footer class="bg-light pt-4 mt-auto">
+    <footer class="bg-body-tertiary pt-4 mt-auto">
         <div class="container">
             {% include 'moviebuff/components/footer.html' %}
         </div>
     </footer>
 
-    <div class="toast-container position-fixed top-0 end-0 p-3">
+    {# Cleared of the fixed bar, which is otherwise what the first toast covers. #}
+    <div class="toast-container position-fixed end-0 p-3 app-toasts">
         {% if messages %}
             {% for message in messages %}
                 <div class="toast align-items-center text-bg-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} border-0 show" role="status" aria-live="polite" aria-atomic="true">
@@ -31,7 +39,7 @@
                         <div class="toast-body">
                             {{ message }}
                         </div>
-                        <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+                        <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="{% translate 'Close' %}"></button>
                     </div>
                 </div>
             {% endfor %}
