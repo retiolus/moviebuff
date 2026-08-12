@@ -1,6 +1,116 @@
 .ratio-2x3 { --bs-aspect-ratio: 150%; } /* 2:3 => 3/2 * 100 = 150% */
 .object-fit-cover { object-fit: cover; }
 
+/* A grade is drawn the same way wherever it is read — on a film page, in a
+   feed — so the stars and the two colours they need live here rather than in
+   the stylesheet of any one page. */
+:root {
+    --film-star-colour: #d99e1f;
+    --film-star-empty: var(--bs-border-color);
+}
+
+.film-stars {
+    color: var(--film-star-colour);
+    white-space: nowrap;
+}
+
+.film-stars .bi-star {
+    color: var(--film-star-empty);
+}
+
+/* What a film is to somebody, said the same way everywhere it is said: green for
+   seen, blue for on the list. The film page chose those two first, in the colours
+   of its own icons; naming them here is what stops the next page from picking its
+   own and meaning something else by them.
+
+   Gold is not a third state — it belongs to the grade, and lives on .film-stars
+   above, which every page can already reach. */
+:root {
+    --state-watched: var(--bs-success);
+    --state-watched-tint: var(--bs-success-bg-subtle);
+    --state-watched-edge: var(--bs-success-border-subtle);
+    --state-watched-ink: var(--bs-success-text-emphasis);
+
+    --state-watchlist: var(--bs-primary);
+    --state-watchlist-tint: var(--bs-primary-bg-subtle);
+    --state-watchlist-edge: var(--bs-primary-border-subtle);
+    --state-watchlist-ink: var(--bs-primary-text-emphasis);
+}
+
+.state-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3em;
+    padding: 0.15em 0.5em;
+    border: 1px solid var(--state-edge);
+    border-radius: var(--bs-border-radius-sm);
+    background-color: var(--state-tint);
+    color: var(--state-ink);
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.5;
+    /* Two words about one film: breaking them apart would read as two badges. */
+    white-space: nowrap;
+}
+
+/* The glyph keeps the full colour; the words step back to a darker shade of it,
+   which is the only way the label passes contrast on a tint this light. */
+.state-badge .bi { color: var(--state-icon); }
+
+.state-watched {
+    --state-icon: var(--state-watched);
+    --state-tint: var(--state-watched-tint);
+    --state-edge: var(--state-watched-edge);
+    --state-ink: var(--state-watched-ink);
+}
+
+.state-watchlist {
+    --state-icon: var(--state-watchlist);
+    --state-tint: var(--state-watchlist-tint);
+    --state-edge: var(--state-watchlist-edge);
+    --state-ink: var(--state-watchlist-ink);
+}
+
+/* The same two colours where there is no room for a badge — a tab label, a line
+   in a panel — so an icon on its own still says which state it names. */
+.state-ink-watched { color: var(--state-watched); }
+.state-ink-watchlist { color: var(--state-watchlist); }
+
+/* The line under an activity: who, when, and what may be done with it. Its
+   pieces come and go — a card on somebody's own page names no author, a card on
+   its own page links to no permalink — so the dot between two of them is drawn
+   by whichever one has something before it, and never typed into the line. */
+.activity-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+}
+
+.activity-meta > span + span::before {
+    content: '·';
+    margin: 0 0.4em;
+}
+
+/* The poster of an activity is there to be recognised, not read; on a phone the
+   words beside it need the width more than it does. */
+.activity-poster { width: 4rem; }
+
+@media (min-width: 576px) {
+    .activity-poster { width: 5.5rem; }
+}
+
+/* A flex child is as wide as its content by default, so a long unbroken word in
+   a review would push the card past the edge of the screen instead of wrapping. */
+.min-w-0 { min-width: 0; }
+
+/* How tall the fixed bar is, said once. Three things need the number and used to
+   guess it separately: the room the page leaves for the bar, where a toast may
+   start, and how far an anchor must stop short so its target is not under it. */
+:root {
+    --app-navbar-height: 3.5rem;
+    --app-navbar-clearance: calc(var(--app-navbar-height) + env(safe-area-inset-top, 0px));
+}
+
 /* The navigation bar is fixed, and on a notched screen it sits under the status bar.
    The page is also a column at least a screen tall, so the footer's own `mt-auto` has
    slack to take up: a page with little on it ends against the bottom edge of the
@@ -11,8 +121,62 @@
     min-height: 100vh;
     /* Follows the browser chrome as it hides; vh above is the fallback. */
     min-height: 100dvh;
-    padding-top: calc(56px + env(safe-area-inset-top, 0px));
+    padding-top: var(--app-navbar-clearance);
 }
+
+/* The room above is exactly the height of the bar, which leaves the first thing
+   on a page starting on the line where the bar ends. The gap that separates
+   chrome from content is said once, here, rather than by whichever page
+   remembered to open with a margin — which is why some pages had one and most
+   did not. Below is the same account, so a short page is not lopsided. */
+.app-main {
+    padding-top: 1.5rem;
+    padding-bottom: 3rem;
+}
+
+/* A fixed bar hides whatever an in-page link jumps to, so anything scrolled to
+   by its address stops short of the bar instead of landing under it. */
+html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
+
+/* Toasts sit above the bar in the stacking order, so without this the first one
+   covers the account menu for as long as it is shown. */
+.app-toasts { top: var(--app-navbar-clearance); }
+
+/* The one control in the bar that may take whatever room the others leave, down
+   to the width of a couple of words on the narrowest phone. */
+.app-navbar-search {
+    flex: 1 1 auto;
+    min-width: 6rem;
+    max-width: 22rem;
+}
+
+.app-navbar-search .form-control:focus,
+.app-navbar-search .form-control:focus + .input-group-text {
+    box-shadow: none;
+}
+
+.app-avatar { object-fit: cover; }
+
+/* Hidden until a keyboard reaches it, and then over everything, including the
+   fixed bar it is offering to skip. */
+.app-skip-link {
+    position: absolute;
+    z-index: 1100;
+    margin: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: var(--bs-border-radius);
+    background-color: var(--bs-body-bg);
+}
+
+/* The trail is chrome, not content: it belongs to the bar above it rather than
+   to the page below, and is read at the size of a caption. */
+.app-breadcrumb {
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--bs-border-color);
+    background-color: var(--bs-body-bg);
+}
+
+.app-breadcrumb .breadcrumb { --bs-breadcrumb-divider: '›'; }
 
 /* Now that the footer really reaches the bottom edge, it has to clear the home
    indicator of a phone running the installed app. */
@@ -45,3 +209,76 @@
 /* In a list the follow button keeps to its own column; left to itself the note
    under a pending request would stretch the panel across the whole row. */
 .follow-row .follow-panel { max-width: 24rem; justify-content: flex-end; }
+
+/* Lists are read by scrolling them, so every list on the site ends the same
+   way: with the marker below, which is what asks for the rest. */
+.page-sentinel {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 1rem 0;
+}
+
+/* Asking starts a screenful before the marker is reached, so what comes next is
+   usually already there when the reader arrives. This is what watches for it:
+   it takes no room, it lies over the last stretch of the list, and it lets
+   everything through to what it lies over. */
+.page-sentinel-lead {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 100%;
+    height: 20rem;
+    pointer-events: none;
+}
+
+/* Exactly one of the three words is shown, according to what the marker is
+   doing: waiting to be reached, fetching, or unable to. Never none of them —
+   what is written inside the link is the whole of its name. */
+.page-sentinel-spinner,
+.page-sentinel-waiting,
+.page-sentinel-again { display: none; }
+.page-sentinel.htmx-request .page-sentinel-label { display: none; }
+.page-sentinel.htmx-request .page-sentinel-spinner { display: inline-block; }
+.page-sentinel.htmx-request .page-sentinel-waiting { display: inline; }
+.page-sentinel[data-page-error] .page-sentinel-label,
+.page-sentinel[data-page-error] .page-sentinel-waiting { display: none; }
+.page-sentinel[data-page-error] .page-sentinel-again { display: inline; }
+
+/* A grid gives every one of its children the width of a cell, and this is not a
+   cell: it closes the row. Bootstrap's .row-cols-* rules are declared after
+   .col-12, so the class alone would size the marker like a poster. */
+.row > .page-sentinel { width: 100%; }
+
+/* Written into by the script when a request fails, and empty the rest of the
+   time — which is when it must take up no room. */
+.page-sentinel-error {
+    margin: 0;
+    font-size: 0.875rem;
+    color: var(--bs-danger-text-emphasis);
+}
+
+.page-sentinel-error:empty { display: none; }
+
+/* An entry nobody has scrolled to is laid out and painted all the same, and
+   down a long enough list that is most of what a scroll costs. Saying it may be
+   skipped lets the browser do neither until the entry is about to be read, and
+   the reserved size keeps the scrollbar meaning roughly what it says until then
+   — after which the browser remembers the real one.
+
+   Reserved for entries that draw nothing outside their own edges. Asking to
+   skip an entry contains it, and a contained entry clips whatever crosses its
+   boundary — a card's shadow, and, worse, the ring a browser draws around a
+   button sitting flush against that edge to say the keyboard is on it. So a row
+   whose control reaches its edge keeps every entry it holds, and is kept in
+   hand by the count instead. */
+.page-entry-deferred {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 10rem;
+}
+
+/* An entry put away while it is far off screen keeps the height it had, so the
+   list around it does not move. */
+[data-page-aside] { overflow: hidden; }

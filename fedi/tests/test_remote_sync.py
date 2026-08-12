@@ -136,10 +136,27 @@ class SyncScheduleTests(TestCase):
         )
         self.assertFalse(sync_is_due(actor))
 
-    def test_another_server_is_never_due(self):
+    def test_another_servers_account_is_due_too(self):
+        # Its posts are out of reach, but its name and its avatar are ours to
+        # keep current, and nothing else on the site does it.
         actor = FediRemoteActor.objects.create(
             id=ACTOR_ID, username="bob", host="remote.example", is_moviebuff=False
         )
+        self.assertTrue(sync_is_due(actor))
+
+    def test_refreshing_an_account_with_no_outbox_to_read_still_counts(self):
+        # Otherwise the clock never starts, and every page view asks for the
+        # same refresh again.
+        FediRemoteActor.objects.create(
+            id=ACTOR_ID, username="bob", host="remote.example"
+        )
+        with patch(
+            "fedi.services.remote_sync.fetch_actor",
+            return_value={"id": ACTOR_ID, "preferredUsername": "bob"},
+        ):
+            sync_remote_actor(ACTOR_ID)
+        actor = FediRemoteActor.objects.get(id=ACTOR_ID)
+        self.assertIsNotNone(actor.last_synced_at)
         self.assertFalse(sync_is_due(actor))
 
 

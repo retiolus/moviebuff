@@ -1,7 +1,7 @@
 {% load i18n %}
 {% for movie in page_obj %}
     {% url 'handle_movie_redirect' movie.id as movie_url %}
-    <li class="search-result d-flex gap-3 py-3 border-bottom">
+    <li class="search-result d-flex gap-3 py-3 border-bottom" data-item-key="movie-{{ movie.id }}">
         <a href="{{ movie_url }}" class="search-result-poster flex-shrink-0" tabindex="-1" aria-hidden="true">
             {% if movie.poster_url_thumb %}
                 <img src="{{ movie.poster_url_thumb }}" class="w-100 h-100 object-fit-cover rounded" alt="" loading="lazy">
@@ -34,3 +34,4 @@
         </div>
     </li>
 {% endfor %}
+{% include 'moviebuff/partials/page_sentinel.html' with sentinel_tag="li" %}

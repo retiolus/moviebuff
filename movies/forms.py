@@ -77,7 +77,7 @@ class WatchlistForm(forms.Form):
         user = kwargs.pop('user', None)
         super().__init__(*args, **kwargs)
 
-        choices = [('default', 'Default Watchlist')]
+        choices = [('default', _('Your watchlist'))]
         if user:
             custom_watchlists = CustomWatchlist.objects.filter(users=user)
             if custom_watchlists.exists():
@@ -85,23 +85,26 @@ class WatchlistForm(forms.Form):
                     [(watchlist.id, watchlist.name) for watchlist in custom_watchlists]
                 )
 
-        choices.append(('new', 'New Custom Watchlist'))
+        choices.append(('new', _('A new list…')))
 
         self.fields['watchlist'] = forms.ChoiceField(
-            choices=choices, label="Select Watchlist"
+            choices=choices,
+            label=_('Put it on'),
+            widget=forms.Select(attrs={'class': 'form-select'}),
         )
         self.fields['new_watchlist_name'] = forms.CharField(
             max_length=255,
             required=False,
-            label="New Watchlist Name",
-            widget=forms.TextInput(attrs={'placeholder': 'Enter new watchlist name'}),
+            label=_('Name of the new list'),
+            widget=forms.TextInput(
+                attrs={'class': 'form-control', 'placeholder': _('Christmas films')}
+            ),
         )
         self.fields['new_watchlist_description'] = forms.CharField(
-            widget=forms.Textarea(
-                attrs={'placeholder': 'Enter new watchlist description'}
-            ),
             required=False,
-            label="New Watchlist Description",
+            label=_('What it is for'),
+            help_text=_('Optional.'),
+            widget=forms.Textarea(attrs={'class': 'form-control', 'rows': 2}),
         )
 
     def clean(self):
@@ -111,6 +114,6 @@ class WatchlistForm(forms.Form):
         if watchlist_choice == 'new':
             new_watchlist_name = cleaned_data.get('new_watchlist_name')
             if not new_watchlist_name:
-                raise forms.ValidationError("New watchlist name is required.")
+                raise forms.ValidationError(_("A new list needs a name."))
 
         return cleaned_data

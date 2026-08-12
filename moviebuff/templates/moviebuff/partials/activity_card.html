@@ -1,27 +1,85 @@
+{% load i18n movie_tags %}
+{% comment %}
+One activity, built from what the note carries as fields. The sentence a note
+also carries is written for servers that cannot read those fields, and is only
+shown here when there is nothing else to show.
+{% endcomment %}
 <div class="{{ outer_class|default:'list-group-item py-3' }}">
     <div class="d-flex gap-3">
-        <div style="width:96px">
+        <div class="activity-poster flex-shrink-0">
             <div class="ratio ratio-2x3">
-                {% if thumb_url %}
-                    <img src="{{ thumb_url }}" class="img-fluid w-100 h-100 object-fit-cover rounded" alt="Poster: {{ headline_text }}" loading="lazy">
+                {% if card.poster %}
+                    {# Decorative: the title is right beside it, and naming the film twice only makes the card longer to listen to. #}
+                    <img src="{{ card.poster }}" class="img-fluid w-100 h-100 object-fit-cover rounded" alt="" loading="lazy">
                 {% else %}
-                    <div class="bg-light d-flex align-items-center justify-content-center rounded" style="height:100%;">
-                        <span class="small text-muted px-2 text-center">No poster</span>
+                    <div class="bg-body-secondary d-flex align-items-center justify-content-center rounded" style="height:100%;">
+                        <i class="bi bi-film text-secondary fs-4" aria-hidden="true"></i>
                     </div>
                 {% endif %}
             </div>
         </div>
-        <div class="flex-grow-1">
-            <a href="{{ headline_href }}" class="fw-semibold">{{ headline_text }}</a>
-            <div>{{ body_html|safe }}</div>
-            <div class="small text-muted">{{ meta }}</div>
-            {% if delete_url and note_id %}
+        <div class="flex-grow-1 min-w-0">
+            {% if card.headline or card.state %}
+            {% comment %}
+            The badge qualifies the title, so it sits with it. Baseline, not centre:
+            a badge beside a word should sit on the line the word sits on. On a
+            narrow screen a long title wraps and takes the badge down with it.
+            {% endcomment %}
+            <p class="mb-1 d-flex flex-wrap align-items-baseline gap-2">
+                {% if card.headline %}
+                    <a href="{{ card.href }}" class="fw-semibold link-body-emphasis text-decoration-none">{{ card.headline }}</a>
+                {% endif %}
+                {% include 'moviebuff/partials/state_badge.html' with state=card.state %}
+            </p>
+            {% endif %}
+
+            {% if card.rating is not None or card.watched_date %}
+            {# The grade, then the day it was seen. #}
+            <p class="mb-1 small d-flex flex-wrap align-items-center gap-2">
+                {% if card.rating is not None %}{% stars card.rating %}{% endif %}
+                {% if card.watched_date %}
+                    <time class="text-secondary" datetime="{{ card.watched_date|date:'Y-m-d' }}">{% blocktranslate with day=card.watched_date|date:"DATE_FORMAT" %}watched {{ day }}{% endblocktranslate %}</time>
+                {% endif %}
+            </p>
+            {% endif %}
+
+            {% if card.review %}<p class="mb-1">{{ card.review|linebreaksbr }}</p>{% endif %}
+
+            {% if card.content_html %}<div class="mb-1">{{ card.content_html }}</div>{% endif %}
+
+            {% comment %}
+            The dots between these were typed into the line, so a piece that did
+            not apply left its separator behind. Each is its own item now, and
+            the separator belongs to the item that follows one.
+            {% endcomment %}
+            <p class="mb-0 small text-secondary activity-meta">
+                {% if card.author_handle %}
+                    <span>{% if card.author_url %}<a href="{{ card.author_url }}">{{ card.author_handle }}</a>{% else %}{{ card.author_handle }}{% endif %}</span>
+                {% endif %}
+                {% if card.created %}
+                    <span><time datetime="{{ card.created|date:'c' }}" title="{{ card.created|date:'Y-m-d H:i' }}">{% blocktranslate with age=card.created|timesince %}{{ age }} ago{% endblocktranslate %}</time></span>
+                {% endif %}
+                {% comment %}On the note's own page both of these link to the
+                page being read, and the replies they count are already below
+                it.{% endcomment %}
+                {% if card.note_id and not is_permalink %}
+                    <span><a href="{{ card.note_id }}">{% translate "Permalink" %}</a></span>
+                    <span><a href="{{ card.note_id }}">{% blocktranslate count count=card.replies %}{{ count }} reply{% plural %}{{ count }} replies{% endblocktranslate %}</a></span>
+                {% endif %}
+                {% if card.visibility == 'public' %}<span>{% translate "Public" context "who may read a post" %}</span>
+                {% elif card.visibility == 'followers' %}<span>{% translate "Followers" context "who may read a post" %}</span>
+                {% endif %}
+            </p>
+
+            {% if delete_url and card.note_id %}
             <div class="mt-2">
                 <form method="post" action="{{ delete_url }}" class="d-inline">
                     {% csrf_token %}
-                    <input type="hidden" name="note_id" value="{{ note_id }}">
-                    <button type="submit" class="btn btn-sm btn-outline-danger" onclick="return confirm('Delete this activity for everyone?');">
-                        <i class="bi bi-trash"></i> Delete
+                    <input type="hidden" name="note_id" value="{{ card.note_id }}">
+                    {# An apostrophe is ordinary in French and would close the JS string. #}
+                    {% translate "Delete this activity for everyone?" as confirm_text %}
+                    <button type="submit" class="btn btn-sm btn-outline-danger" onclick="return confirm('{{ confirm_text|escapejs }}');">
+                        <i class="bi bi-trash"></i> {% translate "Delete" %}
                     </button>
                 </form>
             </div>

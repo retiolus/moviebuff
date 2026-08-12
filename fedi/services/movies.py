@@ -27,6 +27,14 @@ AS2 = "https://www.w3.org/ns/activitystreams"
 # a private one, is what lets the other federated film catalogue read this.
 MOVIE_TYPE = "Movie"
 
+# ActivityStreams 2.0 Core §3.3: what a note is a record of, said outright.  The
+# sentence a note carries says it too, but only in English and only to a reader,
+# and a peer should not have to parse prose to know what it is looking at.
+ACTION_FIELD = "movieAction"
+WATCHED = "watched"
+WATCHLIST = "watchlist"
+KNOWN_ACTIONS = frozenset({WATCHED, WATCHLIST})
+
 # Where a film is catalogued outside the Fediverse, in both directions: written
 # into what this server publishes, and read back out of what a peer publishes.
 TMDB_URL = "https://www.themoviedb.org/movie/{}"
@@ -222,7 +230,7 @@ def _movie_from_catalogue_object(data: dict) -> Movie | None:
     return movie
 
 
-def _release_date(movie: Movie):
+def release_date_of(movie: Movie):
     """Return the release date as a date, however the caller assigned it.
 
     Django keeps whatever was assigned until the row is reloaded, so a film
@@ -238,7 +246,7 @@ def movie_tag(movie: Movie) -> dict:
     A server that knows nothing about films still renders the note and drops
     this, which is the whole point of putting it in ``tag``.
     """
-    release_date = _release_date(movie)
+    release_date = release_date_of(movie)
     year = release_date.year if release_date else None
     return {
         "type": MOVIE_TYPE,
@@ -279,7 +287,7 @@ def movie_ap_object(movie: Movie) -> dict:
         "name": movie.title,
         "external_resources": external,
     }
-    release_date = _release_date(movie)
+    release_date = release_date_of(movie)
     if movie.overview:
         obj["summary"] = movie.overview
     if release_date:
@@ -293,7 +301,7 @@ def movie_ap_object(movie: Movie) -> dict:
     return obj
 
 
-def _rating_of(obj: dict) -> float | None:
+def rating_of(obj: dict) -> float | None:
     """Return the rating a note carries, out of five, or nothing."""
     rating = obj.get("rating")
     if rating is None or isinstance(rating, bool):
@@ -306,7 +314,7 @@ def _rating_of(obj: dict) -> float | None:
     return rating if 0.0 <= rating <= 5.0 else None
 
 
-def _watched_date_of(obj: dict):
+def watched_date_of(obj: dict):
     """Return the day a note says the film was watched on.
 
     ActivityStreams 2.0 §4.5 types ``startTime`` as a dateTime, but a viewing is
@@ -336,7 +344,7 @@ def upsert_remote_review(
 
     # Ingestion is where a film may be fetched: it runs off the request cycle.
     movie = ensure_movie_from_note(obj, allow_fetch=allow_fetch)
-    rating = _rating_of(obj)
+    rating = rating_of(obj)
     review = obj.get("review")
     # Kept as the plain text it is sent as, and escaped where it is rendered.
     # Sanitizing it here would store entities that a second escaping shows raw.
@@ -355,7 +363,7 @@ def upsert_remote_review(
             "movie": movie,
             "rating": rating,
             "review": review,
-            "watched_date": _watched_date_of(obj),
+            "watched_date": watched_date_of(obj),
             "published": parse_datetime(published) if isinstance(published, str) else None,
             "url": url if isinstance(url, str) else "",
         },

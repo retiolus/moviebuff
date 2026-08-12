@@ -1,0 +1,219 @@
+"""A card is built from what the note carries as fields, not from its sentence."""
+
+from datetime import date
+
+from django.contrib.auth import get_user_model
+from django.core.cache import cache
+from django.test import TestCase, override_settings
+from django.utils import timezone
+
+from fedi.cards import (
+    NOTE,
+    build_card,
+    card_state,
+    note_action,
+    note_film,
+    note_watched_date,
+)
+from fedi.services.movies import ACTION_FIELD, WATCHED, WATCHLIST
+from movies.models import Movie, Watched, Watchlist
+
+
+class NoteActionTests(TestCase):
+    def test_the_declared_action_is_taken_at_its_word(self):
+        obj = {ACTION_FIELD: "watchlist", "content": "Watched something"}
+        self.assertEqual(note_action(obj), WATCHLIST)
+
+    def test_an_action_we_do_not_know_is_ignored(self):
+        obj = {ACTION_FIELD: "borrowed", "content": "Watched something"}
+        self.assertEqual(note_action(obj), WATCHED)
+
+    def test_an_older_note_is_read_from_its_sentence(self):
+        self.assertEqual(
+            note_action({"content": "Watched <a>X</a> on 2020-01-01."}), WATCHED
+        )
+        self.assertEqual(
+            note_action({"content": "Added <a>X</a> to watchlist"}), WATCHLIST
+        )
+
+    def test_a_review_does_not_get_to_reclassify_the_note(self):
+        # The words below are the reader's, not ours; only the line we wrote counts.
+        obj = {
+            "content": "Watched <a>X</a> on 2020-01-01.<br>"
+            "<p>Straight off my watchlist, at last.</p>"
+        }
+        self.assertEqual(note_action(obj), WATCHED)
+
+    def test_a_note_about_nothing_we_understand_stays_a_note(self):
+        self.assertEqual(note_action({"content": "hello from bob"}), NOTE)
+
+
+class WatchedDateTests(TestCase):
+    def test_start_time_is_the_day_of_the_viewing(self):
+        obj = {
+            "startTime": "2019-05-04T00:00:00+00:00",
+            "content": "Watched X on 2001-01-01.",
+        }
+        self.assertEqual(note_watched_date(obj), date(2019, 5, 4))
+
+    def test_an_older_note_still_yields_its_day(self):
+        # Nothing federated before the field above carries it, and a note is only
+        # rewritten when its grade or its text changes.
+        obj = {"content": 'Watched <a href="/x">X (2020)</a> on 2019-05-04.'}
+        self.assertEqual(note_watched_date(obj), date(2019, 5, 4))
+
+    def test_a_date_inside_a_review_is_not_the_viewing(self):
+        obj = {"content": "Watched <a>X</a>.<br><p>Better than on 1999-12-31.</p>"}
+        self.assertIsNone(note_watched_date(obj))
+
+
+class CardStateTests(TestCase):
+    def test_a_viewing_is_a_viewing_whether_or_not_it_carries_a_grade(self):
+        # The stars beside the badge say the grade; a second label saying it
+        # would be the duplication the card was rebuilt to be rid of.
+        self.assertEqual(card_state(WATCHED), WATCHED)
+
+    def test_a_watchlist_entry_says_so(self):
+        self.assertEqual(card_state(WATCHLIST), WATCHLIST)
+
+    def test_a_note_claims_nothing_about_the_film(self):
+        self.assertEqual(card_state(NOTE), "")
+
+
+class NoteFilmTests(TestCase):
+    def test_the_tag_names_the_film(self):
+        obj = {
+            "tag": [
+                {"type": "Mention", "name": "@bob", "href": "https://remote/bob"},
+                {
+                    "type": "Movie",
+                    "name": "Ponyo (2008)",
+                    "href": "https://remote/movies/details/3/",
+                },
+            ]
+        }
+        self.assertEqual(
+            note_film(obj), ("Ponyo (2008)", "https://remote/movies/details/3/")
+        )
+
+    def test_a_note_without_a_tag_names_nothing(self):
+        self.assertEqual(note_film({"content": "hi"}), ("", ""))
+
+
+@override_settings(
+    ACTIVITYPUB_ENABLED=True,
+    ACTIVITYPUB_DOMAIN="https://example.com",
+    ROOT_URLCONF="moviebuff.urls",
+)
+class BuildCardTests(TestCase):
+    def setUp(self):
+        self.movie = Movie.objects.create(
+            tmdb_id=1,
+            title="The Film",
+            overview="Test",
+            release_date="2020-01-01",
+            tmdb_poster_path="https://img.example/film.jpg",
+        )
+
+    def test_a_viewing_is_read_from_its_fields_and_not_from_its_sentence(self):
+        obj = {
+            "id": "https://remote/note/1",
+            ACTION_FIELD: WATCHED,
+            "content": "Watched <a>The Film (2020)</a> on 2019-05-04.<br>"
+            "Rated 4.0/5 ⭐️⭐️⭐️⭐️<br><p>Great!</p><br>#Movie #Watched #Rated",
+            "rating": 4.0,
+            "review": "Great!",
+            "startTime": "2019-05-04",
+        }
+        card = build_card(obj, movie=self.movie, created=timezone.now())
+        self.assertEqual(card["action"], WATCHED)
+        self.assertEqual(card["headline"], "The Film (2020)")
+        self.assertEqual(card["href"], f"/movies/details/{self.movie.id}/")
+        self.assertEqual(card["rating"], 4.0)
+        self.assertEqual(card["review"], "Great!")
+        self.assertEqual(card["watched_date"], date(2019, 5, 4))
+        self.assertEqual(card["state"], WATCHED)
+        # The sentence is for servers that cannot read the fields above.
+        self.assertEqual(card["content_html"], "")
+
+    def test_a_note_we_cannot_classify_keeps_its_sentence(self):
+        card = build_card({"id": "https://remote/note/2", "content": "hello from bob"})
+        self.assertEqual(card["action"], NOTE)
+        self.assertIn("hello from bob", card["content_html"])
+
+    def test_a_classified_note_with_empty_fields_falls_back_to_its_sentence(self):
+        # Otherwise the card would be blank: better the sentence than nothing.
+        card = build_card({"id": "https://remote/note/3", "content": "I watched this"})
+        self.assertEqual(card["action"], WATCHED)
+        self.assertIn("I watched this", card["content_html"])
+
+    def test_a_film_we_do_not_hold_is_still_named_and_pointed_at(self):
+        obj = {
+            "id": "https://remote/note/4",
+            ACTION_FIELD: WATCHLIST,
+            "content": "Added <a>Ponyo</a> to watchlist",
+            "tag": [
+                {
+                    "type": "Movie",
+                    "name": "Ponyo (2008)",
+                    "href": "https://remote/movies/details/3/",
+                }
+            ],
+        }
+        card = build_card(obj)
+        self.assertEqual(card["headline"], "Ponyo (2008)")
+        self.assertEqual(card["href"], "https://remote/movies/details/3/")
+        self.assertEqual(card["content_html"], "")
+
+
+@override_settings(
+    ACTIVITYPUB_ENABLED=True,
+    ACTIVITYPUB_DOMAIN="https://example.com",
+    ROOT_URLCONF="moviebuff.urls",
+)
+class RenderedCardTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        User = get_user_model()
+        self.user = User.objects.create_user(username="alice", password="pwd")
+        profile = self.user.userprofile
+        profile.fedi_enabled = True
+        profile.save()
+        self.movie = Movie.objects.create(
+            tmdb_id=1,
+            title="The Film",
+            overview="Test",
+            release_date="2020-01-01",
+            tmdb_poster_path="https://img.example/film.jpg",
+        )
+
+    def test_the_timeline_says_each_thing_once(self):
+        watched = Watched.objects.create(
+            user=self.user, movie=self.movie, watched_date=timezone.now()
+        )
+        watched.rating = 4.0
+        watched.review = "Great!"
+        watched.save()
+        response = self.client.get(f"/users/{self.user.username}?tab=activity")
+        body = response.content.decode()
+        self.assertEqual(body.count("Great!"), 1)
+        self.assertNotIn("Rated 4.0/5", body)
+        self.assertNotIn("#Movie", body)
+        self.assertNotIn("⭐️", body)
+        # A `{# … #}` comment ends at the newline; spanning one prints it.
+        self.assertNotIn("{#", body)
+        self.assertNotIn("{%", body)
+
+    def test_a_viewing_wears_the_colour_the_whole_site_gives_that_state(self):
+        Watched.objects.create(
+            user=self.user, movie=self.movie, watched_date=timezone.now()
+        )
+        response = self.client.get(f"/users/{self.user.username}?tab=activity")
+        self.assertContains(response, "state-badge state-watched")
+        # The grade has its own colour already, on the stars.
+        self.assertNotContains(response, "state-rated")
+
+    def test_a_watchlist_entry_wears_the_other_one(self):
+        Watchlist.objects.create(user=self.user, movie=self.movie)
+        response = self.client.get(f"/users/{self.user.username}?tab=activity")
+        self.assertContains(response, "state-badge state-watchlist")

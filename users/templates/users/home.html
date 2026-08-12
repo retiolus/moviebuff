@@ -1,10 +1,11 @@
 {% extends 'moviebuff/base.html' %}
 {% load i18n %}
 
-{% block title %}{% trans "Home" %}{% endblock %}
+{% block page_title %}MovieBuff{% endblock %}
+{% block title_suffix %}{% endblock %}
 
 {% block content %}
-<section aria-labelledby="home-title" class="py-3">
+<section aria-labelledby="home-title">
   <!-- Hero -->
   <div class="p-4 p-md-5 mb-4 bg-body-tertiary rounded-3">
     <div class="col-lg-10">
@@ -21,18 +22,12 @@
         </button>
       </form>
 
-      <!-- CTAs -->
-      {% if user.is_authenticated %}
-        <div class="d-flex flex-wrap gap-2">
-          <a class="btn btn-primary" href="{% url 'dashboard' %}"><i class="bi bi-speedometer2 me-1"></i>{% trans "Go to Dashboard" %}</a>
-          <a class="btn btn-outline-secondary" href="{% url 'search_movies' %}"><i class="bi bi-film me-1"></i>{% trans "Browse Movies" %}</a>
-        </div>
-      {% else %}
-        <div class="d-flex flex-wrap gap-2">
-          <a class="btn btn-primary" href="{% url 'register' %}"><i class="bi bi-person-plus me-1"></i>{% trans "Create an Account" %}</a>
-          <a class="btn btn-outline-secondary" href="{% url 'login' %}"><i class="bi bi-box-arrow-in-right me-1"></i>{% trans "Log In" %}</a>
-        </div>
-      {% endif %}
+      {% comment %}This page only ever answers a guest: whoever is signed in
+      is sent to their own films before it renders.{% endcomment %}
+      <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-primary" href="{% url 'register' %}"><i class="bi bi-person-plus me-1" aria-hidden="true"></i>{% trans "Register" %}</a>
+        <a class="btn btn-outline-secondary" href="{% url 'local_timeline' %}"><i class="bi bi-broadcast me-1" aria-hidden="true"></i>{% trans "See what people are watching" %}</a>
+      </div>
     </div>
   </div>
 

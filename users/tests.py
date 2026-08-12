@@ -103,9 +103,29 @@ class UserProfileTabsTests(TestCase):
 
     def test_watchlist_tab(self):
         url = reverse("user_profile_legacy", args=[self.user.username])
-        resp = self.client.get(url)
+        resp = self.client.get(url + "?tab=watchlist")
         self.assertContains(resp, "Watchlist Movie")
         self.assertNotContains(resp, "Watched Movie")
+
+    def test_a_page_opens_on_what_its_owner_has_been_doing(self):
+        url = reverse("user_profile_legacy", args=[self.user.username])
+        resp = self.client.get(url)
+        self.assertEqual(resp.context["active_tab"], "activity")
+
+    def test_a_tab_nobody_offers_falls_back_to_the_first_one(self):
+        url = reverse("user_profile_legacy", args=[self.user.username])
+        resp = self.client.get(url + "?tab=bogus")
+        self.assertEqual(resp.context["active_tab"], "activity")
+
+    def test_the_lists_of_an_account_are_its_owner_business(self):
+        url = reverse("user_profile_legacy", args=[self.user.username])
+        self.assertEqual(
+            self.client.get(url + "?tab=lists").context["active_tab"], "activity"
+        )
+        self.client.force_login(self.user)
+        self.assertEqual(
+            self.client.get(url + "?tab=lists").context["active_tab"], "lists"
+        )
 
     def test_watched_tab(self):
         url = reverse("user_profile_legacy", args=[self.user.username])
@@ -166,19 +186,37 @@ class ProfileFollowLinksTests(TestCase):
 
 
 class HomeTests(TestCase):
-    """The landing page is for guests, and a member lands on their dashboard."""
+    """The landing page is for guests, and a member lands on their own films."""
 
     def test_a_guest_gets_the_landing_page(self):
         resp = self.client.get(reverse("home"))
         self.assertEqual(resp.status_code, 200)
         self.assertTemplateUsed(resp, "users/home.html")
 
-    def test_a_signed_in_member_goes_to_the_dashboard(self):
+    def test_a_signed_in_member_goes_to_their_own_films(self):
         # "/" is the start_url of the installed app, so this is also what
         # decides which page opens when the app is launched from a home screen.
         User = get_user_model()
         self.client.force_login(User.objects.create_user(username="bob", password="pwd"))
-        self.assertRedirects(self.client.get(reverse("home")), reverse("dashboard"))
+        # One stable address stands for "your own page" wherever a username
+        # cannot be spelled out; it is what forwards to the page itself.
+        self.assertRedirects(
+            self.client.get(reverse("home")),
+            reverse("my_films"),
+            target_status_code=302,
+        )
+        self.assertRedirects(
+            self.client.get(reverse("my_films")), reverse("actor", args=["bob"])
+        )
+
+    def test_the_address_the_dashboard_had_still_leads_somewhere(self):
+        User = get_user_model()
+        self.client.force_login(User.objects.create_user(username="bob", password="pwd"))
+        self.assertRedirects(
+            self.client.get(reverse("dashboard")),
+            reverse("my_films"),
+            target_status_code=302,
+        )
 
 
 @override_settings(
@@ -419,7 +457,7 @@ class GravatarTests(TestCase):
             url, {"gravatar_slug": "newslug"}, follow=True
         )
         self.assertEqual(resp.status_code, 200)
-        self.assertContains(resp, "Avatar updated from Gravatar")
+        self.assertContains(resp, "Picture updated from Gravatar.")
         profile = self.user.userprofile
         profile.refresh_from_db()
         self.assertEqual(
@@ -437,8 +475,29 @@ class GravatarTests(TestCase):
             url, {"gravatar_slug": "badslug"}, follow=True
         )
         self.assertEqual(resp.status_code, 200)
-        self.assertContains(resp, "Could not fetch Gravatar profile")
+        self.assertContains(resp, "That Gravatar profile could not be read.")
         profile = self.user.userprofile
         profile.refresh_from_db()
         self.assertIsNone(profile.avatar_url)
         self.assertEqual(profile.gravatar_slug, "badslug")
+
+
+@override_settings(
+    ACTIVITYPUB_ENABLED=True,
+    ACTIVITYPUB_DOMAIN="https://example.com",
+    ROOT_URLCONF="moviebuff.urls",
+)
+class SearchingForPeopleTests(TestCase):
+    """One address answers both searches, so both must read the same words."""
+
+    def setUp(self):
+        get_user_model().objects.create_user(username="alice", password="pwd")
+
+    def test_a_handle_pasted_with_a_space_still_finds_the_account(self):
+        # A handle copied out of somewhere else, or typed on a phone keyboard
+        # that adds a space, is the same handle.
+        for query in ("@alice", " @alice", "@alice ", "  @alice  "):
+            with self.subTest(query=query):
+                response = self.client.get(reverse("search_movies"), {"q": query})
+                self.assertEqual(response.status_code, 200, f"{query!r} bounced")
+                self.assertContains(response, "alice")

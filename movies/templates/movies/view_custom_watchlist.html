@@ -1,39 +1,48 @@
 {% extends 'moviebuff/base.html' %}
-{% load static %}
+{% load i18n %}
 
-{% block title %}{{ custom_watchlist.name }}{% endblock %}
+{% block page_title %}{{ custom_watchlist.name }}{% endblock %}
 
-{% block content %}
-<section aria-labelledby="custom-watchlist-heading">
-    <h2 id="custom-watchlist-heading" class="mb-4">{{ custom_watchlist.name }}</h2>
-    {% if page_obj %}
-        <div id="movie-grid" class="row row-cols-3 row-cols-lg-4 g-3 g-lg-4">
-            {% include 'movies/components/movie_card_list.html' %}
-        </div>
-
-        <nav aria-label="pagination" class="mt-4">
-            <ul class="pagination justify-content-center">
-                {% if page_obj.has_previous %}
-                    <li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}">&laquo; Previous</a></li>
-                {% endif %}
-                <li class="page-item disabled"><span class="page-link">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span></li>
-                {% if page_obj.has_next %}
-                    <li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}">Next &raquo;</a></li>
-                {% endif %}
-            </ul>
-        </nav>
-
-        {% if page_obj.has_next %}
-            <div class="d-flex justify-content-center">
-                <button id="load-more" class="btn btn-outline-primary" data-next-url="{{ request.path }}?page={{ page_obj.next_page_number }}" data-per-page="{{ page_obj.paginator.per_page }}">Charger plus</button>
-            </div>
-        {% endif %}
-    {% else %}
-        <p>Nothing here, start by making a search!</p>
-    {% endif %}
-</section>
+{% block breadcrumb %}
+{% translate "Lists" as lists_label %}
+{% url 'actor' user.username as owner_url %}
+{% include 'moviebuff/components/breadcrumb.html' with parent_url=owner_url|add:'?tab=lists' parent_label=lists_label current=custom_watchlist.name %}
 {% endblock %}
 
-{% block scripts %}
-<script src="{% static 'movies/load_more.js' %}"></script>
+{% block content %}
+<div class="d-flex flex-wrap align-items-start gap-3 mb-4">
+    <div class="me-auto min-w-0">
+        <h1 class="h3 mb-1">{{ custom_watchlist.name }}</h1>
+        {# What its maker said it was for. Nothing ever showed it before. #}
+        {% if custom_watchlist.description %}
+        <p class="text-secondary mb-0">{{ custom_watchlist.description }}</p>
+        {% endif %}
+    </div>
+    {% comment %}
+    The list is named in the heading a few pixels away, and putting it in here
+    as well would mean sending it through two escapings that disagree: what
+    blocktranslate interpolates is escaped for HTML, and escapejs would then
+    escape that escaping, so a name with an apostrophe in it would reach the
+    dialog spelled out as an entity.
+    {% endcomment %}
+    {% translate "Delete this list? The films stay on the site." as confirm_delete %}
+    <form method="post" action="{% url 'delete_custom_watchlist' custom_watchlist.id %}"
+          onsubmit="return confirm('{{ confirm_delete|escapejs }}');">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-sm btn-outline-danger">
+            <i class="bi bi-trash me-1" aria-hidden="true"></i>{% translate "Delete this list" %}
+        </button>
+    </form>
+</div>
+
+{% if page_obj.object_list %}
+<div id="movie-grid" class="row row-cols-3 row-cols-lg-4 g-3 g-lg-4" data-infinite-list>
+    {% include 'movies/components/movie_card_list.html' %}
+</div>
+{% else %}
+<p class="text-secondary">
+    {% translate "No film on this list yet." %}
+    <a href="{% url 'search_movies' %}">{% translate "Find one" %}</a>
+</p>
+{% endif %}
 {% endblock %}

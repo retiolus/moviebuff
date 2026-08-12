@@ -1,41 +1,49 @@
 {% extends 'moviebuff/base.html' %}
-{% load static %}
+{% load i18n %}
 
-{% block title %}Search Results{% endblock %}
+{% comment %}
+The results of a search, and — when nothing has been searched for yet — the
+invitation to make one. The two used to be the same page: a heading reading
+"Search Results" over an empty space, whether the query had returned nothing
+or had never been typed.
+
+The words searched for are shown in the field at the top of every page, so the
+heading here counts what came back instead of repeating them.
+{% endcomment %}
+
+{% block page_title %}{% if query %}{{ query }}{% else %}{% translate "Search" %}{% endif %}{% endblock %}
 
 {% block content %}
-<section aria-labelledby="search-title">
-    <h1 id="search-title" class="h2 mb-4">Search Results</h1>
-    <form class="input-group mb-4" method="get" action="{% url 'search_movies' %}">
-        <input type="text" name="q" class="form-control" placeholder="Search for a movie..." value="{{ query }}">
-        <button class="btn btn-primary" type="submit">Search</button>
+{% if not query %}
+<section class="col-lg-7">
+    <h1 class="h3 mb-3">{% translate "Search" %}</h1>
+    <form class="input-group mb-2" method="get" action="{% url 'search_movies' %}" role="search">
+        <label class="visually-hidden" for="search-q">{% translate "Search" %}</label>
+        <input id="search-q" type="search" name="q" class="form-control" autofocus
+               placeholder="{% translate 'a film, or @someone' %}">
+        <button class="btn btn-primary" type="submit">{% translate "Search" %}</button>
     </form>
-    {% if page_obj %}
-        <ul id="movie-grid" class="list-unstyled mb-0 border-top" data-placeholder="row">
-            {% include 'movies/components/search_result_rows.html' %}
-        </ul>
-
-        <nav aria-label="pagination" class="mt-4">
-            <ul class="pagination justify-content-center">
-                {% if page_obj.has_previous %}
-                    <li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}&q={{ query }}">&laquo; Previous</a></li>
-                {% endif %}
-                <li class="page-item disabled"><span class="page-link">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span></li>
-                {% if page_obj.has_next %}
-                    <li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}&q={{ query }}">Next &raquo;</a></li>
-                {% endif %}
-            </ul>
-        </nav>
-
-        {% if page_obj.has_next %}
-            <div class="d-flex justify-content-center">
-                <button id="load-more" class="btn btn-outline-primary" data-next-url="{{ request.path }}?page={{ page_obj.next_page_number }}&q={{ query }}" data-per-page="{{ page_obj.paginator.per_page }}">Charger plus</button>
-            </div>
-        {% endif %}
-    {% endif %}
+    <p class="text-secondary small">
+        {% blocktranslate %}Type a film title. To look for people instead, begin with @ — <code>@alice</code> on this server, <code>@alice@example.social</code> anywhere else.{% endblocktranslate %}
+    </p>
 </section>
-{% endblock %}
 
-{% block scripts %}
-<script src="{% static 'movies/load_more.js' %}"></script>
+{% else %}
+<h1 class="h4 mb-4">
+    {% if page_obj.paginator.count %}
+        {% blocktranslate count counter=page_obj.paginator.count %}{{ counter }} film{% plural %}{{ counter }} films{% endblocktranslate %}
+    {% else %}
+        {% blocktranslate %}Nothing found for “{{ query }}”{% endblocktranslate %}
+    {% endif %}
+</h1>
+{% if page_obj.paginator.count %}
+<ul id="movie-grid" class="list-unstyled mb-0 border-top" data-infinite-list>
+    {% include 'movies/components/search_result_rows.html' %}
+</ul>
+{% else %}
+<p class="text-secondary">
+    {% blocktranslate %}Check the spelling, or try the original title. To look for people, begin with @.{% endblocktranslate %}
+</p>
+{% endif %}
+{% endif %}
 {% endblock %}

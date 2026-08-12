@@ -19,6 +19,7 @@ NOTE_CONTEXT = [
     {
         "moviebuff": MOVIEBUFF_NS,
         "movie": "moviebuff:movie",
+        "movieAction": "moviebuff:movieAction",
         "rating": "moviebuff:rating",
         "review": "moviebuff:review",
     },

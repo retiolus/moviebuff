@@ -1,9 +1,7 @@
 /* Film page: poster rail, synopsis column, action panel and reviews. */
 
-.film-page {
-    --film-star-colour: #d99e1f;
-    --film-star-empty: var(--bs-border-color);
-}
+/* --film-star-colour, --film-star-empty and .film-stars are global: a grade is
+   read the same way here and in a feed. See css/app.css. */
 
 .film-poster {
     max-width: 15rem;
@@ -48,16 +46,6 @@
     color: var(--bs-secondary-color);
     border-bottom: 1px solid var(--bs-border-color);
     padding-bottom: 0.35rem;
-}
-
-/* Read-only rating: bootstrap-icons star glyphs. */
-.film-stars {
-    color: var(--film-star-colour);
-    white-space: nowrap;
-}
-
-.film-stars .bi-star {
-    color: var(--film-star-empty);
 }
 
 /* A legend is a heading by default; here it only labels a field. */

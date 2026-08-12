@@ -56,6 +56,7 @@ PRECACHED_STATIC = (
     "css/app.css",
     "css/pwa.css",
     "js/pwa.js",
+    "js/infinite_scroll.js",
     "img/pwa/icon.svg",
     "img/pwa/icon-192.png",
     "vendor/bootstrap/bootstrap.min.css",
