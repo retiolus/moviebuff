@@ -1100,6 +1100,164 @@ msgstr "Ce profil Gravatar n’a pas pu être lu."
 msgid "Settings saved."
 msgstr "Paramètres enregistrés."
 
+msgid "%(progress_watched)s of %(progress_total)s episodes"
+msgstr "%(progress_watched)s sur %(progress_total)s épisodes"
+
+msgid "%(show)s — %(season)s"
+msgstr "%(show)s — %(season)s"
+
+msgid "%(watched)s of %(total)s watched"
+msgstr "%(watched)s sur %(total)s vus"
+
+msgid "Aired %(aired)s"
+msgstr "Diffusé le %(aired)s"
+
+msgid "All episodes watched"
+msgstr "Tous les épisodes vus"
+
+msgid "Check the spelling, or try the original title."
+msgstr "Vérifiez l'orthographe, ou essayez le titre original."
+
+msgid "Dropped"
+msgstr "Abandonné"
+
+msgid "Episode %(number)s"
+msgstr "Épisode %(number)s"
+
+msgid "Episodes"
+msgstr "Épisodes"
+
+msgid "Episodes watched"
+msgstr "Épisodes vus"
+
+msgid ""
+"Find a series to track its seasons and episodes, keep shelves, and log what "
+"you watch."
+msgstr ""
+"Trouvez une série pour suivre ses saisons et ses épisodes, tenir des "
+"étagères, et noter ce que vous regardez."
+
+msgid "First aired %(aired)s"
+msgstr "Première diffusion le %(aired)s"
+
+msgid "Log"
+msgstr "Journaliser"
+
+msgid "Log %(subject)s"
+msgstr "Journaliser %(subject)s"
+
+msgid "Log in to track this, rate it and write a review."
+msgstr "Connectez-vous pour le suivre, le noter et écrire une critique."
+
+msgid "Mark episode %(number)s watched"
+msgstr "Marquer l'épisode %(number)s comme vu"
+
+msgid "Mark watched today"
+msgstr "Marquer comme vu aujourd'hui"
+
+msgid "No episodes are catalogued yet."
+msgstr "Aucun épisode n'est encore catalogué."
+
+msgid "No member has rated this yet."
+msgstr "Aucun membre ne l'a encore noté."
+
+msgid "No one has reviewed this episode yet."
+msgstr "Personne n'a encore critiqué cet épisode."
+
+msgid "No one has reviewed this season yet."
+msgstr "Personne n'a encore critiqué cette saison."
+
+msgid "No one has reviewed this yet."
+msgstr "Personne ne l'a encore critiqué."
+
+msgid "No seasons are catalogued yet."
+msgstr "Aucune saison n'est encore cataloguée."
+
+msgid "Original title: %(original)s"
+msgstr "Titre original : %(original)s"
+
+msgid "Progress"
+msgstr "Progression"
+
+msgid "Rated through its episodes"
+msgstr "Noté via ses épisodes"
+
+msgid "Remove from shelf"
+msgstr "Retirer de l'étagère"
+
+msgid "S%(s)sE%(e)s"
+msgstr "S%(s)sE%(e)s"
+
+msgid "Search for a show"
+msgstr "Rechercher une série"
+
+msgid "Season %(number)s"
+msgstr "Saison %(number)s"
+
+msgid "Seasons"
+msgstr "Saisons"
+
+msgid "Shelf"
+msgstr "Étagère"
+
+msgid "Shows you shelve show up here."
+msgstr "Les séries que vous rangez apparaissent ici."
+
+msgid "Specials"
+msgstr "Épisodes spéciaux"
+
+msgid "TV"
+msgstr "Séries"
+
+msgid "TV search is unavailable right now. Please try again."
+msgstr ""
+"La recherche de séries est indisponible pour le moment. Veuillez réessayer."
+
+msgid "TV shows"
+msgstr "Séries TV"
+
+msgid "That shelf change could not be applied."
+msgstr "Ce changement d'étagère n'a pas pu être appliqué."
+
+msgid "That show could not be found."
+msgstr "Cette série est introuvable."
+
+msgid "Viewing removed."
+msgstr "Visionnage supprimé."
+
+msgid "Watched %(date)s"
+msgstr "Vu le %(date)s"
+
+msgid "Watching"
+msgstr "En cours"
+
+msgid "Wishlist"
+msgstr "Envies"
+
+msgid "Your tracking"
+msgstr "Votre suivi"
+
+msgid "a series or show"
+msgstr "une série"
+
+msgid "episodes included"
+msgstr "épisodes inclus"
+
+msgid "%(counter)s episode"
+msgid_plural "%(counter)s episodes"
+msgstr[0] "%(counter)s épisode"
+msgstr[1] "%(counter)s épisodes"
+
+msgid "%(counter)s season"
+msgid_plural "%(counter)s seasons"
+msgstr[0] "%(counter)s saison"
+msgstr[1] "%(counter)s saisons"
+
+msgid "%(counter)s show"
+msgid_plural "%(counter)s shows"
+msgstr[0] "%(counter)s série"
+msgstr[1] "%(counter)s séries"
+
 #~ msgid "My dashboard"
 #~ msgstr "Mon tableau de bord"
 
