@@ -23,7 +23,6 @@ from movies.models import Watchlist
 from movies.selectors import watched_movies
 from tv.selectors import (
     episode_totals,
-    latest_watch_dates,
     member_ratings,
     watched_shows,
     watchlist_shows,
@@ -286,21 +285,18 @@ def watched_cards(user):
         movie_card(entry.movie, entry.watched_date, rating=entry.rating)
         for entry in watched_movies(user)
     ]
-    shelves = list(watched_shows(user))
-    show_ids = [shelf.show_id for shelf in shelves]
-    seen = latest_watch_dates(user, show_ids)
+    marks = watched_shows(user)
+    show_ids = [show.id for show, _when in marks]
     grades = member_ratings(user, show_ids)
     episodes = episode_totals(show_ids)
     cards += [
-        # A show nobody logged a viewing of is dated by the only thing that
-        # happened to it: the day it was put on the shelf.
         show_card(
-            shelf.show,
-            seen.get(shelf.show_id) or shelf.updated_at,
-            rating=grades.get(shelf.show_id),
-            minutes=show_length(shelf.show, episodes.get(shelf.show_id)),
+            show,
+            when,
+            rating=grades.get(show.id),
+            minutes=show_length(show, episodes.get(show.id)),
         )
-        for shelf in shelves
+        for show, when in marks
     ]
     return _newest_first(cards)
 
@@ -311,14 +307,10 @@ def watchlist_cards(user):
         Watchlist.objects.filter(user=user).select_related("movie").order_by("-added_date")
     )
     cards = [movie_card(row.movie, row.added_date) for row in rows]
-    shelves = list(watchlist_shows(user))
-    episodes = episode_totals([shelf.show_id for shelf in shelves])
+    marks = watchlist_shows(user)
+    episodes = episode_totals([show.id for show, _when in marks])
     cards += [
-        show_card(
-            shelf.show,
-            shelf.updated_at,
-            minutes=show_length(shelf.show, episodes.get(shelf.show_id)),
-        )
-        for shelf in shelves
+        show_card(show, when, minutes=show_length(show, episodes.get(show.id)))
+        for show, when in marks
     ]
     return _newest_first(cards)

@@ -350,10 +350,10 @@ def _profile_counts(user, actor, *, include_followers: bool, known=None) -> dict
     for key, query in (
         # Watched and watchlist each count a member's films and their shows
         # together — one page holds both, so one number does.
-        ("watched", lambda: watched_movies(user).count() + watched_shows(user).count()),
+        ("watched", lambda: watched_movies(user).count() + len(watched_shows(user))),
         (
             "watchlist",
-            lambda: Watchlist.objects.filter(user=user).count() + watchlist_shows(user).count(),
+            lambda: Watchlist.objects.filter(user=user).count() + len(watchlist_shows(user)),
         ),
         ("lists", lambda: CustomWatchlist.objects.filter(users=user).count()),
     ):
