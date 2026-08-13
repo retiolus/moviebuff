@@ -166,6 +166,10 @@ def _upsert_show(tmdb_id, data):
             "tmdb_vote_count": data.get("vote_count"),
         },
     )
+    # TMDB sends its dates as strings, and update_or_create hands back the row
+    # holding exactly what it was given. Reload so the request that ingests a
+    # show renders its dates like every later one, instead of dropping them.
+    show.refresh_from_db()
     return show
 
 

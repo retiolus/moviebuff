@@ -1,5 +1,6 @@
 """Ingesting a show, its seasons and its episodes from TMDB, bounded per call."""
 
+import datetime
 from unittest.mock import Mock
 
 from django.test import TestCase
@@ -66,6 +67,15 @@ class EnsureShowTests(TestCase):
         self.assertTrue(
             TvExternalId.objects.filter(provider="tvdb", value="121361", show=show).exists()
         )
+
+    def test_the_ingesting_request_gets_a_date_and_not_the_string_tmdb_sent(self):
+        # The very first visitor to a show used to be handed the row exactly as
+        # it was written, air date included — a string, which the page's date
+        # filter silently drops. The year vanished from the title on that one
+        # request and appeared for everyone after.
+        show = ensure_show(1399, connector=a_connector())
+
+        self.assertEqual(show.first_air_date, datetime.date(2011, 4, 17))
 
     def test_a_fresh_show_is_served_without_a_second_fetch(self):
         connector = a_connector()
