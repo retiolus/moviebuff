@@ -1416,6 +1416,93 @@ msgstr "Score Metacritic"
 msgid "Trakt rating"
 msgstr "Note Trakt"
 
+msgid "$%(amount)s"
+msgstr "%(amount)s $"
+
+msgid "%(minutes)s minutes"
+msgstr "%(minutes)s minutes"
+
+msgid "Anime"
+msgstr "Anime"
+
+msgid "Budget"
+msgstr "Budget"
+
+msgid "Cancelled"
+msgstr "Annulé"
+
+msgid "Details"
+msgstr "Fiche technique"
+
+msgid "Digital release"
+msgstr "Sortie numérique"
+
+msgid "Ended"
+msgstr "Terminée"
+
+msgid "Episode runtime"
+msgstr "Durée d'un épisode"
+
+msgid "First air date"
+msgstr "Première diffusion"
+
+msgid "In production"
+msgstr "En production"
+
+msgid "Networks"
+msgstr "Chaînes"
+
+msgid "Next air date"
+msgstr "Prochaine diffusion"
+
+msgid "Original language"
+msgstr "Langue originale"
+
+msgid "Original title"
+msgstr "Titre original"
+
+msgid "Physical release"
+msgstr "Sortie physique"
+
+msgid "Pilot"
+msgstr "Pilote"
+
+msgid "Planned"
+msgstr "Prévu"
+
+msgid "Post-production"
+msgstr "Post-production"
+
+msgid "Production countries"
+msgstr "Pays de production"
+
+msgid "Release dates"
+msgstr "Dates de sortie"
+
+msgid "Released"
+msgstr "Sorti"
+
+msgid "Returning series"
+msgstr "Série en cours"
+
+msgid "Revenue"
+msgstr "Recettes"
+
+msgid "Rumoured"
+msgstr "Rumeur"
+
+msgid "Series type"
+msgstr "Type de série"
+
+msgid "Status"
+msgstr "Statut"
+
+msgid "Studios"
+msgstr "Studios"
+
+msgid "Theatrical release"
+msgstr "Sortie en salle"
+
 #~ msgid "My dashboard"
 #~ msgstr "Mon tableau de bord"
 

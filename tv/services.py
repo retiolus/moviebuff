@@ -18,6 +18,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from connectors.tmdb_connector import TMDbConnector
+from moviebuff.facts import tmdb_countries, tmdb_names
 from moviebuff.ratings import (
     CACHE_TTL,
     MISS_TTL,
@@ -44,6 +45,14 @@ from .models import (
 # A show already read from TMDB within this window is served from the database
 # rather than fetched again, the way the movie page treats its own freshness.
 CATALOGUE_TTL = datetime.timedelta(hours=24)
+
+# All three ride along with the show itself, so the page still costs one call:
+# its ids, and the keywords that are the only place TMDB admits to anime.
+SHOW_SECTIONS = "external_ids,keywords"
+
+# TMDB has no type for animation out of Japan, only this keyword, which is what
+# every tool that tells anime apart from cartoons ends up reading.
+ANIME_KEYWORD_ID = 210024
 
 
 def remember_external_id(subject, provider, value):
@@ -85,7 +94,7 @@ def ensure_show(tmdb_id, *, connector=None):
     show = TvShow.objects.filter(tmdb_id=tmdb_id).first()
     if show is not None and not _show_is_stale(show):
         return show
-    data = _fetch(lambda c: c.get_tv_details(tmdb_id, append="external_ids"), connector)
+    data = _fetch(lambda c: c.get_tv_details(tmdb_id, append=SHOW_SECTIONS), connector)
     if data is None:
         return show
     show = _upsert_show(tmdb_id, data)
@@ -153,20 +162,51 @@ def _fetch(call, connector):
 
 
 def _upsert_show(tmdb_id, data):
-    show, _ = TvShow.objects.update_or_create(
-        tmdb_id=tmdb_id,
-        defaults={
-            "title": data.get("name") or "",
-            "overview": data.get("overview") or "",
-            # TMDB sends "" for a date it does not have; keep NULL, not a blank.
-            "first_air_date": data.get("first_air_date") or None,
-            "original_language": data.get("original_language") or "",
-            "tmdb_poster_path": data.get("poster_path") or "",
-            "tmdb_vote_average": data.get("vote_average"),
-            "tmdb_vote_count": data.get("vote_count"),
-        },
-    )
+    defaults = {
+        "title": data.get("name") or "",
+        "original_title": data.get("original_name") or "",
+        "overview": data.get("overview") or "",
+        # TMDB sends "" for a date it does not have; keep NULL, not a blank.
+        "first_air_date": data.get("first_air_date") or None,
+        "next_air_date": (data.get("next_episode_to_air") or {}).get("air_date") or None,
+        "status": data.get("status") or "",
+        "episode_runtime": _episode_runtime(data.get("episode_run_time")),
+        "original_language": data.get("original_language") or "",
+        "production_countries": tmdb_countries(data.get("production_countries")),
+        "networks": tmdb_names(data.get("networks")),
+        "tmdb_poster_path": data.get("poster_path") or "",
+        "tmdb_vote_average": data.get("vote_average"),
+        "tmdb_vote_count": data.get("vote_count"),
+    }
+    # Only a payload that actually carried the keywords may speak for them: a
+    # call made without that section must not quietly un-anime a show.
+    keywords = data.get("keywords")
+    if keywords is not None:
+        defaults["is_anime"] = _is_anime(keywords)
+    show, _ = TvShow.objects.update_or_create(tmdb_id=tmdb_id, defaults=defaults)
+    # TMDB sends its dates as strings, and update_or_create hands back the row
+    # holding exactly what it was given. Reload so the request that ingests a
+    # show renders its dates like every later one, instead of dropping them.
+    show.refresh_from_db()
     return show
+
+
+def _episode_runtime(runtimes):
+    """How long one episode runs, out of the several lengths a show may list.
+
+    TMDB gives a list because a show can run to more than one length; the first
+    positive one is the one that describes an ordinary episode.
+    """
+    for minutes in runtimes or []:
+        if minutes:
+            return minutes
+    return None
+
+
+def _is_anime(keywords):
+    return any(
+        entry.get("id") == ANIME_KEYWORD_ID for entry in keywords.get("results") or []
+    )
 
 
 def _upsert_seasons(show, seasons):

@@ -1,4 +1,3 @@
-import time
 from django.contrib import messages
 from django.shortcuts import render, get_object_or_404, redirect
 from django.http import JsonResponse
@@ -10,6 +9,7 @@ from django.views.decorators.http import require_POST
 from django.contrib.auth.decorators import login_required
 from django.utils.html import format_html
 from django.utils.timesince import timesince
+from moviebuff.facts import movie_facts
 from moviebuff.pagination import page_of, paged_render
 from .models import Movie, Watched, Watchlist, CustomWatchlist, CustomWatchlistItem
 from .selectors import (
@@ -23,7 +23,7 @@ from .selectors import (
 from connectors.tmdb_connector import TMDbConnector
 from django.conf import settings
 from .forms import WatchedForm, WatchlistForm
-from .services import movie_more_at, movie_rating_strip, movie_ratings_fetch
+from .services import movie_more_at, movie_rating_strip, movie_ratings_fetch, refresh_movie
 from fedi.models import FediReply
 from fedi.services.movies import movie_ap_object
 from fedi.utils import wants_activitypub
@@ -42,44 +42,7 @@ def movie_details(request, movie_id):
         response["Vary"] = "Accept"
         return response
 
-    # Check if any data is missing or outdated
-    current_time = int(time.time())
-    data_missing = (
-        not movie.overview or
-        not movie.release_date or
-        not movie.original_language or
-        not movie.budget or
-        not movie.runtime or
-        not movie.tmdb_vote_average or
-        not movie.tmdb_vote_count or
-        not movie.imdb_id or
-        not movie.tmdb_poster_path or
-        movie.last_updated is None or
-        (current_time - movie.last_updated > 86400)  # Update if older than 24 hours
-    )
-
-    if data_missing:
-        tmdb_connector = TMDbConnector(api_key=settings.TMDB_API_KEY)
-        movie_data = tmdb_connector.get_movie_details(movie.tmdb_id)
-
-        movie.title = movie_data.get('title', movie.title)
-        movie.overview = movie_data.get('overview', movie.overview)
-        # TMDB sends an empty string when it has no release date; keep whatever
-        # we already know rather than storing a blank.
-        movie.release_date = movie_data.get('release_date') or movie.release_date
-        movie.original_language = movie_data.get('original_language', movie.original_language)
-        movie.budget = movie_data.get('budget', movie.budget)
-        movie.runtime = movie_data.get('runtime', movie.runtime)
-        movie.tmdb_vote_average = movie_data.get('vote_average', movie.tmdb_vote_average)
-        movie.tmdb_vote_count = movie_data.get('vote_count', movie.tmdb_vote_count)
-        movie.imdb_id = movie_data.get('imdb_id', movie.imdb_id)
-        movie.tmdb_poster_path = movie_data.get('poster_path', movie.poster_path)
-        movie.last_updated = current_time
-        movie.save()
-        # TMDB sends dates and numbers as strings and floats. Reload so the
-        # template renders them with the types the model declares, instead of
-        # the raw API values that only match after a second request.
-        movie.refresh_from_db()
+    refresh_movie(movie)
 
     in_watchlist = False
     on_lists = []
@@ -134,6 +97,7 @@ def movie_details(request, movie_id):
             'fedi_rating_count': fedi_rating_count,
             'ratings_url': reverse('movie_ratings', args=[movie.id]),
             'more_at': movie_more_at(movie),
+            'facts': movie_facts(movie),
             **movie_rating_strip(movie),
         },
     )

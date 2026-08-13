@@ -34,7 +34,7 @@ class MovieDetailsTmdbRefreshTests(TestCase):
             tmdb_poster_path="",
         )
 
-    @patch("movies.views.TMDbConnector")
+    @patch("movies.services.TMDbConnector")
     def test_release_year_is_rendered_on_the_refreshing_request(self, connector_cls):
         connector_cls.return_value.get_movie_details.return_value = TMDB_PAYLOAD
 
@@ -42,7 +42,7 @@ class MovieDetailsTmdbRefreshTests(TestCase):
 
         self.assertContains(response, "(1995)")
 
-    @patch("movies.views.TMDbConnector")
+    @patch("movies.services.TMDbConnector")
     def test_vote_average_keeps_its_precision_and_shows_one_decimal(self, connector_cls):
         connector_cls.return_value.get_movie_details.return_value = TMDB_PAYLOAD
 
@@ -54,7 +54,7 @@ class MovieDetailsTmdbRefreshTests(TestCase):
         self.movie.refresh_from_db()
         self.assertEqual(self.movie.tmdb_vote_average, 7.925)
 
-    @patch("movies.views.TMDbConnector")
+    @patch("movies.services.TMDbConnector")
     def test_unknown_release_date_renders_without_empty_parentheses(self, connector_cls):
         connector_cls.return_value.get_movie_details.return_value = {
             **TMDB_PAYLOAD,
@@ -75,7 +75,7 @@ class MovieDetailsTmdbRefreshTests(TestCase):
         self.assertContains(response, 'alt="Poster of Unreleased"')
         self.assertNotContains(response, "()</span>")
 
-    @patch("movies.views.TMDbConnector")
+    @patch("movies.services.TMDbConnector")
     def test_complete_record_without_last_updated_still_renders(self, connector_cls):
         connector_cls.return_value.get_movie_details.return_value = TMDB_PAYLOAD
         # Every field is populated except the freshness stamp, so the staleness

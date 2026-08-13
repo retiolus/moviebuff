@@ -23,6 +23,7 @@ from django.views.decorators.vary import vary_on_headers
 
 from fedi.services.tv import WIRE_STATE_DISPLAY, tv_ap_object
 from fedi.utils import wants_activitypub
+from moviebuff.facts import show_facts
 from movies.utils import tmdb_poster_url
 
 from .forms import TvMarkWatchedForm, TvShelfForm, TvWatchForm
@@ -127,6 +128,7 @@ def tv_show(request, show_id):
             "rating_rolled_children": rolled_children,
             "ratings_url": reverse("tv_ratings", args=["show", show.id]),
             "more_at": show_more_at(show),
+            "facts": show_facts(show),
             **tv_rating_strip(show, "show"),
             **_mark_context(request.user, show, state, watched, total),
         },
