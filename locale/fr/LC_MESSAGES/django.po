@@ -1539,6 +1539,34 @@ msgstr "Ordre croissant. Inverser l'ordre."
 msgid "Apply"
 msgstr "Appliquer"
 
+#: moviebuff/templates/moviebuff/components/shelf_controls.html:24
+msgid "Decade"
+msgstr "Décennie"
+
+#: moviebuff/templates/moviebuff/components/shelf_controls.html:27
+msgid "Any decade"
+msgstr "Toutes les décennies"
+
+#: moviebuff/templates/moviebuff/components/shelf_controls.html:29
+msgid "%(decade)ss"
+msgstr "années %(decade)s"
+
+#: moviebuff/templates/moviebuff/components/shelf_controls.html:36
+msgid "Genre"
+msgstr "Genre"
+
+#: moviebuff/templates/moviebuff/components/shelf_controls.html:39
+msgid "Any genre"
+msgstr "Tous les genres"
+
+#: users/templates/users/user_profile.html:73
+msgid "Nothing on this shelf matches."
+msgstr "Rien ne correspond sur cette étagère."
+
+#: users/templates/users/user_profile.html:74
+msgid "Show the whole shelf"
+msgstr "Afficher toute l'étagère"
+
 #~ msgid "My dashboard"
 #~ msgstr "Mon tableau de bord"
 

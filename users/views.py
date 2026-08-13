@@ -39,14 +39,7 @@ from fedi.utils_remote import (
 from fedi.utils import enqueue_fanout, ap_actor
 from fedi.selectors import follow_counts, follow_panel, newest_per_note
 from moviebuff.pagination import page_of, paged_render
-from moviebuff.shelves import (
-    WATCHED,
-    WATCHLIST,
-    arrange,
-    arrangement,
-    watched_cards,
-    watchlist_cards,
-)
+from moviebuff.shelves import WATCHED, WATCHLIST, read_shelf, watched_cards, watchlist_cards
 from fedi.services.webfinger import discover_actor
 from .models import get_or_create_profile
 
@@ -383,14 +376,12 @@ def user_profile(request, username):
     known_counts = {}
 
     if tab in (WATCHED, WATCHLIST):
-        shelf = arrangement(request, tab)
-        cards = (watched_cards if tab == WATCHED else watchlist_cards)(user)
-        # What the tab above says, and what decides whether there is anything to
-        # be ordered: the whole shelf, not the part of it being read.
-        shelf["holds"] = known_counts[tab] = len(cards)
-        page_obj, next_page_url = page_of(
-            request, arrange(cards, shelf), PROFILE_POSTERS_PER_PAGE
-        )
+        read = watched_cards if tab == WATCHED else watchlist_cards
+        cards, shelf = read_shelf(request, tab, read(user))
+        # The tab above names the shelf, so it counts the shelf — not the part
+        # of it left by whatever the reader narrowed it to.
+        known_counts[tab] = shelf["holds"]
+        page_obj, next_page_url = page_of(request, cards, PROFILE_POSTERS_PER_PAGE)
     elif tab == "lists":
         fragment = "users/components/custom_watchlist_rows.html"
         page_obj, next_page_url = page_of(

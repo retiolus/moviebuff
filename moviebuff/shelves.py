@@ -120,7 +120,72 @@ def arrangement(request, shelf):
         "descending": descending,
         "flipped": ASCENDING if descending else DESCENDING,
         "options": sort_options(shelf),
+        "decade": _asked_decade(request),
+        "genre": request.GET.get("genre", "").strip(),
     }
+
+
+def _asked_decade(request):
+    """The decade the address asks to be left with, if it asks for one at all."""
+    try:
+        return int(request.GET.get("decade", ""))
+    except ValueError:
+        return None
+
+
+def _decade_of(released):
+    """The ten years a thing came out in, named by the first of them."""
+    return released.year // 10 * 10 if released else None
+
+
+def _facets(cards):
+    """Return the decades and the genres a shelf actually holds.
+
+    Drawn from the shelf rather than from a list of every decade there has been
+    or every genre TMDB names: a choice that would leave the grid empty is one
+    nobody should be offered.
+    """
+    return {
+        "decades": sorted(
+            {card["decade"] for card in cards if card["decade"] is not None}, reverse=True
+        ),
+        "genres": sorted({genre for card in cards for genre in card["genres"]}),
+    }
+
+
+def _narrow(cards, how):
+    """Keep the cards the reader asked to be left with."""
+    decade, genre = how["decade"], how["genre"]
+    if decade is None and not genre:
+        return cards
+    return [
+        card
+        for card in cards
+        if (decade is None or card["decade"] == decade)
+        and (not genre or genre in card["genres"])
+    ]
+
+
+def read_shelf(request, shelf, cards):
+    """Return a shelf as the address asks for it, and how it came to ask.
+
+    The one call a page makes: what to draw, and everything the controls above
+    it need to say what was asked for and what else could be. What is counted as
+    held is the whole shelf, never the part left after narrowing — that number
+    belongs to the tab above, which names the shelf and not this reading of it.
+    """
+    how = arrangement(request, shelf)
+    how["holds"] = len(cards)
+    how.update(_facets(cards))
+    # Being asked to narrow to something the shelf does not hold is answered
+    # with the shelf. An address is typed, kept in a bookmark and followed long
+    # after the shelf it was written for has changed under it.
+    if how["decade"] not in how["decades"]:
+        how["decade"] = None
+    if how["genre"] not in how["genres"]:
+        how["genre"] = ""
+    how["narrowed"] = bool(how["decade"] or how["genre"])
+    return arrange(_narrow(cards, how), how), how
 
 
 def arrange(cards, how):
@@ -152,6 +217,8 @@ def _movie_card(movie, when, *, rating=None):
         "year": movie.release_date.year if movie.release_date else "",
         "when": when,
         "released": movie.release_date,
+        "decade": _decade_of(movie.release_date),
+        "genres": movie.genres or [],
         "rating": rating,
         "minutes": movie.runtime_minutes,
     }
@@ -168,6 +235,8 @@ def _show_card(show, when, *, rating=None, minutes=None):
         "year": show.first_air_date.year if show.first_air_date else "",
         "when": when,
         "released": show.first_air_date,
+        "decade": _decade_of(show.first_air_date),
+        "genres": show.genres or [],
         "rating": rating,
         "minutes": minutes,
     }

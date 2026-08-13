@@ -69,7 +69,10 @@ counted is the whole shelf, never the part of it being read.{% endcomment %}
 </div>
 {% if not page_obj.object_list %}
 <p class="text-secondary">
-  {% if active_tab == 'watched' %}
+  {% if shelf.narrowed %}
+    {% translate "Nothing on this shelf matches." %}
+    <a href="?tab={{ active_tab }}">{% translate "Show the whole shelf" %}</a>
+  {% elif active_tab == 'watched' %}
     {% if is_owner %}
       {% translate "Nothing watched yet." %} <a href="{% url 'search' %}">{% translate "Find a movie or series" %}</a>
     {% else %}

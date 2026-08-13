@@ -1,6 +1,7 @@
 {% load i18n %}
 {% comment %}
-How a shelf is read, above the shelf it reads.
+How a shelf is read, above the shelf it reads: what it is narrowed to, and what
+it is ordered by.
 
 A plain GET form, so the answer ends up in the address: what continues the list
 further down asks for the same thing, the back button returns to the previous
@@ -8,11 +9,34 @@ reading, and the page can be sent to somebody exactly as it is being read.
 Scripting only takes the button away — the choice is sent as it is made — which
 is why the button is what it hides and not what it adds.
 
-    shelf — what arrangement() worked out: which shelf, which ordering, which
-            way round, and everything the shelf offers to be read by
+    shelf — what read_shelf() worked out: which shelf, what it was narrowed to,
+            which ordering, which way round, and everything it could be instead
 {% endcomment %}
 <form class="shelf-controls" method="get">
     <input type="hidden" name="tab" value="{{ shelf.shelf }}">
+
+    {% if shelf.decades %}
+    <label class="shelf-controls-label" for="shelf-decade">{% translate "Decade" %}</label>
+    <select class="form-select form-select-sm shelf-controls-field" id="shelf-decade"
+            name="decade" data-shelf-control>
+        <option value="">{% translate "Any decade" %}</option>
+        {% for decade in shelf.decades %}
+        <option value="{{ decade }}"{% if decade == shelf.decade %} selected{% endif %}>{% blocktranslate %}{{ decade }}s{% endblocktranslate %}</option>
+        {% endfor %}
+    </select>
+    {% endif %}
+
+    {% if shelf.genres %}
+    <label class="shelf-controls-label" for="shelf-genre">{% translate "Genre" %}</label>
+    <select class="form-select form-select-sm shelf-controls-field" id="shelf-genre"
+            name="genre" data-shelf-control>
+        <option value="">{% translate "Any genre" %}</option>
+        {% for genre in shelf.genres %}
+        <option value="{{ genre }}"{% if genre == shelf.genre %} selected{% endif %}>{{ genre }}</option>
+        {% endfor %}
+    </select>
+    {% endif %}
+
     <label class="shelf-controls-label" for="shelf-sort">{% translate "Sort by" %}</label>
     <select class="form-select form-select-sm shelf-controls-field" id="shelf-sort"
             name="sort" data-shelf-control>
@@ -20,6 +44,7 @@ is why the button is what it hides and not what it adds.
         <option value="{{ option.key }}"{% if option.key == shelf.sort %} selected{% endif %}>{{ option.label }}</option>
         {% endfor %}
     </select>
+
     {% comment %}Named by the state it is in and the thing it does, because the
     arrow says the first only to whoever can see it.{% endcomment %}
     {% if shelf.descending %}
