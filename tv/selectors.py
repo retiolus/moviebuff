@@ -298,28 +298,37 @@ def show_progress(user, show):
 
     The total sums each season's declared episode count (see
     :func:`season_progress` for why rows would lie), so it stands for the whole
-    show even when only some seasons have been opened.
+    show even when only some seasons have been opened. The specials (season 0) are
+    counted or not by the member's own setting, so a show watched but for its
+    specials can read complete.
     """
-    total = show_episode_total(show)
+    include_specials = _progress_includes_specials(user)
+    total = show_episode_total(show, include_specials=include_specials)
     if not user.is_authenticated:
         return 0, total
-    watched = (
-        TvWatch.objects.filter(user=user, episode__season__show=show)
-        .values("episode")
-        .distinct()
-        .count()
-    )
-    return watched, total
+    watched = TvWatch.objects.filter(user=user, episode__season__show=show)
+    if not include_specials:
+        watched = watched.exclude(episode__season__season_number=0)
+    return watched.values("episode").distinct().count(), total
 
 
-def show_episode_total(show):
-    """Sum a show's episodes as TMDB counts them, falling back to rows per season."""
-    rows = (
-        TvSeason.objects.filter(show=show)
-        .annotate(ingested=Count("episodes"))
-        .values("episode_count", "ingested")
-    )
+def show_episode_total(show, *, include_specials=True):
+    """Sum a show's episodes as TMDB counts them, falling back to rows per season.
+
+    The specials are dropped when ``include_specials`` is off, so the total a
+    member's progress is measured against matches what they mean to track.
+    """
+    rows = TvSeason.objects.filter(show=show)
+    if not include_specials:
+        rows = rows.exclude(season_number=0)
+    rows = rows.annotate(ingested=Count("episodes")).values("episode_count", "ingested")
     return sum(max(row["episode_count"], row["ingested"]) for row in rows)
+
+
+def _progress_includes_specials(user):
+    """Whether a member counts a show's specials in its progress (default no)."""
+    profile = getattr(user, "userprofile", None) if user.is_authenticated else None
+    return bool(getattr(profile, "progress_includes_specials", False))
 
 
 def watched_episode_counts(user, show):

@@ -63,6 +63,25 @@ class ProgressTests(TestCase):
             TvWatch.objects.create(user=self.user, episode=episode, watched_date=NOW)
         self.assertEqual(show_progress(self.user, self.show), (4, 15))
 
+    def test_specials_are_left_out_of_show_progress_by_default(self):
+        specials = TvSeason.objects.create(show=self.show, season_number=0, episode_count=1)
+        TvEpisode.objects.create(season=specials, episode_number=1)
+        for episode in self.episodes:
+            TvWatch.objects.create(user=self.user, episode=episode, watched_date=NOW)
+        # Four of four countable episodes: the unwatched special does not hold it back.
+        self.assertEqual(show_progress(self.user, self.show), (4, 4))
+
+    def test_a_member_can_count_the_specials(self):
+        specials = TvSeason.objects.create(show=self.show, season_number=0, episode_count=1)
+        TvEpisode.objects.create(season=specials, episode_number=1)
+        profile = self.user.userprofile
+        profile.progress_includes_specials = True
+        profile.save(update_fields=["progress_includes_specials"])
+        for episode in self.episodes:
+            TvWatch.objects.create(user=self.user, episode=episode, watched_date=NOW)
+        # The special now joins the total, and it is unwatched: four of five.
+        self.assertEqual(show_progress(self.user, self.show), (4, 5))
+
 
 class RatingTests(TestCase):
     def setUp(self):
