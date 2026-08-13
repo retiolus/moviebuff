@@ -181,6 +181,17 @@ def ensure_movie(*, tmdb_id=None, imdb_id=None, **defaults) -> Movie:
 MOVIEBUFF_HOST_TTL = 3600
 
 
+def advertises_moviebuff(data: dict) -> bool:
+    """Return ``True`` if a NodeInfo document names MovieBuff as its software.
+
+    Matched case-insensitively: MovieBuff advertised ``MovieBuff`` before the
+    name was lowercased to satisfy the NodeInfo schema (``^[a-z0-9-]+$``), so a
+    peer running either side of that change has to keep resolving.
+    """
+    name = data.get("software", {}).get("name")
+    return isinstance(name, str) and name.lower() == "moviebuff"
+
+
 def is_moviebuff_host(host: str) -> bool:
     """Return ``True`` if ``host`` advertises MovieBuff via NodeInfo 2.1."""
     cache_key = f"fedi:moviebuff-host:{host}"
@@ -212,7 +223,7 @@ def is_moviebuff_host(host: str) -> bool:
         resp2 = requests.get(href, headers=headers, timeout=3)
         resp2.raise_for_status()
         data = resp2.json()
-        result = data.get("software", {}).get("name") == "MovieBuff"
+        result = advertises_moviebuff(data)
     except (requests.RequestException, ValueError, KeyError):
         result = False
     cache.set(cache_key, result, MOVIEBUFF_HOST_TTL)
@@ -230,7 +241,7 @@ def is_moviebuff_actor(actor_id: str, data: dict) -> bool:
         try:
             resp = requests.get(nodeinfo, headers=headers, timeout=3)
             resp.raise_for_status()
-            return resp.json().get("software", {}).get("name") == "MovieBuff"
+            return advertises_moviebuff(resp.json())
         except requests.RequestException:
             return False
     host = urlparse(actor_id).hostname or ""

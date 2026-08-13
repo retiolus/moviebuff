@@ -16,6 +16,7 @@ from django.utils import timezone
 from urllib.parse import urlparse
 from math import ceil
 from datetime import timedelta
+from functools import wraps
 import json
 import re
 import time
@@ -635,121 +636,120 @@ def follow_state_remote(request, actor_host, username):
     return render(request, "fedi/components/follow_button.html", {"follow": panel})
 
 
+NODEINFO_SCHEMA = "http://nodeinfo.diaspora.software/ns/schema/"
+# Identity of the software, not of the instance. The NodeInfo schema constrains
+# software.name to ^[a-z0-9-]+$, and peers match on it to spot a sibling server,
+# so this string is a constant rather than a deployment setting.
+NODEINFO_SOFTWARE_NAME = "moviebuff"
+NODEINFO_REPOSITORY = "https://codeberg.org/retiolus/moviebuff"
+NODEINFO_HOMEPAGE = "https://codeberg.org/retiolus/moviebuff"
+
+
+def nodeinfo_public(view):
+    """Let browsers read NodeInfo: crawlers like FediDB fetch it client-side."""
+
+    @wraps(view)
+    def wrapper(request, *args, **kwargs):
+        if request.method == "OPTIONS":
+            response = HttpResponse(status=204)
+        else:
+            response = view(request, *args, **kwargs)
+        response["Access-Control-Allow-Origin"] = "*"
+        response["Access-Control-Allow-Methods"] = "GET, HEAD, OPTIONS"
+        response["Access-Control-Max-Age"] = "86400"
+        return response
+
+    return wrapper
+
+
+def _nodeinfo_active_users(since):
+    """Count local accounts that published anything since ``since``."""
+    return (
+        FediActivity.objects.filter(created_at__gte=since, deleted_at__isnull=True)
+        .values("actor__user_id")
+        .distinct()
+        .count()
+    )
+
+
+def _nodeinfo_document(version):
+    """Build the NodeInfo document for schema ``version``."""
+    User = get_user_model()
+    now = timezone.now()
+    software = {
+        "name": NODEINFO_SOFTWARE_NAME,
+        "version": settings.MOVIEBUFF_VERSION,
+    }
+    if version == "2.1":
+        # 2.0 pins additionalProperties to false; these two arrived with 2.1.
+        software["repository"] = NODEINFO_REPOSITORY
+        software["homepage"] = NODEINFO_HOMEPAGE
+    return {
+        "version": version,
+        "software": software,
+        "protocols": ["activitypub"],
+        "services": {"inbound": [], "outbound": []},
+        "openRegistrations": settings.NODEINFO_OPEN_REGISTRATIONS,
+        "usage": {
+            "users": {
+                "total": User.objects.count(),
+                "activeMonth": _nodeinfo_active_users(now - timedelta(days=30)),
+                "activeHalfyear": _nodeinfo_active_users(now - timedelta(days=180)),
+            },
+            "localPosts": FediActivity.objects.filter(
+                type="Create", payload__object__type="Note", deleted_at__isnull=True
+            ).count(),
+        },
+        "metadata": {
+            "nodeName": settings.NODEINFO_NODE_NAME,
+            "nodeDescription": settings.NODEINFO_NODE_DESCRIPTION,
+        },
+    }
+
+
+def _nodeinfo_response(version):
+    """Serve a NodeInfo document under the content type its schema calls for."""
+    response = JsonResponse(_nodeinfo_document(version))
+    response["Content-Type"] = (
+        f'application/json; profile="{NODEINFO_SCHEMA}{version}#"'
+    )
+    return response
+
+
+@nodeinfo_public
 def nodeinfo_wellknown(request):
-    """Expose NodeInfo discovery document."""
-    href_21 = request.build_absolute_uri(reverse("nodeinfo_2_1"))
-    href_20 = request.build_absolute_uri(reverse("nodeinfo_2_0"))
+    """Point discovery at the NodeInfo documents this server serves."""
+    if not settings.ACTIVITYPUB_ENABLED:
+        raise Http404
     data = {
         "links": [
             {
-                "rel": "http://nodeinfo.diaspora.software/ns/schema/2.1",
-                "href": href_21,
+                "rel": f"{NODEINFO_SCHEMA}2.1",
+                "href": request.build_absolute_uri(reverse("nodeinfo_2_1")),
             },
             {
-                "rel": "http://nodeinfo.diaspora.software/ns/schema/2.0",
-                "href": href_20,
+                "rel": f"{NODEINFO_SCHEMA}2.0",
+                "href": request.build_absolute_uri(reverse("nodeinfo_2_0")),
             },
         ]
     }
     return JsonResponse(data)
 
 
+@nodeinfo_public
 def nodeinfo_2_1(request):
-    """Expose basic NodeInfo 2.1 metadata."""
+    """Expose NodeInfo 2.1 metadata."""
     if not settings.ACTIVITYPUB_ENABLED:
         raise Http404
-    User = get_user_model()
-    now = timezone.now()
-    since_30 = now - timedelta(days=30)
-    since_180 = now - timedelta(days=180)
-    active_month = (
-        FediActivity.objects.filter(
-            created_at__gte=since_30, deleted_at__isnull=True
-        )
-        .values("actor__user_id")
-        .distinct()
-        .count()
-    )
-    active_halfyear = (
-        FediActivity.objects.filter(
-            created_at__gte=since_180, deleted_at__isnull=True
-        )
-        .values("actor__user_id")
-        .distinct()
-        .count()
-    )
-    local_posts = FediActivity.objects.filter(
-        type="Create", payload__object__type="Note", deleted_at__isnull=True
-    ).count()
-    data = {
-        "version": "2.1",
-        "software": {
-            "name": "MovieBuff",
-            "version": settings.MOVIEBUFF_VERSION,
-        },
-        "protocols": ["activitypub"],
-        "services": {"inbound": [], "outbound": []},
-        "openRegistrations": True,
-        "usage": {
-            "users": {
-                "total": User.objects.count(),
-                "activeMonth": active_month,
-                "activeHalfyear": active_halfyear,
-            },
-            "localPosts": local_posts,
-        },
-        "metadata": {},
-    }
-    return JsonResponse(data)
+    return _nodeinfo_response("2.1")
 
 
+@nodeinfo_public
 def nodeinfo_2_0(request):
-    """Expose basic NodeInfo 2.0 metadata (compat)."""
+    """Expose NodeInfo 2.0 metadata (compat)."""
     if not settings.ACTIVITYPUB_ENABLED:
         raise Http404
-    User = get_user_model()
-    now = timezone.now()
-    since_30 = now - timedelta(days=30)
-    since_180 = now - timedelta(days=180)
-    active_month = (
-        FediActivity.objects.filter(
-            created_at__gte=since_30, deleted_at__isnull=True
-        )
-        .values("actor__user_id")
-        .distinct()
-        .count()
-    )
-    active_halfyear = (
-        FediActivity.objects.filter(
-            created_at__gte=since_180, deleted_at__isnull=True
-        )
-        .values("actor__user_id")
-        .distinct()
-        .count()
-    )
-    local_posts = FediActivity.objects.filter(
-        type="Create", payload__object__type="Note", deleted_at__isnull=True
-    ).count()
-    data = {
-        "version": "2.0",
-        "software": {
-            "name": "MovieBuff",
-            "version": settings.MOVIEBUFF_VERSION,
-        },
-        "protocols": ["activitypub"],
-        "services": {"inbound": [], "outbound": []},
-        "openRegistrations": True,
-        "usage": {
-            "users": {
-                "total": User.objects.count(),
-                "activeMonth": active_month,
-                "activeHalfyear": active_halfyear,
-            },
-            "localPosts": local_posts,
-        },
-        "metadata": {},
-    }
-    return JsonResponse(data)
+    return _nodeinfo_response("2.0")
 
 
 def moviebuff_wellknown(request):
