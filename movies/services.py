@@ -1,8 +1,8 @@
 """Keeping a movie's catalogue record, and what it needs beyond its own row.
 
-Two jobs, both of them about a film and the outside world: refreshing the record
-from TMDB, and giving a page of search results the names TMDB does not put in
-them.
+Three jobs, all of them about a film and the outside world: refreshing the
+record from TMDB, giving a page of search results the names TMDB does not put
+in them, and reading the external rating strip out of cache.
 """
 
 import datetime
