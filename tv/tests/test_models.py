@@ -149,7 +149,7 @@ class ShelfTests(TestCase):
     def test_two_members_may_shelve_the_same_subject(self):
         other = User.objects.create_user("other", password="pass-for-tests")
         TvShelf.objects.create(user=self.user, show=self.show, state=TvShelf.WATCHING)
-        TvShelf.objects.create(user=other, show=self.show, state=TvShelf.WISHLIST)
+        TvShelf.objects.create(user=other, show=self.show, state=TvShelf.WATCHLIST)
         self.assertEqual(TvShelf.objects.filter(show=self.show).count(), 2)
 
     def test_a_grade_outside_the_scale_is_refused(self):

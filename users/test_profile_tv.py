@@ -43,7 +43,7 @@ class ProfileHoldsBothKindsTests(TestCase):
         self.assertContains(response, self.show.get_absolute_url())
 
     def test_a_wished_show_sits_on_the_watchlist_and_not_the_watched_tab(self):
-        TvShelf.objects.create(user=self.user, show=self.show, state=TvShelf.WISHLIST)
+        TvShelf.objects.create(user=self.user, show=self.show, state=TvShelf.WATCHLIST)
 
         self.assertContains(self.client.get(self.url("watchlist")), self.show.get_absolute_url())
         self.assertNotContains(self.client.get(self.url("watched")), self.show.get_absolute_url())
@@ -77,7 +77,7 @@ class ProfileHoldsBothKindsTests(TestCase):
 
     def test_a_wished_film_and_a_wished_show_share_the_watchlist(self):
         Watchlist.objects.create(user=self.user, movie=self.movie)
-        TvShelf.objects.create(user=self.user, show=self.show, state=TvShelf.WISHLIST)
+        TvShelf.objects.create(user=self.user, show=self.show, state=TvShelf.WATCHLIST)
 
         response = self.client.get(self.url("watchlist"))
 

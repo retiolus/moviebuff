@@ -8,14 +8,21 @@ shown here when there is nothing else to show.
     <div class="d-flex gap-3">
         <div class="activity-poster flex-shrink-0">
             <div class="ratio ratio-2x3">
-                {% if card.poster %}
-                    {# Decorative: the title is right beside it, and naming the movie twice only makes the card longer to listen to. #}
-                    <img src="{{ card.poster }}" class="img-fluid w-100 h-100 object-fit-cover rounded" alt="" loading="lazy">
-                {% else %}
-                    <div class="bg-body-secondary d-flex align-items-center justify-content-center rounded" style="height:100%;">
-                        <i class="bi bi-film text-secondary fs-4" aria-hidden="true"></i>
-                    </div>
-                {% endif %}
+                {% comment %}
+                The poster opens the same page the title does — our own when we
+                hold the subject, the peer's note only when we do not — so the
+                obvious thing to click is not a dead image.
+                {% endcomment %}
+                <a href="{{ card.href }}" class="d-block text-decoration-none"{% if card.headline %} aria-label="{{ card.headline }}"{% endif %}>
+                    {% if card.poster %}
+                        {# Decorative: the title is right beside it, and naming the movie twice only makes the card longer to listen to. #}
+                        <img src="{{ card.poster }}" class="img-fluid w-100 h-100 object-fit-cover rounded" alt="" loading="lazy">
+                    {% else %}
+                        <div class="bg-body-secondary d-flex align-items-center justify-content-center rounded w-100 h-100">
+                            <i class="bi bi-film text-secondary fs-4" aria-hidden="true"></i>
+                        </div>
+                    {% endif %}
+                </a>
             </div>
         </div>
         <div class="flex-grow-1 min-w-0">

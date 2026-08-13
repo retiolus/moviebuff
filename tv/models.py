@@ -364,12 +364,17 @@ class TvShelf(SubjectMixin, models.Model):
     a season's progress is derived from the episode viewings, never counted here.
     """
 
-    WISHLIST = "wishlist"
+    # The standing a member sets by hand, spelled the way a movie spells it:
+    # "watchlist", not NeoDB's "wishlist". The wire word stays NeoDB's — the
+    # translation lives at the federation boundary (``SHELF_STATE_TO_WIRE``), not
+    # in the catalogue — so what a member stores reads the same for a film and a
+    # show.
+    WATCHLIST = "watchlist"
     WATCHING = "watching"
     WATCHED = "watched"
     DROPPED = "dropped"
     STATE_CHOICES = [
-        (WISHLIST, "Wishlist"),
+        (WATCHLIST, "Watchlist"),
         (WATCHING, "Watching"),
         (WATCHED, "Watched"),
         (DROPPED, "Dropped"),

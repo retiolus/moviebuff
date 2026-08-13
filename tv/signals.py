@@ -37,7 +37,7 @@ PUBLIC = "https://www.w3.org/ns/activitystreams#Public"
 # How each shelf standing reads as the opening verb of the sentence a peer with
 # no TV support falls back to showing.
 STATE_VERBS = {
-    "wishlist": "Want to watch",
+    "watchlist": "Want to watch",
     "watching": "Watching",
     "watched": "Watched",
     "dropped": "Dropped",
@@ -66,7 +66,7 @@ def _publish_shelf(profile, state) -> bool:
     """Whether a shelf change of ``state`` may leave this server."""
     if not (settings.ACTIVITYPUB_ENABLED and profile and profile.fedi_enabled):
         return False
-    if state == TvShelf.WISHLIST:
+    if state == TvShelf.WATCHLIST:
         return profile.fedi_watchlist
     return profile.fedi_watched
 
@@ -201,7 +201,7 @@ def _delete_tv_note(user, row):
         transaction.on_commit(lambda: enqueue_fanout(act))
 
 
-# --- Shelf: the standing (wishlist / watching / watched / dropped) -----------
+# --- Shelf: the standing (watchlist / watching / watched / dropped) ----------
 
 
 @receiver(pre_save, sender=TvShelf)

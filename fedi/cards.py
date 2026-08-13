@@ -174,7 +174,11 @@ def build_card(
     if movie:
         released = release_date_of(movie)
         year = released.year if released else None
-        headline = f"{movie.title} ({year})" if year else movie.title
+        titled = f"{movie.title} ({year})" if year else movie.title
+        # A movie held but not yet enriched carries no title of its own; the
+        # peer's name for it keeps the card's link to our page from rendering
+        # blank, which is the only thing that would send the reader off-site.
+        headline = titled or tag_name
         href = movie_page
     else:
         headline = tag_name
@@ -228,7 +232,9 @@ def _tv_card(obj: dict, *, created, replies, visibility, author_handle, author_u
     tag_href, tag_name = tv_reference(obj)
     if subject is not None:
         level = level_of(subject)
-        headline = tv_subject_label(subject, level)
+        # A subject held but not yet enriched carries no title; fall back to the
+        # peer's name so the card's link to our page is never blank.
+        headline = tv_subject_label(subject, level) or tag_name
         href = subject.get_absolute_url()
         poster = show_of(subject, level).poster_url_card
     else:

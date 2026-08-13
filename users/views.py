@@ -19,7 +19,7 @@ from hashlib import md5
 from .forms import RegisterForm
 from movies.models import Watchlist, CustomWatchlist, CustomWatchlistItem, Movie
 from movies.selectors import watched_movies
-from tv.selectors import watched_shows, wishlist_shows
+from tv.selectors import watched_shows, watchlist_shows
 from fedi.models import (
     FediActivity,
     FediReply,
@@ -344,7 +344,7 @@ def _profile_counts(user, actor, *, include_followers: bool, known=None) -> dict
         ("watched", lambda: watched_movies(user).count() + watched_shows(user).count()),
         (
             "watchlist",
-            lambda: Watchlist.objects.filter(user=user).count() + wishlist_shows(user).count(),
+            lambda: Watchlist.objects.filter(user=user).count() + watchlist_shows(user).count(),
         ),
         ("lists", lambda: CustomWatchlist.objects.filter(users=user).count()),
     ):
@@ -392,7 +392,7 @@ def _watchlist_cards(user):
         Watchlist.objects.filter(user=user).select_related("movie").order_by("-added_date")
     )
     cards = [_movie_poster_card(row.movie, row.added_date) for row in rows]
-    cards += [_show_poster_card(shelf.show, shelf.updated_at) for shelf in wishlist_shows(user)]
+    cards += [_show_poster_card(shelf.show, shelf.updated_at) for shelf in watchlist_shows(user)]
     cards.sort(key=lambda card: card["when"], reverse=True)
     return cards
 
