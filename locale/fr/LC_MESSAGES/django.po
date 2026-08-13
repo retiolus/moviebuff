@@ -865,10 +865,6 @@ msgstr ""
 "Suivez ce que vous regardez, découvrez de nouveaux favoris et partagez vos "
 "critiques — le tout dans une interface simple et rapide."
 
-#: users/templates/users/home.html:18
-msgid "Search for a movie"
-msgstr "Chercher un film"
-
 #: users/templates/users/home.html:19
 msgid "Search for a movie…"
 msgstr "Chercher un film…"
@@ -1121,6 +1117,9 @@ msgstr "Vérifiez l'orthographe, ou essayez le titre original."
 msgid "Dropped"
 msgstr "Abandonné"
 
+msgid "Edit your log of episode %(number)s"
+msgstr "Modifier votre visionnage de l'épisode %(number)s"
+
 msgid "Episode %(number)s"
 msgstr "Épisode %(number)s"
 
@@ -1145,6 +1144,9 @@ msgstr "Journaliser"
 
 msgid "Log %(subject)s"
 msgstr "Journaliser %(subject)s"
+
+msgid "Log episode %(number)s"
+msgstr "Enregistrer l'épisode %(number)s"
 
 msgid "Log in to track this, rate it and write a review."
 msgstr "Connectez-vous pour le suivre, le noter et écrire une critique."
@@ -1221,6 +1223,9 @@ msgstr "Ce changement d'étagère n'a pas pu être appliqué."
 
 msgid "That show could not be found."
 msgstr "Cette série est introuvable."
+
+msgid "That film could not be found."
+msgstr "Ce film est introuvable."
 
 msgid "Viewing removed."
 msgstr "Visionnage supprimé."
@@ -1413,6 +1418,169 @@ msgstr "Score Metacritic"
 #: moviebuff/templates/moviebuff/components/rating_badges.html:0
 msgid "Trakt rating"
 msgstr "Note Trakt"
+
+msgid "$%(amount)s"
+msgstr "%(amount)s $"
+
+msgid "%(minutes)s minutes"
+msgstr "%(minutes)s minutes"
+
+msgid "Anime"
+msgstr "Anime"
+
+msgid "Budget"
+msgstr "Budget"
+
+msgid "Cancelled"
+msgstr "Annulé"
+
+msgid "Details"
+msgstr "Fiche technique"
+
+msgid "Digital release"
+msgstr "Sortie numérique"
+
+msgid "Ended"
+msgstr "Terminée"
+
+msgid "Episode runtime"
+msgstr "Durée d'un épisode"
+
+msgid "First air date"
+msgstr "Première diffusion"
+
+msgid "In production"
+msgstr "En production"
+
+msgid "Networks"
+msgstr "Chaînes"
+
+msgid "Next air date"
+msgstr "Prochaine diffusion"
+
+msgid "Original language"
+msgstr "Langue originale"
+
+msgid "Original title"
+msgstr "Titre original"
+
+msgid "Physical release"
+msgstr "Sortie physique"
+
+msgid "Pilot"
+msgstr "Pilote"
+
+msgid "Planned"
+msgstr "Prévu"
+
+msgid "Post-production"
+msgstr "Post-production"
+
+msgid "Production countries"
+msgstr "Pays de production"
+
+msgid "Release dates"
+msgstr "Dates de sortie"
+
+msgid "Released"
+msgstr "Sorti"
+
+msgid "Returning series"
+msgstr "Série en cours"
+
+msgid "Revenue"
+msgstr "Recettes"
+
+msgid "Rumoured"
+msgstr "Rumeur"
+
+msgid "Series type"
+msgstr "Type de série"
+
+msgid "Status"
+msgstr "Statut"
+
+msgid "Studios"
+msgstr "Studios"
+
+msgid "Theatrical release"
+msgstr "Sortie en salle"
+
+#: moviebuff/shelves.py:67
+msgid "Name"
+msgstr "Nom"
+
+#: moviebuff/shelves.py:68
+msgid "Release date"
+msgstr "Date de sortie"
+
+#: moviebuff/shelves.py:70
+msgid "Length"
+msgstr "Durée"
+
+#: moviebuff/shelves.py:74
+msgid "Recently watched"
+msgstr "Vus récemment"
+
+#: moviebuff/shelves.py:75
+msgid "Recently added"
+msgstr "Ajoutés récemment"
+
+#: moviebuff/templates/moviebuff/components/shelf_controls.html:17
+msgid "Sort by"
+msgstr "Trier par"
+
+#: moviebuff/templates/moviebuff/components/shelf_controls.html:27
+msgid "Reading downwards. Turn the order around."
+msgstr "Ordre décroissant. Inverser l'ordre."
+
+#: moviebuff/templates/moviebuff/components/shelf_controls.html:29
+msgid "Reading upwards. Turn the order around."
+msgstr "Ordre croissant. Inverser l'ordre."
+
+#: moviebuff/templates/moviebuff/components/shelf_controls.html:36
+msgid "Apply"
+msgstr "Appliquer"
+
+#: moviebuff/templates/moviebuff/components/shelf_controls.html:24
+msgid "Decade"
+msgstr "Décennie"
+
+#: moviebuff/templates/moviebuff/components/shelf_controls.html:27
+msgid "Any decade"
+msgstr "Toutes les décennies"
+
+#: moviebuff/templates/moviebuff/components/shelf_controls.html:29
+msgid "%(decade)ss"
+msgstr "années %(decade)s"
+
+#: moviebuff/templates/moviebuff/components/shelf_controls.html:36
+msgid "Genre"
+msgstr "Genre"
+
+#: moviebuff/templates/moviebuff/components/shelf_controls.html:39
+msgid "Any genre"
+msgstr "Tous les genres"
+
+#: users/templates/users/user_profile.html:73
+msgid "Nothing on this shelf matches."
+msgstr "Rien ne correspond sur cette étagère."
+
+#: users/templates/users/user_profile.html:74
+msgid "Show the whole shelf"
+msgstr "Afficher toute l'étagère"
+
+#: moviebuff/templates/moviebuff/components/shelf_controls.html:18
+msgid "How to show this shelf"
+msgstr "Comment afficher cette étagère"
+
+#: moviebuff/templates/moviebuff/components/shelf_controls.html:22
+msgid "Posters"
+msgstr "Affiches"
+
+#: users/templates/users/user_profile.html:70
+msgid "Nothing said about this shelf yet."
+msgstr "Rien n'a encore été dit sur cette étagère."
 
 #~ msgid "My dashboard"
 #~ msgstr "Mon tableau de bord"

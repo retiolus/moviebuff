@@ -9,6 +9,10 @@
     <link href="{% static 'vendor/bootstrap/bootstrap.min.css' %}" rel="stylesheet">
     <link href="{% static 'vendor/bootstrap-icons/bootstrap-icons.css' %}" rel="stylesheet">
     <link href="{% static 'css/app.css' %}" rel="stylesheet">
+    {% comment %}Said here and not once the page has been drawn: what this hides
+    is a control that would otherwise appear and be taken away again in front of
+    the reader.{% endcomment %}
+    <script>document.documentElement.setAttribute('data-scripted', '');</script>
     {% block head_extra %}{% endblock %}
 </head>
 <body class="app-body">
@@ -54,6 +58,7 @@
     <script src="{% static 'vendor/bootstrap/bootstrap.bundle.min.js' %}"></script>
     <script src="{% static 'vendor/htmx/htmx.min.js' %}" defer></script>
     <script src="{% static 'js/infinite_scroll.js' %}" defer></script>
+    <script src="{% static 'js/shelf_controls.js' %}" defer></script>
     <script>
         document.querySelectorAll('.toast').forEach(toastEl => {
             const t = new bootstrap.Toast(toastEl);

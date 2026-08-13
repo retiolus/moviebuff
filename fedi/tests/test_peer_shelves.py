@@ -1,0 +1,260 @@
+"""A peer's shelves, read out of the marks their account published."""
+
+from datetime import timedelta
+
+from django.test import TestCase, override_settings
+from django.urls import reverse
+from django.utils import timezone
+
+from fedi.models import FediRemoteActivity, FediRemoteActor
+from fedi.shelves import peer_shelves
+from moviebuff.shelves import WATCHED, WATCHLIST
+from movies.models import Movie
+from tv.models import TvShow
+
+ACTOR_ID = "https://peer.example/actors/bob"
+
+
+class PeerShelfTests(TestCase):
+    def setUp(self):
+        self.peer = FediRemoteActor.objects.create(
+            id=ACTOR_ID, username="bob", host="peer.example", is_moviebuff=True
+        )
+        self.counter = 0
+
+    def mark(self, obj, **extra):
+        """Store one mark the way the inbox would have."""
+        self.counter += 1
+        ap_id = f"{ACTOR_ID}/act/{self.counter}"
+        obj = {"id": f"{ACTOR_ID}/note/{self.counter}", "type": "Note", **obj}
+        return FediRemoteActivity.objects.create(
+            remote_actor=self.peer,
+            ap_id=ap_id,
+            type="Create",
+            payload={"id": ap_id, "type": "Create", "object": obj},
+            **extra,
+        )
+
+    def film(self, tmdb_id, title):
+        return Movie.objects.create(
+            tmdb_id=tmdb_id, title=title, tmdb_poster_path=f"/{tmdb_id}.jpg"
+        )
+
+    def series(self, tmdb_id, title):
+        return TvShow.objects.create(
+            tmdb_id=tmdb_id, title=title, tmdb_poster_path=f"/{tmdb_id}.jpg"
+        )
+
+    def watched_film(self, movie, *, day=None, rating=None):
+        obj = {
+            "content": "Watched it.",
+            "movieAction": "watched",
+            "movie": {"tmdb_id": movie.tmdb_id},
+        }
+        if day:
+            obj["startTime"] = day
+        if rating is not None:
+            obj["rating"] = rating
+        return self.mark(obj)
+
+    def test_a_film_a_peer_watched_stands_on_their_watched_shelf(self):
+        movie = self.film(1, "Gladiator")
+        self.watched_film(movie)
+
+        shelves = peer_shelves(self.peer)
+
+        self.assertEqual([card["title"] for card in shelves[WATCHED]], ["Gladiator"])
+        self.assertEqual(shelves[WATCHLIST], [])
+
+    def test_a_film_a_peer_means_to_watch_stands_on_their_watchlist(self):
+        movie = self.film(2, "Heat")
+        self.mark(
+            {
+                "content": "Added to watchlist.",
+                "movieAction": "watchlist",
+                "movie": {"tmdb_id": movie.tmdb_id},
+            }
+        )
+
+        shelves = peer_shelves(self.peer)
+
+        self.assertEqual([card["title"] for card in shelves[WATCHLIST]], ["Heat"])
+        self.assertEqual(shelves[WATCHED], [])
+
+    def test_a_film_wished_for_and_then_watched_has_left_the_watchlist(self):
+        movie = self.film(3, "Se7en")
+        self.mark(
+            {
+                "content": "Added to watchlist.",
+                "movieAction": "watchlist",
+                "movie": {"tmdb_id": movie.tmdb_id},
+            }
+        )
+        self.watched_film(movie)
+
+        shelves = peer_shelves(self.peer)
+
+        self.assertEqual([card["title"] for card in shelves[WATCHED]], ["Se7en"])
+        self.assertEqual(shelves[WATCHLIST], [])
+
+    def test_a_shelf_holds_a_title_once_however_often_it_was_marked(self):
+        movie = self.film(4, "Alien")
+        self.watched_film(movie)
+        self.watched_film(movie)
+
+        self.assertEqual(len(peer_shelves(self.peer)[WATCHED]), 1)
+
+    def test_a_mark_is_dated_by_the_day_it_says_rather_than_the_day_it_arrived(self):
+        recent = self.film(5, "Recent")
+        old = self.film(6, "Old")
+        self.watched_film(old, day="2005-04-01T00:00:00+00:00")
+        self.watched_film(recent, day="2024-04-01T00:00:00+00:00")
+
+        watched = peer_shelves(self.peer)[WATCHED]
+
+        self.assertEqual([card["title"] for card in watched], ["Recent", "Old"])
+        self.assertEqual(watched[1]["when"].year, 2005)
+
+    def test_a_grade_a_peer_gave_travels_with_the_card(self):
+        movie = self.film(7, "Graded")
+        self.watched_film(movie, rating=4.5)
+
+        self.assertEqual(peer_shelves(self.peer)[WATCHED][0]["rating"], 4.5)
+
+    def test_a_title_this_server_does_not_hold_cannot_be_drawn(self):
+        self.mark(
+            {
+                "content": "Watched it.",
+                "movieAction": "watched",
+                "movie": {"tmdb_id": 999},
+            }
+        )
+
+        self.assertEqual(peer_shelves(self.peer)[WATCHED], [])
+
+    def test_a_reply_or_anything_unclassified_is_on_no_shelf(self):
+        movie = self.film(8, "Mentioned")
+        self.mark({"content": f"Thoughts about {movie.title}."})
+
+        shelves = peer_shelves(self.peer)
+
+        self.assertEqual(shelves[WATCHED], [])
+        self.assertEqual(shelves[WATCHLIST], [])
+
+
+class PeerTvShelfTests(PeerShelfTests):
+    """A show a peer marked is read the same way, and rolls up to the show."""
+
+    def episode_mark(self, show, state, *, season=1, episode=1, day=None):
+        obj = {
+            "content": "Watched it.",
+            "watchState": state,
+            "tv": {
+                "type": "episode",
+                "tmdb_id": show.tmdb_id,
+                "season_number": season,
+                "episode_number": episode,
+            },
+            "tag": [{"type": "TVEpisode", "href": "https://peer.example/tv/1"}],
+        }
+        if day:
+            obj["startTime"] = day
+        return self.mark(obj)
+
+    def test_a_show_a_peer_means_to_watch_stands_on_their_watchlist(self):
+        show = self.series(100, "Severance")
+        self.mark(
+            {
+                "content": "Want to watch Severance.",
+                "watchState": "wishlist",
+                "tv": {"type": "show", "tmdb_id": show.tmdb_id},
+                "tag": [{"type": "TVShow", "href": "https://peer.example/tv/1"}],
+            }
+        )
+
+        shelves = peer_shelves(self.peer)
+
+        self.assertEqual([card["title"] for card in shelves[WATCHLIST]], ["Severance"])
+
+    def test_every_episode_of_a_show_stands_as_the_one_show(self):
+        show = self.series(101, "Shogun")
+        self.episode_mark(show, "progress", episode=1)
+        self.episode_mark(show, "progress", episode=2)
+
+        watched = peer_shelves(self.peer)[WATCHED]
+
+        self.assertEqual([card["title"] for card in watched], ["Shogun"])
+
+    def test_a_show_watched_long_ago_rises_on_a_newly_marked_episode(self):
+        show = self.series(102, "Older")
+        recent = self.film(9, "Recent film")
+        self.episode_mark(show, "complete", episode=1, day="2005-04-01T00:00:00+00:00")
+        self.watched_film(
+            recent, day=(timezone.now() - timedelta(days=2)).isoformat()
+        )
+        self.assertEqual(
+            [card["title"] for card in peer_shelves(self.peer)[WATCHED]],
+            ["Recent film", "Older"],
+        )
+
+        self.episode_mark(show, "progress", episode=2, day=timezone.now().isoformat())
+
+        self.assertEqual(
+            [card["title"] for card in peer_shelves(self.peer)[WATCHED]],
+            ["Older", "Recent film"],
+        )
+
+    def test_a_show_a_peer_dropped_stands_on_neither_shelf(self):
+        show = self.series(103, "Dropped")
+        self.episode_mark(show, "dropped")
+
+        shelves = peer_shelves(self.peer)
+
+        self.assertEqual(shelves[WATCHED], [])
+        self.assertEqual(shelves[WATCHLIST], [])
+
+
+@override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
+class PeerShelfViewTests(TestCase):
+    """A peer's shelf can be read as its marks, the way a member's can."""
+
+    def setUp(self):
+        self.peer = FediRemoteActor.objects.create(
+            id=ACTOR_ID, username="bob", host="peer.example", is_moviebuff=True
+        )
+        self.movie = Movie.objects.create(
+            tmdb_id=98, title="Gladiator", tmdb_poster_path="/g.jpg"
+        )
+        FediRemoteActivity.objects.create(
+            remote_actor=self.peer,
+            ap_id=f"{ACTOR_ID}/act/1",
+            type="Create",
+            payload={
+                "id": f"{ACTOR_ID}/act/1",
+                "type": "Create",
+                "object": {
+                    "id": f"{ACTOR_ID}/note/1",
+                    "type": "Note",
+                    "content": "Watched Gladiator.",
+                    "movieAction": "watched",
+                    "movie": {"tmdb_id": 98},
+                },
+            },
+        )
+
+    def page(self, query):
+        return self.client.get(
+            reverse("remote_profile", args=["peer.example", "bob"]) + f"?{query}"
+        ).content.decode()
+
+    def test_a_peer_s_shelf_opens_on_its_posters(self):
+        body = self.page("tab=watched")
+
+        self.assertIn(f'data-item-key="movie-{self.movie.id}"', body)
+
+    def test_a_peer_s_shelf_can_be_read_as_the_marks_behind_it(self):
+        body = self.page("tab=watched&view=activity")
+
+        self.assertNotIn(f'data-item-key="movie-{self.movie.id}"', body)
+        self.assertIn('role="feed"', body)
+        self.assertIn('href="?tab=watched"', body)

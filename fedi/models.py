@@ -114,6 +114,11 @@ class FediActivity(models.Model):
     payload = models.JSONField()
     # What ``payload["object"]["id"]`` says, kept where it can be indexed.
     object_id = models.CharField(max_length=NOTE_ID_MAX, blank=True, default="", db_index=True)
+    # Which shelf the note puts its subject on, worked out on the way out the
+    # way ``FediRemoteActivity`` works it out on the way in. A member's own page
+    # can show the marks behind a shelf rather than the shelf, and picking them
+    # out of the payloads would mean reading every note to draw twenty.
+    action = models.CharField(max_length=20, blank=True, default="")
     visibility = models.CharField(max_length=20, default="public")
     deleted_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -127,12 +132,16 @@ class FediActivity(models.Model):
         ]
 
     def save(self, *args, **kwargs):
+        from fedi.cards import note_action
+
         self.object_id = note_id_of(self.payload)
+        obj = self.payload.get("object") if isinstance(self.payload, dict) else None
+        self.action = note_action(obj) if isinstance(obj, dict) else ""
         fields = kwargs.get("update_fields")
         # An edit rewrites the payload in place and says which columns it
-        # touched; the note it now carries is one of them.
+        # touched; what the note now carries is one of them.
         if fields is not None and "payload" in fields:
-            kwargs["update_fields"] = [*fields, "object_id"]
+            kwargs["update_fields"] = [*fields, "object_id", "action"]
         super().save(*args, **kwargs)
 
 
@@ -228,6 +237,30 @@ class FediRemoteActivity(models.Model):
     # shows one of them; reading the payload to find out would mean reading
     # every payload.
     action = models.CharField(max_length=20, blank=True, default="")
+    # Which title the mark is about, filed once the subject exists — see
+    # ``fedi.services.remote_sync``, which resolves it as the note arrives. A
+    # shelf is a page of titles, and finding them by opening one payload per
+    # mark would mean reading a whole account to draw a screenful of it.
+    movie = models.ForeignKey(
+        "movies.Movie",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="remote_marks",
+    )
+    show = models.ForeignKey(
+        "tv.TvShow",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="remote_marks",
+    )
+    # Where the mark stands in time: the day it says the thing was seen, failing
+    # that the day it was posted. Empty when it says neither, and then — and only
+    # then — the day it reached us stands in. A mark posted today about a viewing
+    # from 2023 belongs among the things of 2023.
+    marked_at = models.DateTimeField(null=True, blank=True)
+    rating = models.FloatField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -238,14 +271,30 @@ class FediRemoteActivity(models.Model):
     def save(self, *args, **kwargs):
         # Imported here and not at module scope: what reads a note imports what
         # stores one, so naming it up here would close the circle.
-        from fedi.cards import note_action
+        from fedi.cards import note_action, note_moment, note_rating
+        from fedi.shelves import title_named_by
 
         self.object_id = note_id_of(self.payload)
         obj = self.payload.get("object") if isinstance(self.payload, dict) else None
-        self.action = note_action(obj) if isinstance(obj, dict) else ""
+        obj = obj if isinstance(obj, dict) else {}
+        self.action = note_action(obj) if obj else ""
+        self.marked_at = note_moment(obj) if obj else None
+        self.rating = note_rating(obj) if obj else None
+        # Whatever the payload names and this server already holds. A title it
+        # names and we have never seen is filed by the ingestion that fetches it,
+        # once it exists — see fedi.services.remote_sync.
+        self.movie, self.show = title_named_by(obj) if obj else (None, None)
         fields = kwargs.get("update_fields")
         if fields is not None and "payload" in fields:
-            kwargs["update_fields"] = [*fields, "object_id", "action"]
+            kwargs["update_fields"] = [
+                *fields,
+                "object_id",
+                "action",
+                "marked_at",
+                "rating",
+                "movie",
+                "show",
+            ]
         super().save(*args, **kwargs)
 
 

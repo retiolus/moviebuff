@@ -39,6 +39,16 @@ from fedi.utils_remote import (
 from fedi.utils import enqueue_fanout, ap_actor
 from fedi.selectors import follow_counts, follow_panel, newest_per_note
 from moviebuff.pagination import page_of, paged_render
+from moviebuff.shelves import (
+    ACTIVITY,
+    POSTERS_PER_PAGE,
+    WATCHED,
+    WATCHLIST,
+    read_shelf,
+    shelf_view,
+    watched_cards,
+    watchlist_cards,
+)
 from fedi.services.webfinger import discover_actor
 from .models import get_or_create_profile
 
@@ -298,7 +308,6 @@ def my_movies(request):
 # four everywhere: on your own page, on another member's, and — for the three
 # a remote server can tell us about — on an account from anywhere else.
 PROFILE_TABS = ("activity", "watched", "watchlist", "lists")
-PROFILE_POSTERS_PER_PAGE = 12
 
 
 def _profile_activities(actor, *, include_followers: bool):
@@ -352,49 +361,57 @@ def _profile_counts(user, actor, *, include_followers: bool, known=None) -> dict
     return counts
 
 
-def _movie_poster_card(movie, when):
-    """Describe a film as a poster on the shared grid, marked at ``when``."""
-    return {
-        "kind": "movie",
-        "key": f"movie-{movie.id}",
-        "href": reverse("movie_details", args=[movie.id]),
-        "poster_url": movie.poster_url_card,
-        "title": movie.title,
-        "year": movie.release_date.year if movie.release_date else "",
-        "when": when,
-    }
+def _activity_page(request, actor, *, include_followers: bool, shelf: str = ""):
+    """Return one page of what an account posted, as the cards that draw it.
 
-
-def _show_poster_card(show, when):
-    """Describe a series as a poster on the shared grid, marked at ``when``."""
-    return {
-        "kind": "tv",
-        "key": f"tv-{show.id}",
-        "href": show.get_absolute_url(),
-        "poster_url": show.poster_url_card,
-        "title": show.title,
-        "year": show.first_air_date.year if show.first_air_date else "",
-        "when": when,
-    }
-
-
-def _watched_cards(user):
-    """A member's watched films and shows as one grid, most recently marked first."""
-    cards = [_movie_poster_card(entry.movie, entry.watched_date) for entry in watched_movies(user)]
-    cards += [_show_poster_card(shelf.show, shelf.updated_at) for shelf in watched_shows(user)]
-    cards.sort(key=lambda card: card["when"], reverse=True)
-    return cards
-
-
-def _watchlist_cards(user):
-    """A member's wished-for films and shows as one grid, most recently added first."""
-    rows = (
-        Watchlist.objects.filter(user=user).select_related("movie").order_by("-added_date")
+    ``shelf`` narrows it to the marks that put something on one shelf, which is
+    what the Activity view of a shelf shows: the same notes the grid above was
+    built from, in the order they were written rather than the order they are
+    kept in.
+    """
+    qs = newest_per_note(_profile_activities(actor, include_followers=include_followers))
+    if shelf:
+        qs = qs.filter(action=shelf)
+    page_obj, next_page_url = page_of(
+        request,
+        qs.order_by("-created_at").values("payload", "created_at", "visibility"),
+        TIMELINE_PAGE_SIZE,
     )
-    cards = [_movie_poster_card(row.movie, row.added_date) for row in rows]
-    cards += [_show_poster_card(shelf.show, shelf.updated_at) for shelf in watchlist_shows(user)]
-    cards.sort(key=lambda card: card["when"], reverse=True)
-    return cards
+
+    movie_ids = []
+    note_ids = []
+    for act in page_obj.object_list:
+        obj = act["payload"].get("object", {})
+        mid = local_movie_id_in(obj.get("content")) or local_movie_id(obj.get("url"))
+        if mid:
+            movie_ids.append(mid)
+        note_id = obj.get("id")
+        if note_id:
+            note_ids.append(note_id)
+    movies = Movie.objects.in_bulk(movie_ids)
+    reply_counts = {
+        r["parent_note_id"]: r["c"]
+        for r in FediReply.objects.filter(
+            parent_note_id__in=note_ids, deleted_at__isnull=True
+        )
+        .values("parent_note_id")
+        .annotate(c=Count("id"))
+    }
+
+    activities = []
+    for act in page_obj.object_list:
+        obj = act["payload"].get("object", {})
+        mid = local_movie_id_in(obj.get("content")) or local_movie_id(obj.get("url"))
+        activities.append(
+            build_card(
+                obj,
+                movie=movies.get(mid),
+                created=act["created_at"],
+                replies=reply_counts.get(obj.get("id"), 0),
+                visibility=act["visibility"],
+            )
+        )
+    return page_obj, next_page_url, activities
 
 
 def user_profile(request, username):
@@ -413,21 +430,25 @@ def user_profile(request, username):
     activities = []
     page_obj = None
     next_page_url = ""
+    shelf = None
     fragment = "users/components/poster_card_list.html"
     # What drawing this tab worked out along the way, so the strip of tabs above
     # it does not go and ask the database the same question over again.
     known_counts = {}
 
-    if tab == "watched":
-        page_obj, next_page_url = page_of(
-            request, _watched_cards(user), PROFILE_POSTERS_PER_PAGE
+    if tab in (WATCHED, WATCHLIST) and shelf_view(request, tab)["view"] == ACTIVITY:
+        shelf = shelf_view(request, tab)
+        fragment = "moviebuff/partials/activity_feed.html"
+        page_obj, next_page_url, activities = _activity_page(
+            request, actor, include_followers=is_owner, shelf=tab
         )
-        known_counts["watched"] = page_obj.paginator.count
-    elif tab == "watchlist":
-        page_obj, next_page_url = page_of(
-            request, _watchlist_cards(user), PROFILE_POSTERS_PER_PAGE
-        )
-        known_counts["watchlist"] = page_obj.paginator.count
+    elif tab in (WATCHED, WATCHLIST):
+        read = watched_cards if tab == WATCHED else watchlist_cards
+        cards, shelf = read_shelf(request, tab, read(user))
+        # The tab above names the shelf, so it counts the shelf — not the part
+        # of it left by whatever the reader narrowed it to.
+        known_counts[tab] = shelf["holds"]
+        page_obj, next_page_url = page_of(request, cards, POSTERS_PER_PAGE)
     elif tab == "lists":
         fragment = "users/components/custom_watchlist_rows.html"
         page_obj, next_page_url = page_of(
@@ -445,55 +466,17 @@ def user_profile(request, username):
                 )
             )
             .order_by("name"),
-            PROFILE_POSTERS_PER_PAGE,
+            POSTERS_PER_PAGE,
         )
         known_counts["lists"] = page_obj.paginator.count
     else:
         fragment = "moviebuff/partials/activity_feed.html"
-        qs = (
-            newest_per_note(_profile_activities(actor, include_followers=is_owner))
-            .order_by("-created_at")
-            .values("payload", "created_at", "visibility")
+        page_obj, next_page_url, activities = _activity_page(
+            request, actor, include_followers=is_owner
         )
-        page_obj, next_page_url = page_of(request, qs, TIMELINE_PAGE_SIZE)
         # The paginator has just counted the rows it is showing a slice of, and
         # counting them is all the number above the tab is.
         known_counts["activity"] = page_obj.paginator.count
-        movie_ids = []
-        note_ids = []
-        for act in page_obj.object_list:
-            obj = act["payload"].get("object", {})
-            mid = local_movie_id_in(obj.get("content")) or local_movie_id(
-                obj.get("url")
-            )
-            if mid:
-                movie_ids.append(mid)
-            note_id = obj.get("id")
-            if note_id:
-                note_ids.append(note_id)
-        movies = Movie.objects.in_bulk(movie_ids)
-        reply_counts = {
-            r["parent_note_id"]: r["c"]
-            for r in FediReply.objects.filter(
-                parent_note_id__in=note_ids, deleted_at__isnull=True
-            )
-            .values("parent_note_id")
-            .annotate(c=Count("id"))
-        }
-        for act in page_obj.object_list:
-            obj = act["payload"].get("object", {})
-            mid = local_movie_id_in(obj.get("content")) or local_movie_id(
-                obj.get("url")
-            )
-            activities.append(
-                build_card(
-                    obj,
-                    movie=movies.get(mid),
-                    created=act["created_at"],
-                    replies=reply_counts.get(obj.get("id"), 0),
-                    visibility=act["visibility"],
-                )
-            )
     delete_activity_url = (
         reverse("delete_activity", args=[user.username]) if is_owner else None
     )
@@ -518,6 +501,7 @@ def user_profile(request, username):
             "page_obj": page_obj,
             "next_page_url": next_page_url,
             "active_tab": tab,
+            "shelf": shelf,
             "counts": SimpleLazyObject(
                 lambda: _profile_counts(
                     user, actor, include_followers=is_owner, known=known_counts

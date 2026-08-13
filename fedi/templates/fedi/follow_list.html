@@ -1,5 +1,5 @@
 {% extends 'moviebuff/base.html' %}
-{% load i18n %}
+{% load i18n trail %}
 
 {% comment %}
 Who an account follows, and who follows it. The page used to name itself one
@@ -13,7 +13,8 @@ way back anywhere on the site.
 {% block breadcrumb %}
 {% url 'actor' profile_user.username as owner_url %}
 {% if active_tab == 'following' %}{% translate "Following" context "list of accounts" as here %}{% else %}{% translate "Followers" as here %}{% endif %}
-{% include 'moviebuff/components/breadcrumb.html' with parent_url=owner_url parent_label="@"|add:profile_user.username current=here %}
+{% crumbs owner_url "@"|add:profile_user.username as ancestors %}
+{% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current=here %}
 {% endblock %}
 
 {% block content %}

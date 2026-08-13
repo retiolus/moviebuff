@@ -1,21 +1,22 @@
 {% load i18n %}
 {% comment %}
-Where a page is, for the pages the bar cannot honestly light: a movie, a
-permalink, somebody else's account, a form opened from one of them.
+Where a page is, for the pages the bar cannot honestly light: a movie, an
+episode, a permalink, somebody else's account, a form opened from one of them.
 
-The ancestor is fixed, never the page you happened to come from. A movie's
+The ancestors are fixed, never the page you happened to come from. A movie's
 address is also its name in the Fediverse — every server that dereferences it
 must get the same page back, so it cannot vary by who arrived from where.
 
-    parent_url / parent_label — optional, the one step up
-    current                   — the page itself, not a link
+    crumbs  — the ancestors, root first, each one {url, label}; build the
+              list with the crumbs tag of moviebuff/templatetags/trail.py
+    current — the page itself, named but not linked, the way a trail ends
 {% endcomment %}
 <nav class="app-breadcrumb" aria-label="{% translate 'Breadcrumb' %}">
     <div class="container">
-        <ol class="breadcrumb mb-0 small">
-            {% if parent_label %}
-            <li class="breadcrumb-item"><a href="{{ parent_url }}">{{ parent_label }}</a></li>
-            {% endif %}
+        <ol class="breadcrumb mb-0">
+            {% for crumb in crumbs %}
+            <li class="breadcrumb-item"><a href="{{ crumb.url }}">{{ crumb.label }}</a></li>
+            {% endfor %}
             <li class="breadcrumb-item active" aria-current="page">{{ current }}</li>
         </ol>
     </div>

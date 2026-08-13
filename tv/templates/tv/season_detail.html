@@ -1,10 +1,13 @@
 {% extends 'moviebuff/base.html' %}
-{% load i18n static %}
+{% load i18n static trail %}
 
 {% block page_title %}{% blocktranslate with show=show.title season=season_label %}{{ show }} — {{ season }}{% endblocktranslate %}{% endblock %}
 
 {% block breadcrumb %}
-{% include 'moviebuff/components/breadcrumb.html' with parent_url=show.get_absolute_url parent_label=show.title current=season_label %}
+{% translate "Search" as search_label %}
+{% url 'search' as search_url %}
+{% crumbs search_url search_label show.get_absolute_url show.title as ancestors %}
+{% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current=season_label %}
 {% endblock %}
 
 {% block head_extra %}<link href="{% static 'tv/tv.css' %}" rel="stylesheet">{% endblock %}
@@ -30,7 +33,8 @@
     </div>
 
     <div class="col-12 col-md-8 col-lg-9">
-      <p class="text-secondary small mb-1"><a href="{{ show.get_absolute_url }}" class="text-decoration-none">{{ show.title }}</a></p>
+      {% comment %}The show is named in the trail above; saying it again here
+      was the workaround for a trail that could not hold it.{% endcomment %}
       <h1 class="tv-title mb-3">{{ season_label }}</h1>
 
       <div class="row g-4 g-lg-5">

@@ -16,10 +16,12 @@ gets.
 from __future__ import annotations
 
 import re
+from datetime import UTC, datetime, time
 from urllib.parse import urlparse
 
 from django.urls import reverse
-from django.utils.dateparse import parse_date
+from django.utils import timezone
+from django.utils.dateparse import parse_date, parse_datetime
 from django.utils.safestring import mark_safe
 
 from .services.movies import (
@@ -33,7 +35,10 @@ from .services.movies import (
     watched_date_of,
 )
 from .services.tv import (
+    WIRE_COMPLETE,
+    WIRE_PROGRESS,
     WIRE_STATE_DISPLAY,
+    WIRE_WISHLIST,
     ensure_subject_from_note,
     is_tv_note,
     level_of,
@@ -62,8 +67,26 @@ def _first_line(content: str | None) -> str:
     return (content or "").split("<br>", 1)[0]
 
 
+# Where a TV mark's standing puts the show on the page of whoever posted it. A
+# show under way sits with what has been watched, the way it does on a member's
+# own shelves; a show that was dropped sits on neither.
+_TV_STATE_ACTIONS = {
+    WIRE_WISHLIST: WATCHLIST,
+    WIRE_PROGRESS: WATCHED,
+    WIRE_COMPLETE: WATCHED,
+}
+
+
 def note_action(obj: dict) -> str:
-    """Return what the note records: a viewing, a watchlist entry, or neither."""
+    """Return what the note records: a viewing, a watchlist entry, or neither.
+
+    A TV mark says its standing outright, in a field of its own, and is read
+    there rather than out of its sentence: "Want to watch Severance" contains
+    neither of the words the sentence is searched for, so every show a peer
+    meant to watch was filed as neither.
+    """
+    if is_tv_note(obj):
+        return _TV_STATE_ACTIONS.get(watch_state_of(obj), NOTE)
     declared = obj.get(ACTION_FIELD)
     if isinstance(declared, str) and declared.lower() in KNOWN_ACTIONS:
         return declared.lower()
@@ -83,6 +106,28 @@ def note_watched_date(obj: dict):
         return day
     match = _LEGACY_DATE.search(_first_line(obj.get("content")))
     return parse_date(match.group(1)) if match else None
+
+
+def note_moment(obj: dict):
+    """Where a note stands in time, as something a shelf can be ordered by.
+
+    The day it says the thing was seen, failing that the day it was posted, and
+    ``None`` when it says neither. A day is not a moment, so it becomes one:
+    a shelf holding marks of both kinds cannot be put in order otherwise.
+    """
+    day = note_watched_date(obj)
+    if day is not None:
+        return datetime.combine(day, time.min, tzinfo=UTC)
+    published = obj.get("published")
+    posted = parse_datetime(published) if isinstance(published, str) else None
+    if posted is None:
+        return None
+    return posted if timezone.is_aware(posted) else timezone.make_aware(posted, UTC)
+
+
+def note_rating(obj: dict):
+    """The grade a note carries, whether it is about a film or about a show."""
+    return rating_of(obj)
 
 
 def note_review(obj: dict) -> str:
@@ -217,6 +262,11 @@ def build_card(
         "author_handle": author_handle,
         "author_url": author_url,
         "movie_id": getattr(movie, "id", None),
+        # Empty unless this server holds the title, which is what tells a
+        # permalink whether the trail may step through it. ``href`` cannot: it
+        # falls back to the peer's own address, and a trail that walks off the
+        # site is worse than one that stops.
+        "local_href": movie_page,
     }
 
 
@@ -235,11 +285,12 @@ def _tv_card(obj: dict, *, created, replies, visibility, author_handle, author_u
         # A subject held but not yet enriched carries no title; fall back to the
         # peer's name so the card's link to our page is never blank.
         headline = tv_subject_label(subject, level) or tag_name
-        href = subject.get_absolute_url()
+        href = local_href = subject.get_absolute_url()
         poster = show_of(subject, level).poster_url_card
     else:
         headline = tag_name
         href = tag_href or obj.get("url") or note_id
+        local_href = ""
         poster = _attachment_url(obj)
 
     state = WIRE_STATE_DISPLAY.get(watch_state_of(obj), "")
@@ -271,6 +322,8 @@ def _tv_card(obj: dict, *, created, replies, visibility, author_handle, author_u
         "author_handle": author_handle,
         "author_url": author_url,
         "movie_id": None,
+        # See the movie card: empty when the show is not one of ours.
+        "local_href": local_href,
     }
 
 

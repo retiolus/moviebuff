@@ -1,0 +1,36 @@
+{% load i18n %}
+{% comment %}
+The facts panel, shared by the film and series pages: what the title is, as a
+flat record. Reads `facts` from context — rows of {key, label, values} built in
+moviebuff.facts out of what is already on the row, so it needs no fetch and
+draws on the first paint.
+
+A value is a name, a date, or a date with an icon saying which kind of release
+it is. Rows arrive already pruned: whatever is here has something to say.
+{% endcomment %}
+{% if facts %}
+<section class="card mt-3 media-facts" aria-labelledby="media-facts-title">
+  <div class="card-body">
+    <h2 id="media-facts-title" class="media-facts-title mb-3">{% translate "Details" %}</h2>
+    <dl class="media-facts-list mb-0">
+      {% for row in facts %}
+        <div class="media-facts-row" data-fact="{{ row.key }}">
+          <dt class="media-facts-label">{{ row.label }}</dt>
+          <dd class="media-facts-values mb-0">
+            {% for value in row.values %}
+              <span class="media-facts-value">
+                {% if value.icon %}
+                  <i class="bi bi-{{ value.icon }} media-facts-icon" aria-hidden="true"></i>
+                  <span class="visually-hidden">{{ value.note }}</span>
+                {% endif %}
+                {% if value.flag %}<span class="media-facts-flag" aria-hidden="true">{{ value.flag }}</span>{% endif %}
+                {% if value.date %}{{ value.date|date:"DATE_FORMAT" }}{% else %}{{ value.text }}{% endif %}
+              </span>
+            {% endfor %}
+          </dd>
+        </div>
+      {% endfor %}
+    </dl>
+  </div>
+</section>
+{% endif %}

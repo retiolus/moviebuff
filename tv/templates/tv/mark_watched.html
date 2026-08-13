@@ -4,7 +4,14 @@
 {% block page_title %}{% blocktranslate with label=subject_label %}Mark {{ label }} watched{% endblocktranslate %}{% endblock %}
 
 {% comment %}The no-script fallback for the watched picker: the same form the
-show and season pages open in a dialog, on its own page for a plain page load.{% endcomment %}
+show and season pages open in a dialog, on its own page for a plain page load.
+A reader who got here without script has no dialog to dismiss, so the trail is
+the only way back to what they were marking.{% endcomment %}
+
+{% block breadcrumb %}
+{% translate "Mark as watched" as here %}
+{% include 'moviebuff/components/breadcrumb.html' with crumbs=trail current=here %}
+{% endblock %}
 
 {% block head_extra %}<link href="{% static 'tv/tv.css' %}" rel="stylesheet">{% endblock %}
 

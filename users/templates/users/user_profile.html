@@ -60,13 +60,30 @@ already said.
   {% include 'users/components/custom_watchlist_rows.html' %}
 </div>
 
+{% elif shelf.view == 'activity' %}
+{% comment %}The marks a shelf was built from, in the order they were written.
+The switch back to the shelf itself is the one thing above them.{% endcomment %}
+{% include 'moviebuff/components/shelf_controls.html' %}
+<div role="feed" data-infinite-list>
+  {% if not activities %}
+  <p class="text-secondary">{% translate "Nothing said about this shelf yet." %}</p>
+  {% endif %}
+  {% include 'moviebuff/partials/activity_feed.html' %}
+</div>
+
 {% else %}
+{% comment %}Off an empty shelf, where there is nothing to be ordered. What is
+counted is the whole shelf, never the part of it being read.{% endcomment %}
+{% if shelf.holds %}{% include 'moviebuff/components/shelf_controls.html' %}{% endif %}
 <div class="row row-cols-3 row-cols-md-4 row-cols-lg-6 g-3" data-infinite-list>
   {% include 'users/components/poster_card_list.html' %}
 </div>
 {% if not page_obj.object_list %}
 <p class="text-secondary">
-  {% if active_tab == 'watched' %}
+  {% if shelf.narrowed %}
+    {% translate "Nothing on this shelf matches." %}
+    <a href="?tab={{ active_tab }}">{% translate "Show the whole shelf" %}</a>
+  {% elif active_tab == 'watched' %}
     {% if is_owner %}
       {% translate "Nothing watched yet." %} <a href="{% url 'search' %}">{% translate "Find a movie or series" %}</a>
     {% else %}

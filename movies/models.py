@@ -1,22 +1,39 @@
 from django.db import models
 from django.contrib.auth.models import User
 from django.core.validators import MaxValueValidator, MinValueValidator
-from django.utils.translation import get_language_info
 from urllib.parse import urlparse
 import uuid
 
 from .utils import tmdb_poster_url
 from fedi.models import FediActivity
+from moviebuff.facts import language_name
 
 
 class Movie(models.Model):
     tmdb_id = models.IntegerField(null=True, blank=True)
     title = models.CharField(max_length=255)
+    original_title = models.CharField(max_length=255, blank=True, default="")
     overview = models.TextField()
     release_date = models.DateField(null=True, blank=True)
+    # TMDB dates a film once per country and per kind of release. Theatrical is
+    # the primary date above; these two are the earliest of their kind anywhere,
+    # which is the honest answer to "when could I watch it at home".
+    digital_release_date = models.DateField(null=True, blank=True)
+    physical_release_date = models.DateField(null=True, blank=True)
+    status = models.CharField(max_length=40, blank=True, default="")
     original_language = models.TextField(null=True, blank=True)
     budget = models.TextField(null=True, blank=True)
+    revenue = models.BigIntegerField(null=True, blank=True)
     runtime = models.TextField(null=True, blank=True)
+    # [{"code": "GB", "name": "United Kingdom"}] and ["Universal Pictures", …],
+    # kept as TMDB hands them over: names to read, never keys to join on.
+    production_countries = models.JSONField(default=list, blank=True)
+    studios = models.JSONField(default=list, blank=True)
+    # ["Crime", "Drama"], TMDB's own names. A shelf narrows by these, and it
+    # narrows by matching one of them against a list drawn from the shelf
+    # itself, so what matters is that a genre is spelled the same everywhere —
+    # not that it be a row somewhere with an identifier of its own.
+    genres = models.JSONField(default=list, blank=True)
     tmdb_poster_path = models.TextField()
     tmdb_vote_average = models.FloatField(null=True, blank=True)
     tmdb_vote_count = models.IntegerField(null=True, blank=True)
@@ -37,14 +54,22 @@ class Movie(models.Model):
         return path
 
     @property
+    def runtime_minutes(self):
+        """How long the film runs, or ``None`` when nobody knows.
+
+        TMDB hands its runtime over as a number and sends ``0`` for a film it
+        has no length for, which is not a film that lasts no time.
+        """
+        try:
+            minutes = int(self.runtime)
+        except (TypeError, ValueError):
+            return None
+        return minutes or None
+
+    @property
     def original_language_name(self):
         """Return the readable language name, falling back to the raw TMDB code."""
-        if not self.original_language:
-            return ""
-        try:
-            return get_language_info(self.original_language)["name_translated"]
-        except KeyError:
-            return self.original_language.upper()
+        return language_name(self.original_language)
 
     @property
     def poster_url_small(self):

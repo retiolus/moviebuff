@@ -1,5 +1,6 @@
 """Ingesting a show, its seasons and its episodes from TMDB, bounded per call."""
 
+import datetime
 from unittest.mock import Mock
 
 from django.test import TestCase
@@ -67,6 +68,15 @@ class EnsureShowTests(TestCase):
             TvExternalId.objects.filter(provider="tvdb", value="121361", show=show).exists()
         )
 
+    def test_the_ingesting_request_gets_a_date_and_not_the_string_tmdb_sent(self):
+        # The very first visitor to a show used to be handed the row exactly as
+        # it was written, air date included — a string, which the page's date
+        # filter silently drops. The year vanished from the title on that one
+        # request and appeared for everyone after.
+        show = ensure_show(1399, connector=a_connector())
+
+        self.assertEqual(show.first_air_date, datetime.date(2011, 4, 17))
+
     def test_a_fresh_show_is_served_without_a_second_fetch(self):
         connector = a_connector()
         ensure_show(1399, connector=connector)
@@ -92,6 +102,14 @@ class EnsureSeasonTests(TestCase):
         episode = season.episodes.get(episode_number=1)
         self.assertEqual(episode.name, "Winter Is Coming")
         self.assertEqual(episode.tmdb_episode_id, 63056)
+
+    def test_the_ingesting_request_gets_a_season_air_date_and_not_a_string(self):
+        # The show's own dates were fixed first; a season kept the fault, so the
+        # first visitor to one saw "First aired" with nothing after it. Its
+        # episodes never did — the page reads those back out of the database.
+        season = ensure_season(self.show, 1, connector=self.connector)
+
+        self.assertEqual(season.air_date, datetime.date(2011, 4, 17))
 
     def test_episodes_are_not_refetched_once_present(self):
         ensure_season(self.show, 1, connector=self.connector)

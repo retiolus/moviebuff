@@ -197,9 +197,78 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
     padding: 0.5rem 0;
     border-bottom: 1px solid var(--bs-border-color);
     background-color: var(--bs-body-bg);
+    font-size: 0.8125rem;
 }
 
-.app-breadcrumb .breadcrumb { --bs-breadcrumb-divider: '›'; }
+.app-breadcrumb .breadcrumb {
+    --bs-breadcrumb-divider: '›';
+    --bs-breadcrumb-item-padding-x: 0.4rem;
+}
+
+/* Loud enough to be read as a step, quiet enough not to be read as a word. */
+.app-breadcrumb .breadcrumb-item + .breadcrumb-item::before {
+    color: var(--bs-secondary-color);
+    opacity: 0.7;
+}
+
+/* Underlined by every other rule on the site, four of them in a row read as a
+   sentence somebody struck through rather than as a path. The colour still says
+   they are links, and the underline comes back the moment one is aimed at. */
+.app-breadcrumb .breadcrumb-item a { text-decoration: none; }
+
+.app-breadcrumb .breadcrumb-item a:hover,
+.app-breadcrumb .breadcrumb-item a:focus-visible { text-decoration: underline; }
+
+/* A title long enough to fill the line is cut rather than allowed to push the
+   step that names this page out of sight. */
+.app-breadcrumb .breadcrumb-item {
+    max-width: 22rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Everything above a shelf that says how it is being read: which of its two
+   views, and — under the posters — what it is narrowed to and ordered by. */
+.shelf-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    margin-bottom: 1rem;
+}
+
+/* The two views sit apart from the settings that only apply to one of them. */
+.shelf-bar-views { flex: 0 0 auto; }
+
+/* How a shelf is read, above the shelf. One row of controls that wraps onto a
+   second rather than shrinking past what a thumb can hit, and that never grows
+   into the width of a desktop: they are a setting, not the content. */
+.shelf-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0;
+}
+
+.shelf-controls-label {
+    margin: 0;
+    color: var(--bs-secondary-color);
+    font-size: 0.8125rem;
+}
+
+.shelf-controls-field {
+    flex: 1 1 9rem;
+    width: auto;
+    min-width: 9rem;
+    max-width: 14rem;
+}
+
+/* Scripting sends the choice as it is made, so the button that would have sent
+   it has nothing left to do. Hidden on the attribute the document sets before
+   anything is drawn, so it is never shown and then taken away. */
+[data-scripted] .shelf-controls-apply { display: none; }
 
 /* Now that the footer really reaches the bottom edge, it has to clear the home
    indicator of a phone running the installed app. Below lg the tab bar stands
@@ -500,3 +569,75 @@ a.rating-badge:focus-visible {
 /* Keep the wordmarks' shorter height in the row too: the descendant selector
    above would otherwise out-rank .source-icon--wide and stretch them tall. */
 .more-at-link .source-icon--wide { height: 1.18em; }
+
+/* The facts panel: what a title is, as a flat record. Label on the left, what
+   it says on the right, a hairline between rows. It is a description list drawn
+   as two columns, because that is what it is.
+
+   Shared by the film and series pages, so it carries its own heading style
+   rather than borrowing either page's — the two are identical anyway, and a
+   component that only looks right when someone else's stylesheet is loaded is
+   a component waiting to break. */
+.media-facts-title {
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--bs-secondary-color);
+    border-bottom: 1px solid var(--bs-border-color);
+    padding-bottom: 0.35rem;
+}
+
+.media-facts-list {
+    font-size: 0.875rem;
+}
+
+.media-facts-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 1rem;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--bs-border-color);
+}
+
+/* The card's own edge closes the list; a second line there would read as a
+   row with nothing in it. */
+.media-facts-row:last-child {
+    padding-bottom: 0;
+    border-bottom: 0;
+}
+
+.media-facts-label {
+    font-weight: 600;
+    flex-shrink: 0;
+}
+
+/* Five studios or three release dates read as a column, not as a paragraph:
+   one per line, aligned on the edge they share with the label opposite. */
+.media-facts-values {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.15rem;
+    margin: 0;
+    text-align: right;
+    color: var(--bs-secondary-color);
+}
+
+.media-facts-value {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.4rem;
+}
+
+.media-facts-icon {
+    color: var(--bs-tertiary-color);
+}
+
+/* An emoji flag is drawn taller than the words it sits with and would push the
+   line apart; hold it to the size of the text beside it. */
+.media-facts-flag {
+    font-size: 0.95em;
+    line-height: 1;
+}
