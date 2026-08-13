@@ -29,6 +29,11 @@ class Movie(models.Model):
     # kept as TMDB hands them over: names to read, never keys to join on.
     production_countries = models.JSONField(default=list, blank=True)
     studios = models.JSONField(default=list, blank=True)
+    # ["Crime", "Drama"], TMDB's own names. A shelf narrows by these, and it
+    # narrows by matching one of them against a list drawn from the shelf
+    # itself, so what matters is that a genre is spelled the same everywhere —
+    # not that it be a row somewhere with an identifier of its own.
+    genres = models.JSONField(default=list, blank=True)
     tmdb_poster_path = models.TextField()
     tmdb_vote_average = models.FloatField(null=True, blank=True)
     tmdb_vote_count = models.IntegerField(null=True, blank=True)

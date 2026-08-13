@@ -70,6 +70,7 @@ def _needs_refresh(movie):
         or not movie.original_language
         or not movie.budget
         or not movie.runtime
+        or not movie.genres
         or not movie.status
         or not movie.tmdb_vote_average
         or not movie.tmdb_vote_count
@@ -95,6 +96,7 @@ def _apply_details(movie, data):
     movie.runtime = data.get("runtime", movie.runtime)
     movie.production_countries = tmdb_countries(data.get("production_countries"))
     movie.studios = tmdb_names(data.get("production_companies"))
+    movie.genres = tmdb_names(data.get("genres"))
     movie.tmdb_vote_average = data.get("vote_average", movie.tmdb_vote_average)
     movie.tmdb_vote_count = data.get("vote_count", movie.tmdb_vote_count)
     movie.imdb_id = data.get("imdb_id", movie.imdb_id)
