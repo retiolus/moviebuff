@@ -1314,6 +1314,17 @@ msgid_plural "%(counter)s results"
 msgstr[0] "%(counter)s résultat"
 msgstr[1] "%(counter)s résultats"
 
+msgid "From other servers"
+msgstr "Depuis d'autres serveurs"
+
+msgctxt "activity badge"
+msgid "Watching"
+msgstr "En cours"
+
+msgctxt "activity badge"
+msgid "Dropped"
+msgstr "Abandonné"
+
 #~ msgid "My dashboard"
 #~ msgstr "Mon tableau de bord"
 
