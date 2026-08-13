@@ -183,6 +183,8 @@ That command needs Pillow, which is in `requirements-dev.txt`; its output is com
 
 A film's page carries a strip of outside scores beside the members' own — Rotten Tomatoes' critic and audience scores, IMDb, Metacritic and Trakt. They come from public, account-free endpoints (Rotten Tomatoes' own search index and the Radarr project's rating feed), so no key is configured for them. The page never waits on them: the TMDB score already on the row shows at once, and the rest are fetched out of the render through a small HTMX request and cached — a reader without script still sees the TMDB score. A source that cannot be reached, or a title it does not know, simply leaves its badge off.
 
+The same strip is drawn on a show — Rotten Tomatoes and TMDB, all a series is scored by that way — and on an episode, which takes the TMDB episode score. A season, which no source rates on its own, shows none.
+
 ## TV shows
 
 Alongside movies, MovieBuff tracks television. A show, its seasons and its episodes are separate pages, catalogued from TMDB the way movies are. **There is no separate TV section**: a series is not a place of its own — it is found through the one search and kept on a member's own page beside their films. A show opens at `/tv/show/<id>/`, a season at `/tv/show/<id>/season/<n>/`, and an episode at `/tv/episode/<id>/` (the old `/tv/` landing forwards to the member's page). The catalogue fills lazily and in bounded steps: opening a show reads it and its season list in one TMDB request, opening a season reads that season's episodes in one more, and nothing walks a whole series inside a request.
