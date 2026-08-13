@@ -200,6 +200,7 @@ def tv_episode(request, episode_id):
         {
             "episode": episode,
             "season": episode.season,
+            "season_label": _season_label(episode.season),
             "show": episode.season.show,
             "level": "episode",
             "subject_id": episode.id,
@@ -338,6 +339,7 @@ def tv_mark_watched(request, level, subject_id):
             "level": level,
             "subject_id": subject_id,
             "subject_label": _subject_label(subject),
+            "trail": _subject_trail(subject),
             "children": mark_children(request.user, subject),
             "back_url": _subject_url(subject),
             "in_dialog": in_dialog,
@@ -505,6 +507,7 @@ def _log_viewing(request, subject, entry):
         {
             "form": form,
             "subject_label": _subject_label(subject),
+            "trail": _subject_trail(subject),
             "back_url": _subject_url(subject),
         },
     )
@@ -540,6 +543,39 @@ def _subject_label(subject):
     if isinstance(subject, TvSeason):
         return f"{subject.show.title} · {_season_label(subject)}"
     return subject.title
+
+
+def _episode_label(episode):
+    return f"S{episode.season.season_number}E{episode.episode_number}"
+
+
+def _crumb(subject, label):
+    return {"url": subject.get_absolute_url(), "label": label}
+
+
+def _subject_trail(subject):
+    """Every page a subject hangs from, itself last: what a form sits under.
+
+    A page rendering the log form was handed one of a show, a season or an
+    episode and cannot tell which from the template, so the chain is worked out
+    here — the one place that already knows the three apart.
+    """
+    trail = [{"url": reverse("search"), "label": _("Search")}]
+    if isinstance(subject, TvEpisode):
+        season = subject.season
+        trail += [
+            _crumb(season.show, season.show.title),
+            _crumb(season, _season_label(season)),
+            _crumb(subject, _episode_label(subject)),
+        ]
+    elif isinstance(subject, TvSeason):
+        trail += [
+            _crumb(subject.show, subject.show.title),
+            _crumb(subject, _season_label(subject)),
+        ]
+    else:
+        trail.append(_crumb(subject, subject.title))
+    return trail
 
 
 def _own_log(request, subject):

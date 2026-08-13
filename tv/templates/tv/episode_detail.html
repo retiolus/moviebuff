@@ -4,9 +4,10 @@
 {% block page_title %}{{ show.title }} · S{{ season.season_number }}E{{ episode.episode_number }}{% endblock %}
 
 {% block breadcrumb %}
-{% if season.name %}{% firstof season.name as season_label %}{% else %}{% blocktranslate asvar season_label with number=season.season_number %}Season {{ number }}{% endblocktranslate %}{% endif %}
+{% translate "Search" as search_label %}
+{% url 'search' as search_url %}
 {% blocktranslate asvar episode_label with s=season.season_number e=episode.episode_number %}S{{ s }}E{{ e }}{% endblocktranslate %}
-{% crumbs season.get_absolute_url season_label as ancestors %}
+{% crumbs search_url search_label show.get_absolute_url show.title season.get_absolute_url season_label as ancestors %}
 {% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current=episode_label %}
 {% endblock %}
 
@@ -17,11 +18,8 @@
   <div class="row g-4 g-lg-5">
 
     <div class="col-12 col-lg-8">
-      <p class="text-secondary small mb-1">
-        <a href="{{ show.get_absolute_url }}" class="text-decoration-none">{{ show.title }}</a>
-        ·
-        <a href="{{ season.get_absolute_url }}" class="text-decoration-none">{% if season.name %}{{ season.name }}{% else %}{% blocktranslate with number=season.season_number %}Season {{ number }}{% endblocktranslate %}{% endif %}</a>
-      </p>
+      {% comment %}The show and the season are both steps of the trail above;
+      this line was what stood in for a trail that could hold neither.{% endcomment %}
       <h1 class="tv-title h2 mb-3">
         <span class="tv-episode-tag text-secondary">S{{ season.season_number }}E{{ episode.episode_number }}</span>
         {% if episode.name %}{{ episode.name }}{% else %}{% blocktranslate with number=episode.episode_number %}Episode {{ number }}{% endblocktranslate %}{% endif %}

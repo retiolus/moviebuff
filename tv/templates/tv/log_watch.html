@@ -1,12 +1,13 @@
 {% extends 'moviebuff/base.html' %}
-{% load i18n static trail %}
+{% load i18n static %}
 
 {% block page_title %}{% blocktranslate with subject=subject_label %}Log {{ subject }}{% endblocktranslate %}{% endblock %}
 
 {% block breadcrumb %}
 {% translate "Log" as here %}
-{% crumbs back_url subject_label as ancestors %}
-{% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current=here %}
+{% comment %}The chain comes from the view: only it knows which of the three
+kinds of subject this form was opened for.{% endcomment %}
+{% include 'moviebuff/components/breadcrumb.html' with crumbs=trail current=here %}
 {% endblock %}
 
 {% block head_extra %}<link href="{% static 'tv/tv.css' %}" rel="stylesheet">{% endblock %}
