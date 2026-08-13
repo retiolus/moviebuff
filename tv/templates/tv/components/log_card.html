@@ -16,8 +16,6 @@ state, is_watched, own_log, progress_watched, progress_total and new_episodes.
       {% if level != 'episode' %}
         {% if is_watched %}
           <div class="mb-3">{% include 'moviebuff/partials/state_badge.html' with state='watched' %}</div>
-        {% elif state == 'wishlist' %}
-          <div class="mb-3">{% include 'moviebuff/partials/state_badge.html' with state='watchlist' %}</div>
         {% elif state %}
           <div class="mb-3">{% include 'moviebuff/partials/state_badge.html' with state=state %}</div>
         {% endif %}
@@ -74,13 +72,13 @@ state, is_watched, own_log, progress_watched, progress_total and new_episodes.
 
         {% if level != 'episode' and not is_watched %}
           {# The watchlist, only while unwatched — a show seen is not a plan. #}
-          {% if state == 'wishlist' %}
+          {% if state == 'watchlist' %}
             <form method="post" action="{% url 'tv_clear_shelf' level subject_id %}">{% csrf_token %}
               <button class="btn btn-outline-secondary btn-sm w-100">{% translate "Remove from watchlist" %}</button>
             </form>
           {% else %}
             <form method="post" action="{% url 'tv_set_shelf' level subject_id %}">{% csrf_token %}
-              <input type="hidden" name="state" value="wishlist">
+              <input type="hidden" name="state" value="watchlist">
               <button class="btn btn-outline-secondary btn-sm w-100">
                 <i class="bi bi-bookmark me-1" aria-hidden="true"></i>{% translate "Add to watchlist" %}
               </button>

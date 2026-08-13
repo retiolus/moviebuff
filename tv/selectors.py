@@ -364,7 +364,7 @@ def shelved_shows(user, states):
 # for with the films they mean to. A show's standing is what its shelf says —
 # the same manual mark the rest of the section keeps, never derived from logs.
 WATCHED_SHELF_STATES = (TvShelf.WATCHED, TvShelf.WATCHING)
-WISHLIST_SHELF_STATES = (TvShelf.WISHLIST,)
+WATCHLIST_SHELF_STATES = (TvShelf.WATCHLIST,)
 
 
 def remote_reviews(subject):
@@ -383,6 +383,6 @@ def watched_shows(user):
     return shelved_shows(user, WATCHED_SHELF_STATES)
 
 
-def wishlist_shows(user):
+def watchlist_shows(user):
     """Return the shelf rows for the shows a member means to watch."""
-    return shelved_shows(user, WISHLIST_SHELF_STATES)
+    return shelved_shows(user, WATCHLIST_SHELF_STATES)

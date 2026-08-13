@@ -25,7 +25,7 @@ class ShelfActionTests(TestCase):
         self.assertEqual(TvShelf.objects.get(user=self.user, show=self.show).state, "watching")
 
     def test_changing_the_state_updates_the_one_row(self):
-        set_shelf(self.user, self.show, "wishlist")
+        set_shelf(self.user, self.show, "watchlist")
         self.client.post(reverse("tv_set_shelf", args=["show", self.show.id]), {"state": "watched"})
         rows = TvShelf.objects.filter(user=self.user, show=self.show)
         self.assertEqual(rows.count(), 1)

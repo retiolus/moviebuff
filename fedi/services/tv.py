@@ -34,9 +34,12 @@ WIRE_COMPLETE = "complete"
 WIRE_DROPPED = "dropped"
 WIRE_STATES = frozenset({WIRE_WISHLIST, WIRE_PROGRESS, WIRE_COMPLETE, WIRE_DROPPED})
 
-# The local shelf vocabulary is watching/watched; the wire's is progress/complete.
+# The catalogue's shelf words on the left, NeoDB's wire words on the right. This
+# mapping is the only place the two vocabularies meet: a show is "watchlist" and
+# "watched" in the database the way a film is, and becomes "wishlist"/"complete"
+# only as it goes on the wire.
 SHELF_STATE_TO_WIRE = {
-    "wishlist": WIRE_WISHLIST,
+    "watchlist": WIRE_WISHLIST,
     "watching": WIRE_PROGRESS,
     "watched": WIRE_COMPLETE,
     "dropped": WIRE_DROPPED,

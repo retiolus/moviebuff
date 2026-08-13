@@ -4,7 +4,7 @@ Marking a show or a season watched raises a single note — the subject-level
 viewing, the analogue of a film's ``Watched`` — while the episodes under it are
 ticked off silently, so a binge travels as one activity, not one per episode.
 Taking that mark back deletes the note; clearing a child only drops a silent
-tick and leaves the parent's note alone. The wishlist / watching / dropped
+tick and leaves the parent's note alone. The watchlist / watching / dropped
 standings keep their own shelf note.
 """
 
@@ -128,7 +128,7 @@ class TvMarkFederationTests(TestCase):
         self.assertFalse(TvWatch.objects.filter(user=self.user, episode=self.e2).exists())
 
     def test_changing_a_non_watched_shelf_updates_the_same_note(self):
-        set_shelf(self.user, self.show, "wishlist")
+        set_shelf(self.user, self.show, "watchlist")
         first = self.object_of(self.activities().get())["id"]
         set_shelf(self.user, self.show, "watching")
 
@@ -140,8 +140,8 @@ class TvMarkFederationTests(TestCase):
         self.assertEqual(note["watchState"], "progress")
         self.assertIn("updated", note)
 
-    def test_clearing_a_wishlist_shelf_turns_the_note_into_a_delete(self):
-        set_shelf(self.user, self.show, "wishlist")
+    def test_clearing_a_watchlist_shelf_turns_the_note_into_a_delete(self):
+        set_shelf(self.user, self.show, "watchlist")
         note_id = self.object_of(self.activities().get())["id"]
         clear_shelf(self.user, self.show)
 
@@ -150,8 +150,8 @@ class TvMarkFederationTests(TestCase):
         self.assertEqual(activity.payload["object"], note_id)
         self.assertEqual(activity.visibility, "deleted")
 
-    def test_a_wishlist_shelf_carries_the_wishlist_state(self):
-        set_shelf(self.user, self.show, "wishlist")
+    def test_a_watchlist_shelf_carries_the_wishlist_state_on_the_wire(self):
+        set_shelf(self.user, self.show, "watchlist")
         self.assertEqual(self.object_of(self.activities().get())["watchState"], "wishlist")
 
     def test_logging_an_episode_emits_a_completed_viewing(self):
@@ -240,13 +240,13 @@ class TvCardRenderingTests(TestCase):
         body = self.client.get(url).content.decode()
         self.assertIn("Breaking Bad", body)
 
-    def test_a_wishlist_mark_carries_the_watchlist_badge_state(self):
-        set_shelf(self.user, self.show, "wishlist")
+    def test_a_watchlist_mark_carries_the_watchlist_badge_state(self):
+        set_shelf(self.user, self.show, "watchlist")
         card = build_card(FediActivity.objects.get(actor=self.user.fediactor).payload["object"])
         self.assertEqual(card["state"], "watchlist")
 
-    def test_a_wishlist_mark_draws_the_watchlist_badge_in_the_feed(self):
-        set_shelf(self.user, self.show, "wishlist")
+    def test_a_watchlist_mark_draws_the_watchlist_badge_in_the_feed(self):
+        set_shelf(self.user, self.show, "watchlist")
         body = self.client.get(reverse("local_timeline")).content.decode()
         self.assertIn("state-badge state-watchlist", body)
 
