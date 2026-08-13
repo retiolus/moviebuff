@@ -126,3 +126,64 @@ class WatchlistOrderTests(TestCase):
             _keys(watchlist_cards(self.user)),
             [f"movie-{second.id}", f"tv-{show.id}", f"movie-{first.id}"],
         )
+
+
+class MarkedAtAnyLevelTests(TestCase):
+    """A series is marked wherever the member happens to be when they mark it."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user(username="alice", password="pwd")
+        cls.show = TvShow.objects.create(
+            tmdb_id=100, title="Grand Blue Dreaming", tmdb_poster_path="/g.jpg"
+        )
+        cls.first = TvSeason.objects.create(show=cls.show, season_number=1)
+        cls.second = TvSeason.objects.create(show=cls.show, season_number=2)
+
+    def watched(self):
+        return _keys(watched_cards(self.user))
+
+    def test_a_season_marked_watched_puts_its_series_on_the_watched_shelf(self):
+        TvShelf.objects.create(user=self.user, season=self.first, state=TvShelf.WATCHED)
+
+        self.assertEqual(self.watched(), [f"tv-{self.show.id}"])
+
+    def test_an_episode_ticked_off_puts_its_series_on_the_watched_shelf(self):
+        episode = TvEpisode.objects.create(season=self.second, episode_number=9)
+        TvWatch.objects.create(
+            user=self.user, episode=episode, watched_date=timezone.now()
+        )
+
+        self.assertEqual(self.watched(), [f"tv-{self.show.id}"])
+
+    def test_a_series_marked_at_several_levels_stands_on_the_shelf_once(self):
+        TvShelf.objects.create(user=self.user, season=self.first, state=TvShelf.WATCHED)
+        TvShelf.objects.create(user=self.user, season=self.second, state=TvShelf.WATCHING)
+        episode = TvEpisode.objects.create(season=self.second, episode_number=9)
+        TvWatch.objects.create(
+            user=self.user, episode=episode, watched_date=timezone.now()
+        )
+
+        self.assertEqual(self.watched(), [f"tv-{self.show.id}"])
+
+    def test_what_the_member_said_about_the_series_outranks_what_is_under_it(self):
+        TvShelf.objects.create(user=self.user, show=self.show, state=TvShelf.DROPPED)
+        TvShelf.objects.create(user=self.user, season=self.first, state=TvShelf.WATCHED)
+
+        self.assertEqual(self.watched(), [])
+
+    def test_a_season_wished_for_puts_its_series_on_the_watchlist(self):
+        TvShelf.objects.create(user=self.user, season=self.second, state=TvShelf.WATCHLIST)
+
+        self.assertEqual(_keys(watchlist_cards(self.user)), [f"tv-{self.show.id}"])
+
+    def test_a_series_started_is_no_longer_one_the_member_means_to_watch(self):
+        TvShelf.objects.create(user=self.user, show=self.show, state=TvShelf.WATCHLIST)
+        episode = TvEpisode.objects.create(season=self.first, episode_number=1)
+        TvWatch.objects.create(
+            user=self.user, episode=episode, watched_date=timezone.now()
+        )
+
+        # The mark on the series as a whole is what they said last about it.
+        self.assertEqual(self.watched(), [])
+        self.assertEqual(_keys(watchlist_cards(self.user)), [f"tv-{self.show.id}"])

@@ -349,14 +349,36 @@ def watched_episode_counts(user, show):
 
 
 def shelved_shows(user, states):
-    """Return the shows a member has on any of the given shelf states.
+    """Map each show a member has marked to when they last marked any part of it.
 
-    The landing page reads a member's own shelves from here — the shows they are
-    watching, the ones they mean to. Newest move first, the shelf's own ordering.
+    A member marks a series wherever they happen to be — the show as a whole, a
+    season of it, an episode of it — and all three say the same thing about the
+    series. Reading only the show's own mark missed a series whose seasons were
+    the thing marked, which is how most of them get marked.
     """
-    return (
-        TvShelf.objects.filter(user=user, show__isnull=False, state__in=states)
-        .select_related("show")
+    rows = (
+        TvShelf.objects.filter(user=user, state__in=states)
+        .annotate(
+            owner=Coalesce("show_id", "season__show_id", "episode__season__show_id")
+        )
+        .values("owner")
+        .annotate(latest=Max("updated_at"))
+    )
+    return {row["owner"]: row["latest"] for row in rows}
+
+
+def _held_off_watched(user):
+    """The shows a member's own mark keeps off the watched shelf.
+
+    Only a mark on the series as a whole does: saying "I mean to watch this" or
+    "I gave up on this" about the series outranks anything under it.
+    """
+    return set(
+        TvShelf.objects.filter(
+            user=user,
+            show__isnull=False,
+            state__in=(TvShelf.WATCHLIST, TvShelf.DROPPED),
+        ).values_list("show_id", flat=True)
     )
 
 
@@ -437,8 +459,10 @@ def episode_totals(show_ids):
     return totals
 
 
-def latest_watch_dates(user, show_ids):
+def latest_watch_dates(user, show_ids=None):
     """Map each show to the most recent day the member says they saw any of it.
+
+    Every show they have logged anything of when ``show_ids`` is left out.
 
     A show sits on a shelf as a whole, and the shelf remembers when it was put
     there — which is not when it was watched. Marking a show watched years after
@@ -447,25 +471,56 @@ def latest_watch_dates(user, show_ids):
     of the viewings rather than of the shelf: whichever level a viewing was
     logged at, it dates the show it belongs to.
     """
-    if not show_ids:
+    if show_ids is not None and not show_ids:
         return {}
-    rows = (
-        TvWatch.objects.filter(user=user)
-        .annotate(
-            owner=Coalesce("show_id", "season__show_id", "episode__season__show_id")
-        )
-        .filter(owner__in=show_ids)
-        .values("owner")
-        .annotate(latest=Max("watched_date"))
+    rows = TvWatch.objects.filter(user=user).annotate(
+        owner=Coalesce("show_id", "season__show_id", "episode__season__show_id")
     )
+    if show_ids is not None:
+        rows = rows.filter(owner__in=show_ids)
+    rows = rows.values("owner").annotate(latest=Max("watched_date"))
     return {row["owner"]: row["latest"] for row in rows}
 
 
+def _dated(user, marked):
+    """Pair each show with the day the member last said they saw any of it.
+
+    A viewing decides whenever there is one: somebody logging a viewing from
+    another decade today is saying when they watched it, not that they watched
+    it today. Only a series nobody logged is dated by the day it was shelved.
+    """
+    seen = latest_watch_dates(user, list(marked))
+    shows = TvShow.objects.in_bulk(marked)
+    return [
+        (shows[show_id], seen.get(show_id) or when)
+        for show_id, when in marked.items()
+        if show_id in shows
+    ]
+
+
 def watched_shows(user):
-    """Return the shelf rows for the shows a member counts as watched or under way."""
-    return shelved_shows(user, WATCHED_SHELF_STATES)
+    """Return the shows a member counts as watched or under way, and when.
+
+    Marked at any level, and a viewing counts as a mark: ticking an episode says
+    the series is under way as plainly as moving its shelf does. What the member
+    said about the series as a whole still outranks it — a series they mean to
+    watch, or gave up on, stays where they put it.
+    """
+    marked = shelved_shows(user, WATCHED_SHELF_STATES)
+    for show_id, seen in latest_watch_dates(user).items():
+        marked.setdefault(show_id, seen)
+    for show_id in _held_off_watched(user):
+        marked.pop(show_id, None)
+    return _dated(user, marked)
 
 
 def watchlist_shows(user):
-    """Return the shelf rows for the shows a member means to watch."""
-    return shelved_shows(user, WATCHLIST_SHELF_STATES)
+    """Return the shows a member means to watch, and when they said so.
+
+    A series they have since started watching is no longer one they mean to
+    watch, wherever the mark that says so happens to sit.
+    """
+    marked = shelved_shows(user, WATCHLIST_SHELF_STATES)
+    for show, _when in watched_shows(user):
+        marked.pop(show.id, None)
+    return _dated(user, marked)
