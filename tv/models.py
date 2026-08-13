@@ -137,9 +137,18 @@ class TvShow(models.Model):
 
     tmdb_id = models.IntegerField(null=True, blank=True, unique=True)
     title = models.CharField(max_length=255, blank=True, default="")
+    original_title = models.CharField(max_length=255, blank=True, default="")
     overview = models.TextField(blank=True, default="")
     first_air_date = models.DateField(null=True, blank=True)
+    # What TMDB says is coming, not what is catalogued: a returning show has a
+    # next episode dated long before its season is opened here.
+    next_air_date = models.DateField(null=True, blank=True)
+    status = models.CharField(max_length=40, blank=True, default="")
+    episode_runtime = models.PositiveIntegerField(null=True, blank=True)
     original_language = models.CharField(max_length=20, blank=True, default="")
+    # Read, never joined on — the same shape a film keeps its own in.
+    production_countries = models.JSONField(default=list, blank=True)
+    networks = models.JSONField(default=list, blank=True)
     tmdb_poster_path = models.TextField(blank=True, default="")
     tmdb_vote_average = models.FloatField(null=True, blank=True)
     tmdb_vote_count = models.IntegerField(null=True, blank=True)
