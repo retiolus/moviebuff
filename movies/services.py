@@ -5,6 +5,7 @@ from TMDB, and giving a page of search results the names TMDB does not put in
 them.
 """
 
+import datetime
 import time
 from concurrent.futures import ThreadPoolExecutor
 
@@ -13,6 +14,7 @@ from django.conf import settings
 from django.core.cache import cache
 
 from connectors.tmdb_connector import TMDbConnector
+from moviebuff.facts import tmdb_countries, tmdb_names
 from moviebuff.ratings import (
     CACHE_TTL,
     MISS_TTL,
@@ -28,6 +30,14 @@ from moviebuff.ratings import (
 # a show is. Past it the next reader pays for one refresh.
 CATALOGUE_TTL = 24 * 60 * 60
 
+# The per-country release list rides along with the film for free, and is the
+# only place TMDB says when a film reached streaming or disc.
+DETAIL_SECTIONS = "release_dates"
+
+# TMDB numbers the kinds of release; the page shows these two beyond theatrical.
+DIGITAL_RELEASE = 4
+PHYSICAL_RELEASE = 5
+
 
 def refresh_movie(movie, *, connector=None):
     """Bring a film's record up to date when it is missing something or stale.
@@ -40,7 +50,7 @@ def refresh_movie(movie, *, connector=None):
         return movie
     connector = connector or TMDbConnector(api_key=settings.TMDB_API_KEY)
     try:
-        data = connector.get_movie_details(movie.tmdb_id)
+        data = connector.get_movie_details(movie.tmdb_id, append=DETAIL_SECTIONS)
     except (requests.RequestException, ValueError):
         return movie
     _apply_details(movie, data)
@@ -60,6 +70,7 @@ def _needs_refresh(movie):
         or not movie.original_language
         or not movie.budget
         or not movie.runtime
+        or not movie.status
         or not movie.tmdb_vote_average
         or not movie.tmdb_vote_count
         or not movie.imdb_id
@@ -72,18 +83,53 @@ def _needs_refresh(movie):
 def _apply_details(movie, data):
     """Copy one TMDB payload onto the row, keeping what it does not mention."""
     movie.title = data.get("title", movie.title)
+    movie.original_title = data.get("original_title") or movie.original_title
     movie.overview = data.get("overview", movie.overview)
     # TMDB sends an empty string when it has no release date; keep whatever we
     # already know rather than storing a blank.
     movie.release_date = data.get("release_date") or movie.release_date
+    movie.status = data.get("status") or movie.status
     movie.original_language = data.get("original_language", movie.original_language)
     movie.budget = data.get("budget", movie.budget)
+    movie.revenue = data.get("revenue", movie.revenue)
     movie.runtime = data.get("runtime", movie.runtime)
+    movie.production_countries = tmdb_countries(data.get("production_countries"))
+    movie.studios = tmdb_names(data.get("production_companies"))
     movie.tmdb_vote_average = data.get("vote_average", movie.tmdb_vote_average)
     movie.tmdb_vote_count = data.get("vote_count", movie.tmdb_vote_count)
     movie.imdb_id = data.get("imdb_id", movie.imdb_id)
     movie.tmdb_poster_path = data.get("poster_path", movie.poster_path)
+    digital, physical = _home_releases(data.get("release_dates"))
+    movie.digital_release_date = digital or movie.digital_release_date
+    movie.physical_release_date = physical or movie.physical_release_date
     movie.last_updated = int(time.time())
+
+
+def _home_releases(release_dates):
+    """The earliest digital and physical release TMDB knows of, in any country.
+
+    TMDB dates a release country by country, and this page has no idea which one
+    its reader is in. The earliest is the only answer that does not pretend to:
+    the day the film first became watchable at home, somewhere.
+    """
+    earliest = {}
+    for country in (release_dates or {}).get("results") or []:
+        for entry in country.get("release_dates") or []:
+            kind = entry.get("type")
+            if kind not in (DIGITAL_RELEASE, PHYSICAL_RELEASE):
+                continue
+            day = _day(entry.get("release_date"))
+            if day and day < earliest.get(kind, datetime.date.max):
+                earliest[kind] = day
+    return earliest.get(DIGITAL_RELEASE), earliest.get(PHYSICAL_RELEASE)
+
+
+def _day(stamp):
+    """Read the calendar day out of a TMDB timestamp."""
+    try:
+        return datetime.date.fromisoformat((stamp or "")[:10])
+    except ValueError:
+        return None
 
 # Neither the director of a movie nor the names it was released under change. Caching
 # them for a month means a search costs one extra call per unseen result and none at
