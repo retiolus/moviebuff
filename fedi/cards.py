@@ -33,7 +33,10 @@ from .services.movies import (
     watched_date_of,
 )
 from .services.tv import (
+    WIRE_COMPLETE,
+    WIRE_PROGRESS,
     WIRE_STATE_DISPLAY,
+    WIRE_WISHLIST,
     ensure_subject_from_note,
     is_tv_note,
     level_of,
@@ -62,8 +65,26 @@ def _first_line(content: str | None) -> str:
     return (content or "").split("<br>", 1)[0]
 
 
+# Where a TV mark's standing puts the show on the page of whoever posted it. A
+# show under way sits with what has been watched, the way it does on a member's
+# own shelves; a show that was dropped sits on neither.
+_TV_STATE_ACTIONS = {
+    WIRE_WISHLIST: WATCHLIST,
+    WIRE_PROGRESS: WATCHED,
+    WIRE_COMPLETE: WATCHED,
+}
+
+
 def note_action(obj: dict) -> str:
-    """Return what the note records: a viewing, a watchlist entry, or neither."""
+    """Return what the note records: a viewing, a watchlist entry, or neither.
+
+    A TV mark says its standing outright, in a field of its own, and is read
+    there rather than out of its sentence: "Want to watch Severance" contains
+    neither of the words the sentence is searched for, so every show a peer
+    meant to watch was filed as neither.
+    """
+    if is_tv_note(obj):
+        return _TV_STATE_ACTIONS.get(watch_state_of(obj), NOTE)
     declared = obj.get(ACTION_FIELD)
     if isinstance(declared, str) and declared.lower() in KNOWN_ACTIONS:
         return declared.lower()
