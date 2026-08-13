@@ -16,10 +16,12 @@ gets.
 from __future__ import annotations
 
 import re
+from datetime import UTC, datetime, time
 from urllib.parse import urlparse
 
 from django.urls import reverse
-from django.utils.dateparse import parse_date
+from django.utils import timezone
+from django.utils.dateparse import parse_date, parse_datetime
 from django.utils.safestring import mark_safe
 
 from .services.movies import (
@@ -104,6 +106,28 @@ def note_watched_date(obj: dict):
         return day
     match = _LEGACY_DATE.search(_first_line(obj.get("content")))
     return parse_date(match.group(1)) if match else None
+
+
+def note_moment(obj: dict):
+    """Where a note stands in time, as something a shelf can be ordered by.
+
+    The day it says the thing was seen, failing that the day it was posted, and
+    ``None`` when it says neither. A day is not a moment, so it becomes one:
+    a shelf holding marks of both kinds cannot be put in order otherwise.
+    """
+    day = note_watched_date(obj)
+    if day is not None:
+        return datetime.combine(day, time.min, tzinfo=UTC)
+    published = obj.get("published")
+    posted = parse_datetime(published) if isinstance(published, str) else None
+    if posted is None:
+        return None
+    return posted if timezone.is_aware(posted) else timezone.make_aware(posted, UTC)
+
+
+def note_rating(obj: dict):
+    """The grade a note carries, whether it is about a film or about a show."""
+    return rating_of(obj)
 
 
 def note_review(obj: dict) -> str:

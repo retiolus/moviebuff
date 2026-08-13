@@ -23,7 +23,7 @@ import time
 import uuid
 import logging
 import mimetypes
-from django.db.models import Count, Q
+from django.db.models import Count
 from django.db import transaction
 from .models import (
     FediFollower,
@@ -66,6 +66,7 @@ from .tasks import (
     sync_remote_actor_task,
 )
 from .services.movies import ensure_movie_from_note
+from .shelves import peer_shelves
 from .services.notes import note_document
 from .services.remote_sync import actor_defaults, sync_is_due
 from .services.replies import local_note_activity
@@ -86,6 +87,7 @@ from fedi.actors.services import create_following, delete_following
 from fedi.services.webfinger import discover_actor
 from moviebuff.logs import log_evt
 from moviebuff.pagination import merge_newest_first, page_of, paged_render
+from moviebuff.shelves import POSTERS_PER_PAGE, read_shelf
 from django.contrib import messages
 from django.utils.translation import gettext as _
 
@@ -376,14 +378,19 @@ def remote_profile(request, actor_host, username):
             payload__object__type="Note",
         )
     )
-    # What each tab is worth, in one pass over the account rather than one per
-    # tab — and none of it a payload, because what the note records was settled
-    # when it arrived.
-    counts = notes.aggregate(
-        activity=Count("id"),
-        watched=Count("id", filter=Q(action=WATCHED)),
-        watchlist=Count("id", filter=Q(action=WATCHLIST)),
-    )
+    # A peer's shelves are what their marks came to, so the two tabs count the
+    # titles on them rather than the notes about them — the same number the grid
+    # below draws, and the same thing a member's own page counts.
+    shelves = peer_shelves(remote_actor) if remote_actor.is_moviebuff else {}
+    counts = notes.aggregate(activity=Count("id"))
+    counts[WATCHED] = len(shelves.get(WATCHED, ()))
+    counts[WATCHLIST] = len(shelves.get(WATCHLIST, ()))
+
+    if desired_action and remote_actor.is_moviebuff:
+        return _peer_shelf_page(
+            request, remote_actor, actor_host, username, shelves[tab], tab, counts
+        )
+
     rows = notes.filter(action=desired_action) if desired_action else notes
     page_obj, next_page_url = page_of(
         request,
@@ -451,6 +458,36 @@ def remote_profile(request, actor_host, username):
         "fedi/remote_profile.html",
         "moviebuff/partials/activity_feed.html",
         context,
+    )
+
+
+def _peer_shelf_page(request, remote_actor, actor_host, username, cards, tab, counts):
+    """Draw one of a peer's shelves as the grid a member's own page draws.
+
+    The same include, the same controls and the same paging as a local page: a
+    grid of posters is a grid of posters whoever's account it belongs to, and
+    the two used to be two different pages for no reason a reader would know.
+    """
+    shown, shelf = read_shelf(request, tab, cards)
+    page_obj, next_page_url = page_of(request, shown, POSTERS_PER_PAGE)
+    return paged_render(
+        request,
+        "fedi/remote_profile.html",
+        "users/components/poster_card_list.html",
+        {
+            "remote_actor": remote_actor,
+            "summary_html": mark_safe(remote_actor.summary),
+            "activities": [],
+            "page_obj": page_obj,
+            "next_page_url": next_page_url,
+            "active_tab": tab,
+            "shelf": shelf,
+            "counts": counts,
+            "never_synced": remote_actor.last_synced_at is None,
+            "follow": _remote_follow_panel(
+                request, actor_host, username, actor_id=remote_actor.id
+            ),
+        },
     )
 
 

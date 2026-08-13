@@ -16,8 +16,18 @@ from django.utils import timezone
 
 from fedi.models import FediRemoteActivity, FediRemoteActor
 from fedi.services.collections import collection_items
-from fedi.services.movies import forget_remote_review, upsert_remote_review
-from fedi.services.tv import forget_remote_tv_review, upsert_remote_tv_review
+from fedi.services.movies import (
+    ensure_movie_from_note,
+    forget_remote_review,
+    upsert_remote_review,
+)
+from fedi.services.tv import (
+    ensure_subject_from_note,
+    forget_remote_tv_review,
+    level_of,
+    show_of,
+    upsert_remote_tv_review,
+)
 from fedi.utils import fetch_actor, is_moviebuff_actor, sanitize_remote_html
 from moviebuff.logs import log_evt
 
@@ -69,7 +79,7 @@ def _store(remote_actor: FediRemoteActor, ap_id: str, payload: dict) -> bool:
     # An outbox is not a licence to publish under someone else's name.
     if urlparse(ap_id).hostname != remote_actor.host:
         return False
-    _, created = FediRemoteActivity.objects.update_or_create(
+    activity, created = FediRemoteActivity.objects.update_or_create(
         ap_id=ap_id,
         defaults={
             "remote_actor": remote_actor,
@@ -84,7 +94,27 @@ def _store(remote_actor: FediRemoteActor, ap_id: str, payload: dict) -> bool:
     if isinstance(obj, dict):
         upsert_remote_review(remote_actor, obj)
         upsert_remote_tv_review(remote_actor, obj)
+        _file_under_title(activity, obj)
     return created
+
+
+def _file_under_title(activity, obj: dict) -> None:
+    """Point a mark at a title that did not exist when the mark was stored.
+
+    Storing it looked the title up and found nothing, because the two filers
+    above are what bring in a title this server has never seen — and they run
+    after. So this runs after them, and only for the marks still unfiled.
+    """
+    if activity.movie_id or activity.show_id:
+        return
+    movie = ensure_movie_from_note(obj, allow_fetch=False)
+    show = None
+    if movie is None:
+        subject = ensure_subject_from_note(obj)
+        show = show_of(subject, level_of(subject)) if subject is not None else None
+    if movie is None and show is None:
+        return
+    FediRemoteActivity.objects.filter(pk=activity.pk).update(movie=movie, show=show)
 
 
 def sync_remote_actor(actor_id: str, *, max_items: int = OUTBOX_MAX_ITEMS) -> dict:

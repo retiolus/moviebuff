@@ -1,0 +1,118 @@
+"""What a peer's account has seen and means to see, drawn as a member's is.
+
+A peer keeps no shelves on this server. What this server holds is the marks
+their account published — one note each — and a shelf is what those marks come
+to: the last mark about a title says where the title stands now, and the days
+the marks name say when it was seen. Read that way, an account on another server
+is read exactly like an account on this one, which is the whole point: the same
+grid, the same orderings, the same way of narrowing it down.
+
+Nothing here opens a payload. Which title a mark is about, where it stands and
+what it was graded were all worked out as the mark arrived and written on the
+row — see :mod:`fedi.services.remote_sync` — because a shelf is a page of
+titles, and finding them any other way would mean reading a whole account to
+draw a screenful of it.
+"""
+
+from __future__ import annotations
+
+from operator import itemgetter
+
+from django.db.models import F
+from django.db.models.functions import Coalesce
+
+from moviebuff.shelves import WATCHED, WATCHLIST, movie_card, show_card, show_length
+from movies.models import Movie
+from tv.models import TvShow
+from tv.selectors import episode_totals
+
+from .models import FediRemoteActivity
+from .selectors import newest_per_note
+from .utils_remote import local_movie_id, local_movie_id_in
+
+
+def title_named_by(obj):
+    """Return ``(movie, show)`` for the title a mark is about, or ``(None, None)``.
+
+    Looked up, never created: this runs as a mark is stored, and a mark is not a
+    reason to invent a catalogue row. Identity first — the ``movie`` and ``tv``
+    extensions a MovieBuff note carries — and failing that the address the note
+    links back to, which is all an older note about one of our films ever had.
+    """
+    identity = obj.get("tv")
+    if isinstance(identity, dict) and identity.get("tmdb_id") is not None:
+        return None, TvShow.objects.filter(tmdb_id=identity["tmdb_id"]).first()
+    named = obj.get("movie")
+    if isinstance(named, dict) and named.get("tmdb_id") is not None:
+        return Movie.objects.filter(tmdb_id=named["tmdb_id"]).first(), None
+    ours = local_movie_id_in(obj.get("content")) or local_movie_id(obj.get("url"))
+    return (Movie.objects.filter(pk=ours).first() if ours else None), None
+
+
+def peer_shelves(remote_actor):
+    """Return a peer's two shelves, read in one pass over what they marked.
+
+    Only the notes that put a title on a shelf are read — a reply, or anything
+    this server could not classify, is not a shelf entry — and which shelf that
+    is was settled when the note arrived.
+    """
+    standing = {}
+    # Oldest first, so the last thing a peer said about a title is what stands:
+    # a film wished for and then watched has left the watchlist.
+    for mark in _marks(remote_actor):
+        held = (mark["movie_id"], mark["show_id"])
+        current = standing.setdefault(
+            held, {"when": None, "rating": None, "shelf": ""}
+        )
+        current["shelf"] = mark["action"]
+        if mark["rating"] is not None:
+            current["rating"] = mark["rating"]
+        # The latest day any of a title's marks names, so a show a peer marked
+        # watched years ago rises again the moment they mark an episode of it.
+        if current["when"] is None or mark["at"] > current["when"]:
+            current["when"] = mark["at"]
+    return _cards(standing)
+
+
+def _marks(remote_actor):
+    """Return one row per mark the peer posted about a title this server holds."""
+    rows = newest_per_note(
+        FediRemoteActivity.objects.filter(
+            remote_actor=remote_actor,
+            type__in=["Create", "Update"],
+            payload__object__type="Note",
+            action__in=[WATCHED, WATCHLIST],
+        )
+    ).exclude(movie__isnull=True, show__isnull=True)
+    return (
+        rows
+        # A mark that names no day of its own stands where it reached us, which
+        # is the closest this server can get to when it happened.
+        .annotate(at=Coalesce("marked_at", F("created_at")))
+        .order_by("at", "pk")
+        .values("movie_id", "show_id", "action", "rating", "at")
+    )
+
+
+def _cards(standing):
+    """Turn what each title stands at into the card its shelf draws it as."""
+    movies = Movie.objects.in_bulk([movie for movie, _show in standing if movie])
+    shows = TvShow.objects.in_bulk([show for _movie, show in standing if show])
+    lengths = episode_totals(list(shows))
+
+    shelves = {WATCHED: [], WATCHLIST: []}
+    for (movie_id, show_id), current in standing.items():
+        if show_id:
+            show = shows[show_id]
+            card = show_card(
+                show,
+                current["when"],
+                rating=current["rating"],
+                minutes=show_length(show, lengths.get(show_id)),
+            )
+        else:
+            card = movie_card(movies[movie_id], current["when"], rating=current["rating"])
+        shelves[current["shelf"]].append(card)
+    for cards in shelves.values():
+        cards.sort(key=itemgetter("when"), reverse=True)
+    return shelves

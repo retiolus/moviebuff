@@ -39,7 +39,14 @@ from fedi.utils_remote import (
 from fedi.utils import enqueue_fanout, ap_actor
 from fedi.selectors import follow_counts, follow_panel, newest_per_note
 from moviebuff.pagination import page_of, paged_render
-from moviebuff.shelves import WATCHED, WATCHLIST, read_shelf, watched_cards, watchlist_cards
+from moviebuff.shelves import (
+    POSTERS_PER_PAGE,
+    WATCHED,
+    WATCHLIST,
+    read_shelf,
+    watched_cards,
+    watchlist_cards,
+)
 from fedi.services.webfinger import discover_actor
 from .models import get_or_create_profile
 
@@ -299,7 +306,6 @@ def my_movies(request):
 # four everywhere: on your own page, on another member's, and — for the three
 # a remote server can tell us about — on an account from anywhere else.
 PROFILE_TABS = ("activity", "watched", "watchlist", "lists")
-PROFILE_POSTERS_PER_PAGE = 12
 
 
 def _profile_activities(actor, *, include_followers: bool):
@@ -381,7 +387,7 @@ def user_profile(request, username):
         # The tab above names the shelf, so it counts the shelf — not the part
         # of it left by whatever the reader narrowed it to.
         known_counts[tab] = shelf["holds"]
-        page_obj, next_page_url = page_of(request, cards, PROFILE_POSTERS_PER_PAGE)
+        page_obj, next_page_url = page_of(request, cards, POSTERS_PER_PAGE)
     elif tab == "lists":
         fragment = "users/components/custom_watchlist_rows.html"
         page_obj, next_page_url = page_of(
@@ -399,7 +405,7 @@ def user_profile(request, username):
                 )
             )
             .order_by("name"),
-            PROFILE_POSTERS_PER_PAGE,
+            POSTERS_PER_PAGE,
         )
         known_counts["lists"] = page_obj.paginator.count
     else:

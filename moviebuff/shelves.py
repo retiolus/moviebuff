@@ -33,6 +33,9 @@ from tv.selectors import (
 WATCHED = "watched"
 WATCHLIST = "watchlist"
 
+# How many posters a screenful of shelf is, wherever the shelf is drawn.
+POSTERS_PER_PAGE = 12
+
 # What a shelf can be read by. The first is the shelf's own order, and is named
 # after the shelf rather than after itself: what "recent" means to a list of
 # things seen is not what it means to a list of things meant to be seen.
@@ -206,8 +209,13 @@ def arrange(cards, how):
     return known + unknown
 
 
-def _movie_card(movie, when, *, rating=None):
-    """Describe a film as a poster on the shared grid, marked at ``when``."""
+def movie_card(movie, when, *, rating=None):
+    """Describe a film as a poster on the shared grid, marked at ``when``.
+
+    Public because a peer's shelf is drawn from the same card: what a card holds
+    is decided here, once, whether the row behind it came from this server's
+    tables or from a note somebody else's server published.
+    """
     return {
         "kind": "movie",
         "key": f"movie-{movie.id}",
@@ -224,7 +232,7 @@ def _movie_card(movie, when, *, rating=None):
     }
 
 
-def _show_card(show, when, *, rating=None, minutes=None):
+def show_card(show, when, *, rating=None, minutes=None):
     """Describe a series as a poster on the shared grid, marked at ``when``."""
     return {
         "kind": "tv",
@@ -242,7 +250,7 @@ def _show_card(show, when, *, rating=None, minutes=None):
     }
 
 
-def _show_length(show, episodes):
+def show_length(show, episodes):
     """How long a whole series runs: one episode's length, as many times over."""
     if not show.episode_runtime or not episodes:
         return None
@@ -263,7 +271,7 @@ def watched_cards(user):
     of it is logged.
     """
     cards = [
-        _movie_card(entry.movie, entry.watched_date, rating=entry.rating)
+        movie_card(entry.movie, entry.watched_date, rating=entry.rating)
         for entry in watched_movies(user)
     ]
     shelves = list(watched_shows(user))
@@ -274,11 +282,11 @@ def watched_cards(user):
     cards += [
         # A show nobody logged a viewing of is dated by the only thing that
         # happened to it: the day it was put on the shelf.
-        _show_card(
+        show_card(
             shelf.show,
             seen.get(shelf.show_id) or shelf.updated_at,
             rating=grades.get(shelf.show_id),
-            minutes=_show_length(shelf.show, episodes.get(shelf.show_id)),
+            minutes=show_length(shelf.show, episodes.get(shelf.show_id)),
         )
         for shelf in shelves
     ]
@@ -290,14 +298,14 @@ def watchlist_cards(user):
     rows = (
         Watchlist.objects.filter(user=user).select_related("movie").order_by("-added_date")
     )
-    cards = [_movie_card(row.movie, row.added_date) for row in rows]
+    cards = [movie_card(row.movie, row.added_date) for row in rows]
     shelves = list(watchlist_shows(user))
     episodes = episode_totals([shelf.show_id for shelf in shelves])
     cards += [
-        _show_card(
+        show_card(
             shelf.show,
             shelf.updated_at,
-            minutes=_show_length(shelf.show, episodes.get(shelf.show_id)),
+            minutes=show_length(shelf.show, episodes.get(shelf.show_id)),
         )
         for shelf in shelves
     ]
