@@ -162,3 +162,46 @@ class TvCardRenderingTests(TestCase):
         set_shelf(self.user, self.show, "wishlist")
         card = build_card(FediActivity.objects.get(actor=self.user.fediactor).payload["object"])
         self.assertEqual(card["state"], "wishlist")
+
+
+@override_settings(
+    ACTIVITYPUB_ENABLED=True,
+    ACTIVITYPUB_DOMAIN="https://example.com",
+    ROOT_URLCONF="moviebuff.urls",
+)
+class TvApServingTests(TestCase):
+    """The subject's own address answers with the subject when a peer asks that way."""
+
+    AP = "application/activity+json"
+
+    def setUp(self):
+        self.show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
+        self.season = TvSeason.objects.create(show=self.show, season_number=1)
+        self.episode = TvEpisode.objects.create(season=self.season, episode_number=1)
+
+    def test_a_show_is_served_as_a_tvshow_and_sets_off_no_tmdb_call(self):
+        with patch("tv.views.ensure_show") as ensure:
+            response = self.client.get(self.show.get_absolute_url(), HTTP_ACCEPT=self.AP)
+        self.assertEqual(response["Content-Type"], "application/activity+json")
+        data = response.json()
+        self.assertEqual(data["type"], "TVShow")
+        self.assertEqual(data["tmdb_id"], 1396)
+        self.assertIn(self.show.get_absolute_url(), data["id"])
+        ensure.assert_not_called()
+
+    def test_a_season_names_the_show_it_is_part_of(self):
+        data = self.client.get(self.season.get_absolute_url(), HTTP_ACCEPT=self.AP).json()
+        self.assertEqual(data["type"], "TVSeason")
+        self.assertEqual(data["seasonNumber"], 1)
+        self.assertIn(self.show.get_absolute_url(), data["partOf"])
+
+    def test_an_episode_carries_its_numbers(self):
+        data = self.client.get(self.episode.get_absolute_url(), HTTP_ACCEPT=self.AP).json()
+        self.assertEqual(data["type"], "TVEpisode")
+        self.assertEqual(data["seasonNumber"], 1)
+        self.assertEqual(data["episodeNumber"], 1)
+
+    def test_a_browser_still_gets_the_page_varying_on_accept(self):
+        response = self.client.get(self.show.get_absolute_url())
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("Accept", response.headers.get("Vary", ""))

@@ -101,6 +101,59 @@ def tv_tag(subject, level) -> dict:
     }
 
 
+# Where a show is catalogued outside the Fediverse, the way NeoDB spells it.
+TV_TMDB_URL = "https://www.themoviedb.org/tv/{}"
+
+
+def tv_ap_object(subject, level) -> dict:
+    """Return the ActivityStreams representation of a subject this server holds.
+
+    The TV analogue of :func:`fedi.services.movies.movie_ap_object`. A season or
+    an episode names the show it is ``partOf`` and the numbers it sits at, so a
+    peer can resolve it against its own catalogue; identity is the show's TMDB id,
+    spelled the way NeoDB spells a movie's so the other catalogue can read it.
+    """
+    show = show_of(subject, level)
+    subject_url = absolute_url(subject.get_absolute_url())
+    external = []
+    if show.tmdb_id is not None:
+        external.append({"url": TV_TMDB_URL.format(show.tmdb_id)})
+
+    obj = {
+        "@context": [
+            AS2,
+            {
+                "moviebuff": "https://moviebuff.social/ns#",
+                "tmdb_id": "moviebuff:tmdb_id",
+                "seasonNumber": "moviebuff:seasonNumber",
+                "episodeNumber": "moviebuff:episodeNumber",
+                "external_resources": "moviebuff:external_resources",
+            },
+        ],
+        "id": subject_url,
+        "url": subject_url,
+        "type": LEVEL_TYPES[level],
+        "name": tv_subject_label(subject, level),
+        "external_resources": external,
+    }
+    summary = getattr(subject, "overview", "") or (show.overview if level == "show" else "")
+    if summary:
+        obj["summary"] = summary
+    if show.tmdb_id is not None:
+        obj["tmdb_id"] = show.tmdb_id
+    poster = show.poster_url_card
+    if poster:
+        obj["image"] = {"type": "Image", "url": poster}
+    if level == "season":
+        obj["seasonNumber"] = subject.season_number
+        obj["partOf"] = absolute_url(show.get_absolute_url())
+    elif level == "episode":
+        obj["seasonNumber"] = subject.season.season_number
+        obj["episodeNumber"] = subject.episode_number
+        obj["partOf"] = absolute_url(subject.season.get_absolute_url())
+    return obj
+
+
 # --- Reading a note back -----------------------------------------------------
 
 _MODEL_LEVELS = {"TvShow": "show", "TvSeason": "season", "TvEpisode": "episode"}

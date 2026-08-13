@@ -1,19 +1,26 @@
 """Pages and actions for the local TV catalogue: browse, shelve, log.
 
-Single instance, zero wire. Nothing here builds or accepts ActivityPub — the
-federation of a mark is Phase 2, gated. What a member does is stored and shown
-locally, and read back through :mod:`tv.selectors`. Finding a show is the one
+What a member does is stored and shown locally and read back through
+:mod:`tv.selectors`; federating it is done by :mod:`tv.signals`, not here.
+These pages also answer a peer that dereferences a subject: the same address
+returns the show, season or episode itself when asked for it as ActivityPub,
+served from what is already known so a peer's request sets off no TMDB call —
+the way :func:`movies.views.movie_details` does. Finding a show is the one
 catalogue search at :mod:`moviebuff.search`, shared with the movies.
 """
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count
-from django.http import Http404
+from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
+from django.views.decorators.vary import vary_on_headers
 
+from fedi.services.tv import tv_ap_object
+from fedi.utils import wants_activitypub
 from movies.utils import tmdb_poster_url
 
 from .forms import TvShelfForm, TvWatchForm
@@ -42,6 +49,20 @@ from .services import (
 _LEVELS = {"show": TvShow, "season": TvSeason, "episode": TvEpisode}
 
 
+def _wants_ap(request):
+    """Whether this request is a peer dereferencing the subject, not a reader."""
+    return settings.ACTIVITYPUB_ENABLED and wants_activitypub(request)
+
+
+def _ap_document(subject, level):
+    """Return the subject as an ActivityPub object, telling caches it varies on Accept."""
+    response = JsonResponse(
+        tv_ap_object(subject, level), content_type="application/activity+json"
+    )
+    response["Vary"] = "Accept"
+    return response
+
+
 # --- Browsing ---------------------------------------------------------------
 
 
@@ -53,8 +74,13 @@ def tv_tmdb_redirect(request, tmdb_id):
     return redirect("tv_show", show_id=show.id)
 
 
+@vary_on_headers("Accept")
 def tv_show(request, show_id):
     show = get_object_or_404(TvShow, id=show_id)
+    # A peer dereferencing the show is answered from what is known — before any
+    # refresh, so its request never sets off a TMDB call.
+    if _wants_ap(request):
+        return _ap_document(show, "show")
     if show.tmdb_id:
         show = ensure_show(show.tmdb_id) or show
     show.poster_url_large = tmdb_poster_url(show.tmdb_poster_path, size="w500")
@@ -93,10 +119,14 @@ def tv_show(request, show_id):
     )
 
 
+@vary_on_headers("Accept")
 def tv_season(request, show_id, season_number):
     # The show page owns show refresh; a season page refreshes only its own
     # episodes, so it stays one TMDB call at most.
     show = get_object_or_404(TvShow, id=show_id)
+    if _wants_ap(request):
+        season = get_object_or_404(TvSeason, show=show, season_number=season_number)
+        return _ap_document(season, "season")
     season = ensure_season(show, season_number)
     if season is None:
         season = get_object_or_404(TvSeason, show=show, season_number=season_number)
@@ -133,10 +163,13 @@ def tv_season(request, show_id, season_number):
     )
 
 
+@vary_on_headers("Accept")
 def tv_episode(request, episode_id):
     episode = get_object_or_404(
         TvEpisode.objects.select_related("season", "season__show"), id=episode_id
     )
+    if _wants_ap(request):
+        return _ap_document(episode, "episode")
     episode.still_url = tmdb_poster_url(episode.tmdb_still_path, size="w300")
     direct_average, direct_count = member_rating(episode)
     return render(
