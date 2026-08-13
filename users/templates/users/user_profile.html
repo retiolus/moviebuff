@@ -39,7 +39,7 @@ already said.
   {% if not activities %}
   <p class="text-secondary">
     {% if is_owner %}
-      {% translate "Nothing logged yet." %} <a href="{% url 'search_movies' %}">{% translate "Find a movie to start with" %}</a>
+      {% translate "Nothing logged yet." %} <a href="{% url 'search' %}">{% translate "Find a movie to start with" %}</a>
     {% else %}
       {% blocktranslate with name=profile_user.username %}@{{ name }} has not logged anything yet.{% endblocktranslate %}
     {% endif %}
@@ -68,13 +68,13 @@ already said.
 <p class="text-secondary">
   {% if active_tab == 'watched' %}
     {% if is_owner %}
-      {% translate "No movie logged as watched yet." %} <a href="{% url 'search_movies' %}">{% translate "Find one" %}</a>
+      {% translate "Nothing watched yet." %} <a href="{% url 'search' %}">{% translate "Find a movie or series" %}</a>
     {% else %}
-      {% blocktranslate with name=profile_user.username %}@{{ name }} has not logged a movie yet.{% endblocktranslate %}
+      {% blocktranslate with name=profile_user.username %}@{{ name }} has not watched anything yet.{% endblocktranslate %}
     {% endif %}
   {% else %}
     {% if is_owner %}
-      {% translate "Nothing on your watchlist." %} <a href="{% url 'search_movies' %}">{% translate "Find something to watch" %}</a>
+      {% translate "Nothing on your watchlist." %} <a href="{% url 'search' %}">{% translate "Find something to watch" %}</a>
     {% else %}
       {% blocktranslate with name=profile_user.username %}@{{ name }} has nothing on their watchlist.{% endblocktranslate %}
     {% endif %}

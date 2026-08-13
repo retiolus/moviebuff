@@ -47,7 +47,7 @@ of the page is here for whoever cannot see which tab is lit.{% endcomment %}
   <p class="text-secondary">
     {% if scope == 'local' %}
       {% translate "Nobody here has logged a movie yet." %}
-      <a href="{% url 'search_movies' %}">{% translate "Be the first" %}</a>
+      <a href="{% url 'search' %}">{% translate "Be the first" %}</a>
     {% else %}
       {% translate "The accounts you follow have not posted anything." %}
       {# A subscribed feed is empty for exactly one reason worth acting on. #}

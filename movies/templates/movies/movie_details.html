@@ -5,7 +5,7 @@
 
 {% block breadcrumb %}
 {% translate "Search" as search_label %}
-{% url 'search_movies' as search_url %}
+{% url 'search' as search_url %}
 {% include 'moviebuff/components/breadcrumb.html' with parent_url=search_url parent_label=search_label current=movie.title %}
 {% endblock %}
 
@@ -57,18 +57,9 @@
             {% if movie.release_date %}
               <li class="list-inline-item">{% blocktranslate with released=movie.release_date|date:"DATE_FORMAT" %}Released {{ released }}{% endblocktranslate %}</li>
             {% endif %}
-            {% if movie.tmdb_id or movie.imdb_id %}
-              <li class="list-inline-item">
-                {% translate "More at" %}
-                {% if movie.tmdb_id %}
-                  <a href="https://www.themoviedb.org/movie/{{ movie.tmdb_id }}" target="_blank" rel="noopener">TMDB</a>{% if movie.imdb_id %},{% endif %}
-                {% endif %}
-                {% if movie.imdb_id %}
-                  <a href="https://www.imdb.com/title/{{ movie.imdb_id }}/" target="_blank" rel="noopener">IMDb</a>
-                {% endif %}
-              </li>
-            {% endif %}
           </ul>
+
+          {% include 'moviebuff/components/more_at.html' %}
 
           {% if diary %}
             <section class="mt-5" aria-labelledby="movie-diary-title">
@@ -216,17 +207,7 @@
                 </p>
               {% endif %}
 
-              {% if movie.tmdb_vote_average %}
-                <div class="d-flex justify-content-between align-items-baseline border-top mt-3 pt-3">
-                  <span class="small text-secondary">TMDB</span>
-                  <span><span class="fw-semibold">{{ movie.tmdb_vote_average|floatformat:1 }}</span><span class="small text-secondary">/10</span></span>
-                </div>
-                {% if movie.tmdb_vote_count %}
-                  <p class="small text-secondary mb-0">
-                    {% blocktranslate count counter=movie.tmdb_vote_count %}{{ counter }} vote{% plural %}{{ counter }} votes{% endblocktranslate %}
-                  </p>
-                {% endif %}
-              {% endif %}
+              {% include 'moviebuff/components/rating_badges.html' %}
             </div>
           </section>
         </div>

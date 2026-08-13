@@ -13,6 +13,10 @@ class UserProfile(models.Model):
     fedi_watchlist = models.BooleanField(default=True)
     fedi_watched = models.BooleanField(default=True)
     fedi_rating_review = models.BooleanField(default=True)
+    # Specials (a show's season 0) sit outside the run a member is really tracking,
+    # so by default they are left out of a show's progress: everything but the
+    # specials watched reads as complete. A completionist turns them back in.
+    progress_includes_specials = models.BooleanField(default=False)
     gravatar_slug = models.CharField(max_length=255, blank=True, null=True)
     avatar_url = models.URLField(blank=True, null=True)
 

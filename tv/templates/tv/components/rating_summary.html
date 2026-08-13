@@ -1,0 +1,32 @@
+{% load i18n tv_tags %}
+{% comment %}
+Members' grade for a subject, folding in what they gave the finer levels under it
+(a season shows its episodes' grades, a show its seasons' and episodes'). A
+display figure: rating_shown carries the value, rating_direct_count how many
+members graded the subject directly, rating_rolled_children whether anything
+under it was folded in. Read from context.
+{% endcomment %}
+<section class="card mt-3" aria-labelledby="tv-ratings-title">
+  <div class="card-body">
+    <h2 id="tv-ratings-title" class="tv-section-title mb-3">{% translate "Ratings" %}</h2>
+
+    {% if rating_shown is not None %}
+      <p class="mb-1">
+        <span class="fs-4 fw-semibold">{{ rating_shown|floatformat:1 }}</span>
+        {% stars rating_shown %}
+      </p>
+      <p class="small text-secondary mb-0">
+        {% if rating_direct_count %}
+          {% blocktranslate count counter=rating_direct_count %}{{ counter }} member rated it{% plural %}{{ counter }} members rated it{% endblocktranslate %}
+        {% else %}
+          {% translate "Rated through its episodes" %}
+        {% endif %}
+        {% if rating_rolled_children and rating_direct_count %} · {% translate "episodes included" %}{% endif %}
+      </p>
+    {% else %}
+      <p class="small text-secondary mb-0">{% translate "No member has rated this yet." %}</p>
+    {% endif %}
+
+    {% include 'moviebuff/components/rating_badges.html' %}
+  </div>
+</section>

@@ -1,0 +1,25 @@
+{% extends 'moviebuff/base.html' %}
+{% load i18n static %}
+
+{% block page_title %}{% blocktranslate with subject=subject_label %}Log {{ subject }}{% endblocktranslate %}{% endblock %}
+
+{% block breadcrumb %}
+{% translate "Log" as here %}
+{% include 'moviebuff/components/breadcrumb.html' with parent_url=back_url parent_label=subject_label current=here %}
+{% endblock %}
+
+{% block head_extra %}<link href="{% static 'tv/tv.css' %}" rel="stylesheet">{% endblock %}
+
+{% block content %}
+<div class="container-lg">
+  <div class="row justify-content-center">
+    <div class="col-12 col-md-8 col-lg-6">
+      <section aria-labelledby="tv-log-title">
+        <h1 id="tv-log-title" class="h4 mb-1">{% translate "Log, rate or review" %}</h1>
+        <p class="text-secondary mb-4">{{ subject_label }}</p>
+        {% include 'tv/components/log_form.html' %}
+      </section>
+    </div>
+  </div>
+</div>
+{% endblock %}

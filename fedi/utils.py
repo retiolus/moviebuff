@@ -746,19 +746,19 @@ def _activity_id() -> str:
     return absolute_url(reverse("activity", args=[uuid.uuid4()]))
 
 
-def ap_actor(actor) -> dict:
-    """Return minimal ActivityStreams representation for a local actor.
+def ap_actor(actor) -> str:
+    """Return the actor's IRI, for use as an activity's ``actor`` value.
 
-    ActivityStreams 2.0 Vocabulary §2.3 defines the ``icon`` property for
-    representing an actor's avatar.
+    An activity references its actor **by IRI**, never as an embedded object.
+    Mastodon tolerates an embedded ``{"id": ...}`` (it funnels the field
+    through a ``value_or_id`` helper), but Takahe-based servers — NeoDB among
+    them — pass ``document["actor"]`` straight into ``urlparse()`` and a
+    ``objects.get(actor_uri=...)`` lookup; a dict there raises ``AttributeError``
+    and the whole inbox POST answers ``500``. So keep this a bare string that
+    every peer can read. The avatar and the rest live on the actor document
+    (see the ``actor`` view), which consumers dereference from this IRI.
     """
-    from users.models import get_or_create_profile
-
-    profile = get_or_create_profile(actor.user)
-    data = {"id": actor.actor_id, "type": "Person", "url": actor.actor_id}
-    if profile.avatar_url:
-        data["icon"] = {"type": "Image", "url": profile.avatar_url}
-    return data
+    return actor.actor_id
 
 def ensure_addressing(actor, payload: dict, visibility: str = "public") -> dict:
     """Complète ``to``/``cc`` selon la visibilité et la spec."""

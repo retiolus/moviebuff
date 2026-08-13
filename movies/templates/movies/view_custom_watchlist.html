@@ -42,7 +42,7 @@
 {% else %}
 <p class="text-secondary">
     {% translate "No movie on this list yet." %}
-    <a href="{% url 'search_movies' %}">{% translate "Find one" %}</a>
+    <a href="{% url 'search' %}">{% translate "Find one" %}</a>
 </p>
 {% endif %}
 {% endblock %}

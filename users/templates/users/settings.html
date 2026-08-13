@@ -28,6 +28,14 @@
     <input type="text" class="form-control" id="id_gravatar_slug" name="gravatar_slug" value="{{ profile.gravatar_slug|default_if_none:'' }}">
     <div class="form-text">{% translate "The name in your Gravatar address, which is where your picture is fetched from." %}</div>
   </div>
+  <fieldset class="border-top pt-3 mt-4 mb-3">
+    <legend class="h6">{% translate "Tracking" %}</legend>
+    <div class="form-check form-switch">
+      <input class="form-check-input" type="checkbox" id="id_progress_includes_specials" name="progress_includes_specials" {% if profile.progress_includes_specials %}checked{% endif %}>
+      <label class="form-check-label" for="id_progress_includes_specials">{% translate "Count specials in a show's progress" %}</label>
+      <div class="form-text">{% translate "Off by default: a show reads as complete once everything but its specials is watched." %}</div>
+    </div>
+  </fieldset>
   <div class="d-flex flex-wrap gap-2 align-items-center">
     <button type="submit" class="btn btn-primary">{% translate "Save" %}</button>
     <a class="btn btn-link" href="{% url 'password_change' %}">{% translate "Change password" %}</a>

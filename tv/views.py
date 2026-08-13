@@ -1,0 +1,579 @@
+"""Pages and actions for the local TV catalogue: browse, shelve, log.
+
+What a member does is stored and shown locally and read back through
+:mod:`tv.selectors`; federating it is done by :mod:`tv.signals`, not here.
+These pages also answer a peer that dereferences a subject: the same address
+returns the show, season or episode itself when asked for it as ActivityPub,
+served from what is already known so a peer's request sets off no TMDB call —
+the way :func:`movies.views.movie_details` does. Finding a show is the one
+catalogue search at :mod:`moviebuff.search`, shared with the movies.
+"""
+
+from django.conf import settings
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.db.models import Count
+from django.http import Http404, JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone
+from django.utils.translation import gettext as _
+from django.views.decorators.http import require_POST
+from django.views.decorators.vary import vary_on_headers
+
+from fedi.services.tv import WIRE_STATE_DISPLAY, tv_ap_object
+from fedi.utils import wants_activitypub
+from movies.utils import tmdb_poster_url
+
+from .forms import TvMarkWatchedForm, TvShelfForm, TvWatchForm
+from .models import TvEpisode, TvSeason, TvShelf, TvShow, TvWatch, subject_field
+from .selectors import (
+    episode_logs,
+    logged_watch,
+    member_rating,
+    remote_reviews,
+    season_progress,
+    season_rating,
+    shelf_state,
+    show_progress,
+    show_rating,
+    subject_reviews,
+    watch_diary,
+    watched_episode_counts,
+)
+from .services import (
+    clear_shelf,
+    ensure_season,
+    ensure_show,
+    quick_watch,
+    set_shelf,
+    set_watched,
+    show_more_at,
+    tv_rating_strip,
+    tv_ratings_fetch,
+    unmark_watched,
+)
+
+_LEVELS = {"show": TvShow, "season": TvSeason, "episode": TvEpisode}
+
+
+def _wants_ap(request):
+    """Whether this request is a peer dereferencing the subject, not a reader."""
+    return settings.ACTIVITYPUB_ENABLED and wants_activitypub(request)
+
+
+def _ap_document(subject, level):
+    """Return the subject as an ActivityPub object, telling caches it varies on Accept."""
+    response = JsonResponse(
+        tv_ap_object(subject, level), content_type="application/activity+json"
+    )
+    response["Vary"] = "Accept"
+    return response
+
+
+# --- Browsing ---------------------------------------------------------------
+
+
+def tv_tmdb_redirect(request, tmdb_id):
+    """Take a TMDB show id to its local page, ingesting the show the first time."""
+    show = ensure_show(tmdb_id)
+    if show is None:
+        raise Http404(_("That show could not be found."))
+    return redirect("tv_show", show_id=show.id)
+
+
+@vary_on_headers("Accept")
+def tv_show(request, show_id):
+    show = get_object_or_404(TvShow, id=show_id)
+    # A peer dereferencing the show is answered from what is known — before any
+    # refresh, so its request never sets off a TMDB call.
+    if _wants_ap(request):
+        return _ap_document(show, "show")
+    if show.tmdb_id:
+        show = ensure_show(show.tmdb_id) or show
+    show.poster_url_large = tmdb_poster_url(show.tmdb_poster_path, size="w500")
+
+    seasons = list(
+        show.seasons.annotate(ingested=Count("episodes")).order_by("season_number")
+    )
+    watched_counts = watched_episode_counts(request.user, show)
+    for season in seasons:
+        season.watched_count = watched_counts.get(season.id, 0)
+        # What TMDB says the season holds, not just the rows opened so far.
+        season.episode_total = max(season.episode_count, season.ingested)
+        season.poster_url = tmdb_poster_url(season.tmdb_poster_path, size="w185")
+
+    watched, total = show_progress(request.user, show)
+    state = shelf_state(request.user, show)
+    direct_average, direct_count = member_rating(show)
+    rolled, rolled_children = show_rating(show, direct=(direct_average, direct_count))
+    return render(
+        request,
+        "tv/show_detail.html",
+        {
+            "show": show,
+            "level": "show",
+            "subject_id": show.id,
+            "seasons": seasons,
+            "state": state,
+            "progress_watched": watched,
+            "progress_total": total,
+            "own_log": _own_log(request, show),
+            "diary": _diary(request, show),
+            "reviews": _reviews(request, show),
+            "remote_reviews": _remote_reviews(show),
+            "rating_direct_count": direct_count,
+            "rating_shown": rolled if rolled is not None else direct_average,
+            "rating_rolled_children": rolled_children,
+            "ratings_url": reverse("tv_ratings", args=["show", show.id]),
+            "more_at": show_more_at(show),
+            **tv_rating_strip(show, "show"),
+            **_mark_context(request.user, show, state, watched, total),
+        },
+    )
+
+
+@vary_on_headers("Accept")
+def tv_season(request, show_id, season_number):
+    # The show page owns show refresh; a season page refreshes only its own
+    # episodes, so it stays one TMDB call at most.
+    show = get_object_or_404(TvShow, id=show_id)
+    if _wants_ap(request):
+        season = get_object_or_404(TvSeason, show=show, season_number=season_number)
+        return _ap_document(season, "season")
+    season = ensure_season(show, season_number)
+    if season is None:
+        season = get_object_or_404(TvSeason, show=show, season_number=season_number)
+
+    episodes = list(season.episodes.order_by("episode_number"))
+    logs = episode_logs(request.user, season)
+    for episode in episodes:
+        episode.own_log = logs.get(episode.id)
+        episode.still_url = tmdb_poster_url(episode.tmdb_still_path, size="w185")
+
+    watched, total = season_progress(request.user, season)
+    state = shelf_state(request.user, season)
+    direct_average, direct_count = member_rating(season)
+    rolled, rolled_children = season_rating(season, direct=(direct_average, direct_count))
+    return render(
+        request,
+        "tv/season_detail.html",
+        {
+            "show": show,
+            "season": season,
+            "season_label": _season_label(season),
+            "episodes": episodes,
+            "level": "season",
+            "subject_id": season.id,
+            "state": state,
+            "progress_watched": watched,
+            "progress_total": total,
+            "own_log": _own_log(request, season),
+            "diary": _diary(request, season),
+            "reviews": _reviews(request, season),
+            "remote_reviews": _remote_reviews(season),
+            "rating_direct_count": direct_count,
+            "rating_shown": rolled if rolled is not None else direct_average,
+            "rating_rolled_children": rolled_children,
+            "ratings_url": reverse("tv_ratings", args=["season", season.id]),
+            **tv_rating_strip(season, "season"),
+            **_mark_context(request.user, season, state, watched, total),
+        },
+    )
+
+
+@vary_on_headers("Accept")
+def tv_episode(request, episode_id):
+    episode = get_object_or_404(
+        TvEpisode.objects.select_related("season", "season__show"), id=episode_id
+    )
+    if _wants_ap(request):
+        return _ap_document(episode, "episode")
+    episode.still_url = tmdb_poster_url(episode.tmdb_still_path, size="w300")
+    state = shelf_state(request.user, episode)
+    direct_average, direct_count = member_rating(episode)
+    return render(
+        request,
+        "tv/episode_detail.html",
+        {
+            "episode": episode,
+            "season": episode.season,
+            "show": episode.season.show,
+            "level": "episode",
+            "subject_id": episode.id,
+            "state": state,
+            "own_log": _own_log(request, episode),
+            "diary": list(_diary(request, episode)),
+            "reviews": _reviews(request, episode),
+            "remote_reviews": _remote_reviews(episode),
+            "rating_direct_count": direct_count,
+            "rating_shown": direct_average,
+            "rating_rolled_children": False,
+            "ratings_url": reverse("tv_ratings", args=["episode", episode.id]),
+            **tv_rating_strip(episode, "episode"),
+            **_mark_context(request.user, episode, state, 0, 0),
+        },
+    )
+
+
+def tv_ratings(request, level, subject_id):
+    """Fetch and cache a TV subject's external badges, returning just the strip.
+
+    HTMX asks this once the page is up, so a show or episode page never waits on
+    Rotten Tomatoes or TMDB; a reader without script keeps what the page showed.
+    """
+    subject = _get_subject(level, subject_id)
+    badges = tv_ratings_fetch(subject, level, client_ip=request.META.get("REMOTE_ADDR", ""))
+    return render(
+        request,
+        "moviebuff/components/rating_badges.html",
+        {"rating_badges": badges, "ratings_warm": True},
+    )
+
+
+# --- Shelf and log actions --------------------------------------------------
+
+
+@login_required
+@require_POST
+def tv_set_shelf(request, level, subject_id):
+    subject = _get_subject(level, subject_id)
+    form = TvShelfForm(request.POST)
+    if form.is_valid():
+        set_shelf(request.user, subject, form.cleaned_data["state"])
+    else:
+        messages.error(request, _("That shelf change could not be applied."))
+    return redirect(_subject_url(subject))
+
+
+@login_required
+@require_POST
+def tv_clear_shelf(request, level, subject_id):
+    subject = _get_subject(level, subject_id)
+    clear_shelf(request.user, subject)
+    return redirect(_subject_url(subject))
+
+
+@login_required
+@require_POST
+def tv_quick_watch(request, level, subject_id):
+    """Log a viewing dated today, the one-tap way to tick off an episode."""
+    subject = _get_subject(level, subject_id)
+    quick_watch(request.user, subject)
+    return redirect(_subject_url(subject))
+
+
+@login_required
+def tv_log(request, level, subject_id):
+    """Log, rate or review a subject, reopening the member's entry if it has one."""
+    subject = _get_subject(level, subject_id)
+    entry = logged_watch(subject, request.user) or TvWatch(
+        user=request.user, **{subject_field(subject): subject}
+    )
+    return _log_viewing(request, subject, entry)
+
+
+@login_required
+def tv_edit_watch(request, watch_id):
+    entry = get_object_or_404(TvWatch, id=watch_id, user=request.user)
+    return _log_viewing(request, entry.subject, entry)
+
+
+@login_required
+@require_POST
+def tv_delete_watch(request, watch_id):
+    entry = get_object_or_404(TvWatch, id=watch_id, user=request.user)
+    subject = entry.subject
+    entry.delete()
+    messages.success(request, _("Viewing removed."))
+    return redirect(_subject_url(subject))
+
+
+@login_required
+def tv_mark_watched(request, level, subject_id):
+    """Mark a subject watched, its episodes picked season by season, or one by one.
+
+    The film log modal carried up the tree: a show offers its seasons, a season its
+    episodes, each ticked when already watched — and, on a first mark, every season
+    but the specials. Saving logs the checked ones and clears the rest; the one
+    viewing on the subject is what federates, the episodes riding under it silently.
+    Served as a full page as well, so the mark works with no script.
+    """
+    subject = _get_subject(level, subject_id)
+    if request.method == "POST":
+        form = TvMarkWatchedForm(request.POST)
+        if form.is_valid():
+            watched, unwatched = _picked_episodes(request, subject)
+            set_watched(
+                request.user,
+                subject,
+                episodes_watched=watched,
+                episodes_unwatched=unwatched,
+                watched_date=form.cleaned_data["watched_date"],
+                rating=form.cleaned_data["rating"],
+                review=form.cleaned_data["review"],
+            )
+            messages.success(request, _("Marked as watched."))
+            return redirect(_subject_url(subject))
+        messages.error(request, _("Your mark could not be saved, please check the form."))
+    else:
+        # A show's season list is refreshed here so a season aired since the last
+        # visit is offered; a season refreshes its own episodes so the picker is
+        # complete even when it is opened before the season page.
+        if isinstance(subject, TvShow) and subject.tmdb_id:
+            subject = ensure_show(subject.tmdb_id) or subject
+        elif isinstance(subject, TvSeason):
+            ensure_season(subject.show, subject.season_number)
+        form = TvMarkWatchedForm(initial=_mark_initial(request.user, subject))
+    # A row's Edit loads the picker into a dialog through HTMX; every other way in
+    # gets the whole page, which is what a plain browser and a form re-render need.
+    in_dialog = bool(request.headers.get("HX-Request"))
+    return render(
+        request,
+        "tv/components/mark_watched_form.html" if in_dialog else "tv/mark_watched.html",
+        {
+            "form": form,
+            "level": level,
+            "subject_id": subject_id,
+            "subject_label": _subject_label(subject),
+            "children": mark_children(request.user, subject),
+            "back_url": _subject_url(subject),
+            "in_dialog": in_dialog,
+        },
+    )
+
+
+@login_required
+@require_POST
+def tv_unmark_watched(request, level, subject_id):
+    """Take a subject back out of watched, deleting the viewing that federated it."""
+    subject = _get_subject(level, subject_id)
+    unmark_watched(request.user, subject)
+    messages.success(request, _("Removed from watched."))
+    return redirect(_subject_url(subject))
+
+
+def _picked_episodes(request, subject):
+    """Resolve the picker's checkboxes into the episodes to tick and to clear.
+
+    A checked season is ingested so its episodes exist to tick; an unchecked one is
+    read from the rows already there, so clearing it costs no TMDB call.
+    """
+    if isinstance(subject, TvShow):
+        chosen = set(request.POST.getlist("season"))
+        today = timezone.localdate()
+        watched, unwatched = [], []
+        for season in subject.seasons.all():
+            if str(season.season_number) in chosen:
+                ensure_season(subject, season.season_number)
+                # Never tick an episode that has not aired, even in a season ticked
+                # whole: an episode still to come is not one the member has seen.
+                watched.extend(season.episodes.exclude(air_date__gt=today))
+            else:
+                unwatched.extend(season.episodes.all())
+        return watched, unwatched
+    if isinstance(subject, TvSeason):
+        ensure_season(subject.show, subject.season_number)
+        chosen = set(request.POST.getlist("episode"))
+        watched, unwatched = [], []
+        for episode in subject.episodes.all():
+            (watched if str(episode.pk) in chosen else unwatched).append(episode)
+        return watched, unwatched
+    return [], []  # an episode is its own viewing; there is nothing under it to pick
+
+
+def _mark_context(user, subject, state, watched, total):
+    """The picker's form, its rows and any new-episode nudge, for a detail page.
+
+    ``new_episodes`` is how a finished show that has aired more since is surfaced
+    rather than silently reading as complete: a watched standing whose progress no
+    longer reaches its total. The shelf stays as the member left it — the nudge is
+    the prompt, not an automatic downgrade.
+    """
+    # A season watched through the show carries no shelf of its own, so a complete
+    # progress reads as watched too. A standing the member set by hand (watching,
+    # dropped) is left to speak for itself rather than overridden by the count.
+    is_watched = state == TvShelf.WATCHED or (not state and bool(total) and watched >= total)
+    return {
+        "mark_form": TvMarkWatchedForm(initial=_mark_initial(user, subject))
+        if user.is_authenticated
+        else None,
+        "mark_children": mark_children(user, subject),
+        "is_watched": is_watched,
+        "new_episodes": total - watched
+        if is_watched and total and watched < total
+        else 0,
+    }
+
+
+def mark_children(user, subject):
+    """Return the rows the watched picker draws — seasons, episodes, or none."""
+    if isinstance(subject, TvShow):
+        return _season_children(user, subject)
+    if isinstance(subject, TvSeason):
+        return _episode_children(user, subject)
+    return []
+
+
+def _season_children(user, show):
+    counts = watched_episode_counts(user, show)
+    watched_anything = any(counts.values())
+    today = timezone.localdate()
+    rows = []
+    for season in show.seasons.order_by("season_number"):
+        total = max(season.episode_count, season.episodes.count())
+        watched = counts.get(season.id, 0)
+        is_special = season.season_number == 0
+        # Checked when already fully watched, or — on a first mark — every released
+        # season but the specials. A season not out yet (no air date, or dated
+        # ahead) or with no episodes is left for the member to pick, not swept in.
+        fully_watched = total > 0 and watched >= total
+        released = season.air_date is not None and season.air_date <= today
+        first_mark = not watched_anything and not is_special and total > 0 and released
+        rows.append(
+            {
+                "field": "season",
+                "value": season.season_number,
+                "label": _season_label(season),
+                "is_special": is_special,
+                "watched": watched,
+                "total": total,
+                "checked": fully_watched or first_mark,
+            }
+        )
+    return rows
+
+
+def _episode_children(user, season):
+    logs = episode_logs(user, season)
+    watched_anything = bool(logs)
+    today = timezone.localdate()
+    rows = []
+    for episode in season.episodes.order_by("episode_number"):
+        seen = episode.id in logs
+        # An episode still to air is never checked by default — it is not one the
+        # member could have seen. One with no air date is treated as out.
+        aired = episode.air_date is None or episode.air_date <= today
+        rows.append(
+            {
+                "field": "episode",
+                "value": episode.pk,
+                "label": _episode_label(episode),
+                "watched": seen,
+                "checked": seen or (not watched_anything and aired),
+            }
+        )
+    return rows
+
+
+def _mark_initial(user, subject):
+    """Prefill the mark form from the member's existing viewing of the subject."""
+    entry = logged_watch(subject, user)
+    if entry is None:
+        return {"watched_date": timezone.localdate()}
+    initial = {
+        "watched_date": timezone.localtime(entry.watched_date).date(),
+        "review": entry.review,
+    }
+    if entry.rating is not None:
+        half_star = min(max(round(entry.rating * 2) / 2, 0.5), 5.0)
+        initial["rating"] = f"{half_star:.1f}"
+    return initial
+
+
+def _episode_label(episode):
+    number = _("Episode %(number)s") % {"number": episode.episode_number}
+    return f"{number} · {episode.name}" if episode.name else number
+
+
+def _log_viewing(request, subject, entry):
+    """Create or correct one log entry through the log form."""
+    if request.method == "POST":
+        form = TvWatchForm(request.POST, instance=entry)
+        if form.is_valid():
+            form.save()
+            messages.success(request, _("Your log has been saved."))
+            return redirect(_subject_url(subject))
+        messages.error(request, _("Your log could not be saved, please check the form."))
+    else:
+        form = TvWatchForm(instance=entry)
+    return render(
+        request,
+        "tv/log_watch.html",
+        {
+            "form": form,
+            "subject_label": _subject_label(subject),
+            "back_url": _subject_url(subject),
+        },
+    )
+
+
+# --- Helpers ----------------------------------------------------------------
+
+
+def _get_subject(level, subject_id):
+    model = _LEVELS.get(level)
+    if model is None:
+        raise Http404("Unknown subject level")
+    return get_object_or_404(model, pk=subject_id)
+
+
+def _subject_url(subject):
+    return subject.get_absolute_url()
+
+
+def _season_label(season):
+    """Return a season's display name: its own, else 'Specials' or 'Season N'."""
+    if season.name:
+        return season.name
+    if season.season_number == 0:
+        return _("Specials")
+    return _("Season %(number)s") % {"number": season.season_number}
+
+
+def _subject_label(subject):
+    if isinstance(subject, TvEpisode):
+        season = subject.season
+        return f"{season.show.title} · S{season.season_number}E{subject.episode_number}"
+    if isinstance(subject, TvSeason):
+        return f"{subject.show.title} · {_season_label(subject)}"
+    return subject.title
+
+
+def _own_log(request, subject):
+    return logged_watch(subject, request.user) if request.user.is_authenticated else None
+
+
+def _diary(request, subject):
+    return watch_diary(subject, request.user) if request.user.is_authenticated else []
+
+
+def _reviews(request, subject):
+    exclude = request.user if request.user.is_authenticated else None
+    return subject_reviews(subject, exclude_user=exclude)
+
+
+def _remote_reviews(subject):
+    """Return the marks peers published about ``subject`` as rows to draw."""
+    rows = []
+    for review in remote_reviews(subject):
+        actor = review.remote_actor
+        host, username = actor.host, actor.username
+        if host and username:
+            profile_url = reverse("remote_profile", args=[host, username])
+        else:
+            profile_url = actor.profile_url or actor.id
+        rows.append(
+            {
+                "display_name": actor.display_name or username,
+                "handle": f"@{username}@{host}" if host else f"@{username}",
+                "avatar_url": actor.avatar_url,
+                "profile_url": profile_url,
+                "permalink": review.url or review.ap_id,
+                "rating": review.rating,
+                "review": review.review,
+                "date": review.published,
+                "state": WIRE_STATE_DISPLAY.get(review.watch_state, ""),
+            }
+        )
+    return rows

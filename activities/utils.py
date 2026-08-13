@@ -65,3 +65,42 @@ def build_activity_content(watched) -> str:
 
     html = "<br>".join(parts)
     return _cleaner.clean(html)
+
+
+def build_tv_activity_content(
+    *, label: str, url: str, verb: str, rating=None, review: str = "", watched_date=None
+) -> str:
+    """Return sanitized HTML content for a TV mark — a shelf change or a viewing.
+
+    The sentence is written for a reader on a server that knows nothing of shows:
+    it names the subject, spells the grade in stars and ends on hashtags, because
+    ``content`` is all such a server renders. A MovieBuff peer reads the note's
+    fields instead. ``verb`` is the standing the mark records (``Watched``,
+    ``Want to watch``…); ``url`` is the absolute address of the subject's page.
+    """
+    label_html = escape(label)
+    parts: list[str] = []
+    if watched_date:
+        parts.append(
+            f'{verb} <a href="{url}">{label_html}</a> on {watched_date.isoformat()}.'
+        )
+    else:
+        parts.append(f'{verb} <a href="{url}">{label_html}</a>.')
+
+    if rating is not None:
+        stars = "⭐️" * int(floor(rating))
+        if rating - floor(rating) >= 0.5:
+            stars += "½"
+        parts.append(f"Rated {rating}/5 {stars}")
+
+    if review:
+        parts.append(f"<p>{escape(review).replace(chr(10), '<br>')}</p>")
+
+    tags = ["#TV"]
+    if watched_date:
+        tags.append("#Watched")
+    if rating is not None:
+        tags.append("#Rated")
+    parts.append(" ".join(tags))
+
+    return _cleaner.clean("<br>".join(parts))

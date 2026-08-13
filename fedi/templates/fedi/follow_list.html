@@ -41,7 +41,7 @@ is; the name is written out once here for whoever can see neither.{% endcomment 
     {% if active_tab == 'following' %}
       {% if is_owner %}
         {% translate "You do not follow anyone yet." %}
-        <a href="{% url 'search_movies' %}">{% translate "Find someone to follow" %}</a>
+        <a href="{% url 'search' %}">{% translate "Find someone to follow" %}</a>
       {% else %}
         {% blocktranslate with name=profile_user.username %}@{{ name }} does not follow anyone yet.{% endblocktranslate %}
       {% endif %}

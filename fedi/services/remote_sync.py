@@ -17,6 +17,7 @@ from django.utils import timezone
 from fedi.models import FediRemoteActivity, FediRemoteActor
 from fedi.services.collections import collection_items
 from fedi.services.movies import forget_remote_review, upsert_remote_review
+from fedi.services.tv import forget_remote_tv_review, upsert_remote_tv_review
 from fedi.utils import fetch_actor, is_moviebuff_actor, sanitize_remote_html
 from moviebuff.logs import log_evt
 
@@ -76,11 +77,13 @@ def _store(remote_actor: FediRemoteActor, ap_id: str, payload: dict) -> bool:
             "payload": payload,
         },
     )
-    # Filed against the movie here and now, while the payload is at hand: the
-    # pages that show it must not resolve a movie, let alone fetch one, inline.
+    # Filed against the subject here and now, while the payload is at hand: the
+    # pages that show it must not resolve a subject, let alone fetch one, inline.
+    # A note is a movie mark or a TV mark; each filer leaves the other's alone.
     obj = payload.get("object")
     if isinstance(obj, dict):
         upsert_remote_review(remote_actor, obj)
+        upsert_remote_tv_review(remote_actor, obj)
     return created
 
 
@@ -184,6 +187,7 @@ def forget_remote_object(remote_actor_id: str, object_id: str) -> int:
         remote_actor_id=remote_actor_id, payload__object__id=object_id
     ).delete()
     forget_remote_review(object_id)
+    forget_remote_tv_review(object_id)
     if removed:
         log_evt(
             "remote.record.deleted", remote_actor=remote_actor_id, object_id=object_id

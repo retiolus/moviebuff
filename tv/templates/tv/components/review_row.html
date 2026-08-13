@@ -1,0 +1,17 @@
+{% load i18n tv_tags %}
+{% comment %}Someone else's logged review of a subject. Takes `review`, a TvWatch.{% endcomment %}
+<article class="d-flex gap-3 py-3 border-bottom">
+  {% if review.user.userprofile.avatar_url %}
+    <img src="{{ review.user.userprofile.avatar_url }}" class="tv-review-avatar rounded-circle flex-shrink-0" alt="" loading="lazy">
+  {% else %}
+    <span class="tv-review-avatar rounded-circle flex-shrink-0 bg-body-secondary d-flex align-items-center justify-content-center" aria-hidden="true"><i class="bi bi-person"></i></span>
+  {% endif %}
+  <div class="flex-grow-1">
+    <p class="mb-1 small">
+      <a class="fw-semibold link-body-emphasis text-decoration-none" href="{% url 'actor' review.user.username %}">{{ review.user }}</a>
+      {% if review.rating is not None %}{% stars review.rating %}{% endif %}
+      <time class="text-secondary" datetime="{{ review.watched_date|date:'c' }}">{{ review.watched_date|date:"DATE_FORMAT" }}</time>
+    </p>
+    {% if review.review %}<p class="mb-1">{{ review.review|linebreaksbr }}</p>{% endif %}
+  </div>
+</article>

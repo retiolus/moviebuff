@@ -32,6 +32,16 @@ from .services.movies import (
     release_date_of,
     watched_date_of,
 )
+from .services.tv import (
+    WIRE_STATE_DISPLAY,
+    ensure_subject_from_note,
+    is_tv_note,
+    level_of,
+    show_of,
+    tv_reference,
+    tv_subject_label,
+    watch_state_of,
+)
 from .utils import sanitize_remote_html
 from .utils_remote import localize_movie_links
 
@@ -141,7 +151,21 @@ def build_card(
     ``movie`` is this server's row for the movie, when it has one.  Without it
     the note still names the movie it is about, and the card says so rather than
     falling back to printing the note's markup as a title.
+
+    A note that is a TV mark rather than a movie one is drawn the same way, from
+    the show/season/episode it names — the one shape both feeds and both pages
+    read a card in.
     """
+    if movie is None and is_tv_note(obj):
+        return _tv_card(
+            obj,
+            created=created,
+            replies=replies,
+            visibility=visibility,
+            author_handle=author_handle,
+            author_url=author_url,
+        )
+
     action = note_action(obj)
     note_id = obj.get("id") or ""
     movie_page = reverse("movie_details", args=[movie.id]) if movie else ""
@@ -189,6 +213,58 @@ def build_card(
         "author_handle": author_handle,
         "author_url": author_url,
         "movie_id": getattr(movie, "id", None),
+    }
+
+
+def _tv_card(obj: dict, *, created, replies, visibility, author_handle, author_url) -> dict:
+    """Return a card for a TV mark, drawn from the show/season/episode it names.
+
+    Resolved to the local subject when this server holds it — so the card links
+    to our page and shows our poster — and otherwise from the ``tag`` the note
+    carries, the same fallback a movie card makes.
+    """
+    note_id = obj.get("id") or ""
+    subject = ensure_subject_from_note(obj)
+    tag_href, tag_name = tv_reference(obj)
+    if subject is not None:
+        level = level_of(subject)
+        headline = tv_subject_label(subject, level)
+        href = subject.get_absolute_url()
+        poster = show_of(subject, level).poster_url_card
+    else:
+        headline = tag_name
+        href = tag_href or obj.get("url") or note_id
+        poster = _attachment_url(obj)
+
+    state = WIRE_STATE_DISPLAY.get(watch_state_of(obj), "")
+    rating = rating_of(obj)
+    review = note_review(obj)
+    watched_date = note_watched_date(obj)
+
+    # The sentence is shown only when the card would otherwise say nothing — a
+    # mark from a server that filled none of the fields in.
+    speaks_for_itself = bool(headline or rating is not None or review or watched_date)
+    content_html = ""
+    if not speaks_for_itself:
+        content_html = mark_safe(sanitize_remote_html(obj.get("content") or ""))
+
+    return {
+        "action": state or NOTE,
+        "state": state,
+        "headline": headline,
+        "href": href,
+        "poster": poster,
+        "rating": rating,
+        "review": review,
+        "watched_date": watched_date,
+        "content_html": content_html,
+        "note_id": note_id,
+        "replies": replies,
+        "created": created,
+        "visibility": (visibility or "").lower(),
+        "author_handle": author_handle,
+        "author_url": author_url,
+        "movie_id": None,
     }
 
 

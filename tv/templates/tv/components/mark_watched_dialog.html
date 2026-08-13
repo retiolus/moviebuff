@@ -1,0 +1,22 @@
+{% load i18n %}
+{% comment %}
+The watched picker as a dialog, opened from the tracking card. It is a progressive
+enhancement over the picker page the same button falls back to, so it only needs
+to exist for a signed-in member. Reads mark_form and mark_children, plus the
+subject the page is about (level, subject_id).
+{% endcomment %}
+{% if user.is_authenticated %}
+  <div class="modal fade" id="tv-mark-dialog" tabindex="-1" aria-labelledby="tv-mark-dialog-title" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content tv-page">
+        <div class="modal-header">
+          <h2 class="modal-title h5" id="tv-mark-dialog-title">{% translate "Mark as watched" %}</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% translate 'Close' %}"></button>
+        </div>
+        <div class="modal-body">
+          {% include 'tv/components/mark_watched_form.html' with form=mark_form children=mark_children in_dialog=True %}
+        </div>
+      </div>
+    </div>
+  </div>
+{% endif %}

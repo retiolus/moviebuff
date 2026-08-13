@@ -1,0 +1,474 @@
+"""Writes over the TV catalogue: ingest it from TMDB, converge its identity, and
+record what a member shelves and logs.
+
+Ingestion is bounded on purpose. A show page reads the show and its season list
+in one TMDB call; a season page reads that season's episodes in one more. Nothing
+walks a whole series in a request — the per-episode external-id enrichment the
+design leans on for the scrobble bridge is a Phase 3 Celery job, not this.
+"""
+
+from __future__ import annotations
+
+import datetime
+
+import requests
+from django.conf import settings
+from django.core.cache import cache
+from django.db import IntegrityError, transaction
+from django.utils import timezone
+
+from connectors.tmdb_connector import TMDbConnector
+from moviebuff.ratings import (
+    CACHE_TTL,
+    MISS_TTL,
+    episode_badges,
+    may_fetch,
+    show_badges,
+    show_links,
+    tmdb_badge,
+    tmdb_show_url,
+    tv_cache_key,
+)
+
+from .models import (
+    CANONICAL_PROVIDERS,
+    TvEpisode,
+    TvExternalId,
+    TvSeason,
+    TvShelf,
+    TvShow,
+    TvWatch,
+    subject_field,
+)
+
+# A show already read from TMDB within this window is served from the database
+# rather than fetched again, the way the movie page treats its own freshness.
+CATALOGUE_TTL = datetime.timedelta(hours=24)
+
+
+def remember_external_id(subject, provider, value):
+    """Record that ``provider``/``value`` names ``subject``, idempotently.
+
+    The convergence :func:`~fedi.services.movies.remember_alias` does for movies:
+    an id seen once is filed against the subject it named, so it resolves next
+    time without asking. The first binding wins — a later call offering the same
+    ``(provider, value)`` for a different subject returns the existing row
+    unchanged, since ``(provider, value)`` is what an id names one thing means.
+
+    The canonical anchors are refused here: they belong on the row's own unique
+    column, never on the secondary table, and the resolver reads them only there.
+    """
+    if not provider or value in (None, ""):
+        return None
+    if provider in CANONICAL_PROVIDERS:
+        raise ValueError(f"{provider!r} is a canonical anchor, not a secondary id")
+    field = subject_field(subject)
+    external, _ = TvExternalId.objects.get_or_create(
+        provider=provider,
+        value=str(value),
+        defaults={field: subject},
+    )
+    return external
+
+
+# --- Catalogue ingestion from TMDB ------------------------------------------
+
+
+def ensure_show(tmdb_id, *, connector=None):
+    """Return the canonical :class:`TvShow` for ``tmdb_id``, fetching if needed.
+
+    A fresh row is served straight from the database. A missing or stale one is
+    read from TMDB in a single call — details, its season summaries and its show
+    level external ids — and never one call per season. Returns ``None`` only
+    when the show is unknown here and TMDB cannot be reached.
+    """
+    show = TvShow.objects.filter(tmdb_id=tmdb_id).first()
+    if show is not None and not _show_is_stale(show):
+        return show
+    data = _fetch(lambda c: c.get_tv_details(tmdb_id, append="external_ids"), connector)
+    if data is None:
+        return show
+    show = _upsert_show(tmdb_id, data)
+    _upsert_seasons(show, data.get("seasons") or [])
+    _remember_show_ids(show, data.get("external_ids") or {})
+    return show
+
+
+def ensure_season(show, season_number, *, connector=None):
+    """Return ``show``'s season, fetching its episodes the first time it is asked.
+
+    The season row itself may already exist from the show's summary; its episodes
+    are read only when the season is opened, in one TMDB call. Returns ``None``
+    when the season is unknown and TMDB cannot be reached.
+    """
+    season = TvSeason.objects.filter(show=show, season_number=season_number).first()
+    if season is not None and _season_is_current(season):
+        return season
+    data = _fetch(
+        lambda c: c.get_tv_season_details(show.tmdb_id, season_number), connector
+    )
+    if data is None:
+        return season
+    season = _upsert_season(show, season_number, data)
+    _upsert_episodes(season, data.get("episodes") or [])
+    return season
+
+
+def _season_is_current(season):
+    """Say whether every episode TMDB gives the season is already catalogued.
+
+    Episodes ingest lazily, so a season with none yet is fetched, and one holding
+    fewer rows than TMDB says it has is fetched again — which is how a still-airing
+    show picks up newly aired episodes once a show refresh has bumped the count.
+    """
+    catalogued = season.episodes.count()
+    if catalogued == 0:
+        return False
+    return not season.episode_count or catalogued >= season.episode_count
+
+
+def ensure_episode(show, season_number, episode_number, *, connector=None):
+    """Return one canonical episode, ingesting its season if that is what it takes."""
+    season = ensure_season(show, season_number, connector=connector)
+    if season is None:
+        return None
+    return season.episodes.filter(episode_number=episode_number).first()
+
+
+def _show_is_stale(show):
+    return not show.title or timezone.now() - show.updated_at > CATALOGUE_TTL
+
+
+def _fetch(call, connector):
+    """Run one TMDB read, returning ``None`` rather than failing the request.
+
+    TMDB is a third party across the internet; a page that already knows most of
+    what it shows must not 500 because a refresh timed out.
+    """
+    connector = connector or TMDbConnector(api_key=settings.TMDB_API_KEY)
+    try:
+        return call(connector)
+    except (requests.RequestException, ValueError):
+        return None
+
+
+def _upsert_show(tmdb_id, data):
+    show, _ = TvShow.objects.update_or_create(
+        tmdb_id=tmdb_id,
+        defaults={
+            "title": data.get("name") or "",
+            "overview": data.get("overview") or "",
+            # TMDB sends "" for a date it does not have; keep NULL, not a blank.
+            "first_air_date": data.get("first_air_date") or None,
+            "original_language": data.get("original_language") or "",
+            "tmdb_poster_path": data.get("poster_path") or "",
+            "tmdb_vote_average": data.get("vote_average"),
+            "tmdb_vote_count": data.get("vote_count"),
+        },
+    )
+    return show
+
+
+def _upsert_seasons(show, seasons):
+    for entry in seasons:
+        number = entry.get("season_number")
+        if number is None:
+            continue
+        TvSeason.objects.update_or_create(
+            show=show,
+            season_number=number,
+            defaults={
+                "name": entry.get("name") or "",
+                "overview": entry.get("overview") or "",
+                "air_date": entry.get("air_date") or None,
+                "tmdb_poster_path": entry.get("poster_path") or "",
+                "episode_count": entry.get("episode_count") or 0,
+            },
+        )
+
+
+def _upsert_season(show, season_number, data):
+    defaults = {
+        "name": data.get("name") or "",
+        "overview": data.get("overview") or "",
+        "air_date": data.get("air_date") or None,
+        "tmdb_poster_path": data.get("poster_path") or "",
+    }
+    # The detail response is authoritative for the count when it carries the list;
+    # a summary count that lagged behind an airing season is corrected here.
+    episodes = data.get("episodes") or []
+    if episodes:
+        defaults["episode_count"] = len(episodes)
+    season, _ = TvSeason.objects.update_or_create(
+        show=show, season_number=season_number, defaults=defaults
+    )
+    return season
+
+
+def _upsert_episodes(season, episodes):
+    for entry in episodes:
+        number = entry.get("episode_number")
+        if number is None:
+            continue
+        # Anchored on its place in the season: that is the identity our catalogue
+        # owns, and the TMDB episode id rides along as the canonical external
+        # anchor without being what a re-ingest keys on. Each row is its own
+        # transaction so that TMDB moving an episode id between two slots between
+        # ingests — a unique-anchor collision — skips that row and reconciles on
+        # the next pass, rather than failing the page the list is read for.
+        try:
+            with transaction.atomic():
+                TvEpisode.objects.update_or_create(
+                    season=season,
+                    episode_number=number,
+                    defaults={
+                        "tmdb_episode_id": entry.get("id") or None,
+                        "name": entry.get("name") or "",
+                        "overview": entry.get("overview") or "",
+                        "air_date": entry.get("air_date") or None,
+                        "tmdb_still_path": entry.get("still_path") or "",
+                    },
+                )
+        except IntegrityError:
+            continue
+
+
+def _remember_show_ids(show, external_ids):
+    for provider, key in (("imdb", "imdb_id"), ("tvdb", "tvdb_id")):
+        value = external_ids.get(key)
+        if value:
+            remember_external_id(show, provider, value)
+
+
+# --- Tracking writes --------------------------------------------------------
+
+
+def set_shelf(user, subject, state):
+    """Set ``user``'s manual shelf state for ``subject``.
+
+    State only, and never touched by anything else: logging a viewing does not
+    move a shelf a member set by hand. Progress is derived from viewings for
+    display; the shelf is theirs to advance.
+    """
+    field = subject_field(subject)
+    shelf, _ = TvShelf.objects.update_or_create(
+        user=user, defaults={"state": state}, **{field: subject}
+    )
+    return shelf
+
+
+def clear_shelf(user, subject):
+    """Remove ``user``'s shelf entry for ``subject`` if there is one."""
+    field = subject_field(subject)
+    TvShelf.objects.filter(user=user, **{field: subject}).delete()
+
+
+def quick_watch(user, subject):
+    """Log a viewing of ``subject`` dated now, unless the member has one already.
+
+    The fast path for ticking off an episode. Like the movie page's one-tap mark,
+    it does not stack a second row on a subject already logged — the log form is
+    where a rewatch or an edit goes.
+    """
+    field = subject_field(subject)
+    entry = (
+        TvWatch.objects.filter(user=user, **{field: subject})
+        .order_by("-watched_date", "-pk")
+        .first()
+    )
+    if entry is None:
+        entry = TvWatch.objects.create(
+            user=user, watched_date=timezone.now(), **{field: subject}
+        )
+    return entry
+
+
+# --- Marking a subject watched, a binge at a time ---------------------------
+
+
+def set_watched(
+    user,
+    subject,
+    *,
+    episodes_watched=(),
+    episodes_unwatched=(),
+    watched_date=None,
+    rating=None,
+    review="",
+):
+    """Mark ``subject`` watched: one viewing federates, its episodes tick off quietly.
+
+    The movie shape carried up the tree. The subject-level :class:`TvWatch` is the
+    single mark that leaves this server — the analogue of a film's ``Watched``,
+    holding the date, the grade and the review — while the episodes under it are
+    ticked off without a note each. A season binged in one sitting travels as one
+    activity, not one per episode; progress still reads from the episode rows, so
+    it fills in all the same.
+
+    ``episodes_watched`` are the leaves to tick; ``episodes_unwatched`` are the ones
+    a re-open of the picker cleared, whose plain ticks are dropped (a viewing a
+    member graded or reviewed on its own is kept). The caller resolves those lists —
+    it is the one that ingests a season's episodes — so this stays pure database
+    work. Setting the shelf to watched rides along silently: the viewing is already
+    the note that says it.
+    """
+    watched_date = watched_date or timezone.now()
+    _tick_episodes(user, episodes_watched, watched_date)
+    _untick_episodes(user, episodes_unwatched)
+    watch = _upsert_subject_watch(user, subject, watched_date, rating, review)
+    if not isinstance(subject, TvEpisode):
+        # An episode carries no shelf in the interface; its viewing is the mark.
+        # A show or a season stands on its shelf, which the profile reads.
+        set_shelf(user, subject, TvShelf.WATCHED)
+    return watch
+
+
+def unmark_watched(user, subject):
+    """Retract ``subject`` from watched: drop the viewing that federated it.
+
+    The one deletion the owner asked for: taking back "watched" at the level that
+    published it deletes that note (a ``Delete`` goes out through the signal), and
+    the plain episode ticks under it go too — except a viewing a member graded or
+    reviewed on its own, which was a deliberate mark, not part of the sweep. The
+    shelf standing is cleared with it. Clearing a child instead never lands here:
+    that only drops a silent tick, so the parent's note is left untouched.
+    """
+    field = subject_field(subject)
+    for watch in TvWatch.objects.filter(user=user, **{field: subject}):
+        # Deleting the subject-level viewing turns its note into a Delete; a bare
+        # tick has no note to delete, so a child sweep stays silent.
+        watch.delete()
+    _clear_bare_ticks_under(user, subject)
+    clear_shelf(user, subject)
+
+
+def _tick_episodes(user, episodes, watched_date):
+    """Ensure a plain viewing exists for each episode, without a note each.
+
+    ``bulk_create`` is the whole point: it sends no ``post_save``, so a hundred
+    episodes ticked at once raise no hundred activities. An episode already logged
+    is left alone rather than stacked, the way :func:`quick_watch` treats one.
+    """
+    episodes = list(episodes)
+    if not episodes:
+        return
+    already = set(
+        TvWatch.objects.filter(user=user, episode__in=episodes).values_list(
+            "episode_id", flat=True
+        )
+    )
+    missing = [
+        TvWatch(user=user, episode=episode, watched_date=watched_date)
+        for episode in episodes
+        if episode.pk not in already
+    ]
+    if missing:
+        TvWatch.objects.bulk_create(missing)
+
+
+def _untick_episodes(user, episodes):
+    """Drop the plain ticks for these episodes, keeping any graded or reviewed."""
+    episodes = list(episodes)
+    if not episodes:
+        return
+    TvWatch.objects.filter(
+        user=user, episode__in=episodes, rating__isnull=True, review=""
+    ).delete()
+
+
+def _clear_bare_ticks_under(user, subject):
+    """Drop the plain episode ticks below a show or a season, keeping deliberate ones."""
+    watches = TvWatch.objects.filter(user=user, rating__isnull=True, review="")
+    if isinstance(subject, TvShow):
+        watches.filter(episode__season__show=subject).delete()
+    elif isinstance(subject, TvSeason):
+        watches.filter(episode__season=subject).delete()
+
+
+def _upsert_subject_watch(user, subject, watched_date, rating, review):
+    """Create or update the one viewing that carries a subject's federated mark."""
+    field = subject_field(subject)
+    entries = TvWatch.objects.filter(user=user, **{field: subject})
+    entry = entries.exclude(rating__isnull=True, review="").first() or entries.first()
+    if entry is None:
+        entry = TvWatch(user=user, **{field: subject})
+    entry.watched_date = watched_date
+    entry.rating = rating
+    entry.review = review or ""
+    entry.save()
+    return entry
+
+
+def tv_rating_strip(subject, level):
+    """A TV subject's external badges for a page render, read from cache alone.
+
+    A show is scored by Rotten Tomatoes and TMDB, an episode by TMDB; a season
+    has no external source, so its strip stays empty and asks for nothing. Never
+    a network call — the fragment does that.
+    """
+    if level == "season":
+        return {"rating_badges": [], "ratings_warm": True}
+    cached = cache.get(tv_cache_key(level, subject.pk))
+    if cached is not None:
+        return {"rating_badges": cached, "ratings_warm": True}
+    if level == "show":
+        placeholder = tmdb_badge(
+            subject.tmdb_vote_average, subject.tmdb_vote_count, url=tmdb_show_url(subject.tmdb_id)
+        )
+        badges = [placeholder] if placeholder else []
+    else:
+        badges = []
+    return {"rating_badges": badges, "ratings_warm": False}
+
+
+def show_more_at(show):
+    """The 'More at' links for a show — TMDB, plus IMDb or TheTVDB when known."""
+    ids = {e.provider: e.value for e in show.external_ids.all()}
+    return show_links(tmdb_id=show.tmdb_id, imdb_id=ids.get("imdb"), tvdb_id=ids.get("tvdb"))
+
+
+def tv_ratings_fetch(subject, level, *, client_ip):
+    """The fragment's badges: cache-first, and a cold fetch only if not throttled."""
+    if level == "season":
+        return []
+    cached = cache.get(tv_cache_key(level, subject.pk))
+    if cached is not None:
+        return cached
+    if not may_fetch(client_ip):
+        return []
+    return warm_tv_ratings(subject, level)
+
+
+def warm_tv_ratings(subject, level):
+    """Fetch a TV subject's strip once and cache it — the HTMX fragment's work."""
+    if level == "season":
+        return []
+    key = tv_cache_key(level, subject.pk)
+    cached = cache.get(key)
+    if cached is not None:
+        return cached
+    badges = _tv_badges(subject, level)
+    # A show's TMDB score is a row placeholder like a movie's, so a hit there is
+    # an external score; an episode's score is fetched, so any badge is a hit.
+    hit = any(b["source"] != "tmdb" for b in badges) if level == "show" else bool(badges)
+    cache.set(key, badges, CACHE_TTL if hit else MISS_TTL)
+    return badges
+
+
+def _tv_badges(subject, level):
+    if level == "show":
+        return show_badges(
+            tmdb_id=subject.tmdb_id,
+            title=subject.title,
+            year=getattr(subject.first_air_date, "year", None),
+            vote_average=subject.tmdb_vote_average,
+            vote_count=subject.tmdb_vote_count,
+        )
+    if level == "episode":
+        show = subject.season.show
+        return episode_badges(
+            tmdb_id=show.tmdb_id,
+            season_number=subject.season.season_number,
+            episode_number=subject.episode_number,
+        )
+    return []

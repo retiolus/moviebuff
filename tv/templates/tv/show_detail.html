@@ -1,0 +1,101 @@
+{% extends 'moviebuff/base.html' %}
+{% load i18n static %}
+
+{% block page_title %}{{ show.title }}{% endblock %}
+
+{% comment %}A show is a top-level catalogue page like a movie's, reached from
+the search or a poster, so it carries no breadcrumb of its own — the seasons and
+episodes below it do, back up to here.{% endcomment %}
+
+{% block head_extra %}<link href="{% static 'tv/tv.css' %}" rel="stylesheet">{% endblock %}
+
+{% block content %}
+<div class="tv-page container-lg">
+  <div class="row g-4 g-lg-5">
+
+    <div class="col-12 col-md-4 col-lg-3">
+      <div class="tv-poster tv-poster-rail mx-auto mx-md-0">
+        <div class="ratio ratio-2x3">
+          {% if show.poster_url_large %}
+            <img src="{{ show.poster_url_large }}" class="img-fluid w-100 h-100 object-fit-cover rounded shadow-sm"
+                 alt="{% blocktranslate with title=show.title %}Poster of {{ title }}{% endblocktranslate %}">
+          {% else %}
+            <div class="bg-body-secondary d-flex align-items-center justify-content-center rounded">
+              <span class="small text-secondary px-2 text-center">{% translate "No poster" %}</span>
+            </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12 col-md-8 col-lg-9">
+      <h1 class="tv-title mb-3">
+        {{ show.title }}{% if show.first_air_date %}
+          <span class="tv-title-year">({{ show.first_air_date|date:'Y' }})</span>
+        {% endif %}
+      </h1>
+
+      <div class="row g-4 g-lg-5">
+
+        <div class="col-12 col-lg-8 order-2 order-lg-1">
+          {% if show.overview %}
+            <p class="tv-synopsis mb-0">{{ show.overview }}</p>
+          {% else %}
+            <p class="tv-synopsis text-secondary mb-0">{% translate "No synopsis available yet." %}</p>
+          {% endif %}
+
+          <ul class="tv-meta list-inline small text-secondary border-top pt-3 mt-4 mb-0">
+            {% if seasons %}
+              <li class="list-inline-item">{% blocktranslate count counter=seasons|length %}{{ counter }} season{% plural %}{{ counter }} seasons{% endblocktranslate %}</li>
+            {% endif %}
+            {% if progress_total %}
+              <li class="list-inline-item">{% blocktranslate count counter=progress_total %}{{ counter }} episode{% plural %}{{ counter }} episodes{% endblocktranslate %}</li>
+            {% endif %}
+            {% if show.original_language %}
+              <li class="list-inline-item">{{ show.original_language|upper }}</li>
+            {% endif %}
+          </ul>
+
+          {% include 'moviebuff/components/more_at.html' %}
+
+          <section class="mt-5" aria-labelledby="tv-seasons-title">
+            <h2 id="tv-seasons-title" class="tv-section-title mb-2">{% translate "Seasons" %}</h2>
+            {% if seasons %}
+              <ul class="list-unstyled mb-0">
+                {% for season in seasons %}{% include 'tv/components/season_row.html' %}{% endfor %}
+              </ul>
+            {% else %}
+              <p class="text-secondary py-3 mb-0">{% translate "No seasons are catalogued yet." %}</p>
+            {% endif %}
+          </section>
+
+          {% if diary %}
+            <section class="mt-5" aria-labelledby="tv-diary-title">
+              <h2 id="tv-diary-title" class="tv-section-title mb-2">{% translate "Your viewings" %}</h2>
+              {% for entry in diary %}{% include 'tv/components/watch_row.html' %}{% endfor %}
+            </section>
+          {% endif %}
+
+          <section class="mt-5" aria-labelledby="tv-reviews-title">
+            <h2 id="tv-reviews-title" class="tv-section-title mb-2">{% translate "Reviews" %}</h2>
+            {% for review in reviews %}
+              {% include 'tv/components/review_row.html' %}
+            {% empty %}
+              <p class="text-secondary py-3 mb-0">{% translate "No one has reviewed this yet." %}</p>
+            {% endfor %}
+          </section>
+          {% include 'tv/components/remote_reviews.html' %}
+        </div>
+
+        <div class="col-12 col-lg-4 order-1 order-lg-2">
+          {% include 'tv/components/log_card.html' %}
+          {% include 'tv/components/rating_summary.html' %}
+        </div>
+
+      </div>
+    </div>
+  </div>
+</div>
+
+{% include 'tv/components/mark_watched_dialog.html' %}
+{% endblock %}

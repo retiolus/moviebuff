@@ -62,6 +62,9 @@ PRIMARY_NAV_ITEMS: tuple[NavItem, ...] = (
         audience=MEMBERS,
         args=lambda request: [request.user.username],
     ),
+    # No TV entry: a show is not a section of its own. It is found through the
+    # one search and kept on the member's own page beside their films, which is
+    # where the entry above already leads.
     NavItem(
         key="feed",
         label=_("Feed"),

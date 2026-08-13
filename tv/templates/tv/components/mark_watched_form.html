@@ -1,0 +1,64 @@
+{% load i18n %}
+{% comment %}
+The watched picker, shared by the full page and the dialog. A show lists its
+seasons, a season its episodes, each a checkbox posted by name; the subject and
+its level come from context, and the same form saves whichever it is. Reads form,
+level, subject_id, children, back_url and in_dialog.
+{% endcomment %}
+<form method="post" action="{% url 'tv_mark_watched' level subject_id %}">
+  {% csrf_token %}
+  {% if form.non_field_errors %}
+    <div class="alert alert-danger py-2" role="alert">{{ form.non_field_errors }}</div>
+  {% endif %}
+
+  {% if children %}
+    <fieldset class="mb-3">
+      <legend class="form-label">
+        {% if level == 'show' %}{% translate "Which seasons have you watched?" %}
+        {% else %}{% translate "Which episodes have you watched?" %}{% endif %}
+      </legend>
+      <ul class="tv-mark-list list-unstyled mb-0">
+        {% for child in children %}
+          <li>
+            <label class="tv-mark-row d-flex align-items-center gap-2 py-1">
+              <input type="checkbox" class="form-check-input m-0 flex-shrink-0"
+                     name="{{ child.field }}" value="{{ child.value }}"{% if child.checked %} checked{% endif %}>
+              <span class="me-auto">{{ child.label }}{% if child.is_special %}
+                <span class="badge text-bg-secondary-subtle text-secondary-emphasis align-middle">{% translate "Specials" %}</span>
+              {% endif %}</span>
+              {% if child.total %}
+                <span class="small text-secondary">{{ child.watched }}/{{ child.total }}</span>
+              {% elif child.watched %}
+                <i class="bi bi-check-circle-fill state-ink-watched" aria-hidden="true"></i>
+              {% endif %}
+            </label>
+          </li>
+        {% endfor %}
+      </ul>
+    </fieldset>
+  {% endif %}
+
+  <div class="mb-3">
+    <label class="form-label" for="{{ form.watched_date.id_for_label }}">{{ form.watched_date.label }}</label>
+    {{ form.watched_date }}
+    {% for error in form.watched_date.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+  </div>
+
+  {% include 'tv/components/rating_input.html' with field=form.rating %}
+
+  <div class="mb-3">
+    <label class="form-label" for="{{ form.review.id_for_label }}">{{ form.review.label }}</label>
+    {{ form.review }}
+    <div class="form-text" id="{{ form.review.auto_id }}_helptext">{{ form.review.help_text }}</div>
+    {% for error in form.review.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+  </div>
+
+  <div class="d-flex justify-content-end gap-2">
+    {% if in_dialog %}
+      <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">{% translate "Cancel" %}</button>
+    {% else %}
+      <a class="btn btn-outline-secondary" href="{{ back_url }}">{% translate "Cancel" %}</a>
+    {% endif %}
+    <button type="submit" class="btn btn-primary">{% translate "Save" %}</button>
+  </div>
+</form>

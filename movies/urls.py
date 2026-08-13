@@ -1,9 +1,17 @@
 from django.urls import path
+from django.views.generic.base import RedirectView
 
 from . import views
 
 urlpatterns = [
-    path('search/', views.search_movies, name='search_movies'),
+    # The catalogue search moved up to one address for movies and series alike;
+    # this is where it used to answer, and an installed icon or a bookmark may
+    # still point here, so it forwards the words on rather than 404.
+    path(
+        'search/',
+        RedirectView.as_view(pattern_name='search', query_string=True),
+        name='search_movies_legacy',
+    ),
     path('watched/add/<int:movie_id>/', views.add_to_watched, name='add_to_watched'),
     path('watched/entry/<int:entry_id>/', views.edit_watched, name='edit_watched'),
     path('watched/entry/<int:entry_id>/delete/', views.remove_watched, name='remove_watched'),
@@ -16,6 +24,7 @@ urlpatterns = [
     ),
     path('watched/simple/add/<int:movie_id>/', views.add_watched, name='add_watched'),
     path('details/<int:movie_id>/', views.movie_details, name='movie_details'),
+    path('details/<int:movie_id>/ratings/', views.movie_ratings, name='movie_ratings'),
     path('search/tmdb/<int:tmdb_id>/', views.handle_tmdb_redirect, name='handle_movie_redirect'),
     path(
         'custom_watchlist/remove/<int:movie_id>/<int:watchlist_id>/',

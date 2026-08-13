@@ -19,6 +19,7 @@ from hashlib import md5
 from .forms import RegisterForm
 from movies.models import Watchlist, CustomWatchlist, CustomWatchlistItem, Movie
 from movies.selectors import watched_movies
+from tv.selectors import watched_shows, wishlist_shows
 from fedi.models import (
     FediActivity,
     FediReply,
@@ -73,14 +74,14 @@ def _parse_actor_handle(iri: str, username: str | None = None) -> tuple[str, str
 def search_profiles(request, query=None):
     """Find accounts, here and on other servers, by handle.
 
-    Reached only through :func:`movies.views.search_movies`, which decides that
-    a query beginning with @ is about people rather than movies and hands the
-    words it decided on over with it.
+    Reached only through :func:`moviebuff.search.search`, which decides that a
+    query beginning with @ is about people rather than the catalogue and hands
+    the words it decided on over with it.
     """
     if query is None:
         query = (request.GET.get("q") or "").strip()
     if not query.startswith("@"):
-        return redirect("search_movies")
+        return redirect("search")
 
     handle = query[1:].strip()
     if "@" in handle:
@@ -338,12 +339,62 @@ def _profile_counts(user, actor, *, include_followers: bool, known=None) -> dict
             _profile_activities(actor, include_followers=include_followers)
         ).count()
     for key, query in (
-        ("watched", lambda: watched_movies(user).count()),
-        ("watchlist", lambda: Watchlist.objects.filter(user=user).count()),
+        # Watched and watchlist each count a member's films and their shows
+        # together — one page holds both, so one number does.
+        ("watched", lambda: watched_movies(user).count() + watched_shows(user).count()),
+        (
+            "watchlist",
+            lambda: Watchlist.objects.filter(user=user).count() + wishlist_shows(user).count(),
+        ),
         ("lists", lambda: CustomWatchlist.objects.filter(users=user).count()),
     ):
         counts[key] = known[key] if key in known else query()
     return counts
+
+
+def _movie_poster_card(movie, when):
+    """Describe a film as a poster on the shared grid, marked at ``when``."""
+    return {
+        "kind": "movie",
+        "key": f"movie-{movie.id}",
+        "href": reverse("movie_details", args=[movie.id]),
+        "poster_url": movie.poster_url_card,
+        "title": movie.title,
+        "year": movie.release_date.year if movie.release_date else "",
+        "when": when,
+    }
+
+
+def _show_poster_card(show, when):
+    """Describe a series as a poster on the shared grid, marked at ``when``."""
+    return {
+        "kind": "tv",
+        "key": f"tv-{show.id}",
+        "href": show.get_absolute_url(),
+        "poster_url": show.poster_url_card,
+        "title": show.title,
+        "year": show.first_air_date.year if show.first_air_date else "",
+        "when": when,
+    }
+
+
+def _watched_cards(user):
+    """A member's watched films and shows as one grid, most recently marked first."""
+    cards = [_movie_poster_card(entry.movie, entry.watched_date) for entry in watched_movies(user)]
+    cards += [_show_poster_card(shelf.show, shelf.updated_at) for shelf in watched_shows(user)]
+    cards.sort(key=lambda card: card["when"], reverse=True)
+    return cards
+
+
+def _watchlist_cards(user):
+    """A member's wished-for films and shows as one grid, most recently added first."""
+    rows = (
+        Watchlist.objects.filter(user=user).select_related("movie").order_by("-added_date")
+    )
+    cards = [_movie_poster_card(row.movie, row.added_date) for row in rows]
+    cards += [_show_poster_card(shelf.show, shelf.updated_at) for shelf in wishlist_shows(user)]
+    cards.sort(key=lambda card: card["when"], reverse=True)
+    return cards
 
 
 def user_profile(request, username):
@@ -369,16 +420,12 @@ def user_profile(request, username):
 
     if tab == "watched":
         page_obj, next_page_url = page_of(
-            request, watched_movies(user), PROFILE_POSTERS_PER_PAGE
+            request, _watched_cards(user), PROFILE_POSTERS_PER_PAGE
         )
         known_counts["watched"] = page_obj.paginator.count
     elif tab == "watchlist":
         page_obj, next_page_url = page_of(
-            request,
-            Watchlist.objects.filter(user=user)
-            .select_related("movie")
-            .order_by("-added_date"),
-            PROFILE_POSTERS_PER_PAGE,
+            request, _watchlist_cards(user), PROFILE_POSTERS_PER_PAGE
         )
         known_counts["watchlist"] = page_obj.paginator.count
     elif tab == "lists":
@@ -557,18 +604,24 @@ def settings_view(request):
                 if getattr(profile, field) != value:
                     setattr(profile, field, value)
                     updated_fields.append(field)
-        elif tab == "account" and "gravatar_slug" in request.POST:
-            slug = request.POST.get("gravatar_slug", "").strip()
-            if profile.gravatar_slug != slug:
-                profile.gravatar_slug = slug or None
-                updated_fields.append("gravatar_slug")
-                if slug:
-                    if profile.update_avatar_from_gravatar():
-                        messages.success(request, _("Picture updated from Gravatar."))
-                    else:
-                        messages.error(
-                            request, _("That Gravatar profile could not be read.")
-                        )
+        elif tab == "account":
+            if "gravatar_slug" in request.POST:
+                slug = request.POST.get("gravatar_slug", "").strip()
+                if profile.gravatar_slug != slug:
+                    profile.gravatar_slug = slug or None
+                    updated_fields.append("gravatar_slug")
+                    if slug:
+                        if profile.update_avatar_from_gravatar():
+                            messages.success(request, _("Picture updated from Gravatar."))
+                        else:
+                            messages.error(
+                                request, _("That Gravatar profile could not be read.")
+                            )
+            # A switch off sends nothing, so read from what the form carries.
+            specials = "progress_includes_specials" in request.POST
+            if profile.progress_includes_specials != specials:
+                profile.progress_includes_specials = specials
+                updated_fields.append("progress_includes_specials")
         if updated_fields:
             profile.save(update_fields=updated_fields)
         messages.success(request, _("Settings saved."))

@@ -1,0 +1,28 @@
+{% load i18n %}
+{% comment %}
+The external rating strip, shared by the movie and TV pages. Reads three things
+from context: `rating_badges` (the plain data built in moviebuff.ratings),
+`ratings_warm` (whether the cache already held them) and `ratings_url` (where a
+browser fetches them). When they are not warm yet the strip fetches itself in
+place through HTMX and, lacking script, simply shows whatever is already known —
+the page never waits on a third party to render.
+
+A badge that knows its source page is a link out; the rest are plain. Labels
+live here, not in the cached data, so each reader gets them in their own language.
+{% endcomment %}
+<div id="rating-badges" class="rating-badges"
+     {% if not ratings_warm and ratings_url %}hx-get="{{ ratings_url }}" hx-trigger="load" hx-swap="outerHTML"{% endif %}>
+  {% for b in rating_badges %}
+    {% if b.source == 'rt_critic' %}{% translate "Rotten Tomatoes critics" as lbl %}
+    {% elif b.source == 'rt_audience' %}{% translate "Rotten Tomatoes audience" as lbl %}
+    {% elif b.source == 'imdb' %}{% translate "IMDb rating" as lbl %}
+    {% elif b.source == 'tmdb' %}{% translate "TMDB rating" as lbl %}
+    {% elif b.source == 'metacritic' %}{% translate "Metacritic score" as lbl %}
+    {% elif b.source == 'trakt' %}{% translate "Trakt rating" as lbl %}{% endif %}
+    {% if b.url %}<a class="rating-badge rating-badge--{{ b.source }}" href="{{ b.url }}" target="_blank" rel="noopener noreferrer">{% else %}<span class="rating-badge rating-badge--{{ b.source }}">{% endif %}
+      {% include 'moviebuff/components/source_icon.html' with source=b.source %}
+      <span class="rating-badge-score">{{ b.display }}</span>
+      <span class="visually-hidden">{{ lbl }}{% if b.count %} · {% blocktranslate count counter=b.count %}{{ counter }} vote{% plural %}{{ counter }} votes{% endblocktranslate %}{% endif %}</span>
+    {% if b.url %}</a>{% else %}</span>{% endif %}
+  {% endfor %}
+</div>

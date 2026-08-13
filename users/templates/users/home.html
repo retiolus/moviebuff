@@ -15,8 +15,8 @@
       </p>
 
       <!-- Quick search -->
-      <form class="input-group mb-3" method="get" action="{% url 'search_movies' %}" role="search" aria-label="{% trans 'Search for a movie' %}">
-        <input type="text" name="q" class="form-control" placeholder="{% trans 'Search for a movie…' %}" aria-label="{% trans 'Movie title' %}">
+      <form class="input-group mb-3" method="get" action="{% url 'search' %}" role="search" aria-label="{% trans 'Search for a movie or series' %}">
+        <input type="text" name="q" class="form-control" placeholder="{% trans 'Search for a movie or series…' %}" aria-label="{% trans 'Movie or series title' %}">
         <button class="btn btn-primary" type="submit">
           <i class="bi bi-search me-1" aria-hidden="true"></i>{% trans "Search" %}
         </button>

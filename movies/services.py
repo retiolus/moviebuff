@@ -7,6 +7,16 @@ from django.conf import settings
 from django.core.cache import cache
 
 from connectors.tmdb_connector import TMDbConnector
+from moviebuff.ratings import (
+    CACHE_TTL,
+    MISS_TTL,
+    may_fetch,
+    movie_badges,
+    movie_cache_key,
+    movie_links,
+    tmdb_badge,
+    tmdb_movie_url,
+)
 
 # Neither the director of a movie nor the names it was released under change. Caching
 # them for a month means a search costs one extra call per unseen result and none at
@@ -103,3 +113,67 @@ def _alternative_titles(payload):
         if len(names) == MAX_ALTERNATIVE_TITLES:
             break
     return names
+
+
+def movie_rating_strip(movie):
+    """A movie's external badges for a page render, read from cache alone.
+
+    Never a network call: the page must not wait on Rotten Tomatoes or IMDb.
+    Cold, it shows the TMDB score already on the row and lets the page fetch the
+    rest through the fragment; warm, it is the whole cached strip.
+    """
+    cached = cache.get(movie_cache_key(movie.pk))
+    if cached is not None:
+        return {"rating_badges": cached, "ratings_warm": True}
+    placeholder = tmdb_badge(
+        movie.tmdb_vote_average, movie.tmdb_vote_count, url=tmdb_movie_url(movie.tmdb_id)
+    )
+    return {"rating_badges": [placeholder] if placeholder else [], "ratings_warm": False}
+
+
+def movie_more_at(movie):
+    """The 'More at' links for a film's page — where to open it on each service."""
+    return movie_links(tmdb_id=movie.tmdb_id, imdb_id=movie.imdb_id)
+
+
+def movie_ratings_fetch(movie, *, client_ip):
+    """The fragment's badges: cache-first, and a cold fetch only if not throttled.
+
+    A warm title costs nothing and is never throttled; a cold one reaches out
+    only when the client is under its per-minute fetch budget, so id enumeration
+    cannot fan a burst of outbound requests out through this endpoint.
+    """
+    cached = cache.get(movie_cache_key(movie.pk))
+    if cached is not None:
+        return cached
+    if not may_fetch(client_ip):
+        return []
+    return warm_movie_ratings(movie)
+
+
+def warm_movie_ratings(movie):
+    """Fetch a movie's full strip once and cache it — the HTMX fragment's work.
+
+    Cache-first, so hitting the fragment repeatedly costs one outbound fetch per
+    title per fortnight rather than one per request.
+    """
+    key = movie_cache_key(movie.pk)
+    cached = cache.get(key)
+    if cached is not None:
+        return cached
+    badges = movie_badges(
+        tmdb_id=movie.tmdb_id,
+        title=movie.title,
+        # A row loaded from the database gives a date; guard the year read so an
+        # in-memory string never turns a rating fetch into an AttributeError.
+        year=getattr(movie.release_date, "year", None),
+        imdb_id=movie.imdb_id,
+        vote_average=movie.tmdb_vote_average,
+        vote_count=movie.tmdb_vote_count,
+    )
+    # TMDB rides along from the row, so an external score is what makes a hit; a
+    # strip that is TMDB only means the outside sources gave nothing — keep it a
+    # day and try again, not a fortnight.
+    external = any(b["source"] != "tmdb" for b in badges)
+    cache.set(key, badges, CACHE_TTL if external else MISS_TTL)
+    return badges
