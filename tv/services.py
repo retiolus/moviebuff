@@ -269,3 +269,119 @@ def quick_watch(user, subject):
             user=user, watched_date=timezone.now(), **{field: subject}
         )
     return entry
+
+
+# --- Marking a subject watched, a binge at a time ---------------------------
+
+
+def set_watched(
+    user,
+    subject,
+    *,
+    episodes_watched=(),
+    episodes_unwatched=(),
+    watched_date=None,
+    rating=None,
+    review="",
+):
+    """Mark ``subject`` watched: one viewing federates, its episodes tick off quietly.
+
+    The movie shape carried up the tree. The subject-level :class:`TvWatch` is the
+    single mark that leaves this server — the analogue of a film's ``Watched``,
+    holding the date, the grade and the review — while the episodes under it are
+    ticked off without a note each. A season binged in one sitting travels as one
+    activity, not one per episode; progress still reads from the episode rows, so
+    it fills in all the same.
+
+    ``episodes_watched`` are the leaves to tick; ``episodes_unwatched`` are the ones
+    a re-open of the picker cleared, whose plain ticks are dropped (a viewing a
+    member graded or reviewed on its own is kept). The caller resolves those lists —
+    it is the one that ingests a season's episodes — so this stays pure database
+    work. Setting the shelf to watched rides along silently: the viewing is already
+    the note that says it.
+    """
+    watched_date = watched_date or timezone.now()
+    _tick_episodes(user, episodes_watched, watched_date)
+    _untick_episodes(user, episodes_unwatched)
+    watch = _upsert_subject_watch(user, subject, watched_date, rating, review)
+    if not isinstance(subject, TvEpisode):
+        # An episode carries no shelf in the interface; its viewing is the mark.
+        # A show or a season stands on its shelf, which the profile reads.
+        set_shelf(user, subject, TvShelf.WATCHED)
+    return watch
+
+
+def unmark_watched(user, subject):
+    """Retract ``subject`` from watched: drop the viewing that federated it.
+
+    The one deletion the owner asked for: taking back "watched" at the level that
+    published it deletes that note (a ``Delete`` goes out through the signal), and
+    the plain episode ticks under it go too — except a viewing a member graded or
+    reviewed on its own, which was a deliberate mark, not part of the sweep. The
+    shelf standing is cleared with it. Clearing a child instead never lands here:
+    that only drops a silent tick, so the parent's note is left untouched.
+    """
+    field = subject_field(subject)
+    for watch in TvWatch.objects.filter(user=user, **{field: subject}):
+        # Deleting the subject-level viewing turns its note into a Delete; a bare
+        # tick has no note to delete, so a child sweep stays silent.
+        watch.delete()
+    _clear_bare_ticks_under(user, subject)
+    clear_shelf(user, subject)
+
+
+def _tick_episodes(user, episodes, watched_date):
+    """Ensure a plain viewing exists for each episode, without a note each.
+
+    ``bulk_create`` is the whole point: it sends no ``post_save``, so a hundred
+    episodes ticked at once raise no hundred activities. An episode already logged
+    is left alone rather than stacked, the way :func:`quick_watch` treats one.
+    """
+    episodes = list(episodes)
+    if not episodes:
+        return
+    already = set(
+        TvWatch.objects.filter(user=user, episode__in=episodes).values_list(
+            "episode_id", flat=True
+        )
+    )
+    missing = [
+        TvWatch(user=user, episode=episode, watched_date=watched_date)
+        for episode in episodes
+        if episode.pk not in already
+    ]
+    if missing:
+        TvWatch.objects.bulk_create(missing)
+
+
+def _untick_episodes(user, episodes):
+    """Drop the plain ticks for these episodes, keeping any graded or reviewed."""
+    episodes = list(episodes)
+    if not episodes:
+        return
+    TvWatch.objects.filter(
+        user=user, episode__in=episodes, rating__isnull=True, review=""
+    ).delete()
+
+
+def _clear_bare_ticks_under(user, subject):
+    """Drop the plain episode ticks below a show or a season, keeping deliberate ones."""
+    watches = TvWatch.objects.filter(user=user, rating__isnull=True, review="")
+    if isinstance(subject, TvShow):
+        watches.filter(episode__season__show=subject).delete()
+    elif isinstance(subject, TvSeason):
+        watches.filter(episode__season=subject).delete()
+
+
+def _upsert_subject_watch(user, subject, watched_date, rating, review):
+    """Create or update the one viewing that carries a subject's federated mark."""
+    field = subject_field(subject)
+    entries = TvWatch.objects.filter(user=user, **{field: subject})
+    entry = entries.exclude(rating__isnull=True, review="").first() or entries.first()
+    if entry is None:
+        entry = TvWatch(user=user, **{field: subject})
+    entry.watched_date = watched_date
+    entry.rating = rating
+    entry.review = review or ""
+    entry.save()
+    return entry

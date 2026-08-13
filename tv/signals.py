@@ -221,6 +221,13 @@ def _shelf_changed(sender, instance, created, **kwargs):
     prev = getattr(instance, "_prev", (None, None, ""))
     if not created and prev == (instance.state, instance.rating, instance.review):
         return
+    # A watched standing always rides with a viewing (:class:`TvWatch`), which is
+    # the note that carries it — with its date, grade and review — the way a film's
+    # durable note is its ``Watched`` review, not a bare standing. Emitting a shelf
+    # note here as well would federate the same viewing twice, so a watched shelf
+    # stays silent and lets the viewing speak for it.
+    if instance.state == TvShelf.WATCHED:
+        return
     profile = getattr(instance.user, "userprofile", None)
     _upsert_tv_note(
         instance.user,

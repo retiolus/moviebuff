@@ -1,4 +1,12 @@
-"""A TV mark federates the way a film does: one note per subject, updated in place."""
+"""A TV mark federates the way a film does: one durable viewing per subject.
+
+Marking a show or a season watched raises a single note — the subject-level
+viewing, the analogue of a film's ``Watched`` — while the episodes under it are
+ticked off silently, so a binge travels as one activity, not one per episode.
+Taking that mark back deletes the note; clearing a child only drops a silent
+tick and leaves the parent's note alone. The wishlist / watching / dropped
+standings keep their own shelf note.
+"""
 
 from unittest.mock import patch
 
@@ -10,8 +18,15 @@ from fedi.cards import build_card
 from fedi.models import FediActivity, FediRemoteActor
 from fedi.services.remote_sync import _store
 from fedi.services.tv import forget_remote_tv_review, upsert_remote_tv_review
-from tv.models import FediRemoteTvReview, TvEpisode, TvSeason, TvShow
-from tv.services import clear_shelf, quick_watch, set_shelf
+from tv.models import FediRemoteTvReview, TvEpisode, TvSeason, TvShow, TvWatch
+from tv.selectors import shelf_state
+from tv.services import (
+    clear_shelf,
+    quick_watch,
+    set_shelf,
+    set_watched,
+    unmark_watched,
+)
 
 
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
@@ -22,8 +37,11 @@ class TvMarkFederationTests(TestCase):
             tmdb_id=1396, title="Breaking Bad", tmdb_poster_path="/bb.jpg"
         )
         self.season = TvSeason.objects.create(show=self.show, season_number=1)
-        self.episode = TvEpisode.objects.create(
+        self.e1 = TvEpisode.objects.create(
             season=self.season, episode_number=1, name="Pilot"
+        )
+        self.e2 = TvEpisode.objects.create(
+            season=self.season, episode_number=2, name="Cat's in the Bag..."
         )
 
     def activities(self):
@@ -32,8 +50,8 @@ class TvMarkFederationTests(TestCase):
     def object_of(self, activity):
         return activity.payload["object"]
 
-    def test_shelving_a_show_watched_emits_one_public_note(self):
-        set_shelf(self.user, self.show, "watched")
+    def test_marking_a_show_watched_emits_one_public_note(self):
+        set_watched(self.user, self.show)
 
         self.assertEqual(self.activities().count(), 1)
         activity = self.activities().get()
@@ -47,21 +65,83 @@ class TvMarkFederationTests(TestCase):
         self.assertIn(self.show.get_absolute_url(), note["tag"][0]["href"])
         self.assertIn("Breaking Bad", note["content"])
 
-    def test_changing_the_shelf_updates_the_same_note(self):
-        set_shelf(self.user, self.show, "watching")
-        first = self.object_of(self.activities().get())["id"]
+    def test_marking_watched_ticks_the_episodes_without_a_note_each(self):
+        set_watched(self.user, self.show, episodes_watched=[self.e1, self.e2])
+
+        # One activity: the show's viewing. The episode ticks raise none of their
+        # own, so a whole season binged is a single note on the wire.
+        self.assertEqual(self.activities().count(), 1)
+        self.assertEqual(self.object_of(self.activities().get())["tv"]["type"], "show")
+        # But the episodes are logged, so progress reads them.
+        self.assertEqual(
+            TvWatch.objects.filter(user=self.user, episode__isnull=False).count(), 2
+        )
+
+    def test_setting_the_watched_shelf_by_hand_stays_silent(self):
+        # The invariant the whole design turns on: a watched standing rides with a
+        # viewing, which is the note; the shelf raises none of its own.
         set_shelf(self.user, self.show, "watched")
+        self.assertEqual(self.activities().count(), 0)
+
+    def test_clearing_a_child_keeps_the_parent_note(self):
+        set_watched(self.user, self.show, episodes_watched=[self.e1, self.e2])
+        note_id = self.object_of(self.activities().get())["id"]
+
+        # Re-open the picker with one episode cleared.
+        set_watched(
+            self.user,
+            self.show,
+            episodes_watched=[self.e1],
+            episodes_unwatched=[self.e2],
+        )
+
+        # Still exactly one activity, still the show's note, its identity untouched.
+        self.assertEqual(self.activities().count(), 1)
+        self.assertEqual(self.object_of(self.activities().get())["id"], note_id)
+        # The cleared episode's silent tick is gone; the kept one stays.
+        self.assertFalse(TvWatch.objects.filter(user=self.user, episode=self.e2).exists())
+        self.assertTrue(TvWatch.objects.filter(user=self.user, episode=self.e1).exists())
+
+    def test_unmarking_watched_deletes_the_viewing_note(self):
+        set_watched(self.user, self.show, episodes_watched=[self.e1, self.e2])
+        note_id = self.object_of(self.activities().get())["id"]
+
+        unmark_watched(self.user, self.show)
+
+        activity = self.activities().get()
+        self.assertEqual(activity.type, "Delete")
+        self.assertEqual(activity.payload["object"], note_id)
+        self.assertEqual(activity.visibility, "deleted")
+        # The mark is fully retracted: ticks and shelf standing go with it.
+        self.assertFalse(TvWatch.objects.filter(user=self.user).exists())
+        self.assertIsNone(shelf_state(self.user, self.show))
+
+    def test_a_graded_episode_survives_unmarking_the_show(self):
+        # A viewing a member graded on its own was a deliberate mark, not part of
+        # the sweep, so retracting the show leaves it be.
+        set_watched(self.user, self.show, episodes_watched=[self.e1, self.e2])
+        TvWatch.objects.filter(user=self.user, episode=self.e1).update(rating=4.5)
+
+        unmark_watched(self.user, self.show)
+
+        self.assertTrue(TvWatch.objects.filter(user=self.user, episode=self.e1).exists())
+        self.assertFalse(TvWatch.objects.filter(user=self.user, episode=self.e2).exists())
+
+    def test_changing_a_non_watched_shelf_updates_the_same_note(self):
+        set_shelf(self.user, self.show, "wishlist")
+        first = self.object_of(self.activities().get())["id"]
+        set_shelf(self.user, self.show, "watching")
 
         self.assertEqual(self.activities().count(), 1)
         activity = self.activities().get()
         self.assertEqual(activity.type, "Update")
         note = self.object_of(activity)
         self.assertEqual(note["id"], first)
-        self.assertEqual(note["watchState"], "complete")
+        self.assertEqual(note["watchState"], "progress")
         self.assertIn("updated", note)
 
-    def test_clearing_a_shelf_turns_the_note_into_a_delete(self):
-        set_shelf(self.user, self.show, "watched")
+    def test_clearing_a_wishlist_shelf_turns_the_note_into_a_delete(self):
+        set_shelf(self.user, self.show, "wishlist")
         note_id = self.object_of(self.activities().get())["id"]
         clear_shelf(self.user, self.show)
 
@@ -75,7 +155,7 @@ class TvMarkFederationTests(TestCase):
         self.assertEqual(self.object_of(self.activities().get())["watchState"], "wishlist")
 
     def test_logging_an_episode_emits_a_completed_viewing(self):
-        quick_watch(self.user, self.episode)
+        quick_watch(self.user, self.e1)
 
         note = self.object_of(self.activities().get())
         self.assertEqual(note["watchState"], "complete")
@@ -87,8 +167,8 @@ class TvMarkFederationTests(TestCase):
         self.assertEqual(note["tag"][0]["type"], "TVEpisode")
 
     def test_relogging_the_same_episode_updates_one_note(self):
-        quick_watch(self.user, self.episode)
-        quick_watch(self.user, self.episode)
+        quick_watch(self.user, self.e1)
+        quick_watch(self.user, self.e1)
         self.assertEqual(self.activities().filter(type__in=["Create", "Update"]).count(), 1)
 
 
@@ -103,18 +183,18 @@ class TvFanoutGateTests(TestCase):
             patch("tv.signals.enqueue_fanout") as fanout,
             self.captureOnCommitCallbacks(execute=True),
         ):
-            set_shelf(self.user, self.show, "watched")
+            set_watched(self.user, self.show)
         fanout.assert_called_once()
 
-    def test_fanout_is_held_when_the_member_has_turned_watched_off(self):
+    def test_fanout_is_held_when_the_member_has_turned_marks_off(self):
         profile = self.user.userprofile
-        profile.fedi_watched = False
-        profile.save(update_fields=["fedi_watched"])
+        profile.fedi_rating_review = False
+        profile.save(update_fields=["fedi_rating_review"])
         with (
             patch("tv.signals.enqueue_fanout") as fanout,
             self.captureOnCommitCallbacks(execute=True),
         ):
-            set_shelf(self.user, self.show, "watched")
+            set_watched(self.user, self.show)
         fanout.assert_not_called()
         # The activity is still recorded locally, for the member's own feed.
         self.assertTrue(FediActivity.objects.filter(actor=self.user.fediactor).exists())
@@ -135,7 +215,7 @@ class TvCardRenderingTests(TestCase):
         )
 
     def _note(self):
-        set_shelf(self.user, self.show, "watched")
+        set_watched(self.user, self.show)
         return FediActivity.objects.get(actor=self.user.fediactor).payload["object"]
 
     def test_a_tv_note_builds_a_card_from_its_subject(self):
@@ -148,7 +228,7 @@ class TvCardRenderingTests(TestCase):
         self.assertEqual(card["content_html"], "")
 
     def test_the_local_feed_shows_the_show_not_its_markup(self):
-        set_shelf(self.user, self.show, "watched")
+        set_watched(self.user, self.show)
         body = self.client.get(reverse("local_timeline")).content.decode()
         self.assertIn("Breaking Bad", body)
         self.assertIn(self.show.get_absolute_url(), body)
