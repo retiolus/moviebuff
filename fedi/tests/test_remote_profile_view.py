@@ -36,7 +36,17 @@ class RemoteProfileViewTests(TestCase):
             is_moviebuff=True,
             last_synced_at=timezone.now(),
         )
-        for idx, content in enumerate(["I watched this", "Added to watchlist"]):
+        # A shelf is a page of titles, so a mark has to be about one this server
+        # holds — which is what ingestion guarantees before a mark is stored.
+        self.seen = Movie.objects.create(
+            tmdb_id=11, title="I watched this", tmdb_poster_path="/w.jpg"
+        )
+        self.wished = Movie.objects.create(
+            tmdb_id=22, title="Added to watchlist", tmdb_poster_path="/l.jpg"
+        )
+        for idx, (content, movie) in enumerate(
+            [("I watched this", self.seen), ("Added to watchlist", self.wished)]
+        ):
             payload = {
                 "@context": ["https://www.w3.org/ns/activitystreams"],
                 "id": f"https://remote.example/act/{idx}",
@@ -46,6 +56,7 @@ class RemoteProfileViewTests(TestCase):
                     "id": f"https://remote.example/note/{idx}",
                     "type": "Note",
                     "content": content,
+                    "movie": {"tmdb_id": movie.tmdb_id},
                 },
             }
             FediRemoteActivity.objects.create(
@@ -57,13 +68,34 @@ class RemoteProfileViewTests(TestCase):
 
     def test_remote_profile_tabs(self):
         url = reverse("remote_profile", args=["remote.example", "bob"])
+        seen = reverse("movie_details", args=[self.seen.id])
+        wished = reverse("movie_details", args=[self.wished.id])
+
         resp = self.client.get(url + "?tab=watched")
-        self.assertContains(resp, "I watched this")
-        self.assertNotContains(resp, "Added to watchlist")
+        self.assertContains(resp, seen)
+        self.assertNotContains(resp, wished)
         resp = self.client.get(url + "?tab=watchlist")
-        self.assertContains(resp, "Added to watchlist")
-        self.assertNotContains(resp, "I watched this")
+        self.assertContains(resp, wished)
+        self.assertNotContains(resp, seen)
         self.assertContains(resp, "Bobby")
+
+    def test_a_peer_s_shelves_are_the_grid_a_member_s_own_shelves_are(self):
+        resp = self.client.get(
+            reverse("remote_profile", args=["remote.example", "bob"]) + "?tab=watched"
+        )
+
+        # The same include, so the same markup: one poster per title, and the
+        # controls that read the shelf above them.
+        self.assertContains(resp, f'data-item-key="movie-{self.seen.id}"')
+        self.assertContains(resp, 'class="shelf-controls"')
+
+    def test_a_peer_s_shelf_is_read_in_the_order_the_address_asks_for(self):
+        resp = self.client.get(
+            reverse("remote_profile", args=["remote.example", "bob"])
+            + "?tab=watched&sort=title"
+        )
+
+        self.assertEqual(resp.context["shelf"]["sort"], "title")
 
     @patch("fedi.views.discover_actor")
     def test_a_known_account_is_read_without_asking_its_server(self, mock_discover):

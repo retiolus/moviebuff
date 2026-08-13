@@ -1224,6 +1224,9 @@ msgstr "Ce changement d'étagère n'a pas pu être appliqué."
 msgid "That show could not be found."
 msgstr "Cette série est introuvable."
 
+msgid "That film could not be found."
+msgstr "Ce film est introuvable."
+
 msgid "Viewing removed."
 msgstr "Visionnage supprimé."
 
@@ -1502,6 +1505,82 @@ msgstr "Studios"
 
 msgid "Theatrical release"
 msgstr "Sortie en salle"
+
+#: moviebuff/shelves.py:67
+msgid "Name"
+msgstr "Nom"
+
+#: moviebuff/shelves.py:68
+msgid "Release date"
+msgstr "Date de sortie"
+
+#: moviebuff/shelves.py:70
+msgid "Length"
+msgstr "Durée"
+
+#: moviebuff/shelves.py:74
+msgid "Recently watched"
+msgstr "Vus récemment"
+
+#: moviebuff/shelves.py:75
+msgid "Recently added"
+msgstr "Ajoutés récemment"
+
+#: moviebuff/templates/moviebuff/components/shelf_controls.html:17
+msgid "Sort by"
+msgstr "Trier par"
+
+#: moviebuff/templates/moviebuff/components/shelf_controls.html:27
+msgid "Reading downwards. Turn the order around."
+msgstr "Ordre décroissant. Inverser l'ordre."
+
+#: moviebuff/templates/moviebuff/components/shelf_controls.html:29
+msgid "Reading upwards. Turn the order around."
+msgstr "Ordre croissant. Inverser l'ordre."
+
+#: moviebuff/templates/moviebuff/components/shelf_controls.html:36
+msgid "Apply"
+msgstr "Appliquer"
+
+#: moviebuff/templates/moviebuff/components/shelf_controls.html:24
+msgid "Decade"
+msgstr "Décennie"
+
+#: moviebuff/templates/moviebuff/components/shelf_controls.html:27
+msgid "Any decade"
+msgstr "Toutes les décennies"
+
+#: moviebuff/templates/moviebuff/components/shelf_controls.html:29
+msgid "%(decade)ss"
+msgstr "années %(decade)s"
+
+#: moviebuff/templates/moviebuff/components/shelf_controls.html:36
+msgid "Genre"
+msgstr "Genre"
+
+#: moviebuff/templates/moviebuff/components/shelf_controls.html:39
+msgid "Any genre"
+msgstr "Tous les genres"
+
+#: users/templates/users/user_profile.html:73
+msgid "Nothing on this shelf matches."
+msgstr "Rien ne correspond sur cette étagère."
+
+#: users/templates/users/user_profile.html:74
+msgid "Show the whole shelf"
+msgstr "Afficher toute l'étagère"
+
+#: moviebuff/templates/moviebuff/components/shelf_controls.html:18
+msgid "How to show this shelf"
+msgstr "Comment afficher cette étagère"
+
+#: moviebuff/templates/moviebuff/components/shelf_controls.html:22
+msgid "Posters"
+msgstr "Affiches"
+
+#: users/templates/users/user_profile.html:70
+msgid "Nothing said about this shelf yet."
+msgstr "Rien n'a encore été dit sur cette étagère."
 
 #~ msgid "My dashboard"
 #~ msgstr "Mon tableau de bord"

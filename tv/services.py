@@ -174,6 +174,7 @@ def _upsert_show(tmdb_id, data):
         "original_language": data.get("original_language") or "",
         "production_countries": tmdb_countries(data.get("production_countries")),
         "networks": tmdb_names(data.get("networks")),
+        "genres": tmdb_names(data.get("genres")),
         "tmdb_poster_path": data.get("poster_path") or "",
         "tmdb_vote_average": data.get("vote_average"),
         "tmdb_vote_count": data.get("vote_count"),

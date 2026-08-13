@@ -302,6 +302,15 @@ ACTIVITYPUB_DOMAIN = urlunparse(("https", parsed_domain.netloc, "", "", "", ""))
 # Use a simple, consistent product token by default.
 ACTIVITYPUB_USER_AGENT = env('ACTIVITYPUB_USER_AGENT', default='MovieBuff')
 MOVIEBUFF_VERSION = env('MOVIEBUFF_VERSION', default='0.1.0')
+# NodeInfo facts that describe this instance rather than the software itself.
+# (The software identity — name, repository, homepage — lives in fedi/views.py:
+# it is the same for every deployment and peers match on it.)
+NODEINFO_NODE_NAME = env('NODEINFO_NODE_NAME', default='MovieBuff')
+NODEINFO_NODE_DESCRIPTION = env(
+    'NODEINFO_NODE_DESCRIPTION',
+    default='A federated social network for film and TV lovers.',
+)
+NODEINFO_OPEN_REGISTRATIONS = env.bool('NODEINFO_OPEN_REGISTRATIONS', default=True)
 FEDI_INBOX_MAX_BODY = env.int('FEDI_INBOX_MAX_BODY', default=64 * 1024)
 FEDI_INBOX_RATELIMIT = env.int('FEDI_INBOX_RATELIMIT', default=30)
 FEDI_SIGNED_FETCH_ENABLED = env.bool('FEDI_SIGNED_FETCH_ENABLED', default=False)

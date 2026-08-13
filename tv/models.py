@@ -149,6 +149,7 @@ class TvShow(models.Model):
     # Read, never joined on — the same shape a film keeps its own in.
     production_countries = models.JSONField(default=list, blank=True)
     networks = models.JSONField(default=list, blank=True)
+    genres = models.JSONField(default=list, blank=True)
     tmdb_poster_path = models.TextField(blank=True, default="")
     tmdb_vote_average = models.FloatField(null=True, blank=True)
     tmdb_vote_count = models.IntegerField(null=True, blank=True)

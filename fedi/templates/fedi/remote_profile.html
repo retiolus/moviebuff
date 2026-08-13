@@ -49,15 +49,42 @@ opposite orders, with the counts on this page only.
 
 {% if remote_actor.is_moviebuff %}
 {% include 'moviebuff/components/profile_tabs.html' with show_lists=False %}
+
+{% if shelf.view == 'posters' %}
+{% comment %}A peer's shelves are drawn by the same include a member's are: one
+grid of posters, whoever's account it is. What is behind them differs — rows
+here, marks that reached us there — and nothing about that is the reader's
+business.{% endcomment %}
+{% if shelf.holds %}{% include 'moviebuff/components/shelf_controls.html' %}{% endif %}
+<div class="row row-cols-3 row-cols-md-4 row-cols-lg-6 g-3" data-infinite-list>
+  {% include 'users/components/poster_card_list.html' %}
+</div>
+{% if not page_obj.object_list %}
+<p class="text-secondary py-3">
+  {% if shelf.narrowed %}
+    {% translate "Nothing on this shelf matches." %}
+    <a href="?tab={{ active_tab }}">{% translate "Show the whole shelf" %}</a>
+  {% elif never_synced %}
+    {% translate "Fetching this account's posts from its server. Reload in a moment." %}
+  {% elif active_tab == 'watched' %}
+    {% translate "This account has not logged a movie we can see." %}
+  {% else %}
+    {% translate "This account has not added a movie to its watchlist that we can see." %}
+  {% endif %}
+</p>
+{% endif %}
+
+{% else %}
+{% comment %}The marks a shelf was built from, when a shelf is what is being
+read — and the account's whole feed when it is not.{% endcomment %}
+{% if shelf %}{% include 'moviebuff/components/shelf_controls.html' %}{% endif %}
 <div role="feed" data-infinite-list>
   {% if not activities %}
   <p class="text-secondary py-3">
     {% if never_synced %}
       {% translate "Fetching this account's posts from its server. Reload in a moment." %}
-    {% elif active_tab == 'watched' %}
-      {% translate "This account has not logged a movie we can see." %}
-    {% elif active_tab == 'watchlist' %}
-      {% translate "This account has not added a movie to its watchlist that we can see." %}
+    {% elif shelf %}
+      {% translate "Nothing said about this shelf yet." %}
     {% else %}
       {% translate "Nothing from this account yet." %}
     {% endif %}
@@ -65,5 +92,6 @@ opposite orders, with the counts on this page only.
   {% endif %}
   {% include 'moviebuff/partials/activity_feed.html' %}
 </div>
+{% endif %}
 {% endif %}
 {% endblock %}
