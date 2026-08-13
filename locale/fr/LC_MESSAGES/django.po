@@ -1325,6 +1325,25 @@ msgctxt "activity badge"
 msgid "Dropped"
 msgstr "Abandonné"
 
+msgid "Marked as watched."
+msgstr "Marqué comme vu."
+
+msgid "Removed from watched."
+msgstr "Retiré des vus."
+
+msgid "Your mark could not be saved, please check the form."
+msgstr ""
+"Votre marquage n'a pas pu être enregistré, veuillez vérifier le formulaire."
+
+msgid "Which seasons have you watched?"
+msgstr "Quelles saisons avez-vous vues ?"
+
+msgid "Which episodes have you watched?"
+msgstr "Quels épisodes avez-vous vus ?"
+
+msgid "Mark %(label)s watched"
+msgstr "Marquer %(label)s comme vu"
+
 #~ msgid "My dashboard"
 #~ msgstr "Mon tableau de bord"
 

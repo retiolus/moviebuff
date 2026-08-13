@@ -16,6 +16,7 @@ from django.db.models import Count
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 from django.views.decorators.vary import vary_on_headers
@@ -24,7 +25,7 @@ from fedi.services.tv import WIRE_STATE_DISPLAY, tv_ap_object
 from fedi.utils import wants_activitypub
 from movies.utils import tmdb_poster_url
 
-from .forms import TvShelfForm, TvWatchForm
+from .forms import TvMarkWatchedForm, TvShelfForm, TvWatchForm
 from .models import TvEpisode, TvSeason, TvShow, TvWatch, subject_field
 from .selectors import (
     episode_logs,
@@ -46,6 +47,8 @@ from .services import (
     ensure_show,
     quick_watch,
     set_shelf,
+    set_watched,
+    unmark_watched,
 )
 
 _LEVELS = {"show": TvShow, "season": TvSeason, "episode": TvEpisode}
@@ -253,6 +256,164 @@ def tv_delete_watch(request, watch_id):
     entry.delete()
     messages.success(request, _("Viewing removed."))
     return redirect(_subject_url(subject))
+
+
+@login_required
+def tv_mark_watched(request, level, subject_id):
+    """Mark a subject watched, its episodes picked season by season, or one by one.
+
+    The film log modal carried up the tree: a show offers its seasons, a season its
+    episodes, each ticked when already watched — and, on a first mark, every season
+    but the specials. Saving logs the checked ones and clears the rest; the one
+    viewing on the subject is what federates, the episodes riding under it silently.
+    Served as a full page as well, so the mark works with no script.
+    """
+    subject = _get_subject(level, subject_id)
+    if request.method == "POST":
+        form = TvMarkWatchedForm(request.POST)
+        if form.is_valid():
+            watched, unwatched = _picked_episodes(request, subject)
+            set_watched(
+                request.user,
+                subject,
+                episodes_watched=watched,
+                episodes_unwatched=unwatched,
+                watched_date=form.cleaned_data["watched_date"],
+                rating=form.cleaned_data["rating"],
+                review=form.cleaned_data["review"],
+            )
+            messages.success(request, _("Marked as watched."))
+            return redirect(_subject_url(subject))
+        messages.error(request, _("Your mark could not be saved, please check the form."))
+    else:
+        # A show's season list is refreshed here so a season aired since the last
+        # visit is offered; a season refreshes its own episodes so the picker is
+        # complete even when it is opened before the season page.
+        if isinstance(subject, TvShow) and subject.tmdb_id:
+            subject = ensure_show(subject.tmdb_id) or subject
+        elif isinstance(subject, TvSeason):
+            ensure_season(subject.show, subject.season_number)
+        form = TvMarkWatchedForm(initial=_mark_initial(request.user, subject))
+    return render(
+        request,
+        "tv/mark_watched.html",
+        {
+            "form": form,
+            "level": level,
+            "subject_id": subject_id,
+            "subject_label": _subject_label(subject),
+            "children": mark_children(request.user, subject),
+            "back_url": _subject_url(subject),
+        },
+    )
+
+
+@login_required
+@require_POST
+def tv_unmark_watched(request, level, subject_id):
+    """Take a subject back out of watched, deleting the viewing that federated it."""
+    subject = _get_subject(level, subject_id)
+    unmark_watched(request.user, subject)
+    messages.success(request, _("Removed from watched."))
+    return redirect(_subject_url(subject))
+
+
+def _picked_episodes(request, subject):
+    """Resolve the picker's checkboxes into the episodes to tick and to clear.
+
+    A checked season is ingested so its episodes exist to tick; an unchecked one is
+    read from the rows already there, so clearing it costs no TMDB call.
+    """
+    if isinstance(subject, TvShow):
+        chosen = set(request.POST.getlist("season"))
+        watched, unwatched = [], []
+        for season in subject.seasons.all():
+            if str(season.season_number) in chosen:
+                ensure_season(subject, season.season_number)
+                watched.extend(season.episodes.all())
+            else:
+                unwatched.extend(season.episodes.all())
+        return watched, unwatched
+    if isinstance(subject, TvSeason):
+        ensure_season(subject.show, subject.season_number)
+        chosen = set(request.POST.getlist("episode"))
+        watched, unwatched = [], []
+        for episode in subject.episodes.all():
+            (watched if str(episode.pk) in chosen else unwatched).append(episode)
+        return watched, unwatched
+    return [], []  # an episode is its own viewing; there is nothing under it to pick
+
+
+def mark_children(user, subject):
+    """Return the rows the watched picker draws — seasons, episodes, or none."""
+    if isinstance(subject, TvShow):
+        return _season_children(user, subject)
+    if isinstance(subject, TvSeason):
+        return _episode_children(user, subject)
+    return []
+
+
+def _season_children(user, show):
+    counts = watched_episode_counts(user, show)
+    watched_anything = any(counts.values())
+    rows = []
+    for season in show.seasons.order_by("season_number"):
+        total = max(season.episode_count, season.episodes.count())
+        watched = counts.get(season.id, 0)
+        is_special = season.season_number == 0
+        # Checked when already fully watched, or — on a first mark — every season
+        # but the specials, which stay opt-in.
+        fully_watched = total > 0 and watched >= total
+        rows.append(
+            {
+                "field": "season",
+                "value": season.season_number,
+                "label": _season_label(season),
+                "is_special": is_special,
+                "watched": watched,
+                "total": total,
+                "checked": fully_watched or (not watched_anything and not is_special),
+            }
+        )
+    return rows
+
+
+def _episode_children(user, season):
+    logs = episode_logs(user, season)
+    watched_anything = bool(logs)
+    rows = []
+    for episode in season.episodes.order_by("episode_number"):
+        seen = episode.id in logs
+        rows.append(
+            {
+                "field": "episode",
+                "value": episode.pk,
+                "label": _episode_label(episode),
+                "watched": seen,
+                "checked": seen or not watched_anything,
+            }
+        )
+    return rows
+
+
+def _mark_initial(user, subject):
+    """Prefill the mark form from the member's existing viewing of the subject."""
+    entry = logged_watch(subject, user)
+    if entry is None:
+        return {"watched_date": timezone.localdate()}
+    initial = {
+        "watched_date": timezone.localtime(entry.watched_date).date(),
+        "review": entry.review,
+    }
+    if entry.rating is not None:
+        half_star = min(max(round(entry.rating * 2) / 2, 0.5), 5.0)
+        initial["rating"] = f"{half_star:.1f}"
+    return initial
+
+
+def _episode_label(episode):
+    number = _("Episode %(number)s") % {"number": episode.episode_number}
+    return f"{number} · {episode.name}" if episode.name else number
 
 
 def _log_viewing(request, subject, entry):

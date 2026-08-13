@@ -80,6 +80,51 @@ class TvWatchForm(forms.ModelForm):
         return cleaned
 
 
+class TvMarkWatchedForm(forms.Form):
+    """Date, grade and review for a watched mark spread across a subject's episodes.
+
+    The movie log form carried up to a show or a season: the same three fields the
+    member fills in, but the viewing they describe is written by the service across
+    the episodes the picker checked, so this only validates — which is why it is a
+    plain form, not the ModelForm :class:`TvWatchForm` is. The checkboxes naming the
+    seasons or episodes are read straight off the POST, since they are as many as
+    the subject has.
+    """
+
+    watched_date = forms.DateField(
+        label=_("Watched on"),
+        widget=forms.DateInput(
+            attrs={"type": "date", "class": "form-control"}, format="%Y-%m-%d"
+        ),
+        input_formats=["%Y-%m-%d"],
+    )
+    rating = forms.TypedChoiceField(
+        label=_("Rating"),
+        choices=RATING_CHOICES,
+        coerce=float,
+        required=False,
+        empty_value=None,
+    )
+    review = forms.CharField(
+        label=_("Review"),
+        max_length=500,
+        required=False,
+        help_text=_("Optional, 500 characters at most."),
+        widget=forms.Textarea(attrs={"class": "form-control", "rows": 4, "maxlength": 500}),
+    )
+
+    def clean(self):
+        # The subject stores an aware datetime but nothing shows the time; a mark
+        # made today is dated to the start of the day, in local time.
+        cleaned = super().clean()
+        day = cleaned.get("watched_date")
+        if day:
+            cleaned["watched_date"] = timezone.make_aware(
+                datetime.datetime.combine(day, datetime.time())
+            )
+        return cleaned
+
+
 class TvShelfForm(forms.Form):
     """Validate the one thing a shelf control submits: which state."""
 

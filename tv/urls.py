@@ -33,6 +33,16 @@ urlpatterns = [
         views.tv_clear_shelf,
         name="tv_clear_shelf",
     ),
+    path(
+        "watched/<str:level>/<int:subject_id>/",
+        views.tv_mark_watched,
+        name="tv_mark_watched",
+    ),
+    path(
+        "watched/<str:level>/<int:subject_id>/remove/",
+        views.tv_unmark_watched,
+        name="tv_unmark_watched",
+    ),
     path("log/<str:level>/<int:subject_id>/", views.tv_log, name="tv_log"),
     path(
         "watch/<str:level>/<int:subject_id>/quick/",
