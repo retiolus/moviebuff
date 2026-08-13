@@ -604,18 +604,24 @@ def settings_view(request):
                 if getattr(profile, field) != value:
                     setattr(profile, field, value)
                     updated_fields.append(field)
-        elif tab == "account" and "gravatar_slug" in request.POST:
-            slug = request.POST.get("gravatar_slug", "").strip()
-            if profile.gravatar_slug != slug:
-                profile.gravatar_slug = slug or None
-                updated_fields.append("gravatar_slug")
-                if slug:
-                    if profile.update_avatar_from_gravatar():
-                        messages.success(request, _("Picture updated from Gravatar."))
-                    else:
-                        messages.error(
-                            request, _("That Gravatar profile could not be read.")
-                        )
+        elif tab == "account":
+            if "gravatar_slug" in request.POST:
+                slug = request.POST.get("gravatar_slug", "").strip()
+                if profile.gravatar_slug != slug:
+                    profile.gravatar_slug = slug or None
+                    updated_fields.append("gravatar_slug")
+                    if slug:
+                        if profile.update_avatar_from_gravatar():
+                            messages.success(request, _("Picture updated from Gravatar."))
+                        else:
+                            messages.error(
+                                request, _("That Gravatar profile could not be read.")
+                            )
+            # A switch off sends nothing, so read from what the form carries.
+            specials = "progress_includes_specials" in request.POST
+            if profile.progress_includes_specials != specials:
+                profile.progress_includes_specials = specials
+                updated_fields.append("progress_includes_specials")
         if updated_fields:
             profile.save(update_fields=updated_fields)
         messages.success(request, _("Settings saved."))

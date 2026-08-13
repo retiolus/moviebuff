@@ -73,6 +73,21 @@ class ProfileToggleTests(TestCase):
         self.assertTrue(profile.fedi_watched)
         self.assertTrue(profile.fedi_rating_review)
 
+    def test_toggle_counting_specials_in_progress(self):
+        self.client.login(username="alice", password="pwd")
+        url = reverse("settings")
+        self.client.post(
+            url,
+            {"tab": "account", "gravatar_slug": "", "progress_includes_specials": "on"},
+        )
+        profile = self.user.userprofile
+        profile.refresh_from_db()
+        self.assertTrue(profile.progress_includes_specials)
+        # Submitting the account form without the switch turns it back off.
+        self.client.post(url, {"tab": "account", "gravatar_slug": ""})
+        profile.refresh_from_db()
+        self.assertFalse(profile.progress_includes_specials)
+
 
 @override_settings(
     ACTIVITYPUB_ENABLED=True,

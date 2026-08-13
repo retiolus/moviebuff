@@ -6,6 +6,7 @@ from django.urls import reverse
 
 from tv.models import TvEpisode, TvSeason, TvShow, TvWatch
 from tv.selectors import shelf_state
+from tv.services import set_watched
 
 
 class MarkWatchedViewTests(TestCase):
@@ -68,6 +69,12 @@ class MarkWatchedViewTests(TestCase):
         self.assertFalse(TvWatch.objects.filter(user=self.user).exists())
         self.assertIsNone(shelf_state(self.user, self.season))
 
+    def test_unmarking_a_single_episode_leaves_the_others(self):
+        self._mark_season([self.e1, self.e2])
+        self.client.post(reverse("tv_unmark_watched", args=["episode", self.e1.id]))
+        self.assertFalse(TvWatch.objects.filter(user=self.user, episode=self.e1).exists())
+        self.assertTrue(TvWatch.objects.filter(user=self.user, episode=self.e2).exists())
+
     def test_the_fallback_page_renders_the_picker(self):
         response = self.client.get(
             reverse("tv_mark_watched", args=["season", self.season.id])
@@ -84,3 +91,59 @@ class MarkWatchedViewTests(TestCase):
         )
         self.assertEqual(response.status_code, 302)
         self.assertFalse(TvWatch.objects.filter(user=self.user).exists())
+
+
+class DetailPageControlsTests(TestCase):
+    """The detail pages carry the watched dialog and its picker for a member."""
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_user("alice", password="pwd")
+        self.client.force_login(self.user)
+        self.show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
+        self.season = TvSeason.objects.create(
+            show=self.show, season_number=1, episode_count=1
+        )
+        TvEpisode.objects.create(season=self.season, episode_number=1)
+
+    def test_show_page_offers_the_dialog_and_lists_its_seasons(self):
+        response = self.client.get(self.show.get_absolute_url())
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'id="tv-mark-dialog"')
+        self.assertContains(response, 'name="season"')
+        # A multi-line {# #} would leak as text; template comments must not show.
+        self.assertNotContains(response, "picker page")
+
+    def test_season_page_lists_its_episodes_in_the_dialog(self):
+        response = self.client.get(self.season.get_absolute_url())
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'id="tv-mark-dialog"')
+        self.assertContains(response, 'name="episode"')
+
+    def test_a_new_season_nudges_a_finished_show(self):
+        # The whole show watched, then a season airs: the finished show surfaces
+        # the gap instead of silently reading complete.
+        episode = self.season.episodes.get()
+        set_watched(self.user, self.show, episodes_watched=[episode])
+        TvSeason.objects.create(show=self.show, season_number=2, episode_count=3)
+        response = self.client.get(self.show.get_absolute_url())
+        self.assertContains(response, "new episode")
+
+    def test_a_fully_watched_season_reads_as_watched_without_a_shelf(self):
+        # Marking the whole show ticks the episodes but sets no season shelf; the
+        # season page still reads as watched and offers to take it back.
+        episode = self.season.episodes.get()
+        set_watched(self.user, self.show, episodes_watched=[episode])
+        response = self.client.get(self.season.get_absolute_url())
+        self.assertContains(response, "Remove from watched")
+        self.assertNotContains(response, "Add to watchlist")
+
+    def test_editing_an_episode_from_a_row_returns_a_dialog_fragment(self):
+        episode = self.season.episodes.get()
+        response = self.client.get(
+            reverse("tv_mark_watched", args=["episode", episode.id]),
+            HTTP_HX_REQUEST="true",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "<form")
+        # A fragment for the dialog, not the whole page wrapped around it.
+        self.assertNotContains(response, "<html")

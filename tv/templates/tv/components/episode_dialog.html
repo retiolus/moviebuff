@@ -1,0 +1,28 @@
+{% load i18n %}
+{% comment %}
+The shared dialog an episode row's Edit or Log fills through HTMX, so a single
+episode is logged without leaving the season page. The form is loaded into the
+body on demand and the dialog shown once it lands; without script the same links
+are a plain page. Only worth existing for a signed-in member.
+{% endcomment %}
+{% if user.is_authenticated %}
+  <div class="modal fade" id="tv-episode-dialog" tabindex="-1" aria-labelledby="tv-episode-dialog-title" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content tv-page">
+        <div class="modal-header">
+          <h2 class="modal-title h5" id="tv-episode-dialog-title">{% translate "Log this episode" %}</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% translate 'Close' %}"></button>
+        </div>
+        <div class="modal-body" id="tv-episode-dialog-body"></div>
+      </div>
+    </div>
+  </div>
+  <script>
+    // Show the dialog once HTMX has swapped the requested episode's form into it.
+    document.body.addEventListener("htmx:afterSwap", function (event) {
+      if (event.target.id === "tv-episode-dialog-body") {
+        bootstrap.Modal.getOrCreateInstance(document.getElementById("tv-episode-dialog")).show();
+      }
+    });
+  </script>
+{% endif %}

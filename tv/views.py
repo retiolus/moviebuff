@@ -26,7 +26,7 @@ from fedi.utils import wants_activitypub
 from movies.utils import tmdb_poster_url
 
 from .forms import TvMarkWatchedForm, TvShelfForm, TvWatchForm
-from .models import TvEpisode, TvSeason, TvShow, TvWatch, subject_field
+from .models import TvEpisode, TvSeason, TvShelf, TvShow, TvWatch, subject_field
 from .selectors import (
     episode_logs,
     logged_watch,
@@ -101,6 +101,7 @@ def tv_show(request, show_id):
         season.poster_url = tmdb_poster_url(season.tmdb_poster_path, size="w185")
 
     watched, total = show_progress(request.user, show)
+    state = shelf_state(request.user, show)
     direct_average, direct_count = member_rating(show)
     rolled, rolled_children = show_rating(show, direct=(direct_average, direct_count))
     return render(
@@ -111,7 +112,7 @@ def tv_show(request, show_id):
             "level": "show",
             "subject_id": show.id,
             "seasons": seasons,
-            "state": shelf_state(request.user, show),
+            "state": state,
             "progress_watched": watched,
             "progress_total": total,
             "own_log": _own_log(request, show),
@@ -121,6 +122,7 @@ def tv_show(request, show_id):
             "rating_direct_count": direct_count,
             "rating_shown": rolled if rolled is not None else direct_average,
             "rating_rolled_children": rolled_children,
+            **_mark_context(request.user, show, state, watched, total),
         },
     )
 
@@ -144,6 +146,7 @@ def tv_season(request, show_id, season_number):
         episode.still_url = tmdb_poster_url(episode.tmdb_still_path, size="w185")
 
     watched, total = season_progress(request.user, season)
+    state = shelf_state(request.user, season)
     direct_average, direct_count = member_rating(season)
     rolled, rolled_children = season_rating(season, direct=(direct_average, direct_count))
     return render(
@@ -156,7 +159,7 @@ def tv_season(request, show_id, season_number):
             "episodes": episodes,
             "level": "season",
             "subject_id": season.id,
-            "state": shelf_state(request.user, season),
+            "state": state,
             "progress_watched": watched,
             "progress_total": total,
             "own_log": _own_log(request, season),
@@ -166,6 +169,7 @@ def tv_season(request, show_id, season_number):
             "rating_direct_count": direct_count,
             "rating_shown": rolled if rolled is not None else direct_average,
             "rating_rolled_children": rolled_children,
+            **_mark_context(request.user, season, state, watched, total),
         },
     )
 
@@ -178,6 +182,7 @@ def tv_episode(request, episode_id):
     if _wants_ap(request):
         return _ap_document(episode, "episode")
     episode.still_url = tmdb_poster_url(episode.tmdb_still_path, size="w300")
+    state = shelf_state(request.user, episode)
     direct_average, direct_count = member_rating(episode)
     return render(
         request,
@@ -188,7 +193,7 @@ def tv_episode(request, episode_id):
             "show": episode.season.show,
             "level": "episode",
             "subject_id": episode.id,
-            "state": shelf_state(request.user, episode),
+            "state": state,
             "own_log": _own_log(request, episode),
             "diary": list(_diary(request, episode)),
             "reviews": _reviews(request, episode),
@@ -196,6 +201,7 @@ def tv_episode(request, episode_id):
             "rating_direct_count": direct_count,
             "rating_shown": direct_average,
             "rating_rolled_children": False,
+            **_mark_context(request.user, episode, state, 0, 0),
         },
     )
 
@@ -294,9 +300,12 @@ def tv_mark_watched(request, level, subject_id):
         elif isinstance(subject, TvSeason):
             ensure_season(subject.show, subject.season_number)
         form = TvMarkWatchedForm(initial=_mark_initial(request.user, subject))
+    # A row's Edit loads the picker into a dialog through HTMX; every other way in
+    # gets the whole page, which is what a plain browser and a form re-render need.
+    in_dialog = bool(request.headers.get("HX-Request"))
     return render(
         request,
-        "tv/mark_watched.html",
+        "tv/components/mark_watched_form.html" if in_dialog else "tv/mark_watched.html",
         {
             "form": form,
             "level": level,
@@ -304,6 +313,7 @@ def tv_mark_watched(request, level, subject_id):
             "subject_label": _subject_label(subject),
             "children": mark_children(request.user, subject),
             "back_url": _subject_url(subject),
+            "in_dialog": in_dialog,
         },
     )
 
@@ -326,11 +336,14 @@ def _picked_episodes(request, subject):
     """
     if isinstance(subject, TvShow):
         chosen = set(request.POST.getlist("season"))
+        today = timezone.localdate()
         watched, unwatched = [], []
         for season in subject.seasons.all():
             if str(season.season_number) in chosen:
                 ensure_season(subject, season.season_number)
-                watched.extend(season.episodes.all())
+                # Never tick an episode that has not aired, even in a season ticked
+                # whole: an episode still to come is not one the member has seen.
+                watched.extend(season.episodes.exclude(air_date__gt=today))
             else:
                 unwatched.extend(season.episodes.all())
         return watched, unwatched
@@ -342,6 +355,30 @@ def _picked_episodes(request, subject):
             (watched if str(episode.pk) in chosen else unwatched).append(episode)
         return watched, unwatched
     return [], []  # an episode is its own viewing; there is nothing under it to pick
+
+
+def _mark_context(user, subject, state, watched, total):
+    """The picker's form, its rows and any new-episode nudge, for a detail page.
+
+    ``new_episodes`` is how a finished show that has aired more since is surfaced
+    rather than silently reading as complete: a watched standing whose progress no
+    longer reaches its total. The shelf stays as the member left it — the nudge is
+    the prompt, not an automatic downgrade.
+    """
+    # A season watched through the show carries no shelf of its own, so a complete
+    # progress reads as watched too. A standing the member set by hand (watching,
+    # dropped) is left to speak for itself rather than overridden by the count.
+    is_watched = state == TvShelf.WATCHED or (not state and bool(total) and watched >= total)
+    return {
+        "mark_form": TvMarkWatchedForm(initial=_mark_initial(user, subject))
+        if user.is_authenticated
+        else None,
+        "mark_children": mark_children(user, subject),
+        "is_watched": is_watched,
+        "new_episodes": total - watched
+        if is_watched and total and watched < total
+        else 0,
+    }
 
 
 def mark_children(user, subject):
@@ -356,14 +393,18 @@ def mark_children(user, subject):
 def _season_children(user, show):
     counts = watched_episode_counts(user, show)
     watched_anything = any(counts.values())
+    today = timezone.localdate()
     rows = []
     for season in show.seasons.order_by("season_number"):
         total = max(season.episode_count, season.episodes.count())
         watched = counts.get(season.id, 0)
         is_special = season.season_number == 0
-        # Checked when already fully watched, or — on a first mark — every season
-        # but the specials, which stay opt-in.
+        # Checked when already fully watched, or — on a first mark — every released
+        # season but the specials. A season not out yet (no air date, or dated
+        # ahead) or with no episodes is left for the member to pick, not swept in.
         fully_watched = total > 0 and watched >= total
+        released = season.air_date is not None and season.air_date <= today
+        first_mark = not watched_anything and not is_special and total > 0 and released
         rows.append(
             {
                 "field": "season",
@@ -372,7 +413,7 @@ def _season_children(user, show):
                 "is_special": is_special,
                 "watched": watched,
                 "total": total,
-                "checked": fully_watched or (not watched_anything and not is_special),
+                "checked": fully_watched or first_mark,
             }
         )
     return rows
@@ -381,16 +422,20 @@ def _season_children(user, show):
 def _episode_children(user, season):
     logs = episode_logs(user, season)
     watched_anything = bool(logs)
+    today = timezone.localdate()
     rows = []
     for episode in season.episodes.order_by("episode_number"):
         seen = episode.id in logs
+        # An episode still to air is never checked by default — it is not one the
+        # member could have seen. One with no air date is treated as out.
+        aired = episode.air_date is None or episode.air_date <= today
         rows.append(
             {
                 "field": "episode",
                 "value": episode.pk,
                 "label": _episode_label(episode),
                 "watched": seen,
-                "checked": seen or not watched_anything,
+                "checked": seen or (not watched_anything and aired),
             }
         )
     return rows

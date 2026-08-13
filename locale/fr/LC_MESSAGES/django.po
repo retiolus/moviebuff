@@ -1344,6 +1344,52 @@ msgstr "Quels épisodes avez-vous vus ?"
 msgid "Mark %(label)s watched"
 msgstr "Marquer %(label)s comme vu"
 
+msgid "Catch up"
+msgstr "Rattraper"
+
+msgid "Edit what you watched"
+msgstr "Modifier ce que vous avez vu"
+
+msgid "Mark as watched…"
+msgstr "Marquer comme vu…"
+
+msgid "Mark as watched"
+msgstr "Marquer comme vu"
+
+msgid "Remove from watched"
+msgstr "Retirer des vus"
+
+msgid "Resume watching"
+msgstr "Reprendre"
+
+msgid "Start watching"
+msgstr "Commencer à regarder"
+
+msgid "Give up on it"
+msgstr "Abandonner"
+
+msgid "Log this episode"
+msgstr "Enregistrer cet épisode"
+
+msgid "Remove"
+msgstr "Retirer"
+
+msgid "Remove episode %(number)s from watched"
+msgstr "Retirer l'épisode %(number)s des vus"
+
+msgid "Tracking"
+msgstr "Suivi"
+
+msgid "Count specials in a show's progress"
+msgstr "Compter les épisodes spéciaux dans la progression"
+
+msgid ""
+"Off by default: a show reads as complete once everything but its specials is"
+" watched."
+msgstr ""
+"Désactivé par défaut : une série est complète une fois tout vu sauf les "
+"épisodes spéciaux."
+
 #~ msgid "My dashboard"
 #~ msgstr "Mon tableau de bord"
 

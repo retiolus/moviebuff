@@ -1,19 +1,30 @@
 {% load i18n tv_tags %}
 {% comment %}
-A member's standing on a subject: the shelf, the derived progress, and the log
-they keep. Reads level, subject_id, state, own_log, progress_watched and
-progress_total from context. Progress shows only where a subject has episodes
-under it.
+A member's standing on a subject and the ways to change it, shaped like the film
+log card. Front and centre are the watchlist and the watched picker (a dialog
+where there is script, its own page otherwise). "Watching" and "Dropped" are
+secondary and offered only once they mean something — never a bare "give up" on a
+show not started. A season watched through its show carries no shelf of its own,
+so `is_watched` reads a complete progress as watched too. Reads level, subject_id,
+state, is_watched, own_log, progress_watched, progress_total and new_episodes.
 {% endcomment %}
 <section class="card" aria-labelledby="tv-log-title">
   <div class="card-body">
     <h2 id="tv-log-title" class="tv-section-title mb-3">{% translate "Your tracking" %}</h2>
 
     {% if user.is_authenticated %}
-      {% include 'tv/components/shelf_control.html' %}
+      {% if level != 'episode' %}
+        {% if is_watched %}
+          <div class="mb-3">{% include 'moviebuff/partials/state_badge.html' with state='watched' %}</div>
+        {% elif state == 'wishlist' %}
+          <div class="mb-3">{% include 'moviebuff/partials/state_badge.html' with state='watchlist' %}</div>
+        {% elif state %}
+          <div class="mb-3">{% include 'moviebuff/partials/state_badge.html' with state=state %}</div>
+        {% endif %}
+      {% endif %}
 
       {% if progress_total %}
-        <div class="mt-3">
+        <div class="mb-3">
           <div class="d-flex justify-content-between small mb-1">
             <span class="text-secondary">{% translate "Progress" %}</span>
             <span>{% blocktranslate %}{{ progress_watched }} of {{ progress_total }} episodes{% endblocktranslate %}</span>
@@ -22,6 +33,16 @@ under it.
                aria-valuenow="{{ progress_watched }}" aria-valuemin="0" aria-valuemax="{{ progress_total }}">
             <div class="progress-bar" style="width: {% widthratio progress_watched progress_total 100 %}%"></div>
           </div>
+        </div>
+      {% endif %}
+
+      {% if new_episodes %}
+        {# A finished show that has aired more since: nudge, never a silent lie. #}
+        <div class="alert alert-info d-flex align-items-center gap-2 py-2 px-3 small mb-3" role="status">
+          <i class="bi bi-stars flex-shrink-0" aria-hidden="true"></i>
+          <span class="me-auto">{% blocktranslate count counter=new_episodes %}{{ counter }} new episode since you marked this watched{% plural %}{{ counter }} new episodes since you marked this watched{% endblocktranslate %}</span>
+          <a class="fw-semibold text-nowrap" href="{% url 'tv_mark_watched' level subject_id %}"
+             data-bs-toggle="modal" data-bs-target="#tv-mark-dialog">{% translate "Catch up" %}</a>
         </div>
       {% endif %}
 
@@ -35,17 +56,67 @@ under it.
       </div>
 
       <div class="d-grid gap-2">
-        <a class="btn btn-primary" href="{% url 'tv_log' level subject_id %}">
-          <i class="bi bi-pencil-square me-1" aria-hidden="true"></i>
-          {% if own_log %}{% translate "Edit your log" %}{% else %}{% translate "Log, rate or review" %}{% endif %}
+        {% comment %}The watched picker: a dialog with script, the picker page
+        without. Once watched, the same dialog is where a member edits or reviews
+        it.{% endcomment %}
+        <a class="btn btn-primary" href="{% url 'tv_mark_watched' level subject_id %}"
+           data-bs-toggle="modal" data-bs-target="#tv-mark-dialog">
+          <i class="bi bi-check2-circle me-1" aria-hidden="true"></i>
+          {% if is_watched or own_log %}{% translate "Edit what you watched" %}{% else %}{% translate "Mark as watched…" %}{% endif %}
         </a>
+
         {% if level == 'episode' and not own_log %}
           <form method="post" action="{% url 'tv_quick_watch' level subject_id %}">
             {% csrf_token %}
             <button class="btn btn-outline-secondary btn-sm w-100">{% translate "Mark watched today" %}</button>
           </form>
         {% endif %}
+
+        {% if level != 'episode' and not is_watched %}
+          {# The watchlist, only while unwatched — a show seen is not a plan. #}
+          {% if state == 'wishlist' %}
+            <form method="post" action="{% url 'tv_clear_shelf' level subject_id %}">{% csrf_token %}
+              <button class="btn btn-outline-secondary btn-sm w-100">{% translate "Remove from watchlist" %}</button>
+            </form>
+          {% else %}
+            <form method="post" action="{% url 'tv_set_shelf' level subject_id %}">{% csrf_token %}
+              <input type="hidden" name="state" value="wishlist">
+              <button class="btn btn-outline-secondary btn-sm w-100">
+                <i class="bi bi-bookmark me-1" aria-hidden="true"></i>{% translate "Add to watchlist" %}
+              </button>
+            </form>
+          {% endif %}
+        {% endif %}
       </div>
+
+      {% if level != 'episode' %}
+        <div class="d-flex flex-wrap gap-3 border-top pt-3 mt-3 small">
+          {% if is_watched %}
+            <form method="post" action="{% url 'tv_unmark_watched' level subject_id %}">{% csrf_token %}
+              <button class="btn btn-link btn-sm p-0 text-secondary">{% translate "Remove from watched" %}</button>
+            </form>
+          {% else %}
+            {% if state != 'watching' %}
+              <form method="post" action="{% url 'tv_set_shelf' level subject_id %}">{% csrf_token %}
+                <input type="hidden" name="state" value="watching">
+                <button class="btn btn-link btn-sm p-0 text-secondary">
+                  {% if state == 'dropped' %}{% translate "Resume watching" %}{% else %}{% translate "Start watching" %}{% endif %}
+                </button>
+              </form>
+            {% else %}
+              <form method="post" action="{% url 'tv_set_shelf' level subject_id %}">{% csrf_token %}
+                <input type="hidden" name="state" value="dropped">
+                <button class="btn btn-link btn-sm p-0 text-secondary">{% translate "Give up on it" %}</button>
+              </form>
+            {% endif %}
+            {% if state == 'watching' or state == 'dropped' %}
+              <form method="post" action="{% url 'tv_clear_shelf' level subject_id %}">{% csrf_token %}
+                <button class="btn btn-link btn-sm p-0 text-secondary">{% translate "Remove from shelf" %}</button>
+              </form>
+            {% endif %}
+          {% endif %}
+        </div>
+      {% endif %}
     {% else %}
       <p class="small text-secondary">{% translate "Log in to track this, rate it and write a review." %}</p>
       <div class="d-grid gap-2">

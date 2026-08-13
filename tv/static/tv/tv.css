@@ -204,3 +204,19 @@
     outline: 2px solid var(--bs-primary);
     outline-offset: 2px;
 }
+
+/* The watched picker's checklist: a compact, tappable list of seasons or episodes. */
+.tv-mark-list {
+    max-height: 45vh;
+    overflow-y: auto;
+}
+
+.tv-mark-row {
+    cursor: pointer;
+    border-radius: var(--bs-border-radius);
+    padding-inline: 0.25rem;
+}
+
+.tv-mark-row:hover {
+    background: var(--bs-secondary-bg);
+}
