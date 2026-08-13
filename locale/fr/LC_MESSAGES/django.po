@@ -1121,6 +1121,9 @@ msgstr "Vérifiez l'orthographe, ou essayez le titre original."
 msgid "Dropped"
 msgstr "Abandonné"
 
+msgid "Edit your log of episode %(number)s"
+msgstr "Modifier votre visionnage de l'épisode %(number)s"
+
 msgid "Episode %(number)s"
 msgstr "Épisode %(number)s"
 
@@ -1145,6 +1148,9 @@ msgstr "Journaliser"
 
 msgid "Log %(subject)s"
 msgstr "Journaliser %(subject)s"
+
+msgid "Log episode %(number)s"
+msgstr "Enregistrer l'épisode %(number)s"
 
 msgid "Log in to track this, rate it and write a review."
 msgstr "Connectez-vous pour le suivre, le noter et écrire une critique."

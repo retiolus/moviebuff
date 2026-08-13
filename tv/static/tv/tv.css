@@ -78,6 +78,30 @@
     font-variant-numeric: tabular-nums;
 }
 
+/* The actions on an episode row are glyphs alone, so they need the room a word
+   used to give them: a square big enough to hit on a phone, and a size that
+   keeps the pencil legible next to the number and the title. */
+.tv-episode-action {
+    --bs-btn-padding-x: 0.45rem;
+    --bs-btn-padding-y: 0.45rem;
+    --bs-btn-font-size: 1rem;
+    line-height: 1;
+}
+
+/* Nothing is written under them, so the colour has to do the telling: both rest
+   in the grey of the line and come forward on hover — the pencil towards the
+   link colour, the crossed-out eye towards the red the site already uses when
+   something is about to be taken back. */
+.btn-link.tv-episode-action {
+    --bs-btn-color: var(--bs-secondary-color);
+    --bs-btn-hover-color: var(--bs-link-hover-color);
+    text-decoration: none;
+}
+
+.btn-link.tv-episode-action-undo {
+    --bs-btn-hover-color: var(--bs-danger);
+}
+
 .tv-review-avatar {
     width: 2.5rem;
     height: 2.5rem;

@@ -1,8 +1,13 @@
 {% load i18n tv_tags %}
 {% comment %}One episode on a season page: number, title, and the member's log of
 it or a one-tap way to mark it watched. Editing and logging open the shared
-episode dialog through HTMX rather than a page of their own. Takes `episode`
-(with own_log set) from context.{% endcomment %}
+episode dialog through HTMX rather than a page of their own.
+
+The actions are glyphs, not words: a season is twenty rows deep and "Edit
+Remove" typed out twenty times reads as a wall rather than as a choice. The
+crossed-out eye is the plain undoing of the eye that sits beside the date on the
+same line, and each button names itself in full to a tooltip and a screen
+reader. Takes `episode` (with own_log set) from context.{% endcomment %}
 <li class="tv-episode-row d-flex gap-3 py-2 border-bottom align-items-start" data-item-key="episode-{{ episode.id }}">
   <div class="tv-episode-number text-secondary flex-shrink-0">{{ episode.episode_number }}</div>
   <div class="flex-grow-1">
@@ -21,25 +26,37 @@ episode dialog through HTMX rather than a page of their own. Takes `episode`
   {% if user.is_authenticated %}
     <div class="flex-shrink-0 d-flex align-items-center gap-1">
       {% if episode.own_log %}
-        <button type="button" class="btn btn-link btn-sm"
+        {% blocktranslate asvar edit_label with number=episode.episode_number %}Edit your log of episode {{ number }}{% endblocktranslate %}
+        <button type="button" class="btn btn-link btn-sm tv-episode-action"
                 hx-get="{% url 'tv_mark_watched' 'episode' episode.id %}"
-                hx-target="#tv-episode-dialog-body" hx-swap="innerHTML">{% translate "Edit" %}</button>
+                hx-target="#tv-episode-dialog-body" hx-swap="innerHTML"
+                title="{{ edit_label }}" aria-label="{{ edit_label }}">
+          <i class="bi bi-pencil" aria-hidden="true"></i>
+        </button>
+        {% blocktranslate asvar unwatch_label with number=episode.episode_number %}Remove episode {{ number }} from watched{% endblocktranslate %}
         <form method="post" action="{% url 'tv_unmark_watched' 'episode' episode.id %}">
           {% csrf_token %}
-          <button class="btn btn-link btn-sm text-secondary"
-                  aria-label="{% blocktranslate with number=episode.episode_number %}Remove episode {{ number }} from watched{% endblocktranslate %}">{% translate "Remove" %}</button>
+          <button class="btn btn-link btn-sm tv-episode-action tv-episode-action-undo"
+                  title="{{ unwatch_label }}" aria-label="{{ unwatch_label }}">
+            <i class="bi bi-eye-slash" aria-hidden="true"></i>
+          </button>
         </form>
       {% else %}
+        {% blocktranslate asvar watch_label with number=episode.episode_number %}Mark episode {{ number }} watched{% endblocktranslate %}
         <form method="post" action="{% url 'tv_quick_watch' 'episode' episode.id %}">
           {% csrf_token %}
-          <button class="btn btn-outline-secondary btn-sm"
-                  aria-label="{% blocktranslate with number=episode.episode_number %}Mark episode {{ number }} watched{% endblocktranslate %}">
+          <button class="btn btn-outline-secondary btn-sm tv-episode-action"
+                  title="{{ watch_label }}" aria-label="{{ watch_label }}">
             <i class="bi bi-check-lg" aria-hidden="true"></i>
           </button>
         </form>
-        <button type="button" class="btn btn-link btn-sm"
+        {% blocktranslate asvar log_label with number=episode.episode_number %}Log episode {{ number }}{% endblocktranslate %}
+        <button type="button" class="btn btn-link btn-sm tv-episode-action"
                 hx-get="{% url 'tv_mark_watched' 'episode' episode.id %}"
-                hx-target="#tv-episode-dialog-body" hx-swap="innerHTML">{% translate "Log" %}</button>
+                hx-target="#tv-episode-dialog-body" hx-swap="innerHTML"
+                title="{{ log_label }}" aria-label="{{ log_label }}">
+          <i class="bi bi-pencil" aria-hidden="true"></i>
+        </button>
       {% endif %}
     </div>
   {% endif %}
