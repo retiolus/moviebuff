@@ -27,6 +27,7 @@ urlpatterns = [
         name="tv_season",
     ),
     path("episode/<int:episode_id>/", views.tv_episode, name="tv_episode"),
+    path("ratings/<str:level>/<int:subject_id>/", views.tv_ratings, name="tv_ratings"),
     path("shelf/<str:level>/<int:subject_id>/set/", views.tv_set_shelf, name="tv_set_shelf"),
     path(
         "shelf/<str:level>/<int:subject_id>/clear/",

@@ -48,6 +48,8 @@ from .services import (
     quick_watch,
     set_shelf,
     set_watched,
+    tv_rating_strip,
+    tv_ratings_fetch,
     unmark_watched,
 )
 
@@ -122,6 +124,8 @@ def tv_show(request, show_id):
             "rating_direct_count": direct_count,
             "rating_shown": rolled if rolled is not None else direct_average,
             "rating_rolled_children": rolled_children,
+            "ratings_url": reverse("tv_ratings", args=["show", show.id]),
+            **tv_rating_strip(show, "show"),
             **_mark_context(request.user, show, state, watched, total),
         },
     )
@@ -169,6 +173,8 @@ def tv_season(request, show_id, season_number):
             "rating_direct_count": direct_count,
             "rating_shown": rolled if rolled is not None else direct_average,
             "rating_rolled_children": rolled_children,
+            "ratings_url": reverse("tv_ratings", args=["season", season.id]),
+            **tv_rating_strip(season, "season"),
             **_mark_context(request.user, season, state, watched, total),
         },
     )
@@ -201,8 +207,25 @@ def tv_episode(request, episode_id):
             "rating_direct_count": direct_count,
             "rating_shown": direct_average,
             "rating_rolled_children": False,
+            "ratings_url": reverse("tv_ratings", args=["episode", episode.id]),
+            **tv_rating_strip(episode, "episode"),
             **_mark_context(request.user, episode, state, 0, 0),
         },
+    )
+
+
+def tv_ratings(request, level, subject_id):
+    """Fetch and cache a TV subject's external badges, returning just the strip.
+
+    HTMX asks this once the page is up, so a show or episode page never waits on
+    Rotten Tomatoes or TMDB; a reader without script keeps what the page showed.
+    """
+    subject = _get_subject(level, subject_id)
+    badges = tv_ratings_fetch(subject, level, client_ip=request.META.get("REMOTE_ADDR", ""))
+    return render(
+        request,
+        "moviebuff/components/rating_badges.html",
+        {"rating_badges": badges, "ratings_warm": True},
     )
 
 

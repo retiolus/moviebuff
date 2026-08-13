@@ -1390,6 +1390,30 @@ msgstr ""
 "Désactivé par défaut : une série est complète une fois tout vu sauf les "
 "épisodes spéciaux."
 
+#: moviebuff/templates/moviebuff/components/rating_badges.html:0
+msgid "Rotten Tomatoes critics"
+msgstr "Critiques Rotten Tomatoes"
+
+#: moviebuff/templates/moviebuff/components/rating_badges.html:0
+msgid "Rotten Tomatoes audience"
+msgstr "Public Rotten Tomatoes"
+
+#: moviebuff/templates/moviebuff/components/rating_badges.html:0
+msgid "IMDb rating"
+msgstr "Note IMDb"
+
+#: moviebuff/templates/moviebuff/components/rating_badges.html:0
+msgid "TMDB rating"
+msgstr "Note TMDB"
+
+#: moviebuff/templates/moviebuff/components/rating_badges.html:0
+msgid "Metacritic score"
+msgstr "Score Metacritic"
+
+#: moviebuff/templates/moviebuff/components/rating_badges.html:0
+msgid "Trakt rating"
+msgstr "Note Trakt"
+
 #~ msgid "My dashboard"
 #~ msgstr "Mon tableau de bord"
 

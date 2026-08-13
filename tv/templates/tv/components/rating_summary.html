@@ -27,16 +27,6 @@ under it was folded in. Read from context.
       <p class="small text-secondary mb-0">{% translate "No member has rated this yet." %}</p>
     {% endif %}
 
-    {% if level == 'show' and show.tmdb_vote_average %}
-      <div class="d-flex justify-content-between align-items-baseline border-top mt-3 pt-3">
-        <span class="small text-secondary">TMDB</span>
-        <span><span class="fw-semibold">{{ show.tmdb_vote_average|floatformat:1 }}</span><span class="small text-secondary">/10</span></span>
-      </div>
-      {% if show.tmdb_vote_count %}
-        <p class="small text-secondary mb-0">
-          {% blocktranslate count counter=show.tmdb_vote_count %}{{ counter }} vote{% plural %}{{ counter }} votes{% endblocktranslate %}
-        </p>
-      {% endif %}
-    {% endif %}
+    {% include 'moviebuff/components/rating_badges.html' %}
   </div>
 </section>

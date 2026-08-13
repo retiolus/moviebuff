@@ -48,8 +48,9 @@ class MovieDetailsTmdbRefreshTests(TestCase):
 
         response = self.client.get(reverse("movie_details", args=[self.movie.id]))
 
+        # The TMDB score reads as a badge now; the one-decimal rounding is the point.
+        self.assertContains(response, "rating-badge--tmdb")
         self.assertContains(response, ">7.9</span>")
-        self.assertContains(response, "/10")
         self.movie.refresh_from_db()
         self.assertEqual(self.movie.tmdb_vote_average, 7.925)
 

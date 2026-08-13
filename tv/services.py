@@ -13,10 +13,20 @@ import datetime
 
 import requests
 from django.conf import settings
+from django.core.cache import cache
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from connectors.tmdb_connector import TMDbConnector
+from moviebuff.ratings import (
+    CACHE_TTL,
+    MISS_TTL,
+    episode_badges,
+    may_fetch,
+    show_badges,
+    tmdb_badge,
+    tv_cache_key,
+)
 
 from .models import (
     CANONICAL_PROVIDERS,
@@ -385,3 +395,69 @@ def _upsert_subject_watch(user, subject, watched_date, rating, review):
     entry.review = review or ""
     entry.save()
     return entry
+
+
+def tv_rating_strip(subject, level):
+    """A TV subject's external badges for a page render, read from cache alone.
+
+    A show is scored by Rotten Tomatoes and TMDB, an episode by TMDB; a season
+    has no external source, so its strip stays empty and asks for nothing. Never
+    a network call — the fragment does that.
+    """
+    if level == "season":
+        return {"rating_badges": [], "ratings_warm": True}
+    cached = cache.get(tv_cache_key(level, subject.pk))
+    if cached is not None:
+        return {"rating_badges": cached, "ratings_warm": True}
+    if level == "show":
+        placeholder = tmdb_badge(subject.tmdb_vote_average, subject.tmdb_vote_count)
+        badges = [placeholder] if placeholder else []
+    else:
+        badges = []
+    return {"rating_badges": badges, "ratings_warm": False}
+
+
+def tv_ratings_fetch(subject, level, *, client_ip):
+    """The fragment's badges: cache-first, and a cold fetch only if not throttled."""
+    if level == "season":
+        return []
+    cached = cache.get(tv_cache_key(level, subject.pk))
+    if cached is not None:
+        return cached
+    if not may_fetch(client_ip):
+        return []
+    return warm_tv_ratings(subject, level)
+
+
+def warm_tv_ratings(subject, level):
+    """Fetch a TV subject's strip once and cache it — the HTMX fragment's work."""
+    if level == "season":
+        return []
+    key = tv_cache_key(level, subject.pk)
+    cached = cache.get(key)
+    if cached is not None:
+        return cached
+    badges = _tv_badges(subject, level)
+    # A show's TMDB score is a row placeholder like a movie's, so a hit there is
+    # an external score; an episode's score is fetched, so any badge is a hit.
+    hit = any(b["source"] != "tmdb" for b in badges) if level == "show" else bool(badges)
+    cache.set(key, badges, CACHE_TTL if hit else MISS_TTL)
+    return badges
+
+
+def _tv_badges(subject, level):
+    if level == "show":
+        return show_badges(
+            title=subject.title,
+            year=getattr(subject.first_air_date, "year", None),
+            vote_average=subject.tmdb_vote_average,
+            vote_count=subject.tmdb_vote_count,
+        )
+    if level == "episode":
+        show = subject.season.show
+        return episode_badges(
+            tmdb_id=show.tmdb_id,
+            season_number=subject.season.season_number,
+            episode_number=subject.episode_number,
+        )
+    return []
