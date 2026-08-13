@@ -23,7 +23,7 @@ from .selectors import (
 from connectors.tmdb_connector import TMDbConnector
 from django.conf import settings
 from .forms import WatchedForm, WatchlistForm
-from .services import movie_rating_strip, movie_ratings_fetch
+from .services import movie_more_at, movie_rating_strip, movie_ratings_fetch
 from fedi.models import FediReply
 from fedi.services.movies import movie_ap_object
 from fedi.utils import wants_activitypub
@@ -133,6 +133,7 @@ def movie_details(request, movie_id):
             'fedi_rating_average': fedi_average,
             'fedi_rating_count': fedi_rating_count,
             'ratings_url': reverse('movie_ratings', args=[movie.id]),
+            'more_at': movie_more_at(movie),
             **movie_rating_strip(movie),
         },
     )

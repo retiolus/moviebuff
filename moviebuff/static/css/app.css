@@ -449,14 +449,54 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
     white-space: nowrap;
 }
 
-.rating-badge-icon {
+/* A badge that knows its source page is a link; it must not read as body-text
+   underlined blue, only invite the click a pointer and a lifting border promise. */
+a.rating-badge {
+    color: inherit;
+    text-decoration: none;
+}
+
+a.rating-badge:hover,
+a.rating-badge:focus-visible {
+    border-color: var(--bs-secondary-color);
+    background-color: var(--bs-secondary-bg);
+}
+
+/* A source's mark, shared by the rating strip and the "More at" row. */
+.source-icon {
     height: 1.25em;
     width: auto;
     flex-shrink: 0;
 }
 
-/* A wordmark (IMDb, TMDB) is wider than tall; sitting it a touch shorter lines
-   its cap height up with the pictorial marks beside it. */
-.rating-badge-icon--wide { height: 1.05em; }
+/* A wordmark (IMDb, TMDB, TVDB) is wider than tall; sitting it a touch shorter
+   lines its cap height up with the pictorial marks beside it. */
+.source-icon--wide { height: 1.05em; }
 
 .rating-badge-score { font-variant-numeric: tabular-nums; }
+
+/* The "More at" row: a label and a line of source marks that link out. It sits
+   under the meta line on a film or show page, small and quiet. */
+.more-at {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+    margin-top: 0.75rem;
+}
+
+.more-at-link {
+    display: inline-flex;
+    align-items: center;
+    line-height: 1;
+    opacity: 0.85;
+}
+
+.more-at-link:hover,
+.more-at-link:focus-visible { opacity: 1; }
+
+.more-at-link .source-icon { height: 1.4em; }
+
+/* Keep the wordmarks' shorter height in the row too: the descendant selector
+   above would otherwise out-rank .source-icon--wide and stretch them tall. */
+.more-at-link .source-icon--wide { height: 1.18em; }

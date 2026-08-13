@@ -1,0 +1,18 @@
+{% load i18n %}
+{% comment %}
+The "More at" row: where to open this title on each service that has it. Reads
+`more_at` from context — a list of {source, name, url} built in moviebuff.ratings
+from the ids already on the row, so it needs no fetch and renders at once. Icons
+are shared with the rating strip.
+{% endcomment %}
+{% if more_at %}
+<div class="more-at small">
+  <span class="more-at-label text-secondary">{% translate "More at" %}</span>
+  {% for link in more_at %}
+    <a class="more-at-link" href="{{ link.url }}" target="_blank" rel="noopener noreferrer"
+       aria-label="{{ link.name }}" title="{{ link.name }}">
+      {% include 'moviebuff/components/source_icon.html' with source=link.source %}
+    </a>
+  {% endfor %}
+</div>
+{% endif %}
