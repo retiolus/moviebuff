@@ -4,7 +4,9 @@ from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
+from django.urls import reverse
 
+from fedi.cards import build_card
 from fedi.models import FediActivity
 from tv.models import TvEpisode, TvSeason, TvShow
 from tv.services import clear_shelf, quick_watch, set_shelf
@@ -114,3 +116,49 @@ class TvFanoutGateTests(TestCase):
         fanout.assert_not_called()
         # The activity is still recorded locally, for the member's own feed.
         self.assertTrue(FediActivity.objects.filter(actor=self.user.fediactor).exists())
+
+
+@override_settings(
+    ACTIVITYPUB_ENABLED=True,
+    ACTIVITYPUB_DOMAIN="https://example.com",
+    ROOT_URLCONF="moviebuff.urls",
+)
+class TvCardRenderingTests(TestCase):
+    """A TV mark is drawn as its own card, not left to print its raw sentence."""
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_user("alice", password="pwd")
+        self.show = TvShow.objects.create(
+            tmdb_id=1396, title="Breaking Bad", tmdb_poster_path="/bb.jpg"
+        )
+
+    def _note(self):
+        set_shelf(self.user, self.show, "watched")
+        return FediActivity.objects.get(actor=self.user.fediactor).payload["object"]
+
+    def test_a_tv_note_builds_a_card_from_its_subject(self):
+        card = build_card(self._note())
+        self.assertEqual(card["headline"], "Breaking Bad")
+        self.assertEqual(card["href"], self.show.get_absolute_url())
+        self.assertEqual(card["state"], "watched")
+        self.assertTrue(card["poster"])
+        # The card speaks for itself, so the raw sentence is not shown as well.
+        self.assertEqual(card["content_html"], "")
+
+    def test_the_local_feed_shows_the_show_not_its_markup(self):
+        set_shelf(self.user, self.show, "watched")
+        body = self.client.get(reverse("local_timeline")).content.decode()
+        self.assertIn("Breaking Bad", body)
+        self.assertIn(self.show.get_absolute_url(), body)
+
+    def test_the_members_own_activity_tab_shows_the_mark(self):
+        set_shelf(self.user, self.show, "watching")
+        self.client.force_login(self.user)
+        url = reverse("actor", args=["alice"]) + "?tab=activity"
+        body = self.client.get(url).content.decode()
+        self.assertIn("Breaking Bad", body)
+
+    def test_a_wishlist_mark_carries_the_watchlist_badge_state(self):
+        set_shelf(self.user, self.show, "wishlist")
+        card = build_card(FediActivity.objects.get(actor=self.user.fediactor).payload["object"])
+        self.assertEqual(card["state"], "wishlist")

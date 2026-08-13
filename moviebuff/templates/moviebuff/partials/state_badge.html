@@ -8,11 +8,16 @@ A grade is deliberately not a third state. It is a value the viewing carries,
 and the stars that sit beside this badge already say it in the same gold; a
 label repeating them would be the duplication the card exists to be rid of.
 
-Takes `state`: "watched" or "watchlist". These read in the singular — one card,
-one movie — unlike the tab labels that share their wording.
+Takes `state`: "watched" or "watchlist" for a movie; a show adds "watching"
+(under way) and "dropped" (given up). These read in the singular — one card, one
+title — unlike the tab labels that share their wording.
 {% endcomment %}
 {% if state == 'watchlist' %}
     <span class="state-badge state-watchlist"><i class="bi bi-bookmark-fill" aria-hidden="true"></i>{% translate "Watchlist" context "activity badge" %}</span>
 {% elif state == 'watched' %}
     <span class="state-badge state-watched"><i class="bi bi-eye-fill" aria-hidden="true"></i>{% translate "Watched" context "activity badge" %}</span>
+{% elif state == 'watching' %}
+    <span class="state-badge state-watching"><i class="bi bi-play-circle-fill" aria-hidden="true"></i>{% translate "Watching" context "activity badge" %}</span>
+{% elif state == 'dropped' %}
+    <span class="state-badge state-dropped"><i class="bi bi-x-circle" aria-hidden="true"></i>{% translate "Dropped" context "activity badge" %}</span>
 {% endif %}

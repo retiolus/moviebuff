@@ -49,7 +49,7 @@ WIRE_STATE_DISPLAY = {
 }
 
 
-def _show_of(subject, level):
+def show_of(subject, level):
     """Return the show a subject belongs to, whatever level it is."""
     if level == "show":
         return subject
@@ -65,7 +65,7 @@ def tv_identity(subject, level) -> dict:
     what both servers agree on is the show's TMDB id plus the season and episode
     numbers laid over it. This carries exactly that.
     """
-    show = _show_of(subject, level)
+    show = show_of(subject, level)
     identity = {"type": level, "tmdb_id": show.tmdb_id}
     if level == "season":
         identity["season_number"] = subject.season_number
@@ -77,7 +77,7 @@ def tv_identity(subject, level) -> dict:
 
 def tv_subject_label(subject, level) -> str:
     """Return a one-line name for the subject, the show's title first."""
-    show = _show_of(subject, level)
+    show = show_of(subject, level)
     if level == "show":
         return show.title
     if level == "season":
@@ -99,3 +99,95 @@ def tv_tag(subject, level) -> dict:
         "href": absolute_url(subject.get_absolute_url()),
         "name": tv_subject_label(subject, level),
     }
+
+
+# --- Reading a note back -----------------------------------------------------
+
+_MODEL_LEVELS = {"TvShow": "show", "TvSeason": "season", "TvEpisode": "episode"}
+
+
+def level_of(subject) -> str | None:
+    """Return ``"show"``/``"season"``/``"episode"`` for a catalogue instance."""
+    return _MODEL_LEVELS.get(type(subject).__name__)
+
+
+def tv_reference(obj: dict) -> tuple[str, str]:
+    """Return the address and name of the subject a note's ``tag`` points at."""
+    for tag in obj.get("tag") or []:
+        if isinstance(tag, dict) and tag.get("type") in TV_TAG_TYPES:
+            href = tag.get("href")
+            name = tag.get("name")
+            return (
+                href if isinstance(href, str) else "",
+                name if isinstance(name, str) else "",
+            )
+    return "", ""
+
+
+def is_tv_note(obj: dict) -> bool:
+    """Whether a note is a TV mark — it names a TV subject one way or the other."""
+    if isinstance(obj.get("tv"), dict):
+        return True
+    href, _ = tv_reference(obj)
+    return bool(href)
+
+
+def watch_state_of(obj: dict) -> str:
+    """Return the wire ``watchState`` a note carries, if it is one we know."""
+    state = obj.get(WATCH_STATE_FIELD)
+    return state if isinstance(state, str) and state in WIRE_STATES else ""
+
+
+def _local_by_identity(level, show_tmdb, season_number, episode_number):
+    """Resolve a subject from the show's TMDB id and its numbers, local rows only."""
+    from tv.models import TvEpisode, TvSeason, TvShow
+
+    show = TvShow.objects.filter(tmdb_id=show_tmdb).first()
+    if show is None:
+        return None
+    if level == "show":
+        return show
+    season = TvSeason.objects.filter(show=show, season_number=season_number).first()
+    if level == "season":
+        return season
+    if season is None:
+        return None
+    return TvEpisode.objects.filter(season=season, episode_number=episode_number).first()
+
+
+def _ensure_by_identity(level, show_tmdb, season_number, episode_number):
+    """Resolve a subject by identity, ingesting from TMDB when it is unknown."""
+    from tv.services import ensure_episode, ensure_season, ensure_show
+
+    show = ensure_show(show_tmdb)
+    if show is None:
+        return None
+    if level == "show":
+        return show
+    if level == "season":
+        return ensure_season(show, season_number)
+    return ensure_episode(show, season_number, episode_number)
+
+
+def ensure_subject_from_note(obj: dict, *, allow_fetch: bool = False):
+    """Return the local subject a note is about, the TV analogue of ``ensure_movie_from_note``.
+
+    Identity travels in the ``tv`` extension — the show's TMDB id and the numbers
+    under it — which resolves the same subject on any server. ``allow_fetch`` stays
+    off for a page render, so drawing a card never turns into a TMDB call; ingestion
+    turns it on to create a subject a peer named that this server has not seen.
+    """
+    from tv.utils_remote import local_tv_subject
+
+    identity = obj.get("tv") if isinstance(obj.get("tv"), dict) else {}
+    level = identity.get("type")
+    show_tmdb = identity.get("tmdb_id")
+    if level in ("show", "season", "episode") and show_tmdb is not None:
+        resolver = _ensure_by_identity if allow_fetch else _local_by_identity
+        subject = resolver(
+            level, show_tmdb, identity.get("season_number"), identity.get("episode_number")
+        )
+        if subject is not None:
+            return subject
+    href, _ = tv_reference(obj)
+    return local_tv_subject(href) if href else None
