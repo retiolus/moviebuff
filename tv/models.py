@@ -406,6 +406,19 @@ class TvShelf(SubjectMixin, models.Model):
         validators=[MinValueValidator(0.0), MaxValueValidator(5.0)],
     )
     review = models.TextField(blank=True, default="", max_length=2000)
+    # Federation linkage, mirroring movies.Watched: the stable note a peer
+    # dereferences and the activity that carries it, so a change is an Update of
+    # the same note and a removal is a Delete of it.
+    fedi_review_uuid = models.UUIDField(null=True, blank=True, editable=False)
+    ap_object_id = models.URLField(blank=True, default="", editable=False)
+    activity = models.ForeignKey(
+        "fedi.FediActivity",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+        editable=False,
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -480,6 +493,17 @@ class TvWatch(SubjectMixin, models.Model):
     source_ref = models.CharField(max_length=255, blank=True, default="")
     # Which scheme the source numbered the viewing by, kept as provenance.
     source_numbering = models.CharField(max_length=20, blank=True, default="")
+    # Federation linkage, mirroring movies.Watched (see TvShelf above).
+    fedi_review_uuid = models.UUIDField(null=True, blank=True, editable=False)
+    ap_object_id = models.URLField(blank=True, default="", editable=False)
+    activity = models.ForeignKey(
+        "fedi.FediActivity",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+        editable=False,
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

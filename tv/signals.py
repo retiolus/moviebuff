@@ -1,0 +1,273 @@
+"""Federate a member's TV marks, the way movies/signals.py federates a film's.
+
+The views write plain rows; these receivers turn a change into an ActivityPub
+note and hand it to the fanout. A :class:`TvShelf` carries a standing — the wire
+``watchState`` — and a :class:`TvWatch` carries a viewing; both reuse the one
+note builder, and both link the activity they emit so a later change is an
+``Update`` of the same note and a removal is a ``Delete`` of it.
+"""
+
+import mimetypes
+from uuid import uuid4
+
+from django.conf import settings
+from django.db import transaction
+from django.db.models.signals import post_delete, post_save, pre_save
+from django.dispatch import receiver
+from django.urls import reverse
+from django.utils import timezone
+
+from activities.utils import build_tv_activity_content
+from fedi.models import FediActivity
+from fedi.services.tv import (
+    SHELF_STATE_TO_WIRE,
+    WATCH_STATE_FIELD,
+    WIRE_COMPLETE,
+    _show_of,
+    tv_identity,
+    tv_subject_label,
+    tv_tag,
+)
+from fedi.utils import absolute_url, ap_actor, enqueue_fanout
+
+from .models import TvShelf, TvWatch
+
+PUBLIC = "https://www.w3.org/ns/activitystreams#Public"
+
+# How each shelf standing reads as the opening verb of the sentence a peer with
+# no TV support falls back to showing.
+STATE_VERBS = {
+    "wishlist": "Want to watch",
+    "watching": "Watching",
+    "watched": "Watched",
+    "dropped": "Dropped",
+}
+
+
+def _build_attachment(url):
+    """Return a single-element ActivityPub attachment list for a poster URL."""
+    media_type, _ = mimetypes.guess_type(url)
+    return [{"type": "Document", "mediaType": media_type or "image/jpeg", "url": url}]
+
+
+def _note_id(row):
+    """Ensure ``row`` has a stable note identity and return its URL."""
+    if not row.fedi_review_uuid:
+        row.fedi_review_uuid = uuid4()
+    note_id = absolute_url(reverse("note_object", args=[row.fedi_review_uuid]))
+    row.ap_object_id = note_id
+    type(row).objects.filter(pk=row.pk).update(
+        fedi_review_uuid=row.fedi_review_uuid, ap_object_id=note_id
+    )
+    return note_id
+
+
+def _publish_shelf(profile, state) -> bool:
+    """Whether a shelf change of ``state`` may leave this server."""
+    if not (settings.ACTIVITYPUB_ENABLED and profile and profile.fedi_enabled):
+        return False
+    if state == TvShelf.WISHLIST:
+        return profile.fedi_watchlist
+    return profile.fedi_watched
+
+
+def _publish_watch(profile) -> bool:
+    """Whether a viewing may leave this server."""
+    return bool(
+        settings.ACTIVITYPUB_ENABLED
+        and profile
+        and profile.fedi_enabled
+        and profile.fedi_rating_review
+    )
+
+
+def _upsert_tv_note(user, row, *, wire_state, verb, watched_date, publish):
+    """Create or update the note that carries ``row``'s mark, and fan it out."""
+    actor = getattr(user, "fediactor", None)
+    if not actor:
+        return None
+    subject = row.subject
+    level = row.level
+    if subject is None or level is None:
+        return None
+
+    note_id = _note_id(row)
+    subject_url = absolute_url(subject.get_absolute_url())
+    now = timezone.now().isoformat()
+    content = build_tv_activity_content(
+        label=tv_subject_label(subject, level),
+        url=subject_url,
+        verb=verb,
+        rating=row.rating,
+        review=row.review,
+        watched_date=watched_date.date() if watched_date else None,
+    )
+    note = {
+        "id": note_id,
+        "type": "Note",
+        "attributedTo": actor.actor_id,
+        "url": note_id,
+        "to": [PUBLIC],
+        "cc": [actor.followers_url],
+        "content": content,
+        "published": now,
+        # AS2 §3.3 extensions: the identity a peer resolves the subject by, and
+        # the standing the mark records, neither left to the prose.
+        "tv": tv_identity(subject, level),
+        "tag": [tv_tag(subject, level)],
+        WATCH_STATE_FIELD: wire_state,
+    }
+    if watched_date:
+        note["startTime"] = watched_date.isoformat()  # AS2 §4.5
+    if row.rating is not None:
+        note["rating"] = row.rating
+    if row.review:
+        note["review"] = row.review
+    poster = _show_of(subject, level).poster_url_card
+    if poster:
+        note["attachment"] = _build_attachment(poster)
+    likes_url = absolute_url(reverse("note_likes", args=[row.fedi_review_uuid]))
+    shares_url = absolute_url(reverse("note_shares", args=[row.fedi_review_uuid]))
+    note["likes"] = {"id": likes_url, "type": "Collection"}
+    note["shares"] = {"id": shares_url, "type": "Collection"}
+
+    is_update = row.activity is not None
+    activity_type = "Update" if is_update else "Create"
+    activity_id = absolute_url(reverse("activity", args=[uuid4()]))
+    payload = {
+        "@context": ["https://www.w3.org/ns/activitystreams"],
+        "id": activity_id,
+        "type": activity_type,
+        "actor": ap_actor(actor),
+        "to": [PUBLIC],
+        "cc": [actor.followers_url],
+        "object": note,
+        "published": now,
+    }
+    if is_update:
+        prior = row.activity.payload.get("object", {})
+        note["published"] = prior.get("published", now)
+        note["updated"] = now
+        payload["published"] = row.activity.payload.get("published", now)
+        payload["updated"] = now
+        act = row.activity
+        act.ap_id = activity_id
+        act.type = activity_type
+        act.payload = payload
+        act.save(update_fields=["ap_id", "type", "payload", "updated_at"])
+    else:
+        act = FediActivity.objects.create(
+            actor=actor,
+            ap_id=activity_id,
+            type=activity_type,
+            payload=payload,
+            visibility="public",
+        )
+        row.activity = act
+        type(row).objects.filter(pk=row.pk).update(activity=act)
+
+    if publish:
+        transaction.on_commit(lambda: enqueue_fanout(act))
+    return act
+
+
+def _delete_tv_note(user, row):
+    """Rewrite ``row``'s activity into a Delete and fan it out (ActivityPub §6.4)."""
+    note_id = getattr(row, "ap_object_id", None)
+    act = getattr(row, "activity", None)
+    if not note_id or not act:
+        return
+    actor = getattr(user, "fediactor", None)
+    profile = getattr(user, "userprofile", None)
+    publish = bool(
+        settings.ACTIVITYPUB_ENABLED and profile and actor and profile.fedi_enabled
+    )
+    payload = {
+        "@context": ["https://www.w3.org/ns/activitystreams"],
+        "id": absolute_url(reverse("activity", args=[uuid4()])),
+        "type": "Delete",
+        "actor": ap_actor(actor) if actor else "",
+        "object": note_id,
+        "to": [PUBLIC],
+        "cc": [actor.followers_url] if actor else [],
+    }
+    act.type = "Delete"
+    act.ap_id = payload["id"]
+    act.payload = payload
+    act.deleted_at = timezone.now()
+    act.visibility = "deleted"
+    act.save(update_fields=["type", "ap_id", "payload", "deleted_at", "visibility", "updated_at"])
+    if publish:
+        transaction.on_commit(lambda: enqueue_fanout(act))
+
+
+# --- Shelf: the standing (wishlist / watching / watched / dropped) -----------
+
+
+@receiver(pre_save, sender=TvShelf)
+def _store_previous_shelf(sender, instance, **kwargs):
+    if not instance.pk:
+        instance._prev = (None, None, "")
+        return
+    try:
+        prev = TvShelf.objects.get(pk=instance.pk)
+        instance._prev = (prev.state, prev.rating, prev.review)
+    except TvShelf.DoesNotExist:
+        instance._prev = (None, None, "")
+
+
+@receiver(post_save, sender=TvShelf)
+def _shelf_changed(sender, instance, created, **kwargs):
+    prev = getattr(instance, "_prev", (None, None, ""))
+    if not created and prev == (instance.state, instance.rating, instance.review):
+        return
+    profile = getattr(instance.user, "userprofile", None)
+    _upsert_tv_note(
+        instance.user,
+        instance,
+        wire_state=SHELF_STATE_TO_WIRE.get(instance.state, ""),
+        verb=STATE_VERBS.get(instance.state, "Marked"),
+        watched_date=None,
+        publish=_publish_shelf(profile, instance.state),
+    )
+
+
+@receiver(post_delete, sender=TvShelf)
+def _shelf_deleted(sender, instance, **kwargs):
+    _delete_tv_note(instance.user, instance)
+
+
+# --- Watch: one viewing ------------------------------------------------------
+
+
+@receiver(pre_save, sender=TvWatch)
+def _store_previous_watch(sender, instance, **kwargs):
+    if not instance.pk:
+        instance._prev = (None, "")
+        return
+    try:
+        prev = TvWatch.objects.get(pk=instance.pk)
+        instance._prev = (prev.rating, prev.review)
+    except TvWatch.DoesNotExist:
+        instance._prev = (None, "")
+
+
+@receiver(post_save, sender=TvWatch)
+def _watch_logged(sender, instance, created, **kwargs):
+    prev = getattr(instance, "_prev", (None, ""))
+    if not created and prev == (instance.rating, instance.review):
+        return
+    profile = getattr(instance.user, "userprofile", None)
+    _upsert_tv_note(
+        instance.user,
+        instance,
+        wire_state=WIRE_COMPLETE,
+        verb="Watched",
+        watched_date=instance.watched_date,
+        publish=_publish_watch(profile),
+    )
+
+
+@receiver(post_delete, sender=TvWatch)
+def _watch_deleted(sender, instance, **kwargs):
+    _delete_tv_note(instance.user, instance)
