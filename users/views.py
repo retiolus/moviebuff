@@ -39,6 +39,7 @@ from fedi.utils_remote import (
 from fedi.utils import enqueue_fanout, ap_actor
 from fedi.selectors import follow_counts, follow_panel, newest_per_note
 from moviebuff.pagination import page_of, paged_render
+from moviebuff.shelves import watched_cards, watchlist_cards
 from fedi.services.webfinger import discover_actor
 from .models import get_or_create_profile
 
@@ -352,51 +353,6 @@ def _profile_counts(user, actor, *, include_followers: bool, known=None) -> dict
     return counts
 
 
-def _movie_poster_card(movie, when):
-    """Describe a film as a poster on the shared grid, marked at ``when``."""
-    return {
-        "kind": "movie",
-        "key": f"movie-{movie.id}",
-        "href": reverse("movie_details", args=[movie.id]),
-        "poster_url": movie.poster_url_card,
-        "title": movie.title,
-        "year": movie.release_date.year if movie.release_date else "",
-        "when": when,
-    }
-
-
-def _show_poster_card(show, when):
-    """Describe a series as a poster on the shared grid, marked at ``when``."""
-    return {
-        "kind": "tv",
-        "key": f"tv-{show.id}",
-        "href": show.get_absolute_url(),
-        "poster_url": show.poster_url_card,
-        "title": show.title,
-        "year": show.first_air_date.year if show.first_air_date else "",
-        "when": when,
-    }
-
-
-def _watched_cards(user):
-    """A member's watched films and shows as one grid, most recently marked first."""
-    cards = [_movie_poster_card(entry.movie, entry.watched_date) for entry in watched_movies(user)]
-    cards += [_show_poster_card(shelf.show, shelf.updated_at) for shelf in watched_shows(user)]
-    cards.sort(key=lambda card: card["when"], reverse=True)
-    return cards
-
-
-def _watchlist_cards(user):
-    """A member's wished-for films and shows as one grid, most recently added first."""
-    rows = (
-        Watchlist.objects.filter(user=user).select_related("movie").order_by("-added_date")
-    )
-    cards = [_movie_poster_card(row.movie, row.added_date) for row in rows]
-    cards += [_show_poster_card(shelf.show, shelf.updated_at) for shelf in watchlist_shows(user)]
-    cards.sort(key=lambda card: card["when"], reverse=True)
-    return cards
-
-
 def user_profile(request, username):
     user = get_object_or_404(User, username=username)
     actor = getattr(user, "fediactor", None)
@@ -420,12 +376,12 @@ def user_profile(request, username):
 
     if tab == "watched":
         page_obj, next_page_url = page_of(
-            request, _watched_cards(user), PROFILE_POSTERS_PER_PAGE
+            request, watched_cards(user), PROFILE_POSTERS_PER_PAGE
         )
         known_counts["watched"] = page_obj.paginator.count
     elif tab == "watchlist":
         page_obj, next_page_url = page_of(
-            request, _watchlist_cards(user), PROFILE_POSTERS_PER_PAGE
+            request, watchlist_cards(user), PROFILE_POSTERS_PER_PAGE
         )
         known_counts["watchlist"] = page_obj.paginator.count
     elif tab == "lists":
