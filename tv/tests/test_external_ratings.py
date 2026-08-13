@@ -9,8 +9,24 @@ from django.test import TestCase
 from django.urls import reverse
 
 from moviebuff.ratings import make_badge, tv_cache_key
-from tv.models import TvEpisode, TvSeason, TvShow
-from tv.services import tv_rating_strip, warm_tv_ratings
+from tv.models import TvEpisode, TvExternalId, TvSeason, TvShow
+from tv.services import show_more_at, tv_rating_strip, warm_tv_ratings
+
+
+class ShowMoreAtTests(TestCase):
+    def test_a_show_links_out_to_tmdb_imdb_and_thetvdb_when_their_ids_are_known(self):
+        show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
+        TvExternalId.objects.create(show=show, provider="imdb", value="tt0903747")
+        TvExternalId.objects.create(show=show, provider="tvdb", value="81189")
+        links = show_more_at(show)
+        self.assertEqual([link["source"] for link in links], ["tmdb", "imdb", "tvdb"])
+        self.assertEqual(links[0]["url"], "https://www.themoviedb.org/tv/1396")
+        self.assertEqual(links[1]["url"], "https://www.imdb.com/title/tt0903747/")
+        self.assertEqual(links[2]["url"], "https://thetvdb.com/dereferrer/series/81189")
+
+    def test_a_show_with_no_outside_ids_still_links_to_tmdb(self):
+        show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
+        self.assertEqual([link["source"] for link in show_more_at(show)], ["tmdb"])
 
 
 class TvRatingStripTests(TestCase):
@@ -102,6 +118,11 @@ class TvRatingViewTests(TestCase):
         response = self.client.get(self.show.get_absolute_url())
         self.assertContains(response, "rating-badge--tmdb")
         self.assertContains(response, reverse("tv_ratings", args=["show", self.show.id]))
+
+    def test_the_show_page_lists_where_else_to_find_it(self):
+        response = self.client.get(self.show.get_absolute_url())
+        self.assertContains(response, "https://www.themoviedb.org/tv/1399")
+        self.assertContains(response, 'aria-label="TMDB"')
 
     @patch("moviebuff.ratings.RottenTomatoesConnector")
     def test_the_fragment_returns_the_fetched_badges(self, rt_cls):

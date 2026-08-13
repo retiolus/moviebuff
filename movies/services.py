@@ -13,7 +13,9 @@ from moviebuff.ratings import (
     may_fetch,
     movie_badges,
     movie_cache_key,
+    movie_links,
     tmdb_badge,
+    tmdb_movie_url,
 )
 
 # Neither the director of a movie nor the names it was released under change. Caching
@@ -123,8 +125,15 @@ def movie_rating_strip(movie):
     cached = cache.get(movie_cache_key(movie.pk))
     if cached is not None:
         return {"rating_badges": cached, "ratings_warm": True}
-    placeholder = tmdb_badge(movie.tmdb_vote_average, movie.tmdb_vote_count)
+    placeholder = tmdb_badge(
+        movie.tmdb_vote_average, movie.tmdb_vote_count, url=tmdb_movie_url(movie.tmdb_id)
+    )
     return {"rating_badges": [placeholder] if placeholder else [], "ratings_warm": False}
+
+
+def movie_more_at(movie):
+    """The 'More at' links for a film's page — where to open it on each service."""
+    return movie_links(tmdb_id=movie.tmdb_id, imdb_id=movie.imdb_id)
 
 
 def movie_ratings_fetch(movie, *, client_ip):
@@ -153,6 +162,7 @@ def warm_movie_ratings(movie):
     if cached is not None:
         return cached
     badges = movie_badges(
+        tmdb_id=movie.tmdb_id,
         title=movie.title,
         # A row loaded from the database gives a date; guard the year read so an
         # in-memory string never turns a rating fetch into an AttributeError.

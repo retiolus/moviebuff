@@ -57,18 +57,9 @@
             {% if movie.release_date %}
               <li class="list-inline-item">{% blocktranslate with released=movie.release_date|date:"DATE_FORMAT" %}Released {{ released }}{% endblocktranslate %}</li>
             {% endif %}
-            {% if movie.tmdb_id or movie.imdb_id %}
-              <li class="list-inline-item">
-                {% translate "More at" %}
-                {% if movie.tmdb_id %}
-                  <a href="https://www.themoviedb.org/movie/{{ movie.tmdb_id }}" target="_blank" rel="noopener">TMDB</a>{% if movie.imdb_id %},{% endif %}
-                {% endif %}
-                {% if movie.imdb_id %}
-                  <a href="https://www.imdb.com/title/{{ movie.imdb_id }}/" target="_blank" rel="noopener">IMDb</a>
-                {% endif %}
-              </li>
-            {% endif %}
           </ul>
+
+          {% include 'moviebuff/components/more_at.html' %}
 
           {% if diary %}
             <section class="mt-5" aria-labelledby="movie-diary-title">

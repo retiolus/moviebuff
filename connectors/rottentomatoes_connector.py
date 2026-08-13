@@ -22,6 +22,7 @@ _API_KEY = "175588f6e5f8319b27702e4cc4013561"
 _URL = f"https://{_APP_ID.lower()}-dsn.algolia.net/1/indexes/*/queries"
 _INDEX = "content_rt"
 _AGENT = "Algolia for JavaScript (4.14.3); Browser (lite)"
+_SITE = "https://www.rottentomatoes.com"
 
 # Below this a title is a different work that happened to rank; a wrong score is
 # worse than none, so a weak match is dropped rather than shown.
@@ -54,7 +55,13 @@ class RottenTomatoesConnector:
         audience = scores.get("audienceScore")
         if critics is None and audience is None:
             return None
-        return {"critics_score": critics, "audience_score": audience}
+        vanity = best.get("vanity")
+        path = "m" if kind == "movie" else "tv"
+        return {
+            "critics_score": critics,
+            "audience_score": audience,
+            "url": f"{_SITE}/{path}/{vanity}" if vanity else None,
+        }
 
     def _search(self, query, kind):
         params = urlencode({"filters": f'isEmsSearchable=1 AND type:"{kind}"', "hitsPerPage": 20})

@@ -20,6 +20,7 @@ from moviebuff.ratings import (
     may_fetch,
     movie_badges,
     movie_cache_key,
+    movie_links,
     order_badges,
 )
 from movies.services import movie_rating_strip, warm_movie_ratings
@@ -67,7 +68,9 @@ class RottenTomatoesConnectorTests(TestCase):
     @patch("connectors.rottentomatoes_connector.request_json", return_value=RT_HITS)
     def test_the_year_decides_between_two_titles_that_read_the_same(self, _req):
         rating = RottenTomatoesConnector().get_movie_ratings("Dune", 2021)
-        self.assertEqual(rating, {"critics_score": 83, "audience_score": 90})
+        self.assertEqual(rating["critics_score"], 83)
+        self.assertEqual(rating["audience_score"], 90)
+        self.assertEqual(rating["url"], "https://www.rottentomatoes.com/m/dune_2021")
 
     @patch("connectors.rottentomatoes_connector.request_json", return_value=RT_HITS)
     def test_a_show_lookup_queries_the_tv_index(self, req):
@@ -164,12 +167,24 @@ class RatingBadgeTests(TestCase):
             "trakt": {"value": 8.8, "count": 50},
         }
         badges = movie_badges(
-            title="Dune", year=2021, imdb_id="tt1", vote_average=8.2, vote_count=10
+            tmdb_id=693134, title="Dune", year=2021, imdb_id="tt1", vote_average=8.2, vote_count=10
         )
         self.assertEqual(
             [b["source"] for b in badges],
             ["rt_critic", "rt_audience", "imdb", "tmdb", "metacritic", "trakt"],
         )
+        # The scored sources that have a page link out; the rest are plain.
+        links = {b["source"]: b["url"] for b in badges}
+        self.assertEqual(links["rt_critic"], "https://www.rottentomatoes.com/m/dune_2021")
+        self.assertEqual(links["imdb"], "https://www.imdb.com/title/tt1/")
+        self.assertEqual(links["tmdb"], "https://www.themoviedb.org/movie/693134")
+        self.assertIsNone(links["metacritic"])
+        self.assertIsNone(links["trakt"])
+
+    def test_the_more_at_row_links_the_services_a_film_lives_on(self):
+        links = movie_links(tmdb_id=693134, imdb_id="tt1")
+        self.assertEqual([link["source"] for link in links], ["tmdb", "imdb", "letterboxd"])
+        self.assertEqual(links[2]["url"], "https://letterboxd.com/tmdb/693134")
 
 
 class MovieRatingStripTests(TestCase):
@@ -211,6 +226,17 @@ class MovieRatingsViewTests(TestCase):
         response = self.client.get(reverse("movie_details", args=[self.movie.id]))
         self.assertContains(response, "rating-badge--tmdb")
         self.assertContains(response, reverse("movie_ratings", args=[self.movie.id]))
+
+    def test_the_page_lists_where_else_to_find_the_film(self):
+        response = self.client.get(reverse("movie_details", args=[self.movie.id]))
+        self.assertContains(response, "https://letterboxd.com/tmdb/550")
+        self.assertContains(response, 'aria-label="Letterboxd"')
+        self.assertContains(response, "https://www.imdb.com/title/tt0137523/")
+
+    def test_a_movie_i_can_open_on_its_pages(self):
+        # The TMDB badge itself links out now, not only the "More at" row.
+        response = self.client.get(reverse("movie_details", args=[self.movie.id]))
+        self.assertContains(response, 'href="https://www.themoviedb.org/movie/550"')
 
     @patch("moviebuff.ratings.RadarrRatingsConnector")
     @patch("moviebuff.ratings.RottenTomatoesConnector")

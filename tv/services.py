@@ -24,7 +24,9 @@ from moviebuff.ratings import (
     episode_badges,
     may_fetch,
     show_badges,
+    show_links,
     tmdb_badge,
+    tmdb_show_url,
     tv_cache_key,
 )
 
@@ -410,11 +412,19 @@ def tv_rating_strip(subject, level):
     if cached is not None:
         return {"rating_badges": cached, "ratings_warm": True}
     if level == "show":
-        placeholder = tmdb_badge(subject.tmdb_vote_average, subject.tmdb_vote_count)
+        placeholder = tmdb_badge(
+            subject.tmdb_vote_average, subject.tmdb_vote_count, url=tmdb_show_url(subject.tmdb_id)
+        )
         badges = [placeholder] if placeholder else []
     else:
         badges = []
     return {"rating_badges": badges, "ratings_warm": False}
+
+
+def show_more_at(show):
+    """The 'More at' links for a show — TMDB, plus IMDb or TheTVDB when known."""
+    ids = {e.provider: e.value for e in show.external_ids.all()}
+    return show_links(tmdb_id=show.tmdb_id, imdb_id=ids.get("imdb"), tvdb_id=ids.get("tvdb"))
 
 
 def tv_ratings_fetch(subject, level, *, client_ip):
@@ -448,6 +458,7 @@ def warm_tv_ratings(subject, level):
 def _tv_badges(subject, level):
     if level == "show":
         return show_badges(
+            tmdb_id=subject.tmdb_id,
             title=subject.title,
             year=getattr(subject.first_air_date, "year", None),
             vote_average=subject.tmdb_vote_average,

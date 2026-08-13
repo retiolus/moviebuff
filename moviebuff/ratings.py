@@ -49,12 +49,12 @@ _SCALES = {
 _ORDER = ["rt_critic", "rt_audience", "imdb", "tmdb", "metacritic", "trakt"]
 
 
-def make_badge(source, value, count=None):
+def make_badge(source, value, count=None, url=None):
     """Return one badge as plain data, or ``None`` when there is no score.
 
-    The template owns the icon, the label and the wording; this owns the number.
-    A remote feed's value is coerced here, so a stray string is a missing badge
-    rather than a raised error.
+    The template owns the icon, the label and the wording; this owns the number
+    and the link out to the source, when there is one. A remote feed's value is
+    coerced here, so a stray string is a missing badge rather than a raised error.
     """
     if source not in _SCALES or value is None:
         return None
@@ -78,7 +78,59 @@ def make_badge(source, value, count=None):
         "scale": scale,
         "display": display,
         "count": count or None,
+        "url": url,
     }
+
+
+def tmdb_movie_url(tmdb_id):
+    return f"https://www.themoviedb.org/movie/{tmdb_id}" if tmdb_id else None
+
+
+def tmdb_show_url(tmdb_id):
+    return f"https://www.themoviedb.org/tv/{tmdb_id}" if tmdb_id else None
+
+
+def tmdb_episode_url(tmdb_id, season_number, episode_number):
+    if not tmdb_id:
+        return None
+    return f"https://www.themoviedb.org/tv/{tmdb_id}/season/{season_number}/episode/{episode_number}"
+
+
+def imdb_url(imdb_id):
+    return f"https://www.imdb.com/title/{imdb_id}/" if imdb_id else None
+
+
+def letterboxd_url(tmdb_id):
+    # Letterboxd resolves a film from its TMDB id, so no id of its own is needed.
+    return f"https://letterboxd.com/tmdb/{tmdb_id}" if tmdb_id else None
+
+
+def tvdb_url(tvdb_id):
+    return f"https://thetvdb.com/dereferrer/series/{tvdb_id}" if tvdb_id else None
+
+
+def movie_links(*, tmdb_id, imdb_id):
+    """The 'More at' row for a film: where to open it on each service that has it."""
+    links = [
+        _link("tmdb", "TMDB", tmdb_movie_url(tmdb_id)),
+        _link("imdb", "IMDb", imdb_url(imdb_id)),
+        _link("letterboxd", "Letterboxd", letterboxd_url(tmdb_id)),
+    ]
+    return [link for link in links if link]
+
+
+def show_links(*, tmdb_id, imdb_id=None, tvdb_id=None):
+    """The 'More at' row for a show: TMDB, and IMDb or TheTVDB when their id is known."""
+    links = [
+        _link("tmdb", "TMDB", tmdb_show_url(tmdb_id)),
+        _link("imdb", "IMDb", imdb_url(imdb_id)),
+        _link("tvdb", "TheTVDB", tvdb_url(tvdb_id)),
+    ]
+    return [link for link in links if link]
+
+
+def _link(source, name, url):
+    return {"source": source, "name": name, "url": url} if url else None
 
 
 def order_badges(badges):
@@ -87,12 +139,14 @@ def order_badges(badges):
     return sorted(kept, key=lambda b: _ORDER.index(b["source"]))
 
 
+# The version bumps whenever the cached badge shape changes, so a strip stored by
+# an older build is ignored rather than rendered half-formed (v2 added the links).
 def movie_cache_key(pk):
-    return f"ratings:v1:movie:{pk}"
+    return f"ratings:v2:movie:{pk}"
 
 
 def tv_cache_key(level, pk):
-    return f"ratings:v1:tv:{level}:{pk}"
+    return f"ratings:v2:tv:{level}:{pk}"
 
 
 # The fragment endpoints reach out to a third party, so a client is throttled the
@@ -112,31 +166,34 @@ def may_fetch(ip):
     return True
 
 
-def tmdb_badge(vote_average, vote_count=None):
+def tmdb_badge(vote_average, vote_count=None, url=None):
     """The one badge that needs no call — TMDB is already on the row."""
-    return make_badge("tmdb", vote_average, vote_count)
+    return make_badge("tmdb", vote_average, vote_count, url=url)
 
 
-def movie_badges(*, title, year, imdb_id, vote_average=None, vote_count=None):
+def movie_badges(*, tmdb_id, title, year, imdb_id, vote_average=None, vote_count=None):
     """A movie's full external strip. The two network calls run side by side."""
     with ThreadPoolExecutor(max_workers=2) as pool:
         rt_future = pool.submit(RottenTomatoesConnector().get_movie_ratings, title, year)
         radarr_future = pool.submit(RadarrRatingsConnector().get_movie_ratings, imdb_id)
         rt = rt_future.result()
         radarr = radarr_future.result()
-    badges = [make_badge("tmdb", vote_average, vote_count)]
+    badges = [make_badge("tmdb", vote_average, vote_count, url=tmdb_movie_url(tmdb_id))]
     badges += _rt_badges(rt)
+    imdb_link = imdb_url(imdb_id)
     for key in ("imdb", "metacritic", "trakt"):
         entry = (radarr or {}).get(key)
         if entry:
-            badges.append(make_badge(key, entry["value"], entry["count"]))
+            url = imdb_link if key == "imdb" else None
+            badges.append(make_badge(key, entry["value"], entry["count"], url=url))
     return order_badges(badges)
 
 
-def show_badges(*, title, year, vote_average=None, vote_count=None):
+def show_badges(*, tmdb_id, title, year, vote_average=None, vote_count=None):
     """A show's external strip: Rotten Tomatoes reaches shows, the rest do not."""
     rt = RottenTomatoesConnector().get_tv_ratings(title, year)
-    return order_badges([make_badge("tmdb", vote_average, vote_count), *_rt_badges(rt)])
+    tmdb = make_badge("tmdb", vote_average, vote_count, url=tmdb_show_url(tmdb_id))
+    return order_badges([tmdb, *_rt_badges(rt)])
 
 
 def episode_badges(*, tmdb_id, season_number, episode_number):
@@ -151,13 +208,17 @@ def episode_badges(*, tmdb_id, season_number, episode_number):
         return []
     if not isinstance(data, dict):
         return []
-    return order_badges([make_badge("tmdb", data.get("vote_average"), data.get("vote_count"))])
+    url = tmdb_episode_url(tmdb_id, season_number, episode_number)
+    return order_badges(
+        [make_badge("tmdb", data.get("vote_average"), data.get("vote_count"), url=url)]
+    )
 
 
 def _rt_badges(rt):
     if not rt:
         return []
+    url = rt.get("url")
     return [
-        make_badge("rt_critic", rt.get("critics_score")),
-        make_badge("rt_audience", rt.get("audience_score")),
+        make_badge("rt_critic", rt.get("critics_score"), url=url),
+        make_badge("rt_audience", rt.get("audience_score"), url=url),
     ]
