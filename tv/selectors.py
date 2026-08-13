@@ -5,7 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from statistics import fmean
 
-from django.db.models import Count
+from django.db.models import Count, Max
+from django.db.models.functions import Coalesce
 
 from .models import (
     PROVIDER_TMDB,
@@ -376,6 +377,30 @@ def remote_reviews(subject):
     return FediRemoteTvReview.objects.filter(
         **{subject_field(subject): subject}
     ).select_related("remote_actor")
+
+
+def latest_watch_dates(user, show_ids):
+    """Map each show to the most recent day the member says they saw any of it.
+
+    A show sits on a shelf as a whole, and the shelf remembers when it was put
+    there — which is not when it was watched. Marking a show watched years after
+    the fact would otherwise date it today, and watching a new episode of a show
+    marked long ago would move nothing at all. Both are the same question, asked
+    of the viewings rather than of the shelf: whichever level a viewing was
+    logged at, it dates the show it belongs to.
+    """
+    if not show_ids:
+        return {}
+    rows = (
+        TvWatch.objects.filter(user=user)
+        .annotate(
+            owner=Coalesce("show_id", "season__show_id", "episode__season__show_id")
+        )
+        .filter(owner__in=show_ids)
+        .values("owner")
+        .annotate(latest=Max("watched_date"))
+    )
+    return {row["owner"]: row["latest"] for row in rows}
 
 
 def watched_shows(user):

@@ -13,7 +13,7 @@ from django.urls import reverse
 
 from movies.models import Watchlist
 from movies.selectors import watched_movies
-from tv.selectors import watched_shows, watchlist_shows
+from tv.selectors import latest_watch_dates, watched_shows, watchlist_shows
 
 # The two shelves a page shows, spelled the way the address spells them.
 WATCHED = "watched"
@@ -47,9 +47,22 @@ def _show_card(show, when):
 
 
 def watched_cards(user):
-    """A member's watched films and shows as one grid, most recently marked first."""
+    """A member's watched films and shows as one grid, most recently watched first.
+
+    Ordered by the day each thing was seen, never by the day it was entered: a
+    film logged today as seen in 2023 belongs among the things of 2023, and a
+    show marked watched in 2023 belongs back at the top the moment a new episode
+    of it is logged.
+    """
     cards = [_movie_card(entry.movie, entry.watched_date) for entry in watched_movies(user)]
-    cards += [_show_card(shelf.show, shelf.updated_at) for shelf in watched_shows(user)]
+    shelves = list(watched_shows(user))
+    seen = latest_watch_dates(user, [shelf.show_id for shelf in shelves])
+    cards += [
+        # A show nobody logged a viewing of is dated by the only thing that
+        # happened to it: the day it was put on the shelf.
+        _show_card(shelf.show, seen.get(shelf.show_id) or shelf.updated_at)
+        for shelf in shelves
+    ]
     cards.sort(key=lambda card: card["when"], reverse=True)
     return cards
 
