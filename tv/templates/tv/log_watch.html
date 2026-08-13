@@ -5,7 +5,9 @@
 
 {% block breadcrumb %}
 {% translate "Log" as here %}
-{% include 'moviebuff/components/breadcrumb.html' with parent_url=back_url parent_label=subject_label current=here %}
+{% comment %}The chain comes from the view: only it knows which of the three
+kinds of subject this form was opened for.{% endcomment %}
+{% include 'moviebuff/components/breadcrumb.html' with crumbs=trail current=here %}
 {% endblock %}
 
 {% block head_extra %}<link href="{% static 'tv/tv.css' %}" rel="stylesheet">{% endblock %}

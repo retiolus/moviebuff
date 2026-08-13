@@ -1,12 +1,15 @@
 {% extends 'moviebuff/base.html' %}
-{% load i18n %}
+{% load i18n trail %}
 
 {% block page_title %}{{ custom_watchlist.name }}{% endblock %}
 
 {% block breadcrumb %}
 {% translate "Lists" as lists_label %}
 {% url 'actor' user.username as owner_url %}
-{% include 'moviebuff/components/breadcrumb.html' with parent_url=owner_url|add:'?tab=lists' parent_label=lists_label current=custom_watchlist.name %}
+{% comment %}A list is only ever shown to whoever it belongs to, so the account
+at the root of the trail is the reader's own.{% endcomment %}
+{% crumbs owner_url "@"|add:user.username owner_url|add:'?tab=lists' lists_label as ancestors %}
+{% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current=custom_watchlist.name %}
 {% endblock %}
 
 {% block content %}
