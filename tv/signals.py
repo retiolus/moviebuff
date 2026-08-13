@@ -23,7 +23,7 @@ from fedi.services.tv import (
     SHELF_STATE_TO_WIRE,
     WATCH_STATE_FIELD,
     WIRE_COMPLETE,
-    _show_of,
+    show_of,
     tv_identity,
     tv_subject_label,
     tv_tag,
@@ -123,7 +123,7 @@ def _upsert_tv_note(user, row, *, wire_state, verb, watched_date, publish):
         note["rating"] = row.rating
     if row.review:
         note["review"] = row.review
-    poster = _show_of(subject, level).poster_url_card
+    poster = show_of(subject, level).poster_url_card
     if poster:
         note["attachment"] = _build_attachment(poster)
     likes_url = absolute_url(reverse("note_likes", args=[row.fedi_review_uuid]))
