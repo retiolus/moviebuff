@@ -103,6 +103,14 @@ class EnsureSeasonTests(TestCase):
         self.assertEqual(episode.name, "Winter Is Coming")
         self.assertEqual(episode.tmdb_episode_id, 63056)
 
+    def test_the_ingesting_request_gets_a_season_air_date_and_not_a_string(self):
+        # The show's own dates were fixed first; a season kept the fault, so the
+        # first visitor to one saw "First aired" with nothing after it. Its
+        # episodes never did — the page reads those back out of the database.
+        season = ensure_season(self.show, 1, connector=self.connector)
+
+        self.assertEqual(season.air_date, datetime.date(2011, 4, 17))
+
     def test_episodes_are_not_refetched_once_present(self):
         ensure_season(self.show, 1, connector=self.connector)
         self.connector.get_tv_season_details.reset_mock()
