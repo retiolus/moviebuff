@@ -17,7 +17,7 @@ from django.views.decorators.http import require_POST
 from movies.utils import tmdb_poster_url
 
 from .forms import TvShelfForm, TvWatchForm
-from .models import TvEpisode, TvSeason, TvShelf, TvShow, TvWatch, subject_field
+from .models import TvEpisode, TvSeason, TvShow, TvWatch, subject_field
 from .selectors import (
     episode_logs,
     logged_watch,
@@ -25,7 +25,6 @@ from .selectors import (
     season_progress,
     season_rating,
     shelf_state,
-    shelved_shows,
     show_progress,
     show_rating,
     subject_reviews,
@@ -44,25 +43,6 @@ _LEVELS = {"show": TvShow, "season": TvSeason, "episode": TvEpisode}
 
 
 # --- Browsing ---------------------------------------------------------------
-
-
-def tv_home(request):
-    """The TV landing: a way to search, and a member's own shelves to return to."""
-    context = {}
-    if request.user.is_authenticated:
-        context["watching"] = _shelf_posters(shelved_shows(request.user, [TvShelf.WATCHING]))
-        context["wishlist"] = _shelf_posters(shelved_shows(request.user, [TvShelf.WISHLIST]))
-    return render(request, "tv/home.html", context)
-
-
-def _shelf_posters(shelves):
-    """Return the shows on a set of shelf rows, each with a poster URL for a card."""
-    shows = []
-    for shelf in shelves:
-        show = shelf.show
-        show.poster_url = tmdb_poster_url(show.tmdb_poster_path, size="w185")
-        shows.append(show)
-    return shows
 
 
 def tv_tmdb_redirect(request, tmdb_id):

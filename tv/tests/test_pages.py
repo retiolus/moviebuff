@@ -18,8 +18,9 @@ class CataloguePageTests(TestCase):
             season=self.season, episode_number=1, name="Winter Is Coming", tmdb_episode_id=63056
         )
 
-    def test_the_home_page_renders_for_a_guest(self):
-        self.assertEqual(self.client.get(reverse("tv_home")).status_code, 200)
+    def test_the_old_landing_forwards_off_the_retired_tv_section(self):
+        # There is no TV landing any more; /tv/ forwards to the member's own page.
+        self.assertEqual(self.client.get(reverse("tv_home")).status_code, 302)
 
     def test_the_show_page_lists_its_seasons(self):
         response = self.client.get(self.show.get_absolute_url())

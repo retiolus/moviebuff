@@ -49,8 +49,8 @@ class WhoSeesWhatTests(TestCase):
         from django.contrib.auth.models import AnonymousUser
 
         keys = [item["key"] for item in self.bar_for("/local", AnonymousUser())]
-        # TV is open to a guest the way a movie page is; the feed they can reach.
-        self.assertEqual(keys, ["tv", "feed"])
+        # A guest has no page of their own; the feed is the one place they reach.
+        self.assertEqual(keys, ["feed"])
 
     def test_a_guest_feed_is_the_one_they_can_reach(self):
         from django.contrib.auth.models import AnonymousUser
@@ -61,7 +61,7 @@ class WhoSeesWhatTests(TestCase):
 
     def test_a_member_is_offered_their_own_page_and_their_own_feed(self):
         bar = self.bar_for("/local", self.user)
-        self.assertEqual([item["key"] for item in bar], ["movies", "tv", "feed"])
+        self.assertEqual([item["key"] for item in bar], ["movies", "feed"])
         self.assertEqual(bar[0]["url"], reverse("actor", args=["alice"]))
         feed = next(item for item in bar if item["key"] == "feed")
         self.assertEqual(feed["url"], reverse("subscribed_timeline"))
@@ -144,7 +144,7 @@ class TabBarTests(TestCase):
         # says so — the strip at the top is not drawn at that width.
         self.assertEqual(
             [url for _, url in self.tabs(reverse("local_timeline"))],
-            [reverse("tv_home"), reverse("local_timeline")],
+            [reverse("local_timeline")],
         )
 
     def test_the_tab_being_read_is_the_one_that_lights(self):

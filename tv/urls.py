@@ -4,7 +4,14 @@ from django.views.generic.base import RedirectView
 from . import views
 
 urlpatterns = [
-    path("", views.tv_home, name="tv_home"),
+    # There is no TV section any more: a member's shows sit on their own page
+    # beside their films, and a show is found through the one search. The old
+    # landing forwards to that page rather than 404 for a bookmark or shortcut.
+    path(
+        "",
+        RedirectView.as_view(pattern_name="my_movies", permanent=False),
+        name="tv_home",
+    ),
     # Series search folded into the one catalogue search; the show-only address
     # forwards its words there for anything that still points at it.
     path(
