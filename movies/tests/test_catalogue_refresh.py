@@ -1,10 +1,11 @@
 """What a refresh keeps off a TMDB payload, and what it does when TMDB is out."""
 
 import datetime
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import requests
 from django.test import TestCase
+from django.urls import reverse
 
 from movies.models import Movie
 from movies.services import refresh_movie
@@ -129,3 +130,13 @@ class RefreshMovieTests(TestCase):
         refresh_movie(orphan, connector=connector)
 
         connector.get_movie_details.assert_not_called()
+
+    @patch("movies.services.TMDbConnector")
+    def test_what_was_kept_reaches_the_page(self, connector_cls):
+        connector_cls.return_value = a_connector()
+
+        response = self.client.get(reverse("movie_details", args=[self.movie.id]))
+
+        self.assertContains(response, "media-facts")
+        self.assertContains(response, "$465,516,248")
+        self.assertContains(response, "Universal Pictures")

@@ -9,6 +9,7 @@ from django.views.decorators.http import require_POST
 from django.contrib.auth.decorators import login_required
 from django.utils.html import format_html
 from django.utils.timesince import timesince
+from moviebuff.facts import movie_facts
 from moviebuff.pagination import page_of, paged_render
 from .models import Movie, Watched, Watchlist, CustomWatchlist, CustomWatchlistItem
 from .selectors import (
@@ -96,6 +97,7 @@ def movie_details(request, movie_id):
             'fedi_rating_count': fedi_rating_count,
             'ratings_url': reverse('movie_ratings', args=[movie.id]),
             'more_at': movie_more_at(movie),
+            'facts': movie_facts(movie),
             **movie_rating_strip(movie),
         },
     )

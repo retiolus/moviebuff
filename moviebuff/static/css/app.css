@@ -500,3 +500,75 @@ a.rating-badge:focus-visible {
 /* Keep the wordmarks' shorter height in the row too: the descendant selector
    above would otherwise out-rank .source-icon--wide and stretch them tall. */
 .more-at-link .source-icon--wide { height: 1.18em; }
+
+/* The facts panel: what a title is, as a flat record. Label on the left, what
+   it says on the right, a hairline between rows. It is a description list drawn
+   as two columns, because that is what it is.
+
+   Shared by the film and series pages, so it carries its own heading style
+   rather than borrowing either page's — the two are identical anyway, and a
+   component that only looks right when someone else's stylesheet is loaded is
+   a component waiting to break. */
+.media-facts-title {
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--bs-secondary-color);
+    border-bottom: 1px solid var(--bs-border-color);
+    padding-bottom: 0.35rem;
+}
+
+.media-facts-list {
+    font-size: 0.875rem;
+}
+
+.media-facts-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 1rem;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--bs-border-color);
+}
+
+/* The card's own edge closes the list; a second line there would read as a
+   row with nothing in it. */
+.media-facts-row:last-child {
+    padding-bottom: 0;
+    border-bottom: 0;
+}
+
+.media-facts-label {
+    font-weight: 600;
+    flex-shrink: 0;
+}
+
+/* Five studios or three release dates read as a column, not as a paragraph:
+   one per line, aligned on the edge they share with the label opposite. */
+.media-facts-values {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.15rem;
+    margin: 0;
+    text-align: right;
+    color: var(--bs-secondary-color);
+}
+
+.media-facts-value {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.4rem;
+}
+
+.media-facts-icon {
+    color: var(--bs-tertiary-color);
+}
+
+/* An emoji flag is drawn taller than the words it sits with and would push the
+   line apart; hold it to the size of the text beside it. */
+.media-facts-flag {
+    font-size: 0.95em;
+    line-height: 1;
+}

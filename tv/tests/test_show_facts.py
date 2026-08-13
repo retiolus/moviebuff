@@ -1,9 +1,10 @@
-"""What a show ingest keeps of TMDB beyond a title, anime included."""
+"""What a show ingest keeps of TMDB beyond a title, and what the panel does with it."""
 
 import datetime
 from unittest.mock import Mock
 
 from django.test import TestCase
+from django.urls import reverse
 
 from tv.models import TvShow
 from tv.services import SHOW_SECTIONS, ensure_show
@@ -89,3 +90,27 @@ class ShowIngestTests(TestCase):
         show = ensure_show(37854, connector=a_connector(details))
 
         self.assertIsNone(show.next_air_date)
+
+
+class ShowPanelTests(TestCase):
+    def test_the_panel_reaches_the_show_page(self):
+        show = TvShow.objects.create(
+            tmdb_id=37854,
+            title="One Piece",
+            original_title="ワンピース",
+            status="Returning Series",
+            episode_runtime=24,
+            original_language="ja",
+            is_anime=True,
+            networks=["Fuji TV"],
+            production_countries=[{"code": "JP", "name": "Japan"}],
+        )
+        # A row saved a moment ago is not stale, so the page draws its panel
+        # without reaching for TMDB.
+
+        response = self.client.get(reverse("tv_show", args=[show.id]))
+
+        self.assertContains(response, "media-facts")
+        self.assertContains(response, "Anime")
+        self.assertContains(response, "Fuji TV")
+        self.assertContains(response, "24 minutes")

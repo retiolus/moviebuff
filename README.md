@@ -185,6 +185,12 @@ A film's page carries a strip of outside scores beside the members' own — Rott
 
 The same strip is drawn on a show — Rotten Tomatoes and TMDB, all a series is scored by that way — and on an episode, which takes the TMDB episode score. A season, which no source rates on its own, shows none.
 
+## What a title is
+
+Beside the scores, a film's and a series' page carry a **details panel**: the flat record TMDB keeps on a title. A film gives its status, its theatrical, digital and physical release dates, what it made and what it cost, its original language, the countries that produced it and its studios. A series gives its original title, whether it is anime, its status, when it first aired and when the next episode is due, how long an episode runs, its language, countries and networks.
+
+Everything in it comes off the row the page already loaded, so it draws on the first paint — no fetch, no waiting. It fills in as pages are visited: the fields ride along with the refresh a page already makes, and no title costs an extra request. **A fact that is not known is not drawn**: a row with nothing to say is left out rather than shown empty, and a figure TMDB writes as zero is treated as unknown rather than published as "$0". Anime is read from TMDB's own keyword, the only place it distinguishes anime from animation. Country names come from TMDB and are in English whatever the reader's language.
+
 ## TV shows
 
 Alongside movies, MovieBuff tracks television. A show, its seasons and its episodes are separate pages, catalogued from TMDB the way movies are. **There is no separate TV section**: a series is not a place of its own — it is found through the one search and kept on a member's own page beside their films. A show opens at `/tv/show/<id>/`, a season at `/tv/show/<id>/season/<n>/`, and an episode at `/tv/episode/<id>/` (the old `/tv/` landing forwards to the member's page). The catalogue fills lazily and in bounded steps: opening a show reads it and its season list in one TMDB request, opening a season reads that season's episodes in one more, and nothing walks a whole series inside a request.
