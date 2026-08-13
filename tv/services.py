@@ -242,6 +242,9 @@ def _upsert_season(show, season_number, data):
     season, _ = TvSeason.objects.update_or_create(
         show=show, season_number=season_number, defaults=defaults
     )
+    # Reloaded for the same reason a show is: TMDB writes its dates as strings,
+    # and the row comes back holding what it was handed.
+    season.refresh_from_db()
     return season
 
 
