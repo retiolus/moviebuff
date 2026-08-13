@@ -98,6 +98,21 @@ class MovieTrailTests(TestCase):
             trail_of(response), [("Search", reverse("search")), ("Gladiator", None)]
         )
 
+    def test_a_form_opened_from_a_film_keeps_the_film_and_what_is_above_it(self):
+        get_user_model().objects.create_user(username="ana", password="pw-for-a-test")
+        self.client.login(username="ana", password="pw-for-a-test")
+
+        response = self.client.get(reverse("add_to_watched", args=[self.movie.id]))
+
+        self.assertEqual(
+            trail_of(response),
+            [
+                ("Search", reverse("search")),
+                ("Gladiator", reverse("movie_details", args=[self.movie.id])),
+                ("Log this movie", None),
+            ],
+        )
+
 
 class TvTrailTests(TestCase):
     def setUp(self):
