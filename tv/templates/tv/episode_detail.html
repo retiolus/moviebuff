@@ -1,12 +1,13 @@
 {% extends 'moviebuff/base.html' %}
-{% load i18n static %}
+{% load i18n static trail %}
 
 {% block page_title %}{{ show.title }} · S{{ season.season_number }}E{{ episode.episode_number }}{% endblock %}
 
 {% block breadcrumb %}
 {% if season.name %}{% firstof season.name as season_label %}{% else %}{% blocktranslate asvar season_label with number=season.season_number %}Season {{ number }}{% endblocktranslate %}{% endif %}
 {% blocktranslate asvar episode_label with s=season.season_number e=episode.episode_number %}S{{ s }}E{{ e }}{% endblocktranslate %}
-{% include 'moviebuff/components/breadcrumb.html' with parent_url=season.get_absolute_url parent_label=season_label current=episode_label %}
+{% crumbs season.get_absolute_url season_label as ancestors %}
+{% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current=episode_label %}
 {% endblock %}
 
 {% block head_extra %}<link href="{% static 'tv/tv.css' %}" rel="stylesheet">{% endblock %}

@@ -1,12 +1,13 @@
 {% extends 'moviebuff/base.html' %}
-{% load i18n %}
+{% load i18n trail %}
 
 {% block page_title %}{% blocktranslate with title=movie.title %}Add {{ title }} to a list{% endblocktranslate %}{% endblock %}
 
 {% block breadcrumb %}
 {% url 'movie_details' movie.id as movie_url %}
 {% translate "Add to a list" as here %}
-{% include 'moviebuff/components/breadcrumb.html' with parent_url=movie_url parent_label=movie.title current=here %}
+{% crumbs movie_url movie.title as ancestors %}
+{% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current=here %}
 {% endblock %}
 
 {% block content %}

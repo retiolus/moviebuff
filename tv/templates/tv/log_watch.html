@@ -1,11 +1,12 @@
 {% extends 'moviebuff/base.html' %}
-{% load i18n static %}
+{% load i18n static trail %}
 
 {% block page_title %}{% blocktranslate with subject=subject_label %}Log {{ subject }}{% endblocktranslate %}{% endblock %}
 
 {% block breadcrumb %}
 {% translate "Log" as here %}
-{% include 'moviebuff/components/breadcrumb.html' with parent_url=back_url parent_label=subject_label current=here %}
+{% crumbs back_url subject_label as ancestors %}
+{% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current=here %}
 {% endblock %}
 
 {% block head_extra %}<link href="{% static 'tv/tv.css' %}" rel="stylesheet">{% endblock %}
