@@ -1,5 +1,11 @@
-"""What a movie needs on top of what TMDB hands back from a search."""
+"""Keeping a movie's catalogue record, and what it needs beyond its own row.
 
+Two jobs, both of them about a film and the outside world: refreshing the record
+from TMDB, and giving a page of search results the names TMDB does not put in
+them.
+"""
+
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 import requests
@@ -17,6 +23,63 @@ from moviebuff.ratings import (
     tmdb_badge,
     tmdb_movie_url,
 )
+
+# A film read from TMDB within this window is served from the database, the way
+# a show is. Past it the next reader pays for one refresh.
+CATALOGUE_TTL = 24 * 60 * 60
+
+
+def refresh_movie(movie):
+    """Bring a film's record up to date when it is missing something or stale.
+
+    Returns the movie either way. The page that calls this is the only thing
+    keeping the catalogue current: a film is read from TMDB when it is first
+    opened, and again once a day after that.
+    """
+    if not movie.tmdb_id or not _needs_refresh(movie):
+        return movie
+    connector = TMDbConnector(api_key=settings.TMDB_API_KEY)
+    _apply_details(movie, connector.get_movie_details(movie.tmdb_id))
+    movie.save()
+    # TMDB sends dates as strings and numbers as floats. Reload so the template
+    # renders them with the types the model declares, instead of the raw API
+    # values that only match after a second request.
+    movie.refresh_from_db()
+    return movie
+
+
+def _needs_refresh(movie):
+    """Whether anything the page shows is missing from the row, or simply old."""
+    return (
+        not movie.overview
+        or not movie.release_date
+        or not movie.original_language
+        or not movie.budget
+        or not movie.runtime
+        or not movie.tmdb_vote_average
+        or not movie.tmdb_vote_count
+        or not movie.imdb_id
+        or not movie.tmdb_poster_path
+        or movie.last_updated is None
+        or int(time.time()) - movie.last_updated > CATALOGUE_TTL
+    )
+
+
+def _apply_details(movie, data):
+    """Copy one TMDB payload onto the row, keeping what it does not mention."""
+    movie.title = data.get("title", movie.title)
+    movie.overview = data.get("overview", movie.overview)
+    # TMDB sends an empty string when it has no release date; keep whatever we
+    # already know rather than storing a blank.
+    movie.release_date = data.get("release_date") or movie.release_date
+    movie.original_language = data.get("original_language", movie.original_language)
+    movie.budget = data.get("budget", movie.budget)
+    movie.runtime = data.get("runtime", movie.runtime)
+    movie.tmdb_vote_average = data.get("vote_average", movie.tmdb_vote_average)
+    movie.tmdb_vote_count = data.get("vote_count", movie.tmdb_vote_count)
+    movie.imdb_id = data.get("imdb_id", movie.imdb_id)
+    movie.tmdb_poster_path = data.get("poster_path", movie.poster_path)
+    movie.last_updated = int(time.time())
 
 # Neither the director of a movie nor the names it was released under change. Caching
 # them for a month means a search costs one extra call per unseen result and none at
