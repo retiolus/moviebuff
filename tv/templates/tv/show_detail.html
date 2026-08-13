@@ -54,12 +54,9 @@ episodes below it do, back up to here.{% endcomment %}
             {% if show.original_language %}
               <li class="list-inline-item">{{ show.original_language|upper }}</li>
             {% endif %}
-            {% if show.tmdb_id %}
-              <li class="list-inline-item">{% translate "More at" %}
-                <a href="https://www.themoviedb.org/tv/{{ show.tmdb_id }}" target="_blank" rel="noopener">TMDB</a>
-              </li>
-            {% endif %}
           </ul>
+
+          {% include 'moviebuff/components/more_at.html' %}
 
           <section class="mt-5" aria-labelledby="tv-seasons-title">
             <h2 id="tv-seasons-title" class="tv-section-title mb-2">{% translate "Seasons" %}</h2>
