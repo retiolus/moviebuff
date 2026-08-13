@@ -1,4 +1,5 @@
-"""What a refresh keeps off a TMDB payload, and what it does when TMDB is out."""
+"""How a film enters the catalogue, what a refresh keeps off a TMDB payload, and
+what either does when TMDB is out."""
 
 import datetime
 from unittest.mock import Mock, patch
@@ -52,6 +53,17 @@ PAYLOAD = {
             },
         ]
     },
+}
+
+
+# What TMDB answers for a film it has only announced: a title, and nulls where
+# the summary, the poster and the release date will go.
+ANNOUNCED = {
+    "id": 1241132,
+    "title": "Johnny English 4",
+    "overview": None,
+    "release_date": None,
+    "poster_path": None,
 }
 
 
@@ -121,6 +133,23 @@ class RefreshMovieTests(TestCase):
         self.movie.refresh_from_db()
         self.assertEqual(self.movie.overview, "")
 
+    def test_a_film_tmdb_has_no_poster_for_keeps_an_empty_path(self):
+        # An announced film has no artwork yet, and TMDB says so with a null.
+        connector = a_connector({**PAYLOAD, "poster_path": None, "overview": None})
+
+        refresh_movie(self.movie, connector=connector)
+
+        self.movie.refresh_from_db()
+        self.assertEqual(self.movie.tmdb_poster_path, "")
+
+    @patch("movies.services.TMDbConnector")
+    def test_a_film_without_a_poster_still_has_a_page(self, connector_cls):
+        connector_cls.return_value = a_connector({**PAYLOAD, "poster_path": None})
+
+        response = self.client.get(reverse("movie_details", args=[self.movie.id]))
+
+        self.assertEqual(response.status_code, 200)
+
     def test_a_movie_without_a_tmdb_id_is_never_fetched_for(self):
         connector = a_connector()
         orphan = Movie.objects.create(
@@ -140,3 +169,51 @@ class RefreshMovieTests(TestCase):
         self.assertContains(response, "media-facts")
         self.assertContains(response, "$465,516,248")
         self.assertContains(response, "Universal Pictures")
+
+
+class FirstVisitTests(TestCase):
+    """Opening a search result TMDB knows and this catalogue does not."""
+
+    @patch("movies.views.TMDbConnector")
+    def test_an_announced_film_is_catalogued_and_opened(self, connector_cls):
+        connector_cls.return_value = a_connector(ANNOUNCED)
+
+        response = self.client.get(reverse("handle_movie_redirect", args=[1241132]))
+
+        movie = Movie.objects.get(tmdb_id=1241132)
+        self.assertRedirects(
+            response,
+            reverse("movie_details", args=[movie.id]),
+            fetch_redirect_response=False,
+        )
+        self.assertEqual(movie.title, "Johnny English 4")
+        self.assertEqual(movie.overview, "")
+        self.assertEqual(movie.tmdb_poster_path, "")
+        self.assertIsNone(movie.release_date)
+
+    @patch("movies.views.TMDbConnector")
+    def test_a_film_already_known_is_opened_without_asking_tmdb(self, connector_cls):
+        connector_cls.return_value = a_connector()
+        movie = Movie.objects.create(
+            tmdb_id=98, title="Gladiator", overview="", tmdb_poster_path=""
+        )
+
+        response = self.client.get(reverse("handle_movie_redirect", args=[98]))
+
+        self.assertRedirects(
+            response,
+            reverse("movie_details", args=[movie.id]),
+            fetch_redirect_response=False,
+        )
+        connector_cls.return_value.get_movie_details.assert_not_called()
+
+    @patch("movies.views.TMDbConnector")
+    def test_tmdb_being_unreachable_is_a_missing_page_not_a_crash(self, connector_cls):
+        connector = a_connector()
+        connector.get_movie_details.side_effect = requests.Timeout
+        connector_cls.return_value = connector
+
+        response = self.client.get(reverse("handle_movie_redirect", args=[1241132]))
+
+        self.assertEqual(response.status_code, 404)
+        self.assertFalse(Movie.objects.filter(tmdb_id=1241132).exists())

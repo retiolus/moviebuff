@@ -83,9 +83,9 @@ def _needs_refresh(movie):
 
 def _apply_details(movie, data):
     """Copy one TMDB payload onto the row, keeping what it does not mention."""
-    movie.title = data.get("title", movie.title)
+    movie.title = data.get("title") or movie.title
     movie.original_title = data.get("original_title") or movie.original_title
-    movie.overview = data.get("overview", movie.overview)
+    movie.overview = data.get("overview") or movie.overview
     # TMDB sends an empty string when it has no release date; keep whatever we
     # already know rather than storing a blank.
     movie.release_date = data.get("release_date") or movie.release_date
@@ -100,7 +100,10 @@ def _apply_details(movie, data):
     movie.tmdb_vote_average = data.get("vote_average", movie.tmdb_vote_average)
     movie.tmdb_vote_count = data.get("vote_count", movie.tmdb_vote_count)
     movie.imdb_id = data.get("imdb_id", movie.imdb_id)
-    movie.tmdb_poster_path = data.get("poster_path", movie.poster_path)
+    # TMDB sends a null poster for a film it has no artwork for. The column
+    # holds text, so an announced film keeps an empty path rather than failing
+    # the save the page depends on.
+    movie.tmdb_poster_path = data.get("poster_path") or movie.tmdb_poster_path
     digital, physical = _home_releases(data.get("release_dates"))
     movie.digital_release_date = digital or movie.digital_release_date
     movie.physical_release_date = physical or movie.physical_release_date

@@ -1,6 +1,7 @@
+import requests
 from django.contrib import messages
 from django.shortcuts import render, get_object_or_404, redirect
-from django.http import JsonResponse
+from django.http import Http404, JsonResponse
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
@@ -348,17 +349,24 @@ def view_custom_watchlist(request, watchlist_id):
     )
 
 def handle_tmdb_redirect(request, tmdb_id):
+    """Take a TMDB movie id to its local page, cataloguing the film the first time."""
     movie = Movie.objects.filter(tmdb_id=tmdb_id).first()
-    if movie:
-        return redirect('movie_details', movie_id=movie.id)
-    else:
+    if movie is None:
         tmdb_connector = TMDbConnector(api_key=settings.TMDB_API_KEY)
-        movie_data = tmdb_connector.get_movie_details(tmdb_id)
+        try:
+            movie_data = tmdb_connector.get_movie_details(tmdb_id)
+        except (requests.RequestException, ValueError):
+            # A film out of reach is a page that cannot be shown, not a crash —
+            # the same answer a show's own redirect gives.
+            raise Http404(_("That film could not be found.")) from None
+        # A film TMDB has only announced carries none of this yet: no summary,
+        # no poster, no date. Those columns hold text, never a null, so what is
+        # missing is stored as nothing at all and filled in on a later refresh.
         movie = Movie.objects.create(
-            tmdb_id=movie_data['id'],
-            title=movie_data['title'],
-            overview=movie_data['overview'],
+            tmdb_id=movie_data.get('id') or tmdb_id,
+            title=movie_data.get('title') or '',
+            overview=movie_data.get('overview') or '',
             release_date=movie_data.get('release_date') or None,
-            tmdb_poster_path=movie_data['poster_path']
+            tmdb_poster_path=movie_data.get('poster_path') or '',
         )
-        return redirect('movie_details', movie_id=movie.id)
+    return redirect('movie_details', movie_id=movie.id)

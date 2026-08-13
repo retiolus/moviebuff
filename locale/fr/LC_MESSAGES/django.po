@@ -1224,6 +1224,9 @@ msgstr "Ce changement d'étagère n'a pas pu être appliqué."
 msgid "That show could not be found."
 msgstr "Cette série est introuvable."
 
+msgid "That film could not be found."
+msgstr "Ce film est introuvable."
+
 msgid "Viewing removed."
 msgstr "Visionnage supprimé."
 
