@@ -12,6 +12,22 @@ is why the button is what it hides and not what it adds.
     shelf — what read_shelf() worked out: which shelf, what it was narrowed to,
             which ordering, which way round, and everything it could be instead
 {% endcomment %}
+<div class="shelf-bar">
+{% comment %}Two links rather than a control: each is a page in its own right,
+with an address that says which one it is.{% endcomment %}
+<div class="btn-group btn-group-sm shelf-bar-views" role="group"
+     aria-label="{% translate 'How to show this shelf' %}">
+    <a class="btn btn-outline-secondary{% if shelf.view == 'posters' %} active{% endif %}"
+       href="?tab={{ shelf.shelf }}"{% if shelf.view == 'posters' %} aria-current="page"{% endif %}>
+        <i class="bi bi-grid-3x3-gap-fill me-1" aria-hidden="true"></i>{% translate "Posters" %}
+    </a>
+    <a class="btn btn-outline-secondary{% if shelf.view == 'activity' %} active{% endif %}"
+       href="?tab={{ shelf.shelf }}&amp;view=activity"{% if shelf.view == 'activity' %} aria-current="page"{% endif %}>
+        <i class="bi bi-activity me-1" aria-hidden="true"></i>{% translate "Activity" %}
+    </a>
+</div>
+
+{% if shelf.view == 'posters' %}
 <form class="shelf-controls" method="get">
     <input type="hidden" name="tab" value="{{ shelf.shelf }}">
 
@@ -60,3 +76,5 @@ is why the button is what it hides and not what it adds.
     <button class="btn btn-sm btn-primary shelf-controls-apply" type="submit"
             name="order" value="{{ shelf.order }}">{% translate "Apply" %}</button>
 </form>
+{% endif %}
+</div>

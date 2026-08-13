@@ -60,6 +60,17 @@ already said.
   {% include 'users/components/custom_watchlist_rows.html' %}
 </div>
 
+{% elif shelf.view == 'activity' %}
+{% comment %}The marks a shelf was built from, in the order they were written.
+The switch back to the shelf itself is the one thing above them.{% endcomment %}
+{% include 'moviebuff/components/shelf_controls.html' %}
+<div role="feed" data-infinite-list>
+  {% if not activities %}
+  <p class="text-secondary">{% translate "Nothing said about this shelf yet." %}</p>
+  {% endif %}
+  {% include 'moviebuff/partials/activity_feed.html' %}
+</div>
+
 {% else %}
 {% comment %}Off an empty shelf, where there is nothing to be ordered. What is
 counted is the whole shelf, never the part of it being read.{% endcomment %}

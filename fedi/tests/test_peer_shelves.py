@@ -2,7 +2,8 @@
 
 from datetime import timedelta
 
-from django.test import TestCase
+from django.test import TestCase, override_settings
+from django.urls import reverse
 from django.utils import timezone
 
 from fedi.models import FediRemoteActivity, FediRemoteActor
@@ -211,3 +212,49 @@ class PeerTvShelfTests(PeerShelfTests):
 
         self.assertEqual(shelves[WATCHED], [])
         self.assertEqual(shelves[WATCHLIST], [])
+
+
+@override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
+class PeerShelfViewTests(TestCase):
+    """A peer's shelf can be read as its marks, the way a member's can."""
+
+    def setUp(self):
+        self.peer = FediRemoteActor.objects.create(
+            id=ACTOR_ID, username="bob", host="peer.example", is_moviebuff=True
+        )
+        self.movie = Movie.objects.create(
+            tmdb_id=98, title="Gladiator", tmdb_poster_path="/g.jpg"
+        )
+        FediRemoteActivity.objects.create(
+            remote_actor=self.peer,
+            ap_id=f"{ACTOR_ID}/act/1",
+            type="Create",
+            payload={
+                "id": f"{ACTOR_ID}/act/1",
+                "type": "Create",
+                "object": {
+                    "id": f"{ACTOR_ID}/note/1",
+                    "type": "Note",
+                    "content": "Watched Gladiator.",
+                    "movieAction": "watched",
+                    "movie": {"tmdb_id": 98},
+                },
+            },
+        )
+
+    def page(self, query):
+        return self.client.get(
+            reverse("remote_profile", args=["peer.example", "bob"]) + f"?{query}"
+        ).content.decode()
+
+    def test_a_peer_s_shelf_opens_on_its_posters(self):
+        body = self.page("tab=watched")
+
+        self.assertIn(f'data-item-key="movie-{self.movie.id}"', body)
+
+    def test_a_peer_s_shelf_can_be_read_as_the_marks_behind_it(self):
+        body = self.page("tab=watched&view=activity")
+
+        self.assertNotIn(f'data-item-key="movie-{self.movie.id}"', body)
+        self.assertIn('role="feed"', body)
+        self.assertIn('href="?tab=watched"', body)

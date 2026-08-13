@@ -87,7 +87,7 @@ from fedi.actors.services import create_following, delete_following
 from fedi.services.webfinger import discover_actor
 from moviebuff.logs import log_evt
 from moviebuff.pagination import merge_newest_first, page_of, paged_render
-from moviebuff.shelves import POSTERS_PER_PAGE, read_shelf
+from moviebuff.shelves import POSTERS, POSTERS_PER_PAGE, read_shelf, shelf_view
 from django.contrib import messages
 from django.utils.translation import gettext as _
 
@@ -386,7 +386,9 @@ def remote_profile(request, actor_host, username):
     counts[WATCHED] = len(shelves.get(WATCHED, ()))
     counts[WATCHLIST] = len(shelves.get(WATCHLIST, ()))
 
-    if desired_action and remote_actor.is_moviebuff:
+    on_shelf = desired_action and remote_actor.is_moviebuff
+    shelf = shelf_view(request, tab) if on_shelf else None
+    if on_shelf and shelf["view"] == POSTERS:
         return _peer_shelf_page(
             request, remote_actor, actor_host, username, shelves[tab], tab, counts
         )
@@ -446,6 +448,7 @@ def remote_profile(request, actor_host, username):
         "page_obj": page_obj,
         "next_page_url": next_page_url,
         "active_tab": tab,
+        "shelf": shelf,
         "counts": counts,
         "never_synced": remote_actor.is_moviebuff
         and remote_actor.last_synced_at is None,

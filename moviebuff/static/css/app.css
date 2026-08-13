@@ -228,6 +228,19 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
     white-space: nowrap;
 }
 
+/* Everything above a shelf that says how it is being read: which of its two
+   views, and — under the posters — what it is narrowed to and ordered by. */
+.shelf-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    margin-bottom: 1rem;
+}
+
+/* The two views sit apart from the settings that only apply to one of them. */
+.shelf-bar-views { flex: 0 0 auto; }
+
 /* How a shelf is read, above the shelf. One row of controls that wraps onto a
    second rather than shrinking past what a thumb can hit, and that never grows
    into the width of a desktop: they are a setting, not the content. */
@@ -236,7 +249,7 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
     flex-wrap: wrap;
     align-items: center;
     gap: 0.5rem;
-    margin-bottom: 1rem;
+    margin: 0;
 }
 
 .shelf-controls-label {

@@ -1570,6 +1570,18 @@ msgstr "Rien ne correspond sur cette étagère."
 msgid "Show the whole shelf"
 msgstr "Afficher toute l'étagère"
 
+#: moviebuff/templates/moviebuff/components/shelf_controls.html:18
+msgid "How to show this shelf"
+msgstr "Comment afficher cette étagère"
+
+#: moviebuff/templates/moviebuff/components/shelf_controls.html:22
+msgid "Posters"
+msgstr "Affiches"
+
+#: users/templates/users/user_profile.html:70
+msgid "Nothing said about this shelf yet."
+msgstr "Rien n'a encore été dit sur cette étagère."
+
 #~ msgid "My dashboard"
 #~ msgstr "Mon tableau de bord"
 

@@ -48,6 +48,18 @@ LENGTH = "length"
 ASCENDING = "asc"
 DESCENDING = "desc"
 
+# The two ways a shelf is shown: the titles on it, or the marks it was built
+# from. The first is what a shelf is; the second is what was said along the way,
+# and is why the marks are still reachable from where they landed.
+POSTERS = "posters"
+ACTIVITY = "activity"
+
+
+def shelf_view(request, shelf):
+    """Return which shelf is being read and which of its two views is asked for."""
+    asked = request.GET.get("view", "")
+    return {"shelf": shelf, "view": ACTIVITY if asked == ACTIVITY else POSTERS}
+
 
 def _by_name(card):
     """Order by title, the way a shelf of physical things would be."""
@@ -117,7 +129,7 @@ def arrangement(request, shelf):
         order = DESCENDING if sort in _OPENS_ON_LARGEST else ASCENDING
     descending = order == DESCENDING
     return {
-        "shelf": shelf,
+        **shelf_view(request, shelf),
         "sort": sort,
         "order": order,
         "descending": descending,

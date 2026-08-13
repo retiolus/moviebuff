@@ -114,6 +114,11 @@ class FediActivity(models.Model):
     payload = models.JSONField()
     # What ``payload["object"]["id"]`` says, kept where it can be indexed.
     object_id = models.CharField(max_length=NOTE_ID_MAX, blank=True, default="", db_index=True)
+    # Which shelf the note puts its subject on, worked out on the way out the
+    # way ``FediRemoteActivity`` works it out on the way in. A member's own page
+    # can show the marks behind a shelf rather than the shelf, and picking them
+    # out of the payloads would mean reading every note to draw twenty.
+    action = models.CharField(max_length=20, blank=True, default="")
     visibility = models.CharField(max_length=20, default="public")
     deleted_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -127,12 +132,16 @@ class FediActivity(models.Model):
         ]
 
     def save(self, *args, **kwargs):
+        from fedi.cards import note_action
+
         self.object_id = note_id_of(self.payload)
+        obj = self.payload.get("object") if isinstance(self.payload, dict) else None
+        self.action = note_action(obj) if isinstance(obj, dict) else ""
         fields = kwargs.get("update_fields")
         # An edit rewrites the payload in place and says which columns it
-        # touched; the note it now carries is one of them.
+        # touched; what the note now carries is one of them.
         if fields is not None and "payload" in fields:
-            kwargs["update_fields"] = [*fields, "object_id"]
+            kwargs["update_fields"] = [*fields, "object_id", "action"]
         super().save(*args, **kwargs)
 
 
