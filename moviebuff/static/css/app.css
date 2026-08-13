@@ -197,9 +197,36 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
     padding: 0.5rem 0;
     border-bottom: 1px solid var(--bs-border-color);
     background-color: var(--bs-body-bg);
+    font-size: 0.8125rem;
 }
 
-.app-breadcrumb .breadcrumb { --bs-breadcrumb-divider: '›'; }
+.app-breadcrumb .breadcrumb {
+    --bs-breadcrumb-divider: '›';
+    --bs-breadcrumb-item-padding-x: 0.4rem;
+}
+
+/* Loud enough to be read as a step, quiet enough not to be read as a word. */
+.app-breadcrumb .breadcrumb-item + .breadcrumb-item::before {
+    color: var(--bs-secondary-color);
+    opacity: 0.7;
+}
+
+/* Underlined by every other rule on the site, four of them in a row read as a
+   sentence somebody struck through rather than as a path. The colour still says
+   they are links, and the underline comes back the moment one is aimed at. */
+.app-breadcrumb .breadcrumb-item a { text-decoration: none; }
+
+.app-breadcrumb .breadcrumb-item a:hover,
+.app-breadcrumb .breadcrumb-item a:focus-visible { text-decoration: underline; }
+
+/* A title long enough to fill the line is cut rather than allowed to push the
+   step that names this page out of sight. */
+.app-breadcrumb .breadcrumb-item {
+    max-width: 22rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
 
 /* Now that the footer really reaches the bottom edge, it has to clear the home
    indicator of a phone running the installed app. Below lg the tab bar stands
