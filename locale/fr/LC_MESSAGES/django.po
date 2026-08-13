@@ -865,10 +865,6 @@ msgstr ""
 "Suivez ce que vous regardez, découvrez de nouveaux favoris et partagez vos "
 "critiques — le tout dans une interface simple et rapide."
 
-#: users/templates/users/home.html:18
-msgid "Search for a movie"
-msgstr "Chercher un film"
-
 #: users/templates/users/home.html:19
 msgid "Search for a movie…"
 msgstr "Chercher un film…"
