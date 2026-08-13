@@ -29,17 +29,21 @@ from moviebuff.ratings import (
 CATALOGUE_TTL = 24 * 60 * 60
 
 
-def refresh_movie(movie):
+def refresh_movie(movie, *, connector=None):
     """Bring a film's record up to date when it is missing something or stale.
 
-    Returns the movie either way. The page that calls this is the only thing
-    keeping the catalogue current: a film is read from TMDB when it is first
-    opened, and again once a day after that.
+    Returns the movie either way. TMDB is a third party on the far side of the
+    internet: a refresh that times out leaves the page rendering what is already
+    known rather than failing on it, the way a show's ingest already does.
     """
     if not movie.tmdb_id or not _needs_refresh(movie):
         return movie
-    connector = TMDbConnector(api_key=settings.TMDB_API_KEY)
-    _apply_details(movie, connector.get_movie_details(movie.tmdb_id))
+    connector = connector or TMDbConnector(api_key=settings.TMDB_API_KEY)
+    try:
+        data = connector.get_movie_details(movie.tmdb_id)
+    except (requests.RequestException, ValueError):
+        return movie
+    _apply_details(movie, data)
     movie.save()
     # TMDB sends dates as strings and numbers as floats. Reload so the template
     # renders them with the types the model declares, instead of the raw API
