@@ -11,6 +11,7 @@ from .models import (
     PROVIDER_TMDB,
     PROVIDER_TMDB_EPISODE,
     TMDB_AIRED,
+    FediRemoteTvReview,
     TvEpisode,
     TvExternalId,
     TvSeason,
@@ -355,6 +356,17 @@ def shelved_shows(user, states):
 # the same manual mark the rest of the section keeps, never derived from logs.
 WATCHED_SHELF_STATES = (TvShelf.WATCHED, TvShelf.WATCHING)
 WISHLIST_SHELF_STATES = (TvShelf.WISHLIST,)
+
+
+def remote_reviews(subject):
+    """Return the marks peers published about this subject, most recent first.
+
+    The TV read of ``federated_reviews``: only what reached this server, from
+    accounts someone here follows, filed against the canonical subject.
+    """
+    return FediRemoteTvReview.objects.filter(
+        **{subject_field(subject): subject}
+    ).select_related("remote_actor")
 
 
 def watched_shows(user):

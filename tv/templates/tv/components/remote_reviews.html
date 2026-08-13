@@ -1,0 +1,12 @@
+{% load i18n %}
+{% comment %}What accounts on other servers have said about this subject, when any
+have. Drawn only when there is something to draw, so a single-instance page shows
+nothing extra. Takes `remote_reviews` — the list tv.views built.{% endcomment %}
+{% if remote_reviews %}
+<section class="mt-4" aria-labelledby="tv-remote-reviews-title">
+  <h2 id="tv-remote-reviews-title" class="tv-section-title mb-2">{% translate "From other servers" %}</h2>
+  {% for review in remote_reviews %}
+    {% include 'tv/components/remote_review_row.html' %}
+  {% endfor %}
+</section>
+{% endif %}

@@ -1,0 +1,24 @@
+{% load i18n tv_tags %}
+{% comment %}One mark a peer published about this subject, filed here from a note
+delivered to an account someone on this server follows. Its own server is where
+it was written, so the last line links back out to it.{% endcomment %}
+<article class="d-flex gap-3 py-3 border-bottom">
+  {% if review.avatar_url %}
+    <img src="{{ review.avatar_url }}" class="rounded-circle flex-shrink-0" alt="" loading="lazy" width="40" height="40">
+  {% else %}
+    <span class="rounded-circle flex-shrink-0 bg-body-secondary d-flex align-items-center justify-content-center" aria-hidden="true" style="width:40px;height:40px;"><i class="bi bi-person"></i></span>
+  {% endif %}
+  <div class="flex-grow-1 min-w-0">
+    <p class="mb-1 small d-flex flex-wrap align-items-baseline gap-2">
+      <a class="fw-semibold link-body-emphasis text-decoration-none" href="{{ review.profile_url }}">{{ review.display_name }}</a>
+      <span class="text-secondary">{{ review.handle }}</span>
+      {% include 'moviebuff/partials/state_badge.html' with state=review.state %}
+      {% if review.rating is not None %}{% stars review.rating %}{% endif %}
+      {% if review.date %}<time class="text-secondary" datetime="{{ review.date|date:'c' }}">{{ review.date|date:"DATE_FORMAT" }}</time>{% endif %}
+    </p>
+    {% if review.review %}<p class="mb-1">{{ review.review|linebreaksbr }}</p>{% endif %}
+    <p class="mb-0 small">
+      <a href="{{ review.permalink }}" rel="noopener nofollow" target="_blank">{% translate "Read it where it was written" %}</a>
+    </p>
+  </div>
+</article>

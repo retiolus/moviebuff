@@ -209,7 +209,11 @@ class TvApServingTests(TestCase):
         self.assertIn("Accept", response.headers.get("Vary", ""))
 
 
-@override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
+@override_settings(
+    ACTIVITYPUB_ENABLED=True,
+    ACTIVITYPUB_DOMAIN="https://example.com",
+    ROOT_URLCONF="moviebuff.urls",
+)
 class TvRemoteIngestionTests(TestCase):
     """A peer's TV mark is filed under the local subject; a film's is left alone."""
 
@@ -289,3 +293,10 @@ class TvRemoteIngestionTests(TestCase):
         self.assertTrue(
             FediRemoteTvReview.objects.filter(ap_id="https://peer.example/notes/1").exists()
         )
+
+    def test_a_peer_mark_shows_on_the_show_page(self):
+        upsert_remote_tv_review(self.actor, self._tv_note())
+        body = self.client.get(self.show.get_absolute_url()).content.decode()
+        self.assertIn("From other servers", body)
+        self.assertIn("Great", body)
+        self.assertIn("@bob@peer.example", body)

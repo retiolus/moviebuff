@@ -15,11 +15,12 @@ from django.contrib.auth.decorators import login_required
 from django.db.models import Count
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 from django.views.decorators.vary import vary_on_headers
 
-from fedi.services.tv import tv_ap_object
+from fedi.services.tv import WIRE_STATE_DISPLAY, tv_ap_object
 from fedi.utils import wants_activitypub
 from movies.utils import tmdb_poster_url
 
@@ -29,6 +30,7 @@ from .selectors import (
     episode_logs,
     logged_watch,
     member_rating,
+    remote_reviews,
     season_progress,
     season_rating,
     shelf_state,
@@ -112,6 +114,7 @@ def tv_show(request, show_id):
             "own_log": _own_log(request, show),
             "diary": _diary(request, show),
             "reviews": _reviews(request, show),
+            "remote_reviews": _remote_reviews(show),
             "rating_direct_count": direct_count,
             "rating_shown": rolled if rolled is not None else direct_average,
             "rating_rolled_children": rolled_children,
@@ -156,6 +159,7 @@ def tv_season(request, show_id, season_number):
             "own_log": _own_log(request, season),
             "diary": _diary(request, season),
             "reviews": _reviews(request, season),
+            "remote_reviews": _remote_reviews(season),
             "rating_direct_count": direct_count,
             "rating_shown": rolled if rolled is not None else direct_average,
             "rating_rolled_children": rolled_children,
@@ -185,6 +189,7 @@ def tv_episode(request, episode_id):
             "own_log": _own_log(request, episode),
             "diary": list(_diary(request, episode)),
             "reviews": _reviews(request, episode),
+            "remote_reviews": _remote_reviews(episode),
             "rating_direct_count": direct_count,
             "rating_shown": direct_average,
             "rating_rolled_children": False,
@@ -315,3 +320,29 @@ def _diary(request, subject):
 def _reviews(request, subject):
     exclude = request.user if request.user.is_authenticated else None
     return subject_reviews(subject, exclude_user=exclude)
+
+
+def _remote_reviews(subject):
+    """Return the marks peers published about ``subject`` as rows to draw."""
+    rows = []
+    for review in remote_reviews(subject):
+        actor = review.remote_actor
+        host, username = actor.host, actor.username
+        if host and username:
+            profile_url = reverse("remote_profile", args=[host, username])
+        else:
+            profile_url = actor.profile_url or actor.id
+        rows.append(
+            {
+                "display_name": actor.display_name or username,
+                "handle": f"@{username}@{host}" if host else f"@{username}",
+                "avatar_url": actor.avatar_url,
+                "profile_url": profile_url,
+                "permalink": review.url or review.ap_id,
+                "rating": review.rating,
+                "review": review.review,
+                "date": review.published,
+                "state": WIRE_STATE_DISPLAY.get(review.watch_state, ""),
+            }
+        )
+    return rows
