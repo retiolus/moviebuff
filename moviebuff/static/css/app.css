@@ -228,6 +228,35 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
     white-space: nowrap;
 }
 
+/* How a shelf is read, above the shelf. One row of controls that wraps onto a
+   second rather than shrinking past what a thumb can hit, and that never grows
+   into the width of a desktop: they are a setting, not the content. */
+.shelf-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+}
+
+.shelf-controls-label {
+    margin: 0;
+    color: var(--bs-secondary-color);
+    font-size: 0.8125rem;
+}
+
+.shelf-controls-field {
+    flex: 1 1 9rem;
+    width: auto;
+    min-width: 9rem;
+    max-width: 14rem;
+}
+
+/* Scripting sends the choice as it is made, so the button that would have sent
+   it has nothing left to do. Hidden on the attribute the document sets before
+   anything is drawn, so it is never shown and then taken away. */
+[data-scripted] .shelf-controls-apply { display: none; }
+
 /* Now that the footer really reaches the bottom edge, it has to clear the home
    indicator of a phone running the installed app. Below lg the tab bar stands
    between the two and clears it instead — see the rule that hands the room back. */

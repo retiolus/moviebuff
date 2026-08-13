@@ -1503,6 +1503,42 @@ msgstr "Studios"
 msgid "Theatrical release"
 msgstr "Sortie en salle"
 
+#: moviebuff/shelves.py:67
+msgid "Name"
+msgstr "Nom"
+
+#: moviebuff/shelves.py:68
+msgid "Release date"
+msgstr "Date de sortie"
+
+#: moviebuff/shelves.py:70
+msgid "Length"
+msgstr "Durée"
+
+#: moviebuff/shelves.py:74
+msgid "Recently watched"
+msgstr "Vus récemment"
+
+#: moviebuff/shelves.py:75
+msgid "Recently added"
+msgstr "Ajoutés récemment"
+
+#: moviebuff/templates/moviebuff/components/shelf_controls.html:17
+msgid "Sort by"
+msgstr "Trier par"
+
+#: moviebuff/templates/moviebuff/components/shelf_controls.html:27
+msgid "Reading downwards. Turn the order around."
+msgstr "Ordre décroissant. Inverser l'ordre."
+
+#: moviebuff/templates/moviebuff/components/shelf_controls.html:29
+msgid "Reading upwards. Turn the order around."
+msgstr "Ordre croissant. Inverser l'ordre."
+
+#: moviebuff/templates/moviebuff/components/shelf_controls.html:36
+msgid "Apply"
+msgstr "Appliquer"
+
 #~ msgid "My dashboard"
 #~ msgstr "Mon tableau de bord"
 

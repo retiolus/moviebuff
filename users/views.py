@@ -39,7 +39,14 @@ from fedi.utils_remote import (
 from fedi.utils import enqueue_fanout, ap_actor
 from fedi.selectors import follow_counts, follow_panel, newest_per_note
 from moviebuff.pagination import page_of, paged_render
-from moviebuff.shelves import watched_cards, watchlist_cards
+from moviebuff.shelves import (
+    WATCHED,
+    WATCHLIST,
+    arrange,
+    arrangement,
+    watched_cards,
+    watchlist_cards,
+)
 from fedi.services.webfinger import discover_actor
 from .models import get_or_create_profile
 
@@ -369,21 +376,21 @@ def user_profile(request, username):
     activities = []
     page_obj = None
     next_page_url = ""
+    shelf = None
     fragment = "users/components/poster_card_list.html"
     # What drawing this tab worked out along the way, so the strip of tabs above
     # it does not go and ask the database the same question over again.
     known_counts = {}
 
-    if tab == "watched":
+    if tab in (WATCHED, WATCHLIST):
+        shelf = arrangement(request, tab)
+        cards = (watched_cards if tab == WATCHED else watchlist_cards)(user)
+        # What the tab above says, and what decides whether there is anything to
+        # be ordered: the whole shelf, not the part of it being read.
+        shelf["holds"] = known_counts[tab] = len(cards)
         page_obj, next_page_url = page_of(
-            request, watched_cards(user), PROFILE_POSTERS_PER_PAGE
+            request, arrange(cards, shelf), PROFILE_POSTERS_PER_PAGE
         )
-        known_counts["watched"] = page_obj.paginator.count
-    elif tab == "watchlist":
-        page_obj, next_page_url = page_of(
-            request, watchlist_cards(user), PROFILE_POSTERS_PER_PAGE
-        )
-        known_counts["watchlist"] = page_obj.paginator.count
     elif tab == "lists":
         fragment = "users/components/custom_watchlist_rows.html"
         page_obj, next_page_url = page_of(
@@ -474,6 +481,7 @@ def user_profile(request, username):
             "page_obj": page_obj,
             "next_page_url": next_page_url,
             "active_tab": tab,
+            "shelf": shelf,
             "counts": SimpleLazyObject(
                 lambda: _profile_counts(
                     user, actor, include_followers=is_owner, known=known_counts

@@ -1,0 +1,37 @@
+{% load i18n %}
+{% comment %}
+How a shelf is read, above the shelf it reads.
+
+A plain GET form, so the answer ends up in the address: what continues the list
+further down asks for the same thing, the back button returns to the previous
+reading, and the page can be sent to somebody exactly as it is being read.
+Scripting only takes the button away — the choice is sent as it is made — which
+is why the button is what it hides and not what it adds.
+
+    shelf — what arrangement() worked out: which shelf, which ordering, which
+            way round, and everything the shelf offers to be read by
+{% endcomment %}
+<form class="shelf-controls" method="get">
+    <input type="hidden" name="tab" value="{{ shelf.shelf }}">
+    <label class="shelf-controls-label" for="shelf-sort">{% translate "Sort by" %}</label>
+    <select class="form-select form-select-sm shelf-controls-field" id="shelf-sort"
+            name="sort" data-shelf-control>
+        {% for option in shelf.options %}
+        <option value="{{ option.key }}"{% if option.key == shelf.sort %} selected{% endif %}>{{ option.label }}</option>
+        {% endfor %}
+    </select>
+    {% comment %}Named by the state it is in and the thing it does, because the
+    arrow says the first only to whoever can see it.{% endcomment %}
+    {% if shelf.descending %}
+      {% translate "Reading downwards. Turn the order around." as flip_label %}
+    {% else %}
+      {% translate "Reading upwards. Turn the order around." as flip_label %}
+    {% endif %}
+    <button class="btn btn-sm btn-outline-secondary shelf-controls-flip" type="submit"
+            name="order" value="{{ shelf.flipped }}" title="{{ flip_label }}">
+        <i class="bi bi-sort-{% if shelf.descending %}down{% else %}up{% endif %}" aria-hidden="true"></i>
+        <span class="visually-hidden">{{ flip_label }}</span>
+    </button>
+    <button class="btn btn-sm btn-primary shelf-controls-apply" type="submit"
+            name="order" value="{{ shelf.order }}">{% translate "Apply" %}</button>
+</form>

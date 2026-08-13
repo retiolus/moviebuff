@@ -49,6 +49,19 @@ class Movie(models.Model):
         return path
 
     @property
+    def runtime_minutes(self):
+        """How long the film runs, or ``None`` when nobody knows.
+
+        TMDB hands its runtime over as a number and sends ``0`` for a film it
+        has no length for, which is not a film that lasts no time.
+        """
+        try:
+            minutes = int(self.runtime)
+        except (TypeError, ValueError):
+            return None
+        return minutes or None
+
+    @property
     def original_language_name(self):
         """Return the readable language name, falling back to the raw TMDB code."""
         return language_name(self.original_language)
