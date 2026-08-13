@@ -9,6 +9,9 @@ pointing at the subject's page for a server that knows nothing of shows.
 
 from __future__ import annotations
 
+from django.utils.dateparse import parse_datetime
+
+from fedi.services.movies import MAX_REVIEW_CHARS, rating_of, watched_date_of
 from fedi.utils import absolute_url
 
 AS2 = "https://www.w3.org/ns/activitystreams"
@@ -244,3 +247,58 @@ def ensure_subject_from_note(obj: dict, *, allow_fetch: bool = False):
             return subject
     href, _ = tv_reference(obj)
     return local_tv_subject(href) if href else None
+
+
+def upsert_remote_tv_review(remote_actor, obj: dict, *, allow_fetch: bool = True):
+    """File a peer's TV mark under the local subject, or drop it if it says nothing.
+
+    The TV analogue of :func:`fedi.services.movies.upsert_remote_review`. An edit
+    reaches us as an ``Update`` naming the same note, so the row is replaced; an
+    edit that empties the grade, the text and the standing leaves nothing worth
+    showing, and the row goes with it. A note that is not a TV mark is left alone.
+    """
+    from tv.models import FediRemoteTvReview, subject_field
+
+    ap_id = obj.get("id")
+    if not isinstance(ap_id, str) or not ap_id or not is_tv_note(obj):
+        return None
+
+    subject = ensure_subject_from_note(obj, allow_fetch=allow_fetch)
+    rating = rating_of(obj)
+    review = obj.get("review")
+    review = review.strip()[:MAX_REVIEW_CHARS] if isinstance(review, str) else ""
+    wire_state = watch_state_of(obj)
+
+    if subject is None or (rating is None and not review and not wire_state):
+        FediRemoteTvReview.objects.filter(ap_id=ap_id).delete()
+        return None
+
+    url = obj.get("url")
+    published = obj.get("published")
+    defaults = {
+        "remote_actor": remote_actor,
+        "show": None,
+        "season": None,
+        "episode": None,
+        "rating": rating,
+        "review": review,
+        "watch_state": wire_state,
+        "watched_date": watched_date_of(obj),
+        "published": parse_datetime(published) if isinstance(published, str) else None,
+        "url": url if isinstance(url, str) else "",
+    }
+    defaults[subject_field(subject)] = subject
+    remote_review, _ = FediRemoteTvReview.objects.update_or_create(
+        ap_id=ap_id, defaults=defaults
+    )
+    return remote_review
+
+
+def forget_remote_tv_review(object_id: str) -> int:
+    """Drop the TV mark a peer deleted (ActivityPub §6.4)."""
+    from tv.models import FediRemoteTvReview
+
+    if not object_id:
+        return 0
+    removed, _ = FediRemoteTvReview.objects.filter(ap_id=object_id).delete()
+    return removed

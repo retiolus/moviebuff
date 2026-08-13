@@ -7,8 +7,10 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from fedi.cards import build_card
-from fedi.models import FediActivity
-from tv.models import TvEpisode, TvSeason, TvShow
+from fedi.models import FediActivity, FediRemoteActor
+from fedi.services.remote_sync import _store
+from fedi.services.tv import forget_remote_tv_review, upsert_remote_tv_review
+from tv.models import FediRemoteTvReview, TvEpisode, TvSeason, TvShow
 from tv.services import clear_shelf, quick_watch, set_shelf
 
 
@@ -205,3 +207,85 @@ class TvApServingTests(TestCase):
         response = self.client.get(self.show.get_absolute_url())
         self.assertEqual(response.status_code, 200)
         self.assertIn("Accept", response.headers.get("Vary", ""))
+
+
+@override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
+class TvRemoteIngestionTests(TestCase):
+    """A peer's TV mark is filed under the local subject; a film's is left alone."""
+
+    def setUp(self):
+        self.show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
+        self.actor = FediRemoteActor.objects.create(
+            id="https://peer.example/actors/bob", username="bob", host="peer.example"
+        )
+
+    def _tv_note(self, **over):
+        note = {
+            "id": "https://peer.example/notes/1",
+            "type": "Note",
+            "tv": {"type": "show", "tmdb_id": 1396},
+            "tag": [
+                {
+                    "type": "TVShow",
+                    "href": "https://peer.example/tv/show/9/",
+                    "name": "Breaking Bad",
+                }
+            ],
+            "watchState": "complete",
+            "rating": 4.5,
+            "review": "Great",
+            "url": "https://peer.example/notes/1",
+            "published": "2026-08-13T10:00:00Z",
+        }
+        note.update(over)
+        return note
+
+    def test_a_peer_mark_is_filed_under_the_local_show(self):
+        upsert_remote_tv_review(self.actor, self._tv_note())
+
+        review = FediRemoteTvReview.objects.get(ap_id="https://peer.example/notes/1")
+        self.assertEqual(review.show, self.show)
+        self.assertEqual(review.rating, 4.5)
+        self.assertEqual(review.watch_state, "complete")
+        self.assertEqual(review.review, "Great")
+
+    def test_an_edit_replaces_the_same_row(self):
+        upsert_remote_tv_review(self.actor, self._tv_note())
+        upsert_remote_tv_review(self.actor, self._tv_note(rating=2.0, review="Changed"))
+
+        review = FediRemoteTvReview.objects.get(ap_id="https://peer.example/notes/1")
+        self.assertEqual(review.rating, 2.0)
+        self.assertEqual(FediRemoteTvReview.objects.count(), 1)
+
+    def test_an_empty_mark_files_nothing(self):
+        upsert_remote_tv_review(
+            self.actor, self._tv_note(rating=None, review="", watchState="")
+        )
+        self.assertFalse(FediRemoteTvReview.objects.exists())
+
+    def test_a_movie_note_is_not_filed_as_a_tv_review(self):
+        movie_note = {
+            "id": "https://peer.example/notes/2",
+            "type": "Note",
+            "movie": {"tmdb_id": 550},
+            "tag": [{"type": "Movie", "href": "https://peer.example/movies/details/3/"}],
+            "rating": 5.0,
+        }
+        upsert_remote_tv_review(self.actor, movie_note)
+        self.assertFalse(FediRemoteTvReview.objects.exists())
+
+    def test_a_delete_forgets_the_mark(self):
+        upsert_remote_tv_review(self.actor, self._tv_note())
+        forget_remote_tv_review("https://peer.example/notes/1")
+        self.assertFalse(FediRemoteTvReview.objects.exists())
+
+    def test_storing_a_remote_activity_files_its_tv_mark(self):
+        payload = {
+            "id": "https://peer.example/activities/1",
+            "type": "Create",
+            "object": self._tv_note(),
+        }
+        _store(self.actor, payload["id"], payload)
+        self.assertTrue(
+            FediRemoteTvReview.objects.filter(ap_id="https://peer.example/notes/1").exists()
+        )
