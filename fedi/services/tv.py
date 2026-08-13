@@ -43,9 +43,11 @@ SHELF_STATE_TO_WIRE = {
 }
 WIRE_TO_SHELF_STATE = {wire: shelf for shelf, wire in SHELF_STATE_TO_WIRE.items()}
 
-# What a card says a show is to whoever posted it, one word per wire state.
+# What a card says a show is to whoever posted it, in the badge's own words: the
+# wire spells the shelf "wishlist", the badge spells it "watchlist" the way a
+# movie's does, so a show on the list gets the same badge a movie does.
 WIRE_STATE_DISPLAY = {
-    WIRE_WISHLIST: "wishlist",
+    WIRE_WISHLIST: "watchlist",
     WIRE_PROGRESS: "watching",
     WIRE_COMPLETE: "watched",
     WIRE_DROPPED: "dropped",

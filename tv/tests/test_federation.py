@@ -243,7 +243,12 @@ class TvCardRenderingTests(TestCase):
     def test_a_wishlist_mark_carries_the_watchlist_badge_state(self):
         set_shelf(self.user, self.show, "wishlist")
         card = build_card(FediActivity.objects.get(actor=self.user.fediactor).payload["object"])
-        self.assertEqual(card["state"], "wishlist")
+        self.assertEqual(card["state"], "watchlist")
+
+    def test_a_wishlist_mark_draws_the_watchlist_badge_in_the_feed(self):
+        set_shelf(self.user, self.show, "wishlist")
+        body = self.client.get(reverse("local_timeline")).content.decode()
+        self.assertIn("state-badge state-watchlist", body)
 
 
 @override_settings(
