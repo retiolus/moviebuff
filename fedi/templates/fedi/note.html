@@ -16,9 +16,14 @@ the card pointing at the page it was already on.
 {% block breadcrumb %}
 {% if owner %}
 {% url 'actor' owner.username as owner_url %}
-{% translate "Activity" as fallback %}
-{% crumbs owner_url "@"|add:owner.username as ancestors %}
-{% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current=card.headline|default:fallback %}
+{% translate "Activity" as here %}
+{% comment %}The title used to end the trail, which is the one place a name is
+not a link — so a permalink about a film we hold said its name and refused to
+open it. It is a step now, and the activity itself is the end. A film this
+server does not hold has no local page to step through, and local_href is
+empty for it, which drops it rather than sending the trail off-site.{% endcomment %}
+{% crumbs owner_url "@"|add:owner.username card.local_href card.headline as ancestors %}
+{% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current=here %}
 {% endif %}
 {% endblock %}
 

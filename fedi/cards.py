@@ -217,6 +217,11 @@ def build_card(
         "author_handle": author_handle,
         "author_url": author_url,
         "movie_id": getattr(movie, "id", None),
+        # Empty unless this server holds the title, which is what tells a
+        # permalink whether the trail may step through it. ``href`` cannot: it
+        # falls back to the peer's own address, and a trail that walks off the
+        # site is worse than one that stops.
+        "local_href": movie_page,
     }
 
 
@@ -235,11 +240,12 @@ def _tv_card(obj: dict, *, created, replies, visibility, author_handle, author_u
         # A subject held but not yet enriched carries no title; fall back to the
         # peer's name so the card's link to our page is never blank.
         headline = tv_subject_label(subject, level) or tag_name
-        href = subject.get_absolute_url()
+        href = local_href = subject.get_absolute_url()
         poster = show_of(subject, level).poster_url_card
     else:
         headline = tag_name
         href = tag_href or obj.get("url") or note_id
+        local_href = ""
         poster = _attachment_url(obj)
 
     state = WIRE_STATE_DISPLAY.get(watch_state_of(obj), "")
@@ -271,6 +277,8 @@ def _tv_card(obj: dict, *, created, replies, visibility, author_handle, author_u
         "author_handle": author_handle,
         "author_url": author_url,
         "movie_id": None,
+        # See the movie card: empty when the show is not one of ours.
+        "local_href": local_href,
     }
 
 

@@ -14,9 +14,10 @@ from html.parser import HTMLParser
 
 from django.contrib.auth import get_user_model
 from django.template import Context, Template, TemplateSyntaxError
-from django.test import SimpleTestCase, TestCase
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
+from fedi.models import FediActivity
 from movies.models import Movie
 from tv.models import TvEpisode, TvSeason, TvShow
 
@@ -191,4 +192,68 @@ class TvTrailTests(TestCase):
         self.assertEqual(
             [label for label, _ in trail_of(response)],
             ["Search", "Game of Thrones", "Season 1", "S1E1", "Log"],
+        )
+
+
+@override_settings(
+    ACTIVITYPUB_ENABLED=True,
+    ACTIVITYPUB_DOMAIN="https://example.com",
+    ROOT_URLCONF="moviebuff.urls",
+)
+class PermalinkTrailTests(TestCase):
+    """A note about a film: the film is a step, and the note is where you are."""
+
+    NOTE_ID = "https://example.com/notes/11111111-2222-3333-4444-555555555555"
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username="alice", password="pw-for-a-test"
+        )
+        profile = self.user.userprofile
+        profile.fedi_enabled = True
+        profile.save()
+        self.movie = Movie.objects.create(
+            tmdb_id=98, title="Gladiator", overview="x", tmdb_poster_path=""
+        )
+        self.movie_url = reverse("movie_details", args=[self.movie.id])
+
+    def a_note(self, content):
+        FediActivity.objects.create(
+            actor=self.user.fediactor,
+            ap_id="https://example.com/activity/1",
+            type="Create",
+            visibility="public",
+            payload={
+                "id": "https://example.com/activity/1",
+                "type": "Create",
+                "actor": self.user.fediactor.actor_id,
+                "object": {"id": self.NOTE_ID, "type": "Note", "content": content},
+            },
+        )
+        return self.client.get(
+            reverse("note_object", args=[self.NOTE_ID.rsplit("/", 1)[-1]])
+        )
+
+    def test_the_film_a_note_is_about_is_a_step_and_not_the_end(self):
+        # It used to end the trail, which is the one place a name is not a
+        # link: the page named a film we hold and would not open it.
+        response = self.a_note(f'Watched <a href="https://example.com{self.movie_url}">it</a>')
+
+        self.assertEqual(
+            trail_of(response),
+            [
+                ("@alice", reverse("actor", args=["alice"])),
+                ("Gladiator", self.movie_url),
+                ("Activity", None),
+            ],
+        )
+
+    def test_a_film_this_server_does_not_hold_is_left_out_of_the_trail(self):
+        # There is no local page to step through, and a trail that walks off
+        # the site is worse than one that stops early.
+        response = self.a_note("Watched something on another server.")
+
+        self.assertEqual(
+            trail_of(response),
+            [("@alice", reverse("actor", args=["alice"])), ("Activity", None)],
         )
