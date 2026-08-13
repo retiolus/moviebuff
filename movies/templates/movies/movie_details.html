@@ -216,17 +216,7 @@
                 </p>
               {% endif %}
 
-              {% if movie.tmdb_vote_average %}
-                <div class="d-flex justify-content-between align-items-baseline border-top mt-3 pt-3">
-                  <span class="small text-secondary">TMDB</span>
-                  <span><span class="fw-semibold">{{ movie.tmdb_vote_average|floatformat:1 }}</span><span class="small text-secondary">/10</span></span>
-                </div>
-                {% if movie.tmdb_vote_count %}
-                  <p class="small text-secondary mb-0">
-                    {% blocktranslate count counter=movie.tmdb_vote_count %}{{ counter }} vote{% plural %}{{ counter }} votes{% endblocktranslate %}
-                  </p>
-                {% endif %}
-              {% endif %}
+              {% include 'moviebuff/components/rating_badges.html' %}
             </div>
           </section>
         </div>

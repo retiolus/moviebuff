@@ -413,3 +413,50 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
 /* An entry put away while it is far off screen keeps the height it had, so the
    list around it does not move. */
 [data-page-aside] { overflow: hidden; }
+
+/* The external rating strip, drawn on a movie or show page: each source's mark
+   beside its score, the way the sites themselves show them. Shared, so a film
+   and a series read the same. The scores come from moviebuff.ratings; the strip
+   fills itself in through HTMX and never holds up the page. */
+.rating-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+}
+
+/* Only a strip that actually carries a badge draws its separator, so an empty
+   one — a season, or a title no source knew — leaves no rule hanging. */
+.rating-badges:has(.rating-badge) {
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--bs-border-color);
+}
+
+.rating-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35em;
+    padding: 0.2em 0.55em 0.2em 0.4em;
+    border: 1px solid var(--bs-border-color-translucent);
+    border-radius: var(--bs-border-radius-pill);
+    background-color: var(--bs-tertiary-bg);
+    font-size: 0.9rem;
+    font-weight: 600;
+    line-height: 1.4;
+    /* Icon and score are one reading of one source; a wrap between them would
+       read as two things. */
+    white-space: nowrap;
+}
+
+.rating-badge-icon {
+    height: 1.25em;
+    width: auto;
+    flex-shrink: 0;
+}
+
+/* A wordmark (IMDb, TMDB) is wider than tall; sitting it a touch shorter lines
+   its cap height up with the pictorial marks beside it. */
+.rating-badge-icon--wide { height: 1.05em; }
+
+.rating-badge-score { font-variant-numeric: tabular-nums; }

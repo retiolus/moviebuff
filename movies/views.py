@@ -23,6 +23,7 @@ from .selectors import (
 from connectors.tmdb_connector import TMDbConnector
 from django.conf import settings
 from .forms import WatchedForm, WatchlistForm
+from .services import movie_rating_strip, movie_ratings_fetch
 from fedi.models import FediReply
 from fedi.services.movies import movie_ap_object
 from fedi.utils import wants_activitypub
@@ -131,10 +132,28 @@ def movie_details(request, movie_id):
             'fedi_reviews': [_remote_review_row(entry) for entry in federated_reviews(movie)],
             'fedi_rating_average': fedi_average,
             'fedi_rating_count': fedi_rating_count,
+            'ratings_url': reverse('movie_ratings', args=[movie.id]),
+            **movie_rating_strip(movie),
         },
     )
     response['Vary'] = 'Accept'
     return response
+
+
+def movie_ratings(request, movie_id):
+    """Fetch and cache a movie's external badges, returning just the strip.
+
+    The page renders without waiting on Rotten Tomatoes or IMDb; HTMX asks this
+    for the badges once the page is up, and a reader without script keeps the
+    TMDB score the page already showed.
+    """
+    movie = get_object_or_404(Movie, id=movie_id)
+    badges = movie_ratings_fetch(movie, client_ip=request.META.get('REMOTE_ADDR', ''))
+    return render(
+        request,
+        'moviebuff/components/rating_badges.html',
+        {'rating_badges': badges, 'ratings_warm': True},
+    )
 
 
 def _review_row(entry, own=False, meta=None):

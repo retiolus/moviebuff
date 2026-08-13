@@ -24,6 +24,7 @@ urlpatterns = [
     ),
     path('watched/simple/add/<int:movie_id>/', views.add_watched, name='add_watched'),
     path('details/<int:movie_id>/', views.movie_details, name='movie_details'),
+    path('details/<int:movie_id>/ratings/', views.movie_ratings, name='movie_ratings'),
     path('search/tmdb/<int:tmdb_id>/', views.handle_tmdb_redirect, name='handle_movie_redirect'),
     path(
         'custom_watchlist/remove/<int:movie_id>/<int:watchlist_id>/',
