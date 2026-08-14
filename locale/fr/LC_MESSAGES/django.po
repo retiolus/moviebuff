@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-15 01:30+0200\n"
+"POT-Creation-Date: 2026-08-15 01:37+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -1459,8 +1459,8 @@ msgstr "Aucune note"
 
 #: movies/templates/movies/components/remote_review_row.html
 #: tv/templates/tv/components/remote_review_row.html
-msgid "Read it where it was written"
-msgstr "Lire là où c'est écrit"
+msgid "Read it on the original page"
+msgstr "Lire sur la page d'origine"
 
 #: movies/templates/movies/components/review_row.html
 #: tv/templates/tv/components/watch_row.html

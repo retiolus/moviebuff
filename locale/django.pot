@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-15 01:31+0200\n"
+"POT-Creation-Date: 2026-08-15 01:37+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1401,7 +1401,7 @@ msgstr ""
 
 #: movies/templates/movies/components/remote_review_row.html
 #: tv/templates/tv/components/remote_review_row.html
-msgid "Read it where it was written"
+msgid "Read it on the original page"
 msgstr ""
 
 #: movies/templates/movies/components/review_row.html
