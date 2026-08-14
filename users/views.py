@@ -12,7 +12,9 @@ from django.http import (
 )
 from django.db.models import Count, Prefetch
 from django.utils import timezone
+from django.utils import translation
 from django.utils.functional import SimpleLazyObject
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
 from uuid import uuid4
 from hashlib import md5
@@ -50,7 +52,7 @@ from moviebuff.shelves import (
     watchlist_cards,
 )
 from fedi.services.webfinger import discover_actor
-from .models import get_or_create_profile
+from .models import UserProfile, get_or_create_profile
 
 def home(request):
     """Show the landing page, or the feed to whoever is already signed in."""
@@ -561,6 +563,51 @@ def delete_activity(request, username):
 
 SETTINGS_TABS = ("account", "federation", "privacy")
 
+
+def set_language_cookie(response, language):
+    """Carry a language choice in the cookie, so it survives signing out.
+
+    A member's profile is the durable record, but it is unreadable to a visitor
+    who has just logged out or has no account at all; the cookie is what those
+    pages are served from.
+    """
+    if language:
+        response.set_cookie(
+            settings.LANGUAGE_COOKIE_NAME,
+            language,
+            max_age=settings.LANGUAGE_COOKIE_AGE,
+            path=settings.LANGUAGE_COOKIE_PATH,
+            domain=settings.LANGUAGE_COOKIE_DOMAIN,
+            secure=settings.LANGUAGE_COOKIE_SECURE,
+            httponly=settings.LANGUAGE_COOKIE_HTTPONLY,
+            samesite=settings.LANGUAGE_COOKIE_SAMESITE,
+        )
+    else:
+        response.delete_cookie(settings.LANGUAGE_COOKIE_NAME)
+    return response
+
+
+@require_POST
+def set_language(request):
+    """Switch the interface language, for members and signed-out visitors alike."""
+    language = request.POST.get("language", "")
+    if language and language not in dict(settings.LANGUAGES):
+        return HttpResponseBadRequest("Unknown language")
+    # Only ever come back to this site: `next` arrives from the form, and a
+    # redirect that trusts it is an open redirect.
+    target = request.POST.get("next") or request.META.get("HTTP_REFERER") or "/"
+    if not url_has_allowed_host_and_scheme(
+        target, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    ):
+        target = "/"
+    if request.user.is_authenticated:
+        UserProfile.objects.filter(user=request.user).update(language=language)
+    # The next page is rendered from the cookie, but anything already queued for
+    # it — a flash message — is translated as it is written, so switch now.
+    translation.activate(language or settings.LANGUAGE_CODE)
+    return set_language_cookie(redirect(target), language)
+
+
 FEDERATION_SWITCHES = (
     "fedi_enabled",
     "fedi_discoverable",
@@ -606,12 +653,28 @@ def settings_view(request):
             if profile.progress_includes_specials != specials:
                 profile.progress_includes_specials = specials
                 updated_fields.append("progress_includes_specials")
+            # A select always submits, so an absent key is a form that does not
+            # carry the field at all — not a member clearing their choice, which
+            # arrives as the empty string.
+            if "language" in request.POST:
+                language = request.POST["language"]
+                if (not language or language in dict(settings.LANGUAGES)) and (
+                    profile.language != language
+                ):
+                    profile.language = language
+                    updated_fields.append("language")
+                    # The confirmation below is translated as it is written, one
+                    # request before the new language would otherwise take effect.
+                    translation.activate(language or settings.LANGUAGE_CODE)
         if updated_fields:
             profile.save(update_fields=updated_fields)
         messages.success(request, _("Settings saved."))
         # Back to the panel the form was in: saving a federation switch used to
         # answer with the account panel, so there was no way to save and stay.
-        return redirect(f"{reverse('settings')}?tab={tab}")
+        response = redirect(f"{reverse('settings')}?tab={tab}")
+        if tab == "account":
+            set_language_cookie(response, profile.language)
+        return response
 
     return render(request, "users/settings.html", {"profile": profile, "tab": tab})
 
