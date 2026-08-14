@@ -33,6 +33,7 @@ from .utils import (
     save_activity,
 )
 from .utils_actor import canonicalize_local_actor
+from .services.marks import forget_mark, record_mark
 from .services.remote_sync import forget_remote_object, record_remote_activity
 from .services.replies import forget_reply, ingest_reply
 from moviebuff.logs import log_evt
@@ -213,9 +214,32 @@ def process_inbox_activity(self, inbox_activity_id):
                     inbox_activity_id=rec.id,
                     remote_actor_id=remote_actor_id,
                 )
+            elif forget_mark(obj, remote_actor_id or ""):
+                log_evt(
+                    "inbox.undo.mark",
+                    inbox_activity_id=rec.id,
+                    remote_actor_id=remote_actor_id,
+                )
             rec.status = FediInboxActivity.PROCESSED
             rec.last_error = ""
             rec.save(update_fields=["status", "last_error"])
+            return True
+
+        if activity_type in ("Like", "Announce"):
+            # A mark belongs to the note it names, whoever left it: somebody
+            # who likes a post is not somebody this server follows.
+            kept = record_mark(activity, remote_actor_id or "")
+            rec.status = FediInboxActivity.PROCESSED
+            rec.last_error = ""
+            rec.save(update_fields=["status", "last_error"])
+            log_evt(
+                "inbox.mark.processed",
+                inbox_activity_id=rec.id,
+                type=activity_type,
+                remote_actor_id=remote_actor_id,
+                object_id=obj_id,
+                kept=kept,
+            )
             return True
 
         if activity_type == "Follow":
@@ -326,7 +350,7 @@ def process_inbox_activity(self, inbox_activity_id):
             )
             return True
 
-        if activity_type in ("Create", "Update", "Delete", "Announce"):
+        if activity_type in ("Create", "Update", "Delete"):
             # An answer to one of our notes is addressed to us, whoever wrote
             # it, so it is taken before the question of who follows whom.
             answered = False

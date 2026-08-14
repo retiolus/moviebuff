@@ -165,6 +165,8 @@ Most of those arrive at `POST /inbox`, the shared inbox, which every peer prefer
 
 Notes gathered this way feed the "subscribed" timeline and the remote profile's Activity, Watched and Watchlist tabs, ordered by creation time and deduplicated by object identifier. Local activities in that timeline are filtered to public and followers-only; remote ones are shown as received, since a remote server sends only what it has decided we may see.
 
+A `Like` or an `Announce` on a local note is kept whoever left it — somebody who likes a post is not somebody this server follows — and published by the note's `likes` and `shares` collections (ActivityPub §5.7 and §5.8). A mark naming a note this server does not serve is acknowledged and dropped, so the collections cannot be filled with marks on objects nobody here published; the same mark twice leaves one row, keyed on its id; and an `Undo` takes back only what its own sender left.
+
 ## Installable web app
 
 Every page advertises a web app manifest and registers a service worker, so MovieBuff installs from the browser and opens full screen from the home screen of a phone. It starts at `/`, which sends whoever is signed in to their own page and shows everyone else the landing page. Three endpoints serve it:

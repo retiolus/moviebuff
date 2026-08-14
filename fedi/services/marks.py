@@ -1,0 +1,64 @@
+"""What a peer puts on one of our notes: a ``Like``, or the ``Announce`` that boosts it.
+
+ActivityPub §5.7 and §5.8 give a note a ``likes`` and a ``shares`` collection,
+and this is what fills them. A mark is kept only when it names a note this
+server actually serves — otherwise anyone could fill the table with marks on
+objects nobody here has ever published.
+"""
+
+from fedi.models import FediLike, FediShare
+from fedi.services.replies import local_note_activity
+from fedi.utils import normalize_ap_id
+
+MARKS = {"Like": FediLike, "Announce": FediShare}
+
+
+def _marked_note(activity: dict) -> str:
+    """Return the note an activity marks, whether written bare or as an object."""
+    obj = activity.get("object")
+    note_id = obj.get("id") if isinstance(obj, dict) else obj
+    return note_id if isinstance(note_id, str) else ""
+
+
+def record_mark(activity: dict, actor_id: str) -> bool:
+    """Store a Like or an Announce a peer put on a local note.
+
+    Keyed on the activity id, so the same delivery twice leaves one row.
+    Returns whether anything was kept.
+    """
+    model = MARKS.get(activity.get("type", ""))
+    ap_id = activity.get("id")
+    note_id = _marked_note(activity)
+    if not model or not ap_id or not actor_id or not local_note_activity(note_id):
+        return False
+    model.objects.update_or_create(
+        ap_id=ap_id,
+        defaults={
+            "parent_note_id": normalize_ap_id(note_id),
+            "actor_id": actor_id,
+            "raw": activity,
+        },
+    )
+    return True
+
+
+def forget_mark(undone, actor_id: str) -> bool:
+    """Drop the Like or Announce an Undo takes back (ActivityPub §7.12).
+
+    The object may be the whole activity or only its id, so a bare id is looked
+    for under both marks. Only the peer that left one can take it back.
+    """
+    if isinstance(undone, dict):
+        ap_id = undone.get("id")
+        model = MARKS.get(undone.get("type", ""))
+        models = [model] if model else []
+    else:
+        ap_id = undone if isinstance(undone, str) else None
+        models = list(MARKS.values())
+    if not ap_id or not actor_id:
+        return False
+    removed = 0
+    for model in models:
+        count, _ = model.objects.filter(ap_id=ap_id, actor_id=actor_id).delete()
+        removed += count
+    return bool(removed)
