@@ -167,6 +167,18 @@ Notes gathered this way feed the "subscribed" timeline and the remote profile's 
 
 A `Like` or an `Announce` on a local note is kept whoever left it — somebody who likes a post is not somebody this server follows — and published by the note's `likes` and `shares` collections (ActivityPub §5.7 and §5.8). A mark naming a note this server does not serve is acknowledged and dropped, so the collections cannot be filled with marks on objects nobody here published; the same mark twice leaves one row, keyed on its id; and an `Undo` takes back only what its own sender left.
 
+### Answering, liking and boosting from here
+
+The same three verbs go the other way. `POST /posts/like`, `POST /posts/boost` and `POST /posts/reply` are the endpoints behind the strip of controls under every post, and each refuses any note this server does not already hold — otherwise a form field would be choosing the address the server signs a request to.
+
+- A **`Like`** is addressed to the account the post is attributed to and to nobody else. Its id is a fragment of the actor document (`<actor>#likes/<uuid>`), the form Mastodon mints and peers send us; it is never dereferenced, only named by the `Undo` that takes it back.
+- An **`Announce`** is a post of its own: `to` the public collection, `cc` the sender's followers and the original author, carrying a `published` time — a server handed one without it has nowhere to file it. It is delivered through the same retrying fanout every post uses, and appears in the actor's outbox.
+- A **reply** is a `Create` carrying a `Note` with `inReplyTo`, addressed to the post's author and `cc` public. It is not fanned out to followers, and it is filtered out of the timelines and the profile pages: an answer is read under what it answers.
+
+Taking a mark back sends the `Undo` that names the activity that made it (ActivityPub §7.12), to the same recipients; an `Undo` of an `Announce` also marks the boost deleted so it stops being served.
+
+A post that came from another server is drawn on a page of this one, at `/posts/<id>`, which is what "open on this server" opens and what a reply or a like of ours hangs from. The page names the original as its `rel="canonical"` and says plainly that only the part of the conversation that reached this server is shown. Counts under such a post are what this server knows — its own members' marks, plus what peers delivered here — and not what the original server would show.
+
 ## Installable web app
 
 Every page advertises a web app manifest and registers a service worker, so MovieBuff installs from the browser and opens full screen from the home screen of a phone. It starts at `/`, which sends whoever is signed in to their own page and shows everyone else the landing page. Three endpoints serve it:
@@ -213,7 +225,9 @@ A member can bring what they have logged on another service onto their account, 
 
 **Nothing is written until the member has looked at it.** The file is read into a proposal, one row per title, and every title is looked up: first by an identifier already paired here, then — for an anime list — through the anime-lists correspondence table, which turns a MyAnimeList number into a TMDB anchor and files the pairing so the next import reads it back; and last by title and year, asked of TMDB. A title this server does not hold is catalogued as it is found. What was found beyond doubt arrives **ticked**; anything less arrives **unticked with its reason**, and can be put right by searching for the title by hand. The review groups seasons under their series and says when only part of one was watched.
 
-The writes **complete, never replace**. A grade already given is kept over the one arriving, a review already written is kept, a date already on a viewing stands, and a shelf set by hand stays where it was put — an import fills gaps, so running one on an account already full is safe. How far a member got through a series is kept too: a show dropped at nineteen of twenty-six ticks off those nineteen. Reading the same export twice lands on the same rows rather than doubling a diary, because a viewing records the reference the far side names it by.
+**A source is not the last word on what a title is.** Letterboxd files everything as a film because films are nearly all it holds, so the series a member logged there arrive calling themselves films. Both of TMDB's catalogues are asked — the kind the source gave first, the other when that one has no exact answer — and a title found across the divide is offered unticked, saying so. The correction page offers both as well, since the kind is exactly what a row may have wrong. What a row *is* is what it turned out to be, and a series found under a film's name is written as a series.
+
+The writes **complete, never replace**. A grade already given is kept over the one arriving, a review already written is kept, a date already on a viewing stands, and a shelf set by hand stays where it was put — an import fills gaps, so running one on an account already full is safe. How far a member got through a series is kept too: a show dropped at nineteen of twenty-six ticks off those nineteen. An anime list numbers each cour from one where TMDB numbers the season straight through, so a season is often two rows here; each ticks off its own stretch of it rather than both ticking the first episodes. Reading the same export twice lands on the same rows rather than doubling a diary, because a viewing records the reference the far side names it by.
 
 Everything an import writes is a **record, not an announcement**. Each mark becomes a real note the account and its outbox serve, so a peer reading the profile finds the history there — but none of it is delivered to a follower and none of it appears in a timeline. A decade of viewings is not a decade of news.
 

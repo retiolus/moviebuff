@@ -16,6 +16,7 @@
         {% else %}
           {% translate "Your export named this series, and this server was not sure which one it is." %}
         {% endif %}
+        {% translate "Films and series are both offered: an export that files everything as a film is not the last word on it." %}
         {% if item.note %}<span class="d-block fst-italic">{{ item.note }}</span>{% endif %}
       </p>
 
@@ -26,28 +27,9 @@
         <button class="btn btn-primary" type="submit">{% translate "Search" %}</button>
       </form>
 
-      {% if results %}
-      <ul class="list-unstyled">
-        {% for result in results %}
-        <li class="import-candidate d-flex gap-3 py-3 border-bottom">
-          {% if result.poster_url_thumb %}
-          <img src="{{ result.poster_url_thumb }}" alt="" class="import-candidate-poster rounded" loading="lazy">
-          {% else %}
-          <span class="import-candidate-poster bg-body-secondary rounded" aria-hidden="true"></span>
-          {% endif %}
-          <div class="flex-grow-1">
-            <p class="fw-semibold mb-1">
-              {{ result.title }}{% if result.year %} <span class="text-body-secondary fw-normal">({{ result.year }})</span>{% endif %}
-            </p>
-            <p class="small text-body-secondary mb-2">{{ result.overview|truncatewords:30 }}</p>
-            <form method="post" action="{% url 'import_choose' item.pk %}">
-              {% csrf_token %}
-              <input type="hidden" name="tmdb_id" value="{{ result.tmdb_id }}">
-              <button type="submit" class="btn btn-sm btn-primary">{% translate "This is the one" %}</button>
-            </form>
-          </div>
-        </li>
-        {% endfor %}
+      {% if page_obj.paginator.count %}
+      <ul class="list-unstyled" data-infinite-list>
+        {% include 'imports/components/find_result_rows.html' %}
       </ul>
       {% elif query %}
       <p class="text-body-secondary">{% translate "Nothing came back for that. Try another spelling, or the title in its own language." %}</p>

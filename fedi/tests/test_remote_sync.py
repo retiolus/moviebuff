@@ -49,12 +49,30 @@ ACTOR_DOC = {
 )
 class OutboxBackfillTests(TestCase):
     def _sync(self, items, *, moviebuff=True, actor=None):
+        """Sync an actor whose whole outbox is one page holding ``items``."""
+        return self._sync_pages([(items, "")], moviebuff=moviebuff, actor=actor)
+
+    def _sync_pages(self, pages, *, moviebuff=True, actor=None):
+        """Sync an actor whose outbox walks ``[(items, next_url), ...]``.
+
+        The walk is replayed from wherever it is asked to start, so a run that
+        resumes at a cursor sees what a real outbox would hand it there.
+        """
+
+        def walk_from(_outbox, *, start_url="", max_pages, **_kw):
+            starts = [""] + [following for _items, following in pages]
+            try:
+                first = starts.index(start_url)
+            except ValueError:  # pragma: no cover - a cursor we never handed out
+                return
+            yield from pages[first : first + max_pages]
+
         with patch(
             "fedi.services.remote_sync.fetch_actor", return_value=actor or ACTOR_DOC
         ), patch(
             "fedi.services.remote_sync.is_moviebuff_actor", return_value=moviebuff
         ), patch(
-            "fedi.services.remote_sync.collection_items", return_value=items
+            "fedi.services.remote_sync.collection_pages", side_effect=walk_from
         ) as walk:
             result = sync_remote_actor(ACTOR_ID)
         return result, walk
@@ -104,6 +122,106 @@ class OutboxBackfillTests(TestCase):
             ]
         )
         self.assertEqual(result["stored"], 1)
+
+    def test_it_reads_an_outbox_deeper_than_one_pass(self):
+        # The bug this guards: the walk was capped at a few pages off the top and
+        # started there every time, so an account that had logged more than that
+        # — an imported list is hundreds — was never known past its newest few.
+        pages = [([note_activity(i)], f"page={i + 1}") for i in range(6)]
+        pages[-1] = (pages[-1][0], "")
+        with patch("fedi.services.remote_sync.CATCHUP_MAX_PAGES", 1), patch(
+            "fedi.services.remote_sync.HISTORY_MAX_PAGES", 5
+        ):
+            result, _ = self._sync_pages(pages)
+
+        self.assertEqual(result["stored"], 6)
+        self.assertEqual(FediRemoteActivity.objects.count(), 6)
+        actor = FediRemoteActor.objects.get(id=ACTOR_ID)
+        self.assertTrue(actor.outbox_complete)
+        self.assertFalse(result["more"])
+
+    def test_a_later_run_carries_on_where_the_last_one_stopped(self):
+        pages = [([note_activity(i)], f"page={i + 1}") for i in range(4)]
+        pages[-1] = (pages[-1][0], "")
+        budget = (
+            patch("fedi.services.remote_sync.CATCHUP_MAX_PAGES", 1),
+            patch("fedi.services.remote_sync.HISTORY_MAX_PAGES", 1),
+        )
+        with budget[0], budget[1]:
+            first, _ = self._sync_pages(pages)
+        self.assertTrue(first["more"])
+        self.assertEqual(FediRemoteActivity.objects.count(), 2)
+        actor = FediRemoteActor.objects.get(id=ACTOR_ID)
+        self.assertEqual(actor.outbox_cursor, "page=2")
+        self.assertFalse(actor.outbox_complete)
+
+        # Reading it again picks up below the cursor rather than at the top.
+        with budget[0], budget[1]:
+            self._sync_pages(pages)
+        with budget[0], budget[1]:
+            self._sync_pages(pages)
+
+        self.assertEqual(FediRemoteActivity.objects.count(), 4)
+        actor.refresh_from_db()
+        self.assertTrue(actor.outbox_complete)
+        self.assertEqual(actor.outbox_cursor, "")
+
+    def test_it_picks_up_what_an_account_posted_since(self):
+        # No delivery ever reaches this server for a mark an import wrote, so
+        # looking at the profile is the only thing that can find it.
+        self._sync([note_activity(1)])
+        result, _ = self._sync([note_activity(2), note_activity(1)])
+
+        self.assertEqual(result["stored"], 1)
+        self.assertEqual(FediRemoteActivity.objects.count(), 2)
+
+    def test_a_caught_up_account_is_not_walked_to_the_bottom_again(self):
+        pages = [([note_activity(i)], f"page={i + 1}") for i in range(3)]
+        pages[-1] = (pages[-1][0], "")
+        self._sync_pages(pages)
+        self.assertTrue(FediRemoteActor.objects.get(id=ACTOR_ID).outbox_complete)
+
+        _result, walk = self._sync_pages(pages)
+
+        # One walk, off the top, abandoned at the first page holding nothing new.
+        self.assertEqual(walk.call_count, 1)
+
+    def test_a_second_import_on_the_peer_reopens_the_history(self):
+        # An account read to the bottom is read off the top after that. If it
+        # then imports another list, the top holds more than one pass can carry,
+        # and what is under it has to be read again rather than declared known.
+        first = [([note_activity(0)], "")]
+        with patch("fedi.services.remote_sync.CATCHUP_MAX_PAGES", 1):
+            self._sync_pages(first)
+        self.assertTrue(FediRemoteActor.objects.get(id=ACTOR_ID).outbox_complete)
+
+        # The import pushed two pages of new marks above the one already stored.
+        grown = [
+            ([note_activity(10)], "page=2"),
+            ([note_activity(11)], "page=3"),
+            ([note_activity(0)], ""),
+        ]
+        with patch("fedi.services.remote_sync.CATCHUP_MAX_PAGES", 1), patch(
+            "fedi.services.remote_sync.HISTORY_MAX_PAGES", 5
+        ):
+            result, _ = self._sync_pages(grown)
+
+        self.assertEqual(result["stored"], 2)
+        self.assertEqual(FediRemoteActivity.objects.count(), 3)
+        self.assertTrue(FediRemoteActor.objects.get(id=ACTOR_ID).outbox_complete)
+
+    def test_a_page_it_cannot_fetch_does_not_count_as_the_end(self):
+        pages = [([note_activity(1)], "page=2")]
+        with patch("fedi.services.remote_sync.CATCHUP_MAX_PAGES", 1), patch(
+            "fedi.services.remote_sync.HISTORY_MAX_PAGES", 5
+        ):
+            # The walk from "page=2" yields nothing, as an unreachable page does.
+            result, _ = self._sync_pages(pages)
+
+        actor = FediRemoteActor.objects.get(id=ACTOR_ID)
+        self.assertFalse(actor.outbox_complete)
+        self.assertEqual(actor.outbox_cursor, "page=2")
+        self.assertFalse(result["more"])
 
     def test_it_survives_an_unreachable_actor(self):
         with patch(

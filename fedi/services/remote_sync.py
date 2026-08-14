@@ -10,12 +10,13 @@ bounded and only from a server whose posts it can actually interpret.
 from __future__ import annotations
 
 from datetime import timedelta
+from typing import NamedTuple
 from urllib.parse import urlparse
 
 from django.utils import timezone
 
 from fedi.models import FediRemoteActivity, FediRemoteActor
-from fedi.services.collections import collection_items
+from fedi.services.collections import collection_pages
 from fedi.services.movies import (
     ensure_movie_from_note,
     forget_remote_review,
@@ -35,8 +36,14 @@ from moviebuff.logs import log_evt
 # business and is left alone.
 STORED_TYPES = ("Create", "Update")
 
-OUTBOX_MAX_ITEMS = 60
 SYNC_TTL_HOURS = 6
+
+# What one run reads. A catch-up is the common case — a handful of pages off the
+# top, abandoned as soon as one holds nothing new — while a history read is the
+# once-per-account cost of learning what an account did before this server had
+# heard of it, and is taken a stretch at a time until it runs out.
+CATCHUP_MAX_PAGES = 5
+HISTORY_MAX_PAGES = 40
 
 
 def actor_defaults(actor_id: str, data: dict) -> dict:
@@ -117,13 +124,79 @@ def _file_under_title(activity, obj: dict) -> None:
     FediRemoteActivity.objects.filter(pk=activity.pk).update(movie=movie, show=show)
 
 
-def sync_remote_actor(actor_id: str, *, max_items: int = OUTBOX_MAX_ITEMS) -> dict:
-    """Refresh a remote actor's profile and backfill its recent posts.
+class _Read(NamedTuple):
+    """What one stretch of an outbox came to."""
+
+    pages: int
+    seen: int
+    stored: int
+    cursor: str
+    # Whether the walk ran out of things this server did not have, rather than
+    # out of budget. A walk that stopped on its budget has more above what it
+    # read, and saying so is what reopens the history below it.
+    caught_up: bool
+
+
+def _read_stretch(
+    remote_actor: FediRemoteActor,
+    outbox: str,
+    *,
+    max_pages: int,
+    start_url: str = "",
+    stop_when_known: bool = False,
+) -> _Read:
+    """Store the notes a stretch of an outbox holds, and say where it stopped.
+
+    ``stop_when_known`` ends the walk at the first page whose every note this
+    server already had, which is what makes looking at a profile cost one page
+    once its history has been read. A page carrying no note we can read is not
+    that page: it says nothing about whether there is anything new below it.
+    """
+    pages = seen = stored = 0
+    cursor = ""
+    caught_up = False
+    for entries, following in collection_pages(
+        outbox,
+        reference_uri=remote_actor.id,
+        max_pages=max_pages,
+        start_url=start_url,
+    ):
+        pages += 1
+        seen += len(entries)
+        cursor = following
+        notes = [n for n in (_note_of(entry) for entry in entries) if n is not None]
+        fresh = sum(_store(remote_actor, *note) for note in notes)
+        stored += fresh
+        if stop_when_known and notes and not fresh:
+            caught_up = True
+            break
+    # Nowhere left to go is caught up too, and is how a short outbox ends.
+    return _Read(pages, seen, stored, cursor, caught_up or not cursor)
+
+
+def sync_remote_actor(actor_id: str) -> dict:
+    """Refresh a remote actor's profile and backfill its posts.
 
     Only a MovieBuff server has its outbox read: another server's posts are not
     viewings, and showing them as such would be a lie.
+
+    The outbox is read in two parts. What an account published most recently is
+    at the top, so that is where a revisit looks — and it is the only way this
+    server hears about a mark that was never delivered to it, which is every mark
+    an import writes (see :mod:`fedi.backfill`) and every mark by an account
+    nobody here follows. Below that is history, read downwards a stretch per run
+    and remembered on the actor, because starting from the top every time reads
+    the same newest pages for ever and never reaches the rest.
+
+    ``more`` in the result says another stretch is waiting.
     """
-    result = {"actor": actor_id, "stored": 0, "seen": 0, "read_outbox": False}
+    result = {
+        "actor": actor_id,
+        "stored": 0,
+        "seen": 0,
+        "read_outbox": False,
+        "more": False,
+    }
 
     try:
         data = fetch_actor(actor_id)
@@ -157,22 +230,49 @@ def sync_remote_actor(actor_id: str, *, max_items: int = OUTBOX_MAX_ITEMS) -> di
         return result
 
     result["read_outbox"] = True
-    items = collection_items(outbox, reference_uri=actor_id, max_items=max_items)
-    result["seen"] = len(items)
+    top = _read_stretch(
+        remote_actor, outbox, max_pages=CATCHUP_MAX_PAGES, stop_when_known=True
+    )
+    result["seen"], result["stored"] = top.seen, top.stored
 
-    for entry in items:
-        parsed = _note_of(entry)
-        if parsed is not None and _store(remote_actor, *parsed):
-            result["stored"] += 1
+    cursor, complete = remote_actor.outbox_cursor, remote_actor.outbox_complete
+    if complete and not top.caught_up:
+        # The catch-up spent its whole budget on posts this server had never
+        # seen, so the account has run further ahead than one pass holds — an
+        # import writes hundreds at once — and what is under them is unread
+        # again. It is picked up from where the catch-up stopped.
+        cursor, complete = top.cursor, False
+    if not complete:
+        # The first run has no cursor of its own: the catch-up above just read
+        # the top of this outbox, so history carries on from where it stopped.
+        start = cursor or top.cursor
+        if not start:
+            # The catch-up ran out of pages. There is no history below it.
+            complete = True
+        else:
+            older = _read_stretch(
+                remote_actor, outbox, max_pages=HISTORY_MAX_PAGES, start_url=start
+            )
+            result["seen"] += older.seen
+            result["stored"] += older.stored
+            # A stretch that read no page at all could not fetch the one it was
+            # sent to. Keeping the cursor on that page tries it again next time,
+            # rather than calling a history read finished that never happened.
+            cursor = older.cursor if older.pages else start
+            complete = bool(older.pages) and not older.cursor
+            result["more"] = bool(older.pages) and bool(older.cursor)
 
     FediRemoteActor.objects.filter(pk=remote_actor.pk).update(
-        last_synced_at=timezone.now()
+        last_synced_at=timezone.now(),
+        outbox_cursor=cursor,
+        outbox_complete=complete,
     )
     log_evt(
         "remote.sync.outbox.done",
         remote_actor=actor_id,
         seen=result["seen"],
         stored=result["stored"],
+        complete=complete,
     )
     return result
 

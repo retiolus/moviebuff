@@ -11,9 +11,11 @@ from fedi.cards import (
     NOTE,
     build_card,
     card_state,
+    local_author,
     note_action,
     note_movie,
     note_watched_date,
+    remote_author,
 )
 from fedi.services.movies import ACTION_FIELD, WATCHED, WATCHLIST
 from movies.models import Movie, Watched, Watchlist
@@ -171,6 +173,39 @@ class BuildCardTests(TestCase):
     ACTIVITYPUB_DOMAIN="https://example.com",
     ROOT_URLCONF="moviebuff.urls",
 )
+class AuthorTests(TestCase):
+    def test_one_of_ours_is_named_without_a_host(self):
+        author = local_author("alice", avatar="https://img.example/a.png")
+        self.assertEqual(author["handle"], "@alice")
+        self.assertEqual(author["name"], "alice")
+        self.assertEqual(author["url"], "/users/alice")
+        self.assertEqual(author["avatar"], "https://img.example/a.png")
+        self.assertTrue(author["is_local"])
+
+    def test_a_peer_carries_the_host_that_tells_two_of_them_apart(self):
+        author = remote_author(
+            "https://peer.example/users/bob", "bob", display_name="Bob"
+        )
+        self.assertEqual(author["handle"], "@bob@peer.example")
+        self.assertEqual(author["name"], "Bob")
+        self.assertEqual(author["url"], "/remote/peer.example/bob")
+        self.assertFalse(author["is_local"])
+
+    def test_an_account_that_names_itself_nothing_falls_back_to_its_handle(self):
+        self.assertEqual(
+            remote_author("https://peer.example/users/bob", "bob")["name"], "bob"
+        )
+
+    def test_nobody_is_nobody(self):
+        self.assertEqual(remote_author("https://peer.example/users/bob", ""), {})
+        self.assertEqual(local_author(""), {})
+
+
+@override_settings(
+    ACTIVITYPUB_ENABLED=True,
+    ACTIVITYPUB_DOMAIN="https://example.com",
+    ROOT_URLCONF="moviebuff.urls",
+)
 class RenderedCardTests(TestCase):
     def setUp(self):
         cache.clear()
@@ -217,3 +252,38 @@ class RenderedCardTests(TestCase):
         Watchlist.objects.create(user=self.user, movie=self.movie)
         response = self.client.get(f"/users/{self.user.username}?tab=activity")
         self.assertContains(response, "state-badge state-watchlist")
+
+    def test_a_card_names_who_posted_it(self):
+        Watchlist.objects.create(user=self.user, movie=self.movie)
+        response = self.client.get(f"/users/{self.user.username}?tab=activity")
+        self.assertContains(response, 'class="activity-name"')
+        self.assertContains(response, "@alice")
+        # Nothing to show for an account with no picture, so a shape stands in
+        # rather than a broken image.
+        self.assertContains(response, "activity-avatar-blank")
+
+    def test_the_menu_offers_a_post_of_ours_no_second_place_to_read_it(self):
+        Watchlist.objects.create(user=self.user, movie=self.movie)
+        response = self.client.get(f"/users/{self.user.username}?tab=activity")
+        self.assertContains(response, "activity-menu")
+        self.assertContains(response, "Copy link")
+        # We are the source; the entry above already opens it.
+        self.assertNotContains(response, "Open the original post")
+
+    def test_only_the_account_that_posted_it_is_offered_the_delete(self):
+        Watchlist.objects.create(user=self.user, movie=self.movie)
+        page = f"/users/{self.user.username}?tab=activity"
+        self.assertNotContains(self.client.get(page), "Delete")
+        self.client.login(username="alice", password="pwd")
+        self.assertContains(self.client.get(page), "Delete")
+
+    def test_a_card_says_when_rather_than_how_long_ago(self):
+        Watchlist.objects.create(user=self.user, movie=self.movie)
+        response = self.client.get(f"/users/{self.user.username}?tab=activity")
+        body = response.content.decode()
+        # An age is a sum the reader has to undo, and it is wrong the moment the
+        # page sits open.
+        self.assertNotIn("ago", body)
+        # The instant is carried in a form the browser can move into whatever
+        # timezone the reader is actually in.
+        self.assertIn("data-local-time", body)

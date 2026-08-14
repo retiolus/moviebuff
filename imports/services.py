@@ -32,7 +32,7 @@ from django.utils.translation import gettext_lazy as _
 
 from connectors.tmdb_connector import TMDbConnector
 from fedi.backfill import backfilling
-from imports.matching import CANDIDATES, Matcher
+from imports.matching import Matcher
 from imports.models import ImportItem, ImportJob
 from imports.sources import DROPPED, WATCHED, WATCHING, WATCHLIST, Entry, source
 from moviebuff.catalogues import MOVIE, TV
@@ -169,7 +169,15 @@ def _scan_one(item, matcher):
     item.movie = match.movie
     item.show = match.show
     item.season = match.season
+    item.episode_offset = match.episode_offset
     item.note = str(match.note or "")[:255]
+    if match.found:
+        # What a row is, is what it turned out to be. The source's word for it
+        # was where the lookup started, not the last word: Letterboxd files
+        # everything as a film, and a series a member logged there is a series
+        # here — on the review page, on the correction page, and when it is
+        # written.
+        item.kind = MOVIE if match.movie else TV
     if not match.found:
         item.state = ImportItem.UNMATCHED
         item.selected = False
@@ -183,7 +191,17 @@ def _scan_one(item, matcher):
         # not. Anything less arrives unticked: agreeing to a guess is their act.
         item.selected = match.certain
     item.save(
-        update_fields=["movie", "show", "season", "state", "selected", "note", "updated_at"]
+        update_fields=[
+            "movie",
+            "show",
+            "season",
+            "kind",
+            "episode_offset",
+            "state",
+            "selected",
+            "note",
+            "updated_at",
+        ]
     )
 
 
@@ -208,23 +226,38 @@ def _entry_of(item):
 # --- Putting a row right by hand --------------------------------------------
 
 
-def candidates(item, query: str) -> list[dict]:
+def candidates(item, query: str, *, year=None) -> list[dict]:
     """Return what this catalogue offers for a row the member is correcting.
 
-    Asked of TMDB the same way the site's own search asks, and narrowed to the
-    kind the row is: a film's row is corrected with a film. Never raises — a
+    Both of TMDB's catalogues, the row's own kind first, because the kind is
+    exactly what a row being corrected may have wrong: a Letterboxd export files
+    a series as a film, and a picker that only offers films is a page where that
+    row can never be put right.
+
+    ``year`` is what the export said, and is dropped as soon as it finds
+    nothing — a wrong year in a file must not empty the page. Never raises: a
     search that could not be run is an empty list and a page that still works.
     """
     connector = TMDbConnector(api_key=settings.TMDB_API_KEY)
+    kinds = (MOVIE, TV) if item.is_movie else (TV, MOVIE)
+    found = []
+    for kind in kinds:
+        found.extend(_offer(connector, query, year, kind))
+    return [_candidate(result, result["media_type"] == MOVIE) for result in found]
+
+
+def _offer(connector, query, year, kind) -> list:
+    """Ask one of TMDB's catalogues, tagging each hit with the kind it came from."""
+    search = connector.search_movie if kind == MOVIE else connector.search_tv
     try:
-        raw = (
-            connector.search_movie(query)
-            if item.is_movie
-            else connector.search_tv(query)
-        )
+        raw = search(query, year=year) if year else search(query)
+        if not raw and year:
+            raw = search(query)
     except (requests.RequestException, ValueError):
         return []
-    return [_candidate(result, item.is_movie) for result in (raw or [])[:CANDIDATES]]
+    for result in raw or []:
+        result["media_type"] = kind
+    return raw or []
 
 
 def _candidate(result, is_movie) -> dict:
@@ -232,6 +265,7 @@ def _candidate(result, is_movie) -> dict:
     title = result.get("title") if is_movie else result.get("name")
     date = result.get("release_date") if is_movie else result.get("first_air_date")
     return {
+        "kind": MOVIE if is_movie else TV,
         "tmdb_id": result.get("id"),
         "title": title or "",
         "year": (date or "")[:4],
@@ -240,14 +274,17 @@ def _candidate(result, is_movie) -> dict:
     }
 
 
-def choose(item, tmdb_id: int) -> bool:
+def choose(item, tmdb_id: int, kind: str = "") -> bool:
     """Tie a row to the title the member picked, cataloguing it if need be.
 
     The one place a match is set by a person rather than worked out, and the
-    reason a doubtful row is worth showing at all. Says whether it could be done:
-    the title still has to be read from TMDB, which can be out.
+    reason a doubtful row is worth showing at all. The kind is theirs to correct
+    as well, since the export may have had it wrong; unsaid, the row keeps the
+    one it has. Says whether it could be done: the title still has to be read
+    from TMDB, which can be out.
     """
-    if item.is_movie:
+    kind = kind if kind in (MOVIE, TV) else item.kind
+    if kind == MOVIE:
         movie = catalogue_movie(tmdb_id)
         if movie is None:
             return False
@@ -260,11 +297,25 @@ def choose(item, tmdb_id: int) -> bool:
         # member is answering "which series is this", and a season number
         # carried over from a wrong series would name a season of the right one.
         item.movie, item.show, item.season = None, show, None
+    item.kind = kind
+    # The offset belonged to the season the scan had guessed at; on a title the
+    # member picked themselves it would name a stretch of the wrong series.
+    item.episode_offset = 0
     item.state = ImportItem.MATCHED
     item.selected = True
     item.note = ""
     item.save(
-        update_fields=["movie", "show", "season", "state", "selected", "note", "updated_at"]
+        update_fields=[
+            "movie",
+            "show",
+            "season",
+            "kind",
+            "episode_offset",
+            "state",
+            "selected",
+            "note",
+            "updated_at",
+        ]
     )
     return True
 
@@ -393,7 +444,9 @@ def _write_tv(user, item, subject):
         set_watched(
             user,
             subject,
-            episodes_watched=_episodes_under(subject, item.episodes_watched),
+            episodes_watched=_episodes_under(
+                subject, item.episodes_watched, item.episode_offset
+            ),
             watched_date=_moment(item.watched_date),
             rating=item.rating,
             review=(item.review or "")[:TV_REVIEW_LIMIT],
@@ -408,7 +461,7 @@ def _write_tv(user, item, subject):
         # How far they got is real, and the list is the only place it is written
         # down. A series dropped at nineteen of twenty-six keeps those nineteen,
         # so the progress reads what happened rather than nothing at all.
-        seen = _episodes_under(subject, item.episodes_watched)
+        seen = _episodes_under(subject, item.episodes_watched, item.episode_offset)
         if seen:
             tick_episodes(user, seen, _moment(item.watched_date))
             done.append(
@@ -422,12 +475,19 @@ def _write_tv(user, item, subject):
     return " ".join(str(line) for line in done)
 
 
-def _episodes_under(subject, count):
-    """Return the first ``count`` episodes of a subject, in the order they aired.
+def _episodes_under(subject, count, offset=0):
+    """Return ``count`` episodes of a subject, from ``offset``, in airing order.
 
     What lets a series import as more than a standing: MyAnimeList says how far a
     member got, and ticking exactly that many episodes is what makes the progress
     bar read what they actually watched rather than all or nothing.
+
+    ``offset`` is where the entry starts inside the season, and it is what tells
+    two cours apart. A list numbers each cour from one; TMDB numbers the season
+    straight through; so a season is often two rows here, and without the offset
+    both of them would tick its first episodes and the second cour would go
+    unrecorded. Only a season is offset — a row naming a whole series names all
+    of it, from the beginning.
 
     A season's episodes are already catalogued — the matcher opened it to resolve
     the season. A show's are not, so its seasons are opened here, in order, until
@@ -437,7 +497,8 @@ def _episodes_under(subject, count):
     if not count:
         return []
     if isinstance(subject, TvSeason):
-        return list(subject.episodes.order_by("episode_number")[:count])
+        window = subject.episodes.order_by("episode_number")[offset : offset + count]
+        return list(window)
     if not isinstance(subject, TvShow):
         return []
     found = []

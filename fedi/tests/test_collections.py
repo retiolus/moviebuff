@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from django.test import TestCase, override_settings
 
-from fedi.services.collections import collection_items, fetch_page
+from fedi.services.collections import collection_items, collection_pages, fetch_page
 
 AP_CT = "application/activity+json"
 
@@ -131,6 +131,54 @@ class CollectionWalkTests(TestCase):
                 max_pages=10,
             )
         self.assertEqual(len(items), 2)
+
+    def test_it_says_where_a_walk_stopped(self):
+        pages = {
+            "https://remote.example/outbox": {
+                "type": "OrderedCollectionPage",
+                "orderedItems": [{"id": "a"}],
+                "next": "https://remote.example/outbox?page=2",
+            }
+        }
+        with patch("fedi.services.collections.signed_get", self._pages(pages)):
+            walked = list(
+                collection_pages(
+                    "https://remote.example/outbox",
+                    reference_uri="https://remote.example/users/bob",
+                    max_pages=1,
+                )
+            )
+        self.assertEqual(walked, [([{"id": "a"}], "https://remote.example/outbox?page=2")])
+
+    def test_a_walk_can_be_taken_up_again_from_there(self):
+        pages = {
+            "https://remote.example/outbox?page=2": {
+                "type": "OrderedCollectionPage",
+                "orderedItems": [{"id": "b"}],
+            }
+        }
+        with patch("fedi.services.collections.signed_get", self._pages(pages)):
+            walked = list(
+                collection_pages(
+                    "https://remote.example/outbox",
+                    reference_uri="https://remote.example/users/bob",
+                    start_url="https://remote.example/outbox?page=2",
+                )
+            )
+        # Resumed where it was told to, and read no page above it.
+        self.assertEqual(walked, [([{"id": "b"}], "")])
+
+    def test_a_cursor_pointing_off_the_host_is_refused(self):
+        with patch("fedi.services.collections.signed_get") as get:
+            walked = list(
+                collection_pages(
+                    "https://remote.example/outbox",
+                    reference_uri="https://remote.example/users/bob",
+                    start_url="https://elsewhere.example/outbox?page=2",
+                )
+            )
+        self.assertEqual(walked, [])
+        get.assert_not_called()
 
     def test_it_reads_an_unordered_collection_too(self):
         pages = {

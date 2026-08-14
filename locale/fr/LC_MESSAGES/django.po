@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-14 20:24+0200\n"
+"POT-Creation-Date: 2026-08-15 01:37+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -14,6 +14,18 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n > 1);\n"
+
+#: fedi/forms.py
+msgid "Your reply"
+msgstr "Votre réponse"
+
+#: fedi/forms.py
+msgid "Say something back"
+msgstr "Répondez quelque chose"
+
+#: fedi/forms.py
+msgid "An empty reply says nothing. Write something."
+msgstr "Une réponse vide ne dit rien. Écrivez quelque chose."
 
 #: fedi/templates/fedi/components/follow_button.html
 msgid "Following"
@@ -133,11 +145,36 @@ msgstr[0] "%(counter)s réponse"
 msgstr[1] "%(counter)s réponses"
 
 #: fedi/templates/fedi/note.html
+#: moviebuff/templates/moviebuff/partials/activity_actions.html
+msgid "Reply"
+msgstr "Répondre"
+
+#: fedi/templates/fedi/note.html
+msgid "Turn federation on in your settings to reply."
+msgstr "Activez la fédération dans vos réglages pour répondre."
+
+#: fedi/templates/fedi/note.html
+msgid "Sign in to reply"
+msgstr "Connectez-vous pour répondre"
+
+#: fedi/templates/fedi/note.html
+msgid ""
+"This post lives on its original server. Only the part of the conversation "
+"that reached this one is shown."
+msgstr ""
+"Ce message vit sur son serveur d'origine. Seule la partie de la conversation "
+"qui est parvenue jusqu'ici est affichée."
+
+#: fedi/templates/fedi/note.html
+#: moviebuff/templates/moviebuff/partials/activity_menu.html
+msgid "Open the original post"
+msgstr "Ouvrir le message d'origine"
+
+#: fedi/templates/fedi/note.html
 msgid "Nobody has replied yet."
 msgstr "Personne n’a encore répondu."
 
-#: fedi/templates/fedi/partials/reply_item.html
-#: moviebuff/templates/moviebuff/partials/activity_card.html movies/views.py
+#: fedi/templates/fedi/partials/reply_item.html movies/views.py
 #, python-format
 msgid "%(age)s ago"
 msgstr "il y a %(age)s"
@@ -167,6 +204,14 @@ msgstr ""
 #: fedi/templates/fedi/remote_profile.html
 msgid "Open the original profile"
 msgstr "Ouvrir le profil d'origine"
+
+#: fedi/templates/fedi/remote_profile.html
+msgid ""
+"Still reading this account's older posts from its server. Reload in a moment "
+"to see the rest."
+msgstr ""
+"Lecture des publications plus anciennes de ce compte depuis son serveur. "
+"Rechargez dans un instant pour voir la suite."
 
 #: fedi/templates/fedi/remote_profile.html
 #: users/templates/users/user_profile.html
@@ -221,6 +266,14 @@ msgstr "Demande d'abonnement envoyée à %(handle)s."
 msgid "Follow request to %(handle)s withdrawn."
 msgstr "Demande d'abonnement à %(handle)s annulée."
 
+#: fedi/views.py
+msgid "That reply could not be sent."
+msgstr "Cette réponse n'a pas pu être envoyée."
+
+#: fedi/views.py
+msgid "Your reply has been sent."
+msgstr "Votre réponse a été envoyée."
+
 #: imports/forms.py
 msgid "Where it came from"
 msgstr "D'où il vient"
@@ -255,12 +308,28 @@ msgid "Nothing on TMDB answers to this title."
 msgstr "Rien sur TMDB ne répond à ce titre."
 
 #: imports/matching.py
-msgid "Several titles match this one exactly."
-msgstr "Plusieurs titres correspondent exactement à celui-ci."
+msgid "Your export named this a film, and this is a series of that name."
+msgstr "Votre export en parle comme d'un film, et voici une série de ce nom."
+
+#: imports/matching.py
+msgid "Your export named this a series, and this is a film of that name."
+msgstr "Votre export en parle comme d'une série, et voici un film de ce nom."
 
 #: imports/matching.py
 msgid "No exact match; this is the closest."
 msgstr "Aucune correspondance exacte ; voici la plus proche."
+
+#: imports/matching.py
+msgid "Several titles match this one exactly."
+msgstr "Plusieurs titres correspondent exactement à celui-ci."
+
+#: imports/matching.py
+#, python-format
+msgid ""
+"Nothing came back for %(year)s; this is the same title from another year."
+msgstr ""
+"Rien n'est revenu pour %(year)s ; voici le même titre, mais d'une autre "
+"année."
 
 #: imports/services.py
 msgid "That is not a source this server can read."
@@ -345,16 +414,27 @@ msgstr ""
 msgid "This server could not start the job. Try again in a moment."
 msgstr "Ce serveur n'a pas pu lancer le travail. Réessayez dans un instant."
 
-#: imports/templates/imports/components/half.html
-msgid "Films"
-msgstr "Films"
-
+#: imports/templates/imports/components/find_result_rows.html
 #: imports/templates/imports/components/half.html
 #: moviebuff/templates/moviebuff/components/search_result_rows.html
 #: moviebuff/templates/moviebuff/search_results.html
 #: users/templates/users/components/poster_card_list.html
 msgid "Series"
 msgstr "Séries"
+
+#: imports/templates/imports/components/find_result_rows.html
+#: moviebuff/templates/moviebuff/components/search_result_rows.html
+#: users/templates/users/components/poster_card_list.html
+msgid "Movie"
+msgstr "Film"
+
+#: imports/templates/imports/components/find_result_rows.html
+msgid "This is the one"
+msgstr "C'est celui-ci"
+
+#: imports/templates/imports/components/half.html
+msgid "Films"
+msgstr "Films"
 
 #: imports/templates/imports/components/item_row.html
 #, python-format
@@ -490,6 +570,14 @@ msgstr ""
 "Votre export nomme cette série, et ce serveur n'a pas su de laquelle il "
 "s'agit."
 
+#: imports/templates/imports/find.html
+msgid ""
+"Films and series are both offered: an export that files everything as a film "
+"is not the last word on it."
+msgstr ""
+"Les films et les séries vous sont proposés : un export qui range tout en "
+"film n'a pas le dernier mot là-dessus."
+
 #: imports/templates/imports/find.html moviebuff/pwa/views.py
 #: moviebuff/templates/404.html
 #: moviebuff/templates/moviebuff/components/nav.html
@@ -505,10 +593,6 @@ msgstr "Recherche"
 #: imports/templates/imports/find.html
 msgid "Type the title you remember"
 msgstr "Tapez le titre dont vous vous souvenez"
-
-#: imports/templates/imports/find.html
-msgid "This is the one"
-msgstr "C'est celui-ci"
 
 #: imports/templates/imports/find.html
 msgid ""
@@ -995,11 +1079,6 @@ msgstr[0] "%(counter)s vote"
 msgstr[1] "%(counter)s votes"
 
 #: moviebuff/templates/moviebuff/components/search_result_rows.html
-#: users/templates/users/components/poster_card_list.html
-msgid "Movie"
-msgstr "Film"
-
-#: moviebuff/templates/moviebuff/components/search_result_rows.html
 #, python-format
 msgid "Original title: %(original_title)s"
 msgstr "Titre original : %(original_title)s"
@@ -1059,37 +1138,80 @@ msgstr "Ordre croissant. Inverser l'ordre."
 msgid "Apply"
 msgstr "Appliquer"
 
-#: moviebuff/templates/moviebuff/partials/activity_card.html
-#, python-format
-msgid "watched %(day)s"
-msgstr "vu le %(day)s"
-
-#: moviebuff/templates/moviebuff/partials/activity_card.html movies/views.py
-msgid "Permalink"
-msgstr "Permalien"
-
-#: moviebuff/templates/moviebuff/partials/activity_card.html movies/views.py
+#: moviebuff/templates/moviebuff/partials/activity_actions.html movies/views.py
 #, python-format
 msgid "%(count)s reply"
 msgid_plural "%(count)s replies"
 msgstr[0] "%(count)s réponse"
 msgstr[1] "%(count)s réponses"
 
-#: moviebuff/templates/moviebuff/partials/activity_card.html
+#: moviebuff/templates/moviebuff/partials/activity_actions.html
+msgid "Undo boost"
+msgstr "Annuler le partage"
+
+#: moviebuff/templates/moviebuff/partials/activity_actions.html
+msgid "Boost"
+msgstr "Partager"
+
+#: moviebuff/templates/moviebuff/partials/activity_actions.html
+msgid "Undo like"
+msgstr "Retirer le j'aime"
+
+#: moviebuff/templates/moviebuff/partials/activity_actions.html
+msgid "Like"
+msgstr "J'aime"
+
+#: moviebuff/templates/moviebuff/partials/activity_actions.html
+#, python-format
+msgid "%(count)s boost"
+msgid_plural "%(count)s boosts"
+msgstr[0] "%(count)s partage"
+msgstr[1] "%(count)s partages"
+
+#: moviebuff/templates/moviebuff/partials/activity_actions.html
+#, python-format
+msgid "%(count)s like"
+msgid_plural "%(count)s likes"
+msgstr[0] "%(count)s j'aime"
+msgstr[1] "%(count)s j'aime"
+
+#: moviebuff/templates/moviebuff/partials/activity_byline.html
 msgctxt "who may read a post"
 msgid "Public"
 msgstr "Public"
 
-#: moviebuff/templates/moviebuff/partials/activity_card.html
+#: moviebuff/templates/moviebuff/partials/activity_byline.html
 msgctxt "who may read a post"
 msgid "Followers"
 msgstr "Abonnés"
 
 #: moviebuff/templates/moviebuff/partials/activity_card.html
+#, python-format
+msgid "watched %(day)s"
+msgstr "vu le %(day)s"
+
+#: moviebuff/templates/moviebuff/partials/activity_menu.html
+msgctxt "post menu"
+msgid "More"
+msgstr "Plus"
+
+#: moviebuff/templates/moviebuff/partials/activity_menu.html
+msgid "Open on this server"
+msgstr "Ouvrir sur ce serveur"
+
+#: moviebuff/templates/moviebuff/partials/activity_menu.html
+msgid "Link copied"
+msgstr "Lien copié"
+
+#: moviebuff/templates/moviebuff/partials/activity_menu.html
+msgid "Copy link"
+msgstr "Copier le lien"
+
+#: moviebuff/templates/moviebuff/partials/activity_menu.html
 msgid "Delete this activity for everyone?"
 msgstr "Supprimer cette activité pour tout le monde ?"
 
-#: moviebuff/templates/moviebuff/partials/activity_card.html
+#: moviebuff/templates/moviebuff/partials/activity_menu.html
 #: movies/templates/movies/components/review_row.html
 #: tv/templates/tv/components/watch_row.html
 msgid "Delete"
@@ -1337,8 +1459,8 @@ msgstr "Aucune note"
 
 #: movies/templates/movies/components/remote_review_row.html
 #: tv/templates/tv/components/remote_review_row.html
-msgid "Read it where it was written"
-msgstr "Lire là où c'est écrit"
+msgid "Read it on the original page"
+msgstr "Lire sur la page d'origine"
 
 #: movies/templates/movies/components/review_row.html
 #: tv/templates/tv/components/watch_row.html
@@ -1513,6 +1635,10 @@ msgstr "Aucun film sur cette liste pour l’instant."
 #: movies/templates/movies/view_custom_watchlist.html
 msgid "Find one"
 msgstr "En trouver un"
+
+#: movies/views.py
+msgid "Permalink"
+msgstr "Permalien"
 
 #: movies/views.py tv/views.py
 msgid "Your log has been saved."
