@@ -19,6 +19,7 @@ from django.core.exceptions import ImproperlyConfigured
 import time
 from moviebuff.logs import log_evt
 from movies.models import Movie
+from cryptography.exceptions import InvalidSignature, UnsupportedAlgorithm
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import padding
 from cryptography.hazmat.primitives.serialization import (
@@ -302,6 +303,13 @@ FETCH_MAX_BYTES = 256 * 1024
 # longer patience it always had.
 ACTOR_FETCH_TIMEOUT_S = 10.0
 
+# A signing key changes about never, and fetching one costs a request to the
+# peer's server while ours is held open waiting on it. Uncached, a boost is
+# enough to bring a server down on its own: a few hundred peers arrive at once,
+# each signed request spends most of its time dialling out, and the workers are
+# all busy waiting. Cached, a burst from one server costs a single fetch.
+ACTOR_CACHE_TTL_S = getattr(settings, "FEDI_ACTOR_CACHE_TTL", 3600)
+
 
 def is_public_https_url(url: str) -> bool:
     """Return whether ``url`` names a host on the public internet over HTTPS.
@@ -540,6 +548,87 @@ def parse_signature_header(header: str) -> dict:
     return params
 
 
+def _actor_cache_key(actor_id: str) -> str:
+    """Return the cache key holding a peer's actor document."""
+    return f"fedi:actor:{hashlib.sha256(actor_id.encode()).hexdigest()}"
+
+
+def cached_actor(actor_id: str, *, refresh: bool = False) -> tuple[dict, bool]:
+    """Return a peer's actor document, and whether it came from the cache.
+
+    Only a document that was fetched is cached; a failure is left uncached so a
+    peer that was briefly unreachable is not written off for the hour.
+    """
+    key = _actor_cache_key(actor_id)
+    if not refresh:
+        known = cache.get(key)
+        if known is not None:
+            return known, True
+    actor_data = fetch_actor(actor_id)
+    cache.set(key, actor_data, ACTOR_CACHE_TTL_S)
+    return actor_data, False
+
+
+def _signed_string(request, headers_list, *, content_type: str | None = None) -> str:
+    """Return the string a signature covers (draft-cavage-12 §2.3)."""
+    parts = []
+    for header in headers_list:
+        if header == "(request-target)":
+            value = f"{request.method.lower()} {request.get_full_path()}"
+        elif header == "content-type" and content_type is not None:
+            value = content_type
+        else:
+            value = request.headers.get(header)
+            if value is None:
+                raise HttpSignatureError(f"Missing header {header}")
+        parts.append(f"{header}: {value}")
+    return "\n".join(parts)
+
+
+def _signed_string_candidates(request, headers_list) -> list[str]:
+    """Return the strings the peer may have signed, the likeliest first.
+
+    Some servers sign ``Content-Type`` without the optional charset parameter.
+    ActivityStreams 2.0 §3.1 makes UTF-8 the default, so both readings are
+    honest and both are tried.
+    """
+    candidates = [_signed_string(request, headers_list)]
+    content_type = request.headers.get("Content-Type", "")
+    if "content-type" in headers_list and "charset=" in content_type.lower():
+        without_charset = "; ".join(
+            part.strip()
+            for part in content_type.split(";")
+            if not part.strip().lower().startswith("charset=")
+        )
+        candidates.append(
+            _signed_string(request, headers_list, content_type=without_charset)
+        )
+    return candidates
+
+
+def _key_signed(actor_data: dict, signature: bytes, candidates: list[str]) -> bool:
+    """Return whether the actor's published key signed any of ``candidates``."""
+    pem = (actor_data.get("publicKey") or {}).get("publicKeyPem")
+    if not pem:
+        return False
+    try:
+        public_key = load_pem_public_key(pem.encode())
+    except (ValueError, TypeError, UnsupportedAlgorithm):
+        return False
+    for candidate in candidates:
+        try:
+            public_key.verify(
+                signature,
+                candidate.encode(),
+                padding.PKCS1v15(),
+                hashes.SHA256(),
+            )
+        except InvalidSignature:
+            continue
+        return True
+    return False
+
+
 def verify_http_signature(request) -> tuple[dict, str]:
     """Verify the HTTP signature of an incoming request.
 
@@ -555,76 +644,23 @@ def verify_http_signature(request) -> tuple[dict, str]:
     if not key_id or not headers_list or not signature_b64:
         raise HttpSignatureError("Invalid Signature header")
 
-    # Build the signed string
-    signed_parts = []
-    for header in headers_list:
-        if header == "(request-target)":
-            value = f"{request.method.lower()} {request.get_full_path()}"
-        else:
-            value = request.headers.get(header)
-            if value is None:
-                raise HttpSignatureError(f"Missing header {header}")
-        signed_parts.append(f"{header}: {value}")
-    signed_string = "\n".join(signed_parts)
-
-    # Fetch actor to get public key
-    actor_id = key_id.split("#", 1)[0]
-    try:
-        actor_data = fetch_actor(actor_id)
-    except HttpSignatureError as exc:
-        # Re-raise so callers handle signature failures uniformly
-        raise HttpSignatureError(str(exc)) from exc
-    public_key_pem = actor_data.get("publicKey", {}).get("publicKeyPem")
-    if not public_key_pem:
-        raise HttpSignatureError("No public key")
-    public_key = load_pem_public_key(public_key_pem.encode())
-
-    # Verify signature
+    candidates = _signed_string_candidates(request, headers_list)
     signature = base64.b64decode(signature_b64)
-    try:
-        public_key.verify(
-            signature,
-            signed_string.encode(),
-            padding.PKCS1v15(),
-            hashes.SHA256(),
-        )
-    except Exception as exc:
-        # Some servers sign ``Content-Type`` without the optional charset
-        # parameter. ActivityStreams 2.0 §3.1 defines UTF-8 as the default,
-        # so we retry verification with the charset stripped if present.
-        if "content-type" in headers_list:
-            ct = request.headers.get("Content-Type", "")
-            if "charset=" in ct.lower():
-                ct_no_charset = "; ".join(
-                    part.strip()
-                    for part in ct.split(";")
-                    if not part.strip().lower().startswith("charset=")
-                )
-                alt_parts = []
-                for header in headers_list:
-                    if header == "(request-target)":
-                        value = f"{request.method.lower()} {request.get_full_path()}"
-                    else:
-                        value = request.headers.get(header)
-                        if value is None:
-                            raise HttpSignatureError(f"Missing header {header}")
-                        if header == "content-type":
-                            value = ct_no_charset
-                    alt_parts.append(f"{header}: {value}")
-                alt_string = "\n".join(alt_parts)
-                try:
-                    public_key.verify(
-                        signature,
-                        alt_string.encode(),
-                        padding.PKCS1v15(),
-                        hashes.SHA256(),
-                    )
-                except Exception as exc2:
-                    raise HttpSignatureError("Bad signature") from exc2
-            else:
-                raise HttpSignatureError("Bad signature") from exc
-        else:
-            raise HttpSignatureError("Bad signature") from exc
+
+    actor_id = key_id.split("#", 1)[0]
+    actor_data, from_cache = cached_actor(actor_id)
+    if not (actor_data.get("publicKey") or {}).get("publicKeyPem"):
+        raise HttpSignatureError("No public key")
+
+    if not _key_signed(actor_data, signature, candidates):
+        # A key rotated since we cached it fails exactly like a forgery does.
+        # Give the peer's current one a chance before calling it one.
+        if not from_cache:
+            raise HttpSignatureError("Bad signature")
+        actor_data, _ = cached_actor(actor_id, refresh=True)
+        if not _key_signed(actor_data, signature, candidates):
+            raise HttpSignatureError("Bad signature")
+        log_evt("signature.key.rotated", remote_actor=actor_id, key_id=key_id)
 
     digest_header = request.headers.get("Digest")
     if not digest_header:

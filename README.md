@@ -306,3 +306,12 @@ outbox, and every delivery to a remote inbox — and every inbound activity is
 processed there once its signature has been verified. Stop the worker and the
 site keeps serving pages while federation stops dead, without an error anywhere.
 
+Verifying a signature means reading the sender's key, and reading it means a
+request to their server while ours waits on the answer. Those keys are cached
+for `FEDI_ACTOR_CACHE_TTL` seconds, an hour by default, because the cost is not
+one request but hundreds: a single boost brings a few hundred servers to the
+door at once, and uncached, the workers spend that minute dialling out rather
+than answering. A signature the cached key denies is not refused on the spot —
+the key is read again first, since one rotated since we stored it fails exactly
+as a forgery does. A key just read that denies a signature ends it there.
+
