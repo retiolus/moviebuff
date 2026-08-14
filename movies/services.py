@@ -14,11 +14,12 @@ from concurrent.futures import ThreadPoolExecutor
 import requests
 from django.conf import settings
 from django.core.cache import cache
-from django.db import transaction
+from django.db import IntegrityError, transaction
 
 from connectors.tmdb_connector import TMDbConnector
 from fedi.models import FediRemoteActivity, FediRemoteReview
 from fedi.utils_remote import local_movie_url
+from moviebuff.catalogues import SOURCE_PEER, outranks
 from moviebuff.facts import tmdb_countries, tmdb_names
 from moviebuff.ratings import (
     CACHE_TTL,
@@ -53,15 +54,22 @@ DIGITAL_RELEASE = 4
 PHYSICAL_RELEASE = 5
 
 
-def remember_external_id(movie, provider, value):
+def remember_external_id(movie, provider, value, *, source=SOURCE_PEER):
     """Record that ``provider``/``value`` names ``movie``, idempotently.
 
     The movie half of :func:`tv.services.remember_external_id`, and what
     :func:`fedi.services.movies.remember_alias` does for a peer's address: an id
     seen once is filed against the film it named, so it resolves next time
-    without asking. The first binding wins — a later call offering the same
-    ``(provider, value)`` for a different film returns the existing row
-    unchanged, since that is what an id naming one thing means.
+    without asking.
+
+    An id names one thing, so the pairing is exclusive and a disagreement has to
+    be settled rather than averaged. ``source`` says where this one came from,
+    and the better-placed source wins — see :func:`moviebuff.catalogues.outranks`.
+    Equal standing leaves what is recorded alone, so a second writer no better
+    placed than the first does not get to overturn it.
+
+    A repointed id merges nothing. A source that was wrong about which film an id
+    names has shown itself wrong, not shown the two films to be one.
 
     The canonical anchors are refused here: they belong on the film's own
     columns, and the resolver reads them only there.
@@ -70,9 +78,38 @@ def remember_external_id(movie, provider, value):
         return None
     if provider in CANONICAL_PROVIDERS:
         raise ValueError(f"{provider!r} is a canonical anchor, not a secondary id")
-    external, _ = MovieExternalId.objects.get_or_create(
-        provider=provider, value=str(value), defaults={"movie": movie}
-    )
+    value = str(value)
+    external = MovieExternalId.objects.filter(provider=provider, value=value).first()
+    if external is not None:
+        return _settle_external_id(external, movie, source)
+    try:
+        with transaction.atomic():
+            return MovieExternalId.objects.create(
+                movie=movie, provider=provider, value=value, source=source
+            )
+    except IntegrityError:
+        # Another writer filed the same id between the read and the insert. The
+        # savepoint is what leaves the surrounding transaction usable.
+        external = MovieExternalId.objects.filter(provider=provider, value=value).first()
+        if external is None:
+            raise
+        return _settle_external_id(external, movie, source)
+
+
+def _settle_external_id(external, movie, source):
+    """Apply the precedence rule to an id already paired with a film."""
+    if external.movie_id == movie.pk:
+        # The same pairing said again. Hold it on the better source, so the next
+        # writer to disagree has more to beat.
+        if outranks(source, external.source):
+            external.source = source
+            external.save(update_fields=["source"])
+        return external
+    if not outranks(source, external.source):
+        return external
+    external.movie = movie
+    external.source = source
+    external.save(update_fields=["movie", "source"])
     return external
 
 

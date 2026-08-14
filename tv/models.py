@@ -19,6 +19,11 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.urls import reverse
 
+# Aliased: this module already has a ``SOURCE_CHOICES``, for where a *viewing*
+# came from. Where the pairing of an *id* came from is a different question with
+# a different set of answers, and the two must not be spelled alike here.
+from moviebuff.catalogues import SOURCE_CHOICES as ID_SOURCE_CHOICES
+from moviebuff.catalogues import SOURCE_PEER as ID_SOURCE_PEER
 from movies.utils import tmdb_poster_url
 
 # The order an episode list is presented in. The token names a source and its
@@ -299,6 +304,12 @@ class TvExternalId(SubjectMixin, models.Model):
     )
     provider = models.CharField(max_length=20, choices=PROVIDER_CHOICES)
     value = models.CharField(max_length=255)
+    # Who paired the id with this subject, which is what settles a disagreement —
+    # see :func:`moviebuff.catalogues.outranks`. Weakest by default, so a writer
+    # that does not say where it got a pairing cannot pin it down for good.
+    source = models.CharField(
+        max_length=20, choices=ID_SOURCE_CHOICES, default=ID_SOURCE_PEER
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

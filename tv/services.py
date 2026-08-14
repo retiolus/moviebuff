@@ -18,6 +18,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from connectors.tmdb_connector import TMDbConnector
+from moviebuff.catalogues import SOURCE_PEER, SOURCE_TMDB, outranks
 from moviebuff.facts import tmdb_countries, tmdb_names
 from moviebuff.ratings import (
     CACHE_TTL,
@@ -55,14 +56,19 @@ SHOW_SECTIONS = "external_ids,keywords"
 ANIME_KEYWORD_ID = 210024
 
 
-def remember_external_id(subject, provider, value):
+def remember_external_id(subject, provider, value, *, source=SOURCE_PEER):
     """Record that ``provider``/``value`` names ``subject``, idempotently.
 
     The convergence :func:`~fedi.services.movies.remember_alias` does for movies:
     an id seen once is filed against the subject it named, so it resolves next
-    time without asking. The first binding wins — a later call offering the same
-    ``(provider, value)`` for a different subject returns the existing row
-    unchanged, since ``(provider, value)`` is what an id names one thing means.
+    time without asking.
+
+    An id names one thing, so the pairing is exclusive and a disagreement has to
+    be settled rather than averaged. ``source`` says where this one came from, and
+    the better-placed source wins — see :func:`moviebuff.catalogues.outranks`.
+    Equal standing leaves what is recorded alone. A repointed id merges nothing:
+    a source wrong about which subject an id names has shown itself wrong, not
+    shown the two subjects to be one.
 
     The canonical anchors are refused here: they belong on the row's own unique
     column, never on the secondary table, and the resolver reads them only there.
@@ -71,12 +77,44 @@ def remember_external_id(subject, provider, value):
         return None
     if provider in CANONICAL_PROVIDERS:
         raise ValueError(f"{provider!r} is a canonical anchor, not a secondary id")
+    value = str(value)
+    external = TvExternalId.objects.filter(provider=provider, value=value).first()
+    if external is not None:
+        return _settle_external_id(external, subject, source)
+    try:
+        with transaction.atomic():
+            return TvExternalId.objects.create(
+                provider=provider,
+                value=value,
+                source=source,
+                **{subject_field(subject): subject},
+            )
+    except IntegrityError:
+        # Another writer filed the same id between the read and the insert. The
+        # savepoint is what leaves the surrounding transaction usable.
+        external = TvExternalId.objects.filter(provider=provider, value=value).first()
+        if external is None:
+            raise
+        return _settle_external_id(external, subject, source)
+
+
+def _settle_external_id(external, subject, source):
+    """Apply the precedence rule to an id already paired with a subject."""
     field = subject_field(subject)
-    external, _ = TvExternalId.objects.get_or_create(
-        provider=provider,
-        value=str(value),
-        defaults={field: subject},
-    )
+    if external.level == field and getattr(external, f"{field}_id") == subject.pk:
+        # The same pairing said again. Hold it on the better source, so the next
+        # writer to disagree has more to beat.
+        if outranks(source, external.source):
+            external.source = source
+            external.save(update_fields=["source"])
+        return external
+    if not outranks(source, external.source):
+        return external
+    # Exactly one of the three may be set, so the other two go as this one lands.
+    for level in ("show", "season", "episode"):
+        setattr(external, f"{level}_id", subject.pk if level == field else None)
+    external.source = source
+    external.save(update_fields=["show", "season", "episode", "source"])
     return external
 
 
@@ -278,10 +316,12 @@ def _upsert_episodes(season, episodes):
 
 
 def _remember_show_ids(show, external_ids):
+    # Read off the show's own TMDB record, so these outrank anything a peer says
+    # about the same id and are put right by the next refresh if TMDB moves.
     for provider, key in (("imdb", "imdb_id"), ("tvdb", "tvdb_id")):
         value = external_ids.get(key)
         if value:
-            remember_external_id(show, provider, value)
+            remember_external_id(show, provider, value, source=SOURCE_TMDB)
 
 
 # --- Tracking writes --------------------------------------------------------

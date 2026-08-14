@@ -21,6 +21,51 @@ import re
 MOVIE = "movie"
 TV = "tv"
 
+# Where a pairing of an id with a title came from, most authoritative first.
+#
+# An id names one thing, so a pairing is exclusive and somebody has to lose when
+# two writers disagree. Without this, the first writer won for good and no later
+# one could put it right — not a peer, not TMDB, not a correction made by hand
+# after a bad run. Which writer is trusted is the whole question, so it is asked
+# once, here, and answered the same way for a film and for a series.
+SOURCE_MANUAL = "manual"
+SOURCE_TMDB = "tmdb"
+SOURCE_MAPPING = "mapping"
+SOURCE_PEER = "peer"
+# A person putting a pairing right by hand outranks TMDB: a correction that the
+# next refresh undid would not be a correction. Below TMDB come the curated
+# correspondence tables, which join catalogues TMDB says nothing about, and last
+# what another server published — believed, since it is usually right, but never
+# at the cost of what this server established on its own.
+SOURCE_ORDER = (SOURCE_MANUAL, SOURCE_TMDB, SOURCE_MAPPING, SOURCE_PEER)
+SOURCE_CHOICES = [
+    (SOURCE_MANUAL, "Set by hand"),
+    (SOURCE_TMDB, "TMDB"),
+    (SOURCE_MAPPING, "Correspondence table"),
+    (SOURCE_PEER, "Published by a peer"),
+]
+
+
+def outranks(source, other) -> bool:
+    """Say whether ``source`` is trusted over ``other`` when the two disagree.
+
+    Strictly: equal ranks leave what is already recorded alone, so a second
+    writer of the same standing does not get to overturn the first.
+    """
+    return _rank(source) < _rank(other)
+
+
+def _rank(source):
+    """Return where a source sits, unknown ones below every known one.
+
+    Failing weak rather than strong: a source nobody has ranked cannot displace
+    a pairing this server established, and is itself displaceable later.
+    """
+    try:
+        return SOURCE_ORDER.index(source)
+    except ValueError:
+        return len(SOURCE_ORDER)
+
 
 def _catalogue(template, pattern):
     """Pair the address a catalogue serves a title at with the way to read it back."""

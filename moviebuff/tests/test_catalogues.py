@@ -12,10 +12,15 @@ from django.test import SimpleTestCase
 from moviebuff.catalogues import (
     CATALOGUES,
     MOVIE,
+    SOURCE_MANUAL,
+    SOURCE_MAPPING,
+    SOURCE_PEER,
+    SOURCE_TMDB,
     TV,
     catalogue_url,
     catalogue_urls,
     ids_in,
+    outranks,
 )
 
 # What a plausible id looks like at each catalogue that does not number plainly.
@@ -55,6 +60,34 @@ class RoundTripTests(SimpleTestCase):
             url = catalogue_url(MOVIE, provider, PLAIN)
             with self.subTest(provider=provider):
                 self.assertEqual(ids_in(TV, [url]), {provider: PLAIN})
+
+
+class PrecedenceTests(SimpleTestCase):
+    """Who wins when two writers pair the same id with different titles."""
+
+    def test_a_correction_made_by_hand_beats_everything(self):
+        # A correction the next refresh undid would not be a correction.
+        for other in (SOURCE_TMDB, SOURCE_MAPPING, SOURCE_PEER):
+            with self.subTest(other=other):
+                self.assertTrue(outranks(SOURCE_MANUAL, other))
+
+    def test_what_this_server_established_beats_what_a_peer_says(self):
+        self.assertTrue(outranks(SOURCE_TMDB, SOURCE_PEER))
+        self.assertTrue(outranks(SOURCE_MAPPING, SOURCE_PEER))
+        self.assertTrue(outranks(SOURCE_TMDB, SOURCE_MAPPING))
+
+    def test_equal_standing_leaves_what_is_recorded_alone(self):
+        # Otherwise the last writer would win, which is no rule at all.
+        for source in (SOURCE_MANUAL, SOURCE_TMDB, SOURCE_MAPPING, SOURCE_PEER):
+            with self.subTest(source=source):
+                self.assertFalse(outranks(source, source))
+
+    def test_a_source_nobody_has_ranked_displaces_nothing(self):
+        self.assertFalse(outranks("weather-station", SOURCE_PEER))
+        self.assertTrue(outranks(SOURCE_PEER, "weather-station"))
+
+    def test_two_unranked_sources_still_leave_the_first_alone(self):
+        self.assertFalse(outranks("one", "other"))
 
 
 class ReadingTests(SimpleTestCase):

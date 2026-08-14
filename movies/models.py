@@ -6,6 +6,7 @@ import uuid
 
 from .utils import tmdb_poster_url
 from fedi.models import FediActivity
+from moviebuff.catalogues import SOURCE_CHOICES, SOURCE_PEER
 from moviebuff.facts import language_name
 
 # Where a film is catalogued outside this server. ``tmdb`` and ``imdb`` are the
@@ -147,6 +148,12 @@ class MovieExternalId(models.Model):
     movie = models.ForeignKey(Movie, on_delete=models.CASCADE, related_name="external_ids")
     provider = models.CharField(max_length=20, choices=PROVIDER_CHOICES)
     value = models.CharField(max_length=255)
+    # Who paired the id with this film, which is what settles a disagreement —
+    # see :func:`moviebuff.catalogues.outranks`. Weakest by default, so a writer
+    # that does not say where it got a pairing cannot pin it down for good.
+    source = models.CharField(
+        max_length=20, choices=SOURCE_CHOICES, default=SOURCE_PEER
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

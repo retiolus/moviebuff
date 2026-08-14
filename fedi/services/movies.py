@@ -17,7 +17,13 @@ from connectors.tmdb_connector import TMDbConnector
 from fedi.models import FediRemoteActor, FediRemoteReview
 from fedi.utils import absolute_url, ensure_movie, fetch_ap_object
 from fedi.utils_remote import local_movie, local_movie_id
-from moviebuff.catalogues import CATALOGUES, MOVIE, catalogue_urls, ids_in
+from moviebuff.catalogues import (
+    CATALOGUES,
+    MOVIE,
+    SOURCE_PEER,
+    catalogue_urls,
+    ids_in,
+)
 from movies.models import CANONICAL_PROVIDERS, Movie, MovieAlias
 from movies.selectors import resolve_movie
 from movies.services import remember_external_id
@@ -233,12 +239,13 @@ def _remember_the_rest(movie: Movie, ids: dict) -> None:
     """File the secondary ids an object carried, so they resolve without asking.
 
     The anchors are skipped — they live on the film's own row, and the service
-    refuses them here. The first binding wins, so a peer cannot take an id this
-    server has already paired with a different film.
+    refuses them here. Filed as a peer's word, which is the weakest standing
+    there is: believed while nothing better contradicts it, and displaced without
+    ceremony by TMDB or by a correspondence table that says otherwise.
     """
     for provider, value in ids.items():
         if provider not in CANONICAL_PROVIDERS:
-            remember_external_id(movie, provider, value)
+            remember_external_id(movie, provider, value, source=SOURCE_PEER)
 
 
 def _external_urls(data: dict) -> list[str]:
