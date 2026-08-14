@@ -18,7 +18,7 @@ from django.utils.dateparse import parse_date, parse_datetime
 from connectors.tmdb_connector import TMDbConnector
 from fedi.models import FediRemoteActor, FediRemoteReview
 from fedi.utils import absolute_url, ensure_movie, fetch_ap_object
-from fedi.utils_remote import local_movie_id
+from fedi.utils_remote import local_movie, local_movie_id
 from movies.models import Movie, MovieAlias
 
 AS2 = "https://www.w3.org/ns/activitystreams"
@@ -155,7 +155,11 @@ def _movie_from_reference(reference: str, *, allow_fetch: bool) -> Movie | None:
         return None
     local_id = local_movie_id(reference)
     if local_id is not None:
-        return Movie.objects.filter(id=local_id).first()
+        # ``local_movie`` and not a plain lookup: an address of ours that no
+        # longer names a row still names the film that row was merged into.
+        movie = local_movie(local_id)
+        if movie is not None:
+            return movie
     alias = MovieAlias.objects.filter(url=reference).select_related("movie").first()
     if alias is not None:
         return alias.movie
