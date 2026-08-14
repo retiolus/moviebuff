@@ -866,6 +866,12 @@ def save_activity(actor, type_: str, payload: dict, visibility: str = "public") 
 
 def enqueue_fanout(activity: FediActivity) -> int:
     """Crée les ``FediDelivery`` pour chaque follower ``ACCEPTED`` et lance l'envoi."""
+    # A note written by an import is a record, not an announcement, and a decade
+    # of viewings delivered at once would flood every follower's feed. The guard
+    # sits here, at the one place they all pass through, rather than at each of
+    # the callers that decide whether to publish. See :mod:`fedi.backfill`.
+    if activity.backfilled:
+        return 0
     followers = activity.actor.followers.filter(state=FediFollower.ACCEPTED)
     created = 0
     log_evt("fanout.start", ap_id=activity.ap_id, followers=followers.count())

@@ -158,6 +158,10 @@ def subscribed_timeline(request):
                 payload__object__type="Note",
                 deleted_at__isnull=True,
                 visibility__in=["public", "followers"],
+                # A feed says what is happening. Somebody importing a decade of
+                # viewings did not watch a decade of films this afternoon, and
+                # their account's page is where that history is read.
+                backfilled=False,
             )
         )
         .order_by("-created_at")
@@ -269,6 +273,8 @@ def local_timeline(request):
                 payload__object__type="Note",
                 deleted_at__isnull=True,
                 visibility="public",
+                # See the subscribed feed: an import is a record, not news.
+                backfilled=False,
             )
         )
         .order_by("-created_at")
