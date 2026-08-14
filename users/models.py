@@ -6,8 +6,21 @@ from django.db.models.signals import post_save
 from django.dispatch import receiver
 
 
+def language_choices():
+    """The languages this server is translated into, as the profile field's options."""
+    return list(settings.LANGUAGES)
+
+
 class UserProfile(models.Model):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    # Empty means "whatever the browser asks for", which is what a member who has
+    # never opened the setting gets. Storing the resolved language instead would
+    # freeze today's header into a choice they never made. The choices are a
+    # callable so that adding a language to settings.LANGUAGES does not write a
+    # migration that only restates the list.
+    language = models.CharField(
+        max_length=10, blank=True, default="", choices=language_choices
+    )
     fedi_enabled = models.BooleanField(default=True)
     fedi_discoverable = models.BooleanField(default=True)
     fedi_watchlist = models.BooleanField(default=True)
