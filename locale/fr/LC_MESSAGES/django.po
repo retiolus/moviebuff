@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-14 20:18+0200\n"
+"POT-Creation-Date: 2026-08-14 20:24+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -357,10 +357,19 @@ msgid "Series"
 msgstr "Séries"
 
 #: imports/templates/imports/components/item_row.html
+#, python-format
+msgid "Matched to %(show)s"
+msgstr "Correspond à %(show)s"
+
+#: imports/templates/imports/components/item_row.html
 #: tv/templates/tv/components/season_row.html tv/views.py
 #, python-format
 msgid "Season %(number)s"
 msgstr "Saison %(number)s"
+
+#: imports/templates/imports/components/item_row.html
+msgid "Matched to"
+msgstr "Correspond à"
 
 #: imports/templates/imports/components/item_row.html
 #: moviebuff/templates/moviebuff/components/profile_tabs.html
@@ -406,10 +415,6 @@ msgstr "avec une critique"
 #: imports/templates/imports/components/item_row.html
 msgid "Only part of it was watched, and only that part will be ticked off."
 msgstr "Seule une partie a été vue, et seule cette partie sera cochée."
-
-#: imports/templates/imports/components/item_row.html
-msgid "Open what it matched"
-msgstr "Ouvrir ce à quoi il correspond"
 
 #: imports/templates/imports/components/item_row.html
 msgid "Find it"
@@ -583,7 +588,8 @@ msgstr "Voir votre compte"
 #: imports/templates/imports/review.html
 #, python-format
 msgid "Writing what you kept — %(done)s of %(total)s so far."
-msgstr "Écriture de ce que vous avez gardé — %(done)s sur %(total)s pour l'instant."
+msgstr ""
+"Écriture de ce que vous avez gardé — %(done)s sur %(total)s pour l'instant."
 
 #: imports/templates/imports/review.html
 msgid "Check these first"
