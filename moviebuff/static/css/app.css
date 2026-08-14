@@ -147,14 +147,16 @@
 .activity-byline-sub {
     display: flex;
     align-items: baseline;
+    /* The handle is who this is, and is not the piece that gives way: cut to
+       "@th…" it names nobody. When the line runs out the moment goes below it
+       instead, and only a handle wider than the whole line is shortened. */
+    flex-wrap: wrap;
     gap: 0.4em;
     font-size: 0.8125rem;
     color: var(--bs-secondary-color);
     min-width: 0;
 }
 
-/* The handle is the piece that gives way: the time and the reach are short and
-   fixed, and a peer's handle carries a host that a phone has no room for. */
 .activity-handle {
     overflow: hidden;
     text-overflow: ellipsis;
@@ -169,6 +171,23 @@
 }
 
 .activity-reach { flex-shrink: 0; }
+
+/* On a phone the badge and the menu take a third of the line between them, and
+   what is left is not enough to name anybody. The badge keeps its colour and
+   its glyph, which is what it is recognised by; the word it stands for is left
+   where a screen reader still reaches it. */
+@media (max-width: 575.98px) {
+    .activity-head .state-badge-label {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+
+    .activity-head .state-badge { gap: 0; }
+}
 
 /* Everything that can be done to a post but is not a reaction to it. A
    disclosure rather than a scripted dropdown, so it opens with scripting off;
