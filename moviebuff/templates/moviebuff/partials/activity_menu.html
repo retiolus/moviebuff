@@ -1,0 +1,56 @@
+{% load i18n %}
+{% comment %}
+Everything that can be done to a post but is not a reaction to it. Takes `card`,
+`delete_url` (only when the post is the reader's own) and `is_permalink`.
+
+A disclosure and not a scripted dropdown: this has to open with scripting off,
+and `<details>` is the one control that does. Bootstrap's menu classes are worn
+for their look alone, so the menu here matches every other menu on the site
+without depending on the script that usually drives them.
+{% endcomment %}
+{% if card.permalink or card.origin_url or delete_url %}
+<details class="activity-menu">
+    {% translate "More" context "post menu" as more_label %}
+    <summary class="activity-menu-toggle" aria-label="{{ more_label }}" title="{{ more_label }}">
+        <i class="bi bi-three-dots" aria-hidden="true"></i>
+    </summary>
+    <div class="dropdown-menu">
+        {% comment %}On the post's own page this would offer the page being
+        read.{% endcomment %}
+        {% if card.permalink and not is_permalink %}
+            <a class="dropdown-item" href="{{ card.permalink }}">
+                <i class="bi bi-house-door" aria-hidden="true"></i> {% translate "Open on this server" %}
+            </a>
+        {% endif %}
+        {% comment %}Empty for a post of ours: we are the source, and the entry
+        above already opens it.{% endcomment %}
+        {% if card.origin_url %}
+            <a class="dropdown-item" href="{{ card.origin_url }}" rel="nofollow noopener" target="_blank">
+                <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> {% translate "Open where it was posted" %}
+            </a>
+        {% endif %}
+        {% if card.permalink %}
+            {% comment %}The clipboard is reachable from script and from nowhere
+            else, so unscripted this is not offered rather than offered and
+            dead. The address beside it opens the same page, which is what a
+            reader without it would copy from the bar.{% endcomment %}
+            <button type="button" class="dropdown-item activity-copy" data-copy-link="{{ card.permalink }}"
+                    data-copied-label="{% translate 'Link copied' %}">
+                <i class="bi bi-clipboard" aria-hidden="true"></i> <span class="activity-copy-label">{% translate "Copy link" %}</span>
+            </button>
+        {% endif %}
+        {% if delete_url and card.note_id %}
+            <div class="dropdown-divider"></div>
+            <form method="post" action="{{ delete_url }}">
+                {% csrf_token %}
+                <input type="hidden" name="note_id" value="{{ card.note_id }}">
+                {# An apostrophe is ordinary in French and would close the JS string. #}
+                {% translate "Delete this activity for everyone?" as confirm_text %}
+                <button type="submit" class="dropdown-item text-danger" onclick="return confirm('{{ confirm_text|escapejs }}');">
+                    <i class="bi bi-trash" aria-hidden="true"></i> {% translate "Delete" %}
+                </button>
+            </form>
+        {% endif %}
+    </div>
+</details>
+{% endif %}

@@ -262,6 +262,21 @@ class RenderedCardTests(TestCase):
         # rather than a broken image.
         self.assertContains(response, "activity-avatar-blank")
 
+    def test_the_menu_offers_a_post_of_ours_no_second_place_to_read_it(self):
+        Watchlist.objects.create(user=self.user, movie=self.movie)
+        response = self.client.get(f"/users/{self.user.username}?tab=activity")
+        self.assertContains(response, "activity-menu")
+        self.assertContains(response, "Copy link")
+        # We are the source; the entry above already opens it.
+        self.assertNotContains(response, "Open where it was posted")
+
+    def test_only_the_account_that_posted_it_is_offered_the_delete(self):
+        Watchlist.objects.create(user=self.user, movie=self.movie)
+        page = f"/users/{self.user.username}?tab=activity"
+        self.assertNotContains(self.client.get(page), "Delete")
+        self.client.login(username="alice", password="pwd")
+        self.assertContains(self.client.get(page), "Delete")
+
     def test_a_card_says_when_rather_than_how_long_ago(self):
         Watchlist.objects.create(user=self.user, movie=self.movie)
         response = self.client.get(f"/users/{self.user.username}?tab=activity")

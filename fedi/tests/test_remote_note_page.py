@@ -86,6 +86,14 @@ class RemoteNotePageTests(TestCase):
         response = self.client.get(reverse("remote_profile", args=[REMOTE_HOST, "bob"]))
         self.assertContains(response, reverse("remote_note", args=[row.id]))
 
+    def test_the_menu_offers_both_places_a_peers_post_can_be_read(self):
+        self.store(url=f"https://{REMOTE_HOST}/@bob/1")
+        response = self.client.get(reverse("remote_profile", args=[REMOTE_HOST, "bob"]))
+        self.assertContains(response, "Open on this server")
+        self.assertContains(response, "Open where it was posted")
+        # Somebody else's post is not ours to take down.
+        self.assertNotContains(response, "Delete")
+
 
 @override_settings(
     ACTIVITYPUB_ENABLED=True,

@@ -170,6 +170,54 @@
 
 .activity-reach { flex-shrink: 0; }
 
+/* Everything that can be done to a post but is not a reaction to it. A
+   disclosure rather than a scripted dropdown, so it opens with scripting off;
+   Bootstrap's menu classes are worn for their look, and these few rules are
+   what stand in for the script that usually shows and places them. */
+.activity-menu { position: relative; }
+
+.activity-menu > summary {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 50%;
+    color: var(--bs-secondary-color);
+    cursor: pointer;
+    /* Both spellings: one browser draws the triangle through the list marker,
+       the other through a pseudo-element of its own. */
+    list-style: none;
+}
+
+.activity-menu > summary::-webkit-details-marker { display: none; }
+
+.activity-menu > summary:hover,
+.activity-menu[open] > summary {
+    background-color: var(--bs-secondary-bg);
+    color: var(--bs-emphasis-color);
+}
+
+.activity-menu[open] > .dropdown-menu {
+    display: block;
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: auto;
+    z-index: 5;
+}
+
+/* A submit inside the menu is one of its entries, not a button sitting in it. */
+.activity-menu .dropdown-item { cursor: pointer; }
+
+.activity-menu .dropdown-item .bi { margin-right: 0.35em; }
+
+/* The clipboard is reachable from script and from nowhere else, so without it
+   this entry is never drawn rather than drawn and dead. */
+.activity-copy { display: none; }
+
+[data-scripted] .activity-copy { display: block; }
+
 /* The line under an activity: who, when, and what may be done with it. Its
    pieces come and go — a card on somebody's own page names no author, a card on
    its own page links to no permalink — so the dot between two of them is drawn

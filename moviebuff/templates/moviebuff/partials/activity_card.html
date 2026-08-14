@@ -14,6 +14,7 @@ a different place on every card and moved it again whenever a long one wrapped.
         {% include 'moviebuff/partials/activity_byline.html' with author=card.author created=card.created visibility=card.visibility %}
         <div class="activity-head-end">
             {% include 'moviebuff/partials/state_badge.html' with state=card.state %}
+            {% include 'moviebuff/partials/activity_menu.html' %}
         </div>
     </div>
 
@@ -62,32 +63,11 @@ a different place on every card and moved it again whenever a long one wrapped.
         </div>
     </div>
 
-    {% comment %}
-    The dots between these were typed into the line, so a piece that did
-    not apply left its separator behind. Each is its own item now, and
-    the separator belongs to the item that follows one.
-    {% endcomment %}
+    {% comment %}On the post's own page the replies it counts are already below
+    it, and the count would be a link to the page being read.{% endcomment %}
+    {% if card.permalink and not is_permalink %}
     <p class="mb-0 small text-secondary activity-meta">
-        {% comment %}On the note's own page both of these link to the
-        page being read, and the replies they count are already below
-        it.{% endcomment %}
-        {% if card.permalink and not is_permalink %}
-            <span><a href="{{ card.permalink }}">{% translate "Permalink" %}</a></span>
-            <span><a href="{{ card.permalink }}">{% blocktranslate count count=card.replies %}{{ count }} reply{% plural %}{{ count }} replies{% endblocktranslate %}</a></span>
-        {% endif %}
+        <span><a href="{{ card.permalink }}">{% blocktranslate count count=card.replies %}{{ count }} reply{% plural %}{{ count }} replies{% endblocktranslate %}</a></span>
     </p>
-
-    {% if delete_url and card.note_id %}
-    <div class="mt-2">
-        <form method="post" action="{{ delete_url }}" class="d-inline">
-            {% csrf_token %}
-            <input type="hidden" name="note_id" value="{{ card.note_id }}">
-            {# An apostrophe is ordinary in French and would close the JS string. #}
-            {% translate "Delete this activity for everyone?" as confirm_text %}
-            <button type="submit" class="btn btn-sm btn-outline-danger" onclick="return confirm('{{ confirm_text|escapejs }}');">
-                <i class="bi bi-trash"></i> {% translate "Delete" %}
-            </button>
-        </form>
-    </div>
     {% endif %}
 </div>
