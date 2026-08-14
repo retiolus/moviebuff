@@ -216,8 +216,12 @@ A TV mark federates the way a film's does, and a binge travels as **one note, no
 
    ```bash
    python manage.py migrate
-   python manage.py compilemessages   # otherwise French silently serves English
+   make compile-messages   # otherwise French silently serves English
    ```
+
+   `compile-messages` needs GNU gettext (`apt install gettext`). Adding or
+   changing a translated string is a separate step — see
+   [docs/translations.md](docs/translations.md).
 
 5. Start:
    - Development: `python manage.py runserver`

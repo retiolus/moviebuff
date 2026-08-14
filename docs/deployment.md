@@ -189,7 +189,8 @@ the site from a CDN at runtime and a tampered download fails loudly.
 `compilemessages` turns `locale/fr/LC_MESSAGES/django.po` into the `.mo` the
 translation machinery actually reads. The `.mo` files are not in the repository,
 so this has to run on every machine — skip it and the French interface quietly
-serves English.
+serves English. Adding a language, or a string to translate, is a separate
+workflow: see [translations.md](translations.md).
 
 (`collectstatic` is optional in development.)
 
