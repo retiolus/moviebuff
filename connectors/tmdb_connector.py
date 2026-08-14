@@ -11,9 +11,15 @@ class TMDbConnector:
         tmdb.API_KEY = api_key
         tmdb.REQUESTS_TIMEOUT = (CONNECT_TIMEOUT, READ_TIMEOUT)
 
-    def search_movie(self, query):
+    def search_movie(self, query, year=None):
         search = tmdb.Search()
-        search.movie(query=query)
+        # ``year`` narrows to the films released that year, which is what turns a
+        # title an import knows nothing else about into one candidate instead of
+        # a page of remakes.
+        if year:
+            search.movie(query=query, year=year)
+        else:
+            search.movie(query=query)
         return search.results
 
     def get_movie_details(self, movie_id, append=None):
@@ -24,9 +30,13 @@ class TMDbConnector:
             return movie.info(append_to_response=append)
         return movie.info()
 
-    def search_tv(self, query):
+    def search_tv(self, query, year=None):
         search = tmdb.Search()
-        search.tv(query=query)
+        # TMDB narrows a series by the year it started, under its own name for it.
+        if year:
+            search.tv(query=query, first_air_date_year=year)
+        else:
+            search.tv(query=query)
         return search.results
 
     def search_multi(self, query):

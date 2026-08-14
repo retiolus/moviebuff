@@ -120,6 +120,13 @@ class FediActivity(models.Model):
     # out of the payloads would mean reading every note to draw twenty.
     action = models.CharField(max_length=20, blank=True, default="")
     visibility = models.CharField(max_length=20, default="public")
+    # A record of something that happened long ago, written by an import, as
+    # against an announcement of something happening now. Both are public and
+    # both are served — on the member's page, in their outbox — but only an
+    # announcement is delivered and only an announcement belongs in a timeline.
+    # See :mod:`fedi.backfill`. Not a visibility: this is public, and hiding it
+    # behind a fourth value of that column would take it out of the outbox too.
+    backfilled = models.BooleanField(default=False)
     deleted_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -132,11 +139,18 @@ class FediActivity(models.Model):
         ]
 
     def save(self, *args, **kwargs):
+        from fedi.backfill import is_backfilling
         from fedi.cards import note_action
 
         self.object_id = note_id_of(self.payload)
         obj = self.payload.get("object") if isinstance(self.payload, dict) else None
         self.action = note_action(obj) if isinstance(obj, dict) else ""
+        # Settled once, here, rather than at each of the half-dozen places a
+        # signal decides whether to publish: a note written during a backfill is
+        # one whatever built it, and the next signal to be written gets the rule
+        # without having to know about it.
+        if self._state.adding and is_backfilling():
+            self.backfilled = True
         fields = kwargs.get("update_fields")
         # An edit rewrites the payload in place and says which columns it
         # touched; what the note now carries is one of them.

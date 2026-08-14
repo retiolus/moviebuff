@@ -1,0 +1,306 @@
+"""Finding the title an imported entry names, and knowing when we are guessing.
+
+The three ways in are tried in order of how much each proves, and the order is
+the point: a number already paired here is free and certain, a correspondence
+table turns a number no search could recover into an anchor, and a title is the
+last resort — good enough to offer, never good enough to act on unasked.
+"""
+
+from unittest.mock import Mock
+
+import requests
+from django.test import TestCase
+
+from connectors.anime_lists_connector import AnimeMapping
+from imports.matching import Matcher, normalise
+from imports.sources import Entry
+from moviebuff.catalogues import MOVIE, TV
+from movies.models import Movie, MovieExternalId
+from tv.models import TvExternalId, TvSeason, TvShow
+
+SHOW_DETAILS = {
+    "id": 95479,
+    "name": "Jujutsu Kaisen",
+    "overview": "Curses.",
+    "first_air_date": "2020-10-03",
+    "poster_path": "/p.jpg",
+    "seasons": [
+        {"season_number": 1, "name": "Season 1", "episode_count": 24},
+        {"season_number": 2, "name": "Season 2", "episode_count": 23},
+    ],
+    "external_ids": {"imdb_id": "tt12343534"},
+}
+
+SEASON_DETAILS = {
+    "season_number": 2,
+    "name": "Season 2",
+    "episodes": [
+        {"id": 900 + n, "episode_number": n, "name": f"E{n}"} for n in range(1, 24)
+    ],
+}
+
+MOVIE_DETAILS = {
+    "id": 129,
+    "title": "Spirited Away",
+    "overview": "A girl in a bathhouse.",
+    "release_date": "2001-07-20",
+    "poster_path": "/sa.jpg",
+}
+
+
+def a_connector(**overrides):
+    connector = Mock()
+    connector.get_tv_details.return_value = SHOW_DETAILS
+    connector.get_tv_season_details.return_value = SEASON_DETAILS
+    connector.get_movie_details.return_value = MOVIE_DETAILS
+    connector.search_movie.return_value = []
+    connector.search_tv.return_value = []
+    for name, value in overrides.items():
+        getattr(connector, name).return_value = value
+    return connector
+
+
+def movie_entry(title, year=None, **fields):
+    return Entry(source_ref="x", kind=MOVIE, title=title, year=year, **fields)
+
+
+def series_entry(title, **fields):
+    return Entry(source_ref="x", kind=TV, title=title, **fields)
+
+
+class NormaliseTests(TestCase):
+    def test_case_accents_and_punctuation_do_not_tell_two_films_apart(self):
+        self.assertEqual(
+            normalise("Mission: Impossible – Dead Reckoning"),
+            normalise("mission impossible dead reckoning"),
+        )
+        self.assertEqual(normalise("Amélie"), "amelie")
+        self.assertEqual(normalise("GoodFellas"), "goodfellas")
+
+    def test_digits_are_words_and_are_kept(self):
+        self.assertEqual(normalise("Blade Runner 2049"), "blade runner 2049")
+
+
+class KnownIdTests(TestCase):
+    """An identifier paired here once resolves for nothing ever after."""
+
+    def test_a_films_number_resolves_without_asking_anything(self):
+        movie = Movie.objects.create(tmdb_id=129, title="Spirited Away", overview="")
+        MovieExternalId.objects.create(movie=movie, provider="mal", value="199")
+        connector = a_connector()
+
+        match = Matcher(connector=connector).match(
+            movie_entry("Sen to Chihiro", ids={"mal": "199"})
+        )
+
+        self.assertEqual(match.movie, movie)
+        self.assertTrue(match.certain)
+        connector.search_movie.assert_not_called()
+
+    def test_a_seasons_number_resolves_to_the_season_and_its_show(self):
+        show = TvShow.objects.create(tmdb_id=95479, title="Jujutsu Kaisen")
+        season = TvSeason.objects.create(show=show, season_number=2)
+        TvExternalId.objects.create(season=season, provider="mal", value="51009")
+
+        match = Matcher(connector=a_connector()).match(
+            series_entry("Jujutsu Kaisen 2nd Season", ids={"mal": "51009"})
+        )
+
+        self.assertEqual(match.season, season)
+        # The show comes along whichever level resolved, so the review page can
+        # group seasons under their series without opening each row.
+        self.assertEqual(match.show, show)
+        self.assertTrue(match.certain)
+
+
+class MappingTests(TestCase):
+    """The correspondence table, which is the only way in for an anime list."""
+
+    def test_a_number_becomes_a_season_and_the_show_is_catalogued(self):
+        mapping = {
+            "51009": AnimeMapping(
+                kind=TV, tmdb_id=95479, ids={"mal": "51009", "anidb": "17067"},
+                season_number=2,
+            )
+        }
+
+        match = Matcher(connector=a_connector(), mapping=mapping).match(
+            series_entry("Jujutsu Kaisen 2nd Season", ids={"mal": "51009"})
+        )
+
+        self.assertTrue(match.certain)
+        self.assertEqual(match.show.tmdb_id, 95479)
+        self.assertEqual(match.season.season_number, 2)
+
+    def test_the_pairing_it_gave_is_filed_so_the_next_import_is_free(self):
+        mapping = {
+            "51009": AnimeMapping(
+                kind=TV, tmdb_id=95479, ids={"mal": "51009"}, season_number=2
+            )
+        }
+        connector = a_connector()
+
+        Matcher(connector=connector, mapping=mapping).match(
+            series_entry("Jujutsu Kaisen 2nd Season", ids={"mal": "51009"})
+        )
+        connector.get_tv_details.reset_mock()
+        match = Matcher(connector=connector, mapping={}).match(
+            series_entry("Jujutsu Kaisen 2nd Season", ids={"mal": "51009"})
+        )
+
+        self.assertTrue(match.certain)
+        self.assertEqual(match.season.season_number, 2)
+        connector.get_tv_details.assert_not_called()
+
+    def test_a_film_the_table_names_is_catalogued_as_a_film(self):
+        mapping = {"199": AnimeMapping(kind=MOVIE, tmdb_id=129, ids={"mal": "199"})}
+
+        match = Matcher(connector=a_connector(), mapping=mapping).match(
+            movie_entry("Sen to Chihiro no Kamikakushi", ids={"mal": "199"})
+        )
+
+        self.assertTrue(match.certain)
+        self.assertEqual(match.movie.tmdb_id, 129)
+        self.assertEqual(match.movie.title, "Spirited Away")
+
+    def test_a_season_tmdb_cannot_give_offers_the_series_unticked(self):
+        mapping = {
+            "1": AnimeMapping(kind=TV, tmdb_id=95479, ids={"mal": "1"}, season_number=9)
+        }
+        connector = a_connector()
+        connector.get_tv_season_details.side_effect = requests.Timeout
+
+        match = Matcher(connector=connector, mapping=mapping).match(
+            series_entry("Something", ids={"mal": "1"})
+        )
+
+        self.assertEqual(match.show.tmdb_id, 95479)
+        self.assertIsNone(match.season)
+        self.assertFalse(match.certain)
+        self.assertTrue(match.note)
+
+    def test_a_film_the_table_files_under_a_series_is_used_but_not_trusted(self):
+        # What the table does with an anime film: Cowboy Bebop's is season 0 of
+        # the series, not a film of its own. The pairing is still used — two
+        # identities for one title would be worse — but a member is asked.
+        mapping = {
+            "5": AnimeMapping(kind=TV, tmdb_id=30991, ids={"mal": "5"}, season_number=0)
+        }
+
+        match = Matcher(connector=a_connector(), mapping=mapping).match(
+            movie_entry("Cowboy Bebop: Tengoku no Tobira", ids={"mal": "5"})
+        )
+
+        self.assertEqual(match.show.tmdb_id, 30991)
+        self.assertFalse(match.certain)
+        self.assertIn("film", str(match.note))
+
+    def test_the_kinds_agreeing_is_what_makes_it_certain(self):
+        mapping = {
+            "5": AnimeMapping(kind=TV, tmdb_id=95479, ids={"mal": "5"}, season_number=2)
+        }
+
+        match = Matcher(connector=a_connector(), mapping=mapping).match(
+            series_entry("Something 2nd Season", ids={"mal": "5"})
+        )
+
+        self.assertTrue(match.certain)
+        self.assertEqual(match.note, "")
+
+    def test_a_number_the_table_does_not_know_falls_through_to_the_title(self):
+        connector = a_connector(
+            search_tv=[{"id": 95479, "name": "Jujutsu Kaisen", "first_air_date": "2020"}]
+        )
+
+        match = Matcher(connector=connector, mapping={}).match(
+            series_entry("Jujutsu Kaisen", ids={"mal": "404404"})
+        )
+
+        self.assertEqual(match.show.tmdb_id, 95479)
+        connector.search_tv.assert_called()
+
+
+class TitleSearchTests(TestCase):
+    """All a Letterboxd export leaves to go on."""
+
+    def test_one_exact_title_in_the_right_year_is_as_good_as_an_identifier(self):
+        connector = a_connector(
+            search_movie=[{"id": 129, "title": "Spirited Away", "release_date": "2001-07-20"}]
+        )
+
+        match = Matcher(connector=connector).match(movie_entry("Spirited Away", 2001))
+
+        self.assertTrue(match.certain)
+        self.assertEqual(match.movie.tmdb_id, 129)
+        connector.search_movie.assert_called_once_with("Spirited Away", year=2001)
+
+    def test_a_title_matching_only_in_the_original_language_still_counts(self):
+        connector = a_connector(
+            search_movie=[
+                {"id": 129, "title": "Spirited Away", "original_title": "Sen to Chihiro"}
+            ]
+        )
+
+        match = Matcher(connector=connector).match(movie_entry("Sen to Chihiro", 2001))
+
+        self.assertTrue(match.certain)
+
+    def test_two_titles_matching_exactly_is_offered_but_not_ticked(self):
+        connector = a_connector(
+            search_movie=[
+                {"id": 1, "title": "Heat", "release_date": "1995-12-15"},
+                {"id": 2, "title": "Heat", "release_date": "1995-01-01"},
+            ]
+        )
+
+        match = Matcher(connector=connector).match(movie_entry("Heat", 1995))
+
+        self.assertFalse(match.certain)
+        self.assertEqual(match.movie.tmdb_id, 1)
+        self.assertTrue(match.note)
+
+    def test_nothing_matching_exactly_offers_the_closest_unticked(self):
+        connector = a_connector(
+            search_movie=[{"id": 7, "title": "Heat and Dust", "release_date": "1983-02-17"}]
+        )
+
+        match = Matcher(connector=connector).match(movie_entry("Heat", 1995))
+
+        self.assertFalse(match.certain)
+        self.assertEqual(match.movie.tmdb_id, 7)
+
+    def test_a_title_with_no_year_is_never_certain(self):
+        connector = a_connector(search_movie=[{"id": 129, "title": "Spirited Away"}])
+
+        match = Matcher(connector=connector).match(movie_entry("Spirited Away"))
+
+        self.assertEqual(match.movie.tmdb_id, 129)
+        # An exact title alone is a remake away from being the wrong film.
+        self.assertFalse(match.certain)
+
+    def test_the_year_is_dropped_when_it_finds_nothing_at_all(self):
+        connector = Mock()
+        connector.search_movie.side_effect = [
+            [],
+            [{"id": 129, "title": "Spirited Away", "release_date": "2002-09-20"}],
+        ]
+
+        match = Matcher(connector=connector).match(movie_entry("Spirited Away", 2001))
+
+        self.assertEqual(match.movie.tmdb_id, 129)
+        self.assertEqual(connector.search_movie.call_count, 2)
+
+    def test_a_title_tmdb_knows_nothing_about_is_found_by_nobody(self):
+        match = Matcher(connector=a_connector()).match(movie_entry("Zzzzz", 1899))
+
+        self.assertFalse(match.found)
+        self.assertTrue(match.note)
+
+    def test_tmdb_being_out_is_said_rather_than_raised(self):
+        connector = a_connector()
+        connector.search_movie.side_effect = requests.Timeout
+
+        match = Matcher(connector=connector).match(movie_entry("Heat", 1995))
+
+        self.assertFalse(match.found)
+        self.assertTrue(match.note)

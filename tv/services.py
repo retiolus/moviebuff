@@ -18,6 +18,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from connectors.tmdb_connector import TMDbConnector
+from moviebuff.catalogues import SOURCE_PEER, SOURCE_TMDB, outranks
 from moviebuff.facts import tmdb_countries, tmdb_names
 from moviebuff.ratings import (
     CACHE_TTL,
@@ -55,14 +56,19 @@ SHOW_SECTIONS = "external_ids,keywords"
 ANIME_KEYWORD_ID = 210024
 
 
-def remember_external_id(subject, provider, value):
+def remember_external_id(subject, provider, value, *, source=SOURCE_PEER):
     """Record that ``provider``/``value`` names ``subject``, idempotently.
 
     The convergence :func:`~fedi.services.movies.remember_alias` does for movies:
     an id seen once is filed against the subject it named, so it resolves next
-    time without asking. The first binding wins — a later call offering the same
-    ``(provider, value)`` for a different subject returns the existing row
-    unchanged, since ``(provider, value)`` is what an id names one thing means.
+    time without asking.
+
+    An id names one thing, so the pairing is exclusive and a disagreement has to
+    be settled rather than averaged. ``source`` says where this one came from, and
+    the better-placed source wins — see :func:`moviebuff.catalogues.outranks`.
+    Equal standing leaves what is recorded alone. A repointed id merges nothing:
+    a source wrong about which subject an id names has shown itself wrong, not
+    shown the two subjects to be one.
 
     The canonical anchors are refused here: they belong on the row's own unique
     column, never on the secondary table, and the resolver reads them only there.
@@ -71,12 +77,62 @@ def remember_external_id(subject, provider, value):
         return None
     if provider in CANONICAL_PROVIDERS:
         raise ValueError(f"{provider!r} is a canonical anchor, not a secondary id")
-    field = subject_field(subject)
-    external, _ = TvExternalId.objects.get_or_create(
-        provider=provider,
-        value=str(value),
-        defaults={field: subject},
+    value = str(value)
+    if _contradicts_a_better_source(subject, provider, value, source):
+        return None
+    external = TvExternalId.objects.filter(provider=provider, value=value).first()
+    if external is not None:
+        return _settle_external_id(external, subject, source)
+    try:
+        with transaction.atomic():
+            return TvExternalId.objects.create(
+                provider=provider,
+                value=value,
+                source=source,
+                **{subject_field(subject): subject},
+            )
+    except IntegrityError:
+        # Another writer filed the same id between the read and the insert. The
+        # savepoint is what leaves the surrounding transaction usable.
+        external = TvExternalId.objects.filter(provider=provider, value=value).first()
+        if external is None:
+            raise
+        return _settle_external_id(external, subject, source)
+
+
+def _contradicts_a_better_source(subject, provider, value, source):
+    """Say whether this subject is already given a different id there, on better word.
+
+    The movie side's rule — see :func:`movies.services._contradicts_a_better_source`
+    — read at the level the claim is about. A season may carry a MyAnimeList
+    number while its series carries another, which is the normal shape of an
+    anime, so the two never contradict each other.
+    """
+    held = (
+        TvExternalId.objects.filter(provider=provider, **{subject_field(subject): subject})
+        .exclude(value=value)
+        .first()
     )
+    return held is not None and outranks(held.source, source)
+
+
+def _settle_external_id(external, subject, source):
+    """Apply the precedence rule to an id already paired with a subject."""
+    field = subject_field(subject)
+    if external.level == field and getattr(external, f"{field}_id") == subject.pk:
+        # The same pairing said again. Hold it on the better source, so the next
+        # writer to disagree has more to beat.
+        if outranks(source, external.source):
+            external.source = source
+            external.save(update_fields=["source"])
+        return external
+    if not outranks(source, external.source):
+        return external
+    # Exactly one of the three may be set, so the other two go as this one lands.
+    for level in ("show", "season", "episode"):
+        setattr(external, f"{level}_id", subject.pk if level == field else None)
+    external.source = source
+    external.save(update_fields=["show", "season", "episode", "source"])
     return external
 
 
@@ -278,10 +334,12 @@ def _upsert_episodes(season, episodes):
 
 
 def _remember_show_ids(show, external_ids):
+    # Read off the show's own TMDB record, so these outrank anything a peer says
+    # about the same id and are put right by the next refresh if TMDB moves.
     for provider, key in (("imdb", "imdb_id"), ("tvdb", "tvdb_id")):
         value = external_ids.get(key)
         if value:
-            remember_external_id(show, provider, value)
+            remember_external_id(show, provider, value, source=SOURCE_TMDB)
 
 
 # --- Tracking writes --------------------------------------------------------
@@ -339,6 +397,7 @@ def set_watched(
     watched_date=None,
     rating=None,
     review="",
+    fill_only=False,
 ):
     """Mark ``subject`` watched: one viewing federates, its episodes tick off quietly.
 
@@ -355,16 +414,34 @@ def set_watched(
     it is the one that ingests a season's episodes — so this stays pure database
     work. Setting the shelf to watched rides along silently: the viewing is already
     the note that says it.
+
+    ``fill_only`` is what an import asks for: fill in what the member has not
+    recorded and touch nothing they have. A grade already given is kept over the
+    one arriving, a review already written is kept over the one arriving, the date
+    already on the viewing stands, and a shelf they set by hand is left where they
+    put it. What somebody typed here outranks what a file from elsewhere says
+    about them, and an import that could overwrite it would be a reason not to run
+    one.
     """
     watched_date = watched_date or timezone.now()
     _tick_episodes(user, episodes_watched, watched_date)
     _untick_episodes(user, episodes_unwatched)
-    watch = _upsert_subject_watch(user, subject, watched_date, rating, review)
-    if not isinstance(subject, TvEpisode):
-        # An episode carries no shelf in the interface; its viewing is the mark.
-        # A show or a season stands on its shelf, which the profile reads.
+    watch = _upsert_subject_watch(
+        user, subject, watched_date, rating, review, fill_only=fill_only
+    )
+    # An episode carries no shelf in the interface; its viewing is the mark. A
+    # show or a season stands on its shelf, which the profile reads — unless the
+    # member has already put it somewhere themselves and this is only filling in.
+    if not isinstance(subject, TvEpisode) and not (
+        fill_only and _already_shelved(user, subject)
+    ):
         set_shelf(user, subject, TvShelf.WATCHED)
     return watch
+
+
+def _already_shelved(user, subject) -> bool:
+    """Whether the member has already put this subject somewhere themselves."""
+    return TvShelf.objects.filter(user=user, **{subject_field(subject): subject}).exists()
 
 
 def unmark_watched(user, subject):
@@ -384,6 +461,17 @@ def unmark_watched(user, subject):
         watch.delete()
     _clear_bare_ticks_under(user, subject)
     clear_shelf(user, subject)
+
+
+def tick_episodes(user, episodes, watched_date=None):
+    """Record that these episodes were seen, without a note for each.
+
+    What :func:`set_watched` does to the leaves under a subject, on its own — for
+    a member who stopped a series part-way and whose progress is worth keeping
+    even though nothing about the series as a whole is being marked. Their
+    standing on the show is somebody else's business to set.
+    """
+    _tick_episodes(user, episodes, watched_date or timezone.now())
 
 
 def _tick_episodes(user, episodes, watched_date):
@@ -429,13 +517,20 @@ def _clear_bare_ticks_under(user, subject):
         watches.filter(episode__season=subject).delete()
 
 
-def _upsert_subject_watch(user, subject, watched_date, rating, review):
+def _upsert_subject_watch(user, subject, watched_date, rating, review, *, fill_only=False):
     """Create or update the one viewing that carries a subject's federated mark."""
     field = subject_field(subject)
     entries = TvWatch.objects.filter(user=user, **{field: subject})
     entry = entries.exclude(rating__isnull=True, review="").first() or entries.first()
     if entry is None:
         entry = TvWatch(user=user, **{field: subject})
+    elif fill_only:
+        # Only the gaps. A viewing the member already has keeps its date, and
+        # keeps whatever they graded or wrote about it.
+        entry.rating = entry.rating if entry.rating is not None else rating
+        entry.review = entry.review or review or ""
+        entry.save()
+        return entry
     entry.watched_date = watched_date
     entry.rating = rating
     entry.review = review or ""

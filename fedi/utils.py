@@ -16,6 +16,7 @@ from django.conf import settings
 from django.urls import reverse
 from django.core.cache import cache
 from django.core.exceptions import ImproperlyConfigured
+from django.db import IntegrityError, transaction
 import time
 from moviebuff.logs import log_evt
 from movies.models import Movie
@@ -172,11 +173,35 @@ def ensure_movie(*, tmdb_id=None, imdb_id=None, **defaults) -> Movie:
             create_defaults["tmdb_id"] = tmdb_id
         if imdb_id:
             create_defaults["imdb_id"] = imdb_id
-        movie = Movie.objects.create(**create_defaults)
+        movie = _create_or_reread(create_defaults, tmdb_id)
     elif imdb_id and not movie.imdb_id:
         movie.imdb_id = imdb_id
         movie.save(update_fields=["imdb_id"])
     return movie
+
+
+def _create_or_reread(create_defaults, tmdb_id) -> Movie:
+    """Catalogue the film, or return the one another delivery just catalogued.
+
+    Looking a film up and then creating it is two statements, and an inbox runs
+    them for several notes at once: two deliveries naming the same film each find
+    nothing and each insert. ``Movie.tmdb_id`` is unique, so the second insert is
+    refused rather than silently doubling the catalogue — losing that race is the
+    normal outcome, not a failure, and the film the winner filed is the answer.
+
+    The savepoint is what makes the recovery possible: an ``IntegrityError``
+    leaves the surrounding transaction unusable without one.
+    """
+    try:
+        with transaction.atomic():
+            return Movie.objects.create(**create_defaults)
+    except IntegrityError:
+        if tmdb_id is None:
+            raise
+        movie = Movie.objects.filter(tmdb_id=tmdb_id).first()
+        if movie is None:
+            raise
+        return movie
 
 
 MOVIEBUFF_HOST_TTL = 3600
@@ -841,6 +866,12 @@ def save_activity(actor, type_: str, payload: dict, visibility: str = "public") 
 
 def enqueue_fanout(activity: FediActivity) -> int:
     """Crée les ``FediDelivery`` pour chaque follower ``ACCEPTED`` et lance l'envoi."""
+    # A note written by an import is a record, not an announcement, and a decade
+    # of viewings delivered at once would flood every follower's feed. The guard
+    # sits here, at the one place they all pass through, rather than at each of
+    # the callers that decide whether to publish. See :mod:`fedi.backfill`.
+    if activity.backfilled:
+        return 0
     followers = activity.actor.followers.filter(state=FediFollower.ACCEPTED)
     created = 0
     log_evt("fanout.start", ap_id=activity.ap_id, followers=followers.count())

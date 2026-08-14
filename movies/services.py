@@ -1,8 +1,10 @@
 """Keeping a movie's catalogue record, and what it needs beyond its own row.
 
-Three jobs, all of them about a film and the outside world: refreshing the
-record from TMDB, giving a page of search results the names TMDB does not put
-in them, and reading the external rating strip out of cache.
+Five jobs, all of them about a film and the outside world: refreshing the
+record from TMDB, filing the ids other catalogues give it, folding two rows
+together once those ids show they name one film, giving a page of search
+results the names TMDB does not put in them, and reading the external rating
+strip out of cache.
 """
 
 import datetime
@@ -12,8 +14,12 @@ from concurrent.futures import ThreadPoolExecutor
 import requests
 from django.conf import settings
 from django.core.cache import cache
+from django.db import IntegrityError, transaction
 
 from connectors.tmdb_connector import TMDbConnector
+from fedi.models import FediRemoteActivity, FediRemoteReview
+from fedi.utils_remote import local_movie_url
+from moviebuff.catalogues import SOURCE_PEER, outranks
 from moviebuff.facts import tmdb_countries, tmdb_names
 from moviebuff.ratings import (
     CACHE_TTL,
@@ -24,6 +30,16 @@ from moviebuff.ratings import (
     movie_links,
     tmdb_badge,
     tmdb_movie_url,
+)
+
+from .models import (
+    CANONICAL_PROVIDERS,
+    CustomWatchlistItem,
+    Movie,
+    MovieAlias,
+    MovieExternalId,
+    Watched,
+    Watchlist,
 )
 
 # A film read from TMDB within this window is served from the database, the way
@@ -37,6 +53,236 @@ DETAIL_SECTIONS = "release_dates"
 # TMDB numbers the kinds of release; the page shows these two beyond theatrical.
 DIGITAL_RELEASE = 4
 PHYSICAL_RELEASE = 5
+
+
+def remember_external_id(movie, provider, value, *, source=SOURCE_PEER):
+    """Record that ``provider``/``value`` names ``movie``, idempotently.
+
+    The movie half of :func:`tv.services.remember_external_id`, and what
+    :func:`fedi.services.movies.remember_alias` does for a peer's address: an id
+    seen once is filed against the film it named, so it resolves next time
+    without asking.
+
+    An id names one thing, so the pairing is exclusive and a disagreement has to
+    be settled rather than averaged. ``source`` says where this one came from,
+    and the better-placed source wins — see :func:`moviebuff.catalogues.outranks`.
+    Equal standing leaves what is recorded alone, so a second writer no better
+    placed than the first does not get to overturn it.
+
+    A repointed id merges nothing. A source that was wrong about which film an id
+    names has shown itself wrong, not shown the two films to be one.
+
+    The canonical anchors are refused here: they belong on the film's own
+    columns, and the resolver reads them only there.
+    """
+    if not provider or value in (None, ""):
+        return None
+    if provider in CANONICAL_PROVIDERS:
+        raise ValueError(f"{provider!r} is a canonical anchor, not a secondary id")
+    value = str(value)
+    if _contradicts_a_better_source(movie, provider, value, source):
+        return None
+    external = MovieExternalId.objects.filter(provider=provider, value=value).first()
+    if external is not None:
+        return _settle_external_id(external, movie, source)
+    try:
+        with transaction.atomic():
+            return MovieExternalId.objects.create(
+                movie=movie, provider=provider, value=value, source=source
+            )
+    except IntegrityError:
+        # Another writer filed the same id between the read and the insert. The
+        # savepoint is what leaves the surrounding transaction usable.
+        external = MovieExternalId.objects.filter(provider=provider, value=value).first()
+        if external is None:
+            raise
+        return _settle_external_id(external, movie, source)
+
+
+def _contradicts_a_better_source(movie, provider, value, source):
+    """Say whether this film is already given a different id there, on better word.
+
+    Checking the claim itself rather than only the row it would land on. A peer
+    offering ``mal:99`` for a film a correspondence table has already numbered
+    ``mal:43`` is contradicting what this server knows, even though nothing yet
+    holds ``mal:99`` and the write would collide with nothing.
+
+    It costs the rare film that genuinely carries two numbers at one catalogue —
+    the mapping shows three in eight thousand — the second of them, when it is a
+    lesser source offering it. Refusing a contradiction is worth more than
+    recording an id that is right three times in a thousand.
+    """
+    held = (
+        MovieExternalId.objects.filter(movie=movie, provider=provider)
+        .exclude(value=value)
+        .first()
+    )
+    return held is not None and outranks(held.source, source)
+
+
+def _settle_external_id(external, movie, source):
+    """Apply the precedence rule to an id already paired with a film."""
+    if external.movie_id == movie.pk:
+        # The same pairing said again. Hold it on the better source, so the next
+        # writer to disagree has more to beat.
+        if outranks(source, external.source):
+            external.source = source
+            external.save(update_fields=["source"])
+        return external
+    if not outranks(source, external.source):
+        return external
+    external.movie = movie
+    external.source = source
+    external.save(update_fields=["movie", "source"])
+    return external
+
+
+# Everything that names a film. Moving them is a plain update in each case: the
+# columns that could collide — an alias address, an external id, a note's own id
+# — are unique across their whole table rather than per film, so no two rows can
+# ever be carrying the same value into the survivor.
+MARKS_NAMING_A_MOVIE = (
+    Watched,
+    Watchlist,
+    CustomWatchlistItem,
+    MovieAlias,
+    MovieExternalId,
+    FediRemoteActivity,
+    FediRemoteReview,
+)
+
+
+def merge_movies(*, keep, drop):
+    """Fold ``drop`` into ``keep``, delete it, and return ``keep``.
+
+    Two rows turn out to name one film. It happens when an id settles a question
+    the catalogue could not: a peer delivers a note about a film held here under
+    an identifier nothing had yet paired with it, or a film known only to an
+    anime list turns out to have been listed on TMDB all along. That is not a
+    conflict to arbitrate but a fact to record — everything filed against
+    ``drop`` moves across, and ``drop`` goes.
+
+    ``keep`` should be the older row: the one peers are likelier to already
+    address, and the one named in notes that have already been delivered. The
+    address ``drop`` answered on is not lost either — it stays behind as an
+    alias, so a peer still holding it lands on the surviving film.
+
+    The runtime counterpart of ``movies.0020``, which does this once across a
+    whole table. Deliberately not shared code: a migration has to reproduce the
+    transformation as it stood at its point in history, and this one moves a
+    table that 0020 runs before the creation of.
+    """
+    if keep.pk == drop.pk:
+        return keep
+    with transaction.atomic():
+        for model in MARKS_NAMING_A_MOVIE:
+            model.objects.filter(movie=drop).update(movie=keep)
+        _collapse_shelf_duplicates(keep)
+        _keep_the_old_address(keep, drop)
+        drop.delete()
+        _adopt_identity(keep, drop)
+    return keep
+
+
+def _collapse_shelf_duplicates(keep):
+    """Leave one watchlist row per member, and one per custom list.
+
+    Neither table constrains its pairing, so a film both rows were on would
+    otherwise sit twice on the same list. A viewing is left alone: two rows there
+    are two viewings, which is what a rewatch is.
+    """
+    _keep_the_first_per(Watchlist.objects.filter(movie=keep), "user_id")
+    _keep_the_first_per(CustomWatchlistItem.objects.filter(movie=keep), "watchlist_id")
+
+
+def _keep_the_first_per(rows, field):
+    seen = set()
+    for row in rows.order_by("pk"):
+        owner = getattr(row, field)
+        if owner in seen:
+            row.delete()
+        else:
+            seen.add(owner)
+
+
+def _keep_the_old_address(keep, drop):
+    """File the merged film's own page as another address for the survivor.
+
+    A peer that met the film before the merge holds this server's URL for the row
+    about to disappear. Written straight rather than through
+    :func:`fedi.services.movies.remember_alias`, which refuses local addresses:
+    that guard exists to stop a peer's copy of our own URL being filed as theirs,
+    and this is the one case where the address really is ours to give away.
+    """
+    MovieAlias.objects.get_or_create(
+        url=local_movie_url(drop.pk), defaults={"movie": keep}
+    )
+
+
+def _adopt_identity(keep, drop):
+    """Take on the ids the merged row carried and the survivor lacked.
+
+    The point of the whole operation in the case that motivates it: a film
+    catalogued from an anime list alone, holding no TMDB number, keeps the number
+    of the row it absorbed. Run after the delete because both columns are unique
+    and two rows cannot hold one value at once — a deleted instance keeps its
+    field values in memory, only its primary key is cleared.
+
+    Nothing else is copied over. A row that has just gained a TMDB id reads as
+    stale to :func:`_needs_refresh`, so the next visit fills the rest from TMDB.
+    """
+    adopted = [
+        field
+        for field in ("tmdb_id", "imdb_id")
+        if not getattr(keep, field) and getattr(drop, field)
+    ]
+    if not adopted:
+        return
+    for field in adopted:
+        setattr(keep, field, getattr(drop, field))
+    keep.save(update_fields=adopted)
+
+
+def catalogue_movie(tmdb_id, *, data=None, connector=None):
+    """Return the film TMDB numbers ``tmdb_id``, cataloguing it the first time.
+
+    The show side's :func:`tv.services.ensure_show` for a film, and the one place
+    a TMDB number becomes a row here: a reader following a TMDB link and an
+    import working through somebody's history both arrive at a film this server
+    has never held, and both need it catalogued the same way.
+
+    ``data`` is a payload already in hand — a search result the caller has just
+    read — which spares the call. Whatever it holds is enough to name the film;
+    everything else fills in on the first refresh, which is what opening its page
+    does.
+
+    Returns ``None`` when the film is unknown here and TMDB cannot be reached.
+    """
+    movie = Movie.objects.filter(tmdb_id=tmdb_id).first()
+    if movie is not None:
+        return movie
+    if data is None:
+        connector = connector or TMDbConnector(api_key=settings.TMDB_API_KEY)
+        try:
+            data = connector.get_movie_details(tmdb_id)
+        except (requests.RequestException, ValueError):
+            return None
+    # A film TMDB has only announced carries none of this yet: no summary, no
+    # poster, no date. Those columns hold text, never a null, so what is missing
+    # is stored as nothing at all and filled in on a later refresh. Keyed on the
+    # id TMDB answers with rather than the one asked for, since it retires ids by
+    # pointing them at the film that kept them; and read back rather than
+    # inserted blindly, so two callers arriving on a film nobody has opened yet
+    # land on one row instead of racing to make two.
+    return Movie.objects.get_or_create(
+        tmdb_id=data.get("id") or tmdb_id,
+        defaults={
+            "title": data.get("title") or "",
+            "overview": data.get("overview") or "",
+            "release_date": data.get("release_date") or None,
+            "tmdb_poster_path": data.get("poster_path") or "",
+        },
+    )[0]
 
 
 def refresh_movie(movie, *, connector=None):

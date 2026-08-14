@@ -1,0 +1,66 @@
+{% extends 'moviebuff/base.html' %}
+{% load i18n static %}
+
+{% block page_title %}{% blocktranslate with title=item.title %}Find “{{ title }}”{% endblocktranslate %}{% endblock %}
+
+{% block head_extra %}<link href="{% static 'imports/imports.css' %}" rel="stylesheet">{% endblock %}
+
+{% block content %}
+<div class="import-page container-lg">
+  <div class="row justify-content-center">
+    <div class="col-12 col-lg-8">
+      <h1 class="h4 mb-1">{% blocktranslate with title=item.title %}Find “{{ title }}”{% endblocktranslate %}</h1>
+      <p class="text-body-secondary">
+        {% if item.is_movie %}
+          {% translate "Your export named this film, and this server was not sure which one it is." %}
+        {% else %}
+          {% translate "Your export named this series, and this server was not sure which one it is." %}
+        {% endif %}
+        {% if item.note %}<span class="d-block fst-italic">{{ item.note }}</span>{% endif %}
+      </p>
+
+      <form method="get" role="search" class="d-flex gap-2 my-4">
+        <label class="visually-hidden" for="import-find-q">{% translate "Search" %}</label>
+        <input class="form-control" type="search" id="import-find-q" name="q" value="{{ query }}"
+               placeholder="{% translate 'Type the title you remember' %}">
+        <button class="btn btn-primary" type="submit">{% translate "Search" %}</button>
+      </form>
+
+      {% if results %}
+      <ul class="list-unstyled">
+        {% for result in results %}
+        <li class="import-candidate d-flex gap-3 py-3 border-bottom">
+          {% if result.poster_url_thumb %}
+          <img src="{{ result.poster_url_thumb }}" alt="" class="import-candidate-poster rounded" loading="lazy">
+          {% else %}
+          <span class="import-candidate-poster bg-body-secondary rounded" aria-hidden="true"></span>
+          {% endif %}
+          <div class="flex-grow-1">
+            <p class="fw-semibold mb-1">
+              {{ result.title }}{% if result.year %} <span class="text-body-secondary fw-normal">({{ result.year }})</span>{% endif %}
+            </p>
+            <p class="small text-body-secondary mb-2">{{ result.overview|truncatewords:30 }}</p>
+            <form method="post" action="{% url 'import_choose' item.pk %}">
+              {% csrf_token %}
+              <input type="hidden" name="tmdb_id" value="{{ result.tmdb_id }}">
+              <button type="submit" class="btn btn-sm btn-primary">{% translate "This is the one" %}</button>
+            </form>
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+      {% elif query %}
+      <p class="text-body-secondary">{% translate "Nothing came back for that. Try another spelling, or the title in its own language." %}</p>
+      {% endif %}
+
+      <div class="d-flex flex-wrap gap-2 mt-4 border-top pt-3">
+        <a class="btn btn-outline-secondary" href="{% url 'import_review' job.pk %}">{% translate "Back to the list" %}</a>
+        <form method="post" action="{% url 'import_skip' item.pk %}">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-link">{% translate "Leave this one out" %}</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -11,8 +11,9 @@ from __future__ import annotations
 
 from django.utils.dateparse import parse_datetime
 
-from fedi.services.movies import MAX_REVIEW_CHARS, rating_of, watched_date_of
+from fedi.services.movies import MAX_REVIEW_CHARS, _as_int, rating_of, watched_date_of
 from fedi.utils import absolute_url
+from moviebuff.catalogues import CATALOGUES, TV, catalogue_urls
 
 AS2 = "https://www.w3.org/ns/activitystreams"
 
@@ -75,6 +76,16 @@ def tv_identity(subject, level) -> dict:
     """
     show = show_of(subject, level)
     identity = {"type": level, "tmdb_id": show.tmdb_id}
+    # Every id the show is catalogued under, beside the TMDB one that has always
+    # travelled here. A peer holding the show under another catalogue's number —
+    # an anime numbered on MyAnimeList and absent from TMDB, say — resolves it
+    # from that instead, and a show with no TMDB id at all becomes nameable.
+    # Carried only when it says something ``tmdb_id`` does not: the great
+    # majority of shows are known by that alone, and repeating it would put a
+    # second spelling of one number on every note for nothing.
+    ids = show_ids(show)
+    if set(ids) - {"tmdb"}:
+        identity["ids"] = ids
     if level == "season":
         identity["season_number"] = subject.season_number
     elif level == "episode":
@@ -109,8 +120,20 @@ def tv_tag(subject, level) -> dict:
     }
 
 
-# Where a show is catalogued outside the Fediverse, the way NeoDB spells it.
-TV_TMDB_URL = "https://www.themoviedb.org/tv/{}"
+def show_ids(show) -> dict:
+    """Every catalogue id this server holds for a show, the anchor first.
+
+    The movie side's :func:`fedi.services.movies.movie_ids`, reading the anchor
+    off the row and the rest out of the secondary table. Show level only: a
+    season or an episode may carry ids of its own, but they are not what names
+    the series a peer is talking about.
+    """
+    ids = {}
+    if show.tmdb_id is not None:
+        ids["tmdb"] = show.tmdb_id
+    for external in show.external_ids.all():
+        ids.setdefault(external.provider, external.value)
+    return ids
 
 
 def tv_ap_object(subject, level) -> dict:
@@ -123,9 +146,7 @@ def tv_ap_object(subject, level) -> dict:
     """
     show = show_of(subject, level)
     subject_url = absolute_url(subject.get_absolute_url())
-    external = []
-    if show.tmdb_id is not None:
-        external.append({"url": TV_TMDB_URL.format(show.tmdb_id)})
+    external = [{"url": url} for url in catalogue_urls(TV, show_ids(show))]
 
     obj = {
         "@context": [
@@ -199,15 +220,64 @@ def watch_state_of(obj: dict) -> str:
     return state if isinstance(state, str) and state in WIRE_STATES else ""
 
 
-def _local_by_identity(level, show_tmdb, season_number, episode_number):
-    """Resolve a subject from the show's TMDB id and its numbers, local rows only."""
-    from tv.models import TvEpisode, TvSeason, TvShow
+def _show_ids_in(identity: dict) -> dict:
+    """Return the ids an identity names its show by, the anchor first.
 
-    show = TvShow.objects.filter(tmdb_id=show_tmdb).first()
-    if show is None:
-        return None
+    ``tmdb_id`` has always travelled on its own and still wins, so a note written
+    by a server that predates the ``ids`` bag resolves exactly as it used to.
+    """
+    ids = {}
+    tmdb_id = _as_int(identity.get("tmdb_id"))
+    if tmdb_id is not None:
+        ids["tmdb"] = tmdb_id
+    carried = identity.get("ids")
+    if isinstance(carried, dict):
+        for provider, value in carried.items():
+            if provider in CATALOGUES[TV] and value not in (None, ""):
+                ids.setdefault(provider, value)
+    return ids
+
+
+def _show_named_by(ids: dict, *, allow_fetch: bool):
+    """Return the show ``ids`` names, trying the surest id first.
+
+    Only a show counts. The bag is the show's own ids, but a peer is free to send
+    anything, and a secondary id bound here to a season would otherwise have the
+    season stand in for the series the numbers are then laid over.
+
+    Fetching is TMDB only: it is the one catalogue this server knows how to read
+    a show out of, so an unknown show named by another id stays unknown rather
+    than being invented from its number.
+    """
+    from tv.models import TvShow
+    from tv.selectors import resolve_subject
+
+    for provider in CATALOGUES[TV]:
+        value = ids.get(provider)
+        if value is None:
+            continue
+        found = resolve_subject(provider, value)
+        if isinstance(found, TvShow):
+            return found
+    if allow_fetch and ids.get("tmdb") is not None:
+        from tv.services import ensure_show
+
+        return ensure_show(_as_int(ids["tmdb"]))
+    return None
+
+
+def _under(show, level, season_number, episode_number, *, allow_fetch):
+    """Return the subject sitting at those numbers under ``show``."""
+    from tv.models import TvEpisode, TvSeason
+
     if level == "show":
         return show
+    if allow_fetch:
+        from tv.services import ensure_episode, ensure_season
+
+        if level == "season":
+            return ensure_season(show, season_number)
+        return ensure_episode(show, season_number, episode_number)
     season = TvSeason.objects.filter(show=show, season_number=season_number).first()
     if level == "season":
         return season
@@ -216,40 +286,34 @@ def _local_by_identity(level, show_tmdb, season_number, episode_number):
     return TvEpisode.objects.filter(season=season, episode_number=episode_number).first()
 
 
-def _ensure_by_identity(level, show_tmdb, season_number, episode_number):
-    """Resolve a subject by identity, ingesting from TMDB when it is unknown."""
-    from tv.services import ensure_episode, ensure_season, ensure_show
-
-    show = ensure_show(show_tmdb)
-    if show is None:
-        return None
-    if level == "show":
-        return show
-    if level == "season":
-        return ensure_season(show, season_number)
-    return ensure_episode(show, season_number, episode_number)
-
-
 def ensure_subject_from_note(obj: dict, *, allow_fetch: bool = False):
     """Return the local subject a note is about, the TV analogue of ``ensure_movie_from_note``.
 
-    Identity travels in the ``tv`` extension — the show's TMDB id and the numbers
-    under it — which resolves the same subject on any server. ``allow_fetch`` stays
-    off for a page render, so drawing a card never turns into a TMDB call; ingestion
-    turns it on to create a subject a peer named that this server has not seen.
+    Identity travels in the ``tv`` extension — the ids the show is catalogued
+    under, and the season and episode numbers laid over it — which resolves the
+    same subject on any server. Every id is tried, so two servers agree on a show
+    neither could have named through TMDB alone.
+
+    ``allow_fetch`` stays off for a page render, so drawing a card never turns
+    into a TMDB call; ingestion turns it on to create a subject a peer named that
+    this server has not seen.
     """
     from tv.utils_remote import local_tv_subject
 
     identity = obj.get("tv") if isinstance(obj.get("tv"), dict) else {}
     level = identity.get("type")
-    show_tmdb = identity.get("tmdb_id")
-    if level in ("show", "season", "episode") and show_tmdb is not None:
-        resolver = _ensure_by_identity if allow_fetch else _local_by_identity
-        subject = resolver(
-            level, show_tmdb, identity.get("season_number"), identity.get("episode_number")
-        )
-        if subject is not None:
-            return subject
+    if level in ("show", "season", "episode"):
+        show = _show_named_by(_show_ids_in(identity), allow_fetch=allow_fetch)
+        if show is not None:
+            subject = _under(
+                show,
+                level,
+                identity.get("season_number"),
+                identity.get("episode_number"),
+                allow_fetch=allow_fetch,
+            )
+            if subject is not None:
+                return subject
     href, _ = tv_reference(obj)
     return local_tv_subject(href) if href else None
 

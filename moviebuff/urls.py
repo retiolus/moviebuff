@@ -26,5 +26,8 @@ urlpatterns = [
     path("", include("users.urls")),
     path("movies/", include("movies.urls")),
     path("tv/", include("tv.urls")),
+    # Bringing a history in from another service. It starts in Settings, which
+    # is where a member looks for it, and the pages it opens are its own.
+    path("imports/", include("imports.urls")),
 ]
 urlpatterns.append(path("", include("fedi.urls")))

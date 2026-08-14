@@ -207,6 +207,18 @@ Tracking is shaped like a movie's, carried up the tree. **Marking watched** open
 
 A TV mark federates the way a film's does, and a binge travels as **one note, not one per episode**: marking a season or a show logs a single subject-level viewing — the analogue of a film's `Watched` — while the episodes under it are ticked off silently. The note carries the standing as a `watchState` (wishlist/progress/complete/dropped) and a viewing's `startTime`, and the show, season or episode is served as a `TVShow`/`TVSeason`/`TVEpisode` object (NeoDB's types) at its own address when a peer asks for it that way. A note resolves to the same subject on any server by the show's TMDB id and the season and episode numbers laid over it, so a mark from an account someone here follows is filed under the local subject and shown on its page under "From other servers" and in the subscribed feed. Taking a mark back at the level that published it deletes that note; clearing a child only drops a silent tick, so the parent's note stays. Each side leaves the other's notes alone: a film note is not a TV mark, and the fanout obeys the same per-member federation switches. TMDB stays the only catalogue source.
 
+## Importing a history from elsewhere
+
+A member can bring what they have logged on another service onto their account, from **Settings → Import**. Two sources are read today — a **Letterboxd** export (the ZIP of CSVs their settings page hands out) and a **MyAnimeList** export (the XML their profile hands out, gzipped or not) — and adding a third is one module and one line in the registry: a source knows a file format and nothing about this catalogue, the rest of the pipeline knows this catalogue and nothing about file formats.
+
+**Nothing is written until the member has looked at it.** The file is read into a proposal, one row per title, and every title is looked up: first by an identifier already paired here, then — for an anime list — through the anime-lists correspondence table, which turns a MyAnimeList number into a TMDB anchor and files the pairing so the next import reads it back; and last by title and year, asked of TMDB. A title this server does not hold is catalogued as it is found. What was found beyond doubt arrives **ticked**; anything less arrives **unticked with its reason**, and can be put right by searching for the title by hand. The review groups seasons under their series and says when only part of one was watched.
+
+The writes **complete, never replace**. A grade already given is kept over the one arriving, a review already written is kept, a date already on a viewing stands, and a shelf set by hand stays where it was put — an import fills gaps, so running one on an account already full is safe. How far a member got through a series is kept too: a show dropped at nineteen of twenty-six ticks off those nineteen. Reading the same export twice lands on the same rows rather than doubling a diary, because a viewing records the reference the far side names it by.
+
+Everything an import writes is a **record, not an announcement**. Each mark becomes a real note the account and its outbox serve, so a peer reading the profile finds the history there — but none of it is delivered to a follower and none of it appears in a timeline. A decade of viewings is not a decade of news.
+
+Both long steps run on Celery, twenty-five titles at a time, each run queueing the next: a deploy or a worker restart costs one batch, and the page offers to carry on from where it stopped.
+
 ## Configuration via .env
 
 1. Copy `env/.env.example` to `.env` at the project root and edit the values.

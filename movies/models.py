@@ -6,11 +6,43 @@ import uuid
 
 from .utils import tmdb_poster_url
 from fedi.models import FediActivity
+# Two questions with the same word for an answer: where the pairing of an *id*
+# came from, and where a *viewing* came from. Aliased apart here so neither can
+# be read for the other — the tv app spells the distinction the same way.
+from moviebuff.catalogues import SOURCE_CHOICES as ID_SOURCE_CHOICES
+from moviebuff.catalogues import SOURCE_PEER as ID_SOURCE_PEER
 from moviebuff.facts import language_name
+from moviebuff.viewings import SOURCE_CHOICES, SOURCE_MANUAL, SOURCE_MAX_LENGTH
+
+# Where a film is catalogued outside this server. ``tmdb`` and ``imdb`` are the
+# canonical anchors: they live on the row itself (``Movie.tmdb_id``,
+# ``Movie.imdb_id``), and identity stays single-homed only if they never also
+# appear on :class:`MovieExternalId`. They are kept as constants — the resolver
+# routes them to the row anchors — but they are NOT in ``PROVIDER_CHOICES``, and
+# a constraint forbids them on the secondary table. Every other id is a
+# secondary one held there. The set mirrors :mod:`tv.models` minus the ones only
+# a series has.
+PROVIDER_TMDB = "tmdb"
+PROVIDER_IMDB = "imdb"
+PROVIDER_TRAKT = "trakt"
+PROVIDER_MAL = "mal"
+PROVIDER_ANIDB = "anidb"
+PROVIDER_ANILIST = "anilist"
+PROVIDER_KITSU = "kitsu"
+CANONICAL_PROVIDERS = (PROVIDER_TMDB, PROVIDER_IMDB)
+PROVIDER_CHOICES = [
+    (PROVIDER_TRAKT, "Trakt"),
+    (PROVIDER_MAL, "MyAnimeList"),
+    (PROVIDER_ANIDB, "AniDB"),
+    (PROVIDER_ANILIST, "AniList"),
+    (PROVIDER_KITSU, "Kitsu"),
+]
 
 
 class Movie(models.Model):
-    tmdb_id = models.IntegerField(null=True, blank=True)
+    # Unique since the initial schema, lost in 0005 on the way to nullable, and
+    # restored in 0021 — nothing ever meant a TMDB id to name two films.
+    tmdb_id = models.IntegerField(null=True, blank=True, unique=True)
     title = models.CharField(max_length=255)
     original_title = models.CharField(max_length=255, blank=True, default="")
     overview = models.TextField()
@@ -105,6 +137,50 @@ class MovieAlias(models.Model):
         return self.url
 
 
+class MovieExternalId(models.Model):
+    """A stable id another catalogue gives this film.
+
+    What :class:`~tv.models.TvExternalId` is for a series, under the same rule:
+    two catalogues agree only on an identifier neither of them owns, so recording
+    a pairing once is what lets it resolve without asking again.
+
+    Distinct from :class:`MovieAlias`, which pairs the film with a peer's
+    *address* — a fact about one server, true only for as long as that server
+    answers there. This pairs it with a catalogue number every server can read
+    on its own, which is what an id arriving from outside the Fediverse carries.
+    """
+
+    movie = models.ForeignKey(Movie, on_delete=models.CASCADE, related_name="external_ids")
+    provider = models.CharField(max_length=20, choices=PROVIDER_CHOICES)
+    value = models.CharField(max_length=255)
+    # Who paired the id with this film, which is what settles a disagreement —
+    # see :func:`moviebuff.catalogues.outranks`. Weakest by default, so a writer
+    # that does not say where it got a pairing cannot pin it down for good.
+    source = models.CharField(
+        max_length=20, choices=ID_SOURCE_CHOICES, default=ID_SOURCE_PEER
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["provider", "value"]
+        constraints = [
+            # An id names one thing: filing the same (provider, value) against a
+            # second film is refused, which is what makes resolution certain.
+            models.UniqueConstraint(
+                fields=["provider", "value"], name="uniq_movie_external_id"
+            ),
+            # The canonical anchors live on the row; keeping them off the
+            # secondary table is what makes identity single-homed.
+            models.CheckConstraint(
+                condition=~models.Q(provider__in=CANONICAL_PROVIDERS),
+                name="movie_external_id_no_canonical_anchor",
+            ),
+        ]
+
+    def __str__(self) -> str:  # pragma: no cover - trivial
+        return f"{self.provider}:{self.value}"
+
+
 class Watched(models.Model):
     """One viewing of a movie by one member. A rewatch is another row."""
 
@@ -117,6 +193,16 @@ class Watched(models.Model):
         blank=True
     )
     review = models.TextField(max_length=500, blank=True)
+    # Where this viewing came from, on the terms :class:`~tv.models.TvWatch`
+    # already had: an imported or scrobbled viewing carries the reference the
+    # far side names it by, so the same file read twice lands on the same row
+    # instead of doubling a member's diary. A viewing logged here carries none,
+    # which is why the uniqueness below is partial and a rewatch stays free to
+    # repeat.
+    source = models.CharField(
+        max_length=SOURCE_MAX_LENGTH, choices=SOURCE_CHOICES, default=SOURCE_MANUAL
+    )
+    source_ref = models.CharField(max_length=255, blank=True, default="")
     fedi_review_uuid = models.UUIDField(null=True, blank=True, editable=False)
     ap_object_id = models.URLField(null=True, blank=True, editable=False)
     activity = models.ForeignKey(
@@ -131,6 +217,13 @@ class Watched(models.Model):
     class Meta:
         # Two viewings can share a day, so the id breaks the tie.
         ordering = ["-watched_date", "-pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "source", "source_ref"],
+                condition=~models.Q(source_ref=""),
+                name="uniq_watched_source_ref",
+            ),
+        ]
 
 
 class Watchlist(models.Model):

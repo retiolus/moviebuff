@@ -91,7 +91,7 @@ class MovieAddressNegotiationTests(TestCase):
         self.assertEqual(response.json()["type"], "Movie")
 
     def test_a_browser_still_gets_the_page(self):
-        with patch("movies.views.TMDbConnector") as connector:
+        with patch("movies.services.TMDbConnector") as connector:
             connector.return_value.get_movie_details.return_value = {}
             response = self.client.get(reverse("movie_details", args=[self.movie.id]))
 

@@ -561,7 +561,7 @@ def delete_activity(request, username):
     return HttpResponseRedirect(request.META.get("HTTP_REFERER", "/"))
 
 
-SETTINGS_TABS = ("account", "federation", "privacy")
+SETTINGS_TABS = ("account", "federation", "import", "privacy")
 
 
 def set_language_cookie(response, language):
@@ -676,7 +676,26 @@ def settings_view(request):
             set_language_cookie(response, profile.language)
         return response
 
-    return render(request, "users/settings.html", {"profile": profile, "tab": tab})
+    context = {"profile": profile, "tab": tab}
+    if tab == "import":
+        context.update(_import_panel(request.user))
+    return render(request, "users/settings.html", context)
+
+
+def _import_panel(user) -> dict:
+    """What the Import panel needs: the form, and any import already going.
+
+    Read only when that panel is the one being drawn — every other panel would
+    otherwise pay two queries for something it does not show.
+    """
+    from imports.forms import UploadForm
+    from imports.selectors import jobs_of, unfinished_job
+
+    return {
+        "upload_form": UploadForm(),
+        "import_job": unfinished_job(user),
+        "past_jobs": jobs_of(user)[:5],
+    }
 
 @require_POST
 def logout_view(request):

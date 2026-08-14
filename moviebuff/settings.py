@@ -67,6 +67,7 @@ INSTALLED_APPS = [
     'movies',
     'fedi',
     'tv',
+    'imports',
     'moviebuff',
     'django.contrib.admin',
     'django.contrib.auth',

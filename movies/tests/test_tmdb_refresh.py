@@ -79,12 +79,11 @@ class MovieDetailsTmdbRefreshTests(TestCase):
     def test_complete_record_without_last_updated_still_renders(self, connector_cls):
         connector_cls.return_value.get_movie_details.return_value = TMDB_PAYLOAD
         # Every field is populated except the freshness stamp, so the staleness
-        # comparison is the only thing left to decide whether to refresh.
-        movie = Movie.objects.create(
-            tmdb_id=9323,
-            title="Ghost in the Shell",
+        # comparison is the only thing left to decide whether to refresh. The
+        # record ``setUp`` left incomplete is filled in rather than catalogued a
+        # second time under the same TMDB id, which now names one row.
+        Movie.objects.filter(pk=self.movie.pk).update(
             overview="Complete",
-            release_date="1995-11-18",
             original_language="ja",
             budget="10000000",
             runtime="83",
@@ -95,6 +94,6 @@ class MovieDetailsTmdbRefreshTests(TestCase):
             last_updated=None,
         )
 
-        response = self.client.get(reverse("movie_details", args=[movie.id]))
+        response = self.client.get(reverse("movie_details", args=[self.movie.id]))
 
         self.assertEqual(response.status_code, 200)
