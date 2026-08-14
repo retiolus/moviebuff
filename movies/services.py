@@ -35,6 +35,7 @@ from moviebuff.ratings import (
 from .models import (
     CANONICAL_PROVIDERS,
     CustomWatchlistItem,
+    Movie,
     MovieAlias,
     MovieExternalId,
     Watched,
@@ -240,6 +241,48 @@ def _adopt_identity(keep, drop):
     for field in adopted:
         setattr(keep, field, getattr(drop, field))
     keep.save(update_fields=adopted)
+
+
+def catalogue_movie(tmdb_id, *, data=None, connector=None):
+    """Return the film TMDB numbers ``tmdb_id``, cataloguing it the first time.
+
+    The show side's :func:`tv.services.ensure_show` for a film, and the one place
+    a TMDB number becomes a row here: a reader following a TMDB link and an
+    import working through somebody's history both arrive at a film this server
+    has never held, and both need it catalogued the same way.
+
+    ``data`` is a payload already in hand — a search result the caller has just
+    read — which spares the call. Whatever it holds is enough to name the film;
+    everything else fills in on the first refresh, which is what opening its page
+    does.
+
+    Returns ``None`` when the film is unknown here and TMDB cannot be reached.
+    """
+    movie = Movie.objects.filter(tmdb_id=tmdb_id).first()
+    if movie is not None:
+        return movie
+    if data is None:
+        connector = connector or TMDbConnector(api_key=settings.TMDB_API_KEY)
+        try:
+            data = connector.get_movie_details(tmdb_id)
+        except (requests.RequestException, ValueError):
+            return None
+    # A film TMDB has only announced carries none of this yet: no summary, no
+    # poster, no date. Those columns hold text, never a null, so what is missing
+    # is stored as nothing at all and filled in on a later refresh. Keyed on the
+    # id TMDB answers with rather than the one asked for, since it retires ids by
+    # pointing them at the film that kept them; and read back rather than
+    # inserted blindly, so two callers arriving on a film nobody has opened yet
+    # land on one row instead of racing to make two.
+    return Movie.objects.get_or_create(
+        tmdb_id=data.get("id") or tmdb_id,
+        defaults={
+            "title": data.get("title") or "",
+            "overview": data.get("overview") or "",
+            "release_date": data.get("release_date") or None,
+            "tmdb_poster_path": data.get("poster_path") or "",
+        },
+    )[0]
 
 
 def refresh_movie(movie, *, connector=None):
