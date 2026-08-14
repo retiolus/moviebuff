@@ -7,8 +7,8 @@ from django.test import TestCase
 from django.utils import timezone
 
 from fedi.models import FediRemoteActor
+from moviebuff.viewings import SOURCE_JELLYFIN
 from tv.models import (
-    SOURCE_JELLYFIN,
     TVDB_AIRED,
     FediRemoteTvReview,
     TvEpisode,

@@ -6,8 +6,13 @@ import uuid
 
 from .utils import tmdb_poster_url
 from fedi.models import FediActivity
-from moviebuff.catalogues import SOURCE_CHOICES, SOURCE_PEER
+# Two questions with the same word for an answer: where the pairing of an *id*
+# came from, and where a *viewing* came from. Aliased apart here so neither can
+# be read for the other — the tv app spells the distinction the same way.
+from moviebuff.catalogues import SOURCE_CHOICES as ID_SOURCE_CHOICES
+from moviebuff.catalogues import SOURCE_PEER as ID_SOURCE_PEER
 from moviebuff.facts import language_name
+from moviebuff.viewings import SOURCE_CHOICES, SOURCE_MANUAL, SOURCE_MAX_LENGTH
 
 # Where a film is catalogued outside this server. ``tmdb`` and ``imdb`` are the
 # canonical anchors: they live on the row itself (``Movie.tmdb_id``,
@@ -152,7 +157,7 @@ class MovieExternalId(models.Model):
     # see :func:`moviebuff.catalogues.outranks`. Weakest by default, so a writer
     # that does not say where it got a pairing cannot pin it down for good.
     source = models.CharField(
-        max_length=20, choices=SOURCE_CHOICES, default=SOURCE_PEER
+        max_length=20, choices=ID_SOURCE_CHOICES, default=ID_SOURCE_PEER
     )
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -188,6 +193,16 @@ class Watched(models.Model):
         blank=True
     )
     review = models.TextField(max_length=500, blank=True)
+    # Where this viewing came from, on the terms :class:`~tv.models.TvWatch`
+    # already had: an imported or scrobbled viewing carries the reference the
+    # far side names it by, so the same file read twice lands on the same row
+    # instead of doubling a member's diary. A viewing logged here carries none,
+    # which is why the uniqueness below is partial and a rewatch stays free to
+    # repeat.
+    source = models.CharField(
+        max_length=SOURCE_MAX_LENGTH, choices=SOURCE_CHOICES, default=SOURCE_MANUAL
+    )
+    source_ref = models.CharField(max_length=255, blank=True, default="")
     fedi_review_uuid = models.UUIDField(null=True, blank=True, editable=False)
     ap_object_id = models.URLField(null=True, blank=True, editable=False)
     activity = models.ForeignKey(
@@ -202,6 +217,13 @@ class Watched(models.Model):
     class Meta:
         # Two viewings can share a day, so the id breaks the tie.
         ordering = ["-watched_date", "-pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "source", "source_ref"],
+                condition=~models.Q(source_ref=""),
+                name="uniq_watched_source_ref",
+            ),
+        ]
 
 
 class Watchlist(models.Model):
