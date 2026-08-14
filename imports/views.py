@@ -18,6 +18,13 @@ from django.views.decorators.http import require_POST
 from imports import selectors, services, tasks
 from imports.forms import UploadForm
 from imports.models import ImportItem, ImportJob
+from moviebuff.catalogues import MOVIE, TV
+from moviebuff.pagination import page_of, paged_render
+
+# How many titles the correction page shows before the next screenful is asked
+# for. The site's own search reads ten at a time and this is the same list of
+# the same things, drawn the same way.
+PER_PAGE = 10
 
 
 def _job_of(request, job_id) -> ImportJob:
@@ -125,16 +132,30 @@ def find(request, item_id):
     Where an unticked row is put right. It searches the same way the site's own
     search does — the member types what they remember, not what the export said
     — and picking a result catalogues the title and ties the row to it.
+
+    The year the export gave is kept on the question only while the words are
+    still the export's own. It is what the scan searched with, and a page that
+    dropped it would fail to offer the very title the scan had found; the moment
+    the member types something else, the year is theirs to have changed too.
     """
     item = get_object_or_404(
         ImportItem.objects.select_related("job"), pk=item_id, job__user=request.user
     )
     query = (request.GET.get("q") or item.title).strip()
-    results = services.candidates(item, query) if query else []
-    return render(
+    year = item.year if query.casefold() == (item.title or "").strip().casefold() else None
+    results = services.candidates(item, query, year=year) if query else []
+    page_obj, next_page_url = page_of(request, results, PER_PAGE)
+    return paged_render(
         request,
         "imports/find.html",
-        {"item": item, "job": item.job, "query": query, "results": results},
+        "imports/components/find_result_rows.html",
+        {
+            "item": item,
+            "job": item.job,
+            "query": query,
+            "page_obj": page_obj,
+            "next_page_url": next_page_url,
+        },
     )
 
 
@@ -149,7 +170,10 @@ def choose(request, item_id):
     if not tmdb_id.isdigit():
         messages.error(request, _("That is not a title this server can open."))
         return redirect("import_find", item_id=item.pk)
-    if not services.choose(item, int(tmdb_id)):
+    # The picker offers both catalogues, so which of the two was picked comes
+    # back with it; anything else is nothing this server offered.
+    kind = request.POST.get("kind", "")
+    if not services.choose(item, int(tmdb_id), kind if kind in (MOVIE, TV) else ""):
         messages.error(
             request, _("That title could not be read from TMDB. Try again in a moment.")
         )

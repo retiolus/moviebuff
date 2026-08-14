@@ -11,7 +11,8 @@ Three ways in, tried in order of how much they prove:
 3. **The title, asked of TMDB.** All a Letterboxd export leaves to go on. A
    title and a year that match exactly, and match one film, is as good as an
    identifier. Anything less is a guess, and a guess is handed to the member
-   rather than acted on.
+   rather than acted on. Both catalogues are asked, because a source is not
+   always in a position to know which of the two it is handing over.
 
 Nothing here writes to a member's account. It finds the title, catalogues it if
 this server does not hold it, and says how sure it is; whether that becomes a
@@ -65,6 +66,20 @@ class Match:
     @property
     def found(self) -> bool:
         return bool(self.movie or self.show or self.season)
+
+
+@dataclass(frozen=True)
+class _Found:
+    """What one of TMDB's two catalogues answered, and how it was asked.
+
+    ``dated`` is whether the year was still on the question when these came
+    back. A search that found nothing for the year given and something without
+    it has answered a different question, and the difference is what stands
+    between a title that is the same film and a title that is a remake.
+    """
+
+    results: list
+    dated: bool
 
 
 def normalise(title: str) -> str:
@@ -197,46 +212,74 @@ class Matcher:
     # --- 3. The title, asked of TMDB ------------------------------------------
 
     def _by_title(self, entry) -> Match:
-        results = self._search(entry)
-        if results is None:
+        """Look the title up, in the catalogue the source named and in the other.
+
+        A source says what it thinks a title is, and is not always in a position
+        to know. Letterboxd files everything as a film because films are nearly
+        all it holds, so the series a member logged there arrive here calling
+        themselves films; asking only TMDB's film catalogue is what leaves those
+        rows with nothing at all.
+
+        The source's own kind is asked first and believed when it answers
+        exactly. The other is asked only when it does not, and never comes back
+        certain: the source did say otherwise, and which of the two was right is
+        the member's to say.
+        """
+        own = self._search(entry, entry.is_movie)
+        if own is None:
             return Match(note=_("TMDB could not be reached while looking this up."))
-        if not results:
-            return Match(note=_("Nothing on TMDB answers to this title."))
-        exact = _exactly_named(entry.title, results, entry.is_movie)
-        if len(exact) == 1:
-            return self._catalogue(entry, exact[0], certain=bool(entry.year))
-        if len(exact) > 1:
-            return self._catalogue(
-                entry, exact[0], note=_("Several titles match this one exactly.")
+        exact = _exactly_named(entry.title, own.results, entry.is_movie)
+        if exact:
+            return self._take(entry, exact, own, is_movie=entry.is_movie, exact=True)
+        crossed = self._search(entry, not entry.is_movie) or _Found([], False)
+        exact = _exactly_named(entry.title, crossed.results, not entry.is_movie)
+        if exact:
+            return self._take(entry, exact, crossed, is_movie=not entry.is_movie, exact=True)
+        if own.results:
+            return self._take(entry, own.results, own, is_movie=entry.is_movie, exact=False)
+        if crossed.results:
+            return self._take(
+                entry, crossed.results, crossed, is_movie=not entry.is_movie, exact=False
             )
+        return Match(note=_("Nothing on TMDB answers to this title."))
+
+    def _take(self, entry, results, found, *, is_movie, exact) -> Match:
+        """Catalogue the first of these, and say how much it is worth.
+
+        Certainty is what is left when there is nothing to say about a match:
+        the kind the source gave, one title matching it exactly, and the year
+        still on the question that found it. Anything worth writing on the
+        review page is, by that measure, a reason not to tick the row.
+        """
+        note = _why(entry, results, found, is_movie=is_movie, exact=exact)
         return self._catalogue(
-            entry, results[0], note=_("No exact match; this is the closest.")
+            entry, results[0], is_movie, certain=not note and bool(entry.year), note=note
         )
 
-    def _search(self, entry):
-        """Ask TMDB for the title, narrowed by year, then widened if that found nothing."""
+    def _search(self, entry, is_movie) -> _Found | None:
+        """Ask one catalogue for the title, narrowed by year, then widened."""
         try:
-            results = self._ask(entry.title, entry.year, entry.is_movie)
+            results = self._ask(entry.title, entry.year, is_movie)
             if not results and entry.year:
                 # A film catalogued under the year it was finished rather than
                 # released — or a series TMDB dates by its first season — is
                 # found by the title alone, and judged on what comes back.
-                results = self._ask(entry.title, None, entry.is_movie)
+                return _Found(self._ask(entry.title, None, is_movie)[:CANDIDATES], False)
         except (requests.RequestException, ValueError):
             return None
-        return results[:CANDIDATES]
+        return _Found(results[:CANDIDATES], bool(entry.year))
 
     def _ask(self, title, year, is_movie):
         if is_movie:
             return self.connector.search_movie(title, year=year) or []
         return self.connector.search_tv(title, year=year) or []
 
-    def _catalogue(self, entry, result, *, certain=False, note=""):
+    def _catalogue(self, entry, result, is_movie, *, certain=False, note=""):
         """Bring the film or show a search result names into this catalogue."""
         tmdb_id = result.get("id")
         if not tmdb_id:
             return Match(note=_("Nothing on TMDB answers to this title."))
-        if entry.is_movie:
+        if is_movie:
             movie = catalogue_movie(tmdb_id, data=result, connector=self.connector)
             if movie is None:
                 return Match(note=_("TMDB could not be reached while looking this up."))
@@ -296,6 +339,32 @@ def _mapping_by_mal_id(entries) -> dict:
     for mal_id in seen_twice:
         del found[mal_id]
     return found
+
+
+def _why(entry, results, found, *, is_movie, exact) -> str:
+    """Say, in one line the review page can show, what is short of certain here.
+
+    Everything a member would need to know before agreeing to a match, and
+    nothing when there is nothing: an empty line is what a certain match looks
+    like, which is why the caller reads it as one.
+    """
+    said = []
+    if is_movie != entry.is_movie:
+        said.append(
+            _("Your export named this a film, and this is a series of that name.")
+            if entry.is_movie
+            else _("Your export named this a series, and this is a film of that name.")
+        )
+    if not exact:
+        said.append(_("No exact match; this is the closest."))
+    elif len(results) > 1:
+        said.append(_("Several titles match this one exactly."))
+    if entry.year and not found.dated:
+        said.append(
+            _("Nothing came back for %(year)s; this is the same title from another year.")
+            % {"year": entry.year}
+        )
+    return " ".join(str(line) for line in said)
 
 
 def _exactly_named(title, results, is_movie) -> list:

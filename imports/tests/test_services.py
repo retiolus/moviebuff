@@ -9,7 +9,7 @@ import datetime
 import gzip
 import io
 import zipfile
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -128,6 +128,20 @@ class ScanTests(TestCase):
         self.assertEqual(item.state, ImportItem.DOUBTFUL)
         self.assertFalse(item.selected)
         self.assertEqual(item.note, "Two titles match.")
+
+    def test_a_row_becomes_what_it_matched_rather_than_what_the_file_called_it(self):
+        # Letterboxd files everything as a film; a series found under that name
+        # is a series here, on every page that reads the row afterwards.
+        show = TvShow.objects.create(tmdb_id=87108, title="Chernobyl")
+        matcher = Mock()
+        matcher.match.return_value = Match(show=show, note="This is a series of that name.")
+
+        services.scan(self.job, matcher=matcher)
+
+        item = self.job.items.get(title="Parasite")
+        self.assertEqual(item.kind, "tv")
+        self.assertEqual(item.show, show)
+        self.assertFalse(item.is_movie)
 
     def test_where_a_cour_starts_is_kept_on_the_row(self):
         show = TvShow.objects.create(tmdb_id=95479, title="86")
@@ -489,6 +503,96 @@ class SeriesWriteTests(TestCase):
         services.apply(self.job)
 
         self.assertFalse(TvWatch.objects.filter(user=self.user).exists())
+
+
+class CorrectionTests(TestCase):
+    """The page a row is put right on, where a wrong kind is what is wrong."""
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_user("member", password="x")
+        self.job = ImportJob.objects.create(user=self.user, source="letterboxd", total=1)
+        self.item = ImportItem.objects.create(
+            job=self.job,
+            source_ref="chernobyl::2019",
+            kind="movie",
+            title="Chernobyl",
+            year=2019,
+            state=ImportItem.UNMATCHED,
+        )
+
+    def connector(self, **answers):
+        connector = Mock()
+        connector.search_movie.return_value = []
+        connector.search_tv.return_value = []
+        for name, value in answers.items():
+            getattr(connector, name).return_value = value
+        return connector
+
+    def test_both_catalogues_are_offered_with_the_rows_own_kind_first(self):
+        connector = self.connector(
+            search_movie=[
+                {"id": 700002, "title": "Chernobyl Diaries", "release_date": "2012-05-25"}
+            ],
+            search_tv=[{"id": 87108, "name": "Chernobyl", "first_air_date": "2019-05-06"}],
+        )
+
+        with patch.object(services, "TMDbConnector", return_value=connector):
+            offered = services.candidates(self.item, "Chernobyl", year=2019)
+
+        self.assertEqual([card["kind"] for card in offered], ["movie", "tv"])
+        self.assertEqual(offered[1]["tmdb_id"], 87108)
+
+    def test_the_year_the_export_gave_is_on_the_question(self):
+        connector = self.connector(
+            search_movie=[{"id": 22319, "title": "Mother", "release_date": "2009-05-28"}]
+        )
+
+        with patch.object(services, "TMDbConnector", return_value=connector):
+            services.candidates(self.item, "Mother", year=2009)
+
+        connector.search_movie.assert_called_with("Mother", year=2009)
+
+    def test_a_year_that_offers_nothing_is_dropped_rather_than_emptying_the_page(self):
+        connector = self.connector()
+        connector.search_movie.side_effect = [
+            [],
+            [{"id": 949, "title": "Heat", "release_date": "1995-12-15"}],
+        ]
+
+        with patch.object(services, "TMDbConnector", return_value=connector):
+            offered = services.candidates(self.item, "Heat", year=2019)
+
+        self.assertEqual(offered[0]["tmdb_id"], 949)
+
+    def test_picking_a_series_for_a_row_the_file_called_a_film_makes_it_one(self):
+        with patch("tv.services.TMDbConnector") as connector_cls:
+            connector_cls.return_value.get_tv_details.return_value = {
+                "id": 87108,
+                "name": "Chernobyl",
+                "overview": "",
+                "first_air_date": "2019-05-06",
+                "seasons": [{"season_number": 1, "name": "Season 1", "episode_count": 5}],
+                "external_ids": {},
+            }
+            done = services.choose(self.item, 87108, "tv")
+
+        self.item.refresh_from_db()
+        self.assertTrue(done)
+        self.assertEqual(self.item.kind, "tv")
+        self.assertEqual(self.item.show.tmdb_id, 87108)
+        self.assertIsNone(self.item.movie)
+        self.assertEqual(self.item.state, ImportItem.MATCHED)
+
+    def test_a_kind_nobody_offered_leaves_the_row_the_one_it_has(self):
+        with patch("movies.services.TMDbConnector") as connector_cls:
+            connector_cls.return_value.get_movie_details.return_value = {
+                "id": 949, "title": "Heat", "overview": "", "release_date": "1995-12-15"
+            }
+            services.choose(self.item, 949, "person")
+
+        self.item.refresh_from_db()
+        self.assertEqual(self.item.kind, "movie")
+        self.assertEqual(self.item.movie.tmdb_id, 949)
 
 
 class BackfillTests(TestCase):
