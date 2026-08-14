@@ -1,4 +1,6 @@
-"""How the interface language is chosen."""
+"""How the interface language is chosen, and that the catalogues can serve it."""
+
+from pathlib import Path
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -85,3 +87,45 @@ class LanguageChoiceTests(TestCase):
         self.client.force_login(self.user)
         self.client.post(reverse("settings"), {"tab": "account", "language": ""})
         self.assertEqual(UserProfile.objects.get(user=self.user).language, "")
+
+
+class CatalogueTests(TestCase):
+    """The catalogues themselves, so a release cannot ship a half-translated one."""
+
+    def catalogues(self):
+        root = Path(settings.BASE_DIR) / "locale"
+        return sorted(root.glob("*/LC_MESSAGES/django.po"))
+
+    def test_every_declared_language_has_a_catalogue(self):
+        import polib
+
+        # English is the language the strings are written in, so it has no
+        # catalogue of its own to check.
+        declared = {code for code, _ in settings.LANGUAGES} - {"en"}
+        found = {path.parent.parent.name for path in self.catalogues()}
+        self.assertEqual(declared, declared & found)
+        for path in self.catalogues():
+            po = polib.pofile(str(path))
+            with self.subTest(catalogue=path.parent.parent.name):
+                self.assertEqual(po.untranslated_entries(), [])
+                self.assertEqual(po.fuzzy_entries(), [])
+
+    def test_a_chosen_language_reaches_the_page(self):
+        """Selecting French is not the same as being served it.
+
+        Everything upstream can be right while the compiled catalogue is stale or
+        missing, and the page then quietly renders in English.
+        """
+        user = get_user_model().objects.create_user(
+            username="reader", password="pwd", email="r@example.com"
+        )
+        UserProfile.objects.filter(user=user).update(language="fr")
+        self.client.force_login(user)
+        body = self.client.get(reverse("settings")).content.decode()
+        self.assertIn("Langue", body)
+        self.assertNotIn("Follow my browser", body)
+
+    def test_template_is_committed_for_new_languages(self):
+        """An external translation platform opens a language from this file."""
+        template = Path(settings.BASE_DIR) / "locale" / "django.pot"
+        self.assertTrue(template.exists(), "locale/django.pot is missing")
