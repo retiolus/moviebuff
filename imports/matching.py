@@ -134,8 +134,9 @@ class Matcher:
         where TMDB catalogues it. Where the two disagree — the list calling
         something a film and the table placing it under a series — the pairing
         is still used, since contradicting it would leave two identities for one
-        title, but it is not treated as certain. That disagreement is what the
-        member is there to settle.
+        title, but it is not treated as certain, and it is not filed. Filing it
+        is what would make the next import certain of it, which is the opposite
+        of leaving the disagreement for the member to settle.
         """
         mal_id = (entry.ids or {}).get("mal")
         if not mal_id:
@@ -152,13 +153,15 @@ class Matcher:
             movie = catalogue_movie(mapping.tmdb_id, connector=self.connector)
             if movie is None:
                 return None
-            _remember(remember_movie_id, movie, mapping.ids)
+            if agreed:
+                _remember(remember_movie_id, movie, mapping.ids)
             return Match(movie=movie, certain=agreed, note=disagreement)
         show = ensure_show(mapping.tmdb_id, connector=self.connector)
         if show is None:
             return None
         if mapping.season_number is None:
-            _remember(remember_tv_id, show, mapping.ids)
+            if agreed:
+                _remember(remember_tv_id, show, mapping.ids)
             return Match(show=show, certain=agreed, note=disagreement)
         season = ensure_season(show, mapping.season_number, connector=self.connector)
         if season is None:
@@ -169,7 +172,8 @@ class Matcher:
                 show=show,
                 note=_("The season this entry covers could not be read from TMDB."),
             )
-        _remember(remember_tv_id, season, mapping.ids)
+        if agreed:
+            _remember(remember_tv_id, season, mapping.ids)
         return Match(show=show, season=season, certain=agreed, note=disagreement)
 
     def _mappings(self) -> dict:

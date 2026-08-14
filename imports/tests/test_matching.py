@@ -207,6 +207,20 @@ class MappingTests(TestCase):
         self.assertTrue(match.certain)
         self.assertEqual(match.note, "")
 
+    def test_a_pairing_the_kinds_disagree_about_is_used_but_not_filed(self):
+        # Filing it would make the next import certain of what this one is
+        # asking the member about.
+        mapping = {
+            "43": AnimeMapping(kind=TV, tmdb_id=95479, ids={"mal": "43"}, season_number=0)
+        }
+
+        match = Matcher(connector=a_connector(), mapping=mapping).match(
+            movie_entry("Koukaku Kidoutai", ids={"mal": "43"})
+        )
+
+        self.assertEqual(match.show.tmdb_id, 95479)
+        self.assertFalse(TvExternalId.objects.filter(provider="mal", value="43").exists())
+
     def test_a_number_the_table_does_not_know_falls_through_to_the_title(self):
         connector = a_connector(
             search_tv=[{"id": 95479, "name": "Jujutsu Kaisen", "first_air_date": "2020"}]
