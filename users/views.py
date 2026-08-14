@@ -324,6 +324,9 @@ def _profile_activities(actor, *, include_followers: bool):
     qs = actor.activities.filter(
         type__in=["Create", "Update"],
         payload__object__type="Note",
+        # An answer belongs under what it answers, not on a page of films
+        # somebody watched, where it would sit with nothing to answer.
+        payload__object__inReplyTo__isnull=True,
         deleted_at__isnull=True,
     )
     if not include_followers:

@@ -41,12 +41,39 @@ empty for it, which drops it rather than sending the trail off-site.{% endcommen
 {% include 'moviebuff/partials/activity_card.html' with card=card outer_class='p-3 border rounded' delete_url=delete_url is_permalink=True %}
 
 <h2 class="h5 mt-4 mb-3">{% blocktranslate count counter=reply_tree|length %}{{ counter }} reply{% plural %}{{ counter }} replies{% endblocktranslate %}</h2>
+
+{% comment %}
+The box comes before the thread and not after it: on a post with forty answers,
+a reader who came here to write one should not have to scroll past all forty to
+find where. Named, because the reply control on every card links straight to it.
+{% endcomment %}
+{% if reply_form %}
+<form class="reply-box mb-4" method="post" action="{% url 'reply_post' %}" id="reply">
+  {% csrf_token %}
+  <input type="hidden" name="note_id" value="{{ card.note_id }}">
+  <label class="form-label small text-secondary" for="{{ reply_form.content.id_for_label }}">{{ reply_form.content.label }}</label>
+  {{ reply_form.content }}
+  <div class="d-flex justify-content-end mt-2">
+    <button type="submit" class="btn btn-primary btn-sm">
+      <i class="bi bi-send" aria-hidden="true"></i> {% translate "Reply" %}
+    </button>
+  </div>
+</form>
+{% elif user.is_authenticated %}
+{# Federation is off for this account, so there is nowhere for a reply to go. #}
+<p class="text-secondary small mb-4">{% translate "Turn federation on in your settings to reply." %}</p>
+{% else %}
+<p class="text-secondary small mb-4">
+  <a href="{% url 'login' %}?next={{ request.get_full_path|urlencode }}">{% translate "Sign in to reply" %}</a>
+</p>
+{% endif %}
+
 {% if card.origin_url %}
 {% comment %}Replies to a peer's post are addressed to their server, not to
 ours, and only the ones that happen to pass this way are here.{% endcomment %}
 <p class="text-secondary small">
-  {% translate "This post lives on another server. Only what reached this one is shown." %}
-  <a href="{{ card.origin_url }}" rel="nofollow noopener">{% translate "Read it where it was written" %}</a>
+  {% translate "This post lives on its original server. Only the part of the conversation that reached this one is shown." %}
+  <a href="{{ card.origin_url }}" rel="nofollow noopener">{% translate "Open the original post" %}</a>
 </p>
 {% endif %}
 {% if reply_tree %}

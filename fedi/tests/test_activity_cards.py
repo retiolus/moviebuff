@@ -268,7 +268,7 @@ class RenderedCardTests(TestCase):
         self.assertContains(response, "activity-menu")
         self.assertContains(response, "Copy link")
         # We are the source; the entry above already opens it.
-        self.assertNotContains(response, "Open where it was posted")
+        self.assertNotContains(response, "Open the original post")
 
     def test_only_the_account_that_posted_it_is_offered_the_delete(self):
         Watchlist.objects.create(user=self.user, movie=self.movie)

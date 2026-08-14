@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-15 01:23+0200\n"
+"POT-Creation-Date: 2026-08-15 01:31+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -17,6 +17,18 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
+
+#: fedi/forms.py
+msgid "Your reply"
+msgstr ""
+
+#: fedi/forms.py
+msgid "Say something back"
+msgstr ""
+
+#: fedi/forms.py
+msgid "An empty reply says nothing. Write something."
+msgstr ""
 
 #: fedi/templates/fedi/components/follow_button.html
 msgid "Following"
@@ -134,13 +146,27 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: fedi/templates/fedi/note.html
-msgid "This post lives on another server. Only what reached this one is shown."
+#: moviebuff/templates/moviebuff/partials/activity_actions.html
+msgid "Reply"
 msgstr ""
 
 #: fedi/templates/fedi/note.html
-#: movies/templates/movies/components/remote_review_row.html
-#: tv/templates/tv/components/remote_review_row.html
-msgid "Read it where it was written"
+msgid "Turn federation on in your settings to reply."
+msgstr ""
+
+#: fedi/templates/fedi/note.html
+msgid "Sign in to reply"
+msgstr ""
+
+#: fedi/templates/fedi/note.html
+msgid ""
+"This post lives on its original server. Only the part of the conversation "
+"that reached this one is shown."
+msgstr ""
+
+#: fedi/templates/fedi/note.html
+#: moviebuff/templates/moviebuff/partials/activity_menu.html
+msgid "Open the original post"
 msgstr ""
 
 #: fedi/templates/fedi/note.html
@@ -230,6 +256,14 @@ msgstr ""
 #: fedi/views.py
 #, python-format
 msgid "Follow request to %(handle)s withdrawn."
+msgstr ""
+
+#: fedi/views.py
+msgid "That reply could not be sent."
+msgstr ""
+
+#: fedi/views.py
+msgid "Your reply has been sent."
 msgstr ""
 
 #: imports/forms.py
@@ -1056,10 +1090,6 @@ msgstr ""
 msgid "Apply"
 msgstr ""
 
-#: moviebuff/templates/moviebuff/partials/activity_actions.html
-msgid "Reply"
-msgstr ""
-
 #: moviebuff/templates/moviebuff/partials/activity_actions.html movies/views.py
 #, python-format
 msgid "%(count)s reply"
@@ -1119,10 +1149,6 @@ msgstr ""
 
 #: moviebuff/templates/moviebuff/partials/activity_menu.html
 msgid "Open on this server"
-msgstr ""
-
-#: moviebuff/templates/moviebuff/partials/activity_menu.html
-msgid "Open where it was posted"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/partials/activity_menu.html
@@ -1371,6 +1397,11 @@ msgstr ""
 #: movies/templates/movies/components/rating_input.html
 #: tv/templates/tv/components/rating_input.html
 msgid "No rating"
+msgstr ""
+
+#: movies/templates/movies/components/remote_review_row.html
+#: tv/templates/tv/components/remote_review_row.html
+msgid "Read it where it was written"
 msgstr ""
 
 #: movies/templates/movies/components/review_row.html

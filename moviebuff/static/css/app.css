@@ -288,6 +288,11 @@ button.activity-action:hover { color: var(--bs-emphasis-color); }
 .activity-like.is-on,
 .activity-like.is-on:hover { color: var(--bs-danger); }
 
+/* Arriving from a card's reply control lands on this, and a box the reader was
+   sent to should look like it is waiting for them. */
+.reply-box:target textarea,
+.reply-box textarea:focus { border-color: var(--bs-primary); }
+
 /* The line under an activity: who, when, and what may be done with it. Its
    pieces come and go — a card on somebody's own page names no author, a card on
    its own page links to no permalink — so the dot between two of them is drawn

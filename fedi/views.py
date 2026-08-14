@@ -71,8 +71,9 @@ from .services.movies import ensure_movie_from_note
 from .shelves import peer_shelves
 from .services.notes import note_document
 from .services.remote_sync import actor_defaults, sync_is_due
+from .forms import ReplyForm
 from .services.reactions import put_mark, take_mark
-from .services.replies import local_note_activity
+from .services.replies import local_note_activity, post_reply
 from .utils_actor import canonicalize_local_actor
 from fedi.selectors import (
     FOLLOW_LIST_PAGE_SIZE,
@@ -160,6 +161,9 @@ def subscribed_timeline(request):
                 actor__actor_id__in=following_ids,
                 type__in=["Create", "Update"],
                 payload__object__type="Note",
+                # An answer belongs under what it answers. Half a conversation
+                # between two people, in a feed of films, reads as nothing.
+                payload__object__inReplyTo__isnull=True,
                 deleted_at__isnull=True,
                 visibility__in=["public", "followers"],
                 # A feed says what is happening. Somebody importing a decade of
@@ -287,6 +291,8 @@ def local_timeline(request):
             FediActivity.objects.filter(
                 type__in=["Create", "Update"],
                 payload__object__type="Note",
+                # See the feed above: an answer is read under what it answers.
+                payload__object__inReplyTo__isnull=True,
                 deleted_at__isnull=True,
                 visibility="public",
                 # See the subscribed feed: an import is a record, not news.
@@ -1398,6 +1404,37 @@ def _toggle_mark(request, kind: str):
 
 @require_POST
 @login_required
+def reply_post(request):
+    """Answer a post, and put the reader back on the thread they answered in."""
+    if not settings.ACTIVITYPUB_ENABLED:
+        raise Http404
+    actor = acting_actor(request)
+    if actor is None:
+        raise Http404
+
+    form = ReplyForm(request.POST)
+    if not form.is_valid():
+        # Nothing was sent anywhere, so say what went wrong and give the words
+        # back rather than dropping them.
+        messages.error(
+            request,
+            " ".join(form.errors.get("content", []))
+            or _("That reply could not be sent."),
+        )
+        return redirect(
+            _page_here_for(normalize_ap_id(request.POST.get("note_id", ""))) or "/"
+        )
+
+    note_id = normalize_ap_id(form.cleaned_data["note_id"])
+    reply = post_reply(actor, note_id, form.cleaned_data["content"])
+    if reply is None:
+        raise Http404
+    messages.success(request, _("Your reply has been sent."))
+    return redirect(f"{_page_here_for(note_id) or '/'}#reply-{reply.id}")
+
+
+@require_POST
+@login_required
 def like_post(request):
     """Like a post, or take the like back (ActivityStreams "Like")."""
     return _toggle_mark(request, FediMark.LIKE)
@@ -1408,6 +1445,16 @@ def like_post(request):
 def boost_post(request):
     """Boost a post to this account's followers, or take the boost back."""
     return _toggle_mark(request, FediMark.ANNOUNCE)
+
+
+def _reply_form(request, note_id: str):
+    """Return the box for answering a post, or ``None`` when nobody can.
+
+    Nobody signed in, or signed in with federation switched off: either way an
+    answer has nowhere to go, and the page says so instead of taking one.
+    """
+    actor = acting_actor(request)
+    return ReplyForm(initial={"note_id": note_id}) if actor else None
 
 
 def _reply_tree(note_id: str) -> list:
@@ -1501,6 +1548,7 @@ def remote_note(request, activity_id):
             "card": card,
             "note_id": note_id,
             "reply_tree": _reply_tree(note_id),
+            "reply_form": _reply_form(request, note_id),
         },
     )
 
@@ -1555,6 +1603,7 @@ def note_object(request, note_uuid):
         "owner": owner,
         "movie_id": getattr(movie, "id", None),
         "reply_tree": _reply_tree(note_id),
+        "reply_form": _reply_form(request, note_id),
     }
 
     response = render(request, "fedi/note.html", context)

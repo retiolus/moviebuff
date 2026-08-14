@@ -10,14 +10,23 @@ every inbox delivery has to carry anyway.
 from __future__ import annotations
 
 from datetime import timezone as datetime_timezone
+from uuid import uuid4
 
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
+from django.utils.html import escape
 
 from moviebuff.logs import log_evt
 
 from ..models import FediActivity, FediReply
-from ..utils import normalize_ap_id, sanitize_remote_html
+from ..utils import (
+    AS_PUBLIC,
+    absolute_url,
+    ap_actor,
+    normalize_ap_id,
+    sanitize_remote_html,
+)
 
 
 def local_note_activity(note_id: str | None) -> FediActivity | None:
@@ -132,6 +141,119 @@ def ingest_reply(obj: dict, *, author: dict) -> FediReply | None:
         depth=depth,
         new=created,
     )
+    return reply
+
+
+# What one answer may hold. Long enough for anything anybody means to say
+# under a film, short enough that a thread stays a thread.
+MAX_REPLY_CHARS = 2000
+
+
+def _as_html(text: str) -> str:
+    """Turn what somebody typed into the markup a peer will render.
+
+    Escaped first and marked up after, so a reply containing tags is read as
+    the words it is and not as the tags it names.
+    """
+    lines = escape(text.strip()).split("\n")
+    return "".join(f"<p>{line}</p>" for line in lines if line.strip())
+
+
+def post_reply(
+    actor, parent_note_id: str, text: str, *, parent_reply=None
+) -> FediReply | None:
+    """Answer a post, from one of this server's own accounts.
+
+    Kept as a :class:`FediReply` beside the answers peers send us — one table
+    holds a thread, whoever wrote which part of it — and published as the
+    ``Create`` the answer has to be to reach the server the post came from.
+
+    Addressed to whoever wrote the post, and public so that anyone reading the
+    thread can see it. Not fanned out to our followers: an answer belongs under
+    what it answers, and a feed of films is not where half a conversation
+    reads as anything.
+    """
+    text = (text or "").strip()[:MAX_REPLY_CHARS]
+    parent_note_id = normalize_ap_id(parent_note_id or "")
+    if not text or not parent_note_id:
+        return None
+
+    from .reactions import author_of, known_post
+
+    post = known_post(parent_note_id)
+    if post is None:
+        return None
+    author = author_of(post)
+
+    now = timezone.now().isoformat()
+    note_id = absolute_url(reverse("note_object", args=[uuid4()]))
+    in_reply_to = parent_reply.ap_id if parent_reply else parent_note_id
+    audience = [author] if author else []
+    note = {
+        "id": note_id,
+        "type": "Note",
+        "attributedTo": actor.actor_id,
+        "url": note_id,
+        "inReplyTo": in_reply_to,
+        "to": audience,
+        "cc": [AS_PUBLIC],
+        "content": _as_html(text),
+        "published": now,
+    }
+    activity_id = absolute_url(reverse("activity", args=[uuid4()]))
+    payload = {
+        "@context": ["https://www.w3.org/ns/activitystreams"],
+        "id": activity_id,
+        "type": "Create",
+        "actor": ap_actor(actor),
+        "to": audience,
+        "cc": [AS_PUBLIC],
+        "object": note,
+        "published": now,
+    }
+    parent = local_note_activity(parent_note_id)
+    # Recorded even though nothing here reads it back: it is what the outbox
+    # serves, and what a peer walking our history sees the answer in.
+    FediActivity.objects.create(
+        actor=actor,
+        ap_id=activity_id,
+        type="Create",
+        payload=payload,
+        visibility="public",
+    )
+
+    user = actor.user
+    profile = getattr(user, "userprofile", None)
+    reply = FediReply.objects.create(
+        parent=parent,
+        parent_note_id=parent_note_id,
+        parent_reply=parent_reply,
+        parent_reply_ap_id=parent_reply.ap_id if parent_reply else "",
+        depth=(parent_reply.depth or 1) + 1 if parent_reply else 1,
+        ap_id=note_id,
+        author_actor_id=actor.actor_id,
+        author_display_name=user.username,
+        author_username=user.username,
+        author_avatar_url=getattr(profile, "avatar_url", "") or "",
+        author_profile_url=reverse("actor", args=[user.username]),
+        content_html=note["content"],
+        in_reply_to=in_reply_to,
+        published=timezone.now(),
+        raw=note,
+    )
+    log_evt(
+        "reply.sent",
+        object_id=note_id,
+        parent_note_id=parent_note_id,
+        depth=reply.depth,
+    )
+
+    from ..utils_remote import is_local_iri
+
+    if author and not is_local_iri(author):
+        from ..tasks import _queue, send_to_actor
+
+        _queue(send_to_actor, actor.id, author, payload)
     return reply
 
 

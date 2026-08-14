@@ -22,11 +22,11 @@ without depending on the script that usually drives them.
                 <i class="bi bi-house-door" aria-hidden="true"></i> {% translate "Open on this server" %}
             </a>
         {% endif %}
-        {% comment %}Empty for a post of ours: we are the source, and the entry
-        above already opens it.{% endcomment %}
+        {% comment %}Empty for a post of ours: this server is where it was
+        published, and the entry above already opens it.{% endcomment %}
         {% if card.origin_url %}
             <a class="dropdown-item" href="{{ card.origin_url }}" rel="nofollow noopener" target="_blank">
-                <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> {% translate "Open where it was posted" %}
+                <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> {% translate "Open the original post" %}
             </a>
         {% endif %}
         {% if card.permalink %}

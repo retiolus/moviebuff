@@ -90,7 +90,7 @@ class RemoteNotePageTests(TestCase):
         self.store(url=f"https://{REMOTE_HOST}/@bob/1")
         response = self.client.get(reverse("remote_profile", args=[REMOTE_HOST, "bob"]))
         self.assertContains(response, "Open on this server")
-        self.assertContains(response, "Open where it was posted")
+        self.assertContains(response, "Open the original post")
         # Somebody else's post is not ours to take down.
         self.assertNotContains(response, "Delete")
 

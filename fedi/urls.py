@@ -36,6 +36,7 @@ urlpatterns = [
     path("notes/<uuid:note_uuid>", views.note_object, name="note_object"),
     path("posts/<int:activity_id>", views.remote_note, name="remote_note"),
     path("posts/like", views.like_post, name="like_post"),
+    path("posts/reply", views.reply_post, name="reply_post"),
     path("posts/boost", views.boost_post, name="boost_post"),
     path("notes/<uuid:note_uuid>/likes", views.note_likes, name="note_likes"),
     path("notes/<uuid:note_uuid>/shares", views.note_shares, name="note_shares"),
