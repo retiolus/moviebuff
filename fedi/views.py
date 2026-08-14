@@ -84,6 +84,7 @@ from fedi.selectors import (
 from fedi.swr import schedule_revalidation
 from fedi.sse import event_stream
 from fedi.actors.services import create_following, delete_following
+from fedi.services.addressing import recipients
 from fedi.services.webfinger import discover_actor
 from moviebuff.logs import log_evt
 from moviebuff.pagination import merge_newest_first, page_of, paged_render
@@ -1438,56 +1439,8 @@ def note(request, activity_id):
     raise Http404
 
 
-@csrf_exempt
-def shared_inbox(request):
-    """Basic shared inbox routing.
-
-    Quickly parses recipients and enqueues processing for each local user.
-    """
-    if not settings.ACTIVITYPUB_ENABLED:
-        raise Http404
-    if request.method != "POST":
-        return HttpResponse(status=405)
-    if not _is_activitypub_content_type(request):
-        return HttpResponse(status=415)
-    if len(request.body) > settings.FEDI_INBOX_MAX_BODY:
-        return HttpResponse(status=413)
-
-    try:
-        activity = json.loads(request.body)
-    except Exception:
-        return HttpResponse(status=400)
-
-    recipients = []
-    for field in ("to", "cc"):
-        val = activity.get(field, [])
-        if isinstance(val, str):
-            recipients.append(val)
-        elif isinstance(val, list):
-            recipients.extend(val)
-
-    domain = urlparse(settings.ACTIVITYPUB_DOMAIN).netloc.lower()
-    usernames = set()
-    for url in recipients:
-        parsed = urlparse(url)
-        if parsed.netloc.lower() != domain:
-            continue
-        match = re.match(r"^/users/([^/]+)$", parsed.path.rstrip("/"))
-        if match:
-            usernames.add(match.group(1))
-
-    for username in usernames:
-        try:
-            inbox(request, username)
-        except Http404:
-            continue
-
-    return HttpResponse(status=202)
-
-
-@csrf_exempt
-def inbox(request, username):
-    """Queue processing of an inbound ActivityPub activity."""
+def _inbox_refusal(request):
+    """Return the answer an inbox owes a delivery it will not read, if any."""
     if not settings.ACTIVITYPUB_ENABLED:
         raise Http404
     if request.method != "POST":
@@ -1505,20 +1458,28 @@ def inbox(request, username):
         cache.set(key, count + 1, 60)
     if "Signature" not in request.headers:
         return HttpResponse(status=401)
-    User = get_user_model()
-    try:
-        user = User.objects.get(username=username)
-    except User.DoesNotExist:
-        raise Http404
-    get_or_create_profile(user)
-    actor = getattr(user, "fediactor", None)
-    if not actor:
-        raise Http404
-    canonicalize_local_actor(actor, save=True)
     try:
         json.loads(request.body)
     except Exception:
         return HttpResponse(status=400)
+    return None
+
+
+def _record_delivery(request, username) -> bool:
+    """Store a delivery for one local account and queue its processing.
+
+    Returns False when no such account can receive it.
+    """
+    User = get_user_model()
+    try:
+        user = User.objects.get(username=username)
+    except User.DoesNotExist:
+        return False
+    get_or_create_profile(user)
+    actor = getattr(user, "fediactor", None)
+    if not actor:
+        return False
+    canonicalize_local_actor(actor, save=True)
     rec = FediInboxActivity.objects.create(
         actor=actor,
         body=request.body.decode(),
@@ -1527,6 +1488,42 @@ def inbox(request, username):
         path=request.get_full_path(),
     )
     process_inbox_activity.delay(rec.id)
+    return True
+
+
+@csrf_exempt
+def shared_inbox(request):
+    """Hand a delivery meant for the whole server to each account it is for.
+
+    ActivityPub §7.1.3 sends one copy here for every local recipient, so the
+    routing decides who those are (see :mod:`fedi.services.addressing`). One
+    delivery costs the sender one turn of the rate limit however many accounts
+    it reaches, or a popular peer would lock itself out on a single post.
+    """
+    refusal = _inbox_refusal(request)
+    if refusal is not None:
+        return refusal
+
+    activity = json.loads(request.body)
+    accounts = recipients(activity)
+    delivered = sum(_record_delivery(request, username) for username in accounts)
+    log_evt(
+        "inbox.shared.routed",
+        ap_type=activity.get("type", ""),
+        recipients=len(accounts),
+        delivered=delivered,
+    )
+    return HttpResponse(status=202)
+
+
+@csrf_exempt
+def inbox(request, username):
+    """Queue processing of an inbound ActivityPub activity."""
+    refusal = _inbox_refusal(request)
+    if refusal is not None:
+        return refusal
+    if not _record_delivery(request, username):
+        raise Http404
     return HttpResponse(status=202)
 
 
