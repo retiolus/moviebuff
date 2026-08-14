@@ -78,6 +78,8 @@ def remember_external_id(subject, provider, value, *, source=SOURCE_PEER):
     if provider in CANONICAL_PROVIDERS:
         raise ValueError(f"{provider!r} is a canonical anchor, not a secondary id")
     value = str(value)
+    if _contradicts_a_better_source(subject, provider, value, source):
+        return None
     external = TvExternalId.objects.filter(provider=provider, value=value).first()
     if external is not None:
         return _settle_external_id(external, subject, source)
@@ -96,6 +98,22 @@ def remember_external_id(subject, provider, value, *, source=SOURCE_PEER):
         if external is None:
             raise
         return _settle_external_id(external, subject, source)
+
+
+def _contradicts_a_better_source(subject, provider, value, source):
+    """Say whether this subject is already given a different id there, on better word.
+
+    The movie side's rule — see :func:`movies.services._contradicts_a_better_source`
+    — read at the level the claim is about. A season may carry a MyAnimeList
+    number while its series carries another, which is the normal shape of an
+    anime, so the two never contradict each other.
+    """
+    held = (
+        TvExternalId.objects.filter(provider=provider, **{subject_field(subject): subject})
+        .exclude(value=value)
+        .first()
+    )
+    return held is not None and outranks(held.source, source)
 
 
 def _settle_external_id(external, subject, source):

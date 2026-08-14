@@ -68,6 +68,25 @@ class TvIdProvenanceTests(TestCase):
         self.assertEqual(TvExternalId.objects.count(), 1)
         self.assertEqual(TvExternalId.objects.get().source, SOURCE_MAPPING)
 
+    def test_a_lesser_source_cannot_give_a_second_number_at_one_catalogue(self):
+        remember_external_id(self.show, "mal", 290, source=SOURCE_MAPPING)
+
+        self.assertIsNone(
+            remember_external_id(self.show, "mal", 999, source=SOURCE_PEER)
+        )
+        self.assertIsNone(resolve_subject("mal", "999"))
+
+    def test_a_season_may_carry_its_own_number_beside_the_series(self):
+        # The normal shape of an anime: one number for the series, another for
+        # each season. They are claims about different subjects, so neither
+        # contradicts the other.
+        remember_external_id(self.show, "mal", 290, source=SOURCE_MAPPING)
+
+        remember_external_id(self.season, "mal", 396, source=SOURCE_MAPPING)
+
+        self.assertEqual(resolve_subject("mal", "290"), self.show)
+        self.assertEqual(resolve_subject("mal", "396"), self.season)
+
     def test_taking_an_id_over_merges_nothing(self):
         remember_external_id(self.other, "mal", 43, source=SOURCE_PEER)
 

@@ -57,12 +57,19 @@ class AnimeMapping:
     ``season_number`` is the season an entry describes, and ``None`` means the
     entry describes the whole series — which is only ever said of a series the
     file names exactly once.
+
+    ``episode_offset`` is where the entry starts inside that season: an anime
+    numbering its own episodes from one, laid over a season that had run for
+    ``episode_offset`` episodes already. It is what tells two entries sharing a
+    season apart — 397 pairs of series and season are named more than once — and
+    the file gives it for 511 entries out of 7084.
     """
 
     kind: str
     tmdb_id: int
     ids: dict = field(default_factory=dict)
     season_number: int | None = None
+    episode_offset: int = 0
 
 
 class AnimeListsConnector:
@@ -152,13 +159,25 @@ def _mapping_of(entry, named_once):
             # of it this one is. Filing it against the series would say the whole
             # series is what MyAnimeList numbers here, which it is not.
             return None
-        return AnimeMapping(kind=TV, tmdb_id=tv_id, ids=ids, season_number=season)
+        return AnimeMapping(
+            kind=TV,
+            tmdb_id=tv_id,
+            ids=ids,
+            season_number=season,
+            episode_offset=_offset(entry),
+        )
 
     movie_id = _movie_id(entry)
     if movie_id is None:
         return None
     ids = _ids_of(entry, MOVIE)
     return AnimeMapping(kind=MOVIE, tmdb_id=movie_id, ids=ids) if ids else None
+
+
+def _offset(entry) -> int:
+    """Return how far into the season an entry starts, zero when it starts at one."""
+    offset = (entry.get("episode_offset") or {}).get("tmdb")
+    return offset if isinstance(offset, int) else 0
 
 
 def _tv_id(entry):

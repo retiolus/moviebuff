@@ -79,6 +79,8 @@ def remember_external_id(movie, provider, value, *, source=SOURCE_PEER):
     if provider in CANONICAL_PROVIDERS:
         raise ValueError(f"{provider!r} is a canonical anchor, not a secondary id")
     value = str(value)
+    if _contradicts_a_better_source(movie, provider, value, source):
+        return None
     external = MovieExternalId.objects.filter(provider=provider, value=value).first()
     if external is not None:
         return _settle_external_id(external, movie, source)
@@ -94,6 +96,27 @@ def remember_external_id(movie, provider, value, *, source=SOURCE_PEER):
         if external is None:
             raise
         return _settle_external_id(external, movie, source)
+
+
+def _contradicts_a_better_source(movie, provider, value, source):
+    """Say whether this film is already given a different id there, on better word.
+
+    Checking the claim itself rather than only the row it would land on. A peer
+    offering ``mal:99`` for a film a correspondence table has already numbered
+    ``mal:43`` is contradicting what this server knows, even though nothing yet
+    holds ``mal:99`` and the write would collide with nothing.
+
+    It costs the rare film that genuinely carries two numbers at one catalogue —
+    the mapping shows three in eight thousand — the second of them, when it is a
+    lesser source offering it. Refusing a contradiction is worth more than
+    recording an id that is right three times in a thousand.
+    """
+    held = (
+        MovieExternalId.objects.filter(movie=movie, provider=provider)
+        .exclude(value=value)
+        .first()
+    )
+    return held is not None and outranks(held.source, source)
 
 
 def _settle_external_id(external, movie, source):

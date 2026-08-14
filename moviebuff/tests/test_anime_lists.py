@@ -91,6 +91,27 @@ class SeriesMappingTests(SimpleTestCase):
 
         self.assertEqual([m.ids["mal"] for m in mappings], ["290"])
 
+    def test_where_an_entry_starts_inside_its_season_is_kept(self):
+        # Two entries can share one season — 397 pairs of series and season are
+        # named more than once — and this is what tells them apart.
+        mappings = mappings_in(
+            [
+                tv_entry(26209, mal_id=290, season={"tmdb": 1}),
+                tv_entry(
+                    26209, mal_id=396, season={"tmdb": 1}, episode_offset={"tmdb": 11}
+                ),
+            ]
+        )
+
+        self.assertEqual([m.episode_offset for m in mappings], [0, 11])
+
+    def test_an_offset_given_only_in_the_other_numbering_is_not_borrowed(self):
+        (mapping,) = mappings_in(
+            [tv_entry(26209, season={"tmdb": 1}, episode_offset={"tvdb": 11})]
+        )
+
+        self.assertEqual(mapping.episode_offset, 0)
+
     def test_a_series_keeps_the_two_ids_a_film_has_no_use_for(self):
         (mapping,) = mappings_in(
             [tv_entry(26209, tvdb_id=72025, imdb_id=["tt0286390"])]

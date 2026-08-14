@@ -97,6 +97,38 @@ class MovieIdProvenanceTests(TestCase):
         self.assertEqual(Movie.objects.count(), 2)
         self.assertEqual(MovieExternalId.objects.count(), 1)
 
+    def test_a_lesser_source_cannot_give_a_second_number_at_one_catalogue(self):
+        # The claim is checked, not only the row it would land on: nothing holds
+        # mal:99, so the write would collide with nothing, and it still says
+        # something about this film that a better source has already denied.
+        remember_external_id(self.held, "mal", 43, source=SOURCE_MAPPING)
+
+        self.assertIsNone(remember_external_id(self.held, "mal", 99, source=SOURCE_PEER))
+        self.assertIsNone(resolve_movie("mal", "99"))
+
+    def test_an_equal_source_may_still_add_one(self):
+        # A handful of films really do carry two numbers at one catalogue, and
+        # the source that knows the first is the one entitled to say so.
+        remember_external_id(self.held, "mal", 43, source=SOURCE_MAPPING)
+
+        remember_external_id(self.held, "mal", 99, source=SOURCE_MAPPING)
+
+        self.assertEqual(resolve_movie("mal", "99"), self.held)
+
+    def test_a_different_catalogue_is_not_a_contradiction(self):
+        remember_external_id(self.held, "mal", 43, source=SOURCE_MAPPING)
+
+        remember_external_id(self.held, "anidb", 7, source=SOURCE_PEER)
+
+        self.assertEqual(resolve_movie("anidb", "7"), self.held)
+
+    def test_saying_the_same_number_again_is_never_a_contradiction(self):
+        remember_external_id(self.held, "mal", 43, source=SOURCE_MAPPING)
+
+        self.assertIsNotNone(
+            remember_external_id(self.held, "mal", 43, source=SOURCE_PEER)
+        )
+
     def test_one_film_keeps_the_ids_it_was_not_argued_out_of(self):
         remember_external_id(self.other, "mal", 43, source=SOURCE_PEER)
         remember_external_id(self.other, "anidb", 61, source=SOURCE_PEER)
