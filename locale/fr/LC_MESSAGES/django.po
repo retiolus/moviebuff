@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-14 20:24+0200\n"
+"POT-Creation-Date: 2026-08-14 23:23+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -167,6 +167,14 @@ msgstr ""
 #: fedi/templates/fedi/remote_profile.html
 msgid "Open the original profile"
 msgstr "Ouvrir le profil d'origine"
+
+#: fedi/templates/fedi/remote_profile.html
+msgid ""
+"Still reading this account's older posts from its server. Reload in a moment "
+"to see the rest."
+msgstr ""
+"Lecture des publications plus anciennes de ce compte depuis son serveur. "
+"Rechargez dans un instant pour voir la suite."
 
 #: fedi/templates/fedi/remote_profile.html
 #: users/templates/users/user_profile.html

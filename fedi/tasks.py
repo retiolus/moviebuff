@@ -667,12 +667,27 @@ def send_undo_follow(self, actor_id, target_actor_id, follow_ap_id):
     raise self.retry(countdown=_calc_backoff(self.request.retries + 1))
 
 
+# How many stretches of one account's outbox a single visit may set off. At the
+# stretch the sync reads this is far more history than any real account has; it
+# is here so that an outbox paging without end costs a bounded amount of work.
+MAX_SYNC_CHAIN = 25
+
+
 @shared_task(bind=True, max_retries=2)
-def sync_remote_actor_task(self, actor_id):
-    """Refresh a remote actor and backfill its outbox out of band."""
+def sync_remote_actor_task(self, actor_id, depth=0):
+    """Refresh a remote actor and backfill its outbox out of band.
+
+    An account's history is read a stretch at a time, and the task asks for the
+    next stretch itself rather than waiting for somebody to open the profile
+    again — otherwise a list of several hundred titles would need as many visits
+    as it has stretches before it was all here.
+    """
     from fedi.services.remote_sync import sync_remote_actor
 
-    return sync_remote_actor(actor_id)
+    result = sync_remote_actor(actor_id)
+    if result.get("more") and depth < MAX_SYNC_CHAIN:
+        _queue(sync_remote_actor_task, actor_id, depth + 1)
+    return result
 
 
 def _queue(task, *args):

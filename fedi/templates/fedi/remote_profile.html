@@ -48,6 +48,15 @@ opposite orders, with the counts on this page only.
 {% endif %}
 
 {% if remote_actor.is_moviebuff %}
+{% if still_reading %}
+  {% comment %}An account with more history than one pass can hold is read over
+  several, so what is below may be part of it. Saying so beats letting a half-read
+  account pass for the whole of one.{% endcomment %}
+  <p class="text-secondary small mb-3">
+    <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
+    {% translate "Still reading this account's older posts from its server. Reload in a moment to see the rest." %}
+  </p>
+{% endif %}
 {% include 'moviebuff/components/profile_tabs.html' with show_lists=False %}
 
 {% if shelf.view == 'posters' %}

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-14 20:24+0200\n"
+"POT-Creation-Date: 2026-08-14 23:23+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -164,6 +164,12 @@ msgstr ""
 
 #: fedi/templates/fedi/remote_profile.html
 msgid "Open the original profile"
+msgstr ""
+
+#: fedi/templates/fedi/remote_profile.html
+msgid ""
+"Still reading this account's older posts from its server. Reload in a moment "
+"to see the rest."
 msgstr ""
 
 #: fedi/templates/fedi/remote_profile.html

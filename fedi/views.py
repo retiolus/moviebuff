@@ -457,8 +457,7 @@ def remote_profile(request, actor_host, username):
         "active_tab": tab,
         "shelf": shelf,
         "counts": counts,
-        "never_synced": remote_actor.is_moviebuff
-        and remote_actor.last_synced_at is None,
+        **_reading_state(remote_actor),
         "follow": _remote_follow_panel(
             request, actor_host, username, actor_id=remote_actor.id
         ),
@@ -469,6 +468,22 @@ def remote_profile(request, actor_host, username):
         "moviebuff/partials/activity_feed.html",
         context,
     )
+
+
+def _reading_state(remote_actor):
+    """Say how much of a peer's account this server has actually read.
+
+    A peer's page is drawn from what was stored, and reading an account that has
+    posted more than one pass can hold takes several — so a page that says
+    nothing would be claiming a half-read account is all there is to it.
+    """
+    never_synced = remote_actor.is_moviebuff and remote_actor.last_synced_at is None
+    return {
+        "never_synced": never_synced,
+        "still_reading": remote_actor.is_moviebuff
+        and not remote_actor.outbox_complete
+        and not never_synced,
+    }
 
 
 def _peer_shelf_page(request, remote_actor, actor_host, username, cards, tab, counts):
@@ -493,7 +508,7 @@ def _peer_shelf_page(request, remote_actor, actor_host, username, cards, tab, co
             "active_tab": tab,
             "shelf": shelf,
             "counts": counts,
-            "never_synced": remote_actor.last_synced_at is None,
+            **_reading_state(remote_actor),
             "follow": _remote_follow_panel(
                 request, actor_host, username, actor_id=remote_actor.id
             ),

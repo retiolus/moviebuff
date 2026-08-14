@@ -219,6 +219,12 @@ class FediRemoteActor(models.Model):
     # When the outbox was last read, as opposed to updated_at which moves on
     # every profile view.
     last_synced_at = models.DateTimeField(null=True, blank=True)
+    # How far down the outbox the reading of this account's history has got, and
+    # whether it ever reached the bottom. Without them every run would read the
+    # newest pages again and an account with more posts than one run can hold
+    # would never be known past them.
+    outbox_cursor = models.URLField(max_length=500, blank=True, default="")
+    outbox_complete = models.BooleanField(default=False)
     host = models.CharField(max_length=255, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

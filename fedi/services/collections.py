@@ -96,6 +96,65 @@ def _page_items(page: dict) -> list:
     return items if isinstance(items, list) else []
 
 
+def _first_page(collection_or_uri, *, reference_uri: str, start_url: str):
+    """Return the page a walk begins at, resuming mid-collection when asked."""
+    if start_url:
+        return fetch_page(start_url, reference_uri=reference_uri)
+    page = (
+        collection_or_uri
+        if isinstance(collection_or_uri, dict)
+        else fetch_page(collection_or_uri, reference_uri=reference_uri)
+    )
+    if not isinstance(page, dict):
+        return None
+    first = page.get("first")
+    if not first:
+        return page
+    return (
+        first if isinstance(first, dict) else fetch_page(first, reference_uri=reference_uri)
+    )
+
+
+def collection_pages(
+    collection_or_uri,
+    *,
+    reference_uri: str = "",
+    max_pages: int = DEFAULT_MAX_PAGES,
+    start_url: str = "",
+):
+    """Yield ``(items, next_url)`` for each page of a collection, in order.
+
+    ``next_url`` is where the walk would carry on, and is ``""`` once there is
+    nowhere left to go. Handing it back is what lets a caller stop at its budget
+    and take the walk up later from there, instead of reading the same first
+    pages over and over and never reaching the rest — see
+    :func:`fedi.services.remote_sync.sync_remote_actor`. Pass it as ``start_url``
+    to resume; the page is fetched under the same host and content-type checks
+    as any other, because a stored cursor is still another server's URL.
+    """
+    page = _first_page(
+        collection_or_uri, reference_uri=reference_uri, start_url=start_url
+    )
+    seen_pages: set[str] = {start_url} if start_url else set()
+    walked = 0
+    while isinstance(page, dict) and walked < max_pages:
+        following = page.get("next")
+        if isinstance(following, dict):
+            following = following.get("id")
+        # A collection that points back at a page we already read would loop.
+        if not isinstance(following, str) or following in seen_pages:
+            following = ""
+        yield _page_items(page), following
+        walked += 1
+        # Checked before the fetch, not after: a walk that has spent its budget
+        # hands back where it got to, and reading one more page to throw it away
+        # is a request to another server for nothing.
+        if not following or walked >= max_pages:
+            return
+        seen_pages.add(following)
+        page = fetch_page(following, reference_uri=reference_uri)
+
+
 def collection_items(
     collection_or_uri,
     *,
@@ -108,38 +167,11 @@ def collection_items(
     Accepts either an embedded collection or its IRI, follows ``first`` and then
     ``next``, and stops at the first page it cannot trust.
     """
-    page = (
-        collection_or_uri
-        if isinstance(collection_or_uri, dict)
-        else fetch_page(collection_or_uri, reference_uri=reference_uri)
-    )
-    if not isinstance(page, dict):
-        return []
-
-    first = page.get("first")
-    if first:
-        page = (
-            first
-            if isinstance(first, dict)
-            else fetch_page(first, reference_uri=reference_uri)
-        )
-
     items: list = []
-    seen_pages: set[str] = set()
-    walked = 0
-    while isinstance(page, dict) and walked < max_pages:
-        items.extend(_page_items(page))
-        walked += 1
+    for entries, _following in collection_pages(
+        collection_or_uri, reference_uri=reference_uri, max_pages=max_pages
+    ):
+        items.extend(entries)
         if len(items) >= max_items:
             break
-
-        following = page.get("next")
-        if isinstance(following, dict):
-            following = following.get("id")
-        # A collection that points back at a page we already read would loop.
-        if not isinstance(following, str) or following in seen_pages:
-            break
-        seen_pages.add(following)
-        page = fetch_page(following, reference_uri=reference_uri)
-
     return items[:max_items]
