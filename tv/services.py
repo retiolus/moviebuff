@@ -397,6 +397,7 @@ def set_watched(
     watched_date=None,
     rating=None,
     review="",
+    fill_only=False,
 ):
     """Mark ``subject`` watched: one viewing federates, its episodes tick off quietly.
 
@@ -413,16 +414,34 @@ def set_watched(
     it is the one that ingests a season's episodes — so this stays pure database
     work. Setting the shelf to watched rides along silently: the viewing is already
     the note that says it.
+
+    ``fill_only`` is what an import asks for: fill in what the member has not
+    recorded and touch nothing they have. A grade already given is kept over the
+    one arriving, a review already written is kept over the one arriving, the date
+    already on the viewing stands, and a shelf they set by hand is left where they
+    put it. What somebody typed here outranks what a file from elsewhere says
+    about them, and an import that could overwrite it would be a reason not to run
+    one.
     """
     watched_date = watched_date or timezone.now()
     _tick_episodes(user, episodes_watched, watched_date)
     _untick_episodes(user, episodes_unwatched)
-    watch = _upsert_subject_watch(user, subject, watched_date, rating, review)
-    if not isinstance(subject, TvEpisode):
-        # An episode carries no shelf in the interface; its viewing is the mark.
-        # A show or a season stands on its shelf, which the profile reads.
+    watch = _upsert_subject_watch(
+        user, subject, watched_date, rating, review, fill_only=fill_only
+    )
+    # An episode carries no shelf in the interface; its viewing is the mark. A
+    # show or a season stands on its shelf, which the profile reads — unless the
+    # member has already put it somewhere themselves and this is only filling in.
+    if not isinstance(subject, TvEpisode) and not (
+        fill_only and _already_shelved(user, subject)
+    ):
         set_shelf(user, subject, TvShelf.WATCHED)
     return watch
+
+
+def _already_shelved(user, subject) -> bool:
+    """Whether the member has already put this subject somewhere themselves."""
+    return TvShelf.objects.filter(user=user, **{subject_field(subject): subject}).exists()
 
 
 def unmark_watched(user, subject):
@@ -487,13 +506,20 @@ def _clear_bare_ticks_under(user, subject):
         watches.filter(episode__season=subject).delete()
 
 
-def _upsert_subject_watch(user, subject, watched_date, rating, review):
+def _upsert_subject_watch(user, subject, watched_date, rating, review, *, fill_only=False):
     """Create or update the one viewing that carries a subject's federated mark."""
     field = subject_field(subject)
     entries = TvWatch.objects.filter(user=user, **{field: subject})
     entry = entries.exclude(rating__isnull=True, review="").first() or entries.first()
     if entry is None:
         entry = TvWatch(user=user, **{field: subject})
+    elif fill_only:
+        # Only the gaps. A viewing the member already has keeps its date, and
+        # keeps whatever they graded or wrote about it.
+        entry.rating = entry.rating if entry.rating is not None else rating
+        entry.review = entry.review or review or ""
+        entry.save()
+        return entry
     entry.watched_date = watched_date
     entry.rating = rating
     entry.review = review or ""
