@@ -1,0 +1,280 @@
+"""The pages an import is driven from.
+
+Two things are checked hardest: that an import is a member's own and nobody
+else's, and that the ticks are read from what the form carries rather than from
+what is missing from it — the mistake that would make a row impossible to untick.
+"""
+
+import io
+import zipfile
+from unittest.mock import patch
+
+import requests
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+from django.urls import reverse
+
+from imports.models import ImportItem, ImportJob
+from movies.models import Movie
+from tv.models import TvShow
+
+DIARY_CSV = (
+    "Date,Name,Year,Letterboxd URI,Rating,Rewatch,Tags,Watched Date\n"
+    "2023-11-02,Parasite,2019,https://boxd.it/a,4,,,2019-12-01\n"
+)
+
+
+def an_export(**files):
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as zf:
+        for name, body in files.items():
+            zf.writestr(name, body)
+    buffer.seek(0)
+    buffer.name = "letterboxd.zip"
+    return buffer
+
+
+class UploadTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user("member", password="secret")
+        self.client.force_login(self.user)
+
+    def post(self, **overrides):
+        data = {"source": "letterboxd", "export": an_export(**{"diary.csv": DIARY_CSV})}
+        data.update(overrides)
+        with patch("imports.views.tasks.queue_scan") as queued:
+            response = self.client.post(reverse("import_start"), data)
+        return response, queued
+
+    def test_a_file_becomes_a_job_and_is_sent_off_to_be_looked_up(self):
+        response, queued = self.post()
+
+        job = ImportJob.objects.get(user=self.user)
+        self.assertRedirects(response, reverse("import_review", args=[job.pk]))
+        self.assertEqual(job.items.count(), 1)
+        queued.assert_called_once()
+
+    def test_the_wrong_file_says_so_and_files_nothing(self):
+        wrong = io.BytesIO(b"Name,Year\nHeat,1995")
+        wrong.name = "ratings.csv"
+
+        response, queued = self.post(export=wrong)
+
+        self.assertRedirects(response, f"{reverse('settings')}?tab=import")
+        self.assertFalse(ImportJob.objects.exists())
+        queued.assert_not_called()
+
+    def test_a_second_import_waits_for_the_first(self):
+        self.post()
+
+        response, queued = self.post()
+
+        self.assertEqual(ImportJob.objects.count(), 1)
+        self.assertRedirects(response, f"{reverse('settings')}?tab=import")
+        queued.assert_not_called()
+
+    def test_a_stranger_cannot_upload(self):
+        self.client.logout()
+
+        response = self.client.post(reverse("import_start"), {"source": "letterboxd"})
+
+        self.assertEqual(response.status_code, 302)
+        self.assertIn(reverse("login"), response.url)
+
+
+class OwnershipTests(TestCase):
+    def setUp(self):
+        self.owner = get_user_model().objects.create_user("owner", password="x")
+        self.other = get_user_model().objects.create_user("other", password="x")
+        self.job = ImportJob.objects.create(user=self.owner, source="letterboxd", total=1)
+        self.item = ImportItem.objects.create(
+            job=self.job, source_ref="a", kind="movie", title="Parasite"
+        )
+        self.client.force_login(self.other)
+
+    def test_somebody_elses_import_cannot_be_read(self):
+        response = self.client.get(reverse("import_review", args=[self.job.pk]))
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_somebody_elses_import_cannot_be_applied(self):
+        response = self.client.post(reverse("import_confirm", args=[self.job.pk]))
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_somebody_elses_row_cannot_be_corrected(self):
+        response = self.client.get(reverse("import_find", args=[self.item.pk]))
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_somebody_elses_import_cannot_be_discarded(self):
+        response = self.client.post(reverse("import_discard", args=[self.job.pk]))
+
+        self.assertEqual(response.status_code, 404)
+        self.assertTrue(ImportJob.objects.filter(pk=self.job.pk).exists())
+
+
+class ReviewTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user("member", password="x")
+        self.client.force_login(self.user)
+        self.job = ImportJob.objects.create(
+            user=self.user, source="letterboxd", state=ImportJob.REVIEW, total=2
+        )
+        self.movie = Movie.objects.create(
+            tmdb_id=1, title="Parasite", overview="", tmdb_poster_path=""
+        )
+        self.show = TvShow.objects.create(tmdb_id=2, title="Jujutsu Kaisen")
+        self.sure = ImportItem.objects.create(
+            job=self.job, source_ref="a", kind="movie", title="Parasite",
+            movie=self.movie, shelf="watched", state=ImportItem.MATCHED, selected=True,
+        )
+        self.doubtful = ImportItem.objects.create(
+            job=self.job, source_ref="b", kind="tv", title="Jujutsu Kaisen",
+            show=self.show, shelf="watched", state=ImportItem.DOUBTFUL,
+            note="No exact match; this is the closest.",
+        )
+
+    def test_the_page_puts_what_needs_a_decision_first(self):
+        response = self.client.get(reverse("import_review", args=[self.job.pk]))
+
+        self.assertContains(response, "Check these first")
+        self.assertContains(response, "Ready to import")
+        self.assertContains(response, "No exact match")
+
+    def test_a_sure_row_arrives_ticked_and_a_doubtful_one_does_not(self):
+        response = self.client.get(reverse("import_review", args=[self.job.pk]))
+
+        page = response.content.decode()
+        self.assertIn(f'value="{self.sure.pk}"', page)
+        sure = page.split(f'value="{self.sure.pk}"')[1][:40]
+        doubtful = page.split(f'value="{self.doubtful.pk}"')[1][:40]
+        self.assertIn("checked", sure)
+        self.assertNotIn("checked", doubtful)
+
+    def test_confirming_keeps_what_was_ticked(self):
+        with patch("imports.views.tasks.queue_apply") as queued:
+            self.client.post(
+                reverse("import_confirm", args=[self.job.pk]),
+                {"keep": [str(self.doubtful.pk)]},
+            )
+
+        self.sure.refresh_from_db()
+        self.doubtful.refresh_from_db()
+        # A box that is off sends nothing at all, so what the form says is what
+        # is kept — read the other way round, a row could never be unticked.
+        self.assertFalse(self.sure.selected)
+        self.assertTrue(self.doubtful.selected)
+        queued.assert_called_once()
+
+    def test_confirming_nothing_says_so_rather_than_running_an_empty_import(self):
+        with patch("imports.views.tasks.queue_apply") as queued:
+            response = self.client.post(reverse("import_confirm", args=[self.job.pk]), {})
+
+        self.assertRedirects(response, reverse("import_review", args=[self.job.pk]))
+        queued.assert_not_called()
+
+    def test_a_row_nothing_was_found_for_cannot_be_ticked_into_existence(self):
+        nothing = ImportItem.objects.create(
+            job=self.job, source_ref="c", kind="movie", title="Zzz",
+            state=ImportItem.UNMATCHED,
+        )
+
+        with patch("imports.views.tasks.queue_apply"):
+            self.client.post(
+                reverse("import_confirm", args=[self.job.pk]),
+                {"keep": [str(nothing.pk), str(self.sure.pk)]},
+            )
+
+        nothing.refresh_from_db()
+        self.assertFalse(nothing.selected)
+
+    def test_discarding_takes_the_proposal_away(self):
+        response = self.client.post(reverse("import_discard", args=[self.job.pk]))
+
+        self.assertRedirects(response, f"{reverse('settings')}?tab=import")
+        self.assertFalse(ImportJob.objects.filter(pk=self.job.pk).exists())
+
+
+class FindTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user("member", password="x")
+        self.client.force_login(self.user)
+        self.job = ImportJob.objects.create(
+            user=self.user, source="letterboxd", state=ImportJob.REVIEW, total=1
+        )
+        self.item = ImportItem.objects.create(
+            job=self.job, source_ref="a", kind="movie", title="Heat",
+            state=ImportItem.UNMATCHED, note="Nothing answers to this title.",
+        )
+
+    def test_the_search_offers_what_tmdb_has(self):
+        with patch("imports.services.TMDbConnector") as connector_cls:
+            connector_cls.return_value.search_movie.return_value = [
+                {"id": 949, "title": "Heat", "release_date": "1995-12-15", "overview": "Cops."}
+            ]
+            response = self.client.get(reverse("import_find", args=[self.item.pk]))
+
+        self.assertContains(response, "Heat")
+        self.assertContains(response, "1995")
+
+    def test_tmdb_being_out_is_an_empty_list_not_a_crash(self):
+        with patch("imports.services.TMDbConnector") as connector_cls:
+            connector_cls.return_value.search_movie.side_effect = requests.ConnectionError("down")
+            response = self.client.get(reverse("import_find", args=[self.item.pk]))
+
+        self.assertEqual(response.status_code, 200)
+
+    def test_picking_a_result_catalogues_it_and_ticks_the_row(self):
+        with patch("movies.services.TMDbConnector") as connector_cls:
+            connector_cls.return_value.get_movie_details.return_value = {
+                "id": 949, "title": "Heat", "overview": "Cops.", "release_date": "1995-12-15"
+            }
+            response = self.client.post(
+                reverse("import_choose", args=[self.item.pk]), {"tmdb_id": "949"}
+            )
+
+        self.item.refresh_from_db()
+        self.assertRedirects(response, reverse("import_review", args=[self.job.pk]))
+        self.assertEqual(self.item.state, ImportItem.MATCHED)
+        self.assertTrue(self.item.selected)
+        self.assertEqual(self.item.movie.tmdb_id, 949)
+
+    def test_something_that_is_not_a_title_is_refused(self):
+        response = self.client.post(
+            reverse("import_choose", args=[self.item.pk]), {"tmdb_id": "../../etc"}
+        )
+
+        self.assertRedirects(response, reverse("import_find", args=[self.item.pk]))
+        self.item.refresh_from_db()
+        self.assertIsNone(self.item.movie)
+
+    def test_leaving_a_row_out_stops_the_list_asking(self):
+        response = self.client.post(reverse("import_skip", args=[self.item.pk]))
+
+        self.item.refresh_from_db()
+        self.assertRedirects(response, reverse("import_review", args=[self.job.pk]))
+        self.assertFalse(self.item.selected)
+
+
+class SettingsPanelTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user("member", password="x")
+        self.client.force_login(self.user)
+
+    def test_the_panel_offers_every_source_and_says_where_to_find_the_file(self):
+        response = self.client.get(f"{reverse('settings')}?tab=import")
+
+        self.assertContains(response, "Letterboxd")
+        self.assertContains(response, "MyAnimeList")
+        self.assertContains(response, "Export your data")
+
+    def test_an_import_already_going_is_offered_instead_of_a_second_one(self):
+        job = ImportJob.objects.create(
+            user=self.user, source="letterboxd", state=ImportJob.REVIEW, total=3
+        )
+
+        response = self.client.get(f"{reverse('settings')}?tab=import")
+
+        self.assertContains(response, reverse("import_review", args=[job.pk]))
+        self.assertNotContains(response, 'name="export"')

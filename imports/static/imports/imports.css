@@ -1,0 +1,39 @@
+/* The review page: a long list somebody has to scan, and act on, on a phone. */
+
+.import-page {
+  max-width: 56rem;
+}
+
+/* A season sits under its series. Indented rather than boxed, so a series with
+   nine seasons stays one block of text instead of nine cards. */
+.import-row-nested {
+  padding-left: 1.5rem;
+}
+
+/* The tick column keeps its width on the rows that have no tick, so titles line
+   up down the page whether or not a row can be chosen. */
+.import-tick {
+  flex: 0 0 1em;
+  width: 1em;
+}
+
+.import-group + .import-group {
+  border-top: 1px solid var(--bs-border-color);
+}
+
+/* The button that submits the whole page follows it down. Hundreds of rows
+   otherwise mean scrolling back to the bottom after every decision. */
+.import-actions {
+  position: sticky;
+  bottom: 0;
+  background: var(--bs-body-bg);
+  border-top: 1px solid var(--bs-border-color);
+  z-index: 1;
+}
+
+.import-candidate-poster {
+  width: 5rem;
+  height: 7.5rem;
+  flex: 0 0 5rem;
+  object-fit: cover;
+}

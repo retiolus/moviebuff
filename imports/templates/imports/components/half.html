@@ -1,0 +1,34 @@
+{% load i18n %}
+{% comment %}One side of the review — the films it holds, then the series with
+their seasons under them. Takes `half` and `heading`.{% endcomment %}
+
+{% if half.movies %}
+<h3 class="h6 text-body-secondary mt-4">{% translate "Films" %}</h3>
+<ul class="list-unstyled mb-0">
+  {% for item in half.movies %}
+    {% include 'imports/components/item_row.html' with item=item %}
+  {% endfor %}
+</ul>
+{% endif %}
+
+{% if half.series %}
+<h3 class="h6 text-body-secondary mt-4">{% translate "Series" %}</h3>
+<ul class="list-unstyled mb-0">
+  {% for group in half.series %}
+  <li class="import-group py-2">
+    <p class="fw-semibold mb-1">
+      {% if group.show %}
+        <a href="{{ group.show.get_absolute_url }}">{{ group.title }}</a>
+      {% else %}
+        {{ group.title }}
+      {% endif %}
+    </p>
+    <ul class="list-unstyled mb-0">
+      {% for item in group.rows %}
+        {% include 'imports/components/item_row.html' with item=item nested=True %}
+      {% endfor %}
+    </ul>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}

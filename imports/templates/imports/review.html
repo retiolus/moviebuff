@@ -1,0 +1,97 @@
+{% extends 'moviebuff/base.html' %}
+{% load i18n static %}
+
+{% block page_title %}{% translate "Review your import" %}{% endblock %}
+
+{% block head_extra %}<link href="{% static 'imports/imports.css' %}" rel="stylesheet">{% endblock %}
+
+{% block content %}
+<div class="import-page container-lg">
+<h1 class="h3 mb-1">{% translate "Review your import" %}</h1>
+<p class="text-body-secondary">
+  {% blocktranslate with source=job.get_source_display %}Read from your {{ source }} export.{% endblocktranslate %}
+  {% if job.filename %}<span class="d-block small">{{ job.filename }}</span>{% endif %}
+</p>
+
+{% if job.state == 'scanning' %}
+{% comment %}Still looking things up. The page refreshes itself rather than
+polling with script, so it works the same either way and costs one request a
+few seconds.{% endcomment %}
+<div class="alert alert-info" role="status" aria-live="polite">
+  <p class="mb-2">
+    {% blocktranslate with done=job.scanned total=job.total %}Looking your titles up — {{ done }} of {{ total }} so far.{% endblocktranslate %}
+  </p>
+  <p class="mb-0 small">{% translate "This page will refresh itself. You can leave and come back to it." %}</p>
+</div>
+<meta http-equiv="refresh" content="5">
+
+{% elif job.state == 'failed' %}
+<div class="alert alert-danger" role="alert">
+  <p class="mb-2">{{ job.last_error }}</p>
+  <form method="post" action="{% url 'import_discard' job.pk %}">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-outline-danger btn-sm">{% translate "Discard this import" %}</button>
+  </form>
+</div>
+
+{% elif job.state == 'done' %}
+<div class="alert alert-success" role="status">
+  {% blocktranslate with written=counts.applied %}{{ written }} added to your account.{% endblocktranslate %}
+  {% if counts.unchanged %}
+    {% blocktranslate with kept=counts.unchanged %}{{ kept }} were already there and were left as they are.{% endblocktranslate %}
+  {% endif %}
+  {% if counts.failed %}
+    {% blocktranslate with failed=counts.failed %}{{ failed }} could not be written.{% endblocktranslate %}
+  {% endif %}
+</div>
+{% if failed %}
+<h2 class="h5 mt-4">{% translate "What could not be written" %}</h2>
+<ul class="list-unstyled">
+  {% for item in failed %}{% include 'imports/components/item_row.html' with item=item %}{% endfor %}
+</ul>
+{% endif %}
+<p><a class="btn btn-primary" href="{% url 'actor' request.user.username %}">{% translate "See your account" %}</a></p>
+
+{% elif job.state == 'applying' %}
+<div class="alert alert-info" role="status" aria-live="polite">
+  {% translate "Writing what you kept…" %}
+</div>
+<meta http-equiv="refresh" content="5">
+
+{% else %}
+<form method="post" action="{% url 'import_confirm' job.pk %}">
+  {% csrf_token %}
+
+  {% if doubtful %}
+  <section class="import-half mt-4" aria-labelledby="import-doubtful">
+    <h2 id="import-doubtful" class="h5">{% translate "Check these first" %}</h2>
+    <p class="text-body-secondary small">
+      {% blocktranslate count counter=doubtful.total %}This server was not sure about {{ counter }} title. It is left unticked — look at it, tick it if it is right, or find the right one.{% plural %}This server was not sure about {{ counter }} titles. They are left unticked — look at them, tick the ones that are right, or find the right ones.{% endblocktranslate %}
+    </p>
+    {% include 'imports/components/half.html' with half=doubtful %}
+  </section>
+  {% endif %}
+
+  {% if ready %}
+  <section class="import-half mt-5" aria-labelledby="import-ready">
+    <h2 id="import-ready" class="h5">{% translate "Ready to import" %}</h2>
+    <p class="text-body-secondary small">
+      {% blocktranslate count counter=ready.total %}{{ counter }} title was found beyond doubt and is ticked. Untick anything you would rather leave out.{% plural %}{{ counter }} titles were found beyond doubt and are ticked. Untick anything you would rather leave out.{% endblocktranslate %}
+    </p>
+    {% include 'imports/components/half.html' with half=ready %}
+  </section>
+  {% endif %}
+
+  <div class="import-actions d-flex flex-wrap gap-2 mt-4 py-3">
+    <button type="submit" class="btn btn-primary">{% translate "Import what is ticked" %}</button>
+    <a class="btn btn-link" href="{% url 'settings' %}?tab=import">{% translate "Not now" %}</a>
+  </div>
+</form>
+
+<form method="post" action="{% url 'import_discard' job.pk %}" class="mt-2">
+  {% csrf_token %}
+  <button type="submit" class="btn btn-outline-secondary btn-sm">{% translate "Discard this import" %}</button>
+</form>
+{% endif %}
+</div>
+{% endblock %}

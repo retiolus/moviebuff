@@ -23,20 +23,25 @@ from __future__ import annotations
 
 import datetime
 
+import requests
+from django.conf import settings
 from django.db import transaction
 from django.db.models import Count
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from connectors.tmdb_connector import TMDbConnector
 from fedi.backfill import backfilling
-from imports.matching import Matcher
+from imports.matching import CANDIDATES, Matcher
 from imports.models import ImportItem, ImportJob
 from imports.sources import DROPPED, WATCHED, WATCHING, WATCHLIST, Entry, source
 from moviebuff.catalogues import MOVIE, TV
 from movies.models import Watched, Watchlist
 from movies.selectors import logged_entry
+from movies.services import catalogue_movie
+from movies.utils import tmdb_poster_url
 from tv.models import TvEpisode, TvSeason, TvShelf, TvShow, subject_field
-from tv.services import ensure_season, set_shelf, set_watched
+from tv.services import ensure_season, ensure_show, set_shelf, set_watched
 
 # How long a review may be, per model. A source is free to hand over more than
 # either column holds, and the two do not agree.
@@ -173,6 +178,70 @@ def _entry_of(item):
         episodes_watched=item.episodes_watched,
         episodes_total=item.episodes_total,
     )
+
+
+# --- Putting a row right by hand --------------------------------------------
+
+
+def candidates(item, query: str) -> list[dict]:
+    """Return what this catalogue offers for a row the member is correcting.
+
+    Asked of TMDB the same way the site's own search asks, and narrowed to the
+    kind the row is: a film's row is corrected with a film. Never raises — a
+    search that could not be run is an empty list and a page that still works.
+    """
+    connector = TMDbConnector(api_key=settings.TMDB_API_KEY)
+    try:
+        raw = (
+            connector.search_movie(query)
+            if item.is_movie
+            else connector.search_tv(query)
+        )
+    except (requests.RequestException, ValueError):
+        return []
+    return [_candidate(result, item.is_movie) for result in (raw or [])[:CANDIDATES]]
+
+
+def _candidate(result, is_movie) -> dict:
+    """Normalise one TMDB hit into what the picker draws, films and shows alike."""
+    title = result.get("title") if is_movie else result.get("name")
+    date = result.get("release_date") if is_movie else result.get("first_air_date")
+    return {
+        "tmdb_id": result.get("id"),
+        "title": title or "",
+        "year": (date or "")[:4],
+        "overview": result.get("overview") or "",
+        "poster_url_thumb": tmdb_poster_url(result.get("poster_path"), size="w185"),
+    }
+
+
+def choose(item, tmdb_id: int) -> bool:
+    """Tie a row to the title the member picked, cataloguing it if need be.
+
+    The one place a match is set by a person rather than worked out, and the
+    reason a doubtful row is worth showing at all. Says whether it could be done:
+    the title still has to be read from TMDB, which can be out.
+    """
+    if item.is_movie:
+        movie = catalogue_movie(tmdb_id)
+        if movie is None:
+            return False
+        item.movie, item.show, item.season = movie, None, None
+    else:
+        show = ensure_show(tmdb_id)
+        if show is None:
+            return False
+        # Set on the series, not on the season the scan had guessed at: the
+        # member is answering "which series is this", and a season number
+        # carried over from a wrong series would name a season of the right one.
+        item.movie, item.show, item.season = None, show, None
+    item.state = ImportItem.MATCHED
+    item.selected = True
+    item.note = ""
+    item.save(
+        update_fields=["movie", "show", "season", "state", "selected", "note", "updated_at"]
+    )
+    return True
 
 
 # --- 3. Writing what the member kept ----------------------------------------

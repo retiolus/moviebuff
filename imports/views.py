@@ -1,0 +1,158 @@
+"""The pages an import is driven from, all of them under Settings.
+
+Thin, as views here are: they resolve who is asking, hand the work to
+:mod:`imports.services` or to the worker, and render. The one thing they own is
+authorisation, and it is the same sentence every time — an import is a member's
+own history, and nobody else may read it, correct it, or apply it.
+"""
+
+from __future__ import annotations
+
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils.translation import gettext as _
+from django.views.decorators.http import require_POST
+
+from imports import selectors, services, tasks
+from imports.forms import UploadForm
+from imports.models import ImportItem, ImportJob
+
+
+def _job_of(request, job_id) -> ImportJob:
+    """Return the member's own job, or 404. An id is not an access control."""
+    return get_object_or_404(ImportJob, pk=job_id, user=request.user)
+
+
+@login_required
+@require_POST
+def start(request):
+    """Read an uploaded export and send it off to be looked up."""
+    form = UploadForm(request.POST, request.FILES)
+    if not form.is_valid():
+        for error in form.errors.values():
+            messages.error(request, error[0])
+        return redirect(f"{reverse('settings')}?tab=import")
+    if selectors.unfinished_job(request.user) is not None:
+        messages.error(
+            request,
+            _("Finish or discard the import you already have before starting another."),
+        )
+        return redirect(f"{reverse('settings')}?tab=import")
+
+    upload = form.cleaned_data["export"]
+    try:
+        job = services.start(
+            request.user,
+            form.cleaned_data["source"],
+            upload,
+            filename=upload.name or "",
+        )
+    except services.UnreadableExport as error:
+        messages.error(request, str(error))
+        return redirect(f"{reverse('settings')}?tab=import")
+
+    tasks.queue_scan(job)
+    return redirect("import_review", job_id=job.pk)
+
+
+@login_required
+def review(request, job_id):
+    """Show what the import found, and what it wants a decision on."""
+    job = _job_of(request, job_id)
+    return render(
+        request,
+        "imports/review.html",
+        {"job": job, "counts": services.counts(job), **selectors.review(job)},
+    )
+
+
+@login_required
+@require_POST
+def confirm(request, job_id):
+    """Keep what the member ticked, and write it.
+
+    The ticks are read from what the form carries, never from what is missing
+    from it: an unticked box sends nothing at all, so reading it the other way
+    round would mean a row could be ticked and never unticked again.
+    """
+    job = _job_of(request, job_id)
+    if job.is_running:
+        messages.error(request, _("This import is still running."))
+        return redirect("import_review", job_id=job.pk)
+
+    kept = {int(value) for value in request.POST.getlist("keep") if value.isdigit()}
+    rows = job.items.exclude(state__in=[ImportItem.UNMATCHED, ImportItem.APPLIED])
+    rows.filter(pk__in=kept).update(selected=True)
+    rows.exclude(pk__in=kept).update(selected=False)
+
+    if not job.items.filter(selected=True).exists():
+        messages.error(request, _("Nothing is ticked, so there is nothing to import."))
+        return redirect("import_review", job_id=job.pk)
+
+    tasks.queue_apply(job)
+    return redirect("import_review", job_id=job.pk)
+
+
+@login_required
+def find(request, item_id):
+    """Search this catalogue for the title one row should have matched.
+
+    Where an unticked row is put right. It searches the same way the site's own
+    search does — the member types what they remember, not what the export said
+    — and picking a result catalogues the title and ties the row to it.
+    """
+    item = get_object_or_404(
+        ImportItem.objects.select_related("job"), pk=item_id, job__user=request.user
+    )
+    query = (request.GET.get("q") or item.title).strip()
+    results = services.candidates(item, query) if query else []
+    return render(
+        request,
+        "imports/find.html",
+        {"item": item, "job": item.job, "query": query, "results": results},
+    )
+
+
+@login_required
+@require_POST
+def choose(request, item_id):
+    """Tie a row to the title the member picked, and tick it."""
+    item = get_object_or_404(
+        ImportItem.objects.select_related("job"), pk=item_id, job__user=request.user
+    )
+    tmdb_id = request.POST.get("tmdb_id", "")
+    if not tmdb_id.isdigit():
+        messages.error(request, _("That is not a title this server can open."))
+        return redirect("import_find", item_id=item.pk)
+    if not services.choose(item, int(tmdb_id)):
+        messages.error(
+            request, _("That title could not be read from TMDB. Try again in a moment.")
+        )
+        return redirect("import_find", item_id=item.pk)
+    messages.success(
+        request, _("“%(title)s” is set, and ticked.") % {"title": item.title}
+    )
+    return redirect("import_review", job_id=item.job_id)
+
+
+@login_required
+@require_POST
+def skip(request, item_id):
+    """Leave a row out for good, so the list stops asking about it."""
+    item = get_object_or_404(ImportItem, pk=item_id, job__user=request.user)
+    ImportItem.objects.filter(pk=item.pk).update(
+        selected=False, state=ImportItem.UNMATCHED, note=_("Left out.")
+    )
+    return redirect("import_review", job_id=item.job_id)
+
+
+@login_required
+@require_POST
+def discard(request, job_id):
+    """Throw the whole proposal away. Nothing it wrote is undone by this."""
+    job = _job_of(request, job_id)
+    job.delete()
+    messages.success(request, _("The import was discarded."))
+    return redirect(f"{reverse('settings')}?tab=import")
