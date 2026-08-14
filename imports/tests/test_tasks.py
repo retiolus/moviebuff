@@ -38,6 +38,26 @@ class QueueTests(TestCase):
         self.assertIn("Try again", self.job.last_error)
         self.assertIn("no broker", self.job.last_error)
 
+    def test_a_batch_that_leaves_work_queues_the_next_one(self):
+        with (
+            patch.object(tasks.services, "scan", return_value=42) as scan,
+            patch.object(tasks.scan_import, "delay") as delay,
+        ):
+            tasks.scan_import(self.job.pk)
+
+        scan.assert_called_once_with(self.job, limit=tasks.SCAN_BATCH)
+        # A deploy or a restart between two batches costs one batch, not the job.
+        delay.assert_called_once_with(self.job.pk)
+
+    def test_the_last_batch_queues_nothing(self):
+        with (
+            patch.object(tasks.services, "scan", return_value=0),
+            patch.object(tasks.scan_import, "delay") as delay,
+        ):
+            tasks.scan_import(self.job.pk)
+
+        delay.assert_not_called()
+
     def test_a_step_that_raises_leaves_the_job_saying_why(self):
         with (
             patch.object(tasks.services, "scan", side_effect=RuntimeError("TMDB is out")),

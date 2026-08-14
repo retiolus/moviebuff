@@ -41,7 +41,13 @@ from movies.selectors import logged_entry
 from movies.services import catalogue_movie
 from movies.utils import tmdb_poster_url
 from tv.models import TvEpisode, TvSeason, TvShelf, TvShow, subject_field
-from tv.services import ensure_season, ensure_show, set_shelf, set_watched
+from tv.services import (
+    ensure_season,
+    ensure_show,
+    set_shelf,
+    set_watched,
+    tick_episodes,
+)
 
 # How long a review may be, per model. A source is free to hand over more than
 # either column holds, and the two do not agree.
@@ -110,27 +116,42 @@ def _items(job, entries):
 # --- 2. Looking every title up ----------------------------------------------
 
 
-def scan(job, *, matcher=None) -> ImportJob:
-    """Find every title the job names, and say how sure each answer is.
+def scan(job, *, matcher=None, limit=None) -> int:
+    """Look up the titles still unsettled, and return how many are left after.
 
     One item at a time, each saved as it is settled, so a job interrupted
-    half-way — a worker restarted, a member closing the tab — resumes from where
-    it stopped instead of starting over. Nothing here touches the member's
-    account; it only decides what the review page will offer.
+    half-way — a worker restarted, a deploy, a member closing the tab — carries
+    on from where it stopped instead of starting over. ``limit`` is what makes
+    that interruption cheap: the caller works through a job a batch at a time,
+    and a run that dies loses one batch rather than an afternoon.
+
+    Nothing here touches the member's account; it only decides what the review
+    page will offer.
     """
     matcher = matcher or Matcher()
     _mark(job, ImportJob.SCANNING)
-    pending = list(job.items.filter(state=ImportItem.UNMATCHED, movie=None, show=None))
-    done = job.total - len(pending)
-    for item in pending:
+    pending = _unsettled(job)
+    batch = list(pending[:limit] if limit else pending)
+    done = job.scanned
+    for item in batch:
         _scan_one(item, matcher)
         done += 1
         job.scanned = done
         job.save(update_fields=["scanned", "updated_at"])
+    left = _unsettled(job).count()
     job.stats = counts(job)
-    job.state = ImportJob.REVIEW
-    job.save(update_fields=["state", "stats", "updated_at"])
-    return job
+    # Only finished when nothing is left. A batch that ends with more to do
+    # leaves the job scanning, which is what the page is already saying.
+    if not left:
+        job.state = ImportJob.REVIEW
+        job.scanned = job.total
+    job.save(update_fields=["state", "stats", "scanned", "updated_at"])
+    return left
+
+
+def _unsettled(job):
+    """The items nothing has been decided about yet, in the page's order."""
+    return job.items.filter(state=ImportItem.UNMATCHED, movie=None, show=None, note="")
 
 
 def _scan_one(item, matcher):
@@ -152,6 +173,10 @@ def _scan_one(item, matcher):
     if not match.found:
         item.state = ImportItem.UNMATCHED
         item.selected = False
+        # Always a word, even when the matcher had none: an empty note on an
+        # unmatched row reads as "never looked at" to the batch loop, and the
+        # scan would come back to it for ever.
+        item.note = item.note or str(_("Nothing here answers to this title."))
     else:
         item.state = ImportItem.MATCHED if match.certain else ImportItem.DOUBTFUL
         # Sure of it, so it is ticked and the member only has to look at what is
@@ -247,21 +272,34 @@ def choose(item, tmdb_id: int) -> bool:
 # --- 3. Writing what the member kept ----------------------------------------
 
 
-def apply(job) -> ImportJob:
+def apply(job, *, limit=None) -> int:
     """Write the items the member ticked, filling gaps and replacing nothing.
+
+    Batched and resumable for the same reason the scan is: every item written is
+    marked as written, so a run cut short carries on rather than starting over.
+    Returns how many are left after this batch.
 
     Every write happens as a backfill, so each mark becomes a note the account
     serves and none of them is delivered — see :mod:`fedi.backfill`.
     """
     _mark(job, ImportJob.APPLYING)
-    rows = job.items.filter(selected=True).exclude(state=ImportItem.APPLIED)
+    rows = _unwritten(job).select_related("movie", "show", "season")
     with backfilling():
-        for item in rows.select_related("movie", "show", "season"):
+        for item in list(rows[:limit] if limit else rows):
             _apply_one(job.user, item, job.source)
+    left = _unwritten(job).count()
     job.stats = counts(job)
-    job.state = ImportJob.DONE
+    if not left:
+        job.state = ImportJob.DONE
     job.save(update_fields=["state", "stats", "updated_at"])
-    return job
+    return left
+
+
+def _unwritten(job):
+    """The items the member kept that nothing has been done about yet."""
+    return job.items.filter(selected=True).exclude(
+        state__in=[ImportItem.APPLIED, ImportItem.UNCHANGED, ImportItem.FAILED]
+    )
 
 
 def _apply_one(user, item, source_key):
@@ -351,25 +389,37 @@ def _claim(entry, item, source_key):
 
 
 def _write_tv(user, item, subject):
-    if item.shelf in (WATCHLIST, WATCHING, DROPPED):
-        # A standing the member set by hand is theirs. A list saying "dropped"
-        # about a series they have since marked watched does not get to move it.
-        if TvShelf.objects.filter(user=user, **{subject_field(subject): subject}).exists():
-            return ""
-        set_shelf(user, subject, item.shelf)
-        return _("Put on your shelf.")
-    if item.shelf != WATCHED:
+    if item.shelf == WATCHED:
+        set_watched(
+            user,
+            subject,
+            episodes_watched=_episodes_under(subject, item.episodes_watched),
+            watched_date=_moment(item.watched_date),
+            rating=item.rating,
+            review=(item.review or "")[:TV_REVIEW_LIMIT],
+            fill_only=True,
+        )
+        return _("Logged as watched.")
+    if item.shelf not in (WATCHLIST, WATCHING, DROPPED):
         return ""
-    set_watched(
-        user,
-        subject,
-        episodes_watched=_episodes_under(subject, item.episodes_watched),
-        watched_date=_moment(item.watched_date),
-        rating=item.rating,
-        review=(item.review or "")[:TV_REVIEW_LIMIT],
-        fill_only=True,
-    )
-    return _("Logged as watched.")
+
+    done = []
+    if item.shelf in (WATCHING, DROPPED):
+        # How far they got is real, and the list is the only place it is written
+        # down. A series dropped at nineteen of twenty-six keeps those nineteen,
+        # so the progress reads what happened rather than nothing at all.
+        seen = _episodes_under(subject, item.episodes_watched)
+        if seen:
+            tick_episodes(user, seen, _moment(item.watched_date))
+            done.append(
+                _("Ticked off %(count)s episodes.") % {"count": len(seen)}
+            )
+    # A standing the member set by hand is theirs. A list saying "dropped" about
+    # a series they have since marked watched does not get to move it.
+    if not TvShelf.objects.filter(user=user, **{subject_field(subject): subject}).exists():
+        set_shelf(user, subject, item.shelf)
+        done.insert(0, _("Put on your shelf."))
+    return " ".join(str(line) for line in done)
 
 
 def _episodes_under(subject, count):

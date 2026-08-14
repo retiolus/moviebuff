@@ -179,6 +179,34 @@ class MappingTests(TestCase):
         self.assertFalse(match.certain)
         self.assertTrue(match.note)
 
+    def test_a_film_the_table_files_under_a_series_is_used_but_not_trusted(self):
+        # What the table does with an anime film: Cowboy Bebop's is season 0 of
+        # the series, not a film of its own. The pairing is still used — two
+        # identities for one title would be worse — but a member is asked.
+        mapping = {
+            "5": AnimeMapping(kind=TV, tmdb_id=30991, ids={"mal": "5"}, season_number=0)
+        }
+
+        match = Matcher(connector=a_connector(), mapping=mapping).match(
+            movie_entry("Cowboy Bebop: Tengoku no Tobira", ids={"mal": "5"})
+        )
+
+        self.assertEqual(match.show.tmdb_id, 30991)
+        self.assertFalse(match.certain)
+        self.assertIn("film", str(match.note))
+
+    def test_the_kinds_agreeing_is_what_makes_it_certain(self):
+        mapping = {
+            "5": AnimeMapping(kind=TV, tmdb_id=95479, ids={"mal": "5"}, season_number=2)
+        }
+
+        match = Matcher(connector=a_connector(), mapping=mapping).match(
+            series_entry("Something 2nd Season", ids={"mal": "5"})
+        )
+
+        self.assertTrue(match.certain)
+        self.assertEqual(match.note, "")
+
     def test_a_number_the_table_does_not_know_falls_through_to_the_title(self):
         connector = a_connector(
             search_tv=[{"id": 95479, "name": "Jujutsu Kaisen", "first_air_date": "2020"}]

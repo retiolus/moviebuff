@@ -21,17 +21,27 @@ few seconds.{% endcomment %}
   <p class="mb-2">
     {% blocktranslate with done=job.scanned total=job.total %}Looking your titles up — {{ done }} of {{ total }} so far.{% endblocktranslate %}
   </p>
-  <p class="mb-0 small">{% translate "This page will refresh itself. You can leave and come back to it." %}</p>
+  <p class="mb-2 small">
+    {% translate "This page will refresh itself. You can leave and come back to it." %}
+    {% blocktranslate with when=job.updated_at|timesince %}Last moved {{ when }} ago.{% endblocktranslate %}
+  </p>
+  {% include 'imports/components/resume.html' %}
 </div>
 <meta http-equiv="refresh" content="5">
 
 {% elif job.state == 'failed' %}
 <div class="alert alert-danger" role="alert">
   <p class="mb-2">{{ job.last_error }}</p>
-  <form method="post" action="{% url 'import_discard' job.pk %}">
-    {% csrf_token %}
-    <button type="submit" class="btn btn-outline-danger btn-sm">{% translate "Discard this import" %}</button>
-  </form>
+  <p class="mb-2 small">
+    {% blocktranslate with done=job.scanned total=job.total %}It had got through {{ done }} of {{ total }}. Starting it again carries on from there.{% endblocktranslate %}
+  </p>
+  <div class="d-flex flex-wrap gap-2">
+    {% include 'imports/components/resume.html' %}
+    <form method="post" action="{% url 'import_discard' job.pk %}">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-outline-danger btn-sm">{% translate "Discard this import" %}</button>
+    </form>
+  </div>
 </div>
 
 {% elif job.state == 'done' %}
@@ -54,7 +64,9 @@ few seconds.{% endcomment %}
 
 {% elif job.state == 'applying' %}
 <div class="alert alert-info" role="status" aria-live="polite">
-  {% translate "Writing what you kept…" %}
+  <p class="mb-2">{% translate "Writing what you kept…" %}</p>
+  <p class="mb-2 small">{% blocktranslate with when=job.updated_at|timesince %}Last moved {{ when }} ago.{% endblocktranslate %}</p>
+  {% include 'imports/components/resume.html' %}
 </div>
 <meta http-equiv="refresh" content="5">
 

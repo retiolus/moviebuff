@@ -1,12 +1,16 @@
-"""Run an import's two long steps off the request cycle.
+"""Run an import's two long steps off the request cycle, a batch at a time.
 
 Looking six hundred titles up means six hundred conversations with TMDB, and
 writing them means as many notes; neither belongs in the second a member waits
 for a page, and the first is remote HTTP, which a request may never do.
 
-Both steps are written so that running them twice on one job is harmless — a
-worker restarted mid-list picks the job up and skips what is already settled —
-which is what makes retrying, and the member pressing the button again, safe.
+Neither runs as one long task. A task that takes ten minutes is a task a deploy,
+a worker restart or a broker hiccup can kill in the middle, and a job left
+half-scanned with nothing coming back for it is the worst thing this can do to
+somebody — the page says it is working and it never will be again. So each run
+takes a batch and queues the next one, and the steps skip what is already
+settled: an interruption costs one batch, and the member can always press the
+button again.
 """
 
 from __future__ import annotations
@@ -22,31 +26,40 @@ from imports.models import ImportJob
 MAX_RETRY = 1
 RETRY_DELAY = 300
 
+# How many titles one run works through. Small enough that losing a run costs
+# seconds, large enough that the queueing is not most of the cost — the anime
+# correspondence table is read once per run, so batches of one would download
+# 7 MB apiece.
+SCAN_BATCH = 25
+APPLY_BATCH = 25
+
 
 @shared_task(bind=True, max_retries=MAX_RETRY)
 def scan_import(self, job_id):
-    """Look up every title in a job, then leave it waiting for its member."""
-    _run(self, job_id, services.scan)
+    """Look up a batch of titles, and queue the next batch if any are left."""
+    _run(self, job_id, services.scan, SCAN_BATCH, scan_import)
 
 
 @shared_task(bind=True, max_retries=MAX_RETRY)
 def apply_import(self, job_id):
-    """Write the items the member kept."""
-    _run(self, job_id, services.apply)
+    """Write a batch of the items the member kept, and queue the next."""
+    _run(self, job_id, services.apply, APPLY_BATCH, apply_import)
 
 
-def _run(task, job_id, step):
+def _run(task, job_id, step, batch, again):
     job = ImportJob.objects.filter(pk=job_id).first()
     if job is None:
         # The member deleted the import while it was queued, which is an answer.
         return
     try:
-        step(job)
+        left = step(job, limit=batch)
     except Exception as error:
         # Whatever went wrong is the member's to read, so it is written to the
         # job before the worker is told, and the job is legible either way.
         fail(job, error)
         raise task.retry(exc=error, countdown=RETRY_DELAY) from error
+    if left:
+        again.delay(job_id)
 
 
 def fail(job, error):

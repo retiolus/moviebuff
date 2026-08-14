@@ -96,6 +96,24 @@ def confirm(request, job_id):
 
 
 @login_required
+@require_POST
+def resume(request, job_id):
+    """Set a job going again from wherever it stopped.
+
+    A worker killed mid-batch — a deploy, a restart, a broker that dropped the
+    queue — leaves a job saying it is working with nothing working on it. Both
+    steps skip what is already settled, so starting them again is free and safe,
+    and it is the one thing a member stuck on that page needs to be able to do.
+    """
+    job = _job_of(request, job_id)
+    if job.state == ImportJob.APPLYING:
+        tasks.queue_apply(job)
+    elif job.state in (ImportJob.SCANNING, ImportJob.FAILED):
+        tasks.queue_scan(job)
+    return redirect("import_review", job_id=job.pk)
+
+
+@login_required
 def find(request, item_id):
     """Search this catalogue for the title one row should have matched.
 

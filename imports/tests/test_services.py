@@ -173,6 +173,46 @@ class ScanTests(TestCase):
 
         matcher.match.assert_not_called()
 
+    def test_a_batch_settles_only_its_own_and_says_what_is_left(self):
+        movie = Movie.objects.create(tmdb_id=1, title="Heat", overview="")
+        matcher = Mock()
+        matcher.match.return_value = Match(movie=movie, certain=True)
+
+        left = services.scan(self.job, matcher=matcher, limit=1)
+
+        # Batched because a worker killed mid-run — a deploy, a restart — must
+        # cost one batch and not the whole job.
+        self.assertEqual(left, 1)
+        self.assertEqual(matcher.match.call_count, 1)
+        self.job.refresh_from_db()
+        self.assertEqual(self.job.state, ImportJob.SCANNING)
+        self.assertEqual(self.job.scanned, 1)
+
+    def test_carrying_on_finishes_the_job(self):
+        movie = Movie.objects.create(tmdb_id=1, title="Heat", overview="")
+        matcher = Mock()
+        matcher.match.return_value = Match(movie=movie, certain=True)
+        services.scan(self.job, matcher=matcher, limit=1)
+
+        left = services.scan(self.job, matcher=matcher, limit=1)
+
+        self.assertEqual(left, 0)
+        self.job.refresh_from_db()
+        self.assertEqual(self.job.state, ImportJob.REVIEW)
+        self.assertEqual(self.job.scanned, self.job.total)
+
+    def test_a_title_nothing_answers_to_is_not_looked_up_for_ever(self):
+        matcher = Mock()
+        matcher.match.return_value = Match()
+
+        services.scan(self.job, matcher=matcher)
+        matcher.match.reset_mock()
+        services.scan(self.job, matcher=matcher)
+
+        # An unmatched row with no word on it would read as "never looked at"
+        # and the batch loop would come back to it every time.
+        matcher.match.assert_not_called()
+
 
 class MovieWriteTests(TestCase):
     def setUp(self):
@@ -399,6 +439,29 @@ class SeriesWriteTests(TestCase):
         self.assertEqual(
             TvShelf.objects.get(user=self.user, show=self.show).state, TvShelf.WATCHLIST
         )
+
+    def test_a_series_dropped_part_way_keeps_how_far_they_got(self):
+        self.item(shelf="dropped", episodes_watched=19, episodes_total=24)
+
+        services.apply(self.job)
+
+        # The list is the only place that progress is written down, and the
+        # shelf alone would throw it away.
+        self.assertEqual(
+            TvWatch.objects.filter(user=self.user, episode__isnull=False).count(), 19
+        )
+        self.assertEqual(
+            TvShelf.objects.get(user=self.user, season=self.season).state, TvShelf.DROPPED
+        )
+        # Nothing about the season as a whole: they did not finish it.
+        self.assertFalse(TvWatch.objects.filter(user=self.user, season=self.season).exists())
+
+    def test_a_series_only_planned_ticks_nothing_off(self):
+        self.item(shelf="watchlist", episodes_watched=0, episodes_total=24)
+
+        services.apply(self.job)
+
+        self.assertFalse(TvWatch.objects.filter(user=self.user).exists())
 
 
 class BackfillTests(TestCase):

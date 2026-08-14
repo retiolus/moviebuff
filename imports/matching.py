@@ -129,6 +129,13 @@ class Matcher:
 
         The pairing is filed as it is used, so the same list imported again — or
         any other member's — resolves at step 1 without reading the table.
+
+        The table decides what a title *is*, because it is the one that knows
+        where TMDB catalogues it. Where the two disagree — the list calling
+        something a film and the table placing it under a series — the pairing
+        is still used, since contradicting it would leave two identities for one
+        title, but it is not treated as certain. That disagreement is what the
+        member is there to settle.
         """
         mal_id = (entry.ids or {}).get("mal")
         if not mal_id:
@@ -136,18 +143,23 @@ class Matcher:
         mapping = self._mappings().get(str(mal_id))
         if mapping is None:
             return None
+        agreed = (mapping.kind == MOVIE) == entry.is_movie
+        disagreement = "" if agreed else _(
+            "Your list calls this a film and the correspondence table places it "
+            "under a series, or the other way round. Check it is the right title."
+        )
         if mapping.kind == MOVIE:
             movie = catalogue_movie(mapping.tmdb_id, connector=self.connector)
             if movie is None:
                 return None
             _remember(remember_movie_id, movie, mapping.ids)
-            return Match(movie=movie, certain=True)
+            return Match(movie=movie, certain=agreed, note=disagreement)
         show = ensure_show(mapping.tmdb_id, connector=self.connector)
         if show is None:
             return None
         if mapping.season_number is None:
             _remember(remember_tv_id, show, mapping.ids)
-            return Match(show=show, certain=True)
+            return Match(show=show, certain=agreed, note=disagreement)
         season = ensure_season(show, mapping.season_number, connector=self.connector)
         if season is None:
             # The series is here and the season it names is not, which TMDB alone
@@ -158,7 +170,7 @@ class Matcher:
                 note=_("The season this entry covers could not be read from TMDB."),
             )
         _remember(remember_tv_id, season, mapping.ids)
-        return Match(show=show, season=season, certain=True)
+        return Match(show=show, season=season, certain=agreed, note=disagreement)
 
     def _mappings(self) -> dict:
         """Return the correspondence table indexed by MyAnimeList number."""
