@@ -8,9 +8,35 @@ from .utils import tmdb_poster_url
 from fedi.models import FediActivity
 from moviebuff.facts import language_name
 
+# Where a film is catalogued outside this server. ``tmdb`` and ``imdb`` are the
+# canonical anchors: they live on the row itself (``Movie.tmdb_id``,
+# ``Movie.imdb_id``), and identity stays single-homed only if they never also
+# appear on :class:`MovieExternalId`. They are kept as constants — the resolver
+# routes them to the row anchors — but they are NOT in ``PROVIDER_CHOICES``, and
+# a constraint forbids them on the secondary table. Every other id is a
+# secondary one held there. The set mirrors :mod:`tv.models` minus the ones only
+# a series has.
+PROVIDER_TMDB = "tmdb"
+PROVIDER_IMDB = "imdb"
+PROVIDER_TRAKT = "trakt"
+PROVIDER_MAL = "mal"
+PROVIDER_ANIDB = "anidb"
+PROVIDER_ANILIST = "anilist"
+PROVIDER_KITSU = "kitsu"
+CANONICAL_PROVIDERS = (PROVIDER_TMDB, PROVIDER_IMDB)
+PROVIDER_CHOICES = [
+    (PROVIDER_TRAKT, "Trakt"),
+    (PROVIDER_MAL, "MyAnimeList"),
+    (PROVIDER_ANIDB, "AniDB"),
+    (PROVIDER_ANILIST, "AniList"),
+    (PROVIDER_KITSU, "Kitsu"),
+]
+
 
 class Movie(models.Model):
-    tmdb_id = models.IntegerField(null=True, blank=True)
+    # Unique since the initial schema, lost in 0005 on the way to nullable, and
+    # restored in 0021 — nothing ever meant a TMDB id to name two films.
+    tmdb_id = models.IntegerField(null=True, blank=True, unique=True)
     title = models.CharField(max_length=255)
     original_title = models.CharField(max_length=255, blank=True, default="")
     overview = models.TextField()
@@ -103,6 +129,44 @@ class MovieAlias(models.Model):
 
     def __str__(self) -> str:  # pragma: no cover - trivial
         return self.url
+
+
+class MovieExternalId(models.Model):
+    """A stable id another catalogue gives this film.
+
+    What :class:`~tv.models.TvExternalId` is for a series, under the same rule:
+    two catalogues agree only on an identifier neither of them owns, so recording
+    a pairing once is what lets it resolve without asking again.
+
+    Distinct from :class:`MovieAlias`, which pairs the film with a peer's
+    *address* — a fact about one server, true only for as long as that server
+    answers there. This pairs it with a catalogue number every server can read
+    on its own, which is what an id arriving from outside the Fediverse carries.
+    """
+
+    movie = models.ForeignKey(Movie, on_delete=models.CASCADE, related_name="external_ids")
+    provider = models.CharField(max_length=20, choices=PROVIDER_CHOICES)
+    value = models.CharField(max_length=255)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["provider", "value"]
+        constraints = [
+            # An id names one thing: filing the same (provider, value) against a
+            # second film is refused, which is what makes resolution certain.
+            models.UniqueConstraint(
+                fields=["provider", "value"], name="uniq_movie_external_id"
+            ),
+            # The canonical anchors live on the row; keeping them off the
+            # secondary table is what makes identity single-homed.
+            models.CheckConstraint(
+                condition=~models.Q(provider__in=CANONICAL_PROVIDERS),
+                name="movie_external_id_no_canonical_anchor",
+            ),
+        ]
+
+    def __str__(self) -> str:  # pragma: no cover - trivial
+        return f"{self.provider}:{self.value}"
 
 
 class Watched(models.Model):

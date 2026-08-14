@@ -362,11 +362,19 @@ def handle_tmdb_redirect(request, tmdb_id):
         # A film TMDB has only announced carries none of this yet: no summary,
         # no poster, no date. Those columns hold text, never a null, so what is
         # missing is stored as nothing at all and filled in on a later refresh.
-        movie = Movie.objects.create(
+        # Keyed on the id TMDB answers with rather than the one asked for, since
+        # it retires ids by pointing them at the film that kept them; and read
+        # back rather than inserted blindly, so two readers arriving on a film
+        # nobody has opened yet land on one row instead of racing to make two.
+        # Indexed rather than unpacked: ``_`` is gettext in this module, and
+        # binding it here would make it a local for the whole function.
+        movie = Movie.objects.get_or_create(
             tmdb_id=movie_data.get('id') or tmdb_id,
-            title=movie_data.get('title') or '',
-            overview=movie_data.get('overview') or '',
-            release_date=movie_data.get('release_date') or None,
-            tmdb_poster_path=movie_data.get('poster_path') or '',
-        )
+            defaults={
+                'title': movie_data.get('title') or '',
+                'overview': movie_data.get('overview') or '',
+                'release_date': movie_data.get('release_date') or None,
+                'tmdb_poster_path': movie_data.get('poster_path') or '',
+            },
+        )[0]
     return redirect('movie_details', movie_id=movie.id)

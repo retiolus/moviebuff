@@ -1,8 +1,9 @@
 """Keeping a movie's catalogue record, and what it needs beyond its own row.
 
-Three jobs, all of them about a film and the outside world: refreshing the
-record from TMDB, giving a page of search results the names TMDB does not put
-in them, and reading the external rating strip out of cache.
+Four jobs, all of them about a film and the outside world: refreshing the
+record from TMDB, filing the ids other catalogues give it, giving a page of
+search results the names TMDB does not put in them, and reading the external
+rating strip out of cache.
 """
 
 import datetime
@@ -26,6 +27,8 @@ from moviebuff.ratings import (
     tmdb_movie_url,
 )
 
+from .models import CANONICAL_PROVIDERS, MovieExternalId
+
 # A film read from TMDB within this window is served from the database, the way
 # a show is. Past it the next reader pays for one refresh.
 CATALOGUE_TTL = 24 * 60 * 60
@@ -37,6 +40,29 @@ DETAIL_SECTIONS = "release_dates"
 # TMDB numbers the kinds of release; the page shows these two beyond theatrical.
 DIGITAL_RELEASE = 4
 PHYSICAL_RELEASE = 5
+
+
+def remember_external_id(movie, provider, value):
+    """Record that ``provider``/``value`` names ``movie``, idempotently.
+
+    The movie half of :func:`tv.services.remember_external_id`, and what
+    :func:`fedi.services.movies.remember_alias` does for a peer's address: an id
+    seen once is filed against the film it named, so it resolves next time
+    without asking. The first binding wins — a later call offering the same
+    ``(provider, value)`` for a different film returns the existing row
+    unchanged, since that is what an id naming one thing means.
+
+    The canonical anchors are refused here: they belong on the film's own
+    columns, and the resolver reads them only there.
+    """
+    if not provider or value in (None, ""):
+        return None
+    if provider in CANONICAL_PROVIDERS:
+        raise ValueError(f"{provider!r} is a canonical anchor, not a secondary id")
+    external, _ = MovieExternalId.objects.get_or_create(
+        provider=provider, value=str(value), defaults={"movie": movie}
+    )
+    return external
 
 
 def refresh_movie(movie, *, connector=None):
