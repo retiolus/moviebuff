@@ -64,7 +64,12 @@ def review(request, job_id):
     return render(
         request,
         "imports/review.html",
-        {"job": job, "counts": services.counts(job), **selectors.review(job)},
+        {
+            "job": job,
+            "counts": services.counts(job),
+            "progress": services.progress(job),
+            **selectors.review(job),
+        },
     )
 
 

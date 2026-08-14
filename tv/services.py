@@ -463,6 +463,17 @@ def unmark_watched(user, subject):
     clear_shelf(user, subject)
 
 
+def tick_episodes(user, episodes, watched_date=None):
+    """Record that these episodes were seen, without a note for each.
+
+    What :func:`set_watched` does to the leaves under a subject, on its own — for
+    a member who stopped a series part-way and whose progress is worth keeping
+    even though nothing about the series as a whole is being marked. Their
+    standing on the show is somebody else's business to set.
+    """
+    _tick_episodes(user, episodes, watched_date or timezone.now())
+
+
 def _tick_episodes(user, episodes, watched_date):
     """Ensure a plain viewing exists for each episode, without a note each.
 

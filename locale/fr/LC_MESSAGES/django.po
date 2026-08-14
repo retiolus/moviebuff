@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-14 20:13+0200\n"
+"POT-Creation-Date: 2026-08-14 20:18+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -238,7 +238,9 @@ msgstr "Ce fichier dépasse %(limit)s, ce qu'aucun export ne devrait faire."
 msgid ""
 "Your list calls this a film and the correspondence table places it under a "
 "series, or the other way round. Check it is the right title."
-msgstr "Votre liste appelle ceci un film et la table de correspondance le range sous une série, ou l'inverse. Vérifiez que c'est le bon titre."
+msgstr ""
+"Votre liste appelle ceci un film et la table de correspondance le range sous "
+"une série, ou l'inverse. Vérifiez que c'est le bon titre."
 
 #: imports/matching.py
 msgid "The season this entry covers could not be read from TMDB."
@@ -323,7 +325,9 @@ msgstr "Letterboxd"
 msgid ""
 "On Letterboxd, open Settings → Data → Export your data. Upload the ZIP file "
 "it downloads, without unpacking it."
-msgstr "Sur Letterboxd, ouvrez Settings → Data → Export your data. Envoyez le fichier ZIP téléchargé, sans le décompresser."
+msgstr ""
+"Sur Letterboxd, ouvrez Settings → Data → Export your data. Envoyez le "
+"fichier ZIP téléchargé, sans le décompresser."
 
 #: imports/sources/__init__.py
 msgid "MyAnimeList"
@@ -333,7 +337,9 @@ msgstr "MyAnimeList"
 msgid ""
 "On MyAnimeList, open your profile → Export, choose the anime list, and "
 "upload the file it downloads."
-msgstr "Sur MyAnimeList, ouvrez votre profil → Export, choisissez la liste d'animes, et envoyez le fichier téléchargé."
+msgstr ""
+"Sur MyAnimeList, ouvrez votre profil → Export, choisissez la liste d'animes, "
+"et envoyez le fichier téléchargé."
 
 #: imports/tasks.py
 msgid "This server could not start the job. Try again in a moment."
@@ -417,7 +423,9 @@ msgstr "Rien ne bouge — relancer"
 msgid ""
 "Bring what you have logged elsewhere onto this account. Nothing is written "
 "until you have looked at what was found."
-msgstr "Reprenez ici ce que vous avez consigné ailleurs. Rien n'est écrit tant que vous n'avez pas regardé ce qui a été trouvé."
+msgstr ""
+"Reprenez ici ce que vous avez consigné ailleurs. Rien n'est écrit tant que "
+"vous n'avez pas regardé ce qui a été trouvé."
 
 #: imports/templates/imports/components/settings_panel.html
 msgid "An import is waiting for you"
@@ -451,7 +459,10 @@ msgid ""
 "What an import writes stays on your account and is published to nobody: it "
 "is a record of what you watched, not an announcement that you watched it "
 "today."
-msgstr "Ce qu'un import écrit reste sur votre compte et n'est diffusé à personne : c'est la trace de ce que vous avez vu, pas l'annonce que vous l'auriez vu aujourd'hui."
+msgstr ""
+"Ce qu'un import écrit reste sur votre compte et n'est diffusé à personne : "
+"c'est la trace de ce que vous avez vu, pas l'annonce que vous l'auriez vu "
+"aujourd'hui."
 
 #: imports/templates/imports/components/settings_panel.html
 msgid "Imports you have run"
@@ -470,7 +481,9 @@ msgstr "Votre export nomme ce film, et ce serveur n'a pas su duquel il s'agit."
 #: imports/templates/imports/find.html
 msgid ""
 "Your export named this series, and this server was not sure which one it is."
-msgstr "Votre export nomme cette série, et ce serveur n'a pas su de laquelle il s'agit."
+msgstr ""
+"Votre export nomme cette série, et ce serveur n'a pas su de laquelle il "
+"s'agit."
 
 #: imports/templates/imports/find.html moviebuff/pwa/views.py
 #: moviebuff/templates/404.html
@@ -496,7 +509,9 @@ msgstr "C'est celui-ci"
 msgid ""
 "Nothing came back for that. Try another spelling, or the title in its own "
 "language."
-msgstr "Rien n'est revenu. Essayez une autre orthographe, ou le titre dans sa langue d'origine."
+msgstr ""
+"Rien n'est revenu. Essayez une autre orthographe, ou le titre dans sa langue "
+"d'origine."
 
 #: imports/templates/imports/find.html
 msgid "Back to the list"
@@ -522,7 +537,8 @@ msgstr "Recherche de vos titres — %(done)s sur %(total)s pour l'instant."
 
 #: imports/templates/imports/review.html
 msgid "This page will refresh itself. You can leave and come back to it."
-msgstr "Cette page se rafraîchit toute seule. Vous pouvez la quitter et y revenir."
+msgstr ""
+"Cette page se rafraîchit toute seule. Vous pouvez la quitter et y revenir."
 
 #: imports/templates/imports/review.html
 #, python-format
@@ -534,7 +550,8 @@ msgstr "Dernier mouvement il y a %(when)s."
 msgid ""
 "It had got through %(done)s of %(total)s. Starting it again carries on from "
 "there."
-msgstr "Il en était à %(done)s sur %(total)s. Le relancer reprend à partir de là."
+msgstr ""
+"Il en était à %(done)s sur %(total)s. Le relancer reprend à partir de là."
 
 #: imports/templates/imports/review.html
 msgid "Discard this import"
@@ -564,8 +581,9 @@ msgid "See your account"
 msgstr "Voir votre compte"
 
 #: imports/templates/imports/review.html
-msgid "Writing what you kept…"
-msgstr "Écriture de ce que vous avez gardé…"
+#, python-format
+msgid "Writing what you kept — %(done)s of %(total)s so far."
+msgstr "Écriture de ce que vous avez gardé — %(done)s sur %(total)s pour l'instant."
 
 #: imports/templates/imports/review.html
 msgid "Check these first"
@@ -579,8 +597,12 @@ msgid ""
 msgid_plural ""
 "This server was not sure about %(counter)s titles. They are left unticked — "
 "look at them, tick the ones that are right, or find the right ones."
-msgstr[0] "Ce serveur n'a pas été sûr de %(counter)s titre. Il est laissé décoché — regardez-le, cochez-le s'il est juste, ou trouvez le bon."
-msgstr[1] "Ce serveur n'a pas été sûr de %(counter)s titres. Ils sont laissés décochés — regardez-les, cochez ceux qui sont justes, ou trouvez les bons."
+msgstr[0] ""
+"Ce serveur n'a pas été sûr de %(counter)s titre. Il est laissé décoché — "
+"regardez-le, cochez-le s'il est juste, ou trouvez le bon."
+msgstr[1] ""
+"Ce serveur n'a pas été sûr de %(counter)s titres. Ils sont laissés décochés "
+"— regardez-les, cochez ceux qui sont justes, ou trouvez les bons."
 
 #: imports/templates/imports/review.html
 msgid "Ready to import"
@@ -594,8 +616,12 @@ msgid ""
 msgid_plural ""
 "%(counter)s titles were found beyond doubt and are ticked. Untick anything "
 "you would rather leave out."
-msgstr[0] "%(counter)s titre a été trouvé sans doute possible et est coché. Décochez ce que vous préférez laisser de côté."
-msgstr[1] "%(counter)s titres ont été trouvés sans doute possible et sont cochés. Décochez ce que vous préférez laisser de côté."
+msgstr[0] ""
+"%(counter)s titre a été trouvé sans doute possible et est coché. Décochez ce "
+"que vous préférez laisser de côté."
+msgstr[1] ""
+"%(counter)s titres ont été trouvés sans doute possible et sont cochés. "
+"Décochez ce que vous préférez laisser de côté."
 
 #: imports/templates/imports/review.html
 msgid "Import what is ticked"
@@ -608,7 +634,9 @@ msgstr "Pas maintenant"
 
 #: imports/views.py
 msgid "Finish or discard the import you already have before starting another."
-msgstr "Terminez ou abandonnez l'import que vous avez déjà avant d'en lancer un autre."
+msgstr ""
+"Terminez ou abandonnez l'import que vous avez déjà avant d'en lancer un "
+"autre."
 
 #: imports/views.py
 msgid "This import is still running."
@@ -1564,8 +1592,9 @@ msgstr "Épisodes vus"
 msgid "%(counter)s new episode since you marked this watched"
 msgid_plural "%(counter)s new episodes since you marked this watched"
 msgstr[0] "%(counter)s nouvel épisode depuis que vous l’avez marquée comme vue"
-msgstr[1] "%(counter)s nouveaux épisodes depuis que vous avez marqué ceci comme vu"
-"%(counter)s nouveaux épisodes depuis que vous l’avez marquée comme vue"
+msgstr[1] ""
+"%(counter)s nouveaux épisodes depuis que vous avez marqué ceci comme "
+"vu%(counter)s nouveaux épisodes depuis que vous l’avez marquée comme vue"
 
 #: tv/templates/tv/components/log_card.html
 msgid "Catch up"

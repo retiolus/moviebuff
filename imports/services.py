@@ -481,3 +481,16 @@ def counts(job) -> dict:
     for row in rows:
         found[row["state"]] = row["total"]
     return found
+
+
+def progress(job) -> dict:
+    """How far the step now running has got, in the words the page shows.
+
+    A page that says only "working…" is a page somebody cannot tell apart from a
+    page that has stopped — which is the whole reason the job can be restarted
+    from it. So both long steps report a figure, not just a spinner.
+    """
+    if job.state == ImportJob.APPLYING:
+        kept = job.items.filter(selected=True).count()
+        return {"done": kept - _unwritten(job).count(), "total": kept}
+    return {"done": job.scanned, "total": job.total}

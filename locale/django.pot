@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-14 20:13+0200\n"
+"POT-Creation-Date: 2026-08-14 20:18+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -560,7 +560,8 @@ msgid "See your account"
 msgstr ""
 
 #: imports/templates/imports/review.html
-msgid "Writing what you kept…"
+#, python-format
+msgid "Writing what you kept — %(done)s of %(total)s so far."
 msgstr ""
 
 #: imports/templates/imports/review.html

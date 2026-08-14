@@ -19,7 +19,7 @@ polling with script, so it works the same either way and costs one request a
 few seconds.{% endcomment %}
 <div class="alert alert-info" role="status" aria-live="polite">
   <p class="mb-2">
-    {% blocktranslate with done=job.scanned total=job.total %}Looking your titles up — {{ done }} of {{ total }} so far.{% endblocktranslate %}
+    {% blocktranslate with done=progress.done total=progress.total %}Looking your titles up — {{ done }} of {{ total }} so far.{% endblocktranslate %}
   </p>
   <p class="mb-2 small">
     {% translate "This page will refresh itself. You can leave and come back to it." %}
@@ -64,8 +64,13 @@ few seconds.{% endcomment %}
 
 {% elif job.state == 'applying' %}
 <div class="alert alert-info" role="status" aria-live="polite">
-  <p class="mb-2">{% translate "Writing what you kept…" %}</p>
-  <p class="mb-2 small">{% blocktranslate with when=job.updated_at|timesince %}Last moved {{ when }} ago.{% endblocktranslate %}</p>
+  <p class="mb-2">
+    {% blocktranslate with done=progress.done total=progress.total %}Writing what you kept — {{ done }} of {{ total }} so far.{% endblocktranslate %}
+  </p>
+  <p class="mb-2 small">
+    {% translate "This page will refresh itself. You can leave and come back to it." %}
+    {% blocktranslate with when=job.updated_at|timesince %}Last moved {{ when }} ago.{% endblocktranslate %}
+  </p>
   {% include 'imports/components/resume.html' %}
 </div>
 <meta http-equiv="refresh" content="5">
