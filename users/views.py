@@ -532,7 +532,7 @@ def delete_activity(request, username):
 
     profile = get_or_create_profile(request.user)
     if not profile.fedi_enabled:
-        messages.success(request, "Activity deleted.")
+        messages.success(request, _("Activity deleted."))
         return HttpResponseRedirect(request.META.get("HTTP_REFERER", "/"))
 
     delete_payload = {
@@ -555,7 +555,7 @@ def delete_activity(request, username):
 
     enqueue_fanout(delete_act)
 
-    messages.success(request, "Activity deleted and federated.")
+    messages.success(request, _("Activity deleted and federated."))
     return HttpResponseRedirect(request.META.get("HTTP_REFERER", "/"))
 
 

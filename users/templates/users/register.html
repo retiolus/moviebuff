@@ -9,8 +9,8 @@
     <div class="col-12 col-md-8 col-lg-6 col-xl-5">
       <div class="card shadow-sm">
         <div class="card-body p-4">
-          <h1 id="register-title" class="h4 mb-3">Create your account</h1>
-          <p class="text-muted small mb-4">Join MovieBuff to track, rate, and share what you watch.</p>
+          <h1 id="register-title" class="h4 mb-3">{% translate "Create your account" %}</h1>
+          <p class="text-muted small mb-4">{% blocktranslate trimmed %}Join MovieBuff to track, rate, and share what you watch.{% endblocktranslate %}</p>
 
           {% if form.non_field_errors %}
             <div class="alert alert-danger" role="alert">
@@ -37,7 +37,7 @@
             {% endfor %}
 
             <div class="d-grid gap-2">
-              <button type="submit" class="btn btn-primary">Create account</button>
+              <button type="submit" class="btn btn-primary">{% translate "Create account" %}</button>
             </div>
           </form>
 
