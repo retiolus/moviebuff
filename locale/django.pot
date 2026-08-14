@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-14 07:23+0200\n"
+"POT-Creation-Date: 2026-08-14 20:13+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -217,6 +217,424 @@ msgstr ""
 msgid "Follow request to %(handle)s withdrawn."
 msgstr ""
 
+#: imports/forms.py
+msgid "Where it came from"
+msgstr ""
+
+#: imports/forms.py
+msgid "The file you downloaded"
+msgstr ""
+
+#: imports/forms.py
+#, python-format
+msgid "That file is larger than %(limit)s, which no export should be."
+msgstr ""
+
+#: imports/matching.py
+msgid ""
+"Your list calls this a film and the correspondence table places it under a "
+"series, or the other way round. Check it is the right title."
+msgstr ""
+
+#: imports/matching.py
+msgid "The season this entry covers could not be read from TMDB."
+msgstr ""
+
+#: imports/matching.py
+msgid "TMDB could not be reached while looking this up."
+msgstr ""
+
+#: imports/matching.py
+msgid "Nothing on TMDB answers to this title."
+msgstr ""
+
+#: imports/matching.py
+msgid "Several titles match this one exactly."
+msgstr ""
+
+#: imports/matching.py
+msgid "No exact match; this is the closest."
+msgstr ""
+
+#: imports/services.py
+msgid "That is not a source this server can read."
+msgstr ""
+
+#: imports/services.py
+#, python-format
+msgid "That file is not a %(source)s export."
+msgstr ""
+
+#: imports/services.py
+msgid "That export holds nothing to import."
+msgstr ""
+
+#: imports/services.py
+#, python-format
+msgid "This title could not be looked up: %(reason)s"
+msgstr ""
+
+#: imports/services.py
+msgid "Nothing here answers to this title."
+msgstr ""
+
+#: imports/services.py
+msgid "Already on your account."
+msgstr ""
+
+#: imports/services.py movies/views.py
+msgid "Added to your watchlist."
+msgstr ""
+
+#: imports/services.py
+msgid "Logged as watched."
+msgstr ""
+
+#: imports/services.py
+msgid "Added the rating and the review you had not recorded."
+msgstr ""
+
+#: imports/services.py
+msgid "Added the rating you had not recorded."
+msgstr ""
+
+#: imports/services.py
+msgid "Added the review you had not recorded."
+msgstr ""
+
+#: imports/services.py
+#, python-format
+msgid "Ticked off %(count)s episodes."
+msgstr ""
+
+#: imports/services.py
+msgid "Put on your shelf."
+msgstr ""
+
+#: imports/sources/__init__.py
+msgid "Letterboxd"
+msgstr ""
+
+#: imports/sources/__init__.py
+msgid ""
+"On Letterboxd, open Settings → Data → Export your data. Upload the ZIP file "
+"it downloads, without unpacking it."
+msgstr ""
+
+#: imports/sources/__init__.py
+msgid "MyAnimeList"
+msgstr ""
+
+#: imports/sources/__init__.py
+msgid ""
+"On MyAnimeList, open your profile → Export, choose the anime list, and "
+"upload the file it downloads."
+msgstr ""
+
+#: imports/tasks.py
+msgid "This server could not start the job. Try again in a moment."
+msgstr ""
+
+#: imports/templates/imports/components/half.html
+msgid "Films"
+msgstr ""
+
+#: imports/templates/imports/components/half.html
+#: moviebuff/templates/moviebuff/components/search_result_rows.html
+#: moviebuff/templates/moviebuff/search_results.html
+#: users/templates/users/components/poster_card_list.html
+msgid "Series"
+msgstr ""
+
+#: imports/templates/imports/components/item_row.html
+#: tv/templates/tv/components/season_row.html tv/views.py
+#, python-format
+msgid "Season %(number)s"
+msgstr ""
+
+#: imports/templates/imports/components/item_row.html
+#: moviebuff/templates/moviebuff/components/profile_tabs.html
+msgid "Watched"
+msgstr ""
+
+#: imports/templates/imports/components/item_row.html
+#: moviebuff/templates/moviebuff/components/profile_tabs.html
+msgid "Watchlist"
+msgstr ""
+
+#: imports/templates/imports/components/item_row.html
+msgid "Watching"
+msgstr ""
+
+#: imports/templates/imports/components/item_row.html
+msgid "Dropped"
+msgstr ""
+
+#: imports/templates/imports/components/item_row.html
+#, python-format
+msgid "%(watched)s of %(total)s episodes"
+msgstr ""
+
+#: imports/templates/imports/components/item_row.html
+#: tv/templates/tv/components/season_row.html
+#: tv/templates/tv/season_detail.html tv/templates/tv/show_detail.html
+#, python-format
+msgid "%(counter)s episode"
+msgid_plural "%(counter)s episodes"
+msgstr[0] ""
+msgstr[1] ""
+
+#: imports/templates/imports/components/item_row.html
+#, python-format
+msgid "rated %(rating)s"
+msgstr ""
+
+#: imports/templates/imports/components/item_row.html
+msgid "with a review"
+msgstr ""
+
+#: imports/templates/imports/components/item_row.html
+msgid "Only part of it was watched, and only that part will be ticked off."
+msgstr ""
+
+#: imports/templates/imports/components/item_row.html
+msgid "Open what it matched"
+msgstr ""
+
+#: imports/templates/imports/components/item_row.html
+msgid "Find it"
+msgstr ""
+
+#: imports/templates/imports/components/resume.html
+msgid "Nothing is moving — start it again"
+msgstr ""
+
+#: imports/templates/imports/components/settings_panel.html
+msgid ""
+"Bring what you have logged elsewhere onto this account. Nothing is written "
+"until you have looked at what was found."
+msgstr ""
+
+#: imports/templates/imports/components/settings_panel.html
+msgid "An import is waiting for you"
+msgstr ""
+
+#: imports/templates/imports/components/settings_panel.html
+#, python-format
+msgid "%(counter)s title"
+msgid_plural "%(counter)s titles"
+msgstr[0] ""
+msgstr[1] ""
+
+#: imports/templates/imports/components/settings_panel.html
+msgid "See how it is going"
+msgstr ""
+
+#: imports/templates/imports/components/settings_panel.html
+msgid "Look at what was found"
+msgstr ""
+
+#: imports/templates/imports/components/settings_panel.html
+msgid "Discard it"
+msgstr ""
+
+#: imports/templates/imports/components/settings_panel.html
+msgid "Read the file"
+msgstr ""
+
+#: imports/templates/imports/components/settings_panel.html
+msgid ""
+"What an import writes stays on your account and is published to nobody: it "
+"is a record of what you watched, not an announcement that you watched it "
+"today."
+msgstr ""
+
+#: imports/templates/imports/components/settings_panel.html
+msgid "Imports you have run"
+msgstr ""
+
+#: imports/templates/imports/find.html
+#, python-format
+msgid "Find “%(title)s”"
+msgstr ""
+
+#: imports/templates/imports/find.html
+msgid ""
+"Your export named this film, and this server was not sure which one it is."
+msgstr ""
+
+#: imports/templates/imports/find.html
+msgid ""
+"Your export named this series, and this server was not sure which one it is."
+msgstr ""
+
+#: imports/templates/imports/find.html moviebuff/pwa/views.py
+#: moviebuff/templates/404.html
+#: moviebuff/templates/moviebuff/components/nav.html
+#: moviebuff/templates/moviebuff/search_results.html
+#: movies/templates/movies/add_to_watched.html
+#: movies/templates/movies/add_to_watchlist.html
+#: movies/templates/movies/movie_details.html
+#: tv/templates/tv/episode_detail.html tv/templates/tv/season_detail.html
+#: tv/templates/tv/show_detail.html tv/views.py users/templates/users/home.html
+msgid "Search"
+msgstr ""
+
+#: imports/templates/imports/find.html
+msgid "Type the title you remember"
+msgstr ""
+
+#: imports/templates/imports/find.html
+msgid "This is the one"
+msgstr ""
+
+#: imports/templates/imports/find.html
+msgid ""
+"Nothing came back for that. Try another spelling, or the title in its own "
+"language."
+msgstr ""
+
+#: imports/templates/imports/find.html
+msgid "Back to the list"
+msgstr ""
+
+#: imports/templates/imports/find.html
+msgid "Leave this one out"
+msgstr ""
+
+#: imports/templates/imports/review.html
+msgid "Review your import"
+msgstr ""
+
+#: imports/templates/imports/review.html
+#, python-format
+msgid "Read from your %(source)s export."
+msgstr ""
+
+#: imports/templates/imports/review.html
+#, python-format
+msgid "Looking your titles up — %(done)s of %(total)s so far."
+msgstr ""
+
+#: imports/templates/imports/review.html
+msgid "This page will refresh itself. You can leave and come back to it."
+msgstr ""
+
+#: imports/templates/imports/review.html
+#, python-format
+msgid "Last moved %(when)s ago."
+msgstr ""
+
+#: imports/templates/imports/review.html
+#, python-format
+msgid ""
+"It had got through %(done)s of %(total)s. Starting it again carries on from "
+"there."
+msgstr ""
+
+#: imports/templates/imports/review.html
+msgid "Discard this import"
+msgstr ""
+
+#: imports/templates/imports/review.html
+#, python-format
+msgid "%(written)s added to your account."
+msgstr ""
+
+#: imports/templates/imports/review.html
+#, python-format
+msgid "%(kept)s were already there and were left as they are."
+msgstr ""
+
+#: imports/templates/imports/review.html
+#, python-format
+msgid "%(failed)s could not be written."
+msgstr ""
+
+#: imports/templates/imports/review.html
+msgid "What could not be written"
+msgstr ""
+
+#: imports/templates/imports/review.html
+msgid "See your account"
+msgstr ""
+
+#: imports/templates/imports/review.html
+msgid "Writing what you kept…"
+msgstr ""
+
+#: imports/templates/imports/review.html
+msgid "Check these first"
+msgstr ""
+
+#: imports/templates/imports/review.html
+#, python-format
+msgid ""
+"This server was not sure about %(counter)s title. It is left unticked — look "
+"at it, tick it if it is right, or find the right one."
+msgid_plural ""
+"This server was not sure about %(counter)s titles. They are left unticked — "
+"look at them, tick the ones that are right, or find the right ones."
+msgstr[0] ""
+msgstr[1] ""
+
+#: imports/templates/imports/review.html
+msgid "Ready to import"
+msgstr ""
+
+#: imports/templates/imports/review.html
+#, python-format
+msgid ""
+"%(counter)s title was found beyond doubt and is ticked. Untick anything you "
+"would rather leave out."
+msgid_plural ""
+"%(counter)s titles were found beyond doubt and are ticked. Untick anything "
+"you would rather leave out."
+msgstr[0] ""
+msgstr[1] ""
+
+#: imports/templates/imports/review.html
+msgid "Import what is ticked"
+msgstr ""
+
+#: imports/templates/imports/review.html
+#: moviebuff/templates/moviebuff/pwa/prompts.html
+msgid "Not now"
+msgstr ""
+
+#: imports/views.py
+msgid "Finish or discard the import you already have before starting another."
+msgstr ""
+
+#: imports/views.py
+msgid "This import is still running."
+msgstr ""
+
+#: imports/views.py
+msgid "Nothing is ticked, so there is nothing to import."
+msgstr ""
+
+#: imports/views.py
+msgid "That is not a title this server can open."
+msgstr ""
+
+#: imports/views.py
+msgid "That title could not be read from TMDB. Try again in a moment."
+msgstr ""
+
+#: imports/views.py
+#, python-format
+msgid "“%(title)s” is set, and ticked."
+msgstr ""
+
+#: imports/views.py
+msgid "Left out."
+msgstr ""
+
+#: imports/views.py
+msgid "The import was discarded."
+msgstr ""
+
 #: moviebuff/facts.py
 msgid "Rumoured"
 msgstr ""
@@ -346,17 +764,6 @@ msgstr ""
 
 #: moviebuff/pwa/views.py users/templates/users/home.html
 msgid "Search for a movie or series"
-msgstr ""
-
-#: moviebuff/pwa/views.py moviebuff/templates/404.html
-#: moviebuff/templates/moviebuff/components/nav.html
-#: moviebuff/templates/moviebuff/search_results.html
-#: movies/templates/movies/add_to_watched.html
-#: movies/templates/movies/add_to_watchlist.html
-#: movies/templates/movies/movie_details.html
-#: tv/templates/tv/episode_detail.html tv/templates/tv/season_detail.html
-#: tv/templates/tv/show_detail.html tv/views.py users/templates/users/home.html
-msgid "Search"
 msgstr ""
 
 #: moviebuff/pwa/views.py
@@ -506,14 +913,6 @@ msgid "Register"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/components/profile_tabs.html
-msgid "Watched"
-msgstr ""
-
-#: moviebuff/templates/moviebuff/components/profile_tabs.html
-msgid "Watchlist"
-msgstr ""
-
-#: moviebuff/templates/moviebuff/components/profile_tabs.html
 #: movies/templates/movies/view_custom_watchlist.html
 msgid "Lists"
 msgstr ""
@@ -548,12 +947,6 @@ msgid "%(counter)s vote"
 msgid_plural "%(counter)s votes"
 msgstr[0] ""
 msgstr[1] ""
-
-#: moviebuff/templates/moviebuff/components/search_result_rows.html
-#: moviebuff/templates/moviebuff/search_results.html
-#: users/templates/users/components/poster_card_list.html
-msgid "Series"
-msgstr ""
 
 #: moviebuff/templates/moviebuff/components/search_result_rows.html
 #: users/templates/users/components/poster_card_list.html
@@ -727,10 +1120,6 @@ msgid "Install"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/pwa/prompts.html
-msgid "Not now"
-msgstr ""
-
-#: moviebuff/templates/moviebuff/pwa/prompts.html
 msgid "Add to Home Screen"
 msgstr ""
 
@@ -786,6 +1175,10 @@ msgstr ""
 msgid ""
 "Check the spelling, or try the original title. To look for people, begin "
 "with @."
+msgstr ""
+
+#: moviebuff/viewings.py
+msgid "Logged here"
 msgstr ""
 
 #: movies/forms.py tv/forms.py
@@ -1074,10 +1467,6 @@ msgid "Your log could not be saved, please check the form."
 msgstr ""
 
 #: movies/views.py
-msgid "Added to your watchlist."
-msgstr ""
-
-#: movies/views.py
 #, python-format
 msgid "“%(name)s” created, with this movie on it."
 msgstr ""
@@ -1229,23 +1618,10 @@ msgstr ""
 msgid "From other servers"
 msgstr ""
 
-#: tv/templates/tv/components/season_row.html tv/views.py
-#, python-format
-msgid "Season %(number)s"
-msgstr ""
-
 #: tv/templates/tv/components/season_row.html
 #, python-format
 msgid "%(watched)s of %(total)s watched"
 msgstr ""
-
-#: tv/templates/tv/components/season_row.html
-#: tv/templates/tv/season_detail.html tv/templates/tv/show_detail.html
-#, python-format
-msgid "%(counter)s episode"
-msgid_plural "%(counter)s episodes"
-msgstr[0] ""
-msgstr[1] ""
 
 #: tv/templates/tv/components/season_row.html
 msgid "All episodes watched"
@@ -1500,6 +1876,10 @@ msgstr ""
 
 #: users/templates/users/settings.html
 msgid "Federation"
+msgstr ""
+
+#: users/templates/users/settings.html
+msgid "Import"
 msgstr ""
 
 #: users/templates/users/settings.html
