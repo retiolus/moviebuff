@@ -52,8 +52,10 @@ coverage.xml
 cover/
 
 # Translations
+# The compiled catalogue is built on deploy, never committed. The .pot template
+# is committed on purpose: it is what an external translation platform reads to
+# open a language nobody has started yet.
 *.mo
-*.pot
 
 # Django stuff:
 *.log

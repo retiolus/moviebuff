@@ -1,5 +1,10 @@
 {% load i18n %}
-<p class="mb-0">MovieBuff is free and open-source software. It is licensed under the GNU General Public License Version 3.</p>
-<button type="button" class="btn btn-link btn-sm px-0" data-pwa-install hidden>
-    <i class="bi bi-phone" aria-hidden="true"></i> {% translate "Install the app" %}
-</button>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+    <div>
+        <p class="mb-0">{% blocktranslate trimmed %}MovieBuff is free and open-source software. It is licensed under the GNU General Public License Version 3.{% endblocktranslate %}</p>
+        <button type="button" class="btn btn-link btn-sm px-0" data-pwa-install hidden>
+            <i class="bi bi-phone" aria-hidden="true"></i> {% translate "Install the app" %}
+        </button>
+    </div>
+    {% include 'moviebuff/components/language_switcher.html' %}
+</div>

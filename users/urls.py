@@ -39,5 +39,6 @@ urlpatterns = [
         name='my_films_legacy',
     ),
     path('settings/', views.settings_view, name='settings'),
+    path('language/', views.set_language, name='set_language'),
     path('user/<str:username>/delete', views.delete_activity, name='delete_activity'),
 ]
