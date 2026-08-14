@@ -169,6 +169,7 @@ def _scan_one(item, matcher):
     item.movie = match.movie
     item.show = match.show
     item.season = match.season
+    item.episode_offset = match.episode_offset
     item.note = str(match.note or "")[:255]
     if not match.found:
         item.state = ImportItem.UNMATCHED
@@ -183,7 +184,16 @@ def _scan_one(item, matcher):
         # not. Anything less arrives unticked: agreeing to a guess is their act.
         item.selected = match.certain
     item.save(
-        update_fields=["movie", "show", "season", "state", "selected", "note", "updated_at"]
+        update_fields=[
+            "movie",
+            "show",
+            "season",
+            "episode_offset",
+            "state",
+            "selected",
+            "note",
+            "updated_at",
+        ]
     )
 
 
@@ -393,7 +403,9 @@ def _write_tv(user, item, subject):
         set_watched(
             user,
             subject,
-            episodes_watched=_episodes_under(subject, item.episodes_watched),
+            episodes_watched=_episodes_under(
+                subject, item.episodes_watched, item.episode_offset
+            ),
             watched_date=_moment(item.watched_date),
             rating=item.rating,
             review=(item.review or "")[:TV_REVIEW_LIMIT],
@@ -408,7 +420,7 @@ def _write_tv(user, item, subject):
         # How far they got is real, and the list is the only place it is written
         # down. A series dropped at nineteen of twenty-six keeps those nineteen,
         # so the progress reads what happened rather than nothing at all.
-        seen = _episodes_under(subject, item.episodes_watched)
+        seen = _episodes_under(subject, item.episodes_watched, item.episode_offset)
         if seen:
             tick_episodes(user, seen, _moment(item.watched_date))
             done.append(
@@ -422,12 +434,19 @@ def _write_tv(user, item, subject):
     return " ".join(str(line) for line in done)
 
 
-def _episodes_under(subject, count):
-    """Return the first ``count`` episodes of a subject, in the order they aired.
+def _episodes_under(subject, count, offset=0):
+    """Return ``count`` episodes of a subject, from ``offset``, in airing order.
 
     What lets a series import as more than a standing: MyAnimeList says how far a
     member got, and ticking exactly that many episodes is what makes the progress
     bar read what they actually watched rather than all or nothing.
+
+    ``offset`` is where the entry starts inside the season, and it is what tells
+    two cours apart. A list numbers each cour from one; TMDB numbers the season
+    straight through; so a season is often two rows here, and without the offset
+    both of them would tick its first episodes and the second cour would go
+    unrecorded. Only a season is offset — a row naming a whole series names all
+    of it, from the beginning.
 
     A season's episodes are already catalogued — the matcher opened it to resolve
     the season. A show's are not, so its seasons are opened here, in order, until
@@ -437,7 +456,8 @@ def _episodes_under(subject, count):
     if not count:
         return []
     if isinstance(subject, TvSeason):
-        return list(subject.episodes.order_by("episode_number")[:count])
+        window = subject.episodes.order_by("episode_number")[offset : offset + count]
+        return list(window)
     if not isinstance(subject, TvShow):
         return []
     found = []

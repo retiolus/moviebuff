@@ -58,6 +58,9 @@ class Match:
     season: object = None
     certain: bool = False
     note: str = ""
+    # Where inside the season this entry starts, for a source that numbers a
+    # cour from one over a season TMDB numbers straight through.
+    episode_offset: int = 0
 
     @property
     def found(self) -> bool:
@@ -174,7 +177,15 @@ class Matcher:
             )
         if agreed:
             _remember(remember_tv_id, season, mapping.ids)
-        return Match(show=show, season=season, certain=agreed, note=disagreement)
+        return Match(
+            show=show,
+            season=season,
+            certain=agreed,
+            note=disagreement,
+            # Two cours of one season are two entries on the list and one season
+            # here, and this is the only thing that tells them apart.
+            episode_offset=mapping.episode_offset,
+        )
 
     def _mappings(self) -> dict:
         """Return the correspondence table indexed by MyAnimeList number."""

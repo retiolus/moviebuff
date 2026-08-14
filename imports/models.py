@@ -124,6 +124,11 @@ class ImportItem(models.Model):
     rewatch = models.BooleanField(default=False)
     episodes_watched = models.PositiveIntegerField(default=0)
     episodes_total = models.PositiveIntegerField(default=0)
+    # Where this entry starts inside the season it matched. A source that numbers
+    # each cour of an anime from one, laid over a season TMDB numbers straight
+    # through, is two rows pointing at one season: without this both of them tick
+    # its first episodes and the second cour is never recorded at all.
+    episode_offset = models.PositiveIntegerField(default=0)
 
     # --- What this catalogue made of it --------------------------------------
     state = models.CharField(max_length=10, choices=STATE_CHOICES, default=UNMATCHED)

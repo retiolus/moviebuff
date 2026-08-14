@@ -129,6 +129,18 @@ class ScanTests(TestCase):
         self.assertFalse(item.selected)
         self.assertEqual(item.note, "Two titles match.")
 
+    def test_where_a_cour_starts_is_kept_on_the_row(self):
+        show = TvShow.objects.create(tmdb_id=95479, title="86")
+        season = TvSeason.objects.create(show=show, season_number=1)
+        matcher = Mock()
+        matcher.match.return_value = Match(
+            show=show, season=season, certain=True, episode_offset=11
+        )
+
+        services.scan(self.job, matcher=matcher)
+
+        self.assertEqual(self.job.items.first().episode_offset, 11)
+
     def test_nothing_found_is_left_for_the_member_to_search_for(self):
         matcher = Mock()
         matcher.match.return_value = Match(note="Nothing answers to this.")
@@ -406,6 +418,21 @@ class SeriesWriteTests(TestCase):
         # The first eleven, in the order they aired — not eleven arbitrary ones.
         self.assertEqual(
             sorted(w.episode.episode_number for w in watched), list(range(1, 12))
+        )
+
+    def test_two_cours_of_one_season_tick_their_own_episodes(self):
+        # A list numbers each cour from one and TMDB numbers the season straight
+        # through, so both rows point here. Without the offset both would tick
+        # the first episodes and the second cour would go unrecorded.
+        self.item(source_ref="41457", episodes_watched=11, episodes_total=11)
+        self.item(source_ref="48569", episodes_watched=12, episodes_total=12, episode_offset=11)
+
+        services.apply(self.job)
+
+        ticked = TvWatch.objects.filter(user=self.user, episode__isnull=False)
+        self.assertEqual(
+            sorted(ticked.values_list("episode__episode_number", flat=True)),
+            list(range(1, 24)),
         )
 
     def test_a_standing_the_member_set_by_hand_is_left_where_they_put_it(self):
