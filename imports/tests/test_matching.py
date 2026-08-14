@@ -207,6 +207,34 @@ class MappingTests(TestCase):
         self.assertTrue(match.certain)
         self.assertEqual(match.note, "")
 
+    def test_where_a_cour_starts_in_its_season_is_carried(self):
+        mapping = {
+            "48569": AnimeMapping(
+                kind=TV, tmdb_id=95479, ids={"mal": "48569"},
+                season_number=2, episode_offset=11,
+            )
+        }
+
+        match = Matcher(connector=a_connector(), mapping=mapping).match(
+            series_entry("86 Part 2", ids={"mal": "48569"})
+        )
+
+        self.assertEqual(match.episode_offset, 11)
+
+    def test_a_pairing_the_kinds_disagree_about_is_used_but_not_filed(self):
+        # Filing it would make the next import certain of what this one is
+        # asking the member about.
+        mapping = {
+            "43": AnimeMapping(kind=TV, tmdb_id=95479, ids={"mal": "43"}, season_number=0)
+        }
+
+        match = Matcher(connector=a_connector(), mapping=mapping).match(
+            movie_entry("Koukaku Kidoutai", ids={"mal": "43"})
+        )
+
+        self.assertEqual(match.show.tmdb_id, 95479)
+        self.assertFalse(TvExternalId.objects.filter(provider="mal", value="43").exists())
+
     def test_a_number_the_table_does_not_know_falls_through_to_the_title(self):
         connector = a_connector(
             search_tv=[{"id": 95479, "name": "Jujutsu Kaisen", "first_air_date": "2020"}]
@@ -304,3 +332,72 @@ class TitleSearchTests(TestCase):
 
         self.assertFalse(match.found)
         self.assertTrue(match.note)
+
+
+class CrossKindTests(TestCase):
+    """What a source is not in a position to say.
+
+    Letterboxd holds films, so it files a series a member logged there as a
+    film. Asking TMDB's film catalogue alone is what leaves those rows with
+    nothing at all — and, since the correction page searches the row's kind,
+    with no way back either.
+    """
+
+    def test_the_kind_the_source_gave_is_asked_first_and_believed(self):
+        connector = a_connector(
+            search_movie=[{"id": 129, "title": "Spirited Away", "release_date": "2001-07-20"}],
+            search_tv=[{"id": 95479, "name": "Spirited Away", "first_air_date": "2001-01-01"}],
+        )
+
+        match = Matcher(connector=connector).match(movie_entry("Spirited Away", 2001))
+
+        self.assertEqual(match.movie.tmdb_id, 129)
+        self.assertTrue(match.certain)
+        connector.search_tv.assert_not_called()
+
+    def test_a_film_that_is_only_a_series_is_found_and_left_for_the_member(self):
+        connector = a_connector(
+            search_tv=[{"id": 95479, "name": "Chernobyl", "first_air_date": "2019-05-06"}]
+        )
+
+        match = Matcher(connector=connector).match(movie_entry("Chernobyl", 2019))
+
+        self.assertEqual(match.show.tmdb_id, 95479)
+        self.assertIsNone(match.movie)
+        # The source did say film, so agreeing to a series is the member's act.
+        self.assertFalse(match.certain)
+        self.assertIn("series", str(match.note))
+
+    def test_a_series_that_is_only_a_film_is_found_the_same_way(self):
+        connector = a_connector(
+            search_movie=[{"id": 129, "title": "Spirited Away", "release_date": "2001-07-20"}]
+        )
+
+        match = Matcher(connector=connector).match(
+            series_entry("Spirited Away", year=2001)
+        )
+
+        self.assertEqual(match.movie.tmdb_id, 129)
+        self.assertFalse(match.certain)
+        self.assertIn("film", str(match.note))
+
+    def test_neither_catalogue_answering_is_still_nothing_found(self):
+        match = Matcher(connector=a_connector()).match(movie_entry("Zzzzz", 1899))
+
+        self.assertFalse(match.found)
+        self.assertEqual(str(match.note), "Nothing on TMDB answers to this title.")
+
+    def test_a_year_that_found_nothing_is_dropped_but_said(self):
+        # The dangerous one: a title matching exactly, in a year nobody checked,
+        # would otherwise arrive ticked and be written without being read.
+        connector = Mock()
+        connector.search_movie.side_effect = [
+            [],
+            [{"id": 601234, "title": "Adolescence", "release_date": "2018-11-02"}],
+        ]
+
+        match = Matcher(connector=connector).match(movie_entry("Adolescence", 2025))
+
+        self.assertEqual(match.movie.tmdb_id, 601234)
+        self.assertFalse(match.certain)
+        self.assertIn("2025", str(match.note))

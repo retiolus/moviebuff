@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-14 23:23+0200\n"
+"POT-Creation-Date: 2026-08-15 00:17+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -263,12 +263,27 @@ msgid "Nothing on TMDB answers to this title."
 msgstr "Rien sur TMDB ne répond à ce titre."
 
 #: imports/matching.py
-msgid "Several titles match this one exactly."
-msgstr "Plusieurs titres correspondent exactement à celui-ci."
+msgid "Your export named this a film, and this is a series of that name."
+msgstr "Votre export en parle comme d'un film, et voici une série de ce nom."
+
+#: imports/matching.py
+msgid "Your export named this a series, and this is a film of that name."
+msgstr "Votre export en parle comme d'une série, et voici un film de ce nom."
 
 #: imports/matching.py
 msgid "No exact match; this is the closest."
 msgstr "Aucune correspondance exacte ; voici la plus proche."
+
+#: imports/matching.py
+msgid "Several titles match this one exactly."
+msgstr "Plusieurs titres correspondent exactement à celui-ci."
+
+#: imports/matching.py
+#, python-format
+msgid ""
+"Nothing came back for %(year)s; this is the same title from another year."
+msgstr ""
+"Rien n'est revenu pour %(year)s ; voici le même titre, mais d'une autre année."
 
 #: imports/services.py
 msgid "That is not a source this server can read."
@@ -353,16 +368,27 @@ msgstr ""
 msgid "This server could not start the job. Try again in a moment."
 msgstr "Ce serveur n'a pas pu lancer le travail. Réessayez dans un instant."
 
-#: imports/templates/imports/components/half.html
-msgid "Films"
-msgstr "Films"
-
+#: imports/templates/imports/components/find_result_rows.html
 #: imports/templates/imports/components/half.html
 #: moviebuff/templates/moviebuff/components/search_result_rows.html
 #: moviebuff/templates/moviebuff/search_results.html
 #: users/templates/users/components/poster_card_list.html
 msgid "Series"
 msgstr "Séries"
+
+#: imports/templates/imports/components/find_result_rows.html
+#: moviebuff/templates/moviebuff/components/search_result_rows.html
+#: users/templates/users/components/poster_card_list.html
+msgid "Movie"
+msgstr "Film"
+
+#: imports/templates/imports/components/find_result_rows.html
+msgid "This is the one"
+msgstr "C'est celui-ci"
+
+#: imports/templates/imports/components/half.html
+msgid "Films"
+msgstr "Films"
 
 #: imports/templates/imports/components/item_row.html
 #, python-format
@@ -498,6 +524,14 @@ msgstr ""
 "Votre export nomme cette série, et ce serveur n'a pas su de laquelle il "
 "s'agit."
 
+#: imports/templates/imports/find.html
+msgid ""
+"Films and series are both offered: an export that files everything as a film "
+"is not the last word on it."
+msgstr ""
+"Les films et les séries vous sont proposés : un export qui range tout en film "
+"n'a pas le dernier mot là-dessus."
+
 #: imports/templates/imports/find.html moviebuff/pwa/views.py
 #: moviebuff/templates/404.html
 #: moviebuff/templates/moviebuff/components/nav.html
@@ -513,10 +547,6 @@ msgstr "Recherche"
 #: imports/templates/imports/find.html
 msgid "Type the title you remember"
 msgstr "Tapez le titre dont vous vous souvenez"
-
-#: imports/templates/imports/find.html
-msgid "This is the one"
-msgstr "C'est celui-ci"
 
 #: imports/templates/imports/find.html
 msgid ""
@@ -1001,11 +1031,6 @@ msgid "%(counter)s vote"
 msgid_plural "%(counter)s votes"
 msgstr[0] "%(counter)s vote"
 msgstr[1] "%(counter)s votes"
-
-#: moviebuff/templates/moviebuff/components/search_result_rows.html
-#: users/templates/users/components/poster_card_list.html
-msgid "Movie"
-msgstr "Film"
 
 #: moviebuff/templates/moviebuff/components/search_result_rows.html
 #, python-format

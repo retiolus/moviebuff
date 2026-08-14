@@ -238,6 +238,56 @@ class FindTests(TestCase):
         self.assertContains(response, "Heat")
         self.assertContains(response, "1995")
 
+    def test_the_year_the_export_gave_narrows_the_first_search(self):
+        # What the scan searched with. A page that dropped it would fail to
+        # offer the very title the scan had found and called doubtful.
+        self.item.year = 1995
+        self.item.save(update_fields=["year"])
+
+        with patch("imports.services.TMDbConnector") as connector_cls:
+            connector_cls.return_value.search_movie.return_value = []
+            self.client.get(reverse("import_find", args=[self.item.pk]))
+
+        connector_cls.return_value.search_movie.assert_any_call("Heat", year=1995)
+
+    def test_words_the_member_typed_are_theirs_and_carry_no_year(self):
+        self.item.year = 1995
+        self.item.save(update_fields=["year"])
+
+        with patch("imports.services.TMDbConnector") as connector_cls:
+            connector_cls.return_value.search_movie.return_value = []
+            self.client.get(
+                reverse("import_find", args=[self.item.pk]), {"q": "Heat and Dust"}
+            )
+
+        connector_cls.return_value.search_movie.assert_any_call("Heat and Dust")
+
+    def test_a_series_is_offered_for_a_row_the_export_called_a_film(self):
+        with patch("imports.services.TMDbConnector") as connector_cls:
+            connector_cls.return_value.search_movie.return_value = []
+            connector_cls.return_value.search_tv.return_value = [
+                {"id": 87108, "name": "Chernobyl", "first_air_date": "2019-05-06"}
+            ]
+            response = self.client.get(reverse("import_find", args=[self.item.pk]))
+
+        self.assertContains(response, "Chernobyl")
+        self.assertContains(response, 'name="kind" value="tv"')
+
+    def test_a_scroll_asking_for_more_gets_the_rows_and_not_the_page(self):
+        with patch("imports.services.TMDbConnector") as connector_cls:
+            connector_cls.return_value.search_movie.return_value = [
+                {"id": n, "title": f"Heat {n}", "release_date": "1995-12-15"}
+                for n in range(1, 15)
+            ]
+            response = self.client.get(
+                reverse("import_find", args=[self.item.pk]),
+                {"page": "2"},
+                headers={"HX-Request": "true"},
+            )
+
+        self.assertNotContains(response, "<html")
+        self.assertContains(response, "Heat 11")
+
     def test_tmdb_being_out_is_an_empty_list_not_a_crash(self):
         with patch("imports.services.TMDbConnector") as connector_cls:
             connector_cls.return_value.search_movie.side_effect = requests.ConnectionError("down")
@@ -259,6 +309,26 @@ class FindTests(TestCase):
         self.assertEqual(self.item.state, ImportItem.MATCHED)
         self.assertTrue(self.item.selected)
         self.assertEqual(self.item.movie.tmdb_id, 949)
+
+    def test_picking_a_series_turns_the_row_into_one(self):
+        with patch("tv.services.TMDbConnector") as connector_cls:
+            connector_cls.return_value.get_tv_details.return_value = {
+                "id": 87108,
+                "name": "Chernobyl",
+                "overview": "",
+                "first_air_date": "2019-05-06",
+                "seasons": [],
+                "external_ids": {},
+            }
+            response = self.client.post(
+                reverse("import_choose", args=[self.item.pk]),
+                {"tmdb_id": "87108", "kind": "tv"},
+            )
+
+        self.item.refresh_from_db()
+        self.assertRedirects(response, reverse("import_review", args=[self.job.pk]))
+        self.assertEqual(self.item.kind, "tv")
+        self.assertEqual(self.item.show.tmdb_id, 87108)
 
     def test_something_that_is_not_a_title_is_refused(self):
         response = self.client.post(

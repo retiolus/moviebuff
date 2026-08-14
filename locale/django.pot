@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-14 23:23+0200\n"
+"POT-Creation-Date: 2026-08-15 00:17+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -255,11 +255,25 @@ msgid "Nothing on TMDB answers to this title."
 msgstr ""
 
 #: imports/matching.py
-msgid "Several titles match this one exactly."
+msgid "Your export named this a film, and this is a series of that name."
+msgstr ""
+
+#: imports/matching.py
+msgid "Your export named this a series, and this is a film of that name."
 msgstr ""
 
 #: imports/matching.py
 msgid "No exact match; this is the closest."
+msgstr ""
+
+#: imports/matching.py
+msgid "Several titles match this one exactly."
+msgstr ""
+
+#: imports/matching.py
+#, python-format
+msgid ""
+"Nothing came back for %(year)s; this is the same title from another year."
 msgstr ""
 
 #: imports/services.py
@@ -341,15 +355,26 @@ msgstr ""
 msgid "This server could not start the job. Try again in a moment."
 msgstr ""
 
-#: imports/templates/imports/components/half.html
-msgid "Films"
-msgstr ""
-
+#: imports/templates/imports/components/find_result_rows.html
 #: imports/templates/imports/components/half.html
 #: moviebuff/templates/moviebuff/components/search_result_rows.html
 #: moviebuff/templates/moviebuff/search_results.html
 #: users/templates/users/components/poster_card_list.html
 msgid "Series"
+msgstr ""
+
+#: imports/templates/imports/components/find_result_rows.html
+#: moviebuff/templates/moviebuff/components/search_result_rows.html
+#: users/templates/users/components/poster_card_list.html
+msgid "Movie"
+msgstr ""
+
+#: imports/templates/imports/components/find_result_rows.html
+msgid "This is the one"
+msgstr ""
+
+#: imports/templates/imports/components/half.html
+msgid "Films"
 msgstr ""
 
 #: imports/templates/imports/components/item_row.html
@@ -479,6 +504,12 @@ msgid ""
 "Your export named this series, and this server was not sure which one it is."
 msgstr ""
 
+#: imports/templates/imports/find.html
+msgid ""
+"Films and series are both offered: an export that files everything as a film "
+"is not the last word on it."
+msgstr ""
+
 #: imports/templates/imports/find.html moviebuff/pwa/views.py
 #: moviebuff/templates/404.html
 #: moviebuff/templates/moviebuff/components/nav.html
@@ -493,10 +524,6 @@ msgstr ""
 
 #: imports/templates/imports/find.html
 msgid "Type the title you remember"
-msgstr ""
-
-#: imports/templates/imports/find.html
-msgid "This is the one"
 msgstr ""
 
 #: imports/templates/imports/find.html
@@ -959,11 +986,6 @@ msgid "%(counter)s vote"
 msgid_plural "%(counter)s votes"
 msgstr[0] ""
 msgstr[1] ""
-
-#: moviebuff/templates/moviebuff/components/search_result_rows.html
-#: users/templates/users/components/poster_card_list.html
-msgid "Movie"
-msgstr ""
 
 #: moviebuff/templates/moviebuff/components/search_result_rows.html
 #, python-format
