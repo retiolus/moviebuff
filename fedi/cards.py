@@ -48,7 +48,7 @@ from .services.tv import (
     watch_state_of,
 )
 from .utils import sanitize_remote_html
-from .utils_remote import localize_movie_links
+from .utils_remote import is_local_iri, localize_movie_links
 
 # What a note that records nothing we understand is: a note, and only that.
 NOTE = "note"
@@ -170,6 +170,39 @@ def card_state(action: str) -> str:
     return action if action in (WATCHED, WATCHLIST) else ""
 
 
+# What a post has on it before anybody has counted: none of anything, and
+# nothing of the reader's. A card is drawn from these when the page that built
+# it did not ask — a preview, a test, an older caller — rather than from blanks
+# that would print as "None".
+NO_REACTIONS = {
+    "likes": 0,
+    "shares": 0,
+    "liked": False,
+    "shared": False,
+    "can_act": False,
+}
+
+
+def note_addresses(obj: dict, local_url: str = "") -> dict:
+    """Return where a post is read here and where it is read at its source.
+
+    A post of ours is at home under its own id: that address is both, and there
+    is nothing to send a reader elsewhere for. A peer's is a copy, and a copy
+    has two addresses — the page this server draws it on, which is where a
+    reply or a like of ours would hang from, and the original, which is where
+    the whole conversation around it actually is.
+    """
+    note_id = obj.get("id") or ""
+    if is_local_iri(note_id):
+        return {"note_id": note_id, "permalink": note_id, "origin_url": ""}
+    url = obj.get("url")
+    return {
+        "note_id": note_id,
+        "permalink": local_url,
+        "origin_url": (url if isinstance(url, str) and url else note_id),
+    }
+
+
 def _attachment_url(obj: dict) -> str:
     """Return the first attachment URL an ActivityPub object carries."""
     attachments = obj.get("attachment")
@@ -188,8 +221,9 @@ def build_card(
     created=None,
     replies: int = 0,
     visibility: str = "",
-    author_handle: str = "",
-    author_url: str = "",
+    author: dict | None = None,
+    local_url: str = "",
+    reactions: dict | None = None,
 ) -> dict:
     """Return everything a card needs, read from the note's fields.
 
@@ -207,8 +241,9 @@ def build_card(
             created=created,
             replies=replies,
             visibility=visibility,
-            author_handle=author_handle,
-            author_url=author_url,
+            author=author,
+            local_url=local_url,
+            reactions=reactions,
         )
 
     action = note_action(obj)
@@ -255,12 +290,13 @@ def build_card(
         "review": review,
         "watched_date": watched_date,
         "content_html": content_html,
-        "note_id": note_id,
+        **note_addresses(obj, local_url),
+        **NO_REACTIONS,
+        **(reactions or {}),
         "replies": replies,
         "created": created,
         "visibility": (visibility or "").lower(),
-        "author_handle": author_handle,
-        "author_url": author_url,
+        "author": author or {},
         "movie_id": getattr(movie, "id", None),
         # Empty unless this server holds the title, which is what tells a
         # permalink whether the trail may step through it. ``href`` cannot: it
@@ -270,7 +306,9 @@ def build_card(
     }
 
 
-def _tv_card(obj: dict, *, created, replies, visibility, author_handle, author_url) -> dict:
+def _tv_card(
+    obj: dict, *, created, replies, visibility, author, local_url, reactions
+) -> dict:
     """Return a card for a TV mark, drawn from the show/season/episode it names.
 
     Resolved to the local subject when this server holds it — so the card links
@@ -315,21 +353,55 @@ def _tv_card(obj: dict, *, created, replies, visibility, author_handle, author_u
         "review": review,
         "watched_date": watched_date,
         "content_html": content_html,
-        "note_id": note_id,
+        **note_addresses(obj, local_url),
+        **NO_REACTIONS,
+        **(reactions or {}),
         "replies": replies,
         "created": created,
         "visibility": (visibility or "").lower(),
-        "author_handle": author_handle,
-        "author_url": author_url,
+        "author": author or {},
         "movie_id": None,
         # See the movie card: empty when the show is not one of ours.
         "local_href": local_href,
     }
 
 
-def remote_author(actor_id: str | None, username: str | None) -> tuple[str, str]:
-    """Return the handle and local profile path of a peer's account."""
+def local_author(username: str, *, display_name: str = "", avatar: str = "") -> dict:
+    """Return how a card names one of this server's own accounts."""
+    if not username:
+        return {}
+    return {
+        # No host: an account of ours is named here the way it is named
+        # everywhere else on the site, and the host would be the site itself.
+        "handle": f"@{username}",
+        "name": display_name or username,
+        "url": reverse("actor", args=[username]),
+        "avatar": avatar or "",
+        "is_local": True,
+    }
+
+
+def remote_author(
+    actor_id: str | None,
+    username: str | None,
+    *,
+    display_name: str = "",
+    avatar: str = "",
+) -> dict:
+    """Return how a card names a peer's account.
+
+    The host is part of the handle here and not on a local one: two people can
+    hold the same name on two servers, and a feed that mixes both is exactly
+    where telling them apart matters.
+    """
+    if not username:
+        return {}
     host = urlparse(actor_id or "").hostname or ""
-    if not host or not username:
-        return (f"@{username}" if username else ""), ""
-    return f"@{username}", reverse("remote_profile", args=[host, username])
+    return {
+        "handle": f"@{username}@{host}" if host else f"@{username}",
+        "name": display_name or username,
+        # Their page on this server, so reading a peer never leaves the site.
+        "url": reverse("remote_profile", args=[host, username]) if host else "",
+        "avatar": avatar or "",
+        "is_local": False,
+    }

@@ -167,6 +167,18 @@ Notes gathered this way feed the "subscribed" timeline and the remote profile's 
 
 A `Like` or an `Announce` on a local note is kept whoever left it — somebody who likes a post is not somebody this server follows — and published by the note's `likes` and `shares` collections (ActivityPub §5.7 and §5.8). A mark naming a note this server does not serve is acknowledged and dropped, so the collections cannot be filled with marks on objects nobody here published; the same mark twice leaves one row, keyed on its id; and an `Undo` takes back only what its own sender left.
 
+### Answering, liking and boosting from here
+
+The same three verbs go the other way. `POST /posts/like`, `POST /posts/boost` and `POST /posts/reply` are the endpoints behind the strip of controls under every post, and each refuses any note this server does not already hold — otherwise a form field would be choosing the address the server signs a request to.
+
+- A **`Like`** is addressed to the account the post is attributed to and to nobody else. Its id is a fragment of the actor document (`<actor>#likes/<uuid>`), the form Mastodon mints and peers send us; it is never dereferenced, only named by the `Undo` that takes it back.
+- An **`Announce`** is a post of its own: `to` the public collection, `cc` the sender's followers and the original author, carrying a `published` time — a server handed one without it has nowhere to file it. It is delivered through the same retrying fanout every post uses, and appears in the actor's outbox.
+- A **reply** is a `Create` carrying a `Note` with `inReplyTo`, addressed to the post's author and `cc` public. It is not fanned out to followers, and it is filtered out of the timelines and the profile pages: an answer is read under what it answers.
+
+Taking a mark back sends the `Undo` that names the activity that made it (ActivityPub §7.12), to the same recipients; an `Undo` of an `Announce` also marks the boost deleted so it stops being served.
+
+A post that came from another server is drawn on a page of this one, at `/posts/<id>`, which is what "open on this server" opens and what a reply or a like of ours hangs from. The page names the original as its `rel="canonical"` and says plainly that only the part of the conversation that reached this server is shown. Counts under such a post are what this server knows — its own members' marks, plus what peers delivered here — and not what the original server would show.
+
 ## Installable web app
 
 Every page advertises a web app manifest and registers a service worker, so MovieBuff installs from the browser and opens full screen from the home screen of a phone. It starts at `/`, which sends whoever is signed in to their own page and shows everyone else the landing page. Three endpoints serve it:

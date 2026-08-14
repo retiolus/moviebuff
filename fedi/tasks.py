@@ -667,6 +667,58 @@ def send_undo_follow(self, actor_id, target_actor_id, follow_ap_id):
     raise self.retry(countdown=_calc_backoff(self.request.retries + 1))
 
 
+@shared_task(bind=True, max_retries=MAX_RETRY)
+def send_to_actor(self, actor_id, target_actor_id, payload):
+    """Deliver one activity to one account's inbox, retrying with backoff.
+
+    What a Like, a boost and a reply all need and a follower fanout does not: a
+    single recipient who is not a follower and has no :class:`FediFollower` row
+    to read an inbox from, so the inbox is fetched from their actor document.
+    """
+    try:
+        actor = FediActor.objects.select_related("user").get(id=actor_id)
+    except FediActor.DoesNotExist:
+        return False
+
+    kind = payload.get("type", "") if isinstance(payload, dict) else ""
+    log_evt("direct.send.attempt", ap_type=kind, remote_actor=target_actor_id)
+    try:
+        target_inbox = inbox_for(fetch_actor(target_actor_id))
+    except HttpSignatureError as exc:
+        if self.request.retries >= MAX_RETRY:
+            log_evt(
+                "direct.send.failed",
+                ap_type=kind,
+                remote_actor=target_actor_id,
+                error=str(exc),
+            )
+            return False
+        raise self.retry(exc=exc, countdown=_calc_backoff(self.request.retries + 1))
+
+    if not target_inbox:
+        log_evt(
+            "direct.send.failed",
+            ap_type=kind,
+            remote_actor=target_actor_id,
+            error="no inbox",
+        )
+        return False
+
+    resp = post_activity(actor, target_inbox, payload)
+    status = getattr(resp, "status_code", None)
+    if resp is not None and 200 <= status < 300:
+        log_evt(
+            "direct.send.sent", ap_type=kind, remote_actor=target_actor_id, status=status
+        )
+        return True
+    if self.request.retries >= MAX_RETRY:
+        log_evt(
+            "direct.send.failed", ap_type=kind, remote_actor=target_actor_id, status=status
+        )
+        return False
+    raise self.retry(countdown=_calc_backoff(self.request.retries + 1))
+
+
 # How many stretches of one account's outbox a single visit may set off. At the
 # stretch the sync reads this is far more history than any real account has; it
 # is here so that an outbox paging without end costs a bounded amount of work.

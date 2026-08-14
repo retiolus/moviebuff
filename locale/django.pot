@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-15 00:17+0200\n"
+"POT-Creation-Date: 2026-08-15 01:37+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -17,6 +17,18 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
+
+#: fedi/forms.py
+msgid "Your reply"
+msgstr ""
+
+#: fedi/forms.py
+msgid "Say something back"
+msgstr ""
+
+#: fedi/forms.py
+msgid "An empty reply says nothing. Write something."
+msgstr ""
 
 #: fedi/templates/fedi/components/follow_button.html
 msgid "Following"
@@ -134,11 +146,34 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: fedi/templates/fedi/note.html
+#: moviebuff/templates/moviebuff/partials/activity_actions.html
+msgid "Reply"
+msgstr ""
+
+#: fedi/templates/fedi/note.html
+msgid "Turn federation on in your settings to reply."
+msgstr ""
+
+#: fedi/templates/fedi/note.html
+msgid "Sign in to reply"
+msgstr ""
+
+#: fedi/templates/fedi/note.html
+msgid ""
+"This post lives on its original server. Only the part of the conversation "
+"that reached this one is shown."
+msgstr ""
+
+#: fedi/templates/fedi/note.html
+#: moviebuff/templates/moviebuff/partials/activity_menu.html
+msgid "Open the original post"
+msgstr ""
+
+#: fedi/templates/fedi/note.html
 msgid "Nobody has replied yet."
 msgstr ""
 
-#: fedi/templates/fedi/partials/reply_item.html
-#: moviebuff/templates/moviebuff/partials/activity_card.html movies/views.py
+#: fedi/templates/fedi/partials/reply_item.html movies/views.py
 #, python-format
 msgid "%(age)s ago"
 msgstr ""
@@ -221,6 +256,14 @@ msgstr ""
 #: fedi/views.py
 #, python-format
 msgid "Follow request to %(handle)s withdrawn."
+msgstr ""
+
+#: fedi/views.py
+msgid "That reply could not be sent."
+msgstr ""
+
+#: fedi/views.py
+msgid "Your reply has been sent."
 msgstr ""
 
 #: imports/forms.py
@@ -1047,37 +1090,80 @@ msgstr ""
 msgid "Apply"
 msgstr ""
 
-#: moviebuff/templates/moviebuff/partials/activity_card.html
-#, python-format
-msgid "watched %(day)s"
-msgstr ""
-
-#: moviebuff/templates/moviebuff/partials/activity_card.html movies/views.py
-msgid "Permalink"
-msgstr ""
-
-#: moviebuff/templates/moviebuff/partials/activity_card.html movies/views.py
+#: moviebuff/templates/moviebuff/partials/activity_actions.html movies/views.py
 #, python-format
 msgid "%(count)s reply"
 msgid_plural "%(count)s replies"
 msgstr[0] ""
 msgstr[1] ""
 
-#: moviebuff/templates/moviebuff/partials/activity_card.html
+#: moviebuff/templates/moviebuff/partials/activity_actions.html
+msgid "Undo boost"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/partials/activity_actions.html
+msgid "Boost"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/partials/activity_actions.html
+msgid "Undo like"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/partials/activity_actions.html
+msgid "Like"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/partials/activity_actions.html
+#, python-format
+msgid "%(count)s boost"
+msgid_plural "%(count)s boosts"
+msgstr[0] ""
+msgstr[1] ""
+
+#: moviebuff/templates/moviebuff/partials/activity_actions.html
+#, python-format
+msgid "%(count)s like"
+msgid_plural "%(count)s likes"
+msgstr[0] ""
+msgstr[1] ""
+
+#: moviebuff/templates/moviebuff/partials/activity_byline.html
 msgctxt "who may read a post"
 msgid "Public"
 msgstr ""
 
-#: moviebuff/templates/moviebuff/partials/activity_card.html
+#: moviebuff/templates/moviebuff/partials/activity_byline.html
 msgctxt "who may read a post"
 msgid "Followers"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/partials/activity_card.html
+#, python-format
+msgid "watched %(day)s"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/partials/activity_menu.html
+msgctxt "post menu"
+msgid "More"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/partials/activity_menu.html
+msgid "Open on this server"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/partials/activity_menu.html
+msgid "Link copied"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/partials/activity_menu.html
+msgid "Copy link"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/partials/activity_menu.html
 msgid "Delete this activity for everyone?"
 msgstr ""
 
-#: moviebuff/templates/moviebuff/partials/activity_card.html
+#: moviebuff/templates/moviebuff/partials/activity_menu.html
 #: movies/templates/movies/components/review_row.html
 #: tv/templates/tv/components/watch_row.html
 msgid "Delete"
@@ -1315,7 +1401,7 @@ msgstr ""
 
 #: movies/templates/movies/components/remote_review_row.html
 #: tv/templates/tv/components/remote_review_row.html
-msgid "Read it where it was written"
+msgid "Read it on the original page"
 msgstr ""
 
 #: movies/templates/movies/components/review_row.html
@@ -1490,6 +1576,10 @@ msgstr ""
 
 #: movies/templates/movies/view_custom_watchlist.html
 msgid "Find one"
+msgstr ""
+
+#: movies/views.py
+msgid "Permalink"
 msgstr ""
 
 #: movies/views.py tv/views.py

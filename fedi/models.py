@@ -498,3 +498,55 @@ class FediShare(models.Model):
         return f"Share<{self.ap_id}> → {self.parent_note_id}"
 
 
+class FediMark(models.Model):
+    """A ``Like`` or an ``Announce`` one of this server's accounts put on a post.
+
+    The other way round from :class:`FediLike` and :class:`FediShare`, which
+    hold what peers put on ours. Both kinds count towards the same numbers on a
+    card, and one table for both marks is what lets a page ask for them at once.
+
+    The post is named by its IRI rather than by a foreign key: it may be ours or
+    a peer's, and the two are kept in different tables. Taking a mark back
+    deletes the row, so a post carries only the marks that still stand — and the
+    activity that put it there is remembered until then, because an ``Undo``
+    has to name it (ActivityPub §7.12).
+    """
+
+    LIKE = "Like"
+    ANNOUNCE = "Announce"
+    KIND_CHOICES = [(LIKE, "Like"), (ANNOUNCE, "Announce")]
+
+    actor = models.ForeignKey(FediActor, on_delete=models.CASCADE, related_name="marks")
+    kind = models.CharField(max_length=10, choices=KIND_CHOICES)
+    object_id = models.CharField(max_length=NOTE_ID_MAX, db_index=True)
+    ap_id = models.URLField(unique=True)
+    # The Announce this server published, so an Undo of it reaches the same
+    # followers the boost did. A Like is addressed to one inbox and needs none.
+    activity = models.ForeignKey(
+        FediActivity,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="marks",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        constraints = [
+            # Liking something twice is liking it once. Enforced here rather
+            # than in the view, because two taps on a slow phone are two
+            # requests and the second one is already on its way.
+            models.UniqueConstraint(
+                fields=["actor", "kind", "object_id"], name="uniq_own_mark"
+            ),
+        ]
+        indexes = [
+            # How a page of posts counts them: every mark on this screenful.
+            models.Index(fields=["object_id", "kind"]),
+        ]
+
+    def __str__(self):  # pragma: no cover - trivial
+        return f"{self.kind}<{self.ap_id}> → {self.object_id}"
+
+

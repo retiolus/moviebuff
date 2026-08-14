@@ -32,14 +32,19 @@ from fedi.models import (
 from django.urls import reverse
 from django.conf import settings
 from urllib.parse import urlparse
-from fedi.views import TIMELINE_PAGE_SIZE
-from fedi.cards import build_card
+from fedi.views import TIMELINE_PAGE_SIZE, acting_actor
+from fedi.cards import build_card, local_author
 from fedi.utils_remote import (
     local_movie_id,
     local_movie_id_in,
 )
 from fedi.utils import enqueue_fanout, ap_actor
-from fedi.selectors import follow_counts, follow_panel, newest_per_note
+from fedi.selectors import (
+    follow_counts,
+    follow_panel,
+    newest_per_note,
+    reactions_for,
+)
 from moviebuff.pagination import page_of, paged_render
 from moviebuff.shelves import (
     ACTIVITY,
@@ -319,6 +324,9 @@ def _profile_activities(actor, *, include_followers: bool):
     qs = actor.activities.filter(
         type__in=["Create", "Update"],
         payload__object__type="Note",
+        # An answer belongs under what it answers, not on a page of films
+        # somebody watched, where it would sit with nothing to answer.
+        payload__object__inReplyTo__isnull=True,
         deleted_at__isnull=True,
     )
     if not include_followers:
@@ -400,6 +408,12 @@ def _activity_page(request, actor, *, include_followers: bool, shelf: str = ""):
         .annotate(c=Count("id"))
     }
 
+    owner = getattr(actor, "user", None)
+    author = local_author(
+        getattr(owner, "username", ""),
+        avatar=getattr(getattr(owner, "userprofile", None), "avatar_url", "") or "",
+    )
+    reactions = reactions_for(note_ids, acting_actor(request))
     activities = []
     for act in page_obj.object_list:
         obj = act["payload"].get("object", {})
@@ -411,6 +425,8 @@ def _activity_page(request, actor, *, include_followers: bool, shelf: str = ""):
                 created=act["created_at"],
                 replies=reply_counts.get(obj.get("id"), 0),
                 visibility=act["visibility"],
+                author=author,
+                reactions=reactions.get(obj.get("id")),
             )
         )
     return page_obj, next_page_url, activities

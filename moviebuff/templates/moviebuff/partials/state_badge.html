@@ -12,12 +12,16 @@ Takes `state`: "watched" or "watchlist" for a movie; a show adds "watching"
 (under way) and "dropped" (given up). These read in the singular — one card, one
 title — unlike the tab labels that share their wording.
 {% endcomment %}
+{% comment %}
+The word is wrapped so that somewhere too narrow to hold it can drop it and keep
+the glyph, without dropping what the glyph means for whoever cannot see it.
+{% endcomment %}
 {% if state == 'watchlist' %}
-    <span class="state-badge state-watchlist"><i class="bi bi-bookmark-fill" aria-hidden="true"></i>{% translate "Watchlist" context "activity badge" %}</span>
+    <span class="state-badge state-watchlist"><i class="bi bi-bookmark-fill" aria-hidden="true"></i><span class="state-badge-label">{% translate "Watchlist" context "activity badge" %}</span></span>
 {% elif state == 'watched' %}
-    <span class="state-badge state-watched"><i class="bi bi-eye-fill" aria-hidden="true"></i>{% translate "Watched" context "activity badge" %}</span>
+    <span class="state-badge state-watched"><i class="bi bi-eye-fill" aria-hidden="true"></i><span class="state-badge-label">{% translate "Watched" context "activity badge" %}</span></span>
 {% elif state == 'watching' %}
-    <span class="state-badge state-watching"><i class="bi bi-play-circle-fill" aria-hidden="true"></i>{% translate "Watching" context "activity badge" %}</span>
+    <span class="state-badge state-watching"><i class="bi bi-play-circle-fill" aria-hidden="true"></i><span class="state-badge-label">{% translate "Watching" context "activity badge" %}</span></span>
 {% elif state == 'dropped' %}
-    <span class="state-badge state-dropped"><i class="bi bi-x-circle" aria-hidden="true"></i>{% translate "Dropped" context "activity badge" %}</span>
+    <span class="state-badge state-dropped"><i class="bi bi-x-circle" aria-hidden="true"></i><span class="state-badge-label">{% translate "Dropped" context "activity badge" %}</span></span>
 {% endif %}

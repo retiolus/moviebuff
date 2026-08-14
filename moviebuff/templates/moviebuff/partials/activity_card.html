@@ -3,8 +3,21 @@
 One activity, built from what the note carries as fields. The sentence a note
 also carries is written for servers that cannot read those fields, and is only
 shown here when there is nothing else to show.
+
+Three bands, in the order a card is read: who posted it, what it is about, and
+what may be done with it. The badge saying what the title is to them sits at the
+head, hard against the right edge — it used to follow the title, which put it in
+a different place on every card and moved it again whenever a long one wrapped.
 {% endcomment %}
-<div class="{{ outer_class|default:'list-group-item py-3' }}">
+<div class="{{ outer_class|default:'list-group-item py-3' }} activity-card">
+    <div class="activity-head">
+        {% include 'moviebuff/partials/activity_byline.html' with author=card.author created=card.created visibility=card.visibility %}
+        <div class="activity-head-end">
+            {% include 'moviebuff/partials/state_badge.html' with state=card.state %}
+            {% include 'moviebuff/partials/activity_menu.html' %}
+        </div>
+    </div>
+
     <div class="d-flex gap-3">
         <div class="activity-poster flex-shrink-0">
             <div class="ratio ratio-2x3">
@@ -26,22 +39,16 @@ shown here when there is nothing else to show.
             </div>
         </div>
         <div class="flex-grow-1 min-w-0">
-            {% if card.headline or card.state %}
-            {% comment %}
-            The badge qualifies the title, so it sits with it. Baseline, not centre:
-            a badge beside a word should sit on the line the word sits on. On a
-            narrow screen a long title wraps and takes the badge down with it.
-            {% endcomment %}
-            <p class="mb-1 d-flex flex-wrap align-items-baseline gap-2">
-                {% if card.headline %}
-                    <a href="{{ card.href }}" class="fw-semibold link-body-emphasis text-decoration-none">{{ card.headline }}</a>
-                {% endif %}
-                {% include 'moviebuff/partials/state_badge.html' with state=card.state %}
+            {% if card.headline %}
+            <p class="mb-1">
+                <a href="{{ card.href }}" class="fw-semibold link-body-emphasis text-decoration-none">{{ card.headline }}</a>
             </p>
             {% endif %}
 
             {% if card.rating is not None or card.watched_date %}
-            {# The grade, then the day it was seen. #}
+            {% comment %}The grade, then the day it was seen — a calendar day and
+            not a moment, so unlike the posting time it is not moved into the
+            reader's timezone. It was that day where it happened.{% endcomment %}
             <p class="mb-1 small d-flex flex-wrap align-items-center gap-2">
                 {% if card.rating is not None %}{% stars card.rating %}{% endif %}
                 {% if card.watched_date %}
@@ -53,44 +60,8 @@ shown here when there is nothing else to show.
             {% if card.review %}<p class="mb-1">{{ card.review|linebreaksbr }}</p>{% endif %}
 
             {% if card.content_html %}<div class="mb-1">{{ card.content_html }}</div>{% endif %}
-
-            {% comment %}
-            The dots between these were typed into the line, so a piece that did
-            not apply left its separator behind. Each is its own item now, and
-            the separator belongs to the item that follows one.
-            {% endcomment %}
-            <p class="mb-0 small text-secondary activity-meta">
-                {% if card.author_handle %}
-                    <span>{% if card.author_url %}<a href="{{ card.author_url }}">{{ card.author_handle }}</a>{% else %}{{ card.author_handle }}{% endif %}</span>
-                {% endif %}
-                {% if card.created %}
-                    <span><time datetime="{{ card.created|date:'c' }}" title="{{ card.created|date:'Y-m-d H:i' }}">{% blocktranslate with age=card.created|timesince %}{{ age }} ago{% endblocktranslate %}</time></span>
-                {% endif %}
-                {% comment %}On the note's own page both of these link to the
-                page being read, and the replies they count are already below
-                it.{% endcomment %}
-                {% if card.note_id and not is_permalink %}
-                    <span><a href="{{ card.note_id }}">{% translate "Permalink" %}</a></span>
-                    <span><a href="{{ card.note_id }}">{% blocktranslate count count=card.replies %}{{ count }} reply{% plural %}{{ count }} replies{% endblocktranslate %}</a></span>
-                {% endif %}
-                {% if card.visibility == 'public' %}<span>{% translate "Public" context "who may read a post" %}</span>
-                {% elif card.visibility == 'followers' %}<span>{% translate "Followers" context "who may read a post" %}</span>
-                {% endif %}
-            </p>
-
-            {% if delete_url and card.note_id %}
-            <div class="mt-2">
-                <form method="post" action="{{ delete_url }}" class="d-inline">
-                    {% csrf_token %}
-                    <input type="hidden" name="note_id" value="{{ card.note_id }}">
-                    {# An apostrophe is ordinary in French and would close the JS string. #}
-                    {% translate "Delete this activity for everyone?" as confirm_text %}
-                    <button type="submit" class="btn btn-sm btn-outline-danger" onclick="return confirm('{{ confirm_text|escapejs }}');">
-                        <i class="bi bi-trash"></i> {% translate "Delete" %}
-                    </button>
-                </form>
-            </div>
-            {% endif %}
         </div>
     </div>
+
+    {% include 'moviebuff/partials/activity_actions.html' with post=card here=request.get_full_path %}
 </div>

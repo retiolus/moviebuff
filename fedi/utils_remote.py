@@ -25,6 +25,17 @@ def _local_host() -> str:
     return (urlparse(settings.ACTIVITYPUB_DOMAIN).hostname or "").lower()
 
 
+def is_local_iri(iri: str | None) -> bool:
+    """Whether an address names something this server published.
+
+    What separates a post we hold the original of from one we hold a copy of,
+    and so what decides whether it has a second address to be read at.
+    """
+    if not iri:
+        return False
+    return (urlparse(iri).hostname or "").lower() == _local_host()
+
+
 def local_movie_id(url: str | None) -> int | None:
     """Return the movie ``url`` names, but only when this server serves it.
 

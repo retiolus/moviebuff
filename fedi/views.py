@@ -32,6 +32,7 @@ from .models import (
     FediReply,
     FediRemoteState,
     FediLike,
+    FediMark,
     FediShare,
     FediRemoteActor,
     FediRemoteActivity,
@@ -54,10 +55,11 @@ from .utils import (
     save_activity,
 )
 from .utils_remote import (
+    is_local_iri,
     local_movie_id,
     local_movie_id_in,
 )
-from .cards import WATCHED, WATCHLIST, build_card, remote_author
+from .cards import WATCHED, WATCHLIST, build_card, local_author, remote_author
 from .tasks import (
     _queue,
     backfill_posts,
@@ -69,7 +71,9 @@ from .services.movies import ensure_movie_from_note
 from .shelves import peer_shelves
 from .services.notes import note_document
 from .services.remote_sync import actor_defaults, sync_is_due
-from .services.replies import local_note_activity
+from .forms import ReplyForm
+from .services.reactions import put_mark, take_mark
+from .services.replies import local_note_activity, post_reply
 from .utils_actor import canonicalize_local_actor
 from fedi.selectors import (
     FOLLOW_LIST_PAGE_SIZE,
@@ -79,6 +83,7 @@ from fedi.selectors import (
     follow_panel,
     follow_rows,
     newest_per_note,
+    reactions_for,
     relations_of,
 )
 from fedi.swr import schedule_revalidation
@@ -156,6 +161,9 @@ def subscribed_timeline(request):
                 actor__actor_id__in=following_ids,
                 type__in=["Create", "Update"],
                 payload__object__type="Note",
+                # An answer belongs under what it answers. Half a conversation
+                # between two people, in a feed of films, reads as nothing.
+                payload__object__inReplyTo__isnull=True,
                 deleted_at__isnull=True,
                 visibility__in=["public", "followers"],
                 # A feed says what is happening. Somebody importing a decade of
@@ -171,6 +179,7 @@ def subscribed_timeline(request):
             "created_at",
             "visibility",
             "actor__user__username",
+            "actor__user__userprofile__avatar_url",
             "actor__actor_id",
         )
     )
@@ -189,6 +198,7 @@ def subscribed_timeline(request):
             "created_at",
             "remote_actor__username",
             "remote_actor__display_name",
+            "remote_actor__avatar_url",
             "remote_actor__id",
         )
     )
@@ -224,20 +234,29 @@ def subscribed_timeline(request):
         .values("parent_note_id")
         .annotate(c=Count("id"))
     }
+    reactions = reactions_for(note_ids, acting_actor(request))
     activities = []
     for act in page_obj.object_list:
         obj = act["payload"].get("object", {})
         mid = note_movies.get(obj.get("id"))
+        # A post of ours is at home under its own id; a peer's is drawn on a
+        # page of this server's own, and that is the address the card carries.
+        local_url = ""
         if "actor__user__username" in act:
-            username = act["actor__user__username"]
-            handle = f"@{username}"
-            author_url = reverse("actor", args=[username])
+            author = local_author(
+                act["actor__user__username"],
+                avatar=act.get("actor__user__userprofile__avatar_url") or "",
+            )
             visibility = act["visibility"]
         else:
-            handle, author_url = remote_author(
-                act.get("remote_actor__id"), act.get("remote_actor__username")
+            author = remote_author(
+                act.get("remote_actor__id"),
+                act.get("remote_actor__username"),
+                display_name=act.get("remote_actor__display_name") or "",
+                avatar=act.get("remote_actor__avatar_url") or "",
             )
             visibility = "public"
+            local_url = reverse("remote_note", args=[act["id"]])
         activities.append(
             build_card(
                 obj,
@@ -245,8 +264,9 @@ def subscribed_timeline(request):
                 created=act["created_at"],
                 replies=reply_counts.get(obj.get("id"), 0),
                 visibility=visibility,
-                author_handle=handle,
-                author_url=author_url,
+                author=author,
+                local_url=local_url,
+                reactions=reactions.get(obj.get("id")),
             )
         )
     context = {
@@ -271,6 +291,8 @@ def local_timeline(request):
             FediActivity.objects.filter(
                 type__in=["Create", "Update"],
                 payload__object__type="Note",
+                # See the feed above: an answer is read under what it answers.
+                payload__object__inReplyTo__isnull=True,
                 deleted_at__isnull=True,
                 visibility="public",
                 # See the subscribed feed: an import is a record, not news.
@@ -284,6 +306,7 @@ def local_timeline(request):
             "created_at",
             "visibility",
             "actor__user__username",
+            "actor__user__userprofile__avatar_url",
         )
     )
     page_obj, next_page_url = page_of(request, qs, TIMELINE_PAGE_SIZE)
@@ -313,11 +336,11 @@ def local_timeline(request):
         .values("parent_note_id")
         .annotate(c=Count("id"))
     }
+    reactions = reactions_for(note_ids, acting_actor(request))
     activities = []
     for act in page_obj.object_list:
         obj = act["payload"].get("object", {})
         mid = note_movies.get(obj.get("id"))
-        username = act["actor__user__username"]
         activities.append(
             build_card(
                 obj,
@@ -325,8 +348,11 @@ def local_timeline(request):
                 created=act["created_at"],
                 replies=reply_counts.get(obj.get("id"), 0),
                 visibility=act["visibility"],
-                author_handle=f"@{username}",
-                author_url=reverse("actor", args=[username]),
+                author=local_author(
+                    act["actor__user__username"],
+                    avatar=act.get("actor__user__userprofile__avatar_url") or "",
+                ),
+                reactions=reactions.get(obj.get("id")),
             )
         )
     context = {
@@ -403,7 +429,7 @@ def remote_profile(request, actor_host, username):
     rows = notes.filter(action=desired_action) if desired_action else notes
     page_obj, next_page_url = page_of(
         request,
-        rows.order_by("-created_at").values("payload", "created_at"),
+        rows.order_by("-created_at").values("id", "payload", "created_at"),
         TIMELINE_PAGE_SIZE,
     )
 
@@ -435,6 +461,13 @@ def remote_profile(request, actor_host, username):
         .annotate(c=Count("id"))
     }
 
+    reactions = reactions_for(note_ids, acting_actor(request))
+    author = remote_author(
+        remote_actor.id,
+        remote_actor.username,
+        display_name=remote_actor.display_name,
+        avatar=remote_actor.avatar_url,
+    )
     activities = []
     for act in page_obj.object_list:
         obj = act["payload"].get("object", {})
@@ -445,6 +478,9 @@ def remote_profile(request, actor_host, username):
                 movie=movies.get(mid) if mid else None,
                 created=act["created_at"],
                 replies=reply_counts.get(obj.get("id"), 0),
+                author=author,
+                local_url=reverse("remote_note", args=[act["id"]]),
+                reactions=reactions.get(obj.get("id")),
             )
         )
 
@@ -1301,6 +1337,222 @@ def activity(request, activity_id):
     return response
 
 
+def acting_actor(request):
+    """Return the account acting, or ``None`` when it may not act out there.
+
+    Federation is a setting a member can turn off, and an account with it off
+    has no business putting a Like on somebody else's server.
+    """
+    if not request.user.is_authenticated:
+        return None
+    actor = getattr(request.user, "fediactor", None)
+    if actor is None or not get_or_create_profile(request.user).fedi_enabled:
+        return None
+    return actor
+
+
+def _action_bar(request, note_id: str, actor):
+    """Render the strip of counts under a post, as it stands right now."""
+    tally = reactions_for([note_id], actor).get(note_id, {})
+    post = {
+        "note_id": note_id,
+        "permalink": _page_here_for(note_id),
+        "replies": FediReply.objects.filter(
+            parent_note_id=note_id, deleted_at__isnull=True
+        ).count(),
+        **tally,
+    }
+    return render(
+        request,
+        "moviebuff/partials/activity_actions.html",
+        {"post": post, "here": request.POST.get("next", "")},
+    )
+
+
+def _page_here_for(note_id: str) -> str:
+    """Return this server's page for a post, whoever published it."""
+    if is_local_iri(note_id):
+        return note_id
+    row = (
+        FediRemoteActivity.objects.filter(object_id=note_id)
+        .order_by("-created_at")
+        .first()
+    )
+    return reverse("remote_note", args=[row.id]) if row else ""
+
+
+def _toggle_mark(request, kind: str):
+    """Put a mark on a post or take it back, and answer with the new counts."""
+    if not settings.ACTIVITYPUB_ENABLED:
+        raise Http404
+    actor = acting_actor(request)
+    if actor is None:
+        raise Http404
+    note_id = normalize_ap_id(request.POST.get("note_id", ""))
+    if not take_mark(actor, kind, note_id) and put_mark(actor, kind, note_id) is None:
+        # Nothing here by that name, so nothing to mark.
+        raise Http404
+
+    if request.headers.get("HX-Request"):
+        return _action_bar(request, note_id, actor)
+    # Unscripted, the page is drawn again from where the reader was standing.
+    back = request.POST.get("next", "")
+    if not url_has_allowed_host_and_scheme(back, allowed_hosts=None):
+        back = _page_here_for(note_id) or "/"
+    return redirect(back)
+
+
+@require_POST
+@login_required
+def reply_post(request):
+    """Answer a post, and put the reader back on the thread they answered in."""
+    if not settings.ACTIVITYPUB_ENABLED:
+        raise Http404
+    actor = acting_actor(request)
+    if actor is None:
+        raise Http404
+
+    form = ReplyForm(request.POST)
+    if not form.is_valid():
+        # Nothing was sent anywhere, so say what went wrong and give the words
+        # back rather than dropping them.
+        messages.error(
+            request,
+            " ".join(form.errors.get("content", []))
+            or _("That reply could not be sent."),
+        )
+        return redirect(
+            _page_here_for(normalize_ap_id(request.POST.get("note_id", ""))) or "/"
+        )
+
+    note_id = normalize_ap_id(form.cleaned_data["note_id"])
+    reply = post_reply(actor, note_id, form.cleaned_data["content"])
+    if reply is None:
+        raise Http404
+    messages.success(request, _("Your reply has been sent."))
+    return redirect(f"{_page_here_for(note_id) or '/'}#reply-{reply.id}")
+
+
+@require_POST
+@login_required
+def like_post(request):
+    """Like a post, or take the like back (ActivityStreams "Like")."""
+    return _toggle_mark(request, FediMark.LIKE)
+
+
+@require_POST
+@login_required
+def boost_post(request):
+    """Boost a post to this account's followers, or take the boost back."""
+    return _toggle_mark(request, FediMark.ANNOUNCE)
+
+
+def _reply_form(request, note_id: str):
+    """Return the box for answering a post, or ``None`` when nobody can.
+
+    Nobody signed in, or signed in with federation switched off: either way an
+    answer has nowhere to go, and the page says so instead of taking one.
+    """
+    actor = acting_actor(request)
+    return ReplyForm(initial={"note_id": note_id}) if actor else None
+
+
+def _reply_tree(note_id: str) -> list:
+    """Return what was said back to a note, as roots each carrying its answers.
+
+    Flat in the database and a tree on the page: a reply names the one it
+    answers, and the page has to nest them. A reply whose parent is missing —
+    it was taken down, or never reached us — is shown at the root rather than
+    dropped, because it is still something somebody said about this post.
+    """
+    replies = list(
+        FediReply.objects.filter(parent_note_id=note_id, deleted_at__isnull=True)
+        .select_related("parent_reply")
+        .order_by("published", "id")
+    )
+    schedule_revalidation([(r.ap_id, FediRemoteState.REPLY) for r in replies])
+
+    nodes_by_id = {}
+    roots = []
+    for reply in replies:
+        reply.child_nodes = []
+        nodes_by_id[reply.id] = reply
+    for reply in replies:
+        parent = (
+            nodes_by_id.get(reply.parent_reply_id) if reply.parent_reply_id else None
+        )
+        if parent is not None:
+            parent.child_nodes.append(reply)
+        else:
+            roots.append(reply)
+    return roots
+
+
+def remote_note(request, activity_id):
+    """Render a peer's post on a page of this server's own.
+
+    A post read here needs an address here: it is what "open on this server"
+    opens, and where anything this server has to say about the post hangs from.
+    The origin stays one click away, and is where the whole conversation
+    around the post actually is — we hold only the part that reached us.
+
+    A peer's post is stored once per activity and an edit arrives as a second
+    one, so the address minted for the first keeps leading to what the note
+    says now rather than to what it said then.
+    """
+    if not settings.ACTIVITYPUB_ENABLED:
+        raise Http404
+
+    asked_for = get_object_or_404(
+        FediRemoteActivity.objects.select_related("remote_actor"), pk=activity_id
+    )
+    act = asked_for
+    if asked_for.object_id:
+        act = (
+            FediRemoteActivity.objects.filter(object_id=asked_for.object_id)
+            .select_related("remote_actor")
+            .order_by("-created_at")
+            .first()
+            or asked_for
+        )
+
+    obj = act.payload.get("object") or {}
+    note_id = obj.get("id") or ""
+    movie = ensure_movie_from_note(obj)
+    if not movie:
+        mid = _movie_id_from_links(obj)
+        movie = Movie.objects.filter(id=mid).first() if mid else None
+
+    peer = act.remote_actor
+    card = build_card(
+        obj,
+        movie=movie,
+        created=act.created_at,
+        replies=FediReply.objects.filter(
+            parent_note_id=note_id, deleted_at__isnull=True
+        ).count(),
+        visibility="public",
+        author=remote_author(
+            peer.id,
+            peer.username,
+            display_name=peer.display_name,
+            avatar=peer.avatar_url,
+        ),
+        local_url=reverse("remote_note", args=[act.id]),
+        reactions=reactions_for([note_id], acting_actor(request)).get(note_id),
+    )
+    return render(
+        request,
+        "fedi/note.html",
+        {
+            "card": card,
+            "note_id": note_id,
+            "reply_tree": _reply_tree(note_id),
+            "reply_form": _reply_form(request, note_id),
+        },
+    )
+
+
 def note_object(request, note_uuid):
     """Render a Note by its canonical object ID."""
     if not settings.ACTIVITYPUB_ENABLED:
@@ -1332,6 +1584,7 @@ def note_object(request, note_uuid):
         parent_note_id=note_id, deleted_at__isnull=True
     ).count()
 
+    owner = getattr(act.actor, "user", None)
     context = {
         "card": build_card(
             obj,
@@ -1339,39 +1592,20 @@ def note_object(request, note_uuid):
             created=act.created_at,
             replies=reply_count,
             visibility=act.visibility,
+            author=local_author(
+                getattr(owner, "username", ""),
+                avatar=getattr(getattr(owner, "userprofile", None), "avatar_url", "")
+                or "",
+            ),
+            reactions=reactions_for([note_id], acting_actor(request)).get(note_id),
         ),
         "note_id": note_id,
-        "owner": getattr(act.actor, "user", None),
+        "owner": owner,
         "movie_id": getattr(movie, "id", None),
+        "reply_tree": _reply_tree(note_id),
+        "reply_form": _reply_form(request, note_id),
     }
 
-    # Replies pour cette note (tri chronologique)
-    replies_qs = (
-        FediReply.objects.filter(parent_note_id=note_id, deleted_at__isnull=True)
-        .select_related("parent_reply")
-        .order_by("published", "id")
-    )
-    replies = list(replies_qs)
-    schedule_revalidation([(r.ap_id, FediRemoteState.REPLY) for r in replies])
-
-    # Construire un arbre (roots = replies top-level ; chaque reply a .children)
-    nodes_by_id = {}
-    roots = []
-    for r in replies:
-        r.child_nodes = []
-        nodes_by_id[r.id] = r
-    for r in replies:
-        if r.parent_reply_id:
-            parent = nodes_by_id.get(r.parent_reply_id)
-            if parent:
-                parent.child_nodes.append(r)
-            else:
-                # Parent manquant (edge-case) → considérer comme racine
-                roots.append(r)
-        else:
-            roots.append(r)
-
-    context["reply_tree"] = roots
     response = render(request, "fedi/note.html", context)
     response["Vary"] = "Accept"
     return response

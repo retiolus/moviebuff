@@ -1,6 +1,7 @@
 {# props: reply, level #}
 {% load i18n %}
-<li class="mb-3">
+{# Named so that sending one can put the reader back on the words they just wrote. #}
+<li class="mb-3" id="reply-{{ reply.id }}">
   <div class="d-flex gap-3">
     <div style="width:40px">
       <div class="ratio ratio-1x1">
