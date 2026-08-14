@@ -441,7 +441,7 @@ class UserActivityTabTests(TestCase):
     def test_activity_tab_renders_timeline_card(self):
         resp = self.client.get(self.url + "?tab=activity")
         self.assertContains(resp, "hello content")
-        self.assertContains(resp, 'class="p-3 border rounded mb-3"')
+        self.assertContains(resp, "activity-card")
 
     def test_activity_tab_shows_delete_for_owner(self):
         self.client.login(username="dave", password="pwd")

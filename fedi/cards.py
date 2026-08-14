@@ -188,8 +188,7 @@ def build_card(
     created=None,
     replies: int = 0,
     visibility: str = "",
-    author_handle: str = "",
-    author_url: str = "",
+    author: dict | None = None,
 ) -> dict:
     """Return everything a card needs, read from the note's fields.
 
@@ -207,8 +206,7 @@ def build_card(
             created=created,
             replies=replies,
             visibility=visibility,
-            author_handle=author_handle,
-            author_url=author_url,
+            author=author,
         )
 
     action = note_action(obj)
@@ -259,8 +257,7 @@ def build_card(
         "replies": replies,
         "created": created,
         "visibility": (visibility or "").lower(),
-        "author_handle": author_handle,
-        "author_url": author_url,
+        "author": author or {},
         "movie_id": getattr(movie, "id", None),
         # Empty unless this server holds the title, which is what tells a
         # permalink whether the trail may step through it. ``href`` cannot: it
@@ -270,7 +267,7 @@ def build_card(
     }
 
 
-def _tv_card(obj: dict, *, created, replies, visibility, author_handle, author_url) -> dict:
+def _tv_card(obj: dict, *, created, replies, visibility, author) -> dict:
     """Return a card for a TV mark, drawn from the show/season/episode it names.
 
     Resolved to the local subject when this server holds it — so the card links
@@ -319,17 +316,49 @@ def _tv_card(obj: dict, *, created, replies, visibility, author_handle, author_u
         "replies": replies,
         "created": created,
         "visibility": (visibility or "").lower(),
-        "author_handle": author_handle,
-        "author_url": author_url,
+        "author": author or {},
         "movie_id": None,
         # See the movie card: empty when the show is not one of ours.
         "local_href": local_href,
     }
 
 
-def remote_author(actor_id: str | None, username: str | None) -> tuple[str, str]:
-    """Return the handle and local profile path of a peer's account."""
+def local_author(username: str, *, display_name: str = "", avatar: str = "") -> dict:
+    """Return how a card names one of this server's own accounts."""
+    if not username:
+        return {}
+    return {
+        # No host: an account of ours is named here the way it is named
+        # everywhere else on the site, and the host would be the site itself.
+        "handle": f"@{username}",
+        "name": display_name or username,
+        "url": reverse("actor", args=[username]),
+        "avatar": avatar or "",
+        "is_local": True,
+    }
+
+
+def remote_author(
+    actor_id: str | None,
+    username: str | None,
+    *,
+    display_name: str = "",
+    avatar: str = "",
+) -> dict:
+    """Return how a card names a peer's account.
+
+    The host is part of the handle here and not on a local one: two people can
+    hold the same name on two servers, and a feed that mixes both is exactly
+    where telling them apart matters.
+    """
+    if not username:
+        return {}
     host = urlparse(actor_id or "").hostname or ""
-    if not host or not username:
-        return (f"@{username}" if username else ""), ""
-    return f"@{username}", reverse("remote_profile", args=[host, username])
+    return {
+        "handle": f"@{username}@{host}" if host else f"@{username}",
+        "name": display_name or username,
+        # Their page on this server, so reading a peer never leaves the site.
+        "url": reverse("remote_profile", args=[host, username]) if host else "",
+        "avatar": avatar or "",
+        "is_local": False,
+    }

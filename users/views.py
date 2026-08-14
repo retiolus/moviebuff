@@ -33,7 +33,7 @@ from django.urls import reverse
 from django.conf import settings
 from urllib.parse import urlparse
 from fedi.views import TIMELINE_PAGE_SIZE
-from fedi.cards import build_card
+from fedi.cards import build_card, local_author
 from fedi.utils_remote import (
     local_movie_id,
     local_movie_id_in,
@@ -400,6 +400,11 @@ def _activity_page(request, actor, *, include_followers: bool, shelf: str = ""):
         .annotate(c=Count("id"))
     }
 
+    owner = getattr(actor, "user", None)
+    author = local_author(
+        getattr(owner, "username", ""),
+        avatar=getattr(getattr(owner, "userprofile", None), "avatar_url", "") or "",
+    )
     activities = []
     for act in page_obj.object_list:
         obj = act["payload"].get("object", {})
@@ -411,6 +416,7 @@ def _activity_page(request, actor, *, include_followers: bool, shelf: str = ""):
                 created=act["created_at"],
                 replies=reply_counts.get(obj.get("id"), 0),
                 visibility=act["visibility"],
+                author=author,
             )
         )
     return page_obj, next_page_url, activities

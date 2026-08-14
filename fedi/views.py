@@ -57,7 +57,7 @@ from .utils_remote import (
     local_movie_id,
     local_movie_id_in,
 )
-from .cards import WATCHED, WATCHLIST, build_card, remote_author
+from .cards import WATCHED, WATCHLIST, build_card, local_author, remote_author
 from .tasks import (
     _queue,
     backfill_posts,
@@ -171,6 +171,7 @@ def subscribed_timeline(request):
             "created_at",
             "visibility",
             "actor__user__username",
+            "actor__user__userprofile__avatar_url",
             "actor__actor_id",
         )
     )
@@ -189,6 +190,7 @@ def subscribed_timeline(request):
             "created_at",
             "remote_actor__username",
             "remote_actor__display_name",
+            "remote_actor__avatar_url",
             "remote_actor__id",
         )
     )
@@ -229,13 +231,17 @@ def subscribed_timeline(request):
         obj = act["payload"].get("object", {})
         mid = note_movies.get(obj.get("id"))
         if "actor__user__username" in act:
-            username = act["actor__user__username"]
-            handle = f"@{username}"
-            author_url = reverse("actor", args=[username])
+            author = local_author(
+                act["actor__user__username"],
+                avatar=act.get("actor__user__userprofile__avatar_url") or "",
+            )
             visibility = act["visibility"]
         else:
-            handle, author_url = remote_author(
-                act.get("remote_actor__id"), act.get("remote_actor__username")
+            author = remote_author(
+                act.get("remote_actor__id"),
+                act.get("remote_actor__username"),
+                display_name=act.get("remote_actor__display_name") or "",
+                avatar=act.get("remote_actor__avatar_url") or "",
             )
             visibility = "public"
         activities.append(
@@ -245,8 +251,7 @@ def subscribed_timeline(request):
                 created=act["created_at"],
                 replies=reply_counts.get(obj.get("id"), 0),
                 visibility=visibility,
-                author_handle=handle,
-                author_url=author_url,
+                author=author,
             )
         )
     context = {
@@ -284,6 +289,7 @@ def local_timeline(request):
             "created_at",
             "visibility",
             "actor__user__username",
+            "actor__user__userprofile__avatar_url",
         )
     )
     page_obj, next_page_url = page_of(request, qs, TIMELINE_PAGE_SIZE)
@@ -317,7 +323,6 @@ def local_timeline(request):
     for act in page_obj.object_list:
         obj = act["payload"].get("object", {})
         mid = note_movies.get(obj.get("id"))
-        username = act["actor__user__username"]
         activities.append(
             build_card(
                 obj,
@@ -325,8 +330,10 @@ def local_timeline(request):
                 created=act["created_at"],
                 replies=reply_counts.get(obj.get("id"), 0),
                 visibility=act["visibility"],
-                author_handle=f"@{username}",
-                author_url=reverse("actor", args=[username]),
+                author=local_author(
+                    act["actor__user__username"],
+                    avatar=act.get("actor__user__userprofile__avatar_url") or "",
+                ),
             )
         )
     context = {
@@ -435,6 +442,12 @@ def remote_profile(request, actor_host, username):
         .annotate(c=Count("id"))
     }
 
+    author = remote_author(
+        remote_actor.id,
+        remote_actor.username,
+        display_name=remote_actor.display_name,
+        avatar=remote_actor.avatar_url,
+    )
     activities = []
     for act in page_obj.object_list:
         obj = act["payload"].get("object", {})
@@ -445,6 +458,7 @@ def remote_profile(request, actor_host, username):
                 movie=movies.get(mid) if mid else None,
                 created=act["created_at"],
                 replies=reply_counts.get(obj.get("id"), 0),
+                author=author,
             )
         )
 
@@ -1332,6 +1346,7 @@ def note_object(request, note_uuid):
         parent_note_id=note_id, deleted_at__isnull=True
     ).count()
 
+    owner = getattr(act.actor, "user", None)
     context = {
         "card": build_card(
             obj,
@@ -1339,9 +1354,16 @@ def note_object(request, note_uuid):
             created=act.created_at,
             replies=reply_count,
             visibility=act.visibility,
+            author=local_author(
+                getattr(owner, "username", ""),
+                avatar=getattr(
+                    getattr(owner, "userprofile", None), "avatar_url", ""
+                )
+                or "",
+            ),
         ),
         "note_id": note_id,
-        "owner": getattr(act.actor, "user", None),
+        "owner": owner,
         "movie_id": getattr(movie, "id", None),
     }
 

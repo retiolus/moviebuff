@@ -76,6 +76,100 @@
 .state-ink-watched { color: var(--state-watched); }
 .state-ink-watchlist { color: var(--state-watchlist); }
 
+/* The head of an activity: who posted it on the left, what the title is to them
+   on the right. The badge is pinned to that edge and never follows the title,
+   which is what used to put it in a different place on every card. */
+.activity-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    margin-bottom: 0.75rem;
+}
+
+.activity-head-end {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    /* Whatever the name does, this keeps its size and its place. */
+    flex-shrink: 0;
+    margin-left: auto;
+}
+
+.activity-byline {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    /* A flex child sizes to its content, so a long display name would push the
+       badge off the card instead of being cut short. */
+    min-width: 0;
+}
+
+.activity-avatar,
+.activity-avatar img,
+.activity-avatar-blank {
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 50%;
+}
+
+.activity-avatar {
+    display: block;
+    flex-shrink: 0;
+}
+
+.activity-avatar img { object-fit: cover; }
+
+.activity-avatar-blank {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--bs-secondary-bg);
+    color: var(--bs-secondary-color);
+}
+
+.activity-byline-text { min-width: 0; }
+
+.activity-name {
+    display: block;
+    font-weight: 600;
+    color: var(--bs-emphasis-color);
+    text-decoration: none;
+    /* One line: a display name is anything its owner typed, and a card is not
+       the place to find out how long that was. */
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.activity-name:hover,
+.activity-name:focus { text-decoration: underline; }
+
+.activity-byline-sub {
+    display: flex;
+    align-items: baseline;
+    gap: 0.4em;
+    font-size: 0.8125rem;
+    color: var(--bs-secondary-color);
+    min-width: 0;
+}
+
+/* The handle is the piece that gives way: the time and the reach are short and
+   fixed, and a peer's handle carries a host that a phone has no room for. */
+.activity-handle {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.activity-byline-sub > time { white-space: nowrap; }
+
+.activity-byline-sub > * + *::before {
+    content: '·';
+    margin-right: 0.4em;
+}
+
+.activity-reach { flex-shrink: 0; }
+
 /* The line under an activity: who, when, and what may be done with it. Its
    pieces come and go — a card on somebody's own page names no author, a card on
    its own page links to no permalink — so the dot between two of them is drawn

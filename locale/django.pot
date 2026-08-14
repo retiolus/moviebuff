@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-15 00:17+0200\n"
+"POT-Creation-Date: 2026-08-15 00:47+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -137,8 +137,7 @@ msgstr[1] ""
 msgid "Nobody has replied yet."
 msgstr ""
 
-#: fedi/templates/fedi/partials/reply_item.html
-#: moviebuff/templates/moviebuff/partials/activity_card.html movies/views.py
+#: fedi/templates/fedi/partials/reply_item.html movies/views.py
 #, python-format
 msgid "%(age)s ago"
 msgstr ""
@@ -1047,6 +1046,16 @@ msgstr ""
 msgid "Apply"
 msgstr ""
 
+#: moviebuff/templates/moviebuff/partials/activity_byline.html
+msgctxt "who may read a post"
+msgid "Public"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/partials/activity_byline.html
+msgctxt "who may read a post"
+msgid "Followers"
+msgstr ""
+
 #: moviebuff/templates/moviebuff/partials/activity_card.html
 #, python-format
 msgid "watched %(day)s"
@@ -1062,16 +1071,6 @@ msgid "%(count)s reply"
 msgid_plural "%(count)s replies"
 msgstr[0] ""
 msgstr[1] ""
-
-#: moviebuff/templates/moviebuff/partials/activity_card.html
-msgctxt "who may read a post"
-msgid "Public"
-msgstr ""
-
-#: moviebuff/templates/moviebuff/partials/activity_card.html
-msgctxt "who may read a post"
-msgid "Followers"
-msgstr ""
 
 #: moviebuff/templates/moviebuff/partials/activity_card.html
 msgid "Delete this activity for everyone?"

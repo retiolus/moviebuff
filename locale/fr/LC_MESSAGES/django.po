@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-15 00:17+0200\n"
+"POT-Creation-Date: 2026-08-15 00:47+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -136,8 +136,7 @@ msgstr[1] "%(counter)s réponses"
 msgid "Nobody has replied yet."
 msgstr "Personne n’a encore répondu."
 
-#: fedi/templates/fedi/partials/reply_item.html
-#: moviebuff/templates/moviebuff/partials/activity_card.html movies/views.py
+#: fedi/templates/fedi/partials/reply_item.html movies/views.py
 #, python-format
 msgid "%(age)s ago"
 msgstr "il y a %(age)s"
@@ -283,7 +282,8 @@ msgstr "Plusieurs titres correspondent exactement à celui-ci."
 msgid ""
 "Nothing came back for %(year)s; this is the same title from another year."
 msgstr ""
-"Rien n'est revenu pour %(year)s ; voici le même titre, mais d'une autre année."
+"Rien n'est revenu pour %(year)s ; voici le même titre, mais d'une autre "
+"année."
 
 #: imports/services.py
 msgid "That is not a source this server can read."
@@ -529,8 +529,8 @@ msgid ""
 "Films and series are both offered: an export that files everything as a film "
 "is not the last word on it."
 msgstr ""
-"Les films et les séries vous sont proposés : un export qui range tout en film "
-"n'a pas le dernier mot là-dessus."
+"Les films et les séries vous sont proposés : un export qui range tout en "
+"film n'a pas le dernier mot là-dessus."
 
 #: imports/templates/imports/find.html moviebuff/pwa/views.py
 #: moviebuff/templates/404.html
@@ -1092,6 +1092,16 @@ msgstr "Ordre croissant. Inverser l'ordre."
 msgid "Apply"
 msgstr "Appliquer"
 
+#: moviebuff/templates/moviebuff/partials/activity_byline.html
+msgctxt "who may read a post"
+msgid "Public"
+msgstr "Public"
+
+#: moviebuff/templates/moviebuff/partials/activity_byline.html
+msgctxt "who may read a post"
+msgid "Followers"
+msgstr "Abonnés"
+
 #: moviebuff/templates/moviebuff/partials/activity_card.html
 #, python-format
 msgid "watched %(day)s"
@@ -1107,16 +1117,6 @@ msgid "%(count)s reply"
 msgid_plural "%(count)s replies"
 msgstr[0] "%(count)s réponse"
 msgstr[1] "%(count)s réponses"
-
-#: moviebuff/templates/moviebuff/partials/activity_card.html
-msgctxt "who may read a post"
-msgid "Public"
-msgstr "Public"
-
-#: moviebuff/templates/moviebuff/partials/activity_card.html
-msgctxt "who may read a post"
-msgid "Followers"
-msgstr "Abonnés"
 
 #: moviebuff/templates/moviebuff/partials/activity_card.html
 msgid "Delete this activity for everyone?"
