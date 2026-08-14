@@ -50,6 +50,8 @@ class FediJsonFormatter(logging.Formatter):
             "followers",
             "public_key_id",
             "ap_type",
+            "recipients",
+            "delivered",
             "object_id",
             "has_signature",
             "has_digest",

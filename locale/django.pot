@@ -1,0 +1,2037 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the PACKAGE package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: PACKAGE VERSION\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-08-14 20:18+0200\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
+
+#: fedi/templates/fedi/components/follow_button.html
+msgid "Following"
+msgstr ""
+
+#: fedi/templates/fedi/components/follow_button.html
+msgid "Unfollow"
+msgstr ""
+
+#: fedi/templates/fedi/components/follow_button.html
+msgid "Follow requested"
+msgstr ""
+
+#: fedi/templates/fedi/components/follow_button.html
+msgid "Cancel request"
+msgstr ""
+
+#: fedi/templates/fedi/components/follow_button.html
+#, python-format
+msgid "Not delivered yet: %(reason)s. It will be retried."
+msgstr ""
+
+#: fedi/templates/fedi/components/follow_button.html
+msgid "Waiting for the other server to accept. This page updates on its own."
+msgstr ""
+
+#: fedi/templates/fedi/components/follow_button.html
+msgid "Waiting for the other server to accept."
+msgstr ""
+
+#: fedi/templates/fedi/components/follow_button.html
+msgid "Follow"
+msgstr ""
+
+#: fedi/templates/fedi/feed.html
+msgid "This server"
+msgstr ""
+
+#: fedi/templates/fedi/feed.html
+msgid "Accounts you follow"
+msgstr ""
+
+#: fedi/templates/fedi/feed.html
+msgid "What people here are watching"
+msgstr ""
+
+#: fedi/templates/fedi/feed.html
+msgid "Nobody here has logged a movie yet."
+msgstr ""
+
+#: fedi/templates/fedi/feed.html
+msgid "Be the first"
+msgstr ""
+
+#: fedi/templates/fedi/feed.html
+msgid "The accounts you follow have not posted anything."
+msgstr ""
+
+#: fedi/templates/fedi/feed.html
+msgid "See who is here"
+msgstr ""
+
+#: fedi/templates/fedi/follow_list.html
+#, python-format
+msgid "Accounts @%(name)s follows"
+msgstr ""
+
+#: fedi/templates/fedi/follow_list.html
+#, python-format
+msgid "Accounts following @%(name)s"
+msgstr ""
+
+#: fedi/templates/fedi/follow_list.html
+msgctxt "list of accounts"
+msgid "Following"
+msgstr ""
+
+#: fedi/templates/fedi/follow_list.html
+msgid "Followers"
+msgstr ""
+
+#: fedi/templates/fedi/follow_list.html
+msgid "You do not follow anyone yet."
+msgstr ""
+
+#: fedi/templates/fedi/follow_list.html
+msgid "Find someone to follow"
+msgstr ""
+
+#: fedi/templates/fedi/follow_list.html
+#, python-format
+msgid "@%(name)s does not follow anyone yet."
+msgstr ""
+
+#: fedi/templates/fedi/follow_list.html
+msgid "Nobody follows you yet."
+msgstr ""
+
+#: fedi/templates/fedi/follow_list.html
+#, python-format
+msgid "Nobody follows @%(name)s yet."
+msgstr ""
+
+#: fedi/templates/fedi/note.html
+#: moviebuff/templates/moviebuff/components/profile_tabs.html
+#: moviebuff/templates/moviebuff/components/shelf_controls.html
+msgid "Activity"
+msgstr ""
+
+#: fedi/templates/fedi/note.html
+#, python-format
+msgid "%(counter)s reply"
+msgid_plural "%(counter)s replies"
+msgstr[0] ""
+msgstr[1] ""
+
+#: fedi/templates/fedi/note.html
+msgid "Nobody has replied yet."
+msgstr ""
+
+#: fedi/templates/fedi/partials/reply_item.html
+#: moviebuff/templates/moviebuff/partials/activity_card.html movies/views.py
+#, python-format
+msgid "%(age)s ago"
+msgstr ""
+
+#: fedi/templates/fedi/partials/reply_item.html
+msgid "Edited"
+msgstr ""
+
+#: fedi/templates/fedi/partials/reply_item.html
+msgid "edited"
+msgstr ""
+
+#: fedi/templates/fedi/remote_profile.html moviebuff/navigation.py
+msgid "Feed"
+msgstr ""
+
+#: fedi/templates/fedi/remote_profile.html
+#, python-format
+msgid ""
+"%(host)s does not run MovieBuff, so this page only shows the account's "
+"profile. You can still follow it, and it will receive what you post."
+msgstr ""
+
+#: fedi/templates/fedi/remote_profile.html
+msgid "Open the original profile"
+msgstr ""
+
+#: fedi/templates/fedi/remote_profile.html
+#: users/templates/users/user_profile.html
+msgid "Nothing on this shelf matches."
+msgstr ""
+
+#: fedi/templates/fedi/remote_profile.html
+#: users/templates/users/user_profile.html
+msgid "Show the whole shelf"
+msgstr ""
+
+#: fedi/templates/fedi/remote_profile.html
+msgid "Fetching this account's posts from its server. Reload in a moment."
+msgstr ""
+
+#: fedi/templates/fedi/remote_profile.html
+msgid "This account has not logged a movie we can see."
+msgstr ""
+
+#: fedi/templates/fedi/remote_profile.html
+msgid "This account has not added a movie to its watchlist that we can see."
+msgstr ""
+
+#: fedi/templates/fedi/remote_profile.html
+#: users/templates/users/user_profile.html
+msgid "Nothing said about this shelf yet."
+msgstr ""
+
+#: fedi/templates/fedi/remote_profile.html
+msgid "Nothing from this account yet."
+msgstr ""
+
+#: fedi/views.py
+#, python-format
+msgid "You now follow %(handle)s."
+msgstr ""
+
+#: fedi/views.py
+#, python-format
+msgid "You no longer follow %(handle)s."
+msgstr ""
+
+#: fedi/views.py
+#, python-format
+msgid "Follow request sent to %(handle)s."
+msgstr ""
+
+#: fedi/views.py
+#, python-format
+msgid "Follow request to %(handle)s withdrawn."
+msgstr ""
+
+#: imports/forms.py
+msgid "Where it came from"
+msgstr ""
+
+#: imports/forms.py
+msgid "The file you downloaded"
+msgstr ""
+
+#: imports/forms.py
+#, python-format
+msgid "That file is larger than %(limit)s, which no export should be."
+msgstr ""
+
+#: imports/matching.py
+msgid ""
+"Your list calls this a film and the correspondence table places it under a "
+"series, or the other way round. Check it is the right title."
+msgstr ""
+
+#: imports/matching.py
+msgid "The season this entry covers could not be read from TMDB."
+msgstr ""
+
+#: imports/matching.py
+msgid "TMDB could not be reached while looking this up."
+msgstr ""
+
+#: imports/matching.py
+msgid "Nothing on TMDB answers to this title."
+msgstr ""
+
+#: imports/matching.py
+msgid "Several titles match this one exactly."
+msgstr ""
+
+#: imports/matching.py
+msgid "No exact match; this is the closest."
+msgstr ""
+
+#: imports/services.py
+msgid "That is not a source this server can read."
+msgstr ""
+
+#: imports/services.py
+#, python-format
+msgid "That file is not a %(source)s export."
+msgstr ""
+
+#: imports/services.py
+msgid "That export holds nothing to import."
+msgstr ""
+
+#: imports/services.py
+#, python-format
+msgid "This title could not be looked up: %(reason)s"
+msgstr ""
+
+#: imports/services.py
+msgid "Nothing here answers to this title."
+msgstr ""
+
+#: imports/services.py
+msgid "Already on your account."
+msgstr ""
+
+#: imports/services.py movies/views.py
+msgid "Added to your watchlist."
+msgstr ""
+
+#: imports/services.py
+msgid "Logged as watched."
+msgstr ""
+
+#: imports/services.py
+msgid "Added the rating and the review you had not recorded."
+msgstr ""
+
+#: imports/services.py
+msgid "Added the rating you had not recorded."
+msgstr ""
+
+#: imports/services.py
+msgid "Added the review you had not recorded."
+msgstr ""
+
+#: imports/services.py
+#, python-format
+msgid "Ticked off %(count)s episodes."
+msgstr ""
+
+#: imports/services.py
+msgid "Put on your shelf."
+msgstr ""
+
+#: imports/sources/__init__.py
+msgid "Letterboxd"
+msgstr ""
+
+#: imports/sources/__init__.py
+msgid ""
+"On Letterboxd, open Settings → Data → Export your data. Upload the ZIP file "
+"it downloads, without unpacking it."
+msgstr ""
+
+#: imports/sources/__init__.py
+msgid "MyAnimeList"
+msgstr ""
+
+#: imports/sources/__init__.py
+msgid ""
+"On MyAnimeList, open your profile → Export, choose the anime list, and "
+"upload the file it downloads."
+msgstr ""
+
+#: imports/tasks.py
+msgid "This server could not start the job. Try again in a moment."
+msgstr ""
+
+#: imports/templates/imports/components/half.html
+msgid "Films"
+msgstr ""
+
+#: imports/templates/imports/components/half.html
+#: moviebuff/templates/moviebuff/components/search_result_rows.html
+#: moviebuff/templates/moviebuff/search_results.html
+#: users/templates/users/components/poster_card_list.html
+msgid "Series"
+msgstr ""
+
+#: imports/templates/imports/components/item_row.html
+#: tv/templates/tv/components/season_row.html tv/views.py
+#, python-format
+msgid "Season %(number)s"
+msgstr ""
+
+#: imports/templates/imports/components/item_row.html
+#: moviebuff/templates/moviebuff/components/profile_tabs.html
+msgid "Watched"
+msgstr ""
+
+#: imports/templates/imports/components/item_row.html
+#: moviebuff/templates/moviebuff/components/profile_tabs.html
+msgid "Watchlist"
+msgstr ""
+
+#: imports/templates/imports/components/item_row.html
+msgid "Watching"
+msgstr ""
+
+#: imports/templates/imports/components/item_row.html
+msgid "Dropped"
+msgstr ""
+
+#: imports/templates/imports/components/item_row.html
+#, python-format
+msgid "%(watched)s of %(total)s episodes"
+msgstr ""
+
+#: imports/templates/imports/components/item_row.html
+#: tv/templates/tv/components/season_row.html
+#: tv/templates/tv/season_detail.html tv/templates/tv/show_detail.html
+#, python-format
+msgid "%(counter)s episode"
+msgid_plural "%(counter)s episodes"
+msgstr[0] ""
+msgstr[1] ""
+
+#: imports/templates/imports/components/item_row.html
+#, python-format
+msgid "rated %(rating)s"
+msgstr ""
+
+#: imports/templates/imports/components/item_row.html
+msgid "with a review"
+msgstr ""
+
+#: imports/templates/imports/components/item_row.html
+msgid "Only part of it was watched, and only that part will be ticked off."
+msgstr ""
+
+#: imports/templates/imports/components/item_row.html
+msgid "Open what it matched"
+msgstr ""
+
+#: imports/templates/imports/components/item_row.html
+msgid "Find it"
+msgstr ""
+
+#: imports/templates/imports/components/resume.html
+msgid "Nothing is moving — start it again"
+msgstr ""
+
+#: imports/templates/imports/components/settings_panel.html
+msgid ""
+"Bring what you have logged elsewhere onto this account. Nothing is written "
+"until you have looked at what was found."
+msgstr ""
+
+#: imports/templates/imports/components/settings_panel.html
+msgid "An import is waiting for you"
+msgstr ""
+
+#: imports/templates/imports/components/settings_panel.html
+#, python-format
+msgid "%(counter)s title"
+msgid_plural "%(counter)s titles"
+msgstr[0] ""
+msgstr[1] ""
+
+#: imports/templates/imports/components/settings_panel.html
+msgid "See how it is going"
+msgstr ""
+
+#: imports/templates/imports/components/settings_panel.html
+msgid "Look at what was found"
+msgstr ""
+
+#: imports/templates/imports/components/settings_panel.html
+msgid "Discard it"
+msgstr ""
+
+#: imports/templates/imports/components/settings_panel.html
+msgid "Read the file"
+msgstr ""
+
+#: imports/templates/imports/components/settings_panel.html
+msgid ""
+"What an import writes stays on your account and is published to nobody: it "
+"is a record of what you watched, not an announcement that you watched it "
+"today."
+msgstr ""
+
+#: imports/templates/imports/components/settings_panel.html
+msgid "Imports you have run"
+msgstr ""
+
+#: imports/templates/imports/find.html
+#, python-format
+msgid "Find “%(title)s”"
+msgstr ""
+
+#: imports/templates/imports/find.html
+msgid ""
+"Your export named this film, and this server was not sure which one it is."
+msgstr ""
+
+#: imports/templates/imports/find.html
+msgid ""
+"Your export named this series, and this server was not sure which one it is."
+msgstr ""
+
+#: imports/templates/imports/find.html moviebuff/pwa/views.py
+#: moviebuff/templates/404.html
+#: moviebuff/templates/moviebuff/components/nav.html
+#: moviebuff/templates/moviebuff/search_results.html
+#: movies/templates/movies/add_to_watched.html
+#: movies/templates/movies/add_to_watchlist.html
+#: movies/templates/movies/movie_details.html
+#: tv/templates/tv/episode_detail.html tv/templates/tv/season_detail.html
+#: tv/templates/tv/show_detail.html tv/views.py users/templates/users/home.html
+msgid "Search"
+msgstr ""
+
+#: imports/templates/imports/find.html
+msgid "Type the title you remember"
+msgstr ""
+
+#: imports/templates/imports/find.html
+msgid "This is the one"
+msgstr ""
+
+#: imports/templates/imports/find.html
+msgid ""
+"Nothing came back for that. Try another spelling, or the title in its own "
+"language."
+msgstr ""
+
+#: imports/templates/imports/find.html
+msgid "Back to the list"
+msgstr ""
+
+#: imports/templates/imports/find.html
+msgid "Leave this one out"
+msgstr ""
+
+#: imports/templates/imports/review.html
+msgid "Review your import"
+msgstr ""
+
+#: imports/templates/imports/review.html
+#, python-format
+msgid "Read from your %(source)s export."
+msgstr ""
+
+#: imports/templates/imports/review.html
+#, python-format
+msgid "Looking your titles up — %(done)s of %(total)s so far."
+msgstr ""
+
+#: imports/templates/imports/review.html
+msgid "This page will refresh itself. You can leave and come back to it."
+msgstr ""
+
+#: imports/templates/imports/review.html
+#, python-format
+msgid "Last moved %(when)s ago."
+msgstr ""
+
+#: imports/templates/imports/review.html
+#, python-format
+msgid ""
+"It had got through %(done)s of %(total)s. Starting it again carries on from "
+"there."
+msgstr ""
+
+#: imports/templates/imports/review.html
+msgid "Discard this import"
+msgstr ""
+
+#: imports/templates/imports/review.html
+#, python-format
+msgid "%(written)s added to your account."
+msgstr ""
+
+#: imports/templates/imports/review.html
+#, python-format
+msgid "%(kept)s were already there and were left as they are."
+msgstr ""
+
+#: imports/templates/imports/review.html
+#, python-format
+msgid "%(failed)s could not be written."
+msgstr ""
+
+#: imports/templates/imports/review.html
+msgid "What could not be written"
+msgstr ""
+
+#: imports/templates/imports/review.html
+msgid "See your account"
+msgstr ""
+
+#: imports/templates/imports/review.html
+#, python-format
+msgid "Writing what you kept — %(done)s of %(total)s so far."
+msgstr ""
+
+#: imports/templates/imports/review.html
+msgid "Check these first"
+msgstr ""
+
+#: imports/templates/imports/review.html
+#, python-format
+msgid ""
+"This server was not sure about %(counter)s title. It is left unticked — look "
+"at it, tick it if it is right, or find the right one."
+msgid_plural ""
+"This server was not sure about %(counter)s titles. They are left unticked — "
+"look at them, tick the ones that are right, or find the right ones."
+msgstr[0] ""
+msgstr[1] ""
+
+#: imports/templates/imports/review.html
+msgid "Ready to import"
+msgstr ""
+
+#: imports/templates/imports/review.html
+#, python-format
+msgid ""
+"%(counter)s title was found beyond doubt and is ticked. Untick anything you "
+"would rather leave out."
+msgid_plural ""
+"%(counter)s titles were found beyond doubt and are ticked. Untick anything "
+"you would rather leave out."
+msgstr[0] ""
+msgstr[1] ""
+
+#: imports/templates/imports/review.html
+msgid "Import what is ticked"
+msgstr ""
+
+#: imports/templates/imports/review.html
+#: moviebuff/templates/moviebuff/pwa/prompts.html
+msgid "Not now"
+msgstr ""
+
+#: imports/views.py
+msgid "Finish or discard the import you already have before starting another."
+msgstr ""
+
+#: imports/views.py
+msgid "This import is still running."
+msgstr ""
+
+#: imports/views.py
+msgid "Nothing is ticked, so there is nothing to import."
+msgstr ""
+
+#: imports/views.py
+msgid "That is not a title this server can open."
+msgstr ""
+
+#: imports/views.py
+msgid "That title could not be read from TMDB. Try again in a moment."
+msgstr ""
+
+#: imports/views.py
+#, python-format
+msgid "“%(title)s” is set, and ticked."
+msgstr ""
+
+#: imports/views.py
+msgid "Left out."
+msgstr ""
+
+#: imports/views.py
+msgid "The import was discarded."
+msgstr ""
+
+#: moviebuff/facts.py
+msgid "Rumoured"
+msgstr ""
+
+#: moviebuff/facts.py
+msgid "Planned"
+msgstr ""
+
+#: moviebuff/facts.py
+msgid "In production"
+msgstr ""
+
+#: moviebuff/facts.py
+msgid "Post-production"
+msgstr ""
+
+#: moviebuff/facts.py
+msgid "Released"
+msgstr ""
+
+#: moviebuff/facts.py
+msgid "Cancelled"
+msgstr ""
+
+#: moviebuff/facts.py
+msgid "Returning series"
+msgstr ""
+
+#: moviebuff/facts.py
+msgid "Ended"
+msgstr ""
+
+#: moviebuff/facts.py
+msgid "Pilot"
+msgstr ""
+
+#: moviebuff/facts.py
+msgid "Original title"
+msgstr ""
+
+#: moviebuff/facts.py
+msgid "Status"
+msgstr ""
+
+#: moviebuff/facts.py
+msgid "Release dates"
+msgstr ""
+
+#: moviebuff/facts.py
+msgid "Revenue"
+msgstr ""
+
+#: moviebuff/facts.py
+msgid "Budget"
+msgstr ""
+
+#: moviebuff/facts.py
+msgid "Original language"
+msgstr ""
+
+#: moviebuff/facts.py
+msgid "Production countries"
+msgstr ""
+
+#: moviebuff/facts.py
+msgid "Studios"
+msgstr ""
+
+#: moviebuff/facts.py
+msgid "Series type"
+msgstr ""
+
+#: moviebuff/facts.py
+msgid "Anime"
+msgstr ""
+
+#: moviebuff/facts.py
+msgid "First air date"
+msgstr ""
+
+#: moviebuff/facts.py
+msgid "Next air date"
+msgstr ""
+
+#: moviebuff/facts.py
+msgid "Episode runtime"
+msgstr ""
+
+#: moviebuff/facts.py
+msgid "Networks"
+msgstr ""
+
+#. Translators: a sum of money in US dollars, e.g. "$465,516,248".
+#: moviebuff/facts.py
+#, python-format
+msgid "$%(amount)s"
+msgstr ""
+
+#: moviebuff/facts.py
+#, python-format
+msgid "%(minutes)s minutes"
+msgstr ""
+
+#: moviebuff/facts.py
+msgid "Theatrical release"
+msgstr ""
+
+#: moviebuff/facts.py
+msgid "Digital release"
+msgstr ""
+
+#: moviebuff/facts.py
+msgid "Physical release"
+msgstr ""
+
+#: moviebuff/navigation.py moviebuff/templates/moviebuff/search_results.html
+msgid "Movies"
+msgstr ""
+
+#: moviebuff/navigation.py
+msgid "My movies"
+msgstr ""
+
+#: moviebuff/navigation.py
+msgid "What people are watching"
+msgstr ""
+
+#: moviebuff/pwa/views.py users/templates/users/home.html
+msgid "Search for a movie or series"
+msgstr ""
+
+#: moviebuff/pwa/views.py
+msgid "The timeline of movies logged on this server"
+msgstr ""
+
+#: moviebuff/pwa/views.py
+msgid ""
+"Log the movies you watch, rate them, review them, and follow movie lovers "
+"anywhere on the Fediverse."
+msgstr ""
+
+#: moviebuff/search.py
+msgid "Search is unavailable right now. Please try again."
+msgstr ""
+
+#: moviebuff/settings.py
+msgid "English"
+msgstr ""
+
+#: moviebuff/settings.py
+msgid "French"
+msgstr ""
+
+#: moviebuff/shelves.py
+msgid "Name"
+msgstr ""
+
+#: moviebuff/shelves.py
+msgid "Release date"
+msgstr ""
+
+#: moviebuff/shelves.py movies/forms.py tv/forms.py
+msgid "Rating"
+msgstr ""
+
+#: moviebuff/shelves.py
+msgid "Length"
+msgstr ""
+
+#: moviebuff/shelves.py
+msgid "Recently watched"
+msgstr ""
+
+#: moviebuff/shelves.py
+msgid "Recently added"
+msgstr ""
+
+#: moviebuff/templates/404.html
+msgid "Page not found"
+msgstr ""
+
+#: moviebuff/templates/404.html
+msgid ""
+"Nothing lives at this address — it may have been removed, or the link may be "
+"wrong."
+msgstr ""
+
+#: moviebuff/templates/404.html
+msgid "Your movies"
+msgstr ""
+
+#: moviebuff/templates/404.html users/templates/users/home.html
+msgid "See what people are watching"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/base.html
+msgid "Skip to content"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/base.html
+#: movies/templates/movies/movie_details.html
+#: tv/templates/tv/components/episode_dialog.html
+#: tv/templates/tv/components/mark_watched_dialog.html
+msgid "Close"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/breadcrumb.html
+msgid "Breadcrumb"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/footer.html
+msgid ""
+"MovieBuff is free and open-source software. It is licensed under the GNU "
+"General Public License Version 3."
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/footer.html
+#: moviebuff/templates/moviebuff/pwa/prompts.html
+msgid "Install the app"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/language_switcher.html
+#: users/templates/users/settings.html
+msgid "Language"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/language_switcher.html
+msgid "Change"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/media_facts.html
+msgid "Details"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/more_at.html
+msgid "More at"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/nav.html
+#: moviebuff/templates/moviebuff/components/tab_bar.html
+msgid "Primary"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/nav.html
+#: moviebuff/templates/moviebuff/search_results.html
+msgid "a movie or series, or @someone"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/nav.html
+msgid ""
+"Type a movie or series title, or a handle beginning with @ to find people."
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/nav.html
+msgid "Your account"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/nav.html
+#: users/templates/registration/password_change_form.html
+#: users/templates/users/settings.html users/templates/users/user_profile.html
+msgid "Settings"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/nav.html
+msgid "Logout"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/nav.html
+#: users/templates/users/login.html
+msgid "Login"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/nav.html
+#: users/templates/users/home.html users/templates/users/register.html
+msgid "Register"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/profile_tabs.html
+#: movies/templates/movies/view_custom_watchlist.html
+msgid "Lists"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/rating_badges.html
+msgid "Rotten Tomatoes critics"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/rating_badges.html
+msgid "Rotten Tomatoes audience"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/rating_badges.html
+msgid "IMDb rating"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/rating_badges.html
+msgid "TMDB rating"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/rating_badges.html
+msgid "Metacritic score"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/rating_badges.html
+msgid "Trakt rating"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/rating_badges.html
+#, python-format
+msgid "%(counter)s vote"
+msgid_plural "%(counter)s votes"
+msgstr[0] ""
+msgstr[1] ""
+
+#: moviebuff/templates/moviebuff/components/search_result_rows.html
+#: users/templates/users/components/poster_card_list.html
+msgid "Movie"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/search_result_rows.html
+#, python-format
+msgid "Original title: %(original_title)s"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/search_result_rows.html
+#, python-format
+msgid "Alternative titles: %(titles)s"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/search_result_rows.html
+#, python-format
+msgid "Directed by %(directors)s"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/shelf_controls.html
+msgid "How to show this shelf"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/shelf_controls.html
+msgid "Posters"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/shelf_controls.html
+msgid "Decade"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/shelf_controls.html
+msgid "Any decade"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/shelf_controls.html
+#, python-format
+msgid "%(decade)ss"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/shelf_controls.html
+msgid "Genre"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/shelf_controls.html
+msgid "Any genre"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/shelf_controls.html
+msgid "Sort by"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/shelf_controls.html
+msgid "Reading downwards. Turn the order around."
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/shelf_controls.html
+msgid "Reading upwards. Turn the order around."
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/shelf_controls.html
+msgid "Apply"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/partials/activity_card.html
+#, python-format
+msgid "watched %(day)s"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/partials/activity_card.html movies/views.py
+msgid "Permalink"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/partials/activity_card.html movies/views.py
+#, python-format
+msgid "%(count)s reply"
+msgid_plural "%(count)s replies"
+msgstr[0] ""
+msgstr[1] ""
+
+#: moviebuff/templates/moviebuff/partials/activity_card.html
+msgctxt "who may read a post"
+msgid "Public"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/partials/activity_card.html
+msgctxt "who may read a post"
+msgid "Followers"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/partials/activity_card.html
+msgid "Delete this activity for everyone?"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/partials/activity_card.html
+#: movies/templates/movies/components/review_row.html
+#: tv/templates/tv/components/watch_row.html
+msgid "Delete"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/partials/page_sentinel.html
+msgid "Could not load the rest of the list."
+msgstr ""
+
+#: moviebuff/templates/moviebuff/partials/page_sentinel.html
+msgid "Show more"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/partials/page_sentinel.html
+msgid "Loading more…"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/partials/page_sentinel.html
+#: moviebuff/templates/moviebuff/pwa/offline.html
+msgid "Try again"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/partials/state_badge.html
+msgctxt "activity badge"
+msgid "Watchlist"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/partials/state_badge.html
+msgctxt "activity badge"
+msgid "Watched"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/partials/state_badge.html
+msgctxt "activity badge"
+msgid "Watching"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/partials/state_badge.html
+msgctxt "activity badge"
+msgid "Dropped"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/pwa/offline.html
+msgid "Offline"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/pwa/offline.html
+msgid "You are offline"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/pwa/offline.html
+msgid ""
+"MovieBuff needs a connection to reach this page. Pages you have already "
+"opened stay available."
+msgstr ""
+
+#: moviebuff/templates/moviebuff/pwa/offline.html
+msgid "Go to the home page"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/pwa/prompts.html
+#, python-format
+msgid "Install %(app_name)s"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/pwa/prompts.html
+msgid ""
+"Keep it on your home screen: full screen, one tap away, and it still opens "
+"without a connection."
+msgstr ""
+
+#: moviebuff/templates/moviebuff/pwa/prompts.html
+msgid "Install"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/pwa/prompts.html
+msgid "Add to Home Screen"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/pwa/prompts.html
+#, python-format
+msgid "Add %(app_name)s to your Home Screen"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/pwa/prompts.html
+msgid "In Safari, tap the Share button, then “Add to Home Screen”."
+msgstr ""
+
+#: moviebuff/templates/moviebuff/pwa/prompts.html
+msgid "Got it"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/pwa/prompts.html
+msgid "A new version is ready."
+msgstr ""
+
+#: moviebuff/templates/moviebuff/pwa/prompts.html
+msgid "Reload"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/search_results.html
+msgid ""
+"Type a movie or series title. To look for people instead, begin with @ — "
+"<code>@alice</code> on this server, <code>@alice@example.social</code> "
+"anywhere else."
+msgstr ""
+
+#: moviebuff/templates/moviebuff/search_results.html
+#, python-format
+msgid "%(counter)s result"
+msgid_plural "%(counter)s results"
+msgstr[0] ""
+msgstr[1] ""
+
+#: moviebuff/templates/moviebuff/search_results.html
+#, python-format
+msgid "Nothing found for “%(query)s”"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/search_results.html
+msgid "Filter by kind"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/search_results.html
+msgid "All"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/search_results.html
+msgid ""
+"Check the spelling, or try the original title. To look for people, begin "
+"with @."
+msgstr ""
+
+#: moviebuff/viewings.py
+msgid "Logged here"
+msgstr ""
+
+#: movies/forms.py tv/forms.py
+msgid "Watched on"
+msgstr ""
+
+#: movies/forms.py tv/forms.py users/templates/users/home.html
+msgid "Review"
+msgstr ""
+
+#: movies/forms.py tv/forms.py
+msgid "Optional, 500 characters at most."
+msgstr ""
+
+#: movies/forms.py
+msgid "Your watchlist"
+msgstr ""
+
+#: movies/forms.py
+msgid "A new list…"
+msgstr ""
+
+#: movies/forms.py
+msgid "Put it on"
+msgstr ""
+
+#: movies/forms.py
+msgid "Name of the new list"
+msgstr ""
+
+#: movies/forms.py
+msgid "Christmas movies"
+msgstr ""
+
+#: movies/forms.py
+msgid "What it is for"
+msgstr ""
+
+#: movies/forms.py
+msgid "Optional."
+msgstr ""
+
+#: movies/forms.py
+msgid "A new list needs a name."
+msgstr ""
+
+#: movies/templates/movies/add_to_watched.html
+#, python-format
+msgid "Log %(title)s"
+msgstr ""
+
+#: movies/templates/movies/add_to_watched.html
+#: movies/templates/movies/movie_details.html
+msgid "Log this movie"
+msgstr ""
+
+#: movies/templates/movies/add_to_watched.html
+#: movies/templates/movies/movie_details.html
+msgid "Edit your log"
+msgstr ""
+
+#: movies/templates/movies/add_to_watchlist.html
+#, python-format
+msgid "Add %(title)s to a list"
+msgstr ""
+
+#: movies/templates/movies/add_to_watchlist.html
+msgid "Add to a list"
+msgstr ""
+
+#: movies/templates/movies/add_to_watchlist.html
+msgid "Add"
+msgstr ""
+
+#: movies/templates/movies/add_to_watchlist.html
+#: movies/templates/movies/components/log_form.html
+#: tv/templates/tv/components/log_form.html
+#: tv/templates/tv/components/mark_watched_form.html
+#: users/templates/registration/password_change_form.html
+msgid "Cancel"
+msgstr ""
+
+#: movies/templates/movies/components/log_form.html
+#: tv/templates/tv/components/log_form.html
+#: tv/templates/tv/components/mark_watched_form.html
+#: users/templates/users/settings.html
+msgid "Save"
+msgstr ""
+
+#: movies/templates/movies/components/rating_input.html
+#: tv/templates/tv/components/rating_input.html
+#, python-format
+msgid "Rate %(label)s out of 5"
+msgstr ""
+
+#: movies/templates/movies/components/rating_input.html
+#: tv/templates/tv/components/rating_input.html
+msgid "No rating"
+msgstr ""
+
+#: movies/templates/movies/components/remote_review_row.html
+#: tv/templates/tv/components/remote_review_row.html
+msgid "Read it where it was written"
+msgstr ""
+
+#: movies/templates/movies/components/review_row.html
+#: tv/templates/tv/components/watch_row.html
+msgid "Edit"
+msgstr ""
+
+#: movies/templates/movies/components/stars.html
+#: tv/templates/tv/components/stars.html
+#, python-format
+msgid "Rated %(rating)s out of 5"
+msgstr ""
+
+#: movies/templates/movies/movie_details.html tv/templates/tv/show_detail.html
+#, python-format
+msgid "Poster of %(title)s"
+msgstr ""
+
+#: movies/templates/movies/movie_details.html
+#: tv/templates/tv/season_detail.html tv/templates/tv/show_detail.html
+msgid "No poster"
+msgstr ""
+
+#: movies/templates/movies/movie_details.html tv/templates/tv/show_detail.html
+msgid "No synopsis available yet."
+msgstr ""
+
+#: movies/templates/movies/movie_details.html
+#, python-format
+msgid "%(minutes)s mins"
+msgstr ""
+
+#: movies/templates/movies/movie_details.html
+#, python-format
+msgid "Released %(released)s"
+msgstr ""
+
+#: movies/templates/movies/movie_details.html
+#: tv/templates/tv/episode_detail.html tv/templates/tv/season_detail.html
+#: tv/templates/tv/show_detail.html
+msgid "Your viewings"
+msgstr ""
+
+#: movies/templates/movies/movie_details.html
+#: tv/templates/tv/episode_detail.html tv/templates/tv/season_detail.html
+#: tv/templates/tv/show_detail.html
+msgid "Reviews"
+msgstr ""
+
+#: movies/templates/movies/movie_details.html
+msgid "No one has reviewed this movie yet."
+msgstr ""
+
+#: movies/templates/movies/movie_details.html
+msgid "Your log"
+msgstr ""
+
+#: movies/templates/movies/movie_details.html
+#, python-format
+msgid "Watched on %(watched_on)s"
+msgstr ""
+
+#: movies/templates/movies/movie_details.html
+#, python-format
+msgid "%(times)s viewing in all"
+msgid_plural "%(times)s viewings in all"
+msgstr[0] ""
+msgstr[1] ""
+
+#: movies/templates/movies/movie_details.html
+msgid "You have not logged this movie"
+msgstr ""
+
+#: movies/templates/movies/movie_details.html
+msgid "In your watchlist"
+msgstr ""
+
+#: movies/templates/movies/movie_details.html
+msgid "Not in your watchlist"
+msgstr ""
+
+#: movies/templates/movies/movie_details.html
+#: tv/templates/tv/components/log_card.html
+msgid "Your rating"
+msgstr ""
+
+#: movies/templates/movies/movie_details.html
+#: tv/templates/tv/components/log_card.html
+msgid "Not rated"
+msgstr ""
+
+#: movies/templates/movies/movie_details.html tv/templates/tv/log_watch.html
+msgid "Log, rate or review"
+msgstr ""
+
+#: movies/templates/movies/movie_details.html
+msgid "Just mark as watched today"
+msgstr ""
+
+#: movies/templates/movies/movie_details.html
+#: tv/templates/tv/components/log_card.html
+msgid "Remove from watchlist"
+msgstr ""
+
+#: movies/templates/movies/movie_details.html
+#: tv/templates/tv/components/log_card.html
+msgid "Add to watchlist"
+msgstr ""
+
+#: movies/templates/movies/movie_details.html
+msgid "Add to a list…"
+msgstr ""
+
+#: movies/templates/movies/movie_details.html
+#, python-format
+msgid "Remove from %(name)s"
+msgstr ""
+
+#: movies/templates/movies/movie_details.html
+msgid "Log in to track this movie, rate it and write a review."
+msgstr ""
+
+#: movies/templates/movies/movie_details.html
+#: tv/templates/tv/components/log_card.html users/templates/users/login.html
+msgid "Log in"
+msgstr ""
+
+#: movies/templates/movies/movie_details.html
+#: tv/templates/tv/components/log_card.html
+msgid "Create an account"
+msgstr ""
+
+#: movies/templates/movies/movie_details.html
+#: tv/templates/tv/components/rating_summary.html
+msgid "Ratings"
+msgstr ""
+
+#: movies/templates/movies/movie_details.html
+#: tv/templates/tv/components/rating_summary.html
+#, python-format
+msgid "%(counter)s member rated it"
+msgid_plural "%(counter)s members rated it"
+msgstr[0] ""
+msgstr[1] ""
+
+#: movies/templates/movies/movie_details.html
+msgid "No member has rated this movie yet."
+msgstr ""
+
+#: movies/templates/movies/movie_details.html
+msgid "Fediverse"
+msgstr ""
+
+#: movies/templates/movies/movie_details.html
+#, python-format
+msgid "%(counter)s account elsewhere rated it"
+msgid_plural "%(counter)s accounts elsewhere rated it"
+msgstr[0] ""
+msgstr[1] ""
+
+#: movies/templates/movies/view_custom_watchlist.html
+msgid "Delete this list? The movies stay on the site."
+msgstr ""
+
+#: movies/templates/movies/view_custom_watchlist.html
+msgid "Delete this list"
+msgstr ""
+
+#: movies/templates/movies/view_custom_watchlist.html
+msgid "No movie on this list yet."
+msgstr ""
+
+#: movies/templates/movies/view_custom_watchlist.html
+msgid "Find one"
+msgstr ""
+
+#: movies/views.py tv/views.py
+msgid "Your log has been saved."
+msgstr ""
+
+#: movies/views.py tv/views.py
+msgid "Your log could not be saved, please check the form."
+msgstr ""
+
+#: movies/views.py
+#, python-format
+msgid "“%(name)s” created, with this movie on it."
+msgstr ""
+
+#: movies/views.py
+#, python-format
+msgid "Added to “%(name)s”."
+msgstr ""
+
+#: movies/views.py
+#, python-format
+msgid "“%(name)s” deleted."
+msgstr ""
+
+#: movies/views.py
+msgid "That film could not be found."
+msgstr ""
+
+#: tv/templates/tv/components/episode_dialog.html
+msgid "Log this episode"
+msgstr ""
+
+#: tv/templates/tv/components/episode_row.html
+#: tv/templates/tv/episode_detail.html tv/views.py
+#, python-format
+msgid "Episode %(number)s"
+msgstr ""
+
+#: tv/templates/tv/components/episode_row.html
+#, python-format
+msgid "Watched %(date)s"
+msgstr ""
+
+#: tv/templates/tv/components/episode_row.html
+#, python-format
+msgid "Edit your log of episode %(number)s"
+msgstr ""
+
+#: tv/templates/tv/components/episode_row.html
+#, python-format
+msgid "Remove episode %(number)s from watched"
+msgstr ""
+
+#: tv/templates/tv/components/episode_row.html
+#, python-format
+msgid "Mark episode %(number)s watched"
+msgstr ""
+
+#: tv/templates/tv/components/episode_row.html
+#, python-format
+msgid "Log episode %(number)s"
+msgstr ""
+
+#: tv/templates/tv/components/log_card.html
+msgid "Your tracking"
+msgstr ""
+
+#: tv/templates/tv/components/log_card.html
+msgid "Progress"
+msgstr ""
+
+#: tv/templates/tv/components/log_card.html
+#, python-format
+msgid "%(progress_watched)s of %(progress_total)s episodes"
+msgstr ""
+
+#: tv/templates/tv/components/log_card.html
+msgid "Episodes watched"
+msgstr ""
+
+#: tv/templates/tv/components/log_card.html
+#, python-format
+msgid "%(counter)s new episode since you marked this watched"
+msgid_plural "%(counter)s new episodes since you marked this watched"
+msgstr[0] ""
+msgstr[1] ""
+
+#: tv/templates/tv/components/log_card.html
+msgid "Catch up"
+msgstr ""
+
+#: tv/templates/tv/components/log_card.html
+msgid "Edit what you watched"
+msgstr ""
+
+#: tv/templates/tv/components/log_card.html
+msgid "Mark as watched…"
+msgstr ""
+
+#: tv/templates/tv/components/log_card.html
+msgid "Mark watched today"
+msgstr ""
+
+#: tv/templates/tv/components/log_card.html
+msgid "Remove from watched"
+msgstr ""
+
+#: tv/templates/tv/components/log_card.html
+msgid "Resume watching"
+msgstr ""
+
+#: tv/templates/tv/components/log_card.html
+msgid "Start watching"
+msgstr ""
+
+#: tv/templates/tv/components/log_card.html
+msgid "Give up on it"
+msgstr ""
+
+#: tv/templates/tv/components/log_card.html
+msgid "Remove from shelf"
+msgstr ""
+
+#: tv/templates/tv/components/log_card.html
+msgid "Log in to track this, rate it and write a review."
+msgstr ""
+
+#: tv/templates/tv/components/mark_watched_dialog.html
+#: tv/templates/tv/mark_watched.html
+msgid "Mark as watched"
+msgstr ""
+
+#: tv/templates/tv/components/mark_watched_form.html
+msgid "Which seasons have you watched?"
+msgstr ""
+
+#: tv/templates/tv/components/mark_watched_form.html
+msgid "Which episodes have you watched?"
+msgstr ""
+
+#: tv/templates/tv/components/mark_watched_form.html
+#: tv/templates/tv/components/season_row.html tv/views.py
+msgid "Specials"
+msgstr ""
+
+#: tv/templates/tv/components/rating_summary.html
+msgid "Rated through its episodes"
+msgstr ""
+
+#: tv/templates/tv/components/rating_summary.html
+msgid "episodes included"
+msgstr ""
+
+#: tv/templates/tv/components/rating_summary.html
+msgid "No member has rated this yet."
+msgstr ""
+
+#: tv/templates/tv/components/remote_reviews.html
+msgid "From other servers"
+msgstr ""
+
+#: tv/templates/tv/components/season_row.html
+#, python-format
+msgid "%(watched)s of %(total)s watched"
+msgstr ""
+
+#: tv/templates/tv/components/season_row.html
+msgid "All episodes watched"
+msgstr ""
+
+#: tv/templates/tv/episode_detail.html
+#, python-format
+msgid "S%(s)sE%(e)s"
+msgstr ""
+
+#: tv/templates/tv/episode_detail.html
+#, python-format
+msgid "Aired %(aired)s"
+msgstr ""
+
+#: tv/templates/tv/episode_detail.html
+msgid "No one has reviewed this episode yet."
+msgstr ""
+
+#: tv/templates/tv/log_watch.html
+#, python-format
+msgid "Log %(subject)s"
+msgstr ""
+
+#: tv/templates/tv/log_watch.html
+msgid "Log"
+msgstr ""
+
+#: tv/templates/tv/mark_watched.html
+#, python-format
+msgid "Mark %(label)s watched"
+msgstr ""
+
+#: tv/templates/tv/season_detail.html
+#, python-format
+msgid "%(show)s — %(season)s"
+msgstr ""
+
+#: tv/templates/tv/season_detail.html
+#, python-format
+msgid "First aired %(aired)s"
+msgstr ""
+
+#: tv/templates/tv/season_detail.html
+msgid "Episodes"
+msgstr ""
+
+#: tv/templates/tv/season_detail.html
+msgid "No episodes are catalogued yet."
+msgstr ""
+
+#: tv/templates/tv/season_detail.html
+msgid "No one has reviewed this season yet."
+msgstr ""
+
+#: tv/templates/tv/show_detail.html
+#, python-format
+msgid "%(counter)s season"
+msgid_plural "%(counter)s seasons"
+msgstr[0] ""
+msgstr[1] ""
+
+#: tv/templates/tv/show_detail.html
+msgid "Seasons"
+msgstr ""
+
+#: tv/templates/tv/show_detail.html
+msgid "No seasons are catalogued yet."
+msgstr ""
+
+#: tv/templates/tv/show_detail.html
+msgid "No one has reviewed this yet."
+msgstr ""
+
+#: tv/views.py
+msgid "That show could not be found."
+msgstr ""
+
+#: tv/views.py
+msgid "That shelf change could not be applied."
+msgstr ""
+
+#: tv/views.py
+msgid "Viewing removed."
+msgstr ""
+
+#: tv/views.py
+msgid "Marked as watched."
+msgstr ""
+
+#: tv/views.py
+msgid "Your mark could not be saved, please check the form."
+msgstr ""
+
+#: tv/views.py
+msgid "Removed from watched."
+msgstr ""
+
+#: users/templates/registration/password_change_done.html
+msgid "Password changed"
+msgstr ""
+
+#: users/templates/registration/password_change_done.html
+msgid "The next time you sign in, use the new one."
+msgstr ""
+
+#: users/templates/registration/password_change_done.html
+msgid "Back to settings"
+msgstr ""
+
+#: users/templates/registration/password_change_form.html
+msgid "Change your password"
+msgstr ""
+
+#: users/templates/registration/password_change_form.html
+msgid "Password"
+msgstr ""
+
+#: users/templates/registration/password_change_form.html
+msgid "Change it"
+msgstr ""
+
+#: users/templates/users/components/custom_watchlist_rows.html
+#, python-format
+msgid "%(counter)s movie"
+msgid_plural "%(counter)s movies"
+msgstr[0] ""
+msgstr[1] ""
+
+#: users/templates/users/home.html
+msgid "Welcome to MovieBuff"
+msgstr ""
+
+#: users/templates/users/home.html
+msgid ""
+"Track what you watch, discover new favorites, and share reviews — all in a "
+"clean, fast interface."
+msgstr ""
+
+#: users/templates/users/home.html
+msgid "Search for a movie or series…"
+msgstr ""
+
+#: users/templates/users/home.html
+msgid "Movie or series title"
+msgstr ""
+
+#: users/templates/users/home.html
+msgid "Key features"
+msgstr ""
+
+#: users/templates/users/home.html
+msgid "Discover"
+msgstr ""
+
+#: users/templates/users/home.html
+msgid ""
+"Find movies by title and explore details like ratings, runtime, posters, and "
+"more."
+msgstr ""
+
+#: users/templates/users/home.html
+msgid "Track"
+msgstr ""
+
+#: users/templates/users/home.html
+msgid ""
+"Add movies to your watchlist or mark them as watched to keep your history "
+"tidy."
+msgstr ""
+
+#: users/templates/users/home.html
+msgid "Rate and review what you’ve seen, and revisit your thoughts anytime."
+msgstr ""
+
+#: users/templates/users/home.html
+msgid "Disclaimer"
+msgstr ""
+
+#: users/templates/users/home.html
+msgid ""
+"This server is for demonstration and development only. It runs the latest "
+"development commits and data may be reset or deleted at any time. Do not "
+"store critical or sensitive information."
+msgstr ""
+
+#: users/templates/users/home.html
+msgid "For more information, visit the"
+msgstr ""
+
+#: users/templates/users/home.html
+msgid "Codeberg repository"
+msgstr ""
+
+#: users/templates/users/login.html
+msgid "Welcome back"
+msgstr ""
+
+#: users/templates/users/login.html
+msgid "Sign in to continue to MovieBuff."
+msgstr ""
+
+#: users/templates/users/profile_search_results.html
+#, python-format
+msgid "%(counter)s account"
+msgid_plural "%(counter)s accounts"
+msgstr[0] ""
+msgstr[1] ""
+
+#: users/templates/users/profile_search_results.html
+#, python-format
+msgid "Nobody found for “%(query)s”"
+msgstr ""
+
+#: users/templates/users/profile_search_results.html
+#: users/templates/users/user_profile.html
+#, python-format
+msgid "%(counter)s follower"
+msgid_plural "%(counter)s followers"
+msgstr[0] ""
+msgstr[1] ""
+
+#: users/templates/users/profile_search_results.html
+#: users/templates/users/user_profile.html
+#, python-format
+msgid "%(counter)s following"
+msgid_plural "%(counter)s following"
+msgstr[0] ""
+msgstr[1] ""
+
+#: users/templates/users/profile_search_results.html
+msgid ""
+"An account on another server is found by its full handle — "
+"<code>@alice@example.social</code>. One here needs only <code>@alice</code>."
+msgstr ""
+
+#: users/templates/users/register.html
+msgid "Create your account"
+msgstr ""
+
+#: users/templates/users/register.html
+msgid "Join MovieBuff to track, rate, and share what you watch."
+msgstr ""
+
+#: users/templates/users/register.html
+msgid "Create account"
+msgstr ""
+
+#: users/templates/users/settings.html
+msgid "Account"
+msgstr ""
+
+#: users/templates/users/settings.html
+msgid "Federation"
+msgstr ""
+
+#: users/templates/users/settings.html
+msgid "Import"
+msgstr ""
+
+#: users/templates/users/settings.html
+msgid "Privacy"
+msgstr ""
+
+#: users/templates/users/settings.html
+msgid "Email"
+msgstr ""
+
+#: users/templates/users/settings.html
+msgid "Gravatar slug"
+msgstr ""
+
+#: users/templates/users/settings.html
+msgid ""
+"The name in your Gravatar address, which is where your picture is fetched "
+"from."
+msgstr ""
+
+#: users/templates/users/settings.html
+msgid "Follow my browser"
+msgstr ""
+
+#: users/templates/users/settings.html
+msgid "The language this site is shown in, on every browser you sign in from."
+msgstr ""
+
+#: users/templates/users/settings.html
+msgid "Tracking"
+msgstr ""
+
+#: users/templates/users/settings.html
+msgid "Count specials in a show's progress"
+msgstr ""
+
+#: users/templates/users/settings.html
+msgid ""
+"Off by default: a show reads as complete once everything but its specials is "
+"watched."
+msgstr ""
+
+#: users/templates/users/settings.html
+msgid "Change password"
+msgstr ""
+
+#: users/templates/users/settings.html
+msgid "Post what I do to the Fediverse"
+msgstr ""
+
+#: users/templates/users/settings.html
+msgid "Let other servers find my account"
+msgstr ""
+
+#: users/templates/users/settings.html
+msgid "What gets posted"
+msgstr ""
+
+#: users/templates/users/settings.html
+msgid "Kept for when you switch posting back on."
+msgstr ""
+
+#: users/templates/users/settings.html
+msgid "Movies I add to my watchlist"
+msgstr ""
+
+#: users/templates/users/settings.html
+msgid "Movies I log as watched"
+msgstr ""
+
+#: users/templates/users/settings.html
+msgid "My ratings and reviews"
+msgstr ""
+
+#: users/templates/users/settings.html
+msgid ""
+"What you switch on above leaves this server, and cannot be taken back from "
+"the servers that received it."
+msgstr ""
+
+#: users/templates/users/settings.html
+msgid "Nothing you do here leaves this server while the switch above is off."
+msgstr ""
+
+#: users/templates/users/settings.html
+msgid "Default visibility coming soon."
+msgstr ""
+
+#: users/templates/users/user_profile.html
+msgid "Nothing logged yet."
+msgstr ""
+
+#: users/templates/users/user_profile.html
+msgid "Find a movie to start with"
+msgstr ""
+
+#: users/templates/users/user_profile.html
+#, python-format
+msgid "@%(name)s has not logged anything yet."
+msgstr ""
+
+#: users/templates/users/user_profile.html
+msgid "No lists yet."
+msgstr ""
+
+#: users/templates/users/user_profile.html
+msgid "Open a movie and add it to a new list."
+msgstr ""
+
+#: users/templates/users/user_profile.html
+msgid "Nothing watched yet."
+msgstr ""
+
+#: users/templates/users/user_profile.html
+msgid "Find a movie or series"
+msgstr ""
+
+#: users/templates/users/user_profile.html
+#, python-format
+msgid "@%(name)s has not watched anything yet."
+msgstr ""
+
+#: users/templates/users/user_profile.html
+msgid "Nothing on your watchlist."
+msgstr ""
+
+#: users/templates/users/user_profile.html
+msgid "Find something to watch"
+msgstr ""
+
+#: users/templates/users/user_profile.html
+#, python-format
+msgid "@%(name)s has nothing on their watchlist."
+msgstr ""
+
+#: users/views.py
+msgid "Activity deleted."
+msgstr ""
+
+#: users/views.py
+msgid "Activity deleted and federated."
+msgstr ""
+
+#: users/views.py
+msgid "Picture updated from Gravatar."
+msgstr ""
+
+#: users/views.py
+msgid "That Gravatar profile could not be read."
+msgstr ""
+
+#: users/views.py
+msgid "Settings saved."
+msgstr ""

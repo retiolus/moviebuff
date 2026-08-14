@@ -143,6 +143,8 @@ identifiers alone.
 
 Any ActivityPub actor can be followed, whether or not the remote server runs MovieBuff. The relationship is recorded straight away as *pending* and the `Follow` is handed to a worker, so the answer never waits on the remote server; the request carries a stable id that is reused across retries and referenced by a later `Undo` (ActivityPub §6.10). It becomes *accepted* when the `Accept` arrives, and is dropped on `Reject`. An inbound `Undo` of a `Follow` removes the follower. Unfollowing — or withdrawing a request that is still pending — drops the local relationship immediately and delivers the `Undo` in the background, so an unreachable server can never keep a member subscribed.
 
+The `Accept` and the `Reject` going the other way quote the whole `Follow` they settle rather than naming it by id. ActivityPub §7.5 allows either, and Mastodon reads both, but Bookwyrm turns `object` into a request of its own before answering it and a bare id has nothing to turn — quoting the activity is the one form every peer can read.
+
 The follow button shows those three states in words and refreshes itself for two minutes while a request settles, through `GET /users/<username>/follow-state` and `GET /remote/<host>/<username>/follow-state`, which return the button on its own. Without JavaScript the same forms post normally and redirect.
 
 `GET /users/<username>/followers` and `GET /users/<username>/following` answer both audiences on the one URL, as ActivityPub §3.2 intends: a peer asking for `application/activity+json` gets the `OrderedCollection` it always got, a browser gets the same accounts as a page. Each row names the account, links to its profile and carries its own button, so somebody can be unfollowed from the list without going to find them first. A request nobody has answered yet is shown to the member who made it and to no one else, which is also what the JSON publishes. The lists refuse to poll: one pending row asking for its own state every three seconds would turn a page into a burst of requests, so a list says where a request stands and leaves it there until the page is asked for again.
@@ -159,7 +161,11 @@ Only a server that advertises MovieBuff through NodeInfo has its Outbox read: an
 
 After that, notes arrive by delivery: `Create`, `Update` and `Delete` are accepted on the inbox from accounts somebody here follows, and ignored from anyone else. Rows are keyed on the activity id, so the same delivery twice leaves one row, and a `Delete` removes the note it names.
 
+Most of those arrive at `POST /inbox`, the shared inbox, which every peer prefers because one copy there stands for the whole server (ActivityPub §7.1.3). Working out who a copy is for takes three questions, and a delivery belongs to the accounts any of them names: who it **addresses**, meaning an account written into `to` or `cc`; whose **audience** it addresses, meaning the public collection or the sender's own followers, which stand for everyone here who follows them; and what it is **about**, since a `Follow` and the `Accept`, `Reject` or `Undo` that answer one carry no addressing whatsoever, and a `Like` or an `Announce` names the note it marks rather than the account that wrote it. None of that dereferences a remote address: a collection URL arriving in a request is a name to read, never one to dial. One delivery costs its sender one turn of the inbox rate limit however many accounts it reaches, or a peer with an audience here would lock itself out on a single post.
+
 Notes gathered this way feed the "subscribed" timeline and the remote profile's Activity, Watched and Watchlist tabs, ordered by creation time and deduplicated by object identifier. Local activities in that timeline are filtered to public and followers-only; remote ones are shown as received, since a remote server sends only what it has decided we may see.
+
+A `Like` or an `Announce` on a local note is kept whoever left it — somebody who likes a post is not somebody this server follows — and published by the note's `likes` and `shares` collections (ActivityPub §5.7 and §5.8). A mark naming a note this server does not serve is acknowledged and dropped, so the collections cannot be filled with marks on objects nobody here published; the same mark twice leaves one row, keyed on its id; and an `Undo` takes back only what its own sender left.
 
 ## Installable web app
 
@@ -201,6 +207,18 @@ Tracking is shaped like a movie's, carried up the tree. **Marking watched** open
 
 A TV mark federates the way a film's does, and a binge travels as **one note, not one per episode**: marking a season or a show logs a single subject-level viewing — the analogue of a film's `Watched` — while the episodes under it are ticked off silently. The note carries the standing as a `watchState` (wishlist/progress/complete/dropped) and a viewing's `startTime`, and the show, season or episode is served as a `TVShow`/`TVSeason`/`TVEpisode` object (NeoDB's types) at its own address when a peer asks for it that way. A note resolves to the same subject on any server by the show's TMDB id and the season and episode numbers laid over it, so a mark from an account someone here follows is filed under the local subject and shown on its page under "From other servers" and in the subscribed feed. Taking a mark back at the level that published it deletes that note; clearing a child only drops a silent tick, so the parent's note stays. Each side leaves the other's notes alone: a film note is not a TV mark, and the fanout obeys the same per-member federation switches. TMDB stays the only catalogue source.
 
+## Importing a history from elsewhere
+
+A member can bring what they have logged on another service onto their account, from **Settings → Import**. Two sources are read today — a **Letterboxd** export (the ZIP of CSVs their settings page hands out) and a **MyAnimeList** export (the XML their profile hands out, gzipped or not) — and adding a third is one module and one line in the registry: a source knows a file format and nothing about this catalogue, the rest of the pipeline knows this catalogue and nothing about file formats.
+
+**Nothing is written until the member has looked at it.** The file is read into a proposal, one row per title, and every title is looked up: first by an identifier already paired here, then — for an anime list — through the anime-lists correspondence table, which turns a MyAnimeList number into a TMDB anchor and files the pairing so the next import reads it back; and last by title and year, asked of TMDB. A title this server does not hold is catalogued as it is found. What was found beyond doubt arrives **ticked**; anything less arrives **unticked with its reason**, and can be put right by searching for the title by hand. The review groups seasons under their series and says when only part of one was watched.
+
+The writes **complete, never replace**. A grade already given is kept over the one arriving, a review already written is kept, a date already on a viewing stands, and a shelf set by hand stays where it was put — an import fills gaps, so running one on an account already full is safe. How far a member got through a series is kept too: a show dropped at nineteen of twenty-six ticks off those nineteen. Reading the same export twice lands on the same rows rather than doubling a diary, because a viewing records the reference the far side names it by.
+
+Everything an import writes is a **record, not an announcement**. Each mark becomes a real note the account and its outbox serve, so a peer reading the profile finds the history there — but none of it is delivered to a follower and none of it appears in a timeline. A decade of viewings is not a decade of news.
+
+Both long steps run on Celery, twenty-five titles at a time, each run queueing the next: a deploy or a worker restart costs one batch, and the page offers to carry on from where it stopped.
+
 ## Configuration via .env
 
 1. Copy `env/.env.example` to `.env` at the project root and edit the values.
@@ -216,8 +234,12 @@ A TV mark federates the way a film's does, and a binge travels as **one note, no
 
    ```bash
    python manage.py migrate
-   python manage.py compilemessages   # otherwise French silently serves English
+   make compile-messages   # otherwise French silently serves English
    ```
+
+   `compile-messages` needs GNU gettext (`apt install gettext`). Adding or
+   changing a translated string is a separate step — see
+   [docs/translations.md](docs/translations.md).
 
 5. Start:
    - Development: `python manage.py runserver`
@@ -297,4 +319,13 @@ through it — follow requests, unfollows, the read of a followed account's
 outbox, and every delivery to a remote inbox — and every inbound activity is
 processed there once its signature has been verified. Stop the worker and the
 site keeps serving pages while federation stops dead, without an error anywhere.
+
+Verifying a signature means reading the sender's key, and reading it means a
+request to their server while ours waits on the answer. Those keys are cached
+for `FEDI_ACTOR_CACHE_TTL` seconds, an hour by default, because the cost is not
+one request but hundreds: a single boost brings a few hundred servers to the
+door at once, and uncached, the workers spend that minute dialling out rather
+than answering. A signature the cached key denies is not refused on the spot —
+the key is read again first, since one rotated since we stored it fails exactly
+as a forgery does. A key just read that denies a signature ends it there.
 

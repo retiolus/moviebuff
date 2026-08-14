@@ -28,7 +28,7 @@ from tv.selectors import episode_totals
 
 from .models import FediRemoteActivity
 from .selectors import newest_per_note
-from .utils_remote import local_movie_id, local_movie_id_in
+from .utils_remote import local_movie, local_movie_id, local_movie_id_in
 
 
 def title_named_by(obj):
@@ -46,7 +46,10 @@ def title_named_by(obj):
     if isinstance(named, dict) and named.get("tmdb_id") is not None:
         return Movie.objects.filter(tmdb_id=named["tmdb_id"]).first(), None
     ours = local_movie_id_in(obj.get("content")) or local_movie_id(obj.get("url"))
-    return (Movie.objects.filter(pk=ours).first() if ours else None), None
+    # Through ``local_movie``, so that a mark stored against a film since merged
+    # into another finds the survivor when it is stored again rather than losing
+    # its title — this runs on every save, and an edit is a save.
+    return local_movie(ours), None
 
 
 def peer_shelves(remote_actor):

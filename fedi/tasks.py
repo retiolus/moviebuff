@@ -33,6 +33,7 @@ from .utils import (
     save_activity,
 )
 from .utils_actor import canonicalize_local_actor
+from .services.marks import forget_mark, record_mark
 from .services.remote_sync import forget_remote_object, record_remote_activity
 from .services.replies import forget_reply, ingest_reply
 from moviebuff.logs import log_evt
@@ -61,6 +62,22 @@ def _calc_backoff(retry_count: int) -> int:
     base = BACKOFF_BASE ** retry_count
     jitter = random.uniform(JITTER_MIN, JITTER_MAX)
     return max(1, min(MAX_BACKOFF_S, int(round(base * jitter))))
+
+
+def _answered_follow(activity: dict, remote_actor_id: str, actor_url: str) -> dict:
+    """Return the ``Follow`` to quote in the Accept or Reject that answers it.
+
+    ActivityPub §7.5 lets the answer name the request by id alone, and Mastodon
+    reads it that way, but Bookwyrm calls ``to_model()`` on whatever ``object``
+    holds — a bare string has no such method, the Accept raises on their side,
+    and the follower waits for ever on a request nobody ever settles. Quoting
+    the whole activity is what Mastodon itself sends, so it is the one form
+    every peer can read.
+    """
+    follow = {"type": "Follow", "actor": remote_actor_id, "object": actor_url}
+    if follow_id := activity.get("id"):
+        follow["id"] = follow_id
+    return follow
 
 
 @shared_task(bind=True, max_retries=MAX_RETRY)
@@ -197,9 +214,32 @@ def process_inbox_activity(self, inbox_activity_id):
                     inbox_activity_id=rec.id,
                     remote_actor_id=remote_actor_id,
                 )
+            elif forget_mark(obj, remote_actor_id or ""):
+                log_evt(
+                    "inbox.undo.mark",
+                    inbox_activity_id=rec.id,
+                    remote_actor_id=remote_actor_id,
+                )
             rec.status = FediInboxActivity.PROCESSED
             rec.last_error = ""
             rec.save(update_fields=["status", "last_error"])
+            return True
+
+        if activity_type in ("Like", "Announce"):
+            # A mark belongs to the note it names, whoever left it: somebody
+            # who likes a post is not somebody this server follows.
+            kept = record_mark(activity, remote_actor_id or "")
+            rec.status = FediInboxActivity.PROCESSED
+            rec.last_error = ""
+            rec.save(update_fields=["status", "last_error"])
+            log_evt(
+                "inbox.mark.processed",
+                inbox_activity_id=rec.id,
+                type=activity_type,
+                remote_actor_id=remote_actor_id,
+                object_id=obj_id,
+                kept=kept,
+            )
             return True
 
         if activity_type == "Follow":
@@ -231,18 +271,12 @@ def process_inbox_activity(self, inbox_activity_id):
                         follower.shared_inbox = shared_inbox
                     follower.state = FediFollower.BLOCKED
                     follower.save()
-                    follow_id = activity.get("id")
-                    reject_object = (
-                        follow_id
-                        if follow_id
-                        else {"type": "Follow", "actor": remote_actor_id, "object": actor_url}
-                    )
                     reject = {
                         "@context": ["https://www.w3.org/ns/activitystreams"],
                         "id": f"{actor_url}/rejects/{uuid.uuid4()}",
                         "type": "Reject",
                         "actor": ap_actor(actor),
-                        "object": reject_object,
+                        "object": _answered_follow(activity, remote_actor_id, actor_url),
                         "to": [remote_actor_id],
                     }
                     act_rec = save_activity(
@@ -278,18 +312,12 @@ def process_inbox_activity(self, inbox_activity_id):
                 follower.last_error = ""
                 follower.save()
 
-                follow_id = activity.get("id")
-                accept_object = (
-                    follow_id
-                    if follow_id
-                    else {"type": "Follow", "actor": remote_actor_id, "object": actor_url}
-                )
                 accept = {
                     "@context": ["https://www.w3.org/ns/activitystreams"],
                     "id": f"{actor_url}/accepts/{uuid.uuid4()}",
                     "type": "Accept",
                     "actor": ap_actor(actor),
-                    "object": accept_object,
+                    "object": _answered_follow(activity, remote_actor_id, actor_url),
                     "to": [remote_actor_id],
                 }
                 if target_inbox_url:
@@ -322,7 +350,7 @@ def process_inbox_activity(self, inbox_activity_id):
             )
             return True
 
-        if activity_type in ("Create", "Update", "Delete", "Announce"):
+        if activity_type in ("Create", "Update", "Delete"):
             # An answer to one of our notes is addressed to us, whoever wrote
             # it, so it is taken before the question of who follows whom.
             answered = False

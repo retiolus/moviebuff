@@ -60,15 +60,6 @@ else:
         }
     }
 
-LANGUAGES = [
-    ('en', _('English')),
-    ('fr', _('French')),
-]
-
-LOCALE_PATHS = [
-    BASE_DIR / 'locale',
-]
-
 # Application definition
 
 INSTALLED_APPS = [
@@ -76,6 +67,7 @@ INSTALLED_APPS = [
     'movies',
     'fedi',
     'tv',
+    'imports',
     'moviebuff',
     'django.contrib.admin',
     'django.contrib.auth',
@@ -88,12 +80,18 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
+    # Between the session and CommonMiddleware, as the locale docs require: what
+    # comes after it — CommonMiddleware's redirects included — already runs under
+    # the chosen language.
+    'django.middleware.locale.LocaleMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    # After authentication, because only then is there a member whose stored
+    # choice can outrank the browser's header.
+    'users.middleware.UserLanguageMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
-    'django.middleware.locale.LocaleMiddleware',
     'moviebuff.middleware.CorrelationIdMiddleware',
     'moviebuff.middleware.RequestLoggingMiddleware',
     'moviebuff.middleware.SecurityHeadersMiddleware',
@@ -161,15 +159,34 @@ AUTH_PASSWORD_VALIDATORS = [
 
 
 # Internationalization
-# https://docs.djangoproject.com/en/3.2/topics/i18n/
+# https://docs.djangoproject.com/en/5.2/topics/i18n/
 
+# The language served when nothing else picks one: no stored choice, no cookie,
+# and no usable Accept-Language header.
 LANGUAGE_CODE = env('LANGUAGE_CODE', default='en')
+
+# Adding a language means adding it here and running
+# `manage.py makemessages -l <code>` — see docs/translations.md.
+LANGUAGES = [
+    ('en', _('English')),
+    ('fr', _('French')),
+]
+
+LOCALE_PATHS = [
+    BASE_DIR / 'locale',
+]
+
+# A visitor with no account still gets to keep their choice, so the cookie has to
+# outlive the browser session. A year, and readable by script: the language is not
+# a secret, and nothing is authorised from it.
+LANGUAGE_COOKIE_NAME = 'moviebuff_language'
+LANGUAGE_COOKIE_AGE = 60 * 60 * 24 * 365
+LANGUAGE_COOKIE_SAMESITE = 'Lax'
+LANGUAGE_COOKIE_HTTPONLY = False
 
 TIME_ZONE = env('TIME_ZONE', default='Europe/Paris')
 
 USE_I18N = True
-
-USE_L10N = True
 
 USE_TZ = True
 
@@ -313,6 +330,7 @@ NODEINFO_NODE_DESCRIPTION = env(
 NODEINFO_OPEN_REGISTRATIONS = env.bool('NODEINFO_OPEN_REGISTRATIONS', default=True)
 FEDI_INBOX_MAX_BODY = env.int('FEDI_INBOX_MAX_BODY', default=64 * 1024)
 FEDI_INBOX_RATELIMIT = env.int('FEDI_INBOX_RATELIMIT', default=30)
+FEDI_ACTOR_CACHE_TTL = env.int('FEDI_ACTOR_CACHE_TTL', default=3600)
 FEDI_SIGNED_FETCH_ENABLED = env.bool('FEDI_SIGNED_FETCH_ENABLED', default=False)
 FEDI_SIGNED_FETCH_KEY_ID = env('FEDI_SIGNED_FETCH_KEY_ID', default='')
 FEDI_SIGNED_FETCH_PRIVATE_KEY = env('FEDI_SIGNED_FETCH_PRIVATE_KEY', default='')

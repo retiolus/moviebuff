@@ -174,7 +174,7 @@ class RefreshMovieTests(TestCase):
 class FirstVisitTests(TestCase):
     """Opening a search result TMDB knows and this catalogue does not."""
 
-    @patch("movies.views.TMDbConnector")
+    @patch("movies.services.TMDbConnector")
     def test_an_announced_film_is_catalogued_and_opened(self, connector_cls):
         connector_cls.return_value = a_connector(ANNOUNCED)
 
@@ -191,7 +191,7 @@ class FirstVisitTests(TestCase):
         self.assertEqual(movie.tmdb_poster_path, "")
         self.assertIsNone(movie.release_date)
 
-    @patch("movies.views.TMDbConnector")
+    @patch("movies.services.TMDbConnector")
     def test_a_film_already_known_is_opened_without_asking_tmdb(self, connector_cls):
         connector_cls.return_value = a_connector()
         movie = Movie.objects.create(
@@ -207,7 +207,7 @@ class FirstVisitTests(TestCase):
         )
         connector_cls.return_value.get_movie_details.assert_not_called()
 
-    @patch("movies.views.TMDbConnector")
+    @patch("movies.services.TMDbConnector")
     def test_tmdb_being_unreachable_is_a_missing_page_not_a_crash(self, connector_cls):
         connector = a_connector()
         connector.get_movie_details.side_effect = requests.Timeout

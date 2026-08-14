@@ -12,6 +12,7 @@ from typing import Any, Dict, Optional
 from urllib.parse import urlparse
 
 from django.conf import settings
+from django.urls import reverse
 
 # The movie page every MovieBuff server serves, as its notes spell it.
 MOVIE_PATH = re.compile(r"^/movies/details/(?P<id>\d+)/?$")
@@ -44,6 +45,40 @@ def local_movie_id(url: str | None) -> int | None:
         return int(match.group("id"))
     except ValueError:  # pragma: no cover - the pattern only matches digits
         return None
+
+
+def local_movie_url(movie_id: int) -> str:
+    """Return the absolute address this server serves a film at.
+
+    The one place that address is spelled, so that what a merge leaves behind as
+    an alias and what a lookup goes looking for cannot drift apart.
+    """
+    from fedi.utils import absolute_url
+
+    return absolute_url(reverse("movie_details", args=[movie_id]))
+
+
+def local_movie(movie_id: int | None):
+    """Return the film this server serves at ``movie_id``, following a merge.
+
+    An id is not gone just because its row is: a film folded into another leaves
+    its own page behind as an alias, so an address that stopped naming a row
+    still names the film that row became. Everything resolving one of our own
+    movie addresses goes through here, so a merge costs nobody their marks.
+    """
+    from movies.models import Movie, MovieAlias
+
+    if movie_id is None:
+        return None
+    movie = Movie.objects.filter(pk=movie_id).first()
+    if movie is not None:
+        return movie
+    alias = (
+        MovieAlias.objects.filter(url=local_movie_url(movie_id))
+        .select_related("movie")
+        .first()
+    )
+    return alias.movie if alias is not None else None
 
 
 def local_movie_id_in(html: str | None) -> int | None:

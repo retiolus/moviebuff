@@ -1,0 +1,70 @@
+{% load i18n %}
+{% comment %}The Import panel of the settings page. Takes `upload_form` and
+`import_job` — the one the member has on the go, if any.{% endcomment %}
+
+<p class="text-body-secondary">
+  {% translate "Bring what you have logged elsewhere onto this account. Nothing is written until you have looked at what was found." %}
+</p>
+
+{% if import_job %}
+<div class="card mb-4">
+  <div class="card-body">
+    <h2 class="h6 card-title">{% translate "An import is waiting for you" %}</h2>
+    <p class="card-text small text-body-secondary mb-3">
+      {% if import_job.filename %}{{ import_job.filename }} — {% endif %}
+      {% blocktranslate count counter=import_job.total %}{{ counter }} title{% plural %}{{ counter }} titles{% endblocktranslate %}
+    </p>
+    <div class="d-flex flex-wrap gap-2">
+      <a class="btn btn-primary" href="{% url 'import_review' import_job.pk %}">
+        {% if import_job.state == 'scanning' %}{% translate "See how it is going" %}{% else %}{% translate "Look at what was found" %}{% endif %}
+      </a>
+      <form method="post" action="{% url 'import_discard' import_job.pk %}">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-outline-secondary">{% translate "Discard it" %}</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% else %}
+<form method="post" action="{% url 'import_start' %}" enctype="multipart/form-data" class="mb-4">
+  {% csrf_token %}
+  <div class="mb-3">
+    <label for="{{ upload_form.source.id_for_label }}" class="form-label">{{ upload_form.source.label }}</label>
+    {{ upload_form.source }}
+  </div>
+  {% comment %}Where to find the file, said for every service rather than for the
+  one chosen. Hiding all but one would need script to reveal it, and the download
+  is where an import fails most often — this is the wrong place to have nothing
+  to say to a reader without it.{% endcomment %}
+  <dl class="form-text mb-3">
+    {% for hint in upload_form.hints %}
+    <dt class="fw-semibold">{{ hint.label }}</dt>
+    <dd class="mb-2">{{ hint.hint }}</dd>
+    {% endfor %}
+  </dl>
+  <div class="mb-3">
+    <label for="{{ upload_form.export.id_for_label }}" class="form-label">{{ upload_form.export.label }}</label>
+    {{ upload_form.export }}
+  </div>
+  <button type="submit" class="btn btn-primary">{% translate "Read the file" %}</button>
+</form>
+{% endif %}
+
+<p class="text-body-secondary small">
+  {% translate "What an import writes stays on your account and is published to nobody: it is a record of what you watched, not an announcement that you watched it today." %}
+</p>
+
+{% if past_jobs %}
+<h2 class="h6 border-top pt-3 mt-4">{% translate "Imports you have run" %}</h2>
+<ul class="list-unstyled small">
+  {% for job in past_jobs %}
+  <li class="d-flex justify-content-between border-bottom py-2">
+    <span>
+      <a href="{% url 'import_review' job.pk %}">{{ job.get_source_display }}</a>
+      <span class="text-body-secondary">{{ job.created_at|date:"DATE_FORMAT" }}</span>
+    </span>
+    <span class="text-body-secondary">{{ job.get_state_display }}</span>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}

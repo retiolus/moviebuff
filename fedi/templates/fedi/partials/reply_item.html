@@ -1,10 +1,11 @@
 {# props: reply, level #}
+{% load i18n %}
 <li class="mb-3">
   <div class="d-flex gap-3">
     <div style="width:40px">
       <div class="ratio ratio-1x1">
         {% if reply.author_avatar_url %}
-          <img src="{{ reply.author_avatar_url }}" class="img-fluid rounded-circle" alt="Avatar" loading="lazy">
+          <img src="{{ reply.author_avatar_url }}" class="img-fluid rounded-circle" alt="" loading="lazy">
         {% else %}
           <div class="bg-light rounded-circle" style="height:100%;"></div>
         {% endif %}
@@ -21,10 +22,10 @@
         {% endif %}
         ·
         <time datetime="{{ reply.published|date:'c' }}" title="{{ reply.published|date:'Y-m-d H:i' }}">
-          {{ reply.published|timesince }} ago
+          {% blocktranslate trimmed with age=reply.published|timesince %}{{ age }} ago{% endblocktranslate %}
         </time>
         {% if reply.updated_remote or reply.edit_count %}
-          · <span title="Edited">edited</span>
+          · <span title="{% translate 'Edited' %}">{% translate "edited" %}</span>
         {% endif %}
       </div>
       <div class="mt-1">{{ reply.content_html|safe }}</div>

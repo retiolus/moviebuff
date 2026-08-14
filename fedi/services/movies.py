@@ -9,8 +9,6 @@ read from a peer is filed against it.
 
 from __future__ import annotations
 
-import re
-
 from django.conf import settings
 from django.urls import reverse
 from django.utils.dateparse import parse_date, parse_datetime
@@ -18,8 +16,17 @@ from django.utils.dateparse import parse_date, parse_datetime
 from connectors.tmdb_connector import TMDbConnector
 from fedi.models import FediRemoteActor, FediRemoteReview
 from fedi.utils import absolute_url, ensure_movie, fetch_ap_object
-from fedi.utils_remote import local_movie_id
-from movies.models import Movie, MovieAlias
+from fedi.utils_remote import local_movie, local_movie_id
+from moviebuff.catalogues import (
+    CATALOGUES,
+    MOVIE,
+    SOURCE_PEER,
+    catalogue_urls,
+    ids_in,
+)
+from movies.models import CANONICAL_PROVIDERS, Movie, MovieAlias
+from movies.selectors import resolve_movie
+from movies.services import remember_external_id
 
 AS2 = "https://www.w3.org/ns/activitystreams"
 
@@ -35,12 +42,10 @@ WATCHED = "watched"
 WATCHLIST = "watchlist"
 KNOWN_ACTIONS = frozenset({WATCHED, WATCHLIST})
 
-# Where a movie is catalogued outside the Fediverse, in both directions: written
-# into what this server publishes, and read back out of what a peer publishes.
-TMDB_URL = "https://www.themoviedb.org/movie/{}"
-IMDB_URL = "https://www.imdb.com/title/{}/"
-_TMDB_URL_RE = re.compile(r"^https?://(?:www\.)?themoviedb\.org/movie/(\d+)")
-_IMDB_URL_RE = re.compile(r"^https?://(?:www\.)?imdb\.com/title/(tt\d+)")
+# Where a movie is catalogued outside the Fediverse lives in one table for both
+# directions — see :mod:`moviebuff.catalogues`. Every catalogue in it is written
+# into what this server publishes and read back out of what a peer publishes, so
+# a film is recognised by any of its ids rather than only by TMDB's.
 
 # A peer decides how long its own reviews are; this bounds what we keep of one.
 MAX_REVIEW_CHARS = 2000
@@ -82,26 +87,30 @@ def _movie_from_identifiers(obj: dict) -> Movie | None:
     """Return the movie named by the ``movie`` extension a note carries.
 
     ActivityStreams 2.0 Core §3.3 allows objects to be extended with
-    non-standard properties such as ``movie``. MovieBuff uses ``tmdb_id`` and
-    ``imdb_id`` from this extension to populate its database.
+    non-standard properties such as ``movie``. Any catalogue id the extension
+    carries is read, and the film is looked up under all of them before one is
+    catalogued — a peer naming a film by an id this server already holds must
+    reach the film it holds, not a second copy of it.
     """
     movie_obj = obj.get("movie")
     if not isinstance(movie_obj, dict):
         return None
-    tmdb_id = movie_obj.get("tmdb_id")
-    imdb_id = movie_obj.get("imdb_id")
-    if tmdb_id is None and not imdb_id:
+    ids = _ids_in(movie_obj)
+    if not ids:
         return None
-    # Leave the release date unset rather than inventing one: a placeholder here
-    # is indistinguishable from real data, and the enrichment below only fills
-    # fields that are still empty.
-    movie = ensure_movie(
-        tmdb_id=tmdb_id,
-        imdb_id=imdb_id,
-        title="",
-        overview="",
-        tmdb_poster_path="",
-    )
+    movie = _resolve_any(ids)
+    if movie is None:
+        # Leave the release date unset rather than inventing one: a placeholder
+        # here is indistinguishable from real data, and the enrichment below only
+        # fills fields that are still empty.
+        movie = ensure_movie(
+            tmdb_id=_as_int(ids.get("tmdb")),
+            imdb_id=ids.get("imdb", ""),
+            title="",
+            overview="",
+            tmdb_poster_path="",
+        )
+    _remember_the_rest(movie, ids)
     # Without a TMDb identifier we cannot enrich metadata, but we still return
     # the ensured ``Movie`` instance.
     if not movie.tmdb_id:
@@ -155,7 +164,11 @@ def _movie_from_reference(reference: str, *, allow_fetch: bool) -> Movie | None:
         return None
     local_id = local_movie_id(reference)
     if local_id is not None:
-        return Movie.objects.filter(id=local_id).first()
+        # ``local_movie`` and not a plain lookup: an address of ours that no
+        # longer names a row still names the film that row was merged into.
+        movie = local_movie(local_id)
+        if movie is not None:
+            return movie
     alias = MovieAlias.objects.filter(url=reference).select_related("movie").first()
     if alias is not None:
         return alias.movie
@@ -170,23 +183,69 @@ def _movie_from_reference(reference: str, *, allow_fetch: bool) -> Movie | None:
     return _movie_from_catalogue_object(data)
 
 
-def _identifiers_in(data: dict) -> tuple[int | None, str]:
-    """Return the TMDB and IMDb ids a catalogue object carries, however spelled."""
-    tmdb_id = data.get("tmdb_id")
+def _ids_in(data: dict) -> dict:
+    """Return every catalogue id an object carries, as provider to value.
+
+    Both ways they travel: spelled outright, the way a MovieBuff server writes
+    its own, and spelled as addresses in ``external_resources``, the way NeoDB
+    writes them. The outright fields win where the two disagree — they are what
+    the peer says about its film, rather than what an address it republished from
+    somewhere else happens to say.
+    """
+    ids = {}
+    tmdb_id = _as_int(data.get("tmdb_id"))
+    if tmdb_id is not None:
+        ids["tmdb"] = str(tmdb_id)
+    # ``imdb`` on a catalogue object, ``imdb_id`` in the extension a note carries.
+    imdb_id = data.get("imdb") or data.get("imdb_id")
+    if isinstance(imdb_id, str) and imdb_id:
+        ids["imdb"] = imdb_id
+    for provider, value in ids_in(MOVIE, _external_urls(data)).items():
+        ids.setdefault(provider, value)
+    return ids
+
+
+def _as_int(value) -> int | None:
+    """Read a whole number out of whatever a peer sent, or nothing."""
     try:
-        tmdb_id = int(tmdb_id) if tmdb_id is not None else None
+        return int(value) if value is not None else None
     except (TypeError, ValueError):
-        tmdb_id = None
-    imdb_id = data.get("imdb")
-    imdb_id = imdb_id if isinstance(imdb_id, str) else ""
-    for url in _external_urls(data):
-        match = _TMDB_URL_RE.match(url)
-        if match and tmdb_id is None:
-            tmdb_id = int(match.group(1))
-        match = _IMDB_URL_RE.match(url)
-        if match and not imdb_id:
-            imdb_id = match.group(1)
-    return tmdb_id, imdb_id
+        return None
+
+
+def _resolve_any(ids: dict) -> Movie | None:
+    """Return the first film any of ``ids`` names, surest id first.
+
+    The order is the catalogue table's own, which puts the anchors this server
+    holds on the row itself ahead of the secondary ids — so a provider added
+    there is tried here without anybody having to remember to say so twice.
+
+    A bag naming two different films is not merged on a peer's say-so. A merge
+    deletes a row, and a stale or mistaken id in somebody else's payload is not
+    grounds for that: the surest id wins, and the disagreement is left for this
+    server's own catalogue work to settle.
+    """
+    for provider in CATALOGUES[MOVIE]:
+        value = ids.get(provider)
+        if value is None:
+            continue
+        movie = resolve_movie(provider, value)
+        if movie is not None:
+            return movie
+    return None
+
+
+def _remember_the_rest(movie: Movie, ids: dict) -> None:
+    """File the secondary ids an object carried, so they resolve without asking.
+
+    The anchors are skipped — they live on the film's own row, and the service
+    refuses them here. Filed as a peer's word, which is the weakest standing
+    there is: believed while nothing better contradicts it, and displaced without
+    ceremony by TMDB or by a correspondence table that says otherwise.
+    """
+    for provider, value in ids.items():
+        if provider not in CANONICAL_PROVIDERS:
+            remember_external_id(movie, provider, value, source=SOURCE_PEER)
 
 
 def _external_urls(data: dict) -> list[str]:
@@ -206,26 +265,29 @@ def _movie_from_catalogue_object(data: dict) -> Movie | None:
     matching identifiers at all.
     """
     for url in _external_urls(data):
-        local_id = local_movie_id(url)
-        if local_id is not None:
-            movie = Movie.objects.filter(id=local_id).first()
-            if movie is not None:
-                return movie
+        movie = local_movie(local_movie_id(url))
+        if movie is not None:
+            return movie
 
-    tmdb_id, imdb_id = _identifiers_in(data)
-    if tmdb_id is None and not imdb_id:
+    ids = _ids_in(data)
+    if not ids:
         return None
-    name = data.get("name")
-    summary = data.get("summary")
-    movie = ensure_movie(
-        tmdb_id=tmdb_id,
-        imdb_id=imdb_id,
-        title=name if isinstance(name, str) else "",
-        overview=summary if isinstance(summary, str) else "",
-        tmdb_poster_path="",
-    )
+    movie = _resolve_any(ids)
+    if movie is None:
+        name = data.get("name")
+        summary = data.get("summary")
+        movie = ensure_movie(
+            tmdb_id=_as_int(ids.get("tmdb")),
+            imdb_id=ids.get("imdb", ""),
+            title=name if isinstance(name, str) else "",
+            overview=summary if isinstance(summary, str) else "",
+            tmdb_poster_path="",
+        )
+    _remember_the_rest(movie, ids)
     for url in _external_urls(data):
-        if not (_TMDB_URL_RE.match(url) or _IMDB_URL_RE.match(url)):
+        # A catalogue address is an id, already filed as one; only an address
+        # that names no catalogue is a peer's own page worth remembering.
+        if not ids_in(MOVIE, [url]):
             remember_alias(movie, url)
     return movie
 
@@ -255,19 +317,38 @@ def movie_tag(movie: Movie) -> dict:
     }
 
 
+def movie_ids(movie: Movie) -> dict:
+    """Every catalogue id this server holds for a film, anchors first.
+
+    The anchors are read off the row and the rest out of the secondary table, in
+    the one order that matters: an anchor already on the row is never overridden
+    by a stray secondary row claiming to be one.
+    """
+    ids = {}
+    if movie.tmdb_id is not None:
+        ids["tmdb"] = movie.tmdb_id
+    if movie.imdb_id:
+        ids["imdb"] = movie.imdb_id
+    for external in movie.external_ids.all():
+        ids.setdefault(external.provider, external.value)
+    return ids
+
+
 def movie_ap_object(movie: Movie) -> dict:
     """Return the ActivityStreams representation of a movie this server holds.
 
     ``imdb`` and ``external_resources`` are spelled the way NeoDB spells them:
     identity is the one thing two catalogues have to agree on, and a private
     vocabulary for it would agree with nobody.
+
+    Every catalogue id this server holds goes into ``external_resources``, not
+    only TMDB's and IMDb's. A peer that knows the film under one of the others —
+    an anime numbered on MyAnimeList but absent from TMDB, say — recognises it
+    from the one address it does hold, and the two servers agree on a film
+    neither could have named through TMDB alone.
     """
     movie_url = absolute_url(reverse("movie_details", args=[movie.id]))
-    external = []
-    if movie.tmdb_id is not None:
-        external.append({"url": TMDB_URL.format(movie.tmdb_id)})
-    if movie.imdb_id:
-        external.append({"url": IMDB_URL.format(movie.imdb_id)})
+    external = [{"url": url} for url in catalogue_urls(MOVIE, movie_ids(movie))]
     external.extend({"url": alias.url} for alias in movie.aliases.all())
 
     obj = {

@@ -1,0 +1,74 @@
+{% load i18n %}
+{% comment %}One proposed mark. Takes `item`, and `nested` when it sits under a
+series. The tick is a plain checkbox in the page's one form, so the whole review
+works with no script at all.{% endcomment %}
+<li class="import-row d-flex gap-3 py-2 border-bottom align-items-start{% if nested %} import-row-nested{% endif %}">
+  {% if item.state == 'unmatched' %}
+  <span class="import-tick" aria-hidden="true"></span>
+  {% else %}
+  <input class="form-check-input import-tick mt-1" type="checkbox" name="keep" value="{{ item.pk }}"
+         id="keep-{{ item.pk }}" {% if item.selected %}checked{% endif %}>
+  {% endif %}
+
+  <div class="flex-grow-1">
+    <label class="fw-semibold d-block" {% if item.state != 'unmatched' %}for="keep-{{ item.pk }}"{% endif %}>
+      {% if item.season %}
+        {% if item.season.name %}{{ item.season.name }}{% else %}{% blocktranslate with number=item.season.season_number %}Season {{ number }}{% endblocktranslate %}{% endif %}
+      {% elif item.subject %}
+        {{ item.subject.title }}
+      {% else %}
+        {{ item.title }}
+      {% endif %}
+      {% if item.year %}<span class="text-body-secondary fw-normal">({{ item.year }})</span>{% endif %}
+    </label>
+
+    <div class="small text-body-secondary">
+      {% comment %}What this row is actually proposing, said in one line: the
+      standing, how far through a series it goes, the grade, the day.{% endcomment %}
+      {% if item.shelf == 'watched' %}{% translate "Watched" %}
+      {% elif item.shelf == 'watchlist' %}{% translate "Watchlist" %}
+      {% elif item.shelf == 'watching' %}{% translate "Watching" %}
+      {% elif item.shelf == 'dropped' %}{% translate "Dropped" %}
+      {% endif %}
+      {% if item.episodes_watched %}
+        ·
+        {% if item.episodes_total %}
+          {% blocktranslate with watched=item.episodes_watched total=item.episodes_total %}{{ watched }} of {{ total }} episodes{% endblocktranslate %}
+        {% else %}
+          {% blocktranslate count counter=item.episodes_watched %}{{ counter }} episode{% plural %}{{ counter }} episodes{% endblocktranslate %}
+        {% endif %}
+      {% endif %}
+      {% if item.rating %} · {% blocktranslate with rating=item.rating %}rated {{ rating }}{% endblocktranslate %}{% endif %}
+      {% if item.review %} · {% translate "with a review" %}{% endif %}
+      {% if item.watched_date %} · {{ item.watched_date|date:"DATE_FORMAT" }}{% endif %}
+    </div>
+
+    {% if item.is_partial %}
+    <div class="small text-warning-emphasis">
+      {% translate "Only part of it was watched, and only that part will be ticked off." %}
+    </div>
+    {% endif %}
+
+    {% if item.note %}
+    <div class="small text-body-secondary fst-italic">{{ item.note }}</div>
+    {% endif %}
+
+    {% if item.outcome %}
+    <div class="small text-body-secondary">{{ item.outcome }}</div>
+    {% endif %}
+
+    {% if item.subject and item.state != 'unmatched' %}
+    <div class="small">
+      <a href="{{ item.subject.get_absolute_url }}">{% translate "Open what it matched" %}</a>
+    </div>
+    {% endif %}
+  </div>
+
+  {% if item.needs_review %}
+  <div class="d-flex flex-column gap-1 flex-shrink-0">
+    <a class="btn btn-sm btn-outline-primary" href="{% url 'import_find' item.pk %}">
+      {% translate "Find it" %}
+    </a>
+  </div>
+  {% endif %}
+</li>
