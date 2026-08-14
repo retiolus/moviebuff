@@ -1,0 +1,196 @@
+"""Reading each export into the one shape the rest of an import speaks.
+
+What is pinned down here is the reading a source does that nothing downstream
+could redo: which of several rows about one film is believed, and what a score
+out of ten was worth.
+"""
+
+import gzip
+import io
+import zipfile
+
+from django.test import SimpleTestCase
+
+from imports.sources import DROPPED, MOVIE, TV, WATCHED, WATCHLIST, source, sources
+
+
+def letterboxd_archive(**files) -> io.BytesIO:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as zf:
+        for name, body in files.items():
+            zf.writestr(name, body)
+    buffer.seek(0)
+    return buffer
+
+
+def mal_document(*animes) -> io.BytesIO:
+    body = f"<myanimelist>{''.join(animes)}</myanimelist>"
+    return io.BytesIO(gzip.compress(body.encode()))
+
+
+def anime(mal_id, **fields) -> str:
+    fields.setdefault("series_title", f"Anime {mal_id}")
+    fields.setdefault("series_type", "TV")
+    cells = "".join(f"<{tag}>{value}</{tag}>" for tag, value in fields.items())
+    return f"<anime><series_animedb_id>{mal_id}</series_animedb_id>{cells}</anime>"
+
+
+class RegistryTests(SimpleTestCase):
+    def test_every_offered_source_can_be_built(self):
+        # Two lists that happened to agree is how a source ends up offered in the
+        # picker and unreadable by the pipeline.
+        self.assertEqual(len(sources()), 2)
+        self.assertIsNotNone(source("letterboxd"))
+        self.assertIsNotNone(source("mal"))
+
+    def test_a_source_nobody_offers_is_not_built(self):
+        self.assertIsNone(source("trakt"))
+
+
+class LetterboxdSourceTests(SimpleTestCase):
+    def test_one_film_named_by_three_files_becomes_one_entry(self):
+        entries = source("letterboxd").entries(
+            letterboxd_archive(
+                **{
+                    "watched.csv": (
+                        "Date,Name,Year,Letterboxd URI\n2023-11-01,Parasite,2019,x\n"
+                    ),
+                    "ratings.csv": (
+                        "Date,Name,Year,Letterboxd URI,Rating\n2023-11-01,Parasite,2019,x,4\n"
+                    ),
+                    "diary.csv": (
+                        "Date,Name,Year,Letterboxd URI,Rating,Rewatch,Tags,Watched Date\n"
+                        "2023-11-02,Parasite,2019,x,4,,,2019-12-01\n"
+                    ),
+                }
+            )
+        )
+
+        self.assertEqual(len(entries), 1)
+        self.assertEqual(entries[0].title, "Parasite")
+        self.assertEqual(entries[0].kind, MOVIE)
+        self.assertEqual(entries[0].rating, 4.0)
+
+    def test_the_diary_dates_the_viewing_the_ratings_file_only_timestamps(self):
+        entries = source("letterboxd").entries(
+            letterboxd_archive(
+                **{
+                    "ratings.csv": (
+                        "Date,Name,Year,Letterboxd URI,Rating\n2023-11-01,Parasite,2019,x,4\n"
+                    ),
+                    "diary.csv": (
+                        "Date,Name,Year,Letterboxd URI,Rating,Rewatch,Tags,Watched Date\n"
+                        "2023-11-02,Parasite,2019,x,4,,,2019-12-01\n"
+                    ),
+                }
+            )
+        )
+
+        self.assertEqual(entries[0].watched_date.isoformat(), "2019-12-01")
+
+    def test_a_review_outranks_a_bare_grade_of_the_same_film(self):
+        entries = source("letterboxd").entries(
+            letterboxd_archive(
+                **{
+                    "diary.csv": (
+                        "Date,Name,Year,Letterboxd URI,Rating,Rewatch,Tags,Watched Date\n"
+                        "2023-11-02,Parasite,2019,x,3,,,2019-12-01\n"
+                    ),
+                    "reviews.csv": (
+                        "Date,Name,Year,Letterboxd URI,Rating,Rewatch,Review,Tags,Watched Date\n"
+                        "2023-11-02,Parasite,2019,x,4,,Sharp.,,2019-11-30\n"
+                    ),
+                }
+            )
+        )
+
+        self.assertEqual(entries[0].review, "Sharp.")
+        self.assertEqual(entries[0].rating, 4.0)
+
+    def test_a_film_only_on_the_watchlist_is_one_to_watch(self):
+        entries = source("letterboxd").entries(
+            letterboxd_archive(
+                **{
+                    "watchlist.csv": (
+                        "Date,Name,Year,Letterboxd URI\n2023-11-02,GoodFellas,1990,x\n"
+                    )
+                }
+            )
+        )
+
+        self.assertEqual(entries[0].shelf, WATCHLIST)
+
+    def test_being_on_the_watchlist_too_does_not_unwatch_a_film(self):
+        entries = source("letterboxd").entries(
+            letterboxd_archive(
+                **{
+                    "watched.csv": "Date,Name,Year,Letterboxd URI\n2023-11-01,Heat,1995,x\n",
+                    "watchlist.csv": "Date,Name,Year,Letterboxd URI\n2023-11-02,Heat,1995,x\n",
+                }
+            )
+        )
+
+        self.assertEqual(len(entries), 1)
+        self.assertEqual(entries[0].shelf, WATCHED)
+
+    def test_the_same_export_twice_names_its_rows_the_same_way(self):
+        archive = {"watched.csv": "Date,Name,Year,Letterboxd URI\n2023-11-01,Heat,1995,a\n"}
+        again = {"watched.csv": "Date,Name,Year,Letterboxd URI\n2024-02-02,Heat,1995,b\n"}
+
+        first = source("letterboxd").entries(letterboxd_archive(**archive))
+        second = source("letterboxd").entries(letterboxd_archive(**again))
+
+        # The address differs between two exports of one account; the reference a
+        # re-import lands on must not.
+        self.assertEqual(first[0].source_ref, second[0].source_ref)
+
+    def test_a_file_that_is_not_an_export_reads_as_nothing(self):
+        self.assertIsNone(source("letterboxd").entries(io.BytesIO(b"Name,Year\nHeat,1995")))
+
+
+class MyAnimeListSourceTests(SimpleTestCase):
+    def test_a_score_out_of_ten_becomes_one_out_of_five(self):
+        entries = source("mal").entries(
+            mal_document(anime(1, my_score=9), anime(2, my_score=0))
+        )
+
+        self.assertEqual(entries[0].rating, 4.5)
+        # Zero is no score given, not the lowest one.
+        self.assertIsNone(entries[1].rating)
+
+    def test_carries_the_number_the_matcher_looks_the_title_up_by(self):
+        entries = source("mal").entries(mal_document(anime(41457)))
+
+        self.assertEqual(entries[0].ids, {"mal": "41457"})
+        self.assertEqual(entries[0].source_ref, "41457")
+
+    def test_tells_a_film_from_a_series_and_counts_only_a_series_episodes(self):
+        entries = source("mal").entries(
+            mal_document(
+                anime(1, series_type="Movie", my_watched_episodes=1, series_episodes=1),
+                anime(2, series_type="TV", my_watched_episodes=11, series_episodes=12),
+            )
+        )
+
+        film, series = entries
+        self.assertEqual(film.kind, MOVIE)
+        self.assertEqual(film.episodes_watched, 0)
+        self.assertEqual(series.kind, TV)
+        self.assertEqual((series.episodes_watched, series.episodes_total), (11, 12))
+
+    def test_reads_the_standing_and_what_the_member_wrote(self):
+        entries = source("mal").entries(
+            mal_document(
+                anime(1, my_status="Dropped", my_comments="Lost me at four."),
+                anime(2, my_status="Completed", my_finish_date="2025-06-03"),
+            )
+        )
+
+        self.assertEqual(entries[0].shelf, DROPPED)
+        self.assertEqual(entries[0].review, "Lost me at four.")
+        self.assertIsNone(entries[0].watched_date)
+        self.assertEqual(entries[1].shelf, WATCHED)
+        self.assertEqual(entries[1].watched_date.isoformat(), "2025-06-03")
+
+    def test_a_file_that_is_not_an_export_reads_as_nothing(self):
+        self.assertIsNone(source("mal").entries(io.BytesIO(b"<html></html>")))
