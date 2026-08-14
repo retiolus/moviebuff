@@ -71,9 +71,9 @@ a different place on every card and moved it again whenever a long one wrapped.
         {% comment %}On the note's own page both of these link to the
         page being read, and the replies they count are already below
         it.{% endcomment %}
-        {% if card.note_id and not is_permalink %}
-            <span><a href="{{ card.note_id }}">{% translate "Permalink" %}</a></span>
-            <span><a href="{{ card.note_id }}">{% blocktranslate count count=card.replies %}{{ count }} reply{% plural %}{{ count }} replies{% endblocktranslate %}</a></span>
+        {% if card.permalink and not is_permalink %}
+            <span><a href="{{ card.permalink }}">{% translate "Permalink" %}</a></span>
+            <span><a href="{{ card.permalink }}">{% blocktranslate count count=card.replies %}{{ count }} reply{% plural %}{{ count }} replies{% endblocktranslate %}</a></span>
         {% endif %}
     </p>
 

@@ -230,6 +230,9 @@ def subscribed_timeline(request):
     for act in page_obj.object_list:
         obj = act["payload"].get("object", {})
         mid = note_movies.get(obj.get("id"))
+        # A post of ours is at home under its own id; a peer's is drawn on a
+        # page of this server's own, and that is the address the card carries.
+        local_url = ""
         if "actor__user__username" in act:
             author = local_author(
                 act["actor__user__username"],
@@ -244,6 +247,7 @@ def subscribed_timeline(request):
                 avatar=act.get("remote_actor__avatar_url") or "",
             )
             visibility = "public"
+            local_url = reverse("remote_note", args=[act["id"]])
         activities.append(
             build_card(
                 obj,
@@ -252,6 +256,7 @@ def subscribed_timeline(request):
                 replies=reply_counts.get(obj.get("id"), 0),
                 visibility=visibility,
                 author=author,
+                local_url=local_url,
             )
         )
     context = {
@@ -410,7 +415,7 @@ def remote_profile(request, actor_host, username):
     rows = notes.filter(action=desired_action) if desired_action else notes
     page_obj, next_page_url = page_of(
         request,
-        rows.order_by("-created_at").values("payload", "created_at"),
+        rows.order_by("-created_at").values("id", "payload", "created_at"),
         TIMELINE_PAGE_SIZE,
     )
 
@@ -459,6 +464,7 @@ def remote_profile(request, actor_host, username):
                 created=act["created_at"],
                 replies=reply_counts.get(obj.get("id"), 0),
                 author=author,
+                local_url=reverse("remote_note", args=[act["id"]]),
             )
         )
 
@@ -1315,6 +1321,100 @@ def activity(request, activity_id):
     return response
 
 
+def _reply_tree(note_id: str) -> list:
+    """Return what was said back to a note, as roots each carrying its answers.
+
+    Flat in the database and a tree on the page: a reply names the one it
+    answers, and the page has to nest them. A reply whose parent is missing —
+    it was taken down, or never reached us — is shown at the root rather than
+    dropped, because it is still something somebody said about this post.
+    """
+    replies = list(
+        FediReply.objects.filter(parent_note_id=note_id, deleted_at__isnull=True)
+        .select_related("parent_reply")
+        .order_by("published", "id")
+    )
+    schedule_revalidation([(r.ap_id, FediRemoteState.REPLY) for r in replies])
+
+    nodes_by_id = {}
+    roots = []
+    for reply in replies:
+        reply.child_nodes = []
+        nodes_by_id[reply.id] = reply
+    for reply in replies:
+        parent = (
+            nodes_by_id.get(reply.parent_reply_id) if reply.parent_reply_id else None
+        )
+        if parent is not None:
+            parent.child_nodes.append(reply)
+        else:
+            roots.append(reply)
+    return roots
+
+
+def remote_note(request, activity_id):
+    """Render a peer's post on a page of this server's own.
+
+    A post read here needs an address here: it is what "open on this server"
+    opens, and where anything this server has to say about the post hangs from.
+    The origin stays one click away, and is where the whole conversation
+    around the post actually is — we hold only the part that reached us.
+
+    A peer's post is stored once per activity and an edit arrives as a second
+    one, so the address minted for the first keeps leading to what the note
+    says now rather than to what it said then.
+    """
+    if not settings.ACTIVITYPUB_ENABLED:
+        raise Http404
+
+    asked_for = get_object_or_404(
+        FediRemoteActivity.objects.select_related("remote_actor"), pk=activity_id
+    )
+    act = asked_for
+    if asked_for.object_id:
+        act = (
+            FediRemoteActivity.objects.filter(object_id=asked_for.object_id)
+            .select_related("remote_actor")
+            .order_by("-created_at")
+            .first()
+            or asked_for
+        )
+
+    obj = act.payload.get("object") or {}
+    note_id = obj.get("id") or ""
+    movie = ensure_movie_from_note(obj)
+    if not movie:
+        mid = _movie_id_from_links(obj)
+        movie = Movie.objects.filter(id=mid).first() if mid else None
+
+    peer = act.remote_actor
+    card = build_card(
+        obj,
+        movie=movie,
+        created=act.created_at,
+        replies=FediReply.objects.filter(
+            parent_note_id=note_id, deleted_at__isnull=True
+        ).count(),
+        visibility="public",
+        author=remote_author(
+            peer.id,
+            peer.username,
+            display_name=peer.display_name,
+            avatar=peer.avatar_url,
+        ),
+        local_url=reverse("remote_note", args=[act.id]),
+    )
+    return render(
+        request,
+        "fedi/note.html",
+        {
+            "card": card,
+            "note_id": note_id,
+            "reply_tree": _reply_tree(note_id),
+        },
+    )
+
+
 def note_object(request, note_uuid):
     """Render a Note by its canonical object ID."""
     if not settings.ACTIVITYPUB_ENABLED:
@@ -1356,44 +1456,16 @@ def note_object(request, note_uuid):
             visibility=act.visibility,
             author=local_author(
                 getattr(owner, "username", ""),
-                avatar=getattr(
-                    getattr(owner, "userprofile", None), "avatar_url", ""
-                )
+                avatar=getattr(getattr(owner, "userprofile", None), "avatar_url", "")
                 or "",
             ),
         ),
         "note_id": note_id,
         "owner": owner,
         "movie_id": getattr(movie, "id", None),
+        "reply_tree": _reply_tree(note_id),
     }
 
-    # Replies pour cette note (tri chronologique)
-    replies_qs = (
-        FediReply.objects.filter(parent_note_id=note_id, deleted_at__isnull=True)
-        .select_related("parent_reply")
-        .order_by("published", "id")
-    )
-    replies = list(replies_qs)
-    schedule_revalidation([(r.ap_id, FediRemoteState.REPLY) for r in replies])
-
-    # Construire un arbre (roots = replies top-level ; chaque reply a .children)
-    nodes_by_id = {}
-    roots = []
-    for r in replies:
-        r.child_nodes = []
-        nodes_by_id[r.id] = r
-    for r in replies:
-        if r.parent_reply_id:
-            parent = nodes_by_id.get(r.parent_reply_id)
-            if parent:
-                parent.child_nodes.append(r)
-            else:
-                # Parent manquant (edge-case) → considérer comme racine
-                roots.append(r)
-        else:
-            roots.append(r)
-
-    context["reply_tree"] = roots
     response = render(request, "fedi/note.html", context)
     response["Vary"] = "Accept"
     return response

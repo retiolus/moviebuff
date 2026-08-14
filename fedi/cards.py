@@ -48,7 +48,7 @@ from .services.tv import (
     watch_state_of,
 )
 from .utils import sanitize_remote_html
-from .utils_remote import localize_movie_links
+from .utils_remote import is_local_iri, localize_movie_links
 
 # What a note that records nothing we understand is: a note, and only that.
 NOTE = "note"
@@ -170,6 +170,26 @@ def card_state(action: str) -> str:
     return action if action in (WATCHED, WATCHLIST) else ""
 
 
+def note_addresses(obj: dict, local_url: str = "") -> dict:
+    """Return where a post is read here and where it is read at its source.
+
+    A post of ours is at home under its own id: that address is both, and there
+    is nothing to send a reader elsewhere for. A peer's is a copy, and a copy
+    has two addresses — the page this server draws it on, which is where a
+    reply or a like of ours would hang from, and the original, which is where
+    the whole conversation around it actually is.
+    """
+    note_id = obj.get("id") or ""
+    if is_local_iri(note_id):
+        return {"note_id": note_id, "permalink": note_id, "origin_url": ""}
+    url = obj.get("url")
+    return {
+        "note_id": note_id,
+        "permalink": local_url,
+        "origin_url": (url if isinstance(url, str) and url else note_id),
+    }
+
+
 def _attachment_url(obj: dict) -> str:
     """Return the first attachment URL an ActivityPub object carries."""
     attachments = obj.get("attachment")
@@ -189,6 +209,7 @@ def build_card(
     replies: int = 0,
     visibility: str = "",
     author: dict | None = None,
+    local_url: str = "",
 ) -> dict:
     """Return everything a card needs, read from the note's fields.
 
@@ -207,6 +228,7 @@ def build_card(
             replies=replies,
             visibility=visibility,
             author=author,
+            local_url=local_url,
         )
 
     action = note_action(obj)
@@ -253,7 +275,7 @@ def build_card(
         "review": review,
         "watched_date": watched_date,
         "content_html": content_html,
-        "note_id": note_id,
+        **note_addresses(obj, local_url),
         "replies": replies,
         "created": created,
         "visibility": (visibility or "").lower(),
@@ -267,7 +289,7 @@ def build_card(
     }
 
 
-def _tv_card(obj: dict, *, created, replies, visibility, author) -> dict:
+def _tv_card(obj: dict, *, created, replies, visibility, author, local_url) -> dict:
     """Return a card for a TV mark, drawn from the show/season/episode it names.
 
     Resolved to the local subject when this server holds it — so the card links
@@ -312,7 +334,7 @@ def _tv_card(obj: dict, *, created, replies, visibility, author) -> dict:
         "review": review,
         "watched_date": watched_date,
         "content_html": content_html,
-        "note_id": note_id,
+        **note_addresses(obj, local_url),
         "replies": replies,
         "created": created,
         "visibility": (visibility or "").lower(),

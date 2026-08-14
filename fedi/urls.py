@@ -34,6 +34,7 @@ urlpatterns = [
     path("inbox", views.shared_inbox, name="shared_inbox"),
     path("users/<str:username>/inbox", views.inbox, name="inbox"),
     path("notes/<uuid:note_uuid>", views.note_object, name="note_object"),
+    path("posts/<int:activity_id>", views.remote_note, name="remote_note"),
     path("notes/<uuid:note_uuid>/likes", views.note_likes, name="note_likes"),
     path("notes/<uuid:note_uuid>/shares", views.note_shares, name="note_shares"),
     path("activities/<uuid:activity_id>", views.activity, name="activity"),

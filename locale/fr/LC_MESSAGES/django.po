@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-15 00:47+0200\n"
+"POT-Creation-Date: 2026-08-15 00:55+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -131,6 +131,18 @@ msgid "%(counter)s reply"
 msgid_plural "%(counter)s replies"
 msgstr[0] "%(counter)s réponse"
 msgstr[1] "%(counter)s réponses"
+
+#: fedi/templates/fedi/note.html
+msgid "This post lives on another server. Only what reached this one is shown."
+msgstr ""
+"Ce message vit sur un autre serveur. Seul ce qui est parvenu jusqu'ici est "
+"affiché."
+
+#: fedi/templates/fedi/note.html
+#: movies/templates/movies/components/remote_review_row.html
+#: tv/templates/tv/components/remote_review_row.html
+msgid "Read it where it was written"
+msgstr "Lire là où c'est écrit"
 
 #: fedi/templates/fedi/note.html
 msgid "Nobody has replied yet."
@@ -1367,11 +1379,6 @@ msgstr "Attribuer la note de %(label)s sur 5"
 #: tv/templates/tv/components/rating_input.html
 msgid "No rating"
 msgstr "Aucune note"
-
-#: movies/templates/movies/components/remote_review_row.html
-#: tv/templates/tv/components/remote_review_row.html
-msgid "Read it where it was written"
-msgstr "Lire là où c'est écrit"
 
 #: movies/templates/movies/components/review_row.html
 #: tv/templates/tv/components/watch_row.html

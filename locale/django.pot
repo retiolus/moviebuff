@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-15 00:47+0200\n"
+"POT-Creation-Date: 2026-08-15 00:55+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -132,6 +132,16 @@ msgid "%(counter)s reply"
 msgid_plural "%(counter)s replies"
 msgstr[0] ""
 msgstr[1] ""
+
+#: fedi/templates/fedi/note.html
+msgid "This post lives on another server. Only what reached this one is shown."
+msgstr ""
+
+#: fedi/templates/fedi/note.html
+#: movies/templates/movies/components/remote_review_row.html
+#: tv/templates/tv/components/remote_review_row.html
+msgid "Read it where it was written"
+msgstr ""
 
 #: fedi/templates/fedi/note.html
 msgid "Nobody has replied yet."
@@ -1310,11 +1320,6 @@ msgstr ""
 #: movies/templates/movies/components/rating_input.html
 #: tv/templates/tv/components/rating_input.html
 msgid "No rating"
-msgstr ""
-
-#: movies/templates/movies/components/remote_review_row.html
-#: tv/templates/tv/components/remote_review_row.html
-msgid "Read it where it was written"
 msgstr ""
 
 #: movies/templates/movies/components/review_row.html
