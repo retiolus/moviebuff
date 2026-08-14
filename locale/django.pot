@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-14 20:18+0200\n"
+"POT-Creation-Date: 2026-08-14 20:24+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -347,9 +347,18 @@ msgid "Series"
 msgstr ""
 
 #: imports/templates/imports/components/item_row.html
+#, python-format
+msgid "Matched to %(show)s"
+msgstr ""
+
+#: imports/templates/imports/components/item_row.html
 #: tv/templates/tv/components/season_row.html tv/views.py
 #, python-format
 msgid "Season %(number)s"
+msgstr ""
+
+#: imports/templates/imports/components/item_row.html
+msgid "Matched to"
 msgstr ""
 
 #: imports/templates/imports/components/item_row.html
@@ -395,10 +404,6 @@ msgstr ""
 
 #: imports/templates/imports/components/item_row.html
 msgid "Only part of it was watched, and only that part will be ticked off."
-msgstr ""
-
-#: imports/templates/imports/components/item_row.html
-msgid "Open what it matched"
 msgstr ""
 
 #: imports/templates/imports/components/item_row.html

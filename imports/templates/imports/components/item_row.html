@@ -11,16 +11,26 @@ works with no script at all.{% endcomment %}
   {% endif %}
 
   <div class="flex-grow-1">
+    {% comment %}Always what the export said, never what was found for it. On a
+    row the member is being asked about, the two are exactly what they need to
+    compare — and showing only the match leaves them agreeing to a title with
+    nothing to weigh it against.{% endcomment %}
     <label class="fw-semibold d-block" {% if item.state != 'unmatched' %}for="keep-{{ item.pk }}"{% endif %}>
-      {% if item.season %}
-        {% if item.season.name %}{{ item.season.name }}{% else %}{% blocktranslate with number=item.season.season_number %}Season {{ number }}{% endblocktranslate %}{% endif %}
-      {% elif item.subject %}
-        {{ item.subject.title }}
-      {% else %}
-        {{ item.title }}
-      {% endif %}
+      {{ item.title }}
       {% if item.year %}<span class="text-body-secondary fw-normal">({{ item.year }})</span>{% endif %}
     </label>
+
+    {% if item.subject %}
+    <div class="small">
+      {% if item.season %}
+        {% blocktranslate with show=item.show.title %}Matched to {{ show }}{% endblocktranslate %} —
+        <a href="{{ item.season.get_absolute_url }}">{% if item.season.name %}{{ item.season.name }}{% else %}{% blocktranslate with number=item.season.season_number %}Season {{ number }}{% endblocktranslate %}{% endif %}</a>
+      {% else %}
+        {% translate "Matched to" %}
+        <a href="{{ item.subject.get_absolute_url }}">{{ item.subject.title }}{% if item.subject.release_date %} ({{ item.subject.release_date|date:"Y" }}){% elif item.subject.first_air_date %} ({{ item.subject.first_air_date|date:"Y" }}){% endif %}</a>
+      {% endif %}
+    </div>
+    {% endif %}
 
     <div class="small text-body-secondary">
       {% comment %}What this row is actually proposing, said in one line: the
@@ -55,12 +65,6 @@ works with no script at all.{% endcomment %}
 
     {% if item.outcome %}
     <div class="small text-body-secondary">{{ item.outcome }}</div>
-    {% endif %}
-
-    {% if item.subject and item.state != 'unmatched' %}
-    <div class="small">
-      <a href="{{ item.subject.get_absolute_url }}">{% translate "Open what it matched" %}</a>
-    </div>
     {% endif %}
   </div>
 

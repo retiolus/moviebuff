@@ -142,6 +142,26 @@ class ReviewTests(TestCase):
         self.assertContains(response, "Ready to import")
         self.assertContains(response, "No exact match")
 
+    def test_a_row_shows_what_the_export_said_and_what_was_found_for_it(self):
+        wrong = ImportItem.objects.create(
+            job=self.job, source_ref="d", kind="movie",
+            title="A Very Different Film", year=2019,
+            movie=Movie.objects.create(
+                tmdb_id=9, title="Mother of Chernobyl", overview="", tmdb_poster_path=""
+            ),
+            shelf="watched", state=ImportItem.DOUBTFUL,
+            note="No exact match; this is the closest.",
+        )
+
+        response = self.client.get(reverse("import_review", args=[self.job.pk]))
+
+        # Both, or the member is being asked to agree to a title with nothing to
+        # weigh it against.
+        self.assertContains(response, "A Very Different Film")
+        self.assertContains(response, "Mother of Chernobyl")
+        self.assertContains(response, "Matched to")
+        self.assertEqual(wrong.selected, False)
+
     def test_a_sure_row_arrives_ticked_and_a_doubtful_one_does_not(self):
         response = self.client.get(reverse("import_review", args=[self.job.pk]))
 
