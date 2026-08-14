@@ -32,6 +32,7 @@ from .models import (
     FediReply,
     FediRemoteState,
     FediLike,
+    FediMark,
     FediShare,
     FediRemoteActor,
     FediRemoteActivity,
@@ -54,6 +55,7 @@ from .utils import (
     save_activity,
 )
 from .utils_remote import (
+    is_local_iri,
     local_movie_id,
     local_movie_id_in,
 )
@@ -69,6 +71,7 @@ from .services.movies import ensure_movie_from_note
 from .shelves import peer_shelves
 from .services.notes import note_document
 from .services.remote_sync import actor_defaults, sync_is_due
+from .services.reactions import put_mark, take_mark
 from .services.replies import local_note_activity
 from .utils_actor import canonicalize_local_actor
 from fedi.selectors import (
@@ -79,6 +82,7 @@ from fedi.selectors import (
     follow_panel,
     follow_rows,
     newest_per_note,
+    reactions_for,
     relations_of,
 )
 from fedi.swr import schedule_revalidation
@@ -226,6 +230,7 @@ def subscribed_timeline(request):
         .values("parent_note_id")
         .annotate(c=Count("id"))
     }
+    reactions = reactions_for(note_ids, acting_actor(request))
     activities = []
     for act in page_obj.object_list:
         obj = act["payload"].get("object", {})
@@ -257,6 +262,7 @@ def subscribed_timeline(request):
                 visibility=visibility,
                 author=author,
                 local_url=local_url,
+                reactions=reactions.get(obj.get("id")),
             )
         )
     context = {
@@ -324,6 +330,7 @@ def local_timeline(request):
         .values("parent_note_id")
         .annotate(c=Count("id"))
     }
+    reactions = reactions_for(note_ids, acting_actor(request))
     activities = []
     for act in page_obj.object_list:
         obj = act["payload"].get("object", {})
@@ -339,6 +346,7 @@ def local_timeline(request):
                     act["actor__user__username"],
                     avatar=act.get("actor__user__userprofile__avatar_url") or "",
                 ),
+                reactions=reactions.get(obj.get("id")),
             )
         )
     context = {
@@ -447,6 +455,7 @@ def remote_profile(request, actor_host, username):
         .annotate(c=Count("id"))
     }
 
+    reactions = reactions_for(note_ids, acting_actor(request))
     author = remote_author(
         remote_actor.id,
         remote_actor.username,
@@ -465,6 +474,7 @@ def remote_profile(request, actor_host, username):
                 replies=reply_counts.get(obj.get("id"), 0),
                 author=author,
                 local_url=reverse("remote_note", args=[act["id"]]),
+                reactions=reactions.get(obj.get("id")),
             )
         )
 
@@ -1321,6 +1331,85 @@ def activity(request, activity_id):
     return response
 
 
+def acting_actor(request):
+    """Return the account acting, or ``None`` when it may not act out there.
+
+    Federation is a setting a member can turn off, and an account with it off
+    has no business putting a Like on somebody else's server.
+    """
+    if not request.user.is_authenticated:
+        return None
+    actor = getattr(request.user, "fediactor", None)
+    if actor is None or not get_or_create_profile(request.user).fedi_enabled:
+        return None
+    return actor
+
+
+def _action_bar(request, note_id: str, actor):
+    """Render the strip of counts under a post, as it stands right now."""
+    tally = reactions_for([note_id], actor).get(note_id, {})
+    post = {
+        "note_id": note_id,
+        "permalink": _page_here_for(note_id),
+        "replies": FediReply.objects.filter(
+            parent_note_id=note_id, deleted_at__isnull=True
+        ).count(),
+        **tally,
+    }
+    return render(
+        request,
+        "moviebuff/partials/activity_actions.html",
+        {"post": post, "here": request.POST.get("next", "")},
+    )
+
+
+def _page_here_for(note_id: str) -> str:
+    """Return this server's page for a post, whoever published it."""
+    if is_local_iri(note_id):
+        return note_id
+    row = (
+        FediRemoteActivity.objects.filter(object_id=note_id)
+        .order_by("-created_at")
+        .first()
+    )
+    return reverse("remote_note", args=[row.id]) if row else ""
+
+
+def _toggle_mark(request, kind: str):
+    """Put a mark on a post or take it back, and answer with the new counts."""
+    if not settings.ACTIVITYPUB_ENABLED:
+        raise Http404
+    actor = acting_actor(request)
+    if actor is None:
+        raise Http404
+    note_id = normalize_ap_id(request.POST.get("note_id", ""))
+    if not take_mark(actor, kind, note_id) and put_mark(actor, kind, note_id) is None:
+        # Nothing here by that name, so nothing to mark.
+        raise Http404
+
+    if request.headers.get("HX-Request"):
+        return _action_bar(request, note_id, actor)
+    # Unscripted, the page is drawn again from where the reader was standing.
+    back = request.POST.get("next", "")
+    if not url_has_allowed_host_and_scheme(back, allowed_hosts=None):
+        back = _page_here_for(note_id) or "/"
+    return redirect(back)
+
+
+@require_POST
+@login_required
+def like_post(request):
+    """Like a post, or take the like back (ActivityStreams "Like")."""
+    return _toggle_mark(request, FediMark.LIKE)
+
+
+@require_POST
+@login_required
+def boost_post(request):
+    """Boost a post to this account's followers, or take the boost back."""
+    return _toggle_mark(request, FediMark.ANNOUNCE)
+
+
 def _reply_tree(note_id: str) -> list:
     """Return what was said back to a note, as roots each carrying its answers.
 
@@ -1403,6 +1492,7 @@ def remote_note(request, activity_id):
             avatar=peer.avatar_url,
         ),
         local_url=reverse("remote_note", args=[act.id]),
+        reactions=reactions_for([note_id], acting_actor(request)).get(note_id),
     )
     return render(
         request,
@@ -1459,6 +1549,7 @@ def note_object(request, note_uuid):
                 avatar=getattr(getattr(owner, "userprofile", None), "avatar_url", "")
                 or "",
             ),
+            reactions=reactions_for([note_id], acting_actor(request)).get(note_id),
         ),
         "note_id": note_id,
         "owner": owner,

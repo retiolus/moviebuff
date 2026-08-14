@@ -170,6 +170,19 @@ def card_state(action: str) -> str:
     return action if action in (WATCHED, WATCHLIST) else ""
 
 
+# What a post has on it before anybody has counted: none of anything, and
+# nothing of the reader's. A card is drawn from these when the page that built
+# it did not ask — a preview, a test, an older caller — rather than from blanks
+# that would print as "None".
+NO_REACTIONS = {
+    "likes": 0,
+    "shares": 0,
+    "liked": False,
+    "shared": False,
+    "can_act": False,
+}
+
+
 def note_addresses(obj: dict, local_url: str = "") -> dict:
     """Return where a post is read here and where it is read at its source.
 
@@ -210,6 +223,7 @@ def build_card(
     visibility: str = "",
     author: dict | None = None,
     local_url: str = "",
+    reactions: dict | None = None,
 ) -> dict:
     """Return everything a card needs, read from the note's fields.
 
@@ -229,6 +243,7 @@ def build_card(
             visibility=visibility,
             author=author,
             local_url=local_url,
+            reactions=reactions,
         )
 
     action = note_action(obj)
@@ -276,6 +291,8 @@ def build_card(
         "watched_date": watched_date,
         "content_html": content_html,
         **note_addresses(obj, local_url),
+        **NO_REACTIONS,
+        **(reactions or {}),
         "replies": replies,
         "created": created,
         "visibility": (visibility or "").lower(),
@@ -289,7 +306,9 @@ def build_card(
     }
 
 
-def _tv_card(obj: dict, *, created, replies, visibility, author, local_url) -> dict:
+def _tv_card(
+    obj: dict, *, created, replies, visibility, author, local_url, reactions
+) -> dict:
     """Return a card for a TV mark, drawn from the show/season/episode it names.
 
     Resolved to the local subject when this server holds it — so the card links
@@ -335,6 +354,8 @@ def _tv_card(obj: dict, *, created, replies, visibility, author, local_url) -> d
         "watched_date": watched_date,
         "content_html": content_html,
         **note_addresses(obj, local_url),
+        **NO_REACTIONS,
+        **(reactions or {}),
         "replies": replies,
         "created": created,
         "visibility": (visibility or "").lower(),

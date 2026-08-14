@@ -6,10 +6,18 @@ import hashlib
 from datetime import timedelta
 from urllib.parse import urlparse
 
-from django.db.models import Max
+from django.db.models import Count, Max
 from django.utils import timezone
 
-from fedi.models import FediActor, FediFollower, FediFollowing, FediRemoteActor
+from fedi.models import (
+    FediActor,
+    FediFollower,
+    FediFollowing,
+    FediLike,
+    FediMark,
+    FediRemoteActor,
+    FediShare,
+)
 
 # How long a pending request keeps refreshing itself before the page gives up
 # and waits for the member to come back. An Accept normally lands in seconds;
@@ -228,3 +236,68 @@ def _handle_of(actor_id: str) -> tuple[str, str]:
     parsed = urlparse(actor_id)
     username = parsed.path.rstrip("/").rsplit("/", 1)[-1].lstrip("@")
     return username, parsed.hostname or ""
+
+
+def _tallied(rows, key: str) -> dict:
+    return {row[key]: row["n"] for row in rows}
+
+
+def reactions_for(note_ids, viewer_actor=None) -> dict:
+    """Return, for each post on a page, what has been put on it and by whom.
+
+    A post is marked from two directions — peers Like ours, and accounts here
+    Like theirs — and a card shows one number for each kind, so both tables are
+    counted and added. Read for the whole screenful at once: a count per card
+    would be four queries a card, and a feed draws twenty of them.
+    """
+    ids = [note_id for note_id in dict.fromkeys(note_ids) if note_id]
+    if not ids:
+        return {}
+
+    # An account that cannot post to the fediverse cannot mark anything on it
+    # either, and is shown the numbers rather than controls that would refuse.
+    empty = {
+        "likes": 0,
+        "shares": 0,
+        "liked": False,
+        "shared": False,
+        "can_act": viewer_actor is not None,
+    }
+    tally = {note_id: dict(empty) for note_id in ids}
+
+    from_peers = (
+        (FediLike, "likes"),
+        (FediShare, "shares"),
+    )
+    for model, field in from_peers:
+        counted = _tallied(
+            model.objects.filter(parent_note_id__in=ids)
+            .values("parent_note_id")
+            .annotate(n=Count("id")),
+            "parent_note_id",
+        )
+        for note_id, total in counted.items():
+            if note_id in tally:
+                tally[note_id][field] += total
+
+    ours = (
+        FediMark.objects.filter(object_id__in=ids)
+        .values("object_id", "kind")
+        .annotate(n=Count("id"))
+    )
+    field_of = {FediMark.LIKE: "likes", FediMark.ANNOUNCE: "shares"}
+    for row in ours:
+        field = field_of.get(row["kind"])
+        if field and row["object_id"] in tally:
+            tally[row["object_id"]][field] += row["n"]
+
+    if viewer_actor is not None:
+        mine = {"liked": FediMark.LIKE, "shared": FediMark.ANNOUNCE}
+        marked = FediMark.objects.filter(
+            actor=viewer_actor, object_id__in=ids
+        ).values_list("object_id", "kind")
+        for note_id, kind in marked:
+            for field, wanted in mine.items():
+                if kind == wanted and note_id in tally:
+                    tally[note_id][field] = True
+    return tally

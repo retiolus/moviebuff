@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-15 01:02+0200\n"
+"POT-Creation-Date: 2026-08-15 01:23+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1056,6 +1056,47 @@ msgstr ""
 msgid "Apply"
 msgstr ""
 
+#: moviebuff/templates/moviebuff/partials/activity_actions.html
+msgid "Reply"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/partials/activity_actions.html movies/views.py
+#, python-format
+msgid "%(count)s reply"
+msgid_plural "%(count)s replies"
+msgstr[0] ""
+msgstr[1] ""
+
+#: moviebuff/templates/moviebuff/partials/activity_actions.html
+msgid "Undo boost"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/partials/activity_actions.html
+msgid "Boost"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/partials/activity_actions.html
+msgid "Undo like"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/partials/activity_actions.html
+msgid "Like"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/partials/activity_actions.html
+#, python-format
+msgid "%(count)s boost"
+msgid_plural "%(count)s boosts"
+msgstr[0] ""
+msgstr[1] ""
+
+#: moviebuff/templates/moviebuff/partials/activity_actions.html
+#, python-format
+msgid "%(count)s like"
+msgid_plural "%(count)s likes"
+msgstr[0] ""
+msgstr[1] ""
+
 #: moviebuff/templates/moviebuff/partials/activity_byline.html
 msgctxt "who may read a post"
 msgid "Public"
@@ -1070,13 +1111,6 @@ msgstr ""
 #, python-format
 msgid "watched %(day)s"
 msgstr ""
-
-#: moviebuff/templates/moviebuff/partials/activity_card.html movies/views.py
-#, python-format
-msgid "%(count)s reply"
-msgid_plural "%(count)s replies"
-msgstr[0] ""
-msgstr[1] ""
 
 #: moviebuff/templates/moviebuff/partials/activity_menu.html
 msgctxt "post menu"

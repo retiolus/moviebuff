@@ -1,0 +1,217 @@
+"""What one of this server's accounts puts on a post: a Like, or a boost of it.
+
+The other direction from :mod:`fedi.services.marks`, which stores what peers
+put on ours. The two meet on a card, where a number is both of them added up.
+
+A mark is only ever put on a post this server already holds — one of ours, or a
+peer's that reached us. Anything else and a form field would be telling the
+server which address to sign a request to, which is not a favour anybody should
+be able to ask of it.
+"""
+
+from __future__ import annotations
+
+import uuid
+
+from django.db import IntegrityError, transaction
+from django.utils import timezone
+
+from moviebuff.logs import log_evt
+
+from ..models import FediActivity, FediMark, FediRemoteActivity
+from ..utils import AS_PUBLIC, ap_actor, normalize_ap_id, save_activity
+from ..utils_remote import is_local_iri
+from .replies import local_note_activity
+
+AS2 = "https://www.w3.org/ns/activitystreams"
+
+
+def known_post(note_id: str) -> dict | None:
+    """Return a post this server holds, or ``None`` when it has never seen one.
+
+    What keeps a mark from naming an address of the caller's choosing.
+    """
+    note_id = normalize_ap_id(note_id or "")
+    if not note_id:
+        return None
+    if is_local_iri(note_id):
+        activity = local_note_activity(note_id)
+        obj = activity.payload.get("object") if activity else None
+    else:
+        row = (
+            FediRemoteActivity.objects.filter(object_id=note_id)
+            .order_by("-created_at")
+            .first()
+        )
+        obj = row.payload.get("object") if row else None
+    return obj if isinstance(obj, dict) else None
+
+
+def author_of(post: dict) -> str:
+    """Return the account a post is attributed to, as its IRI."""
+    attributed = post.get("attributedTo")
+    if isinstance(attributed, str):
+        return attributed
+    # Some servers embed the actor document rather than naming it.
+    if isinstance(attributed, dict) and isinstance(attributed.get("id"), str):
+        return attributed["id"]
+    return ""
+
+
+def _like_id(actor) -> str:
+    """A Like's id, spelled the way the rest of the fediverse spells one.
+
+    A fragment of the actor document, which is what Mastodon mints and what
+    peers send us: the id has to be stable and unique so an Undo can name it,
+    and it is never fetched on its own.
+    """
+    return f"{actor.actor_id}#likes/{uuid.uuid4()}"
+
+
+def _like_payload(actor, mark_ap_id: str, note_id: str, author: str) -> dict:
+    """A Like is addressed to the one account it concerns and to nobody else."""
+    payload = {
+        "@context": [AS2],
+        "id": mark_ap_id,
+        "type": "Like",
+        "actor": ap_actor(actor),
+        "object": note_id,
+    }
+    if author:
+        payload["to"] = [author]
+    return payload
+
+
+def _announce_payload(actor, note_id: str, author: str) -> dict:
+    """A boost is a post of its own: public, and addressed to our followers.
+
+    ``published`` is not decoration — a server given an Announce with no time on
+    it has nowhere to put it in a timeline.
+    """
+    cc = [actor.followers_url]
+    if author:
+        cc.append(author)
+    return {
+        "type": "Announce",
+        "object": note_id,
+        "published": timezone.now().isoformat(),
+        "to": [AS_PUBLIC],
+        "cc": cc,
+    }
+
+
+def _undo_payload(actor, kind: str, mark_ap_id: str, note_id: str, author: str) -> dict:
+    """Take a mark back, naming the activity that made it (ActivityPub §7.12)."""
+    payload = {
+        "@context": [AS2],
+        "id": f"{actor.actor_id}/activities/{uuid.uuid4()}",
+        "type": "Undo",
+        "actor": ap_actor(actor),
+        "object": {
+            "id": mark_ap_id,
+            "type": kind,
+            "actor": ap_actor(actor),
+            "object": note_id,
+        },
+    }
+    if kind == FediMark.ANNOUNCE:
+        payload["to"] = [AS_PUBLIC]
+        payload["cc"] = [actor.followers_url]
+    elif author:
+        payload["to"] = [author]
+    return payload
+
+
+def put_mark(actor, kind: str, note_id: str) -> FediMark | None:
+    """Record that this account marked a post, and send the mark out.
+
+    Returns the mark, or ``None`` when the post is not one this server holds.
+    Marking something already marked changes nothing and is not an error: two
+    taps on a slow phone are two requests, and the second one still arrives.
+    """
+    post = known_post(note_id)
+    if post is None:
+        return None
+    note_id = normalize_ap_id(note_id)
+    author = author_of(post)
+
+    standing = FediMark.objects.filter(actor=actor, kind=kind, object_id=note_id).first()
+    if standing is not None:
+        return standing
+
+    with transaction.atomic():
+        if kind == FediMark.ANNOUNCE:
+            # A boost is published, so it goes out the way every post does and
+            # reaches the followers through the same retrying delivery.
+            activity = save_activity(
+                actor, "Announce", _announce_payload(actor, note_id, author)
+            )
+            mark_ap_id = activity.ap_id
+        else:
+            activity = None
+            mark_ap_id = _like_id(actor)
+        try:
+            mark = FediMark.objects.create(
+                actor=actor,
+                kind=kind,
+                object_id=note_id,
+                ap_id=mark_ap_id,
+                activity=activity,
+            )
+        except IntegrityError:
+            # The other request got there first, and its mark is the one that
+            # stands. Whatever this one wrote goes with the rollback.
+            transaction.set_rollback(True)
+            return None
+
+    log_evt("mark.put", ap_type=kind, object_id=note_id)
+    if activity is not None:
+        _fanout(activity)
+        # Whoever wrote the post is not necessarily one of our followers, and a
+        # boost nobody tells them about is one they never hear of.
+        _tell(actor, author, activity.payload)
+    else:
+        _tell(actor, author, _like_payload(actor, mark_ap_id, note_id, author))
+    return mark
+
+
+def take_mark(actor, kind: str, note_id: str) -> bool:
+    """Take a mark back. Returns whether there was one to take back."""
+    note_id = normalize_ap_id(note_id or "")
+    mark = FediMark.objects.filter(actor=actor, kind=kind, object_id=note_id).first()
+    if mark is None:
+        return False
+
+    author = author_of(known_post(note_id) or {})
+    payload = _undo_payload(actor, kind, mark.ap_id, note_id, author)
+    boosted = mark.activity
+
+    mark.delete()
+    log_evt("mark.taken", ap_type=kind, object_id=note_id)
+
+    if boosted is not None:
+        # The boost was published, so its withdrawal is too, to the same people.
+        boosted.deleted_at = timezone.now()
+        boosted.save(update_fields=["deleted_at", "updated_at"])
+        _fanout(save_activity(actor, "Undo", payload))
+    _tell(actor, author, payload)
+    return True
+
+
+def _fanout(activity: FediActivity) -> None:
+    from ..utils import enqueue_fanout
+
+    enqueue_fanout(activity)
+
+
+def _tell(actor, author: str, payload: dict) -> None:
+    """Deliver an activity to the account that wrote the post, if it is a peer.
+
+    An account of ours needs no delivery: the mark is already in this server's
+    tables, which is where its own pages read from.
+    """
+    if not author or is_local_iri(author):
+        return
+    from ..tasks import _queue, send_to_actor
+
+    _queue(send_to_actor, actor.id, author, payload)

@@ -446,15 +446,17 @@ class UserActivityTabTests(TestCase):
     def test_activity_tab_shows_delete_for_owner(self):
         self.client.login(username="dave", password="pwd")
         resp = self.client.get(self.url + "?tab=activity")
-        self.assertContains(resp, f'value="{self.note_id}"')
+        # The post is named by the form that would take it down, not merely
+        # named somewhere on the page: liking one names it too.
+        self.assertContains(resp, reverse("delete_activity", args=["dave"]))
         self.assertContains(resp, "Delete")
 
     def test_activity_tab_hides_delete_for_others(self):
         other = get_user_model().objects.create_user(username="erin", password="pwd")
         self.client.login(username="erin", password="pwd")
         resp = self.client.get(self.url + "?tab=activity")
-        self.assertNotContains(resp, f'value="{self.note_id}"')
-        self.assertNotContains(resp, 'Delete')
+        self.assertNotContains(resp, reverse("delete_activity", args=["dave"]))
+        self.assertNotContains(resp, "Delete")
 
 
 class GravatarTests(TestCase):

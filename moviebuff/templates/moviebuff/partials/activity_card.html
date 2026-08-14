@@ -63,11 +63,5 @@ a different place on every card and moved it again whenever a long one wrapped.
         </div>
     </div>
 
-    {% comment %}On the post's own page the replies it counts are already below
-    it, and the count would be a link to the page being read.{% endcomment %}
-    {% if card.permalink and not is_permalink %}
-    <p class="mb-0 small text-secondary activity-meta">
-        <span><a href="{{ card.permalink }}">{% blocktranslate count count=card.replies %}{{ count }} reply{% plural %}{{ count }} replies{% endblocktranslate %}</a></span>
-    </p>
-    {% endif %}
+    {% include 'moviebuff/partials/activity_actions.html' with post=card here=request.get_full_path %}
 </div>

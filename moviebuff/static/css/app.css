@@ -237,6 +237,57 @@
 
 [data-scripted] .activity-copy { display: block; }
 
+/* The strip under a post: answer it, boost it, like it. Each is a glyph and a
+   number, because three verbs spelled out under every card would be more
+   reading than most of the cards. Wide targets rather than tight ones: this is
+   tapped with a thumb far more often than it is clicked. */
+.activity-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    margin-top: 0.75rem;
+}
+
+/* Each control is its own form, so that it still works as one without script. */
+.activity-actions form { margin: 0; }
+
+.activity-action {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35em;
+    padding: 0.35rem 0.6rem;
+    border: 0;
+    border-radius: var(--bs-border-radius);
+    background: transparent;
+    color: var(--bs-secondary-color);
+    font-size: 0.875rem;
+    line-height: 1;
+    text-decoration: none;
+}
+
+a.activity-action:hover,
+button.activity-action:hover { background-color: var(--bs-secondary-bg); }
+
+a.activity-action:hover,
+button.activity-action:hover { color: var(--bs-emphasis-color); }
+
+/* Nobody signed in: the numbers are worth reading, and nothing here is a
+   control, so nothing here behaves like one. */
+.activity-action.is-idle { cursor: default; }
+
+/* A count keeps its room whether or not there is one, so that the three
+   controls do not shift sideways as a post is marked. */
+.activity-action-count {
+    min-width: 1ch;
+    font-variant-numeric: tabular-nums;
+}
+
+.activity-boost.is-on,
+.activity-boost.is-on:hover { color: var(--bs-success); }
+
+.activity-like.is-on,
+.activity-like.is-on:hover { color: var(--bs-danger); }
+
 /* The line under an activity: who, when, and what may be done with it. Its
    pieces come and go — a card on somebody's own page names no author, a card on
    its own page links to no permalink — so the dot between two of them is drawn
