@@ -63,6 +63,22 @@ def _calc_backoff(retry_count: int) -> int:
     return max(1, min(MAX_BACKOFF_S, int(round(base * jitter))))
 
 
+def _answered_follow(activity: dict, remote_actor_id: str, actor_url: str) -> dict:
+    """Return the ``Follow`` to quote in the Accept or Reject that answers it.
+
+    ActivityPub §7.5 lets the answer name the request by id alone, and Mastodon
+    reads it that way, but Bookwyrm calls ``to_model()`` on whatever ``object``
+    holds — a bare string has no such method, the Accept raises on their side,
+    and the follower waits for ever on a request nobody ever settles. Quoting
+    the whole activity is what Mastodon itself sends, so it is the one form
+    every peer can read.
+    """
+    follow = {"type": "Follow", "actor": remote_actor_id, "object": actor_url}
+    if follow_id := activity.get("id"):
+        follow["id"] = follow_id
+    return follow
+
+
 @shared_task(bind=True, max_retries=MAX_RETRY)
 def process_inbox_activity(self, inbox_activity_id):
     """Process an inbound ActivityPub message.
@@ -231,18 +247,12 @@ def process_inbox_activity(self, inbox_activity_id):
                         follower.shared_inbox = shared_inbox
                     follower.state = FediFollower.BLOCKED
                     follower.save()
-                    follow_id = activity.get("id")
-                    reject_object = (
-                        follow_id
-                        if follow_id
-                        else {"type": "Follow", "actor": remote_actor_id, "object": actor_url}
-                    )
                     reject = {
                         "@context": ["https://www.w3.org/ns/activitystreams"],
                         "id": f"{actor_url}/rejects/{uuid.uuid4()}",
                         "type": "Reject",
                         "actor": ap_actor(actor),
-                        "object": reject_object,
+                        "object": _answered_follow(activity, remote_actor_id, actor_url),
                         "to": [remote_actor_id],
                     }
                     act_rec = save_activity(
@@ -278,18 +288,12 @@ def process_inbox_activity(self, inbox_activity_id):
                 follower.last_error = ""
                 follower.save()
 
-                follow_id = activity.get("id")
-                accept_object = (
-                    follow_id
-                    if follow_id
-                    else {"type": "Follow", "actor": remote_actor_id, "object": actor_url}
-                )
                 accept = {
                     "@context": ["https://www.w3.org/ns/activitystreams"],
                     "id": f"{actor_url}/accepts/{uuid.uuid4()}",
                     "type": "Accept",
                     "actor": ap_actor(actor),
-                    "object": accept_object,
+                    "object": _answered_follow(activity, remote_actor_id, actor_url),
                     "to": [remote_actor_id],
                 }
                 if target_inbox_url:
