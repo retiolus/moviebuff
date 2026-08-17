@@ -16,6 +16,11 @@ class ReplyForm(forms.Form):
     """
 
     note_id = forms.CharField(max_length=NOTE_ID_MAX, widget=forms.HiddenInput)
+    # Which answer under that post this one hangs from, when it hangs from one
+    # rather than from the post itself. A row of ours and not an address: the
+    # view checks the row belongs to the post named above, which is what stops
+    # a hidden field being edited into an answer to somebody else's thread.
+    parent_reply = forms.IntegerField(required=False, widget=forms.HiddenInput)
     content = forms.CharField(
         label=_("Your reply"),
         max_length=MAX_REPLY_CHARS,

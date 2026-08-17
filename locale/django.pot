@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-17 08:02+0200\n"
+"POT-Creation-Date: 2026-08-17 08:06+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -145,9 +145,10 @@ msgid_plural "%(counter)s replies"
 msgstr[0] ""
 msgstr[1] ""
 
-#: fedi/templates/fedi/note.html
+#: fedi/templates/fedi/note.html fedi/templates/fedi/partials/reply_item.html
 #: moviebuff/templates/moviebuff/partials/activity_actions.html
 #: moviebuff/templates/moviebuff/partials/activity_replies.html
+#: moviebuff/templates/moviebuff/partials/reply_actions.html
 msgid "Reply"
 msgstr ""
 
@@ -187,6 +188,10 @@ msgstr ""
 #: fedi/templates/fedi/partials/reply_item.html
 #: moviebuff/templates/moviebuff/partials/activity_replies.html
 msgid "edited"
+msgstr ""
+
+#: fedi/templates/fedi/partials/reply_item.html
+msgid "Reply to this"
 msgstr ""
 
 #: fedi/templates/fedi/remote_profile.html moviebuff/navigation.py

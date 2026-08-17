@@ -499,6 +499,28 @@ button.activity-action:hover { color: var(--bs-emphasis-color); }
 .reply-box:target textarea,
 .reply-box textarea:focus { border-color: var(--bs-primary); }
 
+/* Answering one answer rather than the post. Folded shut: a thread of forty
+   would otherwise be forty boxes nobody asked for. */
+.reply-answer > summary {
+    display: inline-block;
+    padding: 0.15rem 0.4rem;
+    color: var(--bs-secondary-color);
+    font-size: 0.8125rem;
+    cursor: pointer;
+    list-style: none;
+}
+
+.reply-answer > summary::-webkit-details-marker { display: none; }
+
+.reply-answer > summary:hover { color: var(--bs-emphasis-color); }
+
+.reply-answer-box {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.35rem;
+}
+
 /* The line under an activity: who, when, and what may be done with it. Its
    pieces come and go — a card on somebody's own page names no author, a card on
    its own page links to no permalink — so the dot between two of them is drawn

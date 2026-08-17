@@ -1,7 +1,12 @@
 {% load i18n %}
 {% comment %}
 What can be put on an answer. Takes `reply`, with the tally `mark_replies` hung
-on it, and `here`, the page to come back to.
+on it, `here`, the page to come back to, and `reply_to` — the post's own page,
+where a card in a feed sends whoever wants to answer the answer.
+
+`reply_to` is left unset where the thread itself is being drawn: the page a
+link would lead to is the page it would be on, and there the box is right
+there under the answer.
 
 An answer is a post: somebody wrote it, it has an address of its own, and it
 can be liked like any other. It could not be, until now, for the plain reason
@@ -15,7 +20,7 @@ conversation nobody has the other half of.
 The whole row is left undrawn when there is nothing to say and nobody to say
 it: an empty strip under every answer is more furniture than thread.
 {% endcomment %}
-{% if reply.marks.can_act or reply.marks.likes %}
+{% if reply.marks.can_act or reply.marks.likes or reply_to %}
 <div class="activity-reply-acts">
     {% if reply.marks.can_act %}
         <form method="post" action="{% url 'like_post' %}">
@@ -36,6 +41,13 @@ it: an empty strip under every answer is more furniture than thread.
             <span class="activity-action-count">{{ reply.marks.likes }}</span>
             <span class="visually-hidden">{% blocktranslate count count=reply.marks.likes %}{{ count }} like{% plural %}{{ count }} likes{% endblocktranslate %}</span>
         </span>
+    {% endif %}
+
+    {% if reply_to %}
+        {% comment %}An answer to an answer belongs in the thread, and the
+        thread is on the post's own page — a box unfolding inside a two-line
+        preview would take an answer without showing what it joined.{% endcomment %}
+        <a class="activity-action activity-action-sm" href="{{ reply_to }}#reply-{{ reply.id }}">{% translate "Reply" %}</a>
     {% endif %}
 </div>
 {% endif %}

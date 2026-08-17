@@ -61,7 +61,7 @@ nowhere to go.
                 </p>
                 <div class="activity-reply-text">{{ reply.content_html|safe }}</div>
             </div>
-            {% include 'moviebuff/partials/reply_actions.html' with reply=reply here=here %}
+            {% include 'moviebuff/partials/reply_actions.html' with reply=reply here=here reply_to=card.permalink %}
             </div>
         </div>
     {% endfor %}

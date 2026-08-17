@@ -1439,7 +1439,12 @@ def reply_post(request):
         )
 
     note_id = normalize_ap_id(form.cleaned_data["note_id"])
-    reply = post_reply(actor, note_id, form.cleaned_data["content"])
+    reply = post_reply(
+        actor,
+        note_id,
+        form.cleaned_data["content"],
+        parent_reply=_answered_reply(form.cleaned_data.get("parent_reply"), note_id),
+    )
     if reply is None:
         raise Http404
     messages.success(request, _("Your reply has been sent."))
@@ -1462,6 +1467,24 @@ def like_post(request):
 def boost_post(request):
     """Boost a post to this account's followers, or take the boost back."""
     return _toggle_mark(request, FediMark.ANNOUNCE)
+
+
+def _answered_reply(reply_id, note_id: str):
+    """Return the answer this one hangs from, or ``None`` when it hangs from the post.
+
+    Only an answer already under the post being named counts. A hidden field is
+    the caller's to edit, and without this check one could be pointed at any
+    thread on the server — nesting an answer into a conversation it was never
+    part of.
+    """
+    if not reply_id:
+        return None
+    answered = FediReply.objects.filter(
+        id=reply_id, parent_note_id=note_id, deleted_at__isnull=True
+    ).first()
+    if answered is None:
+        raise Http404
+    return answered
 
 
 def _reply_form(request, note_id: str):
