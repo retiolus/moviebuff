@@ -71,9 +71,9 @@ from .services.movies import ensure_movie_from_note
 from .shelves import peer_shelves
 from .services.notes import note_document
 from .services.remote_sync import actor_defaults, sync_is_due
-from .forms import ReplyForm
+from .forms import ReplyDeleteForm, ReplyForm
 from .services.reactions import put_mark, take_mark
-from .services.replies import local_note_activity, post_reply
+from .services.replies import local_note_activity, post_reply, withdraw_reply
 from .utils_actor import canonicalize_local_actor
 from fedi.selectors import (
     FOLLOW_LIST_PAGE_SIZE,
@@ -1462,6 +1462,31 @@ def reply_post(request):
     # belongs, and the box on each says which of the two this was.
     back = _safe_next(request) or _page_here_for(note_id) or "/"
     return redirect(f"{back}#reply-{reply.id}")
+
+
+@require_POST
+@login_required
+def delete_reply(request):
+    """Take back an answer of one's own, and tell the server it was sent to."""
+    if not settings.ACTIVITYPUB_ENABLED:
+        raise Http404
+    actor = acting_actor(request)
+    if actor is None:
+        raise Http404
+
+    form = ReplyDeleteForm(request.POST)
+    if not form.is_valid():
+        raise Http404
+    reply = FediReply.objects.filter(id=form.cleaned_data["reply"]).first()
+    # One answer of somebody else's, or none at all: the same nothing either
+    # way. Whose it is, is decided from the answer and not from the form.
+    if reply is None or not withdraw_reply(actor, reply):
+        raise Http404
+
+    messages.success(request, _("Your reply has been deleted."))
+    return redirect(
+        _safe_next(request) or _page_here_for(reply.parent_note_id) or "/"
+    )
 
 
 @require_POST

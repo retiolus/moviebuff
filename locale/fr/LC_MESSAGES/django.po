@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-17 08:15+0200\n"
+"POT-Creation-Date: 2026-08-17 08:23+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -281,6 +281,10 @@ msgstr "Cette réponse n'a pas pu être envoyée."
 #: fedi/views.py
 msgid "Your reply has been sent."
 msgstr "Votre réponse a été envoyée."
+
+#: fedi/views.py
+msgid "Your reply has been deleted."
+msgstr "Votre réponse a été supprimée."
 
 #: imports/forms.py
 msgid "Where it came from"
@@ -1236,6 +1240,7 @@ msgid "Delete this activity for everyone?"
 msgstr "Supprimer cette activité pour tout le monde ?"
 
 #: moviebuff/templates/moviebuff/partials/activity_menu.html
+#: moviebuff/templates/moviebuff/partials/reply_actions.html
 #: movies/templates/movies/components/review_row.html
 #: tv/templates/tv/components/watch_row.html
 msgid "Delete"
@@ -1328,6 +1333,10 @@ msgstr "Chargement de la suite…"
 #: moviebuff/templates/moviebuff/pwa/offline.html
 msgid "Try again"
 msgstr "Réessayer"
+
+#: moviebuff/templates/moviebuff/partials/reply_actions.html
+msgid "Delete this reply for everyone?"
+msgstr "Supprimer cette réponse pour tout le monde ?"
 
 #: moviebuff/templates/moviebuff/partials/state_badge.html
 msgctxt "activity badge"

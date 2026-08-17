@@ -380,6 +380,11 @@
     font-size: 0.8125rem;
 }
 
+/* Taking something back is the one thing in the strip that cannot be undone,
+   so it is the one thing in the strip that is not grey. */
+.activity-remove:hover,
+.activity-remove:focus { color: var(--bs-danger); }
+
 .activity-compose {
     display: flex;
     align-items: center;

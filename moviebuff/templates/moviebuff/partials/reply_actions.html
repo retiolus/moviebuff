@@ -13,14 +13,14 @@ can be liked like any other. It could not be, until now, for the plain reason
 that a peer's answer is held as a reply and nowhere else — so the one thing
 this server knew how to mark was the one kind of post it was not asked to.
 
-A like and nothing more. A boost of an answer takes it out of the thread it
-belongs to and puts it in a timeline on its own, where it reads as half a
-conversation nobody has the other half of.
+A like, and — on one's own — the way to take it back. A boost of an answer
+takes it out of the thread it belongs to and puts it in a timeline on its own,
+where it reads as half a conversation nobody has the other half of.
 
 The whole row is left undrawn when there is nothing to say and nobody to say
 it: an empty strip under every answer is more furniture than thread.
 {% endcomment %}
-{% if reply.marks.can_act or reply.marks.likes or reply_to %}
+{% if reply.marks.can_act or reply.marks.likes or reply.mine or reply_to %}
 <div class="activity-reply-acts">
     {% if reply.marks.can_act %}
         <form method="post" action="{% url 'like_post' %}">
@@ -41,6 +41,25 @@ it: an empty strip under every answer is more furniture than thread.
             <span class="activity-action-count">{{ reply.marks.likes }}</span>
             <span class="visually-hidden">{% blocktranslate count count=reply.marks.likes %}{{ count }} like{% plural %}{{ count }} likes{% endblocktranslate %}</span>
         </span>
+    {% endif %}
+
+    {% if reply.mine %}
+        {% comment %}Taking one's own words back. Only ever one's own: an
+        answer a peer sent here is theirs, and their server is the one that
+        gets to say so.{% endcomment %}
+        <form method="post" action="{% url 'delete_reply' %}">
+            {% csrf_token %}
+            <input type="hidden" name="reply" value="{{ reply.id }}">
+            <input type="hidden" name="next" value="{{ here }}">
+            {# An apostrophe is ordinary in French and would close the JS string. #}
+            {% translate "Delete this reply for everyone?" as confirm_text %}
+            <button type="submit" class="activity-action activity-action-sm activity-remove"
+                    title="{% translate 'Delete' %}"
+                    onclick="return confirm('{{ confirm_text|escapejs }}');">
+                <i class="bi bi-trash" aria-hidden="true"></i>
+                <span class="visually-hidden">{% translate "Delete" %}</span>
+            </button>
+        </form>
     {% endif %}
 
     {% if reply_to %}

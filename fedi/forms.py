@@ -34,3 +34,14 @@ class ReplyForm(forms.Form):
         ),
         error_messages={"required": _("An empty reply says nothing. Write something.")},
     )
+
+
+class ReplyDeleteForm(forms.Form):
+    """The one answer being taken back.
+
+    Names a row of ours and nothing else; whether it is the caller's to take
+    back is the service's to decide, and it decides it from the answer's own
+    author rather than from anything sent with this.
+    """
+
+    reply = forms.IntegerField(widget=forms.HiddenInput)

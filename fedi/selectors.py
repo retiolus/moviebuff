@@ -284,12 +284,18 @@ def mark_replies(replies, viewer_actor=None) -> None:
     An answer is a post and can be liked like one, so it needs the same tally
     the post above it carries. Counted here rather than by the template, which
     would ask once per answer drawn.
+
+    Whose it is comes with it, because that is what decides whether it may be
+    taken back — and it is read off the answer's own author rather than off
+    anything the page sends back later.
     """
     if not replies:
         return
     tally = reactions_for([reply.ap_id for reply in replies], viewer_actor)
+    reader = getattr(viewer_actor, "actor_id", "")
     for reply in replies:
         reply.marks = tally.get(reply.ap_id, {})
+        reply.mine = bool(reader) and reply.author_actor_id == reader
 
 
 def _tallied(rows, key: str) -> dict:
