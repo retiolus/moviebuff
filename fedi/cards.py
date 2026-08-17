@@ -274,6 +274,7 @@ def build_card(
     movie=None,
     created=None,
     replies: int = 0,
+    thread=None,
     visibility: str = "",
     author: dict | None = None,
     local_url: str = "",
@@ -294,6 +295,7 @@ def build_card(
             obj,
             created=created,
             replies=replies,
+            thread=thread,
             visibility=visibility,
             author=author,
             local_url=local_url,
@@ -362,6 +364,9 @@ def build_card(
         **NO_REACTIONS,
         **(reactions or {}),
         "replies": replies,
+        # The last few answers, when the page that built this loaded them. A
+        # count says a conversation happened; these are the conversation.
+        "thread": thread or [],
         "created": created,
         "visibility": (visibility or "").lower(),
         "author": author or {},
@@ -375,7 +380,7 @@ def build_card(
 
 
 def _tv_card(
-    obj: dict, *, created, replies, visibility, author, local_url, reactions
+    obj: dict, *, created, replies, thread, visibility, author, local_url, reactions
 ) -> dict:
     """Return a card for a TV mark, drawn from the show/season/episode it names.
 
@@ -444,6 +449,9 @@ def _tv_card(
         **NO_REACTIONS,
         **(reactions or {}),
         "replies": replies,
+        # The last few answers, when the page that built this loaded them. A
+        # count says a conversation happened; these are the conversation.
+        "thread": thread or [],
         "created": created,
         "visibility": (visibility or "").lower(),
         "author": author or {},

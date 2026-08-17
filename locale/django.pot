@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-17 07:45+0200\n"
+"POT-Creation-Date: 2026-08-17 07:55+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -147,6 +147,7 @@ msgstr[1] ""
 
 #: fedi/templates/fedi/note.html
 #: moviebuff/templates/moviebuff/partials/activity_actions.html
+#: moviebuff/templates/moviebuff/partials/activity_replies.html
 msgid "Reply"
 msgstr ""
 
@@ -179,10 +180,12 @@ msgid "%(age)s ago"
 msgstr ""
 
 #: fedi/templates/fedi/partials/reply_item.html
+#: moviebuff/templates/moviebuff/partials/activity_replies.html
 msgid "Edited"
 msgstr ""
 
 #: fedi/templates/fedi/partials/reply_item.html
+#: moviebuff/templates/moviebuff/partials/activity_replies.html
 msgid "edited"
 msgstr ""
 
@@ -1169,6 +1172,17 @@ msgstr ""
 #: movies/templates/movies/components/review_row.html
 #: tv/templates/tv/components/watch_row.html
 msgid "Delete"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/partials/activity_replies.html
+#, python-format
+msgid "See the one reply"
+msgid_plural "See all %(count)s replies"
+msgstr[0] ""
+msgstr[1] ""
+
+#: moviebuff/templates/moviebuff/partials/activity_replies.html
+msgid "Add a reply…"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/partials/activity_verb.html

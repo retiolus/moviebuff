@@ -271,6 +271,88 @@
    would otherwise hang a margin off the bottom of the card. */
 .activity-review > :last-child { margin-bottom: 0; }
 
+/* A post and the conversation under it are one entry in a feed, so the space
+   between entries belongs to the pair rather than to the card. */
+.activity-entry { margin-bottom: 1rem; }
+
+/* What was said back, under the card and outside it: an answer is not part of
+   the post, and a reader scrolling has to tell the two apart without reading
+   either. Indented to the width of a card's poster, so the thread hangs off the
+   post rather than starting a column of its own. */
+.activity-thread {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin: 0.5rem 0 0 1rem;
+}
+
+.activity-thread-more {
+    align-self: flex-start;
+    font-size: 0.8125rem;
+    color: var(--bs-secondary-color);
+}
+
+.activity-reply {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+}
+
+.activity-reply-avatar,
+.activity-reply-avatar img,
+.activity-reply-avatar > .activity-avatar-blank {
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 50%;
+}
+
+.activity-reply-avatar {
+    display: block;
+    flex-shrink: 0;
+}
+
+.activity-reply-avatar img { object-fit: cover; }
+
+/* The words sit in a shape of their own, which is what says "somebody said
+   this" without a label saying it. */
+.activity-reply-body {
+    min-width: 0;
+    padding: 0.4rem 0.7rem;
+    border-radius: var(--bs-border-radius-lg);
+    background-color: var(--bs-secondary-bg);
+    font-size: 0.875rem;
+}
+
+.activity-reply-said {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.4em;
+    margin: 0;
+    font-size: 0.8125rem;
+    color: var(--bs-secondary-color);
+}
+
+.activity-reply-name {
+    font-weight: 600;
+    color: var(--bs-emphasis-color);
+    text-decoration: none;
+}
+
+.activity-reply-name:hover,
+.activity-reply-name:focus { text-decoration: underline; }
+
+.activity-reply-text > :last-child { margin-bottom: 0; }
+
+.activity-compose {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    /* Level with the words above it rather than with the faces beside them:
+       what is being written is another one of those. */
+    margin-left: 2.25rem;
+}
+
 /* Everything that can be done to a post but is not a reaction to it. A
    disclosure rather than a scripted dropdown, so it opens with scripting off;
    Bootstrap's menu classes are worn for their look, and these few rules are

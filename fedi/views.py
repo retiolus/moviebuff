@@ -85,6 +85,7 @@ from fedi.selectors import (
     newest_per_note,
     reactions_for,
     relations_of,
+    replies_under,
 )
 from fedi.swr import schedule_revalidation
 from fedi.sse import event_stream
@@ -234,6 +235,7 @@ def subscribed_timeline(request):
         .values("parent_note_id")
         .annotate(c=Count("id"))
     }
+    threads = replies_under(note_ids)
     reactions = reactions_for(note_ids, acting_actor(request))
     activities = []
     for act in page_obj.object_list:
@@ -263,6 +265,7 @@ def subscribed_timeline(request):
                 movie=movies.get(mid) if mid else None,
                 created=act["created_at"],
                 replies=reply_counts.get(obj.get("id"), 0),
+                thread=threads.get(obj.get("id")),
                 visibility=visibility,
                 author=author,
                 local_url=local_url,
@@ -336,6 +339,7 @@ def local_timeline(request):
         .values("parent_note_id")
         .annotate(c=Count("id"))
     }
+    threads = replies_under(note_ids)
     reactions = reactions_for(note_ids, acting_actor(request))
     activities = []
     for act in page_obj.object_list:
@@ -347,6 +351,7 @@ def local_timeline(request):
                 movie=movies.get(mid) if mid else None,
                 created=act["created_at"],
                 replies=reply_counts.get(obj.get("id"), 0),
+                thread=threads.get(obj.get("id")),
                 visibility=act["visibility"],
                 author=local_author(
                     act["actor__user__username"],
@@ -461,6 +466,7 @@ def remote_profile(request, actor_host, username):
         .annotate(c=Count("id"))
     }
 
+    threads = replies_under(note_ids)
     reactions = reactions_for(note_ids, acting_actor(request))
     author = remote_author(
         remote_actor.id,
@@ -478,6 +484,7 @@ def remote_profile(request, actor_host, username):
                 movie=movies.get(mid) if mid else None,
                 created=act["created_at"],
                 replies=reply_counts.get(obj.get("id"), 0),
+                thread=threads.get(obj.get("id")),
                 author=author,
                 local_url=reverse("remote_note", args=[act["id"]]),
                 reactions=reactions.get(obj.get("id")),
@@ -1422,7 +1429,9 @@ def reply_post(request):
             or _("That reply could not be sent."),
         )
         return redirect(
-            _page_here_for(normalize_ap_id(request.POST.get("note_id", ""))) or "/"
+            _safe_next(request)
+            or _page_here_for(normalize_ap_id(request.POST.get("note_id", "")))
+            or "/"
         )
 
     note_id = normalize_ap_id(form.cleaned_data["note_id"])
@@ -1430,7 +1439,11 @@ def reply_post(request):
     if reply is None:
         raise Http404
     messages.success(request, _("Your reply has been sent."))
-    return redirect(f"{_page_here_for(note_id) or '/'}#reply-{reply.id}")
+    # An answer written under a card in a feed belongs back in that feed. The
+    # thread the post has a page of its own for is where one written there
+    # belongs, and the box on each says which of the two this was.
+    back = _safe_next(request) or _page_here_for(note_id) or "/"
+    return redirect(f"{back}#reply-{reply.id}")
 
 
 @require_POST

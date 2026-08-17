@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-17 07:45+0200\n"
+"POT-Creation-Date: 2026-08-17 07:55+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -146,6 +146,7 @@ msgstr[1] "%(counter)s réponses"
 
 #: fedi/templates/fedi/note.html
 #: moviebuff/templates/moviebuff/partials/activity_actions.html
+#: moviebuff/templates/moviebuff/partials/activity_replies.html
 msgid "Reply"
 msgstr "Répondre"
 
@@ -180,10 +181,12 @@ msgid "%(age)s ago"
 msgstr "il y a %(age)s"
 
 #: fedi/templates/fedi/partials/reply_item.html
+#: moviebuff/templates/moviebuff/partials/activity_replies.html
 msgid "Edited"
 msgstr "Modifié"
 
 #: fedi/templates/fedi/partials/reply_item.html
+#: moviebuff/templates/moviebuff/partials/activity_replies.html
 msgid "edited"
 msgstr "modifié"
 
@@ -1221,6 +1224,17 @@ msgstr "Supprimer cette activité pour tout le monde ?"
 #: tv/templates/tv/components/watch_row.html
 msgid "Delete"
 msgstr "Supprimer"
+
+#: moviebuff/templates/moviebuff/partials/activity_replies.html
+#, python-format
+msgid "See the one reply"
+msgid_plural "See all %(count)s replies"
+msgstr[0] "Voir la seule réponse"
+msgstr[1] "Voir les %(count)s réponses"
+
+#: moviebuff/templates/moviebuff/partials/activity_replies.html
+msgid "Add a reply…"
+msgstr "Ajouter une réponse…"
 
 #: moviebuff/templates/moviebuff/partials/activity_verb.html
 msgctxt "what somebody did"
