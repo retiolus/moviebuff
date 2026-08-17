@@ -19,9 +19,8 @@ from operator import itemgetter
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
-from movies.models import Watched, Watchlist
+from movies.models import Watchlist
 from movies.selectors import watched_movies
-from tv.models import TvShelf
 from tv.selectors import (
     episode_totals,
     member_ratings,
@@ -32,61 +31,6 @@ from tv.selectors import (
 # The two shelves a page shows, spelled the way the address spells them.
 WATCHED = "watched"
 WATCHLIST = "watchlist"
-
-
-def offer_logging(cards, user) -> None:
-    """Say which activity cards may offer the reader a log of their own.
-
-    Reading that somebody watched something is the moment you know whether you
-    have; the shortest way from there used to be the title's page and back.
-
-    Only for a title this server holds — a card pointing at a peer's copy has
-    nothing here to log — and only where the reader has nothing on it yet. An
-    offer to mark a film watched, under a film they watched last year, is a
-    button that lies about what it would do.
-    """
-    if user is None or not user.is_authenticated:
-        for card in cards:
-            card["can_log"] = False
-        return
-    wanted: dict[str, set] = {}
-    for card in cards:
-        if card.get("subject_id") and card.get("kind"):
-            wanted.setdefault(card["kind"], set()).add(card["subject_id"])
-    held = _already_shelved(user, wanted)
-    for card in cards:
-        named = (card.get("kind"), card.get("subject_id"))
-        card["can_log"] = bool(card.get("subject_id")) and named not in held
-
-
-def _already_shelved(user, wanted: dict) -> set:
-    """Return which of the titles named are on one of the reader's own shelves.
-
-    One query per kind for the whole page, because a feed draws twenty cards
-    and asking per card is what turns a page into a hundred round trips.
-    """
-    held = set()
-    films = wanted.get("movie")
-    if films:
-        for model in (Watched, Watchlist):
-            held |= {
-                ("movie", movie_id)
-                for movie_id in model.objects.filter(
-                    user=user, movie_id__in=films
-                ).values_list("movie_id", flat=True)
-            }
-    for level in ("show", "season", "episode"):
-        ids = wanted.get(level)
-        if not ids:
-            continue
-        field = f"{level}_id"
-        held |= {
-            (level, subject_id)
-            for subject_id in TvShelf.objects.filter(
-                user=user, **{f"{field}__in": ids}
-            ).values_list(field, flat=True)
-        }
-    return held
 
 # How many posters a screenful of shelf is, wherever the shelf is drawn.
 POSTERS_PER_PAGE = 12

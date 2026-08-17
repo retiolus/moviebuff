@@ -396,10 +396,6 @@ def build_card(
         "created": note_published(obj, created),
         "visibility": (visibility or "").lower(),
         "author": author or {},
-        # The row this server holds for the title, so a card can offer to log
-        # it. Named for the subject and not for the film: a card is about one
-        # of four things now, and only the kind above says which.
-        "subject_id": getattr(movie, "id", None),
         # Empty unless this server holds the title, which is what tells a
         # permalink whether the trail may step through it. ``href`` cannot: it
         # falls back to the peer's own address, and a trail that walks off the
@@ -487,7 +483,6 @@ def _tv_card(
         "created": note_published(obj, created),
         "visibility": (visibility or "").lower(),
         "author": author or {},
-        "subject_id": getattr(subject, "id", None),
         # See the movie card: empty when the show is not one of ours.
         "local_href": local_href,
     }

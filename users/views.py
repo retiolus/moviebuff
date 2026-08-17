@@ -52,7 +52,6 @@ from moviebuff.shelves import (
     POSTERS_PER_PAGE,
     WATCHED,
     WATCHLIST,
-    offer_logging,
     read_shelf,
     shelf_view,
     watched_cards,
@@ -434,7 +433,6 @@ def _activity_page(request, actor, *, include_followers: bool, shelf: str = ""):
                 reactions=reactions.get(obj.get("id")),
             )
         )
-    offer_logging(activities, request.user)
     return page_obj, next_page_url, activities
 
 

@@ -98,7 +98,6 @@ from moviebuff.pagination import merge_newest_first, page_of, paged_render
 from moviebuff.shelves import (
     POSTERS,
     POSTERS_PER_PAGE,
-    offer_logging,
     read_shelf,
     shelf_view,
 )
@@ -280,7 +279,6 @@ def subscribed_timeline(request):
                 reactions=reactions.get(obj.get("id")),
             )
         )
-    offer_logging(activities, request.user)
     context = {
         "activities": activities,
         "page_obj": page_obj,
@@ -370,7 +368,6 @@ def local_timeline(request):
                 reactions=reactions.get(obj.get("id")),
             )
         )
-    offer_logging(activities, request.user)
     context = {
         "activities": activities,
         "page_obj": page_obj,
@@ -503,7 +500,6 @@ def remote_profile(request, actor_host, username):
             )
         )
 
-    offer_logging(activities, request.user)
     context = {
         "remote_actor": remote_actor,
         "summary_html": mark_safe(remote_actor.summary),
