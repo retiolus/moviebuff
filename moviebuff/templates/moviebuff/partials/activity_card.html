@@ -4,22 +4,21 @@ One activity, built from what the note carries as fields. The sentence a note
 also carries is written for servers that cannot read those fields, and is only
 shown here when there is nothing else to show.
 
-Three bands, in the order a card is read: who posted it, what it is about, and
-what may be done with it. The badge saying what the title is to them sits at the
-head, hard against the right edge — it used to follow the title, which put it in
-a different place on every card and moved it again whenever a long one wrapped.
+Three bands, in the order a card is read. Who posted it and what they did —
+one line, ending on the moment. What it was about — the poster, the title, the
+year, and the handful of facts that decide whether a reader taps through. And
+last, ruled off from the rest, everything that may be done with it: the three
+answers on the left, the menu on the right.
+
+The menu moved into that last band. It was pinned beside the badge at the top,
+which put the least used control on the card in the place the eye lands first,
+and left the strip of actions looking like it was missing one.
 {% endcomment %}
 <div class="{{ outer_class|default:'list-group-item py-3' }} activity-card">
-    <div class="activity-head">
-        {% include 'moviebuff/partials/activity_byline.html' with author=card.author created=card.created visibility=card.visibility %}
-        <div class="activity-head-end">
-            {% include 'moviebuff/partials/state_badge.html' with state=card.state %}
-            {% include 'moviebuff/partials/activity_menu.html' %}
-        </div>
-    </div>
+    {% include 'moviebuff/partials/activity_byline.html' with card=card author=card.author created=card.created visibility=card.visibility %}
 
-    <div class="d-flex gap-3">
-        <div class="activity-poster flex-shrink-0">
+    <div class="activity-body">
+        <div class="activity-poster">
             <div class="ratio ratio-2x3">
                 {% comment %}
                 The poster opens the same page the title does — our own when we
@@ -38,18 +37,25 @@ a different place on every card and moved it again whenever a long one wrapped.
                 </a>
             </div>
         </div>
-        <div class="flex-grow-1 min-w-0">
-            {% if card.headline %}
-            <p class="mb-1">
-                <a href="{{ card.href }}" class="fw-semibold link-body-emphasis text-decoration-none">{{ card.headline }}</a>
+        <div class="activity-about">
+            {% if card.title %}
+            {% comment %}The year is not part of the name and is no longer
+            written as though it were: the title carries the weight and the year
+            steps back beside it, which is how every page that lists films sets
+            the two.{% endcomment %}
+            <p class="activity-title">
+                <a href="{{ card.href }}">{{ card.title }}</a>
+                {% if card.year %}<span class="activity-year">{{ card.year }}</span>{% endif %}
             </p>
             {% endif %}
 
-            {% if card.rating is not None or card.watched_date %}
-            {% comment %}The grade, then the day it was seen — a calendar day and
-            not a moment, so unlike the posting time it is not moved into the
-            reader's timezone. It was that day where it happened.{% endcomment %}
-            <p class="mb-1 small d-flex flex-wrap align-items-center gap-2">
+            {% if card.details.season_number or card.details.runtime or card.details.genre or card.rating is not None or card.watched_date %}
+            {% comment %}What the thing is, then the grade, then the day it was
+            seen — a calendar day and not a moment, so unlike the posting time it
+            is not moved into the reader's timezone. It was that day where it
+            happened.{% endcomment %}
+            <p class="activity-facts">
+                {% include 'moviebuff/partials/activity_details.html' with card=card %}
                 {% if card.rating is not None %}{% stars card.rating %}{% endif %}
                 {% if card.watched_date %}
                     <time class="text-secondary" datetime="{{ card.watched_date|date:'Y-m-d' }}">{% blocktranslate with day=card.watched_date|date:"DATE_FORMAT" %}watched {{ day }}{% endblocktranslate %}</time>
@@ -57,11 +63,14 @@ a different place on every card and moved it again whenever a long one wrapped.
             </p>
             {% endif %}
 
-            {% if card.review %}<p class="mb-1">{{ card.review|linebreaksbr }}</p>{% endif %}
+            {% if card.review %}<p class="activity-review">{{ card.review|linebreaksbr }}</p>{% endif %}
 
-            {% if card.content_html %}<div class="mb-1">{{ card.content_html }}</div>{% endif %}
+            {% if card.content_html %}<div class="activity-review">{{ card.content_html }}</div>{% endif %}
         </div>
     </div>
 
-    {% include 'moviebuff/partials/activity_actions.html' with post=card here=request.get_full_path %}
+    <div class="activity-bar">
+        {% include 'moviebuff/partials/activity_actions.html' with post=card here=request.get_full_path %}
+        {% include 'moviebuff/partials/activity_menu.html' %}
+    </div>
 </div>

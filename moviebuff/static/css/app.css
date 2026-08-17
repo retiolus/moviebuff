@@ -76,32 +76,14 @@
 .state-ink-watched { color: var(--state-watched); }
 .state-ink-watchlist { color: var(--state-watchlist); }
 
-/* The head of an activity: who posted it on the left, what the title is to them
-   on the right. The badge is pinned to that edge and never follows the title,
-   which is what used to put it in a different place on every card. */
-.activity-head {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.75rem;
-    margin-bottom: 0.75rem;
-}
-
-.activity-head-end {
-    display: flex;
-    align-items: center;
-    gap: 0.25rem;
-    /* Whatever the name does, this keeps its size and its place. */
-    flex-shrink: 0;
-    margin-left: auto;
-}
-
+/* The head of an activity: who posted it and what they did, on one line, with
+   the moment held against the right edge. The badge follows that sentence
+   rather than the far edge, where it used to land in a different place on every
+   card and move again whenever a long title wrapped. */
 .activity-byline {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 0.625rem;
-    /* A flex child sizes to its content, so a long display name would push the
-       badge off the card instead of being cut short. */
-    min-width: 0;
 }
 
 .activity-avatar,
@@ -127,7 +109,35 @@
     color: var(--bs-secondary-color);
 }
 
-.activity-byline-text { min-width: 0; }
+.activity-byline-text {
+    /* A flex child sizes to its content, so a long display name would push the
+       moment off the card instead of being cut short. */
+    min-width: 0;
+    flex-grow: 1;
+}
+
+/* The name, what they did, and what the title became to them: one line where
+   there is room and a wrapped one where there is not. The middle of it is
+   prose, and prose is allowed to wrap. */
+.activity-said {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.35em;
+    margin: 0;
+    min-width: 0;
+}
+
+.activity-verb { color: var(--bs-secondary-color); }
+
+/* The moment keeps the right edge to itself: it is where a timeline is read for
+   it, and nothing else in this band wants to be there. */
+.activity-when {
+    flex-shrink: 0;
+    font-size: 0.8125rem;
+    color: var(--bs-secondary-color);
+    white-space: nowrap;
+}
 
 .activity-name {
     display: block;
@@ -147,6 +157,7 @@
 .activity-byline-sub {
     display: flex;
     align-items: baseline;
+    margin: 0;
     /* The handle is who this is, and is not the piece that gives way: cut to
        "@th…" it names nobody. When the line runs out the moment goes below it
        instead, and only a handle wider than the whole line is shortened. */
@@ -172,12 +183,12 @@
 
 .activity-reach { flex-shrink: 0; }
 
-/* On a phone the badge and the menu take a third of the line between them, and
-   what is left is not enough to name anybody. The badge keeps its colour and
-   its glyph, which is what it is recognised by; the word it stands for is left
-   where a screen reader still reaches it. */
+/* On a phone the sentence already says what happened, and the badge repeating
+   it in words costs more of the line than a name has left. The badge keeps its
+   colour and its glyph, which is what it is recognised by; the word it stands
+   for is left where a screen reader still reaches it. */
 @media (max-width: 575.98px) {
-    .activity-head .state-badge-label {
+    .activity-said .state-badge-label {
         position: absolute;
         width: 1px;
         height: 1px;
@@ -186,8 +197,79 @@
         white-space: nowrap;
     }
 
-    .activity-head .state-badge { gap: 0; }
+    .activity-said .state-badge { gap: 0; }
 }
+
+/* What the activity is about: the poster, and the words beside it. */
+.activity-body {
+    display: flex;
+    gap: 0.75rem;
+    margin-top: 0.75rem;
+}
+
+/* A flex child is as wide as its content by default, so a long unbroken word in
+   a review would push the card past the edge of the screen instead of wrapping. */
+.activity-about {
+    min-width: 0;
+    flex-grow: 1;
+}
+
+.activity-title { margin: 0 0 0.35rem; }
+
+.activity-title a {
+    font-weight: 600;
+    color: var(--bs-emphasis-color);
+    text-decoration: none;
+}
+
+.activity-title a:hover,
+.activity-title a:focus { text-decoration: underline; }
+
+/* The year is not part of the name and is no longer set as though it were: the
+   title carries the weight and the year steps back beside it. */
+.activity-year {
+    margin-left: 0.4em;
+    color: var(--bs-secondary-color);
+    font-weight: 400;
+}
+
+/* What the thing is, what it was given, and when it was seen: one row, and one
+   that wraps rather than making the card wider. */
+.activity-facts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0 0 0.35rem;
+    font-size: 0.875rem;
+}
+
+/* The facts about the title, ruled together so they read as one statement about
+   it rather than as loose words trailing off the name. */
+.activity-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35em;
+    padding: 0.1em 0.5em;
+    border: 1px solid var(--bs-border-color);
+    border-radius: var(--bs-border-radius-sm);
+    color: var(--bs-secondary-color);
+    font-size: 0.8125rem;
+    line-height: 1.5;
+}
+
+/* Drawn by whichever piece has something before it, never typed into the chip:
+   which facts a title has depends on what kind of title it is. */
+.activity-chip > span + span::before {
+    content: '·';
+    margin-right: 0.4em;
+}
+
+.activity-review { margin: 0; }
+
+/* A peer's sentence arrives as paragraphs of its own, and the last of them
+   would otherwise hang a margin off the bottom of the card. */
+.activity-review > :last-child { margin-bottom: 0; }
 
 /* Everything that can be done to a post but is not a reaction to it. A
    disclosure rather than a scripted dropdown, so it opens with scripting off;
@@ -217,10 +299,14 @@
     color: var(--bs-emphasis-color);
 }
 
+/* Upwards, because the control it hangs from is now the last thing on the card:
+   opening downwards would put the menu over the card below, or off the bottom of
+   the screen on the last one. */
 .activity-menu[open] > .dropdown-menu {
     display: block;
     position: absolute;
-    top: 100%;
+    bottom: 100%;
+    top: auto;
     right: 0;
     left: auto;
     z-index: 5;
@@ -237,15 +323,28 @@
 
 [data-scripted] .activity-copy { display: block; }
 
-/* The strip under a post: answer it, boost it, like it. Each is a glyph and a
-   number, because three verbs spelled out under every card would be more
-   reading than most of the cards. Wide targets rather than tight ones: this is
-   tapped with a thumb far more often than it is clicked. */
-.activity-actions {
+/* The last band of a card: what may be done with it. Ruled off from the post
+   above, so a strip of controls is not read as more of the post. */
+.activity-bar {
     display: flex;
     align-items: center;
     gap: 0.25rem;
     margin-top: 0.75rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--bs-border-color);
+}
+
+/* The strip under a post: like it, answer it, boost it. Each is a glyph and a
+   number, because three verbs spelled out under every card would be more
+   reading than most of the cards. Wide targets rather than tight ones: this is
+   tapped with a thumb far more often than it is clicked.
+
+   It takes the room in the band, which is what pushes the menu to the far edge. */
+.activity-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    flex-grow: 1;
 }
 
 /* Each control is its own form, so that it still works as one without script. */
@@ -310,7 +409,10 @@ button.activity-action:hover { color: var(--bs-emphasis-color); }
 
 /* The poster of an activity is there to be recognised, not read; on a phone the
    words beside it need the width more than it does. */
-.activity-poster { width: 4rem; }
+.activity-poster {
+    flex-shrink: 0;
+    width: 4rem;
+}
 
 @media (min-width: 576px) {
     .activity-poster { width: 5.5rem; }

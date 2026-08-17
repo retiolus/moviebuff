@@ -1,0 +1,42 @@
+{% load i18n movie_tags %}
+{% comment %}
+The few facts a card states about a title beside its name. Takes `card`.
+
+Which episode of which season, how long a season is, how long a film runs and
+what sort of film it is — the things that decide whether a reader taps through,
+and the things a title alone does not say.
+
+What kind of thing it is is not among them: the sentence in the byline says
+that already, and a card reading "watched an episode" beside a badge reading
+"Episode" is the repetition this whole shape exists to be rid of.
+
+An episode is written the way an episode is written everywhere — S02E07, with
+the numbers padded — because that is the form a reader recognises without
+reading it.
+{% endcomment %}
+{% with d=card.details %}
+{% if card.kind == 'episode' and d.season_number %}
+    <span class="activity-chip">
+        <i class="bi bi-tv" aria-hidden="true"></i>
+        <span>S{{ d.season_number|stringformat:"02d" }}{% if d.episode_number %}E{{ d.episode_number|stringformat:"02d" }}{% endif %}</span>
+        {% if d.episode_name %}<span>{{ d.episode_name }}</span>{% endif %}
+    </span>
+{% elif card.kind == 'season' and d.season_number %}
+    <span class="activity-chip">
+        <i class="bi bi-collection-play" aria-hidden="true"></i>
+        <span>{% blocktranslate with number=d.season_number %}Season {{ number }}{% endblocktranslate %}</span>
+        {% comment %}Counted with the name the rest of the site counts episodes
+        by, so this reads from the catalogue entry that already exists rather
+        than opening a second one saying the same thing.{% endcomment %}
+        {% if d.episode_count %}<span>{% blocktranslate count counter=d.episode_count %}{{ counter }} episode{% plural %}{{ counter }} episodes{% endblocktranslate %}</span>{% endif %}
+    </span>
+{% elif d.runtime or d.genre %}
+    <span class="activity-chip">
+        <i class="bi bi-{% if card.kind == 'show' %}collection-play{% else %}film{% endif %}" aria-hidden="true"></i>
+        {% if d.runtime %}<span>{% runtime d.runtime %}</span>{% endif %}
+        {% comment %}TMDB's own names, left in them: the shelf filters narrow by
+        these same words, and a genre spelled two ways stops matching.{% endcomment %}
+        {% if d.genre %}<span>{{ d.genre }}</span>{% endif %}
+    </span>
+{% endif %}
+{% endwith %}

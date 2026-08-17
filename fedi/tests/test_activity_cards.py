@@ -277,6 +277,39 @@ class RenderedCardTests(TestCase):
         self.client.login(username="alice", password="pwd")
         self.assertContains(self.client.get(page), "Delete")
 
+    def test_a_card_says_what_was_done_and_not_only_where_it_landed(self):
+        # The badge says "watched"; only the sentence says watched what, and a
+        # feed of series read the same on every card without it.
+        Watched.objects.create(
+            user=self.user, movie=self.movie, watched_date=timezone.now()
+        )
+        response = self.client.get(f"/users/{self.user.username}?tab=activity")
+        self.assertContains(response, "watched a film")
+
+    def test_a_card_states_the_facts_the_title_alone_does_not(self):
+        self.movie.runtime = "166"
+        self.movie.genres = ["Science Fiction"]
+        self.movie.save()
+        Watchlist.objects.create(user=self.user, movie=self.movie)
+        response = self.client.get(f"/users/{self.user.username}?tab=activity")
+        self.assertContains(response, "activity-chip")
+        self.assertContains(response, "2h 46m")
+        self.assertContains(response, "Science Fiction")
+
+    def test_the_year_is_set_beside_the_name_and_not_inside_it(self):
+        Watchlist.objects.create(user=self.user, movie=self.movie)
+        response = self.client.get(f"/users/{self.user.username}?tab=activity")
+        self.assertContains(response, 'class="activity-year">2020<')
+
+    def test_the_menu_sits_with_everything_else_that_may_be_done(self):
+        # It used to be pinned at the top, which put the least used control on
+        # the card where the eye lands first.
+        Watchlist.objects.create(user=self.user, movie=self.movie)
+        body = self.client.get(
+            f"/users/{self.user.username}?tab=activity"
+        ).content.decode()
+        self.assertLess(body.index('class="activity-bar"'), body.index("activity-menu"))
+
     def test_a_card_says_when_rather_than_how_long_ago(self):
         Watchlist.objects.create(user=self.user, movie=self.movie)
         response = self.client.get(f"/users/{self.user.username}?tab=activity")
