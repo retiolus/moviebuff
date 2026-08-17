@@ -19,6 +19,7 @@ from django.utils import timezone
 
 from activities.utils import build_tv_activity_content
 from fedi.models import FediActivity
+from fedi.services.notes import note_collections
 from fedi.services.tv import (
     SHELF_STATE_TO_WIRE,
     WATCH_STATE_FIELD,
@@ -28,7 +29,6 @@ from fedi.services.tv import (
     tv_subject_label,
     tv_tag,
 )
-from fedi.services.notes import note_collections
 from fedi.utils import absolute_url, ap_actor, enqueue_fanout
 
 from .models import TvShelf, TvWatch
