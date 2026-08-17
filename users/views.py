@@ -18,7 +18,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
 from uuid import uuid4
 from hashlib import md5
-from .forms import RegisterForm
+from .forms import ProfileForm, RegisterForm
 from movies.models import Watchlist, CustomWatchlist, CustomWatchlistItem, Movie
 from movies.selectors import watched_movies
 from tv.selectors import watched_shows, watchlist_shows
@@ -410,9 +410,11 @@ def _activity_page(request, actor, *, include_followers: bool, shelf: str = ""):
     }
 
     owner = getattr(actor, "user", None)
+    owner_profile = getattr(owner, "userprofile", None)
     author = local_author(
         getattr(owner, "username", ""),
-        avatar=getattr(getattr(owner, "userprofile", None), "avatar_url", "") or "",
+        display_name=getattr(owner_profile, "display_name", "") or "",
+        avatar=getattr(owner_profile, "avatar_url", "") or "",
     )
     viewer = acting_actor(request)
     threads = replies_under(note_ids, viewer)
@@ -643,6 +645,7 @@ def settings_view(request):
     tab = request.POST.get("tab") or request.GET.get("tab", "account")
     if tab not in SETTINGS_TABS:
         tab = "account"
+    profile_form = ProfileForm(instance=profile)
 
     if request.method == "POST":
         updated_fields = []
@@ -656,6 +659,20 @@ def settings_view(request):
                     setattr(profile, field, value)
                     updated_fields.append(field)
         elif tab == "account":
+            profile_form = ProfileForm(request.POST, instance=profile)
+            if not profile_form.is_valid():
+                # Back to the panel with the complaint next to the field that
+                # caused it, rather than a redirect that throws away what was
+                # typed and says only that something was wrong.
+                return render(
+                    request,
+                    "users/settings.html",
+                    {"profile": profile, "tab": tab, "profile_form": profile_form},
+                )
+            # Validating wrote the cleaned values onto ``profile``; what is
+            # saved is settled below, once the rest of the panel has had its
+            # say, so the whole form is one write.
+            updated_fields.extend(profile_form.changed_data)
             if "gravatar_slug" in request.POST:
                 slug = request.POST.get("gravatar_slug", "").strip()
                 if profile.gravatar_slug != slug:
@@ -696,7 +713,7 @@ def settings_view(request):
             set_language_cookie(response, profile.language)
         return response
 
-    context = {"profile": profile, "tab": tab}
+    context = {"profile": profile, "tab": tab, "profile_form": profile_form}
     if tab == "import":
         context.update(_import_panel(request.user))
     return render(request, "users/settings.html", context)

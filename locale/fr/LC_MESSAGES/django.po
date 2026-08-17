@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-17 20:32+0200\n"
+"POT-Creation-Date: 2026-08-17 23:13+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -2047,6 +2047,39 @@ msgstr ""
 #: tv/views.py
 msgid "Removed from watched."
 msgstr "Retiré des vus."
+
+#: users/forms.py
+msgid "Display name"
+msgstr "Nom affiché"
+
+#: users/forms.py
+msgid "Bio"
+msgstr "Bio"
+
+#: users/forms.py
+msgid "Website"
+msgstr "Site web"
+
+#: users/forms.py
+msgid "Shown instead of your handle. Leave it empty to go by your handle."
+msgstr ""
+"Affiché à la place de votre identifiant. Laissez vide pour garder ce dernier."
+
+#: users/forms.py
+msgid ""
+"A few words about you, shown on your profile here and on every server that "
+"reads it."
+msgstr ""
+"Quelques mots sur vous, affichés sur votre profil ici et sur tous les "
+"serveurs qui le lisent."
+
+#: users/forms.py
+msgid ""
+"One link, shown on your profile. A site that links back to you can be "
+"verified from it."
+msgstr ""
+"Un lien, affiché sur votre profil. Un site qui pointe en retour vers vous "
+"peut ainsi être vérifié."
 
 #: users/templates/registration/password_change_done.html
 msgid "Password changed"

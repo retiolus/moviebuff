@@ -187,6 +187,7 @@ def subscribed_timeline(request):
             "visibility",
             "actor__user__username",
             "actor__user__userprofile__avatar_url",
+            "actor__user__userprofile__display_name",
             "actor__actor_id",
         )
     )
@@ -254,6 +255,7 @@ def subscribed_timeline(request):
         if "actor__user__username" in act:
             author = local_author(
                 act["actor__user__username"],
+                display_name=act.get("actor__user__userprofile__display_name") or "",
                 avatar=act.get("actor__user__userprofile__avatar_url") or "",
             )
             visibility = act["visibility"]
@@ -317,6 +319,7 @@ def local_timeline(request):
             "visibility",
             "actor__user__username",
             "actor__user__userprofile__avatar_url",
+            "actor__user__userprofile__display_name",
         )
     )
     page_obj, next_page_url = page_of(request, qs, TIMELINE_PAGE_SIZE)
@@ -363,6 +366,7 @@ def local_timeline(request):
                 visibility=act["visibility"],
                 author=local_author(
                     act["actor__user__username"],
+                    display_name=act.get("actor__user__userprofile__display_name") or "",
                     avatar=act.get("actor__user__userprofile__avatar_url") or "",
                 ),
                 reactions=reactions.get(obj.get("id")),
@@ -1666,6 +1670,10 @@ def note_object(request, note_uuid):
             visibility=act.visibility,
             author=local_author(
                 getattr(owner, "username", ""),
+                display_name=getattr(
+                    getattr(owner, "userprofile", None), "display_name", ""
+                )
+                or "",
                 avatar=getattr(getattr(owner, "userprofile", None), "avatar_url", "")
                 or "",
             ),

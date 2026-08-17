@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-17 20:33+0200\n"
+"POT-Creation-Date: 2026-08-17 23:13+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1985,6 +1985,34 @@ msgstr ""
 
 #: tv/views.py
 msgid "Removed from watched."
+msgstr ""
+
+#: users/forms.py
+msgid "Display name"
+msgstr ""
+
+#: users/forms.py
+msgid "Bio"
+msgstr ""
+
+#: users/forms.py
+msgid "Website"
+msgstr ""
+
+#: users/forms.py
+msgid "Shown instead of your handle. Leave it empty to go by your handle."
+msgstr ""
+
+#: users/forms.py
+msgid ""
+"A few words about you, shown on your profile here and on every server that "
+"reads it."
+msgstr ""
+
+#: users/forms.py
+msgid ""
+"One link, shown on your profile. A site that links back to you can be "
+"verified from it."
 msgstr ""
 
 #: users/templates/registration/password_change_done.html

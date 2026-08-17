@@ -19,7 +19,13 @@ already said.
   <i class="bi bi-person-circle text-body-secondary" style="font-size:4rem;line-height:1" aria-hidden="true"></i>
   {% endif %}
   <div class="me-auto min-w-0">
-    <h1 class="h3 mb-1">@{{ profile_user.username }}</h1>
+    {% comment %}The name a member chose leads, and the handle stays under it:
+    the handle is what anybody has to type to reach them from another server,
+    so it is never the thing that gets dropped.{% endcomment %}
+    <h1 class="h3 mb-1">{{ profile_user.userprofile.name }}</h1>
+    {% if profile_user.userprofile.display_name %}
+    <p class="text-body-secondary small mb-1">@{{ profile_user.username }}</p>
+    {% endif %}
     <p class="d-flex flex-wrap gap-3 small mb-0">
       <a href="{% url 'following' profile_user.username %}">{% blocktranslate count counter=follow_counts.following %}{{ counter }} following{% plural %}{{ counter }} following{% endblocktranslate %}</a>
       <a href="{% url 'followers' profile_user.username %}">{% blocktranslate count counter=follow_counts.followers %}{{ counter }} follower{% plural %}{{ counter }} followers{% endblocktranslate %}</a>
@@ -31,6 +37,18 @@ already said.
     {% include 'fedi/components/follow_button.html' %}
   {% endif %}
 </header>
+
+{% if profile_user.userprofile.summary or profile_user.userprofile.website %}
+<div class="mb-3">
+  {% if profile_user.userprofile.summary %}
+  <p class="mb-1" style="white-space:pre-line">{{ profile_user.userprofile.summary }}</p>
+  {% endif %}
+  {% if profile_user.userprofile.website %}
+  {# rel=me is what lets the site at the other end vouch for this one. #}
+  <p class="small mb-0"><i class="bi bi-link-45deg me-1" aria-hidden="true"></i><a href="{{ profile_user.userprofile.website }}" rel="me nofollow noopener">{{ profile_user.userprofile.website }}</a></p>
+  {% endif %}
+</div>
+{% endif %}
 
 {% include 'moviebuff/components/profile_tabs.html' with show_lists=is_owner %}
 

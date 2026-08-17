@@ -30,8 +30,24 @@ class UserProfile(models.Model):
     # so by default they are left out of a show's progress: everything but the
     # specials watched reads as complete. A completionist turns them back in.
     progress_includes_specials = models.BooleanField(default=False)
+    # What a member calls themselves, as against the handle they signed up
+    # with. Sixty characters is what the rest of the network shows before it
+    # truncates, and a name nobody can read whole is a name nobody chose.
+    display_name = models.CharField(max_length=60, blank=True, default="")
+    # A few words under the name. Held as the text that was typed, never as
+    # markup: what goes on the wire is built from it, escaped, at that point.
+    summary = models.TextField(max_length=500, blank=True, default="")
+    # The one link a profile carries. It travels as an ``attachment`` the rest
+    # of the Fediverse already reads, and carries ``rel="me"`` so the site at
+    # the other end can point back and have the pair verified.
+    website = models.URLField(max_length=200, blank=True, default="")
     gravatar_slug = models.CharField(max_length=255, blank=True, null=True)
     avatar_url = models.URLField(blank=True, null=True)
+
+    @property
+    def name(self) -> str:
+        """What to call this member: the name they chose, or their handle's."""
+        return self.display_name or self.user.username
 
     def update_avatar_from_gravatar(self) -> bool:
         if not self.gravatar_slug:
