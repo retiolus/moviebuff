@@ -126,6 +126,29 @@ def note_moment(obj: dict):
     return posted if timezone.is_aware(posted) else timezone.make_aware(posted, UTC)
 
 
+def note_published(obj: dict, received=None):
+    """When the note says it was written, not when this server first saw it.
+
+    A peer's post is stored the moment it reaches us, and that can be a long
+    way from when it was written: a server catching up, a follow accepted days
+    later, a delivery that spent the night being retried. The row knows when we
+    got it and nothing else; only the note knows when it was posted.
+
+    Never later than it arrived, though. A note is free to claim any time it
+    likes, and a claim to have been written tomorrow is one this server has
+    already disproved by holding it today.
+    """
+    published = obj.get("published")
+    written = parse_datetime(published) if isinstance(published, str) else None
+    if written is None:
+        return received
+    if timezone.is_naive(written):
+        written = timezone.make_aware(written, UTC)
+    if received is not None and written > received:
+        return received
+    return written
+
+
 def note_rating(obj: dict):
     """The grade a note carries, whether it is about a film or about a show."""
     return rating_of(obj)
@@ -367,7 +390,10 @@ def build_card(
         # The last few answers, when the page that built this loaded them. A
         # count says a conversation happened; these are the conversation.
         "thread": thread or [],
-        "created": created,
+        # What the note says, not when the row landed here. A feed is still
+        # ordered by arrival — what is new to this server is what a timeline is
+        # for — but a post is dated by whoever wrote it.
+        "created": note_published(obj, created),
         "visibility": (visibility or "").lower(),
         "author": author or {},
         # The row this server holds for the title, so a card can offer to log
@@ -455,7 +481,10 @@ def _tv_card(
         # The last few answers, when the page that built this loaded them. A
         # count says a conversation happened; these are the conversation.
         "thread": thread or [],
-        "created": created,
+        # What the note says, not when the row landed here. A feed is still
+        # ordered by arrival — what is new to this server is what a timeline is
+        # for — but a post is dated by whoever wrote it.
+        "created": note_published(obj, created),
         "visibility": (visibility or "").lower(),
         "author": author or {},
         "subject_id": getattr(subject, "id", None),
