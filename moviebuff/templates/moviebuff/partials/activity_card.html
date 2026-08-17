@@ -76,14 +76,6 @@ a frame with the post rather than sitting under it.
         </div>
     </div>
 
-    {% if is_permalink %}
-    {% comment %}The whole moment, on the one page that is opened because the
-    moment is what was wanted. Everywhere else it is an age at the end of the
-    byline, short enough to leave room for the sentence; here there is a line
-    for it and nothing above it to crowd.{% endcomment %}
-    <p class="activity-posted">{% moment card.created full=True %}</p>
-    {% endif %}
-
     </div>
 
     <div class="activity-bar">
@@ -93,3 +85,11 @@ a frame with the post rather than sitting under it.
 
     {% include 'moviebuff/partials/activity_replies.html' with card=card here=request.get_full_path %}
 </div>
+{% if is_permalink %}
+{% comment %}The whole moment, on the one page that is opened because the moment
+is what was wanted. Under the card and not in it: it is not one of the things
+the post says, it is a fact about the post, and the card is what it is a fact
+about. Everywhere else this is an age at the end of the byline, short enough to
+leave the sentence its room.{% endcomment %}
+<p class="activity-posted">{% moment card.created full=True %}</p>
+{% endif %}
