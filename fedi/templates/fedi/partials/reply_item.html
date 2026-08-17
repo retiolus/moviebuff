@@ -30,6 +30,7 @@
         {% endif %}
       </div>
       <div class="mt-1">{{ reply.content_html|safe }}</div>
+      {% include 'moviebuff/partials/reply_actions.html' with reply=reply here=request.get_full_path %}
     </div>
   </div>
 {% if reply.child_nodes %}

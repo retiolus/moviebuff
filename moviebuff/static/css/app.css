@@ -313,6 +313,16 @@
 
 .activity-reply-avatar img { object-fit: cover; }
 
+/* What was said and what has been put on it, stacked. Held to the width of the
+   words rather than the width of the thread, so the shape below sits under the
+   bubble and not off in the space beside it. */
+.activity-reply-column {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 0;
+}
+
 /* The words sit in a shape of their own, which is what says "somebody said
    this" without a label saying it. */
 .activity-reply-body {
@@ -343,6 +353,21 @@
 .activity-reply-name:focus { text-decoration: underline; }
 
 .activity-reply-text > :last-child { margin-bottom: 0; }
+
+/* What may be put on an answer, under the answer. Tighter than the strip under
+   a post: it belongs to the smaller thing and must not compete with it. */
+.activity-reply-acts {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+.activity-reply-acts form { margin: 0; }
+
+.activity-action-sm {
+    padding: 0.15rem 0.4rem;
+    font-size: 0.8125rem;
+}
 
 .activity-compose {
     display: flex;

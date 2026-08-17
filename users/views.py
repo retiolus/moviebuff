@@ -414,8 +414,9 @@ def _activity_page(request, actor, *, include_followers: bool, shelf: str = ""):
         getattr(owner, "username", ""),
         avatar=getattr(getattr(owner, "userprofile", None), "avatar_url", "") or "",
     )
-    threads = replies_under(note_ids)
-    reactions = reactions_for(note_ids, acting_actor(request))
+    viewer = acting_actor(request)
+    threads = replies_under(note_ids, viewer)
+    reactions = reactions_for(note_ids, viewer)
     activities = []
     for act in page_obj.object_list:
         obj = act["payload"].get("object", {})

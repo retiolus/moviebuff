@@ -83,6 +83,7 @@ from fedi.selectors import (
     follow_panel,
     follow_rows,
     newest_per_note,
+    mark_replies,
     reactions_for,
     relations_of,
     replies_under,
@@ -235,8 +236,9 @@ def subscribed_timeline(request):
         .values("parent_note_id")
         .annotate(c=Count("id"))
     }
-    threads = replies_under(note_ids)
-    reactions = reactions_for(note_ids, acting_actor(request))
+    viewer = acting_actor(request)
+    threads = replies_under(note_ids, viewer)
+    reactions = reactions_for(note_ids, viewer)
     activities = []
     for act in page_obj.object_list:
         obj = act["payload"].get("object", {})
@@ -339,8 +341,9 @@ def local_timeline(request):
         .values("parent_note_id")
         .annotate(c=Count("id"))
     }
-    threads = replies_under(note_ids)
-    reactions = reactions_for(note_ids, acting_actor(request))
+    viewer = acting_actor(request)
+    threads = replies_under(note_ids, viewer)
+    reactions = reactions_for(note_ids, viewer)
     activities = []
     for act in page_obj.object_list:
         obj = act["payload"].get("object", {})
@@ -466,8 +469,9 @@ def remote_profile(request, actor_host, username):
         .annotate(c=Count("id"))
     }
 
-    threads = replies_under(note_ids)
-    reactions = reactions_for(note_ids, acting_actor(request))
+    viewer = acting_actor(request)
+    threads = replies_under(note_ids, viewer)
+    reactions = reactions_for(note_ids, viewer)
     author = remote_author(
         remote_actor.id,
         remote_actor.username,
@@ -1470,7 +1474,7 @@ def _reply_form(request, note_id: str):
     return ReplyForm(initial={"note_id": note_id}) if actor else None
 
 
-def _reply_tree(note_id: str) -> list:
+def _reply_tree(note_id: str, viewer=None) -> list:
     """Return what was said back to a note, as roots each carrying its answers.
 
     Flat in the database and a tree on the page: a reply names the one it
@@ -1484,6 +1488,8 @@ def _reply_tree(note_id: str) -> list:
         .order_by("published", "id")
     )
     schedule_revalidation([(r.ap_id, FediRemoteState.REPLY) for r in replies])
+    # Counted for the whole thread at once, however deeply it nests.
+    mark_replies(replies, viewer)
 
     nodes_by_id = {}
     roots = []
@@ -1560,7 +1566,7 @@ def remote_note(request, activity_id):
         {
             "card": card,
             "note_id": note_id,
-            "reply_tree": _reply_tree(note_id),
+            "reply_tree": _reply_tree(note_id, acting_actor(request)),
             "reply_form": _reply_form(request, note_id),
         },
     )
@@ -1615,7 +1621,7 @@ def note_object(request, note_uuid):
         "note_id": note_id,
         "owner": owner,
         "movie_id": getattr(movie, "id", None),
-        "reply_tree": _reply_tree(note_id),
+        "reply_tree": _reply_tree(note_id, acting_actor(request)),
         "reply_form": _reply_form(request, note_id),
     }
 

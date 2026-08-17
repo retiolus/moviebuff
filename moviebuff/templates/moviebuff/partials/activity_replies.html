@@ -42,6 +42,7 @@ nowhere to go.
                     <span class="activity-avatar-blank"><i class="bi bi-person-fill" aria-hidden="true"></i></span>
                 {% endif %}
             </span>
+            <div class="activity-reply-column">
             <div class="activity-reply-body">
                 <p class="activity-reply-said">
                     {% if reply.author_profile_url %}
@@ -59,6 +60,8 @@ nowhere to go.
                     {% endif %}
                 </p>
                 <div class="activity-reply-text">{{ reply.content_html|safe }}</div>
+            </div>
+            {% include 'moviebuff/partials/reply_actions.html' with reply=reply here=here %}
             </div>
         </div>
     {% endfor %}

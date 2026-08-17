@@ -246,7 +246,7 @@ def _handle_of(actor_id: str) -> tuple[str, str]:
 REPLY_PREVIEW = 2
 
 
-def replies_under(note_ids, limit: int = REPLY_PREVIEW) -> dict:
+def replies_under(note_ids, viewer_actor=None, limit: int = REPLY_PREVIEW) -> dict:
     """Return the last few answers to each post on a page, oldest first.
 
     Read for the whole screenful at once, and cut to size in the database
@@ -265,16 +265,31 @@ def replies_under(note_ids, limit: int = REPLY_PREVIEW) -> dict:
         partition_by=[F("parent_note_id")],
         order_by=[F("published").desc(), F("id").desc()],
     )
-    rows = (
+    rows = list(
         FediReply.objects.filter(parent_note_id__in=ids, deleted_at__isnull=True)
         .annotate(rank=newest)
         .filter(rank__lte=limit)
         .order_by("parent_note_id", "published", "id")
     )
+    mark_replies(rows, viewer_actor)
     under: dict = {}
     for reply in rows:
         under.setdefault(reply.parent_note_id, []).append(reply)
     return under
+
+
+def mark_replies(replies, viewer_actor=None) -> None:
+    """Hang on each answer what has been put on it, for the whole page at once.
+
+    An answer is a post and can be liked like one, so it needs the same tally
+    the post above it carries. Counted here rather than by the template, which
+    would ask once per answer drawn.
+    """
+    if not replies:
+        return
+    tally = reactions_for([reply.ap_id for reply in replies], viewer_actor)
+    for reply in replies:
+        reply.marks = tally.get(reply.ap_id, {})
 
 
 def _tallied(rows, key: str) -> dict:

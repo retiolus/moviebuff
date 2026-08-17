@@ -1,0 +1,41 @@
+{% load i18n %}
+{% comment %}
+What can be put on an answer. Takes `reply`, with the tally `mark_replies` hung
+on it, and `here`, the page to come back to.
+
+An answer is a post: somebody wrote it, it has an address of its own, and it
+can be liked like any other. It could not be, until now, for the plain reason
+that a peer's answer is held as a reply and nowhere else — so the one thing
+this server knew how to mark was the one kind of post it was not asked to.
+
+A like and nothing more. A boost of an answer takes it out of the thread it
+belongs to and puts it in a timeline on its own, where it reads as half a
+conversation nobody has the other half of.
+
+The whole row is left undrawn when there is nothing to say and nobody to say
+it: an empty strip under every answer is more furniture than thread.
+{% endcomment %}
+{% if reply.marks.can_act or reply.marks.likes %}
+<div class="activity-reply-acts">
+    {% if reply.marks.can_act %}
+        <form method="post" action="{% url 'like_post' %}">
+            {% csrf_token %}
+            <input type="hidden" name="note_id" value="{{ reply.ap_id }}">
+            <input type="hidden" name="next" value="{{ here }}">
+            {% if reply.marks.liked %}{% translate "Undo like" as like_label %}{% else %}{% translate "Like" as like_label %}{% endif %}
+            <button type="submit" class="activity-action activity-action-sm activity-like{% if reply.marks.liked %} is-on{% endif %}"
+                    title="{{ like_label }}" aria-pressed="{% if reply.marks.liked %}true{% else %}false{% endif %}">
+                <i class="bi bi-heart{% if reply.marks.liked %}-fill{% endif %}" aria-hidden="true"></i>
+                <span class="activity-action-count">{% if reply.marks.likes %}{{ reply.marks.likes }}{% endif %}</span>
+                <span class="visually-hidden">{{ like_label }}</span>
+            </button>
+        </form>
+    {% else %}
+        <span class="activity-action activity-action-sm is-idle">
+            <i class="bi bi-heart" aria-hidden="true"></i>
+            <span class="activity-action-count">{{ reply.marks.likes }}</span>
+            <span class="visually-hidden">{% blocktranslate count count=reply.marks.likes %}{{ count }} like{% plural %}{{ count }} likes{% endblocktranslate %}</span>
+        </span>
+    {% endif %}
+</div>
+{% endif %}
