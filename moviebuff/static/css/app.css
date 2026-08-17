@@ -129,23 +129,39 @@
     color: var(--bs-secondary-color);
 }
 
+/* The name, what they did, and the handle underneath: one line where there is
+   room for the first two and a wrapped one where there is not.
+
+   The three are laid out together rather than as a sentence stacked on a
+   sub-line, because where the sentence goes when it will not fit depends on the
+   handle — it goes under it, not between the two halves of who posted this. */
 .activity-byline-text {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 0.35em;
+    row-gap: 0.15rem;
     /* A flex child sizes to its content, so a long display name would push the
        moment off the card instead of being cut short. */
     min-width: 0;
     flex-grow: 1;
 }
 
-/* The name, what they did, and what the title became to them: one line where
-   there is room and a wrapped one where there is not. The middle of it is
-   prose, and prose is allowed to wrap. */
-.activity-said {
-    display: flex;
+/* What they did, in one piece: a flex item is never split across lines, so the
+   badge cannot be left behind on its own. The words inside it still wrap. */
+.activity-what {
+    display: inline-flex;
     flex-wrap: wrap;
     align-items: baseline;
     gap: 0.35em;
-    margin: 0;
     min-width: 0;
+}
+
+/* Said by byline_fit.js when the sentence did not fit beside the name: it drops
+   below the handle, and who posted this is read as one block. */
+.activity-byline-text.is-split > .activity-what {
+    order: 1;
+    flex-basis: 100%;
 }
 
 .activity-verb { color: var(--bs-secondary-color); }
@@ -189,6 +205,9 @@
     display: flex;
     align-items: baseline;
     margin: 0;
+    /* Always a line of its own: it is the other half of who posted this, and it
+       is what the sentence drops below when the sentence has to drop. */
+    flex-basis: 100%;
     /* One line, whatever happens. The glyph after the handle is a few pixels
        wide and allowed to wrap it landed alone on the line below, with the
        separator drawn in front of it and nothing before it to separate. The
@@ -220,7 +239,7 @@
    is read without being read, and small capitals are what make it scan as a
    state and not as more of the sentence beside it. Only here — the same badge
    under a poster on a shelf is a label, and labels are read. */
-.activity-said .state-badge {
+.activity-what .state-badge {
     text-transform: uppercase;
     letter-spacing: 0.04em;
     font-size: 0.6875rem;

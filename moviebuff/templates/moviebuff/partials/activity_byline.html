@@ -15,6 +15,13 @@ page, and a reader listening to the card would be offered it twice. The handle
 is a second line rather than a suffix, because a peer's carries a host and the
 two together are wider than a phone.
 
+Where the sentence does not fit beside the name it goes under the handle, so
+that who posted this stays together and what they did follows it whole. Whether
+it fits is a question about the length of a name, not about the width of a
+screen, so no stylesheet can answer it: `byline_fit.js` measures and says. With
+nothing to measure it, the sentence wraps where it falls — under the name and
+above the handle, in one piece.
+
 The moment is short — an age this week, a date after that. Written out in full
 it was as wide as the sentence it ends, and on a phone that sentence broke into
 five lines to make room for it. The whole moment is still a hover away, and the
@@ -39,11 +46,20 @@ belongs, against the verb it qualifies.
         {% endif %}
     </a>
     <div class="activity-byline-text">
-        <p class="activity-said">
-            <a class="activity-name" href="{{ author.url }}">{{ author.name }}</a>
+        <a class="activity-name" href="{{ author.url }}">{{ author.name }}</a>
+        {% comment %}The verb and the badge are one piece and move as one. Apart,
+        the badge was what ran out of room first and sat alone on a line between
+        the name and the handle, naming a shelf with no sentence beside it.
+
+        A note from a server that logs nothing has neither, and gets no empty
+        piece: it would be a gap after the name here and a blank line under the
+        handle once the byline splits.{% endcomment %}
+        {% if card.state %}
+        <span class="activity-what">
             {% include 'moviebuff/partials/activity_verb.html' with card=card %}
             {% include 'moviebuff/partials/state_badge.html' with state=card.state %}
-        </p>
+        </span>
+        {% endif %}
         <p class="activity-byline-sub">
             <span class="activity-handle">{{ author.handle }}</span>
             {% comment %}A glyph, not a word: it qualifies the post rather than

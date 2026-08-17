@@ -285,7 +285,7 @@ class RenderedCardTests(TestCase):
             user=self.user, movie=self.movie, watched_date=timezone.now()
         )
         response = self.client.get(f"/users/{self.user.username}?tab=activity")
-        self.assertContains(response, "watched a film")
+        self.assertContains(response, "watched a movie")
 
     def test_a_card_states_the_facts_the_title_alone_does_not(self):
         self.movie.runtime = "166"

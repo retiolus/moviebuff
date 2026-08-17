@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-17 18:56+0200\n"
+"POT-Creation-Date: 2026-08-17 19:20+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1203,12 +1203,12 @@ msgstr ""
 
 #: moviebuff/templates/moviebuff/partials/activity_verb.html
 msgctxt "what somebody did"
-msgid "watched a film"
+msgid "watched a movie"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/partials/activity_verb.html
 msgctxt "what somebody did"
-msgid "added a film"
+msgid "added a movie"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/partials/activity_verb.html
