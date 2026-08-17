@@ -31,14 +31,14 @@ it: an empty strip under every answer is more furniture than thread.
             <button type="submit" class="activity-action activity-action-sm activity-like{% if reply.marks.liked %} is-on{% endif %}"
                     title="{{ like_label }}" aria-pressed="{% if reply.marks.liked %}true{% else %}false{% endif %}">
                 <i class="bi bi-heart{% if reply.marks.liked %}-fill{% endif %}" aria-hidden="true"></i>
-                <span class="activity-action-count">{% if reply.marks.likes %}{{ reply.marks.likes }}{% endif %}</span>
+                <span class="activity-action-count">{% if reply.marks.likes %}{{ reply.marks.likes|floatformat:"0g" }}{% endif %}</span>
                 <span class="visually-hidden">{{ like_label }}</span>
             </button>
         </form>
     {% else %}
         <span class="activity-action activity-action-sm is-idle">
             <i class="bi bi-heart" aria-hidden="true"></i>
-            <span class="activity-action-count">{{ reply.marks.likes }}</span>
+            <span class="activity-action-count">{{ reply.marks.likes|floatformat:"0g" }}</span>
             <span class="visually-hidden">{% blocktranslate count count=reply.marks.likes %}{{ count }} like{% plural %}{{ count }} likes{% endblocktranslate %}</span>
         </span>
     {% endif %}

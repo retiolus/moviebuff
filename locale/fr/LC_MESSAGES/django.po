@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-17 08:23+0200\n"
+"POT-Creation-Date: 2026-08-17 08:51+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -1212,7 +1212,7 @@ msgstr "vu le %(day)s"
 
 #: moviebuff/templates/moviebuff/partials/activity_log.html
 msgid "Mark watched"
-msgstr "Marquer comme vu"
+msgstr "Marquer vu"
 
 #: moviebuff/templates/moviebuff/partials/activity_log.html
 msgid "Rate"
@@ -1264,8 +1264,8 @@ msgstr "a regardé un film"
 
 #: moviebuff/templates/moviebuff/partials/activity_verb.html
 msgctxt "what somebody did"
-msgid "added a film to their watchlist"
-msgstr "a ajouté un film à sa liste à voir"
+msgid "added a film"
+msgstr "a ajouté un film"
 
 #: moviebuff/templates/moviebuff/partials/activity_verb.html
 msgctxt "what somebody did"
@@ -1274,8 +1274,8 @@ msgstr "a regardé un épisode"
 
 #: moviebuff/templates/moviebuff/partials/activity_verb.html
 msgctxt "what somebody did"
-msgid "added an episode to their watchlist"
-msgstr "a ajouté un épisode à sa liste à voir"
+msgid "added an episode"
+msgstr "a ajouté un épisode"
 
 #: moviebuff/templates/moviebuff/partials/activity_verb.html
 msgctxt "what somebody did"
@@ -1289,8 +1289,8 @@ msgstr "regarde une saison"
 
 #: moviebuff/templates/moviebuff/partials/activity_verb.html
 msgctxt "what somebody did"
-msgid "added a season to their watchlist"
-msgstr "a ajouté une saison à sa liste à voir"
+msgid "added a season"
+msgstr "a ajouté une saison"
 
 #: moviebuff/templates/moviebuff/partials/activity_verb.html
 msgctxt "what somebody did"
@@ -1309,8 +1309,8 @@ msgstr "regarde une série"
 
 #: moviebuff/templates/moviebuff/partials/activity_verb.html
 msgctxt "what somebody did"
-msgid "added a series to their watchlist"
-msgstr "a ajouté une série à sa liste à voir"
+msgid "added a series"
+msgstr "a ajouté une série"
 
 #: moviebuff/templates/moviebuff/partials/activity_verb.html
 msgctxt "what somebody did"

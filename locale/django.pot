@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-17 08:23+0200\n"
+"POT-Creation-Date: 2026-08-17 08:51+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1213,7 +1213,7 @@ msgstr ""
 
 #: moviebuff/templates/moviebuff/partials/activity_verb.html
 msgctxt "what somebody did"
-msgid "added a film to their watchlist"
+msgid "added a film"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/partials/activity_verb.html
@@ -1223,7 +1223,7 @@ msgstr ""
 
 #: moviebuff/templates/moviebuff/partials/activity_verb.html
 msgctxt "what somebody did"
-msgid "added an episode to their watchlist"
+msgid "added an episode"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/partials/activity_verb.html
@@ -1238,7 +1238,7 @@ msgstr ""
 
 #: moviebuff/templates/moviebuff/partials/activity_verb.html
 msgctxt "what somebody did"
-msgid "added a season to their watchlist"
+msgid "added a season"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/partials/activity_verb.html
@@ -1258,7 +1258,7 @@ msgstr ""
 
 #: moviebuff/templates/moviebuff/partials/activity_verb.html
 msgctxt "what somebody did"
-msgid "added a series to their watchlist"
+msgid "added a series"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/partials/activity_verb.html

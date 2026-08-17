@@ -16,6 +16,9 @@ on the control, where a screen reader and a hover both reach it.
 
 Signed out, the numbers are still worth showing and the buttons are not: they
 become plain counts, and the post's own page is a link like any other.
+
+A count is a number and is grouped like one. Unbroken, four figures read as an
+identifier rather than as a quantity.
 {% endcomment %}
 <div class="activity-actions">
     {% if post.can_act and post.note_id %}
@@ -28,14 +31,14 @@ become plain counts, and the post's own page is a link like any other.
             <button type="submit" class="activity-action activity-like{% if post.liked %} is-on{% endif %}"
                     title="{{ like_label }}" aria-pressed="{% if post.liked %}true{% else %}false{% endif %}">
                 <i class="bi bi-heart{% if post.liked %}-fill{% endif %}" aria-hidden="true"></i>
-                <span class="activity-action-count">{% if post.likes %}{{ post.likes }}{% endif %}</span>
+                <span class="activity-action-count">{% if post.likes %}{{ post.likes|floatformat:"0g" }}{% endif %}</span>
                 <span class="visually-hidden">{{ like_label }}</span>
             </button>
         </form>
     {% else %}
         <span class="activity-action is-idle">
             <i class="bi bi-heart" aria-hidden="true"></i>
-            <span class="activity-action-count">{% if post.likes %}{{ post.likes }}{% endif %}</span>
+            <span class="activity-action-count">{% if post.likes %}{{ post.likes|floatformat:"0g" }}{% endif %}</span>
             <span class="visually-hidden">{% blocktranslate count count=post.likes %}{{ count }} like{% plural %}{{ count }} likes{% endblocktranslate %}</span>
         </span>
     {% endif %}
@@ -46,7 +49,7 @@ become plain counts, and the post's own page is a link like any other.
     <a class="activity-action" href="{{ post.permalink }}{% if post.permalink %}#reply{% endif %}"
        title="{% translate 'Reply' %}">
         <i class="bi bi-chat" aria-hidden="true"></i>
-        <span class="activity-action-count">{% if post.replies %}{{ post.replies }}{% endif %}</span>
+        <span class="activity-action-count">{% if post.replies %}{{ post.replies|floatformat:"0g" }}{% endif %}</span>
         <span class="visually-hidden">{% blocktranslate count count=post.replies %}{{ count }} reply{% plural %}{{ count }} replies{% endblocktranslate %}</span>
     </a>
 
@@ -60,14 +63,14 @@ become plain counts, and the post's own page is a link like any other.
             <button type="submit" class="activity-action activity-boost{% if post.shared %} is-on{% endif %}"
                     title="{{ boost_label }}" aria-pressed="{% if post.shared %}true{% else %}false{% endif %}">
                 <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
-                <span class="activity-action-count">{% if post.shares %}{{ post.shares }}{% endif %}</span>
+                <span class="activity-action-count">{% if post.shares %}{{ post.shares|floatformat:"0g" }}{% endif %}</span>
                 <span class="visually-hidden">{{ boost_label }}</span>
             </button>
         </form>
     {% else %}
         <span class="activity-action is-idle">
             <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
-            <span class="activity-action-count">{% if post.shares %}{{ post.shares }}{% endif %}</span>
+            <span class="activity-action-count">{% if post.shares %}{{ post.shares|floatformat:"0g" }}{% endif %}</span>
             <span class="visually-hidden">{% blocktranslate count count=post.shares %}{{ count }} boost{% plural %}{{ count }} boosts{% endblocktranslate %}</span>
         </span>
     {% endif %}

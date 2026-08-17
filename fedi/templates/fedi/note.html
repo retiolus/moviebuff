@@ -38,7 +38,7 @@ empty for it, which drops it rather than sending the trail off-site.{% endcommen
 {% if request.user.is_authenticated and owner and request.user == owner and note_id %}
   {% url 'delete_activity' owner.username as delete_url %}
 {% endif %}
-{% include 'moviebuff/partials/activity_card.html' with card=card outer_class='p-3 border rounded' delete_url=delete_url is_permalink=True %}
+{% include 'moviebuff/partials/activity_card.html' with card=card delete_url=delete_url is_permalink=True %}
 
 <h2 class="h5 mt-4 mb-3">{% blocktranslate count counter=reply_tree|length %}{{ counter }} reply{% plural %}{{ counter }} replies{% endblocktranslate %}</h2>
 

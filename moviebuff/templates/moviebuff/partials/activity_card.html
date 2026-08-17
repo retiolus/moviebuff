@@ -4,17 +4,22 @@ One activity, built from what the note carries as fields. The sentence a note
 also carries is written for servers that cannot read those fields, and is only
 shown here when there is nothing else to show.
 
-Three bands, in the order a card is read. Who posted it and what they did —
+Four bands, in the order a card is read. Who posted it and what they did —
 one line, ending on the moment. What it was about — the poster, the title, the
-year, and the handful of facts that decide whether a reader taps through. And
-last, ruled off from the rest, everything that may be done with it: the three
-answers on the left, the menu on the right.
+year, and the handful of facts that decide whether a reader taps through. Then,
+ruled off, everything that may be done with it: the three answers on the left,
+the menu on the right. And under that, when there is one, the conversation.
 
-The menu moved into that last band. It was pinned beside the badge at the top,
+The menu is in that third band. It was pinned beside the badge at the top,
 which put the least used control on the card in the place the eye lands first,
 and left the strip of actions looking like it was missing one.
+
+The post is padded and the card is not: the thread below runs to the card's own
+edges, on a ground of its own, and a padded card would have left it floating in
+a frame with the post rather than sitting under it.
 {% endcomment %}
-<div class="{{ outer_class|default:'list-group-item py-3' }} activity-card">
+<div class="{{ outer_class }} activity-card">
+    <div class="activity-post">
     {% include 'moviebuff/partials/activity_byline.html' with card=card author=card.author created=card.created visibility=card.visibility %}
 
     <div class="activity-body">
@@ -71,8 +76,12 @@ and left the strip of actions looking like it was missing one.
         </div>
     </div>
 
+    </div>
+
     <div class="activity-bar">
         {% include 'moviebuff/partials/activity_actions.html' with post=card here=request.get_full_path %}
         {% include 'moviebuff/partials/activity_menu.html' %}
     </div>
+
+    {% include 'moviebuff/partials/activity_replies.html' with card=card here=request.get_full_path %}
 </div>

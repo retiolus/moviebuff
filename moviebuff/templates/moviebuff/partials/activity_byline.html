@@ -18,9 +18,13 @@ two together are wider than a phone.
 The moment is written out in full rather than as an age. "23 hours ago" is a
 sum the reader has to undo to know when something happened, and it is wrong the
 moment the page sits open. It is served in this server's timezone and rewritten
-by `local_time.js` into the one the reader is actually in. It keeps the right
-edge to itself, which is where every timeline puts it and where nothing else on
-the card wants to be.
+by `local_time.js` into the one the reader is actually in.
+
+It is the last thing in the sentence and holds the right edge of whatever line
+it ends up on: the far edge on a screen wide enough for the whole sentence, and
+the end of the wrapped line under it on one that is not. Kept out of the line
+below, where a full date pushes the handle onto a line of its own and leaves a
+separator dangling at the front of it.
 {% endcomment %}
 <div class="activity-byline">
     {% comment %}Hidden from the keyboard and from a screen reader: it points at
@@ -37,18 +41,12 @@ the card wants to be.
             <a class="activity-name" href="{{ author.url }}">{{ author.name }}</a>
             {% include 'moviebuff/partials/activity_verb.html' with card=card %}
             {% include 'moviebuff/partials/state_badge.html' with state=card.state %}
+            {% if created %}
+                <time class="activity-when" datetime="{{ created|date:'c' }}" data-local-time>{{ created|date:"DATETIME_FORMAT" }}</time>
+            {% endif %}
         </p>
         <p class="activity-byline-sub">
             <span class="activity-handle">{{ author.handle }}</span>
-            {% comment %}The same moment, twice, because on a phone it belongs
-            in two different places and only one of them is ever drawn. A full
-            date pinned to the right edge of a narrow screen takes a third of
-            the line, and the sentence left beside it wraps four times; down
-            here it costs nothing and reads as part of who posted it.
-            {% endcomment %}
-            {% if created %}
-                <time class="activity-when-inline" datetime="{{ created|date:'c' }}" data-local-time>{{ created|date:"DATETIME_FORMAT" }}</time>
-            {% endif %}
             {% comment %}A glyph, not a word: it qualifies the post rather than
             saying anything about it, and it is the same glyph on every card.
             The word it stands for is left for whoever cannot see it.{% endcomment %}
@@ -61,7 +59,4 @@ the card wants to be.
             {% endif %}
         </p>
     </div>
-    {% if created %}
-        <time class="activity-when" datetime="{{ created|date:'c' }}" data-local-time>{{ created|date:"DATETIME_FORMAT" }}</time>
-    {% endif %}
 </div>

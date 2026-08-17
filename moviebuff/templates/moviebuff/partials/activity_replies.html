@@ -71,6 +71,16 @@ nowhere to go.
             {% csrf_token %}
             <input type="hidden" name="note_id" value="{{ card.note_id }}">
             <input type="hidden" name="next" value="{{ here }}">
+            {% comment %}The reader's own face, at the size the faces above it
+            are: the box is the next answer in the thread, and lining it up with
+            them is what says so.{% endcomment %}
+            <span class="activity-reply-avatar" aria-hidden="true">
+                {% if request.user.userprofile.avatar_url %}
+                    <img src="{{ request.user.userprofile.avatar_url }}" alt="" width="32" height="32">
+                {% else %}
+                    <span class="activity-avatar-blank"><i class="bi bi-person-fill" aria-hidden="true"></i></span>
+                {% endif %}
+            </span>
             {% translate "Add a reply…" as compose_label %}
             {% comment %}The post's own address makes the id, because a feed
             draws twenty of these boxes and a label has to point at its own.
@@ -79,9 +89,12 @@ nowhere to go.
             <input class="form-control form-control-sm" type="text" name="content"
                    id="compose-{{ card.note_id|slugify }}"
                    placeholder="{{ compose_label }}" maxlength="2000">
-            <button class="btn btn-sm btn-primary" type="submit" title="{% translate 'Reply' %}">
-                <i class="bi bi-send" aria-hidden="true"></i>
-                <span class="visually-hidden">{% translate "Reply" %}</span>
+            {% comment %}A form of one text field is sent by the return key, so
+            the button is not what makes this work and does not have to sit in
+            the thread taking up room. It appears where it is needed: on the
+            keyboard, at the moment somebody tabs to it.{% endcomment %}
+            <button class="btn btn-sm btn-primary visually-hidden-focusable" type="submit">
+                <i class="bi bi-send" aria-hidden="true"></i> {% translate "Reply" %}
             </button>
         </form>
     {% endif %}
