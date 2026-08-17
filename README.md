@@ -97,6 +97,14 @@ gone: the stored profile goes with everything cascading off it, both directions
 of the follow go, the marks they left here go, and their replies are tombstoned
 so the same `Delete` arriving twice is answered without a lookup.
 
+A `Block` from a peer (ActivityPub §7.5) severs the relationship in both
+directions at once — they stop receiving what the member posts, and the member
+stops following them — and is recorded, so a follow sent afterwards is refused
+here with a message rather than left pending against a server that will never
+answer it. It is never answered: a `Block` is a statement, not a request. An
+`Undo` of one lifts it; the follows it severed do not come back. Blocking *from*
+here is not implemented — there is no way for a member to ask for one.
+
 Not implemented yet: `Move` (account migration — the `alsoKnownAs` and `movedTo`
 properties are neither published nor read), and locked accounts, which is why
 `manuallyApprovesFollowers` is stated as `false` rather than made a setting.

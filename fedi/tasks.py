@@ -37,7 +37,9 @@ from .services.marks import forget_mark, record_mark
 from .services.profiles import (
     absorb_actor_update,
     forget_remote_actor,
+    lift_block,
     names_the_actor,
+    record_block,
 )
 from .services.remote_sync import forget_remote_object, record_remote_activity
 from .services.replies import forget_reply, ingest_reply
@@ -214,6 +216,20 @@ def process_inbox_activity(self, inbox_activity_id):
             )
             return True
 
+        if activity_type == "Block":
+            # ActivityPub §7.5: the peer will carry nothing between the two
+            # again. Never answered — a Block is a statement, not a request.
+            record_block(actor, remote_actor_id or "")
+            rec.status = FediInboxActivity.PROCESSED
+            rec.last_error = ""
+            rec.save(update_fields=["status", "last_error"])
+            log_evt(
+                "inbox.block.recorded",
+                inbox_activity_id=rec.id,
+                remote_actor_id=remote_actor_id,
+            )
+            return True
+
         if activity_type == "Undo":
             # ActivityPub §7.12: an Undo of a Follow ends the subscription. The
             # object may be the embedded Follow or just its id.
@@ -224,6 +240,14 @@ def process_inbox_activity(self, inbox_activity_id):
                 ).delete()
                 log_evt(
                     "inbox.undo.follow",
+                    inbox_activity_id=rec.id,
+                    remote_actor_id=remote_actor_id,
+                )
+            elif undone.get("type") == "Block" and remote_actor_id:
+                # The block is lifted; the follows it severed do not come back.
+                lift_block(actor, remote_actor_id)
+                log_evt(
+                    "inbox.undo.block",
                     inbox_activity_id=rec.id,
                     remote_actor_id=remote_actor_id,
                 )

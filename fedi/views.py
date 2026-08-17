@@ -637,14 +637,14 @@ def _safe_next(request):
     return ""
 
 
-def _follow_response(request, panel, redirect_to, *, message=None):
+def _follow_response(request, panel, redirect_to, *, message=None, level=messages.SUCCESS):
     """Swap the button in place for HTMX, otherwise redirect with a toast."""
     if request.headers.get("HX-Request"):
         return render(
             request, "fedi/components/follow_button.html", {"follow": panel}
         )
     if message:
-        messages.success(request, message)
+        messages.add_message(request, level, message)
     # A follow acted on from a list belongs back on that list, not on the
     # profile of whoever was followed.
     return redirect(_safe_next(request) or redirect_to)
@@ -662,8 +662,17 @@ def follow_user(request, username):
 
     User = get_user_model()
     target = get_object_or_404(User, username=username)
-    create_following(request.user.fediactor, target.fediactor.actor_id)
+    sent = create_following(request.user.fediactor, target.fediactor.actor_id)
     panel = _local_follow_panel(request, target)
+    if sent is None:
+        return _follow_response(
+            request,
+            panel,
+            reverse("actor", args=[username]),
+            message=_("%(handle)s does not accept anything from this account.")
+            % {"handle": panel["handle"]},
+            level=messages.ERROR,
+        )
     return _follow_response(
         request,
         panel,
@@ -699,8 +708,19 @@ def follow_remote(request, actor_host, username):
     """
 
     actor_id = _resolve_remote_actor(actor_host, username)
-    create_following(request.user.fediactor, actor_id)
+    sent = create_following(request.user.fediactor, actor_id)
     panel = _remote_follow_panel(request, actor_host, username, actor_id=actor_id)
+    if sent is None:
+        # Their server has already said it will carry nothing between the two.
+        # Sending it anyway would show a request pending for ever.
+        return _follow_response(
+            request,
+            panel,
+            reverse("remote_profile", args=[actor_host, username]),
+            message=_("%(handle)s does not accept anything from this account.")
+            % {"handle": panel["handle"]},
+            level=messages.ERROR,
+        )
     return _follow_response(
         request,
         panel,

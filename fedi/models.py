@@ -498,6 +498,31 @@ class FediShare(models.Model):
         return f"Share<{self.ap_id}> → {self.parent_note_id}"
 
 
+class FediBlock(models.Model):
+    """A peer who has blocked one of this server's accounts (ActivityPub §7.5).
+
+    Only that direction. A ``Block`` arriving here is somebody else's server
+    saying it will no longer carry anything between the two, so the follow goes
+    both ways at once — and the row stays behind so a member cannot spend the
+    next month with a follow request that will never be answered.
+    """
+
+    actor = models.ForeignKey(FediActor, on_delete=models.CASCADE, related_name="blocked_by")
+    remote_actor_id = models.URLField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["actor", "remote_actor_id"], name="uniq_block_of_actor"
+            ),
+        ]
+
+    def __str__(self) -> str:  # pragma: no cover - trivial
+        return f"Block<{self.remote_actor_id} → {self.actor_id}>"
+
+
 class FediMark(models.Model):
     """A ``Like`` or an ``Announce`` one of this server's accounts put on a post.
 

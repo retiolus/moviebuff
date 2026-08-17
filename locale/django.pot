@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-17 23:38+0200\n"
+"POT-Creation-Date: 2026-08-18 00:01+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -239,6 +239,11 @@ msgstr ""
 
 #: fedi/templates/fedi/remote_profile.html
 msgid "Nothing from this account yet."
+msgstr ""
+
+#: fedi/views.py
+#, python-format
+msgid "%(handle)s does not accept anything from this account."
 msgstr ""
 
 #: fedi/views.py
