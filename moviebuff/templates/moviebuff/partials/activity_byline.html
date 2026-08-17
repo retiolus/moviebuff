@@ -40,6 +40,15 @@ the card wants to be.
         </p>
         <p class="activity-byline-sub">
             <span class="activity-handle">{{ author.handle }}</span>
+            {% comment %}The same moment, twice, because on a phone it belongs
+            in two different places and only one of them is ever drawn. A full
+            date pinned to the right edge of a narrow screen takes a third of
+            the line, and the sentence left beside it wraps four times; down
+            here it costs nothing and reads as part of who posted it.
+            {% endcomment %}
+            {% if created %}
+                <time class="activity-when-inline" datetime="{{ created|date:'c' }}" data-local-time>{{ created|date:"DATETIME_FORMAT" }}</time>
+            {% endif %}
             {% comment %}A glyph, not a word: it qualifies the post rather than
             saying anything about it, and it is the same glyph on every card.
             The word it stands for is left for whoever cannot see it.{% endcomment %}

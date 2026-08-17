@@ -130,14 +130,13 @@
 
 .activity-verb { color: var(--bs-secondary-color); }
 
-/* The moment keeps the right edge to itself: it is where a timeline is read for
-   it, and nothing else in this band wants to be there. */
-.activity-when {
-    flex-shrink: 0;
-    font-size: 0.8125rem;
-    color: var(--bs-secondary-color);
-    white-space: nowrap;
-}
+/* The moment, in the only place a phone has room for it: down with the handle,
+   where it costs nothing and reads as part of who posted it. Pinned to the top
+   right instead it takes a third of the line, and the sentence left beside it
+   wraps four times to fit — which is what a card looked like on a phone.
+
+   The card carries the same moment in both places and draws one of them. */
+.activity-when { display: none; }
 
 .activity-name {
     display: block;
@@ -198,6 +197,20 @@
     }
 
     .activity-said .state-badge { gap: 0; }
+}
+
+/* Room enough for the moment to keep the right edge to itself, which is where
+   a timeline is read for it and where nothing else in the band wants to be. */
+@media (min-width: 576px) {
+    .activity-when {
+        display: block;
+        flex-shrink: 0;
+        font-size: 0.8125rem;
+        color: var(--bs-secondary-color);
+        white-space: nowrap;
+    }
+
+    .activity-when-inline { display: none; }
 }
 
 /* What the activity is about: the poster, and the words beside it. */
