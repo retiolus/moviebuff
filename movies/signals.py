@@ -244,14 +244,17 @@ def store_previous_watched(sender, instance, **kwargs):
     if not instance.pk:
         instance._prev_rating = None
         instance._prev_review = ""
+        instance._prev_date = None
     else:
         try:
             prev = Watched.objects.get(pk=instance.pk)
             instance._prev_rating = prev.rating
             instance._prev_review = prev.review
+            instance._prev_date = prev.watched_date
         except Watched.DoesNotExist:
             instance._prev_rating = None
             instance._prev_review = ""
+            instance._prev_date = None
 
 
 @receiver(post_save, sender=Watched)
@@ -259,7 +262,11 @@ def watched_events(sender, instance, created, **kwargs):
     movie = instance.movie
     rating_changed = instance.rating != getattr(instance, "_prev_rating", None)
     review_changed = instance.review != getattr(instance, "_prev_review", "")
-    if created or rating_changed or review_changed:
+    # The note names the day the film was seen, in its sentence and in its
+    # startTime. Correcting that day and saying nothing leaves every reader —
+    # here and on every server the note reached — with the wrong one.
+    date_changed = instance.watched_date != getattr(instance, "_prev_date", None)
+    if created or rating_changed or review_changed or date_changed:
         _upsert_review_note(instance.user, movie, instance)
 
 
