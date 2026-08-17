@@ -8,6 +8,7 @@ tick and leaves the parent's note alone. The watchlist / watching / dropped
 standings keep their own shelf note.
 """
 
+from datetime import UTC, datetime
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -165,6 +166,23 @@ class TvMarkFederationTests(TestCase):
             {"type": "episode", "tmdb_id": 1396, "season_number": 1, "episode_number": 1},
         )
         self.assertEqual(note["tag"][0]["type"], "TVEpisode")
+
+    def test_moving_a_viewing_to_another_day_updates_its_note(self):
+        # The bug this guards: only a grade or a review counted as a change, so
+        # a date put right afterwards left the note — here and on every server
+        # holding it — dated the day the mark was first made.
+        logged = datetime(2026, 8, 17, 19, 41, tzinfo=UTC)
+        set_watched(self.user, self.season, watched_date=logged)
+        note = self.object_of(self.activities().get())
+        self.assertTrue(note["startTime"].startswith("2026-08-17"))
+
+        set_watched(self.user, self.season, watched_date=datetime(2026, 1, 11, tzinfo=UTC))
+
+        activity = self.activities().get()
+        self.assertEqual(activity.type, "Update")
+        note = self.object_of(activity)
+        self.assertTrue(note["startTime"].startswith("2026-01-11"))
+        self.assertIn("2026-01-11", note["content"])
 
     def test_relogging_the_same_episode_updates_one_note(self):
         quick_watch(self.user, self.e1)

@@ -1,0 +1,101 @@
+{% load i18n moment %}
+{% comment %}
+The end of the conversation under a post, and the place to add to it. Takes
+`card` — with the answers a page loaded hung on it as `thread` — and `here`,
+the page to come back to.
+
+Under the card and not inside it: what somebody said back is not part of the
+post, and a reader scrolling a feed has to be able to tell the two apart at a
+glance. The last few and not all of them — the post is what the feed is for,
+and a thread of forty under one card buries the nineteen cards after it.
+
+A plain form and not a scripted one. An answer changes two numbers on the card
+above it as well as the list below, and a full page load gets both right; a
+swap of this block alone would leave the count in the strip above saying what
+it said before.
+
+Nothing at all under a post nobody has answered. The box belongs to a
+conversation and there is no conversation to join yet, so the card stays the
+card it was and the strip above it still leads to the post's own page — which
+is where a thread is started, and where the whole of one is read.
+
+Nobody signed in, or signed in with federation switched off: the answers are
+still worth reading and the box is not offered, because an answer would have
+nowhere to go.
+{% endcomment %}
+{% if card.thread %}
+<div class="activity-thread">
+    {% if card.replies > card.thread|length %}
+        <a class="activity-thread-more" href="{{ card.permalink }}">
+            {% blocktranslate count count=card.replies %}See the one reply{% plural %}See all {{ count }} replies{% endblocktranslate %}
+        </a>
+    {% endif %}
+
+    {% for reply in card.thread %}
+        {% comment %}Named so that sending one can put the reader back on the
+        words they just wrote, wherever they wrote them from.{% endcomment %}
+        <div class="activity-reply" id="reply-{{ reply.id }}">
+            <span class="activity-reply-avatar" aria-hidden="true">
+                {% if reply.author_avatar_url %}
+                    <img src="{{ reply.author_avatar_url }}" alt="" loading="lazy" width="28" height="28">
+                {% else %}
+                    <span class="activity-avatar-blank"><i class="bi bi-person-fill" aria-hidden="true"></i></span>
+                {% endif %}
+            </span>
+            <div class="activity-reply-column">
+            <div class="activity-reply-body">
+                <p class="activity-reply-said">
+                    {% if reply.author_profile_url %}
+                        <a class="activity-reply-name" href="{{ reply.author_profile_url }}" rel="nofollow noopener">{{ reply.author_display_name|default:reply.author_username }}</a>
+                    {% else %}
+                        <span class="activity-reply-name">{{ reply.author_display_name|default:reply.author_username }}</span>
+                    {% endif %}
+                    {% comment %}Short, the way the moment on the card above it
+                    is. An age here and a full date there would be two ways of
+                    saying when, on one card.{% endcomment %}
+                    {% moment reply.published %}
+                    {% if reply.updated_remote or reply.edit_count %}
+                        <span title="{% translate 'Edited' %}">{% translate "edited" %}</span>
+                    {% endif %}
+                </p>
+                <div class="activity-reply-text">{{ reply.content_html|safe }}</div>
+            </div>
+            {% include 'moviebuff/partials/reply_actions.html' with reply=reply here=here reply_to=card.permalink %}
+            </div>
+        </div>
+    {% endfor %}
+
+    {% if card.can_act and card.note_id %}
+        <form class="activity-compose" method="post" action="{% url 'reply_post' %}">
+            {% csrf_token %}
+            <input type="hidden" name="note_id" value="{{ card.note_id }}">
+            <input type="hidden" name="next" value="{{ here }}">
+            {% comment %}The reader's own face, at the size the faces above it
+            are: the box is the next answer in the thread, and lining it up with
+            them is what says so.{% endcomment %}
+            <span class="activity-reply-avatar" aria-hidden="true">
+                {% if request.user.userprofile.avatar_url %}
+                    <img src="{{ request.user.userprofile.avatar_url }}" alt="" width="32" height="32">
+                {% else %}
+                    <span class="activity-avatar-blank"><i class="bi bi-person-fill" aria-hidden="true"></i></span>
+                {% endif %}
+            </span>
+            {% translate "Add a reply…" as compose_label %}
+            {% comment %}The post's own address makes the id, because a feed
+            draws twenty of these boxes and a label has to point at its own.
+            {% endcomment %}
+            <label class="visually-hidden" for="compose-{{ card.note_id|slugify }}">{{ compose_label }}</label>
+            <input class="form-control form-control-sm" type="text" name="content"
+                   id="compose-{{ card.note_id|slugify }}"
+                   placeholder="{{ compose_label }}" maxlength="2000">
+            {% comment %}A form of one text field is sent by the return key, so
+            the button is not what makes this work and does not have to sit in
+            the thread taking up room. It appears where it is needed: on the
+            keyboard, at the moment somebody tabs to it.{% endcomment %}
+            <button class="btn btn-sm btn-primary visually-hidden-focusable" type="submit">
+                <i class="bi bi-send" aria-hidden="true"></i> {% translate "Reply" %}
+            </button>
+        </form>
+    {% endif %}
+</div>
+{% endif %}

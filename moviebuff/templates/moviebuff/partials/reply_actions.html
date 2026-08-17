@@ -1,0 +1,72 @@
+{% load i18n %}
+{% comment %}
+What can be put on an answer. Takes `reply`, with the tally `mark_replies` hung
+on it, `here`, the page to come back to, and `reply_to` — the post's own page,
+where a card in a feed sends whoever wants to answer the answer.
+
+`reply_to` is left unset where the thread itself is being drawn: the page a
+link would lead to is the page it would be on, and there the box is right
+there under the answer.
+
+An answer is a post: somebody wrote it, it has an address of its own, and it
+can be liked like any other. It could not be, until now, for the plain reason
+that a peer's answer is held as a reply and nowhere else — so the one thing
+this server knew how to mark was the one kind of post it was not asked to.
+
+A like, and — on one's own — the way to take it back. A boost of an answer
+takes it out of the thread it belongs to and puts it in a timeline on its own,
+where it reads as half a conversation nobody has the other half of.
+
+The whole row is left undrawn when there is nothing to say and nobody to say
+it: an empty strip under every answer is more furniture than thread.
+{% endcomment %}
+{% if reply.marks.can_act or reply.marks.likes or reply.mine or reply_to %}
+<div class="activity-reply-acts">
+    {% if reply.marks.can_act %}
+        <form method="post" action="{% url 'like_post' %}">
+            {% csrf_token %}
+            <input type="hidden" name="note_id" value="{{ reply.ap_id }}">
+            <input type="hidden" name="next" value="{{ here }}">
+            {% if reply.marks.liked %}{% translate "Undo like" as like_label %}{% else %}{% translate "Like" as like_label %}{% endif %}
+            <button type="submit" class="activity-action activity-action-sm activity-like{% if reply.marks.liked %} is-on{% endif %}"
+                    title="{{ like_label }}" aria-pressed="{% if reply.marks.liked %}true{% else %}false{% endif %}">
+                <i class="bi bi-heart{% if reply.marks.liked %}-fill{% endif %}" aria-hidden="true"></i>
+                <span class="activity-action-count">{% if reply.marks.likes %}{{ reply.marks.likes|floatformat:"0g" }}{% endif %}</span>
+                <span class="visually-hidden">{{ like_label }}</span>
+            </button>
+        </form>
+    {% else %}
+        <span class="activity-action activity-action-sm is-idle">
+            <i class="bi bi-heart" aria-hidden="true"></i>
+            <span class="activity-action-count">{{ reply.marks.likes|floatformat:"0g" }}</span>
+            <span class="visually-hidden">{% blocktranslate count count=reply.marks.likes %}{{ count }} like{% plural %}{{ count }} likes{% endblocktranslate %}</span>
+        </span>
+    {% endif %}
+
+    {% if reply.mine %}
+        {% comment %}Taking one's own words back. Only ever one's own: an
+        answer a peer sent here is theirs, and their server is the one that
+        gets to say so.{% endcomment %}
+        <form method="post" action="{% url 'delete_reply' %}">
+            {% csrf_token %}
+            <input type="hidden" name="reply" value="{{ reply.id }}">
+            <input type="hidden" name="next" value="{{ here }}">
+            {# An apostrophe is ordinary in French and would close the JS string. #}
+            {% translate "Delete this reply for everyone?" as confirm_text %}
+            <button type="submit" class="activity-action activity-action-sm activity-remove"
+                    title="{% translate 'Delete' %}"
+                    onclick="return confirm('{{ confirm_text|escapejs }}');">
+                <i class="bi bi-trash" aria-hidden="true"></i>
+                <span class="visually-hidden">{% translate "Delete" %}</span>
+            </button>
+        </form>
+    {% endif %}
+
+    {% if reply_to %}
+        {% comment %}An answer to an answer belongs in the thread, and the
+        thread is on the post's own page — a box unfolding inside a two-line
+        preview would take an answer without showing what it joined.{% endcomment %}
+        <a class="activity-action activity-action-sm" href="{{ reply_to }}#reply-{{ reply.id }}">{% translate "Reply" %}</a>
+    {% endif %}
+</div>
+{% endif %}

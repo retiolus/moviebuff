@@ -42,6 +42,7 @@ from .services.tv import (
     ensure_subject_from_note,
     is_tv_note,
     level_of,
+    note_subject,
     show_of,
     tv_reference,
     tv_subject_label,
@@ -125,6 +126,29 @@ def note_moment(obj: dict):
     return posted if timezone.is_aware(posted) else timezone.make_aware(posted, UTC)
 
 
+def note_published(obj: dict, received=None):
+    """When the note says it was written, not when this server first saw it.
+
+    A peer's post is stored the moment it reaches us, and that can be a long
+    way from when it was written: a server catching up, a follow accepted days
+    later, a delivery that spent the night being retried. The row knows when we
+    got it and nothing else; only the note knows when it was posted.
+
+    Never later than it arrived, though. A note is free to claim any time it
+    likes, and a claim to have been written tomorrow is one this server has
+    already disproved by holding it today.
+    """
+    published = obj.get("published")
+    written = parse_datetime(published) if isinstance(published, str) else None
+    if written is None:
+        return received
+    if timezone.is_naive(written):
+        written = timezone.make_aware(written, UTC)
+    if received is not None and written > received:
+        return received
+    return written
+
+
 def note_rating(obj: dict):
     """The grade a note carries, whether it is about a film or about a show."""
     return rating_of(obj)
@@ -168,6 +192,59 @@ def card_state(action: str) -> str:
     nothing about the movie at all.
     """
     return action if action in (WATCHED, WATCHLIST) else ""
+
+
+# What kind of thing a card is about. A film, or one of the three levels a
+# series is watched at — the same words ``level_of`` names them by, so a card
+# and the catalogue call the same thing the same thing.
+MOVIE = "movie"
+
+# The few facts a card states beside the title: how long a film runs, which
+# episode of which season, how many episodes a season holds. What kind of thing
+# it is stays out of here — the sentence in the byline says that, and a card
+# reading "watched an episode" beside a badge reading "Episode" says it twice.
+#
+# Always the full set of keys, never the ones a given subject happens to have:
+# a caller reading a card should not have to know which shape it came in.
+NO_DETAILS = {
+    "runtime": None,
+    "genre": "",
+    "season_number": None,
+    "episode_number": None,
+    "episode_name": "",
+    "episode_count": None,
+}
+
+
+def _movie_details(movie) -> dict:
+    """Return what a card states about a film beside its title."""
+    genres = movie.genres or []
+    return {
+        **NO_DETAILS,
+        "runtime": movie.runtime_minutes,
+        "genre": genres[0] if genres else "",
+    }
+
+
+def _tv_details(subject, level, show) -> dict:
+    """Return what a card states about a show, a season or an episode."""
+    if level == "season":
+        return {
+            **NO_DETAILS,
+            "season_number": subject.season_number,
+            # Zero is what the row holds until TMDB has said, and a season of no
+            # episodes is not something to write on a card.
+            "episode_count": subject.episode_count or None,
+        }
+    if level == "episode":
+        return {
+            **NO_DETAILS,
+            "season_number": subject.season.season_number,
+            "episode_number": subject.episode_number,
+            "episode_name": subject.name,
+        }
+    genres = show.genres or []
+    return {**NO_DETAILS, "genre": genres[0] if genres else ""}
 
 
 # What a post has on it before anybody has counted: none of anything, and
@@ -220,6 +297,7 @@ def build_card(
     movie=None,
     created=None,
     replies: int = 0,
+    thread=None,
     visibility: str = "",
     author: dict | None = None,
     local_url: str = "",
@@ -240,6 +318,7 @@ def build_card(
             obj,
             created=created,
             replies=replies,
+            thread=thread,
             visibility=visibility,
             author=author,
             local_url=local_url,
@@ -259,9 +338,16 @@ def build_card(
         # peer's name for it keeps the card's link to our page from rendering
         # blank, which is the only thing that would send the reader off-site.
         headline = titled or tag_name
+        title = movie.title or tag_name
+        details = _movie_details(movie)
         href = movie_page
     else:
-        headline = tag_name
+        # Nothing of the film but the name the peer wrote on the note, which is
+        # the title and the year together as they spelled them. Cutting a year
+        # back out of that would be guessing at somebody else's punctuation.
+        headline = title = tag_name
+        year = None
+        details = dict(NO_DETAILS)
         href = tag_href or obj.get("url") or note_id
 
     rating = rating_of(obj)
@@ -283,7 +369,14 @@ def build_card(
     return {
         "action": action,
         "state": card_state(action),
+        # A note reaching us from a server that knows nothing of films is about
+        # no kind of thing at all, and says so rather than claiming to be a film
+        # because this is the branch that draws one.
+        "kind": MOVIE if movie or tag_name else "",
         "headline": headline,
+        "title": title,
+        "year": year,
+        "details": details,
         "href": href,
         "poster": movie.poster_url_small if movie else _attachment_url(obj),
         "rating": rating,
@@ -294,10 +387,15 @@ def build_card(
         **NO_REACTIONS,
         **(reactions or {}),
         "replies": replies,
-        "created": created,
+        # The last few answers, when the page that built this loaded them. A
+        # count says a conversation happened; these are the conversation.
+        "thread": thread or [],
+        # What the note says, not when the row landed here. A feed is still
+        # ordered by arrival — what is new to this server is what a timeline is
+        # for — but a post is dated by whoever wrote it.
+        "created": note_published(obj, created),
         "visibility": (visibility or "").lower(),
         "author": author or {},
-        "movie_id": getattr(movie, "id", None),
         # Empty unless this server holds the title, which is what tells a
         # permalink whether the trail may step through it. ``href`` cannot: it
         # falls back to the peer's own address, and a trail that walks off the
@@ -307,7 +405,7 @@ def build_card(
 
 
 def _tv_card(
-    obj: dict, *, created, replies, visibility, author, local_url, reactions
+    obj: dict, *, created, replies, thread, visibility, author, local_url, reactions
 ) -> dict:
     """Return a card for a TV mark, drawn from the show/season/episode it names.
 
@@ -320,13 +418,28 @@ def _tv_card(
     tag_href, tag_name = tv_reference(obj)
     if subject is not None:
         level = level_of(subject)
+        show = show_of(subject, level)
         # A subject held but not yet enriched carries no title; fall back to the
         # peer's name so the card's link to our page is never blank.
         headline = tv_subject_label(subject, level) or tag_name
+        # The series is what the card names, at every level: a season of
+        # Severance is Severance, and which season it was is stated beside the
+        # title rather than folded into it.
+        title = show.title or tag_name
+        year = show.first_air_date.year if show.first_air_date else None
+        details = _tv_details(subject, level, show)
         href = local_href = subject.get_absolute_url()
-        poster = show_of(subject, level).poster_url_card
+        poster = show.poster_url_card
     else:
-        headline = tag_name
+        said = note_subject(obj)
+        level = said["level"]
+        headline = title = tag_name
+        year = None
+        details = {
+            **NO_DETAILS,
+            "season_number": said["season_number"],
+            "episode_number": said["episode_number"],
+        }
         href = tag_href or obj.get("url") or note_id
         local_href = ""
         poster = _attachment_url(obj)
@@ -346,7 +459,11 @@ def _tv_card(
     return {
         "action": state or NOTE,
         "state": state,
+        "kind": level,
         "headline": headline,
+        "title": title,
+        "year": year,
+        "details": details,
         "href": href,
         "poster": poster,
         "rating": rating,
@@ -357,10 +474,15 @@ def _tv_card(
         **NO_REACTIONS,
         **(reactions or {}),
         "replies": replies,
-        "created": created,
+        # The last few answers, when the page that built this loaded them. A
+        # count says a conversation happened; these are the conversation.
+        "thread": thread or [],
+        # What the note says, not when the row landed here. A feed is still
+        # ordered by arrival — what is new to this server is what a timeline is
+        # for — but a post is dated by whoever wrote it.
+        "created": note_published(obj, created),
         "visibility": (visibility or "").lower(),
         "author": author or {},
-        "movie_id": None,
         # See the movie card: empty when the show is not one of ours.
         "local_href": local_href,
     }

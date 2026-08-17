@@ -18,7 +18,7 @@ from django.utils import timezone
 
 from moviebuff.logs import log_evt
 
-from ..models import FediActivity, FediMark, FediRemoteActivity
+from ..models import FediActivity, FediMark, FediRemoteActivity, FediReply
 from ..utils import AS_PUBLIC, ap_actor, normalize_ap_id, save_activity
 from ..utils_remote import is_local_iri
 from .replies import local_note_activity
@@ -30,6 +30,10 @@ def known_post(note_id: str) -> dict | None:
     """Return a post this server holds, or ``None`` when it has never seen one.
 
     What keeps a mark from naming an address of the caller's choosing.
+
+    An answer is a post too. One of ours is stored as an activity like any
+    other and is found above; a peer's is held as a reply and nowhere else, so
+    without the last look a thread could be read here and not marked.
     """
     note_id = normalize_ap_id(note_id or "")
     if not note_id:
@@ -44,6 +48,11 @@ def known_post(note_id: str) -> dict | None:
             .first()
         )
         obj = row.payload.get("object") if row else None
+    if not isinstance(obj, dict):
+        answer = FediReply.objects.filter(
+            ap_id=note_id, deleted_at__isnull=True
+        ).first()
+        obj = answer.raw if answer else None
     return obj if isinstance(obj, dict) else None
 
 

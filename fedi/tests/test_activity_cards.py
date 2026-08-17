@@ -1,6 +1,7 @@
 """A card is built from what the note carries as fields, not from its sentence."""
 
 from datetime import date
+from urllib.parse import urlparse
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
@@ -277,13 +278,57 @@ class RenderedCardTests(TestCase):
         self.client.login(username="alice", password="pwd")
         self.assertContains(self.client.get(page), "Delete")
 
-    def test_a_card_says_when_rather_than_how_long_ago(self):
+    def test_a_card_says_what_was_done_and_not_only_where_it_landed(self):
+        # The badge says "watched"; only the sentence says watched what, and a
+        # feed of series read the same on every card without it.
+        Watched.objects.create(
+            user=self.user, movie=self.movie, watched_date=timezone.now()
+        )
+        response = self.client.get(f"/users/{self.user.username}?tab=activity")
+        self.assertContains(response, "watched a movie")
+
+    def test_a_card_states_the_facts_the_title_alone_does_not(self):
+        self.movie.runtime = "166"
+        self.movie.genres = ["Science Fiction"]
+        self.movie.save()
+        Watchlist.objects.create(user=self.user, movie=self.movie)
+        response = self.client.get(f"/users/{self.user.username}?tab=activity")
+        self.assertContains(response, "activity-chip")
+        self.assertContains(response, "2h 46m")
+        self.assertContains(response, "Science Fiction")
+
+    def test_the_year_is_set_beside_the_name_and_not_inside_it(self):
+        Watchlist.objects.create(user=self.user, movie=self.movie)
+        response = self.client.get(f"/users/{self.user.username}?tab=activity")
+        self.assertContains(response, 'class="activity-year">2020<')
+
+    def test_the_menu_sits_with_everything_else_that_may_be_done(self):
+        # It used to be pinned at the top, which put the least used control on
+        # the card where the eye lands first.
+        Watchlist.objects.create(user=self.user, movie=self.movie)
+        body = self.client.get(
+            f"/users/{self.user.username}?tab=activity"
+        ).content.decode()
+        self.assertLess(body.index('class="activity-bar"'), body.index("activity-menu"))
+
+    def test_a_card_says_when_in_the_room_the_line_has(self):
         Watchlist.objects.create(user=self.user, movie=self.movie)
         response = self.client.get(f"/users/{self.user.username}?tab=activity")
         body = response.content.decode()
-        # An age is a sum the reader has to undo, and it is wrong the moment the
-        # page sits open.
-        self.assertNotIn("ago", body)
+        # Written out in full it was as wide as the sentence it ends, and on a
+        # phone that sentence broke into five lines to make room for it.
+        self.assertIn('class="activity-when"', body)
+        self.assertIn(">now<", body)
+        # Nothing is lost by shortening it: the whole moment is a hover away.
+        self.assertIn("title=", body)
         # The instant is carried in a form the browser can move into whatever
-        # timezone the reader is actually in.
+        # timezone the reader is actually in, and redraw as the page sits open.
         self.assertIn("data-local-time", body)
+
+    def test_the_post_s_own_page_prints_the_moment_in_full(self):
+        # The page somebody opens when the moment is what they came for.
+        Watchlist.objects.create(user=self.user, movie=self.movie)
+        note_id = self.user.fediactor.activities.first().payload["object"]["id"]
+        response = self.client.get(urlparse(note_id).path)
+        self.assertContains(response, "activity-posted")
+        self.assertContains(response, 'data-local-time="full"')

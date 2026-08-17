@@ -52,11 +52,13 @@ class OutboxBackfillTests(TestCase):
         """Sync an actor whose whole outbox is one page holding ``items``."""
         return self._sync_pages([(items, "")], moviebuff=moviebuff, actor=actor)
 
-    def _sync_pages(self, pages, *, moviebuff=True, actor=None):
+    def _sync_pages(self, pages, *, moviebuff=True, actor=None, dies_after=None):
         """Sync an actor whose outbox walks ``[(items, next_url), ...]``.
 
         The walk is replayed from wherever it is asked to start, so a run that
         resumes at a cursor sees what a real outbox would hand it there.
+        ``dies_after`` stops one stretch dead once it has served that many
+        pages, which is what a worker killed mid-walk does to it.
         """
 
         def walk_from(_outbox, *, start_url="", max_pages, **_kw):
@@ -65,7 +67,10 @@ class OutboxBackfillTests(TestCase):
                 first = starts.index(start_url)
             except ValueError:  # pragma: no cover - a cursor we never handed out
                 return
-            yield from pages[first : first + max_pages]
+            for served, page in enumerate(pages[first : first + max_pages]):
+                if dies_after is not None and served >= dies_after:
+                    raise RuntimeError("killed mid-walk")
+                yield page
 
         with patch(
             "fedi.services.remote_sync.fetch_actor", return_value=actor or ACTOR_DOC
@@ -209,6 +214,43 @@ class OutboxBackfillTests(TestCase):
         self.assertEqual(result["stored"], 2)
         self.assertEqual(FediRemoteActivity.objects.count(), 3)
         self.assertTrue(FediRemoteActor.objects.get(id=ACTOR_ID).outbox_complete)
+
+    def test_a_run_that_dies_halfway_is_not_one_that_finished(self):
+        # The bug this guards: how far the walk got was written only once it had
+        # got there, so a run killed partway left the account exactly as it
+        # found it — complete — with the notes it had already stored in. The
+        # next run's catch-up then met a top it knew, stopped at it, and the
+        # stretch between the two was never read again.
+        first = [([note_activity(0)], "")]
+        with patch("fedi.services.remote_sync.CATCHUP_MAX_PAGES", 1):
+            self._sync_pages(first)
+        self.assertTrue(FediRemoteActor.objects.get(id=ACTOR_ID).outbox_complete)
+
+        # An import writes three pages of marks above the one already stored.
+        grown = [
+            ([note_activity(10)], "page=2"),
+            ([note_activity(11)], "page=3"),
+            ([note_activity(12)], "page=4"),
+            ([note_activity(0)], ""),
+        ]
+        budget = (
+            patch("fedi.services.remote_sync.CATCHUP_MAX_PAGES", 1),
+            patch("fedi.services.remote_sync.HISTORY_MAX_PAGES", 5),
+        )
+        with budget[0], budget[1], self.assertRaises(RuntimeError):
+            self._sync_pages(grown, dies_after=1)
+
+        actor = FediRemoteActor.objects.get(id=ACTOR_ID)
+        self.assertFalse(actor.outbox_complete)
+        self.assertEqual(actor.outbox_cursor, "page=3")
+
+        # So the pages nobody read are read by the next run, not written off.
+        with budget[0], budget[1]:
+            self._sync_pages(grown)
+
+        self.assertEqual(FediRemoteActivity.objects.count(), 4)
+        actor.refresh_from_db()
+        self.assertTrue(actor.outbox_complete)
 
     def test_a_page_it_cannot_fetch_does_not_count_as_the_end(self):
         pages = [([note_activity(1)], "page=2")]

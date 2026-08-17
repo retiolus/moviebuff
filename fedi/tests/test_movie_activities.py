@@ -1,3 +1,5 @@
+from datetime import UTC, datetime
+
 from django.test import TestCase, override_settings
 from django.contrib.auth import get_user_model
 from django.utils import timezone
@@ -175,6 +177,23 @@ class MovieActivityTests(TestCase):
         self.assertNotEqual(act.ap_id, first_id)
         self.assertIn("5.0", act.payload["object"]["content"])
         self.assertEqual(act.payload["object"]["rating"], 5.0)
+
+    def test_moving_a_viewing_to_another_day_updates_the_note(self):
+        # The bug this guards: a viewing whose date was corrected raised no
+        # Update, so the note went on naming the day the log was first written —
+        # in its sentence and in its startTime — wherever it had reached.
+        watched = Watched.objects.create(
+            user=self.user,
+            movie=self.movie,
+            watched_date=datetime(2026, 8, 17, 19, 41, tzinfo=UTC),
+        )
+        watched.watched_date = datetime(2026, 1, 11, tzinfo=UTC)
+        watched.save()
+
+        act = FediActivity.objects.get()
+        self.assertEqual(act.type, "Update")
+        self.assertTrue(act.payload["object"]["startTime"].startswith("2026-01-11"))
+        self.assertIn("2026-01-11", act.payload["object"]["content"])
 
     def test_review_created_creates_activity(self):
         watched = Watched.objects.create(

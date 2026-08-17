@@ -1,0 +1,39 @@
+{% load i18n %}
+{% comment %}
+What somebody did, in the words a reader is scanning a feed for. Takes `card`.
+
+The badge beside this says which shelf the title landed on and nothing more, so
+every card about a series used to read the same: "watched" whether that was one
+episode, a season or the whole run. The sentence is where that difference is,
+and it is the half of the card a reader actually reads.
+
+The sentence carries what kind of thing it was, which is why the facts stated
+under the title do not. Between them the card says "watched an episode" once
+rather than putting the word "episode" in three places.
+
+Where the shelf is the point, the badge beside it is what names the shelf, so
+the sentence stops at what was added. "Added a movie to their watchlist" beside
+a badge reading WATCHLIST says it twice and is long enough to push the moment
+onto a line of its own.
+
+A note from a server that logs no movies says nothing here. It is somebody
+talking, and the card lets them talk rather than inventing a verb for them.
+{% endcomment %}
+{% if card.kind == 'movie' %}
+    {% if card.state == 'watched' %}{% translate "watched a movie" context "what somebody did" as said %}
+    {% elif card.state == 'watchlist' %}{% translate "added a movie" context "what somebody did" as said %}{% endif %}
+{% elif card.kind == 'episode' %}
+    {% if card.state == 'watched' %}{% translate "watched an episode" context "what somebody did" as said %}
+    {% elif card.state == 'watchlist' %}{% translate "added an episode" context "what somebody did" as said %}{% endif %}
+{% elif card.kind == 'season' %}
+    {% if card.state == 'watched' %}{% translate "finished a season" context "what somebody did" as said %}
+    {% elif card.state == 'watching' %}{% translate "is watching a season" context "what somebody did" as said %}
+    {% elif card.state == 'watchlist' %}{% translate "added a season" context "what somebody did" as said %}
+    {% elif card.state == 'dropped' %}{% translate "gave up on a season" context "what somebody did" as said %}{% endif %}
+{% elif card.kind == 'show' %}
+    {% if card.state == 'watched' %}{% translate "finished a series" context "what somebody did" as said %}
+    {% elif card.state == 'watching' %}{% translate "is watching a series" context "what somebody did" as said %}
+    {% elif card.state == 'watchlist' %}{% translate "added a series" context "what somebody did" as said %}
+    {% elif card.state == 'dropped' %}{% translate "gave up on a series" context "what somebody did" as said %}{% endif %}
+{% endif %}
+{% if said %}<span class="activity-verb">{{ said }}</span>{% endif %}

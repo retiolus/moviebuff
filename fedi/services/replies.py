@@ -30,12 +30,19 @@ from ..utils import (
 
 
 def local_note_activity(note_id: str | None) -> FediActivity | None:
-    """Return the latest non-deleted activity carrying a given Note."""
+    """Return the latest non-deleted activity carrying a given Note.
+
+    Only the two that carry one. A ``Delete`` names its target as a Tombstone
+    under the same key, so without the type it would answer here — and the
+    caller asking where a post is would be handed the notice of its removal.
+    """
     if not note_id:
         return None
     return (
         FediActivity.objects.filter(
-            deleted_at__isnull=True, payload__object__id=normalize_ap_id(note_id)
+            deleted_at__isnull=True,
+            type__in=("Create", "Update"),
+            payload__object__id=normalize_ap_id(note_id),
         )
         .order_by("-created_at")
         .first()
@@ -255,6 +262,70 @@ def post_reply(
 
         _queue(send_to_actor, actor.id, author, payload)
     return reply
+
+
+def withdraw_reply(actor, reply) -> bool:
+    """Take back an answer one of our own accounts wrote (ActivityPub §6.4).
+
+    The other direction from :func:`forget_reply`, which is a peer telling us
+    they took theirs back. Only the author's own, and only ours: an answer a
+    peer sent here is theirs, and their server is the one that gets to say so.
+
+    Tombstoned rather than deleted outright, the way an answer a peer withdraws
+    is: a thread keeps its shape, and the same Delete arriving back at us finds
+    something to be about.
+    """
+    if reply is None or reply.author_actor_id != actor.actor_id:
+        return False
+    if reply.deleted_at is not None:
+        # Two taps on a slow phone are two requests, and the words are already
+        # gone. Saying so again is not an error.
+        return True
+
+    now = timezone.now()
+    reply.deleted_at = now
+    reply.save(update_fields=["deleted_at", "updated_at"])
+
+    # The Create that published it is what a peer walking our outbox reads.
+    # Left standing it would go on serving the words we have just taken back.
+    published = local_note_activity(reply.ap_id)
+    if published is not None:
+        published.deleted_at = now
+        published.save(update_fields=["deleted_at", "updated_at"])
+
+    from ..utils_remote import is_local_iri
+    from .reactions import author_of, known_post
+
+    # Told to whoever we told about the answer in the first place: the account
+    # whose post the thread hangs from. Never fanned out — nobody's followers
+    # were shown the answer, so nobody's followers are owed its withdrawal.
+    author = author_of(known_post(reply.parent_note_id) or {})
+    payload = {
+        "@context": ["https://www.w3.org/ns/activitystreams"],
+        "id": absolute_url(reverse("activity", args=[uuid4()])),
+        "type": "Delete",
+        "actor": ap_actor(actor),
+        "object": {"id": reply.ap_id, "type": "Tombstone"},
+        "to": [author] if author else [],
+        "cc": [AS_PUBLIC],
+    }
+    FediActivity.objects.create(
+        actor=actor,
+        ap_id=payload["id"],
+        type="Delete",
+        payload=payload,
+        visibility="public",
+    )
+    log_evt(
+        "reply.withdrawn",
+        object_id=reply.ap_id,
+        parent_note_id=reply.parent_note_id,
+    )
+    if author and not is_local_iri(author):
+        from ..tasks import _queue, send_to_actor
+
+        _queue(send_to_actor, actor.id, author, payload)
+    return True
 
 
 def forget_reply(target_id: str, *, author_actor_id: str) -> bool:
