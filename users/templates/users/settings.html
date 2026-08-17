@@ -24,9 +24,9 @@
     <label for="email" class="form-label">{% translate "Email" %}</label>
     <input type="email" class="form-control" id="email" value="{{ request.user.email }}" readonly>
   </div>
-  {% comment %}These three are what leaves this server as the account's profile,
-  so they are rendered from the form that validates them: an address that is not
-  one has to say so next to itself, not as a lost redirect.{% endcomment %}
+  {% comment %}These are what leaves this server as the account's profile, so
+  they are rendered from the form that validates them: an address that is not one
+  has to say so next to itself, not as a lost redirect.{% endcomment %}
   {% for field in profile_form %}
   <div class="mb-3">
     <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>
@@ -35,11 +35,6 @@
     <div class="form-text">{{ field.help_text }}</div>
   </div>
   {% endfor %}
-  <div class="mb-3">
-    <label for="id_gravatar_slug" class="form-label">{% translate "Gravatar slug" %}</label>
-    <input type="text" class="form-control" id="id_gravatar_slug" name="gravatar_slug" value="{{ profile.gravatar_slug|default_if_none:'' }}">
-    <div class="form-text">{% translate "The name in your Gravatar address, which is where your picture is fetched from." %}</div>
-  </div>
   <div class="mb-3">
     <label for="id_language" class="form-label">{% translate "Language" %}</label>
     {% get_available_languages as AVAILABLE_LANGUAGES %}

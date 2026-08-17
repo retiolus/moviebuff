@@ -17,7 +17,6 @@ from django.utils.functional import SimpleLazyObject
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
 from uuid import uuid4
-from hashlib import md5
 from .forms import ProfileForm, RegisterForm
 from movies.models import Watchlist, CustomWatchlist, CustomWatchlistItem, Movie
 from movies.selectors import watched_movies
@@ -133,17 +132,17 @@ def search_profiles(request, query=None):
                     actor=actor, state=FediFollowing.ACCEPTED
                 ).count()
             profile = get_or_create_profile(user)
-            avatar_url = profile.avatar_url or ""
-            if not avatar_url:
-                email_hash = md5((user.email or "").lower().encode("utf-8")).hexdigest()
-                avatar_url = (
-                    f"{settings.GRAVATAR_AVATAR_ENDPOINT}{email_hash}?{settings.GRAVATAR_AVATAR_PARAMS}"
-                )
             results.append(
                 {
                     "username": user.username,
-                    "display_name": user.username,
-                    "avatar_url": avatar_url,
+                    "display_name": profile.name,
+                    # Whatever the member set, and nothing when they set
+                    # nothing: the row falls back to the same drawn placeholder
+                    # their own page uses. It used to fall back to Gravatar,
+                    # keyed on a hash of their address — which handed that hash
+                    # to a third party for every stranger who searched, on
+                    # behalf of members who had never asked for a picture.
+                    "avatar_url": profile.avatar_url or "",
                     "description": "",
                     "followers": followers,
                     "following": following,
@@ -673,22 +672,15 @@ def settings_view(request):
             # saved is settled below, once the rest of the panel has had its
             # say, so the whole form is one write.
             updated_fields.extend(profile_form.changed_data)
-            if "gravatar_slug" in request.POST:
-                slug = request.POST.get("gravatar_slug", "").strip()
-                if profile.gravatar_slug != slug:
-                    profile.gravatar_slug = slug or None
-                    updated_fields.append("gravatar_slug")
-                    if slug:
-                        if profile.update_avatar_from_gravatar():
-                            # Written by the single save below, with the rest of
-                            # the panel, so followers hear of the new picture and
-                            # the new name in one Update rather than two.
-                            updated_fields.append("avatar_url")
-                            messages.success(request, _("Picture updated from Gravatar."))
-                        else:
-                            messages.error(
-                                request, _("That Gravatar profile could not be read.")
-                            )
+            if "gravatar_slug" in profile_form.changed_data and profile.gravatar_slug:
+                if profile.update_avatar_from_gravatar():
+                    # Written by the single save below, with the rest of the
+                    # panel, so followers hear of the new picture and the new
+                    # name in one Update rather than two.
+                    updated_fields.append("avatar_url")
+                    messages.success(request, _("Picture updated from Gravatar."))
+                else:
+                    messages.error(request, _("That Gravatar profile could not be read."))
             # A switch off sends nothing, so read from what the form carries.
             specials = "progress_includes_specials" in request.POST
             if profile.progress_includes_specials != specials:

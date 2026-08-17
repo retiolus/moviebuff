@@ -16,7 +16,13 @@ class ProfileFieldsTests(TestCase):
         self.client.force_login(self.user)
 
     def save_account(self, **fields):
-        data = {"tab": "account", "display_name": "", "summary": "", "website": ""}
+        data = {
+            "tab": "account",
+            "display_name": "",
+            "summary": "",
+            "website": "",
+            "gravatar_slug": "",
+        }
         data.update(fields)
         return self.client.post(reverse("settings"), data)
 
@@ -79,3 +85,24 @@ class ProfileFieldsTests(TestCase):
 
         self.assertContains(response, "alice")
         self.assertNotContains(response, "text-body-secondary small mb-1")
+
+    def test_a_gravatar_name_that_could_aim_the_fetch_elsewhere_is_refused(self):
+        # The value is pasted into the path of the address the picture comes
+        # from, so a slash or a pair of dots in it points that fetch at another
+        # part of their host.
+        response = self.save_account(gravatar_slug="../../evil")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "letters, digits, dots, dashes and underscores")
+        self.user.userprofile.refresh_from_db()
+        self.assertIsNone(self.user.userprofile.gravatar_slug)
+
+    def test_clearing_the_gravatar_name_leaves_no_second_spelling_of_empty(self):
+        profile = self.user.userprofile
+        profile.gravatar_slug = "alice"
+        profile.save(update_fields=["gravatar_slug"])
+
+        self.save_account(gravatar_slug="")
+
+        profile.refresh_from_db()
+        self.assertIsNone(profile.gravatar_slug)

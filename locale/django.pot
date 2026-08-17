@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-17 23:13+0200\n"
+"POT-Creation-Date: 2026-08-17 23:38+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2000,6 +2000,10 @@ msgid "Website"
 msgstr ""
 
 #: users/forms.py
+msgid "Gravatar name"
+msgstr ""
+
+#: users/forms.py
 msgid "Shown instead of your handle. Leave it empty to go by your handle."
 msgstr ""
 
@@ -2013,6 +2017,17 @@ msgstr ""
 msgid ""
 "One link, shown on your profile. A site that links back to you can be "
 "verified from it."
+msgstr ""
+
+#: users/forms.py
+msgid ""
+"The name in your Gravatar address, which is where your picture is fetched "
+"from."
+msgstr ""
+
+#: users/forms.py
+msgid ""
+"A Gravatar name is made of letters, digits, dots, dashes and underscores."
 msgstr ""
 
 #: users/templates/registration/password_change_done.html
@@ -2183,16 +2198,6 @@ msgstr ""
 
 #: users/templates/users/settings.html
 msgid "Email"
-msgstr ""
-
-#: users/templates/users/settings.html
-msgid "Gravatar slug"
-msgstr ""
-
-#: users/templates/users/settings.html
-msgid ""
-"The name in your Gravatar address, which is where your picture is fetched "
-"from."
 msgstr ""
 
 #: users/templates/users/settings.html

@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-17 23:13+0200\n"
+"POT-Creation-Date: 2026-08-17 23:38+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -2061,6 +2061,10 @@ msgid "Website"
 msgstr "Site web"
 
 #: users/forms.py
+msgid "Gravatar name"
+msgstr "Nom Gravatar"
+
+#: users/forms.py
 msgid "Shown instead of your handle. Leave it empty to go by your handle."
 msgstr ""
 "Affiché à la place de votre identifiant. Laissez vide pour garder ce dernier."
@@ -2080,6 +2084,19 @@ msgid ""
 msgstr ""
 "Un lien, affiché sur votre profil. Un site qui pointe en retour vers vous "
 "peut ainsi être vérifié."
+
+#: users/forms.py
+msgid ""
+"The name in your Gravatar address, which is where your picture is fetched "
+"from."
+msgstr "Le nom dans votre adresse Gravatar, d’où votre image est récupérée."
+
+#: users/forms.py
+msgid ""
+"A Gravatar name is made of letters, digits, dots, dashes and underscores."
+msgstr ""
+"Un nom Gravatar se compose de lettres, de chiffres, de points, de tirets et "
+"de tirets bas."
 
 #: users/templates/registration/password_change_done.html
 msgid "Password changed"
@@ -2264,16 +2281,6 @@ msgstr "Confidentialité"
 #: users/templates/users/settings.html
 msgid "Email"
 msgstr "Adresse e-mail"
-
-#: users/templates/users/settings.html
-msgid "Gravatar slug"
-msgstr "Identifiant Gravatar"
-
-#: users/templates/users/settings.html
-msgid ""
-"The name in your Gravatar address, which is where your picture is fetched "
-"from."
-msgstr "Le nom dans votre adresse Gravatar, d’où votre image est récupérée."
 
 #: users/templates/users/settings.html
 msgid "Follow my browser"
