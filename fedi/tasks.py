@@ -53,6 +53,14 @@ JITTER_MAX = 1.2
 # the wait is capped below it and anything longer is `manage.py redeliver`.
 MAX_BACKOFF_S = 30 * 60
 
+# Every task below is work another server can be handed twice without harm — an
+# inbox keys on ap_id, an outbox walk upserts — and work that costs a post
+# nobody ever receives if it is dropped. Acknowledged on the way out rather than
+# on arrival, so a worker killed mid-task hands the message back to the broker
+# instead of taking it to the grave: a deploy, a restart or a memory limit is
+# enough, and the delivery that was in flight is the one nobody hears about.
+KILLED_MEANS_UNDONE = {"acks_late": True, "reject_on_worker_lost": True}
+
 
 def _choose_target(f: FediFollower) -> str:
     return f.inbox or f.shared_inbox or ""
@@ -80,7 +88,7 @@ def _answered_follow(activity: dict, remote_actor_id: str, actor_url: str) -> di
     return follow
 
 
-@shared_task(bind=True, max_retries=MAX_RETRY)
+@shared_task(bind=True, max_retries=MAX_RETRY, **KILLED_MEANS_UNDONE)
 def process_inbox_activity(self, inbox_activity_id):
     """Process an inbound ActivityPub message.
 
@@ -415,7 +423,7 @@ def process_inbox_activity(self, inbox_activity_id):
         raise self.retry(exc=exc, countdown=next_backoff_s)
 
 
-@shared_task(bind=True, max_retries=MAX_RETRY)
+@shared_task(bind=True, max_retries=MAX_RETRY, **KILLED_MEANS_UNDONE)
 def deliver_activity(self, activity_id, follower_id):
     """Livre l'activité au follower et met à jour ``FediDelivery``."""
     log_evt("delivery.start", activity_id=activity_id, follower_id=follower_id)
@@ -549,7 +557,7 @@ def deliver_activity(self, activity_id, follower_id):
         return False
 
 
-@shared_task(bind=True, max_retries=MAX_RETRY)
+@shared_task(bind=True, max_retries=MAX_RETRY, **KILLED_MEANS_UNDONE)
 def send_follow(self, following_id):
     """Deliver a recorded ``Follow`` to its target inbox (ActivityPub §7.1).
 
@@ -620,7 +628,7 @@ def _fail_follow(following, error):
     return False
 
 
-@shared_task(bind=True, max_retries=MAX_RETRY)
+@shared_task(bind=True, max_retries=MAX_RETRY, **KILLED_MEANS_UNDONE)
 def send_undo_follow(self, actor_id, target_actor_id, follow_ap_id):
     """Deliver an ``Undo`` of a ``Follow`` (ActivityPub §6.10, §7.12).
 
@@ -667,7 +675,7 @@ def send_undo_follow(self, actor_id, target_actor_id, follow_ap_id):
     raise self.retry(countdown=_calc_backoff(self.request.retries + 1))
 
 
-@shared_task(bind=True, max_retries=MAX_RETRY)
+@shared_task(bind=True, max_retries=MAX_RETRY, **KILLED_MEANS_UNDONE)
 def send_to_actor(self, actor_id, target_actor_id, payload):
     """Deliver one activity to one account's inbox, retrying with backoff.
 
@@ -725,7 +733,7 @@ def send_to_actor(self, actor_id, target_actor_id, payload):
 MAX_SYNC_CHAIN = 25
 
 
-@shared_task(bind=True, max_retries=2)
+@shared_task(bind=True, max_retries=2, **KILLED_MEANS_UNDONE)
 def sync_remote_actor_task(self, actor_id, depth=0):
     """Refresh a remote actor and backfill its outbox out of band.
 
