@@ -477,8 +477,10 @@ class GravatarTests(TestCase):
             "hash": "abc123",
         }
         profile = self.user.userprofile
-        profile.update_avatar_from_gravatar()
-        profile.refresh_from_db()
+        # It points the picture without writing it: the caller is saving a form
+        # and does the one write, so followers hear about the new picture and
+        # whatever else moved in the same Update.
+        self.assertTrue(profile.update_avatar_from_gravatar())
         self.assertEqual(
             profile.avatar_url,
             "https://gravatar.com/avatar/abc123?s=400&d=mp&r=g",

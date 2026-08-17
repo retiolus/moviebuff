@@ -680,6 +680,10 @@ def settings_view(request):
                     updated_fields.append("gravatar_slug")
                     if slug:
                         if profile.update_avatar_from_gravatar():
+                            # Written by the single save below, with the rest of
+                            # the panel, so followers hear of the new picture and
+                            # the new name in one Update rather than two.
+                            updated_fields.append("avatar_url")
                             messages.success(request, _("Picture updated from Gravatar."))
                         else:
                             messages.error(

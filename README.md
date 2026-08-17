@@ -78,6 +78,15 @@ is — a Gravatar URL carries no extension and serves whatever was uploaded.
 account" switch. The same address answers HTML to a browser; the response
 carries `Vary: Accept`.
 
+When a member edits any of that in Settings, an `Update` carrying the whole
+document goes to their followers (ActivityPub §6.3) — the whole document,
+because an `Update` replaces the object it names and half a profile would show
+as half a profile. Editing something a peer holds no copy of, such as the
+interface language, sends nothing, and neither does an account whose federation
+switch is off. The `Update` is a push, not a record: it is written only when
+there is a follower to deliver it to, since the same document is always
+available from the actor address.
+
 ### ActivityStreams examples
 
 MovieBuff invents no activity type. Everything it publishes is a `Create` — or

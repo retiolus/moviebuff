@@ -50,6 +50,12 @@ class UserProfile(models.Model):
         return self.display_name or self.user.username
 
     def update_avatar_from_gravatar(self) -> bool:
+        """Point the picture at what the Gravatar profile names. Says whether it could.
+
+        Assigns without writing. The caller is part-way through saving a form,
+        and a write here would be a second one — and so a second announcement,
+        to every follower, of a change they are about to be told about anyway.
+        """
         if not self.gravatar_slug:
             return False
         url = f"{settings.GRAVATAR_PROFILE_ENDPOINT}{self.gravatar_slug}"
@@ -62,10 +68,10 @@ class UserProfile(models.Model):
         hash_value = data.get("hash")
         if not hash_value:
             return False
-        final_url = f"{settings.GRAVATAR_AVATAR_ENDPOINT}{hash_value}?{settings.GRAVATAR_AVATAR_PARAMS}"
-        if self.avatar_url != final_url:
-            self.avatar_url = final_url
-            self.save(update_fields=["avatar_url"])
+        self.avatar_url = (
+            f"{settings.GRAVATAR_AVATAR_ENDPOINT}{hash_value}"
+            f"?{settings.GRAVATAR_AVATAR_PARAMS}"
+        )
         return True
 
 
@@ -101,6 +107,21 @@ def manage_fedi_actor(sender, instance, **kwargs):
     elif actor.discoverable != discoverable:
         actor.discoverable = discoverable
         actor.save(update_fields=["discoverable"])
+
+
+@receiver(post_save, sender=UserProfile)
+def announce_profile_change(sender, instance, created, update_fields=None, **kwargs):
+    """Tell followers when what they hold a copy of has moved."""
+    if created or not settings.ACTIVITYPUB_ENABLED:
+        return
+
+    from fedi.services.profiles import FEDERATED_FIELDS, publish_profile_update
+
+    # A save that names the columns it wrote is taken at its word; one that
+    # names none could have written any of them.
+    if update_fields is not None and not (set(update_fields) & FEDERATED_FIELDS):
+        return
+    publish_profile_update(instance.user, profile=instance)
 
 
 def get_or_create_profile(user):
