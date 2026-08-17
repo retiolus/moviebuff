@@ -16,6 +16,11 @@ class ReplyForm(forms.Form):
     """
 
     note_id = forms.CharField(max_length=NOTE_ID_MAX, widget=forms.HiddenInput)
+    # Which answer under that post this one hangs from, when it hangs from one
+    # rather than from the post itself. A row of ours and not an address: the
+    # view checks the row belongs to the post named above, which is what stops
+    # a hidden field being edited into an answer to somebody else's thread.
+    parent_reply = forms.IntegerField(required=False, widget=forms.HiddenInput)
     content = forms.CharField(
         label=_("Your reply"),
         max_length=MAX_REPLY_CHARS,
@@ -29,3 +34,14 @@ class ReplyForm(forms.Form):
         ),
         error_messages={"required": _("An empty reply says nothing. Write something.")},
     )
+
+
+class ReplyDeleteForm(forms.Form):
+    """The one answer being taken back.
+
+    Names a row of ours and nothing else; whether it is the caller's to take
+    back is the service's to decide, and it decides it from the answer's own
+    author rather than from anything sent with this.
+    """
+
+    reply = forms.IntegerField(widget=forms.HiddenInput)

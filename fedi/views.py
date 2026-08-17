@@ -71,9 +71,9 @@ from .services.movies import ensure_movie_from_note
 from .shelves import peer_shelves
 from .services.notes import note_document
 from .services.remote_sync import actor_defaults, sync_is_due
-from .forms import ReplyForm
+from .forms import ReplyDeleteForm, ReplyForm
 from .services.reactions import put_mark, take_mark
-from .services.replies import local_note_activity, post_reply
+from .services.replies import local_note_activity, post_reply, withdraw_reply
 from .utils_actor import canonicalize_local_actor
 from fedi.selectors import (
     FOLLOW_LIST_PAGE_SIZE,
@@ -83,8 +83,10 @@ from fedi.selectors import (
     follow_panel,
     follow_rows,
     newest_per_note,
+    mark_replies,
     reactions_for,
     relations_of,
+    replies_under,
 )
 from fedi.swr import schedule_revalidation
 from fedi.sse import event_stream
@@ -93,7 +95,12 @@ from fedi.services.addressing import recipients
 from fedi.services.webfinger import discover_actor
 from moviebuff.logs import log_evt
 from moviebuff.pagination import merge_newest_first, page_of, paged_render
-from moviebuff.shelves import POSTERS, POSTERS_PER_PAGE, read_shelf, shelf_view
+from moviebuff.shelves import (
+    POSTERS,
+    POSTERS_PER_PAGE,
+    read_shelf,
+    shelf_view,
+)
 from django.contrib import messages
 from django.utils.translation import gettext as _
 
@@ -234,7 +241,9 @@ def subscribed_timeline(request):
         .values("parent_note_id")
         .annotate(c=Count("id"))
     }
-    reactions = reactions_for(note_ids, acting_actor(request))
+    viewer = acting_actor(request)
+    threads = replies_under(note_ids, viewer)
+    reactions = reactions_for(note_ids, viewer)
     activities = []
     for act in page_obj.object_list:
         obj = act["payload"].get("object", {})
@@ -263,6 +272,7 @@ def subscribed_timeline(request):
                 movie=movies.get(mid) if mid else None,
                 created=act["created_at"],
                 replies=reply_counts.get(obj.get("id"), 0),
+                thread=threads.get(obj.get("id")),
                 visibility=visibility,
                 author=author,
                 local_url=local_url,
@@ -336,7 +346,9 @@ def local_timeline(request):
         .values("parent_note_id")
         .annotate(c=Count("id"))
     }
-    reactions = reactions_for(note_ids, acting_actor(request))
+    viewer = acting_actor(request)
+    threads = replies_under(note_ids, viewer)
+    reactions = reactions_for(note_ids, viewer)
     activities = []
     for act in page_obj.object_list:
         obj = act["payload"].get("object", {})
@@ -347,6 +359,7 @@ def local_timeline(request):
                 movie=movies.get(mid) if mid else None,
                 created=act["created_at"],
                 replies=reply_counts.get(obj.get("id"), 0),
+                thread=threads.get(obj.get("id")),
                 visibility=act["visibility"],
                 author=local_author(
                     act["actor__user__username"],
@@ -461,7 +474,9 @@ def remote_profile(request, actor_host, username):
         .annotate(c=Count("id"))
     }
 
-    reactions = reactions_for(note_ids, acting_actor(request))
+    viewer = acting_actor(request)
+    threads = replies_under(note_ids, viewer)
+    reactions = reactions_for(note_ids, viewer)
     author = remote_author(
         remote_actor.id,
         remote_actor.username,
@@ -478,6 +493,7 @@ def remote_profile(request, actor_host, username):
                 movie=movies.get(mid) if mid else None,
                 created=act["created_at"],
                 replies=reply_counts.get(obj.get("id"), 0),
+                thread=threads.get(obj.get("id")),
                 author=author,
                 local_url=reverse("remote_note", args=[act["id"]]),
                 reactions=reactions.get(obj.get("id")),
@@ -1422,15 +1438,51 @@ def reply_post(request):
             or _("That reply could not be sent."),
         )
         return redirect(
-            _page_here_for(normalize_ap_id(request.POST.get("note_id", ""))) or "/"
+            _safe_next(request)
+            or _page_here_for(normalize_ap_id(request.POST.get("note_id", "")))
+            or "/"
         )
 
     note_id = normalize_ap_id(form.cleaned_data["note_id"])
-    reply = post_reply(actor, note_id, form.cleaned_data["content"])
+    reply = post_reply(
+        actor,
+        note_id,
+        form.cleaned_data["content"],
+        parent_reply=_answered_reply(form.cleaned_data.get("parent_reply"), note_id),
+    )
     if reply is None:
         raise Http404
     messages.success(request, _("Your reply has been sent."))
-    return redirect(f"{_page_here_for(note_id) or '/'}#reply-{reply.id}")
+    # An answer written under a card in a feed belongs back in that feed. The
+    # thread the post has a page of its own for is where one written there
+    # belongs, and the box on each says which of the two this was.
+    back = _safe_next(request) or _page_here_for(note_id) or "/"
+    return redirect(f"{back}#reply-{reply.id}")
+
+
+@require_POST
+@login_required
+def delete_reply(request):
+    """Take back an answer of one's own, and tell the server it was sent to."""
+    if not settings.ACTIVITYPUB_ENABLED:
+        raise Http404
+    actor = acting_actor(request)
+    if actor is None:
+        raise Http404
+
+    form = ReplyDeleteForm(request.POST)
+    if not form.is_valid():
+        raise Http404
+    reply = FediReply.objects.filter(id=form.cleaned_data["reply"]).first()
+    # One answer of somebody else's, or none at all: the same nothing either
+    # way. Whose it is, is decided from the answer and not from the form.
+    if reply is None or not withdraw_reply(actor, reply):
+        raise Http404
+
+    messages.success(request, _("Your reply has been deleted."))
+    return redirect(
+        _safe_next(request) or _page_here_for(reply.parent_note_id) or "/"
+    )
 
 
 @require_POST
@@ -1447,6 +1499,24 @@ def boost_post(request):
     return _toggle_mark(request, FediMark.ANNOUNCE)
 
 
+def _answered_reply(reply_id, note_id: str):
+    """Return the answer this one hangs from, or ``None`` when it hangs from the post.
+
+    Only an answer already under the post being named counts. A hidden field is
+    the caller's to edit, and without this check one could be pointed at any
+    thread on the server — nesting an answer into a conversation it was never
+    part of.
+    """
+    if not reply_id:
+        return None
+    answered = FediReply.objects.filter(
+        id=reply_id, parent_note_id=note_id, deleted_at__isnull=True
+    ).first()
+    if answered is None:
+        raise Http404
+    return answered
+
+
 def _reply_form(request, note_id: str):
     """Return the box for answering a post, or ``None`` when nobody can.
 
@@ -1457,7 +1527,7 @@ def _reply_form(request, note_id: str):
     return ReplyForm(initial={"note_id": note_id}) if actor else None
 
 
-def _reply_tree(note_id: str) -> list:
+def _reply_tree(note_id: str, viewer=None) -> list:
     """Return what was said back to a note, as roots each carrying its answers.
 
     Flat in the database and a tree on the page: a reply names the one it
@@ -1471,6 +1541,8 @@ def _reply_tree(note_id: str) -> list:
         .order_by("published", "id")
     )
     schedule_revalidation([(r.ap_id, FediRemoteState.REPLY) for r in replies])
+    # Counted for the whole thread at once, however deeply it nests.
+    mark_replies(replies, viewer)
 
     nodes_by_id = {}
     roots = []
@@ -1547,7 +1619,7 @@ def remote_note(request, activity_id):
         {
             "card": card,
             "note_id": note_id,
-            "reply_tree": _reply_tree(note_id),
+            "reply_tree": _reply_tree(note_id, acting_actor(request)),
             "reply_form": _reply_form(request, note_id),
         },
     )
@@ -1602,7 +1674,7 @@ def note_object(request, note_uuid):
         "note_id": note_id,
         "owner": owner,
         "movie_id": getattr(movie, "id", None),
-        "reply_tree": _reply_tree(note_id),
+        "reply_tree": _reply_tree(note_id, acting_actor(request)),
         "reply_form": _reply_form(request, note_id),
     }
 

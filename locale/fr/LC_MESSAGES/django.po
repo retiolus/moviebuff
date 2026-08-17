@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-15 01:37+0200\n"
+"POT-Creation-Date: 2026-08-17 20:32+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -144,8 +144,10 @@ msgid_plural "%(counter)s replies"
 msgstr[0] "%(counter)s réponse"
 msgstr[1] "%(counter)s réponses"
 
-#: fedi/templates/fedi/note.html
+#: fedi/templates/fedi/note.html fedi/templates/fedi/partials/reply_item.html
 #: moviebuff/templates/moviebuff/partials/activity_actions.html
+#: moviebuff/templates/moviebuff/partials/activity_replies.html
+#: moviebuff/templates/moviebuff/partials/reply_actions.html
 msgid "Reply"
 msgstr "Répondre"
 
@@ -174,18 +176,19 @@ msgstr "Ouvrir le message d'origine"
 msgid "Nobody has replied yet."
 msgstr "Personne n’a encore répondu."
 
-#: fedi/templates/fedi/partials/reply_item.html movies/views.py
-#, python-format
-msgid "%(age)s ago"
-msgstr "il y a %(age)s"
-
 #: fedi/templates/fedi/partials/reply_item.html
+#: moviebuff/templates/moviebuff/partials/activity_replies.html
 msgid "Edited"
 msgstr "Modifié"
 
 #: fedi/templates/fedi/partials/reply_item.html
+#: moviebuff/templates/moviebuff/partials/activity_replies.html
 msgid "edited"
 msgstr "modifié"
+
+#: fedi/templates/fedi/partials/reply_item.html
+msgid "Reply to this"
+msgstr "Répondre à ce message"
 
 #: fedi/templates/fedi/remote_profile.html moviebuff/navigation.py
 msgid "Feed"
@@ -273,6 +276,10 @@ msgstr "Cette réponse n'a pas pu être envoyée."
 #: fedi/views.py
 msgid "Your reply has been sent."
 msgstr "Votre réponse a été envoyée."
+
+#: fedi/views.py
+msgid "Your reply has been deleted."
+msgstr "Votre réponse a été supprimée."
 
 #: imports/forms.py
 msgid "Where it came from"
@@ -442,6 +449,7 @@ msgid "Matched to %(show)s"
 msgstr "Correspond à %(show)s"
 
 #: imports/templates/imports/components/item_row.html
+#: moviebuff/templates/moviebuff/partials/activity_details.html
 #: tv/templates/tv/components/season_row.html tv/views.py
 #, python-format
 msgid "Season %(number)s"
@@ -475,6 +483,7 @@ msgid "%(watched)s of %(total)s episodes"
 msgstr "%(watched)s épisodes sur %(total)s"
 
 #: imports/templates/imports/components/item_row.html
+#: moviebuff/templates/moviebuff/partials/activity_details.html
 #: tv/templates/tv/components/season_row.html
 #: tv/templates/tv/season_detail.html tv/templates/tv/show_detail.html
 #, python-format
@@ -1138,6 +1147,24 @@ msgstr "Ordre croissant. Inverser l'ordre."
 msgid "Apply"
 msgstr "Appliquer"
 
+#: moviebuff/templates/moviebuff/partials/activity_actions.html
+#: moviebuff/templates/moviebuff/partials/reply_actions.html
+msgid "Undo like"
+msgstr "Retirer le j'aime"
+
+#: moviebuff/templates/moviebuff/partials/activity_actions.html
+#: moviebuff/templates/moviebuff/partials/reply_actions.html
+msgid "Like"
+msgstr "J'aime"
+
+#: moviebuff/templates/moviebuff/partials/activity_actions.html
+#: moviebuff/templates/moviebuff/partials/reply_actions.html
+#, python-format
+msgid "%(count)s like"
+msgid_plural "%(count)s likes"
+msgstr[0] "%(count)s j'aime"
+msgstr[1] "%(count)s j'aime"
+
 #: moviebuff/templates/moviebuff/partials/activity_actions.html movies/views.py
 #, python-format
 msgid "%(count)s reply"
@@ -1154,26 +1181,11 @@ msgid "Boost"
 msgstr "Partager"
 
 #: moviebuff/templates/moviebuff/partials/activity_actions.html
-msgid "Undo like"
-msgstr "Retirer le j'aime"
-
-#: moviebuff/templates/moviebuff/partials/activity_actions.html
-msgid "Like"
-msgstr "J'aime"
-
-#: moviebuff/templates/moviebuff/partials/activity_actions.html
 #, python-format
 msgid "%(count)s boost"
 msgid_plural "%(count)s boosts"
 msgstr[0] "%(count)s partage"
 msgstr[1] "%(count)s partages"
-
-#: moviebuff/templates/moviebuff/partials/activity_actions.html
-#, python-format
-msgid "%(count)s like"
-msgid_plural "%(count)s likes"
-msgstr[0] "%(count)s j'aime"
-msgstr[1] "%(count)s j'aime"
 
 #: moviebuff/templates/moviebuff/partials/activity_byline.html
 msgctxt "who may read a post"
@@ -1212,10 +1224,82 @@ msgid "Delete this activity for everyone?"
 msgstr "Supprimer cette activité pour tout le monde ?"
 
 #: moviebuff/templates/moviebuff/partials/activity_menu.html
+#: moviebuff/templates/moviebuff/partials/reply_actions.html
 #: movies/templates/movies/components/review_row.html
 #: tv/templates/tv/components/watch_row.html
 msgid "Delete"
 msgstr "Supprimer"
+
+#: moviebuff/templates/moviebuff/partials/activity_replies.html
+#, python-format
+msgid "See the one reply"
+msgid_plural "See all %(count)s replies"
+msgstr[0] "Voir la seule réponse"
+msgstr[1] "Voir les %(count)s réponses"
+
+#: moviebuff/templates/moviebuff/partials/activity_replies.html
+msgid "Add a reply…"
+msgstr "Ajouter une réponse…"
+
+#: moviebuff/templates/moviebuff/partials/activity_verb.html
+msgctxt "what somebody did"
+msgid "watched a movie"
+msgstr "a regardé un film"
+
+#: moviebuff/templates/moviebuff/partials/activity_verb.html
+msgctxt "what somebody did"
+msgid "added a movie"
+msgstr "a ajouté un film"
+
+#: moviebuff/templates/moviebuff/partials/activity_verb.html
+msgctxt "what somebody did"
+msgid "watched an episode"
+msgstr "a regardé un épisode"
+
+#: moviebuff/templates/moviebuff/partials/activity_verb.html
+msgctxt "what somebody did"
+msgid "added an episode"
+msgstr "a ajouté un épisode"
+
+#: moviebuff/templates/moviebuff/partials/activity_verb.html
+msgctxt "what somebody did"
+msgid "finished a season"
+msgstr "a terminé une saison"
+
+#: moviebuff/templates/moviebuff/partials/activity_verb.html
+msgctxt "what somebody did"
+msgid "is watching a season"
+msgstr "regarde une saison"
+
+#: moviebuff/templates/moviebuff/partials/activity_verb.html
+msgctxt "what somebody did"
+msgid "added a season"
+msgstr "a ajouté une saison"
+
+#: moviebuff/templates/moviebuff/partials/activity_verb.html
+msgctxt "what somebody did"
+msgid "gave up on a season"
+msgstr "a abandonné une saison"
+
+#: moviebuff/templates/moviebuff/partials/activity_verb.html
+msgctxt "what somebody did"
+msgid "finished a series"
+msgstr "a terminé une série"
+
+#: moviebuff/templates/moviebuff/partials/activity_verb.html
+msgctxt "what somebody did"
+msgid "is watching a series"
+msgstr "regarde une série"
+
+#: moviebuff/templates/moviebuff/partials/activity_verb.html
+msgctxt "what somebody did"
+msgid "added a series"
+msgstr "a ajouté une série"
+
+#: moviebuff/templates/moviebuff/partials/activity_verb.html
+msgctxt "what somebody did"
+msgid "gave up on a series"
+msgstr "a abandonné une série"
 
 #: moviebuff/templates/moviebuff/partials/page_sentinel.html
 msgid "Could not load the rest of the list."
@@ -1233,6 +1317,10 @@ msgstr "Chargement de la suite…"
 #: moviebuff/templates/moviebuff/pwa/offline.html
 msgid "Try again"
 msgstr "Réessayer"
+
+#: moviebuff/templates/moviebuff/partials/reply_actions.html
+msgid "Delete this reply for everyone?"
+msgstr "Supprimer cette réponse pour tout le monde ?"
 
 #: moviebuff/templates/moviebuff/partials/state_badge.html
 msgctxt "activity badge"
@@ -1355,6 +1443,41 @@ msgstr ""
 "Vérifiez l’orthographe, ou essayez le titre original. Pour chercher des "
 "comptes, commencez par @."
 
+#: moviebuff/templatetags/moment.py
+msgctxt "how long ago, at its shortest"
+msgid "now"
+msgstr "à l'instant"
+
+#: moviebuff/templatetags/moment.py
+#, python-format
+msgctxt "how long ago, at its shortest"
+msgid "%(count)sm"
+msgstr "%(count)s min"
+
+#: moviebuff/templatetags/moment.py
+#, python-format
+msgctxt "how long ago, at its shortest"
+msgid "%(count)sh"
+msgstr "%(count)s h"
+
+#: moviebuff/templatetags/moment.py
+#, python-format
+msgctxt "how long ago, at its shortest"
+msgid "%(count)sd"
+msgstr "%(count)s j"
+
+#. Translators: a date format. M is the short month, j the day, Y the year.
+#: moviebuff/templatetags/moment.py
+msgctxt "the date an old post carries"
+msgid "M j, Y"
+msgstr "j b Y"
+
+#. Translators: a date format for a post from this year. M is the short month.
+#: moviebuff/templatetags/moment.py
+msgctxt "the date an old post carries, this year"
+msgid "M j"
+msgstr "j b"
+
 #: moviebuff/viewings.py
 msgid "Logged here"
 msgstr "Consigné ici"
@@ -1466,6 +1589,21 @@ msgstr "Lire sur la page d'origine"
 #: tv/templates/tv/components/watch_row.html
 msgid "Edit"
 msgstr "Modifier"
+
+#: movies/templates/movies/components/runtime.html
+#, python-format
+msgid "%(hours)sh %(minutes)sm"
+msgstr "%(hours)s h %(minutes)s"
+
+#: movies/templates/movies/components/runtime.html
+#, python-format
+msgid "%(hours)sh"
+msgstr "%(hours)s h"
+
+#: movies/templates/movies/components/runtime.html
+#, python-format
+msgid "%(minutes)sm"
+msgstr "%(minutes)s min"
 
 #: movies/templates/movies/components/stars.html
 #: tv/templates/tv/components/stars.html
@@ -1635,6 +1773,11 @@ msgstr "Aucun film sur cette liste pour l’instant."
 #: movies/templates/movies/view_custom_watchlist.html
 msgid "Find one"
 msgstr "En trouver un"
+
+#: movies/views.py
+#, python-format
+msgid "%(age)s ago"
+msgstr "il y a %(age)s"
 
 #: movies/views.py
 msgid "Permalink"

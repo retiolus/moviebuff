@@ -3,8 +3,8 @@ One slice of a feed: the entries, then the marker that asks for the rest. The
 same fragment answers the first request and every one that continues it, so a
 feed reads the same whether it came with the page or was scrolled to.
 {% endcomment %}{% for act in activities %}
-<article class="page-entry-deferred" role="article" data-item-key="{{ act.note_id }}">
-  {% include 'moviebuff/partials/activity_card.html' with card=act outer_class='p-3 border rounded mb-3' delete_url=delete_activity_url %}
+<article class="page-entry-deferred activity-entry" role="article" data-item-key="{{ act.note_id }}">
+  {% include 'moviebuff/partials/activity_card.html' with card=act delete_url=delete_activity_url %}
 </article>
 {% endfor %}
 {% include 'moviebuff/partials/page_sentinel.html' %}

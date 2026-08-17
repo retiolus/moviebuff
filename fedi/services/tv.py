@@ -214,6 +214,32 @@ def is_tv_note(obj: dict) -> bool:
     return bool(href)
 
 
+def note_subject(obj: dict) -> dict:
+    """Return what a TV note says it is about, read off the note and nothing else.
+
+    What a card falls back to for a show this server does not hold: the note
+    names the level and the numbers under it, so a season somebody watched is
+    still drawn as a season rather than as a title of no particular kind. The
+    ``tv`` extension is read first and the ``tag`` after it, because a peer that
+    dropped the extension still had to point at something.
+    """
+    identity = obj.get("tv")
+    if not isinstance(identity, dict):
+        identity = {}
+    level = identity.get("type")
+    if level not in LEVEL_TYPES:
+        level = ""
+        for tag in obj.get("tag") or []:
+            if isinstance(tag, dict) and tag.get("type") in TV_TAG_TYPES:
+                level = TYPE_LEVELS[tag["type"]]
+                break
+    return {
+        "level": level,
+        "season_number": _as_int(identity.get("season_number")),
+        "episode_number": _as_int(identity.get("episode_number")),
+    }
+
+
 def watch_state_of(obj: dict) -> str:
     """Return the wire ``watchState`` a note carries, if it is one we know."""
     state = obj.get(WATCH_STATE_FIELD)

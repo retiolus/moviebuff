@@ -1,17 +1,39 @@
-{% load i18n %}
+{% load i18n moment %}
 {% comment %}
-Who posted an activity, and when. Takes `author` (as `fedi.cards.local_author`
-and `remote_author` build it), `created`, and `visibility`.
+Who posted an activity, what they did, and when. Takes `card` — for what was
+done and to what — plus `author` (as `fedi.cards.local_author` and
+`remote_author` build it), `created` and `visibility`.
+
+The sentence is the line: "alice watched an episode" is what a reader scans a
+feed for, and it used to be nowhere on the card — the badge said "watched" and
+left the rest to be worked out from a title. The badge follows the sentence
+because it qualifies the same thing, and it sat at the far edge before only
+because there was nothing there for it to belong to.
 
 The name carries the link and the avatar does not: both would go to the same
 page, and a reader listening to the card would be offered it twice. The handle
 is a second line rather than a suffix, because a peer's carries a host and the
 two together are wider than a phone.
 
-The moment is written out in full rather than as an age. "23 hours ago" is a
-sum the reader has to undo to know when something happened, and it is wrong the
-moment the page sits open. It is served in this server's timezone and rewritten
-by `local_time.js` into the one the reader is actually in.
+Where the sentence does not fit beside the name it goes under the handle, so
+that who posted this stays together and what they did follows it whole. Whether
+it fits is a question about the length of a name, not about the width of a
+screen, so no stylesheet can answer it: `byline_fit.js` measures and says. With
+nothing to measure it, the sentence wraps where it falls — under the name and
+above the handle, in one piece.
+
+The moment is short — an age this week, a date after that. Written out in full
+it was as wide as the sentence it ends, and on a phone that sentence broke into
+five lines to make room for it. The whole moment is still a hover away, and the
+post's own page prints it under the words. See `{% moment %}`.
+
+Being short is what lets it have a column of its own, held against the far
+edge and out of the way of the words. Inside the sentence it wrapped with the
+words, so on a narrow screen it landed beside the badge with the width of the
+card between them; below with the handle it pushed the handle onto a line of
+its own and left a separator dangling at the front of it. A column costs the
+sentence the same few characters at every width, and the badge stays where it
+belongs, against the verb it qualifies.
 {% endcomment %}
 <div class="activity-byline">
     {% comment %}Hidden from the keyboard and from a screen reader: it points at
@@ -25,11 +47,21 @@ by `local_time.js` into the one the reader is actually in.
     </a>
     <div class="activity-byline-text">
         <a class="activity-name" href="{{ author.url }}">{{ author.name }}</a>
-        <span class="activity-byline-sub">
+        {% comment %}The verb and the badge are one piece and move as one. Apart,
+        the badge was what ran out of room first and sat alone on a line between
+        the name and the handle, naming a shelf with no sentence beside it.
+
+        A note from a server that logs nothing has neither, and gets no empty
+        piece: it would be a gap after the name here and a blank line under the
+        handle once the byline splits.{% endcomment %}
+        {% if card.state %}
+        <span class="activity-what">
+            {% include 'moviebuff/partials/activity_verb.html' with card=card %}
+            {% include 'moviebuff/partials/state_badge.html' with state=card.state %}
+        </span>
+        {% endif %}
+        <p class="activity-byline-sub">
             <span class="activity-handle">{{ author.handle }}</span>
-            {% if created %}
-                <time datetime="{{ created|date:'c' }}" data-local-time>{{ created|date:"DATETIME_FORMAT" }}</time>
-            {% endif %}
             {% comment %}A glyph, not a word: it qualifies the post rather than
             saying anything about it, and it is the same glyph on every card.
             The word it stands for is left for whoever cannot see it.{% endcomment %}
@@ -40,6 +72,7 @@ by `local_time.js` into the one the reader is actually in.
                 {% translate "Followers" context "who may read a post" as who %}
                 <span class="activity-reach" title="{{ who }}"><i class="bi bi-people-fill" aria-hidden="true"></i><span class="visually-hidden">{{ who }}</span></span>
             {% endif %}
-        </span>
+        </p>
     </div>
+    {% moment created "activity-when" %}
 </div>

@@ -44,6 +44,7 @@ from fedi.selectors import (
     follow_panel,
     newest_per_note,
     reactions_for,
+    replies_under,
 )
 from moviebuff.pagination import page_of, paged_render
 from moviebuff.shelves import (
@@ -413,7 +414,9 @@ def _activity_page(request, actor, *, include_followers: bool, shelf: str = ""):
         getattr(owner, "username", ""),
         avatar=getattr(getattr(owner, "userprofile", None), "avatar_url", "") or "",
     )
-    reactions = reactions_for(note_ids, acting_actor(request))
+    viewer = acting_actor(request)
+    threads = replies_under(note_ids, viewer)
+    reactions = reactions_for(note_ids, viewer)
     activities = []
     for act in page_obj.object_list:
         obj = act["payload"].get("object", {})
@@ -424,6 +427,7 @@ def _activity_page(request, actor, *, include_followers: bool, shelf: str = ""):
                 movie=movies.get(mid),
                 created=act["created_at"],
                 replies=reply_counts.get(obj.get("id"), 0),
+                thread=threads.get(obj.get("id")),
                 visibility=act["visibility"],
                 author=author,
                 reactions=reactions.get(obj.get("id")),

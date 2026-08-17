@@ -144,6 +144,7 @@ def _read_stretch(
     max_pages: int,
     start_url: str = "",
     stop_when_known: bool = False,
+    remember=None,
 ) -> _Read:
     """Store the notes a stretch of an outbox holds, and say where it stopped.
 
@@ -151,6 +152,9 @@ def _read_stretch(
     server already had, which is what makes looking at a profile cost one page
     once its history has been read. A page carrying no note we can read is not
     that page: it says nothing about whether there is anything new below it.
+
+    ``remember`` is told where the walk has got to after every page, so that a
+    run which never reaches its end has still left somewhere to carry on from.
     """
     pages = seen = stored = 0
     cursor = ""
@@ -167,6 +171,8 @@ def _read_stretch(
         notes = [n for n in (_note_of(entry) for entry in entries) if n is not None]
         fresh = sum(_store(remote_actor, *note) for note in notes)
         stored += fresh
+        if remember is not None:
+            remember(following)
         if stop_when_known and notes and not fresh:
             caught_up = True
             break
@@ -230,12 +236,34 @@ def sync_remote_actor(actor_id: str) -> dict:
         return result
 
     result["read_outbox"] = True
+
+    # Read before a page is, because the walk below writes them as it goes: what
+    # this run decides has to be decided against the state it started from.
+    cursor, complete = remote_actor.outbox_cursor, remote_actor.outbox_complete
+
+    def note_progress(next_url: str) -> None:
+        """Record where the walk is, while it is still walking.
+
+        A run that dies partway — a worker restart is enough — used to leave the
+        account exactly as it found it, marked complete, while the notes it did
+        store were already in. The next run's catch-up then met a top it knew,
+        stopped there, and the stretch between the two was never read again: an
+        import's worth of marks, absent for good. Written page by page, the
+        worst a death costs is the pages read twice.
+        """
+        FediRemoteActor.objects.filter(pk=remote_actor.pk).update(
+            outbox_cursor=next_url, outbox_complete=False
+        )
+
     top = _read_stretch(
-        remote_actor, outbox, max_pages=CATCHUP_MAX_PAGES, stop_when_known=True
+        remote_actor,
+        outbox,
+        max_pages=CATCHUP_MAX_PAGES,
+        stop_when_known=True,
+        remember=note_progress,
     )
     result["seen"], result["stored"] = top.seen, top.stored
 
-    cursor, complete = remote_actor.outbox_cursor, remote_actor.outbox_complete
     if complete and not top.caught_up:
         # The catch-up spent its whole budget on posts this server had never
         # seen, so the account has run further ahead than one pass holds — an
@@ -251,7 +279,11 @@ def sync_remote_actor(actor_id: str) -> dict:
             complete = True
         else:
             older = _read_stretch(
-                remote_actor, outbox, max_pages=HISTORY_MAX_PAGES, start_url=start
+                remote_actor,
+                outbox,
+                max_pages=HISTORY_MAX_PAGES,
+                start_url=start,
+                remember=note_progress,
             )
             result["seen"] += older.seen
             result["stored"] += older.stored

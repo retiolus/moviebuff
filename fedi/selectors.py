@@ -6,7 +6,8 @@ import hashlib
 from datetime import timedelta
 from urllib.parse import urlparse
 
-from django.db.models import Count, Max
+from django.db.models import Count, F, Max, Window
+from django.db.models.functions import RowNumber
 from django.utils import timezone
 
 from fedi.models import (
@@ -16,6 +17,7 @@ from fedi.models import (
     FediLike,
     FediMark,
     FediRemoteActor,
+    FediReply,
     FediShare,
 )
 
@@ -236,6 +238,64 @@ def _handle_of(actor_id: str) -> tuple[str, str]:
     parsed = urlparse(actor_id)
     username = parsed.path.rstrip("/").rsplit("/", 1)[-1].lstrip("@")
     return username, parsed.hostname or ""
+
+
+# How many answers a card shows before it gives up and points at the thread.
+# Two is what fits under a post without the post becoming the smaller half of
+# what is drawn.
+REPLY_PREVIEW = 2
+
+
+def replies_under(note_ids, viewer_actor=None, limit: int = REPLY_PREVIEW) -> dict:
+    """Return the last few answers to each post on a page, oldest first.
+
+    Read for the whole screenful at once, and cut to size in the database
+    rather than in Python: a feed of twenty posts, one of which has four
+    hundred answers, must not load four hundred rows to draw two of them.
+
+    Picked newest first because the end of a conversation is the part worth
+    showing, and handed back oldest first because that is the order a
+    conversation is read in.
+    """
+    ids = [note_id for note_id in dict.fromkeys(note_ids) if note_id]
+    if not ids:
+        return {}
+    newest = Window(
+        RowNumber(),
+        partition_by=[F("parent_note_id")],
+        order_by=[F("published").desc(), F("id").desc()],
+    )
+    rows = list(
+        FediReply.objects.filter(parent_note_id__in=ids, deleted_at__isnull=True)
+        .annotate(rank=newest)
+        .filter(rank__lte=limit)
+        .order_by("parent_note_id", "published", "id")
+    )
+    mark_replies(rows, viewer_actor)
+    under: dict = {}
+    for reply in rows:
+        under.setdefault(reply.parent_note_id, []).append(reply)
+    return under
+
+
+def mark_replies(replies, viewer_actor=None) -> None:
+    """Hang on each answer what has been put on it, for the whole page at once.
+
+    An answer is a post and can be liked like one, so it needs the same tally
+    the post above it carries. Counted here rather than by the template, which
+    would ask once per answer drawn.
+
+    Whose it is comes with it, because that is what decides whether it may be
+    taken back — and it is read off the answer's own author rather than off
+    anything the page sends back later.
+    """
+    if not replies:
+        return
+    tally = reactions_for([reply.ap_id for reply in replies], viewer_actor)
+    reader = getattr(viewer_actor, "actor_id", "")
+    for reply in replies:
+        reply.marks = tally.get(reply.ap_id, {})
+        reply.mine = bool(reader) and reply.author_actor_id == reader
 
 
 def _tallied(rows, key: str) -> dict:

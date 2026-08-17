@@ -249,20 +249,23 @@ def _shelf_deleted(sender, instance, **kwargs):
 
 @receiver(pre_save, sender=TvWatch)
 def _store_previous_watch(sender, instance, **kwargs):
+    # The date belongs here with the grade and the words: the note says when the
+    # thing was watched, both in its sentence and in its startTime, so a viewing
+    # moved to another day is a viewing whose note no longer tells the truth.
     if not instance.pk:
-        instance._prev = (None, "")
+        instance._prev = (None, "", None)
         return
     try:
         prev = TvWatch.objects.get(pk=instance.pk)
-        instance._prev = (prev.rating, prev.review)
+        instance._prev = (prev.rating, prev.review, prev.watched_date)
     except TvWatch.DoesNotExist:
-        instance._prev = (None, "")
+        instance._prev = (None, "", None)
 
 
 @receiver(post_save, sender=TvWatch)
 def _watch_logged(sender, instance, created, **kwargs):
-    prev = getattr(instance, "_prev", (None, ""))
-    if not created and prev == (instance.rating, instance.review):
+    prev = getattr(instance, "_prev", (None, "", None))
+    if not created and prev == (instance.rating, instance.review, instance.watched_date):
         return
     profile = getattr(instance.user, "userprofile", None)
     _upsert_tv_note(
