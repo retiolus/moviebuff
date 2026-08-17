@@ -28,6 +28,7 @@ from ..utils import (
     normalize_ap_id,
     sanitize_remote_html,
 )
+from .notes import note_collections
 
 
 def local_note_activity(note_id: str | None) -> FediActivity | None:
@@ -248,7 +249,8 @@ def post_reply(
     answered = parent_reply.author_actor_id if parent_reply else thread_author
 
     now = timezone.now().isoformat()
-    note_id = absolute_url(reverse("note_object", args=[uuid4()]))
+    note_uuid = uuid4()
+    note_id = absolute_url(reverse("note_object", args=[note_uuid]))
     in_reply_to = parent_reply.ap_id if parent_reply else parent_note_id
     audience = [answered] if answered else []
     # The thread's owner still hears about it, one row down: it is their post
@@ -265,6 +267,9 @@ def post_reply(
         "tag": mentions_for([*audience, *onlookers]),
         "content": _as_html(text),
         "published": now,
+        # An answer is a note like any other: it can be liked, boosted, and
+        # answered in its turn, and it has to say where each of those lives.
+        **note_collections(note_uuid),
     }
     activity_id = absolute_url(reverse("activity", args=[uuid4()]))
     payload = {

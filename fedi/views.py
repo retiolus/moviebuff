@@ -1710,6 +1710,44 @@ def note_shares(request, note_uuid):
     return response
 
 
+def note_replies(request, note_uuid):
+    """Return the ``replies`` Collection for a local Note.
+
+    What a server that has come across one of our notes follows to find the
+    conversation under it. The entries are addresses and not the answers
+    themselves: most of a thread was written on other servers, and serving
+    their words from ours would be republishing them under our name.
+    """
+    if not settings.ACTIVITYPUB_ENABLED:
+        raise Http404
+
+    accept = request.META.get("HTTP_ACCEPT", "")
+    if "application/activity+json" not in accept and "application/ld+json" not in accept:
+        raise Http404
+
+    note_id = absolute_url(reverse("note_object", args=[note_uuid]))
+    if not local_note_activity(note_id):
+        raise Http404
+
+    # What answers this note, rather than everything in its thread: an answer to
+    # an answer belongs to the collection of the answer it names.
+    answers = (
+        FediReply.objects.filter(in_reply_to=note_id, deleted_at__isnull=True)
+        .order_by("published", "pk")
+        .values_list("ap_id", flat=True)
+    )
+    data = {
+        "@context": ["https://www.w3.org/ns/activitystreams"],
+        "id": absolute_url(reverse("note_replies", args=[note_uuid])),
+        "type": "Collection",
+        "totalItems": len(answers),
+        "items": list(answers),
+    }
+    response = JsonResponse(data, content_type="application/activity+json")
+    response["Vary"] = "Accept"
+    return response
+
+
 def note(request, activity_id):
     """Redirect to the canonical ``/notes/<uuid>`` permalink for this Note."""
     if not settings.ACTIVITYPUB_ENABLED:

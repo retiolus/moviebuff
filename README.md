@@ -258,6 +258,14 @@ The same three verbs go the other way. `POST /posts/like`, `POST /posts/boost` a
 
 Taking a mark back sends the `Undo` that names the activity that made it (ActivityPub §7.12), to the same recipients; an `Undo` of an `Announce` also marks the boost deleted so it stops being served.
 
+Every note this server publishes — a viewing, a watchlist entry, a show, and an answer, which is a note like any other — names three collections, and each is served:
+
+- `GET /notes/<uuid>/likes` — ActivityPub §5.7, the `Like` activities peers sent for it.
+- `GET /notes/<uuid>/shares` — ActivityPub §5.8, the `Announce` activities.
+- `GET /notes/<uuid>/replies` — the answers to *that* note: an answer to an answer belongs to the collection of the answer it names, not to the one at the root. The entries are addresses rather than the answers themselves, because most of a thread was written on other servers and serving their words from ours would be republishing them under our name. This is what a server that comes across one of our posts follows to find the conversation under it; without it, every post of ours read elsewhere as one nobody had said anything about.
+
+All three answer only to an ActivityStreams `Accept`, and only for a note this server actually published.
+
 A post that came from another server is drawn on a page of this one, at `/posts/<id>`, which is what "open on this server" opens and what a reply or a like of ours hangs from. The page names the original as its `rel="canonical"` and says plainly that only the part of the conversation that reached this server is shown. Counts under such a post are what this server knows — its own members' marks, plus what peers delivered here — and not what the original server would show.
 
 ## Installable web app
