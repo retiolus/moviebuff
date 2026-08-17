@@ -87,6 +87,20 @@ switch is off. The `Update` is a push, not a record: it is written only when
 there is a follower to deliver it to, since the same document is always
 available from the actor address.
 
+The same thing arriving is read the same way. An `Update` whose object is an
+actor type (`Person`, `Service`, `Group`, `Organization`, `Application`) and
+whose id is the sender's own replaces what is held for that account — its name,
+its bio, its picture — on the stored profile and on every follower row pointing
+at it, and drops the cached copy of its document. It is not filed as a post. A
+`Delete` naming the sender rather than one of their notes is an account that has
+gone: the stored profile goes with everything cascading off it, both directions
+of the follow go, the marks they left here go, and their replies are tombstoned
+so the same `Delete` arriving twice is answered without a lookup.
+
+Not implemented yet: `Move` (account migration — the `alsoKnownAs` and `movedTo`
+properties are neither published nor read), and locked accounts, which is why
+`manuallyApprovesFollowers` is stated as `false` rather than made a setting.
+
 ### ActivityStreams examples
 
 MovieBuff invents no activity type. Everything it publishes is a `Create` — or

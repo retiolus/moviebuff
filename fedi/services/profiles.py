@@ -1,17 +1,37 @@
-"""A profile changed, and the servers holding a copy of it have to be told.
+"""A profile changed — ours to announce, or a peer's to take in.
 
 ActivityPub §6.3 says an ``Update`` carries the object as it now stands and
 replaces what its receiver held. A profile is such an object: every server that
-has heard of an account keeps its name, its words and its picture, and until
-this existed none of them ever learned that any of the three had moved.
+has heard of an account keeps its name, its words and its picture, and both
+halves of keeping those in step live here.
 """
 
 from __future__ import annotations
 
+from django.utils import timezone
+
 from fedi.actors.document import actor_document
-from fedi.models import FediFollower
-from fedi.utils import ap_actor, enqueue_fanout, save_activity
+from fedi.models import (
+    FediFollower,
+    FediFollowing,
+    FediLike,
+    FediRemoteActor,
+    FediReply,
+    FediShare,
+)
+from fedi.utils import (
+    ap_actor,
+    enqueue_fanout,
+    forget_cached_actor,
+    same_actor,
+    save_activity,
+)
 from moviebuff.logs import log_evt
+
+# What an account can call itself. Anything outside this is an object that
+# happens to have arrived in an Update, and belongs to the branch that reads
+# posts (ActivityStreams 2.0 Vocabulary §2, Actor Types).
+ACTOR_TYPES = frozenset({"Person", "Service", "Group", "Organization", "Application"})
 
 # The parts of a profile another server keeps its own copy of. Changing one of
 # them is what an Update is for; changing anything else — a language, whether
@@ -70,3 +90,133 @@ def publish_profile_update(user, *, profile=None) -> int:
         deliveries=delivered,
     )
     return delivered
+
+
+# --- What a peer says about itself -------------------------------------------
+
+
+def icon_url(document: dict) -> str:
+    """Return the picture an actor document points at.
+
+    Servers disagree about the shape: an ``Image`` object is the common one, a
+    bare address happens, and a list of sizes comes off some Pleroma builds. A
+    reader that only knows the first shows no picture for the other two.
+    """
+    icon = document.get("icon")
+    if isinstance(icon, dict):
+        return icon.get("url") or ""
+    if isinstance(icon, str):
+        return icon
+    if isinstance(icon, list):
+        for entry in icon:
+            if isinstance(entry, dict) and entry.get("url"):
+                return entry["url"]
+            if isinstance(entry, str) and entry:
+                return entry
+    return ""
+
+
+def names_the_actor(obj, actor_id: str) -> bool:
+    """Return whether ``obj`` is the actor document of whoever sent it.
+
+    The sender has already been checked against the signature, so insisting the
+    document names them is what stops one server rewriting another's profile.
+    """
+    if not isinstance(obj, dict) or obj.get("type") not in ACTOR_TYPES:
+        return False
+    return same_actor(obj.get("id"), actor_id)
+
+
+def refresh_follower_records(actor_id: str, document: dict) -> int:
+    """Point every follower row at what the actor document now says.
+
+    A follower row keeps its own copy of the name, the picture and the inbox,
+    because delivering to it must not wait on a profile being fetched first.
+    A field the document does not carry leaves the stored one alone: a peer
+    that sent no inbox has not closed it, and clearing it would strand every
+    delivery.
+    """
+    values = {
+        "display_name": document.get("name") or document.get("preferredUsername") or "",
+        "avatar_url": icon_url(document),
+        "inbox": document.get("inbox") or "",
+        "shared_inbox": (document.get("endpoints") or {}).get("sharedInbox", "")
+        if isinstance(document.get("endpoints"), dict)
+        else "",
+    }
+    values = {name: value for name, value in values.items() if value}
+    if not values:
+        return 0
+    moved = 0
+    for follower in FediFollower.objects.filter(remote_actor_id=actor_id):
+        changed = [
+            name for name, value in values.items() if getattr(follower, name) != value
+        ]
+        if not changed:
+            continue
+        for name in changed:
+            setattr(follower, name, values[name])
+        follower.save(update_fields=[*changed, "updated_at"])
+        moved += 1
+    return moved
+
+
+def absorb_actor_update(actor_id: str, document: dict) -> bool:
+    """Take in a peer's profile as it now stands. Says whether anything moved.
+
+    Only an account already on file is written: an Update from a stranger is
+    the same open invitation to fill the database with people nobody here
+    follows that the branch reading posts already refuses.
+    """
+    from fedi.services.remote_sync import actor_defaults
+
+    moved = False
+    known = FediRemoteActor.objects.filter(id=actor_id).first()
+    if known is not None:
+        fields = actor_defaults(actor_id, document, probe_software=False)
+        # Assigned as sent, empty included: a peer who cleared their bio meant
+        # to clear it, and this is what a page of theirs is drawn from.
+        changed = [name for name, value in fields.items() if getattr(known, name) != value]
+        if changed:
+            for name in changed:
+                setattr(known, name, fields[name])
+            known.save(update_fields=[*changed, "updated_at"])
+            moved = True
+
+    if refresh_follower_records(actor_id, document):
+        moved = True
+    # Whatever else happened, the copy held for signature checks and delivery is
+    # now the old one.
+    forget_cached_actor(actor_id)
+    log_evt("profile.update.absorbed", remote_actor=actor_id, moved=moved)
+    return moved
+
+
+def forget_remote_actor(actor_id: str) -> bool:
+    """Drop what is held for an account whose own server says it is gone.
+
+    A deletion arrives as a ``Delete`` naming the actor rather than a post
+    (ActivityPub §6.4). What it names is the person, so what goes is the row
+    for them — and by cascade every mark and review filed under it — along with
+    the follow in either direction and the marks they left on our posts. Their
+    replies are tombstoned rather than dropped, the way a single withdrawn
+    reply is: the same Delete arrives twice often enough.
+    """
+    if not actor_id:
+        return False
+    removed, _ = FediRemoteActor.objects.filter(id=actor_id).delete()
+    FediFollower.objects.filter(remote_actor_id=actor_id).delete()
+    FediFollowing.objects.filter(remote_actor_id=actor_id).delete()
+    FediLike.objects.filter(actor_id=actor_id).delete()
+    FediShare.objects.filter(actor_id=actor_id).delete()
+    tombstoned = FediReply.objects.filter(
+        author_actor_id=actor_id, deleted_at__isnull=True
+    ).update(deleted_at=timezone.now())
+    forget_cached_actor(actor_id)
+    log_evt(
+        "profile.deleted",
+        remote_actor=actor_id,
+        rows=removed,
+        replies=tombstoned,
+    )
+    return True

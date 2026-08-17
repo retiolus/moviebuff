@@ -34,6 +34,11 @@ from .utils import (
 )
 from .utils_actor import canonicalize_local_actor
 from .services.marks import forget_mark, record_mark
+from .services.profiles import (
+    absorb_actor_update,
+    forget_remote_actor,
+    names_the_actor,
+)
 from .services.remote_sync import forget_remote_object, record_remote_activity
 from .services.replies import forget_reply, ingest_reply
 from moviebuff.logs import log_evt
@@ -355,6 +360,37 @@ def process_inbox_activity(self, inbox_activity_id):
                 inbox_activity_id=rec.id,
                 remote_actor_id=remote_actor_id,
                 follower_id=follower.id,
+            )
+            return True
+
+        # A peer whose profile moved sends the whole actor document back
+        # (ActivityPub §6.3). It is not a post, and it used to fall through the
+        # branch below and be dropped without a word — so a name or a picture
+        # changed anywhere else stayed as it was here for ever.
+        if activity_type == "Update" and names_the_actor(obj, remote_actor_id):
+            moved = absorb_actor_update(remote_actor_id, obj)
+            rec.status = FediInboxActivity.PROCESSED
+            rec.last_error = ""
+            rec.save(update_fields=["status", "last_error"])
+            log_evt(
+                "inbox.profile.updated",
+                inbox_activity_id=rec.id,
+                remote_actor_id=remote_actor_id,
+                moved=moved,
+            )
+            return True
+
+        # An account that has been deleted, announced as a Delete naming the
+        # person rather than anything they wrote.
+        if activity_type == "Delete" and same_actor(obj_id, remote_actor_id):
+            forget_remote_actor(remote_actor_id or "")
+            rec.status = FediInboxActivity.PROCESSED
+            rec.last_error = ""
+            rec.save(update_fields=["status", "last_error"])
+            log_evt(
+                "inbox.profile.deleted",
+                inbox_activity_id=rec.id,
+                remote_actor_id=remote_actor_id,
             )
             return True
 

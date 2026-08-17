@@ -578,6 +578,15 @@ def _actor_cache_key(actor_id: str) -> str:
     return f"fedi:actor:{hashlib.sha256(actor_id.encode()).hexdigest()}"
 
 
+def forget_cached_actor(actor_id: str) -> None:
+    """Drop the cached copy of a peer's actor document.
+
+    Called when the peer says it has changed, so the next reader fetches the
+    document rather than being handed the name and picture it has just replaced.
+    """
+    cache.delete(_actor_cache_key(actor_id))
+
+
 def cached_actor(actor_id: str, *, refresh: bool = False) -> tuple[dict, bool]:
     """Return a peer's actor document, and whether it came from the cache.
 

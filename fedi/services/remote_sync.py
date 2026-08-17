@@ -46,24 +46,33 @@ CATCHUP_MAX_PAGES = 5
 HISTORY_MAX_PAGES = 40
 
 
-def actor_defaults(actor_id: str, data: dict) -> dict:
-    """Return the profile fields worth keeping for any remote actor."""
-    icon = data.get("icon")
+def actor_defaults(actor_id: str, data: dict, *, probe_software: bool = True) -> dict:
+    """Return the profile fields worth keeping for any remote actor.
+
+    ``probe_software`` off leaves ``is_moviebuff`` out of the result, for a
+    caller updating an actor already on file: which software a server runs does
+    not change because somebody edited their name, and finding out costs a
+    request to its nodeinfo.
+    """
+    from fedi.services.profiles import icon_url
+
     url = data.get("url")
     if isinstance(url, list):
         url = next((u for u in url if isinstance(u, str)), "")
     if isinstance(url, dict):
         url = url.get("href", "")
     fallback_name = urlparse(actor_id).path.rsplit("/", 1)[-1]
-    return {
+    defaults = {
         "username": data.get("preferredUsername") or fallback_name,
         "display_name": data.get("name") or data.get("preferredUsername") or "",
-        "avatar_url": icon.get("url", "") if isinstance(icon, dict) else "",
+        "avatar_url": icon_url(data),
         "summary": sanitize_remote_html(data.get("summary") or ""),
         "profile_url": url if isinstance(url, str) else "",
-        "is_moviebuff": is_moviebuff_actor(actor_id, data),
         "host": urlparse(actor_id).hostname or "",
     }
+    if probe_software:
+        defaults["is_moviebuff"] = is_moviebuff_actor(actor_id, data)
+    return defaults
 
 
 def _note_of(activity) -> tuple[str, dict] | None:
