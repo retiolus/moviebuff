@@ -66,6 +66,8 @@ and left the strip of actions looking like it was missing one.
             {% if card.review %}<p class="activity-review">{{ card.review|linebreaksbr }}</p>{% endif %}
 
             {% if card.content_html %}<div class="activity-review">{{ card.content_html }}</div>{% endif %}
+
+            {% include 'moviebuff/partials/activity_log.html' with card=card here=request.get_full_path %}
         </div>
     </div>
 

@@ -24,6 +24,7 @@ from django.views.decorators.vary import vary_on_headers
 from fedi.services.tv import WIRE_STATE_DISPLAY, tv_ap_object
 from fedi.utils import wants_activitypub
 from moviebuff.facts import show_facts
+from moviebuff.redirects import back_to
 from movies.utils import tmdb_poster_url
 
 from .forms import TvMarkWatchedForm, TvShelfForm, TvWatchForm
@@ -263,7 +264,8 @@ def tv_quick_watch(request, level, subject_id):
     """Log a viewing dated today, the one-tap way to tick off an episode."""
     subject = _get_subject(level, subject_id)
     quick_watch(request.user, subject)
-    return redirect(_subject_url(subject))
+    # Ticked off from a card in a feed, the reader means to carry on reading it.
+    return redirect(back_to(request, _subject_url(subject)))
 
 
 @login_required

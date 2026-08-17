@@ -95,7 +95,13 @@ from fedi.services.addressing import recipients
 from fedi.services.webfinger import discover_actor
 from moviebuff.logs import log_evt
 from moviebuff.pagination import merge_newest_first, page_of, paged_render
-from moviebuff.shelves import POSTERS, POSTERS_PER_PAGE, read_shelf, shelf_view
+from moviebuff.shelves import (
+    POSTERS,
+    POSTERS_PER_PAGE,
+    offer_logging,
+    read_shelf,
+    shelf_view,
+)
 from django.contrib import messages
 from django.utils.translation import gettext as _
 
@@ -274,6 +280,7 @@ def subscribed_timeline(request):
                 reactions=reactions.get(obj.get("id")),
             )
         )
+    offer_logging(activities, request.user)
     context = {
         "activities": activities,
         "page_obj": page_obj,
@@ -363,6 +370,7 @@ def local_timeline(request):
                 reactions=reactions.get(obj.get("id")),
             )
         )
+    offer_logging(activities, request.user)
     context = {
         "activities": activities,
         "page_obj": page_obj,
@@ -495,6 +503,7 @@ def remote_profile(request, actor_host, username):
             )
         )
 
+    offer_logging(activities, request.user)
     context = {
         "remote_actor": remote_actor,
         "summary_html": mark_safe(remote_actor.summary),

@@ -271,6 +271,17 @@
    would otherwise hang a margin off the bottom of the card. */
 .activity-review > :last-child { margin-bottom: 0; }
 
+/* What the card offers to do about the title it names. Under the words rather
+   than in the strip below, which is about the post and not about the film. */
+.activity-offer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+}
+
+.activity-offer form { margin: 0; }
+
 /* A post and the conversation under it are one entry in a feed, so the space
    between entries belongs to the pair rather than to the card. */
 .activity-entry { margin-bottom: 1rem; }

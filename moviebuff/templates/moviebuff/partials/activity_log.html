@@ -1,0 +1,32 @@
+{% load i18n %}
+{% comment %}
+The offer a card makes about the title it names. Takes `card` and `here`.
+
+Reading that somebody watched something is the moment you find out whether you
+have. The shortest way from there used to be the title's page and back, so this
+puts the two things worth doing on the card itself: tick it off as seen, or open
+the log where a grade and a few words go.
+
+Drawn only where `offer_logging` said so — this server holds the title, the
+reader is signed in, and they have nothing on it yet. A button offering to mark
+a film watched, under a film they watched last year, would lie about what it
+does.
+
+One tap is a form and the other is a link, because one of them writes a row and
+the other opens a page to fill in. The form comes back to whatever page it was
+tapped on; the log form belongs to the title, and ends where it always did.
+{% endcomment %}
+{% if card.can_log %}
+<div class="activity-offer">
+    <form method="post" action="{% if card.kind == 'movie' %}{% url 'add_watched' card.subject_id %}{% else %}{% url 'tv_quick_watch' card.kind card.subject_id %}{% endif %}">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ here }}">
+        <button class="btn btn-sm btn-success" type="submit">
+            <i class="bi bi-eye-fill" aria-hidden="true"></i> {% translate "Mark watched" %}
+        </button>
+    </form>
+    <a class="btn btn-sm btn-outline-secondary" href="{% if card.kind == 'movie' %}{% url 'add_to_watched' card.subject_id %}{% else %}{% url 'tv_log' card.kind card.subject_id %}{% endif %}">
+        <i class="bi bi-star" aria-hidden="true"></i> {% translate "Rate" %}
+    </a>
+</div>
+{% endif %}

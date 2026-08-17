@@ -11,6 +11,7 @@ from django.utils.html import format_html
 from django.utils.timesince import timesince
 from moviebuff.facts import movie_facts
 from moviebuff.pagination import page_of, paged_render
+from moviebuff.redirects import back_to
 from .models import Movie, Watched, Watchlist, CustomWatchlist, CustomWatchlistItem
 from .selectors import (
     federated_rating,
@@ -204,7 +205,8 @@ def add_watched(request, movie_id):
     movie = get_object_or_404(Movie, id=movie_id)
     if not Watched.objects.filter(user=request.user, movie=movie).exists():
         Watched.objects.create(user=request.user, movie=movie, watched_date=timezone.now())
-    return redirect('movie_details', movie_id=movie_id)
+    # Ticked off from a card in a feed, the reader means to carry on reading it.
+    return redirect(back_to(request, reverse('movie_details', args=[movie_id])))
 
 
 @login_required
