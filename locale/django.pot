@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-17 08:51+0200\n"
+"POT-Creation-Date: 2026-08-17 18:56+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -173,11 +173,6 @@ msgstr ""
 
 #: fedi/templates/fedi/note.html
 msgid "Nobody has replied yet."
-msgstr ""
-
-#: fedi/templates/fedi/partials/reply_item.html movies/views.py
-#, python-format
-msgid "%(age)s ago"
 msgstr ""
 
 #: fedi/templates/fedi/partials/reply_item.html
@@ -1398,6 +1393,41 @@ msgid ""
 "with @."
 msgstr ""
 
+#: moviebuff/templatetags/moment.py
+msgctxt "how long ago, at its shortest"
+msgid "now"
+msgstr ""
+
+#: moviebuff/templatetags/moment.py
+#, python-format
+msgctxt "how long ago, at its shortest"
+msgid "%(count)sm"
+msgstr ""
+
+#: moviebuff/templatetags/moment.py
+#, python-format
+msgctxt "how long ago, at its shortest"
+msgid "%(count)sh"
+msgstr ""
+
+#: moviebuff/templatetags/moment.py
+#, python-format
+msgctxt "how long ago, at its shortest"
+msgid "%(count)sd"
+msgstr ""
+
+#. Translators: a date format. M is the short month, j the day, Y the year.
+#: moviebuff/templatetags/moment.py
+msgctxt "the date an old post carries"
+msgid "M j, Y"
+msgstr ""
+
+#. Translators: a date format for a post from this year. M is the short month.
+#: moviebuff/templatetags/moment.py
+msgctxt "the date an old post carries, this year"
+msgid "M j"
+msgstr ""
+
 #: moviebuff/viewings.py
 msgid "Logged here"
 msgstr ""
@@ -1692,6 +1722,11 @@ msgstr ""
 
 #: movies/templates/movies/view_custom_watchlist.html
 msgid "Find one"
+msgstr ""
+
+#: movies/views.py
+#, python-format
+msgid "%(age)s ago"
 msgstr ""
 
 #: movies/views.py

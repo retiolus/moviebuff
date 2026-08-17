@@ -1,4 +1,4 @@
-{% load static i18n pwa %}{% get_current_language as LANGUAGE_CODE %}<!DOCTYPE html>
+{% load static i18n moment pwa %}{% get_current_language as LANGUAGE_CODE %}<!DOCTYPE html>
 <html lang="{{ LANGUAGE_CODE }}">
 <head>
     <meta charset="UTF-8">
@@ -60,6 +60,10 @@
     <script src="{% static 'js/infinite_scroll.js' %}" defer></script>
     <script src="{% static 'js/shelf_controls.js' %}" defer></script>
     <script src="{% static 'js/language_switcher.js' %}" defer></script>
+    {% comment %}The words the script writes ages in. It redraws them from the
+    reader's clock and cannot guess their language, and they are the same four
+    words for every moment on the page, so they are handed over once.{% endcomment %}
+    {% moment_units %}
     <script src="{% static 'js/local_time.js' %}" defer></script>
     <script src="{% static 'js/post_menu.js' %}" defer></script>
     <script>

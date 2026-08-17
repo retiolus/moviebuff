@@ -1,0 +1,8 @@
+{% comment %}
+When something happened. Built by `{% moment %}` — see moviebuff/templatetags/moment.py.
+
+The instant in `datetime` is what the server and the browser agree on; the words
+beside it are only one way of writing it, and the browser rewrites them into the
+reader's timezone and keeps them current as the page sits open.
+{% endcomment %}
+{% if at %}<time{% if css_class %} class="{{ css_class }}"{% endif %} datetime="{{ at|date:'c' }}"{% if hover %} title="{{ hover }}"{% endif %} data-local-time="{{ mode }}">{{ said }}</time>{% endif %}

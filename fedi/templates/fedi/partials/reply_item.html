@@ -1,5 +1,5 @@
 {# props: reply, level #}
-{% load i18n %}
+{% load i18n moment %}
 {# Named so that sending one can put the reader back on the words they just wrote. #}
 <li class="mb-3" id="reply-{{ reply.id }}">
   <div class="d-flex gap-3">
@@ -22,9 +22,7 @@
           {{ reply.author_display_name|default:reply.author_username|default:reply.author_actor_id }}
         {% endif %}
         ·
-        <time datetime="{{ reply.published|date:'c' }}" title="{{ reply.published|date:'Y-m-d H:i' }}">
-          {% blocktranslate trimmed with age=reply.published|timesince %}{{ age }} ago{% endblocktranslate %}
-        </time>
+        {% moment reply.published %}
         {% if reply.updated_remote or reply.edit_count %}
           · <span title="{% translate 'Edited' %}">{% translate "edited" %}</span>
         {% endif %}

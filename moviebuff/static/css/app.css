@@ -150,14 +150,20 @@
 
 .activity-verb { color: var(--bs-secondary-color); }
 
-/* The moment holds the right edge of whatever line it ends up on: the far edge
-   where the whole sentence fits, and the end of the wrapped line under it where
-   it does not. Below with the handle instead, a full date pushes the handle onto
-   a line of its own and leaves the separator dangling at the front of it. */
+/* A column of its own at the far edge, out of the way of the words. It used to
+   wrap with them, and on a narrow card that put it on the badge's line with the
+   width of the card between the two; below with the handle it pushed the handle
+   onto a line of its own and left the separator dangling at the front of it.
+
+   A column is only affordable because the moment is short — "3h", "8 août" —
+   which is what a full date never was. It costs the sentence the same few
+   characters at every width, and the whole moment is on its title.
+
+   Nudged down to sit on the name's baseline: the two are set at different sizes
+   and aligning their boxes leaves the smaller one riding high. */
 .activity-when {
-    margin-left: auto;
-    padding-left: 0.5rem;
     flex-shrink: 0;
+    padding-top: 0.1rem;
     font-size: 0.8125rem;
     color: var(--bs-secondary-color);
     white-space: nowrap;
@@ -183,10 +189,12 @@
     display: flex;
     align-items: baseline;
     margin: 0;
-    /* The handle is who this is, and is not the piece that gives way: cut to
-       "@th…" it names nobody. When the line runs out the moment goes below it
-       instead, and only a handle wider than the whole line is shortened. */
-    flex-wrap: wrap;
+    /* One line, whatever happens. The glyph after the handle is a few pixels
+       wide and allowed to wrap it landed alone on the line below, with the
+       separator drawn in front of it and nothing before it to separate. The
+       handle is what gives way instead, and a shortened handle still starts
+       with the name. */
+    flex-wrap: nowrap;
     gap: 0.4em;
     font-size: 0.8125rem;
     color: var(--bs-secondary-color);
@@ -282,6 +290,9 @@
 .activity-chip {
     display: inline-flex;
     align-items: center;
+    /* A narrow card runs out of room for the whole statement, and the facts
+       give way one at a time rather than the last one being cut in half. */
+    flex-wrap: wrap;
     gap: 0.4em;
     padding: 0.3rem 0.6rem;
     border-radius: 0.6rem;
@@ -290,6 +301,10 @@
     font-size: 0.8125rem;
     line-height: 1.4;
 }
+
+/* Each fact is one thing and breaks nowhere: "2h 46" split across two lines is
+   read as two numbers, and "S03E07" as anything at all. */
+.activity-chip > span { white-space: nowrap; }
 
 /* Which episode, which season, how long: the piece a reader is actually looking
    for. The rest of the chip qualifies it and steps back. */
@@ -511,6 +526,17 @@
 .activity-copy { display: none; }
 
 [data-scripted] .activity-copy { display: block; }
+
+/* The whole moment, on the post's own page and nowhere else. It sits under the
+   words rather than in the byline, where the short form still is: a line that
+   spells out a weekday, an hour and a timezone would not fit at the end of a
+   sentence, and it is not what a reader scanning a feed is after. Set apart in
+   the secondary ink, because it is a fact about the post and not part of it. */
+.activity-posted {
+    margin: 0.875rem 0 0;
+    font-size: 0.8125rem;
+    color: var(--bs-secondary-color);
+}
 
 /* What may be done with the post. Ruled off from it edge to edge, so a strip of
    controls is not read as more of what was written above it. */
