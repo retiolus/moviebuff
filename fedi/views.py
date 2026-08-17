@@ -41,6 +41,7 @@ from .models import (
 )
 from users.models import get_or_create_profile
 from movies.models import Movie
+from .actors.document import actor_document
 from .utils import (
     HttpSignatureError,
     absolute_url,
@@ -986,51 +987,7 @@ def actor(request, username):
     if not settings.ACTIVITYPUB_ENABLED or not profile.fedi_enabled:
         raise Http404
 
-    actor = user.fediactor
-
-    actor_url = absolute_url(reverse("actor", args=[username]))
-    inbox_url = absolute_url(reverse("inbox", args=[username]))
-    outbox_url = absolute_url(reverse("outbox", args=[username]))
-    followers_url = absolute_url(reverse("followers", args=[username]))
-    following_url = absolute_url(reverse("following", args=[username]))
-    shared_inbox_url = absolute_url(reverse("shared_inbox"))
-
-    # Extend AS2 context to include a MovieBuff namespace and software hint.
-    # ActivityStreams 2.0 allows extension terms via JSON-LD contexts.
-    mb_ns = (settings.ACTIVITYPUB_DOMAIN.rstrip("/") or "https://example.com") + "/ns#"
-    data = {
-        "@context": [
-            "https://www.w3.org/ns/activitystreams",
-            # Defines publicKey/owner/publicKeyPem; a strict JSON-LD consumer
-            # drops those terms (and can't verify our signatures) without it.
-            "https://w3id.org/security/v1",
-            {"mb": mb_ns},
-        ],
-        "id": actor_url,
-        "type": "Person",
-        "preferredUsername": user.username,
-        "name": user.username,
-        "summary": "",
-        "url": actor_url,
-        "inbox": inbox_url,
-        "outbox": outbox_url,
-        "followers": followers_url,
-        "following": following_url,
-        "discoverable": actor.discoverable,
-        "manuallyApprovesFollowers": False,
-        "endpoints": {"sharedInbox": shared_inbox_url},
-        "publicKey": {
-            "id": f"{actor_url}#main-key",
-            "owner": actor_url,
-            "publicKeyPem": actor.public_key_pem,
-        },
-        # Non-standard extension to advertise the software name as a fallback.
-        "mb:software": "moviebuff",
-    }
-    if profile.avatar_url:
-        # ActivityStreams 2.0 Vocabulary §2.3 allows Actors to expose an ``icon``
-        # image representing the user.
-        data["icon"] = {"type": "Image", "url": profile.avatar_url}
+    data = actor_document(user, profile=profile, actor=user.fediactor)
 
     response = JsonResponse(data, content_type="application/activity+json")
     response["Vary"] = "Accept"
@@ -1039,12 +996,12 @@ def actor(request, username):
         accept_header=request.META.get("HTTP_ACCEPT", ""),
         content_type="application/activity+json",
         vary_accept=True,
-        actor_id=actor_url,
-        inbox=inbox_url,
-        outbox=outbox_url,
-        followers=followers_url,
-        following=following_url,
-        public_key_id=f"{actor_url}#main-key",
+        actor_id=data["id"],
+        inbox=data["inbox"],
+        outbox=data["outbox"],
+        followers=data["followers"],
+        following=data["following"],
+        public_key_id=data["publicKey"]["id"],
         status=200,
         match_actor_href=True,
     )

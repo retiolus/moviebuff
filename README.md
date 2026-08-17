@@ -20,6 +20,64 @@ MovieBuff is a Django-based web application that allows users to manage their mo
 
 MovieBuff exposes ActivityPub collections for the [Outbox](docs/activitypub/activitypub.html#outbox), [Inbox](docs/activitypub/activitypub.html#inbox) and [Followers collection](docs/activitypub/activitypub.html#followers) as defined in ActivityPub §5.1–§5.3. These endpoints allow federated servers to deliver and retrieve activities.
 
+### What an account looks like
+
+An account is served as an ActivityStreams `Person` at its actor address, built
+in one place (`fedi/actors/document.py`) so that the document fetched from that
+address and the one sent out when a profile changes are the same document.
+
+```json
+{
+  "@context": [
+    "https://www.w3.org/ns/activitystreams",
+    "https://w3id.org/security/v1",
+    {
+      "mb": "https://moviebuff.example/ns#",
+      "toot": "http://joinmastodon.org/ns#",
+      "schema": "http://schema.org#",
+      "PropertyValue": "schema:PropertyValue",
+      "value": "schema:value",
+      "discoverable": "toot:discoverable",
+      "indexable": "toot:indexable"
+    }
+  ],
+  "id": "https://moviebuff.example/users/alice",
+  "type": "Person",
+  "preferredUsername": "alice",
+  "name": "Alice B.",
+  "summary": "<p>Watches too much noir.</p>",
+  "url": "https://moviebuff.example/users/alice",
+  "published": "2026-01-04T18:22:31+00:00",
+  "inbox": "https://moviebuff.example/users/alice/inbox",
+  "outbox": "https://moviebuff.example/users/alice/outbox",
+  "followers": "https://moviebuff.example/users/alice/followers",
+  "following": "https://moviebuff.example/users/alice/following",
+  "discoverable": true,
+  "indexable": true,
+  "manuallyApprovesFollowers": false,
+  "endpoints": { "sharedInbox": "https://moviebuff.example/inbox" },
+  "publicKey": {
+    "id": "https://moviebuff.example/users/alice#main-key",
+    "owner": "https://moviebuff.example/users/alice",
+    "publicKeyPem": "-----BEGIN PUBLIC KEY-----…"
+  },
+  "icon": { "type": "Image", "mediaType": "image/png", "url": "https://gravatar.example/…" },
+  "attachment": [
+    { "type": "PropertyValue", "name": "Website",
+      "value": "<a href=\"https://alice.example\" rel=\"me nofollow noopener\">https://alice.example</a>" }
+  ],
+  "mb:software": "moviebuff"
+}
+```
+
+`name`, `summary` and `attachment` come from what the member wrote in Settings;
+the bio is stored as text and escaped here, so nothing a member types reaches a
+peer as markup. `icon` states a `mediaType` only when the address says what it
+is — a Gravatar URL carries no extension and serves whatever was uploaded.
+`discoverable` and `indexable` both follow the "let other servers find my
+account" switch. The same address answers HTML to a browser; the response
+carries `Vary: Accept`.
+
 ### ActivityStreams examples
 
 MovieBuff invents no activity type. Everything it publishes is a `Create` — or
