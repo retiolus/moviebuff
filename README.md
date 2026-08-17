@@ -254,7 +254,7 @@ The same three verbs go the other way. `POST /posts/like`, `POST /posts/boost` a
 
 - A **`Like`** is addressed to the account the post is attributed to and to nobody else. Its id is a fragment of the actor document (`<actor>#likes/<uuid>`), the form Mastodon mints and peers send us; it is never dereferenced, only named by the `Undo` that takes it back.
 - An **`Announce`** is a post of its own: `to` the public collection, `cc` the sender's followers and the original author, carrying a `published` time — a server handed one without it has nowhere to file it. It is delivered through the same retrying fanout every post uses, and appears in the actor's outbox.
-- A **reply** is a `Create` carrying a `Note` with `inReplyTo`, addressed to the post's author and `cc` public. It is not fanned out to followers, and it is filtered out of the timelines and the profile pages: an answer is read under what it answers.
+- A **reply** is a `Create` carrying a `Note` with `inReplyTo`, addressed `to` whoever wrote the thing being answered — which is not the thread's owner once an answer answers another answer — with the thread's owner in `cc` beside the public collection. It carries a `Mention` tag for each of them: addressing alone puts the answer in an inbox, but Mastodon builds the notification out of the tag, so without it the answer arrives and is never shown. It is delivered to each named account, not fanned out to followers, and it is filtered out of the timelines and the profile pages: an answer is read under what it answers.
 
 Taking a mark back sends the `Undo` that names the activity that made it (ActivityPub §7.12), to the same recipients; an `Undo` of an `Announce` also marks the boost deleted so it stops being served.
 
