@@ -32,8 +32,10 @@ from .services.movies import (
     WATCHLIST,
     rating_of,
     release_date_of,
+    review_of,
     watched_date_of,
 )
+from .services.pieces import mark_in
 from .services.tv import (
     WIRE_COMPLETE,
     WIRE_PROGRESS,
@@ -61,17 +63,16 @@ NOTE = "note"
 # is free to contain the same words without meaning them.
 _LEGACY_DATE = re.compile(r"\bon (\d{4}-\d{2}-\d{2})\.")
 
-MAX_REVIEW_CHARS = 2000
-
 
 def _first_line(content: str | None) -> str:
     return (content or "").split("<br>", 1)[0]
 
 
-# Where a TV mark's standing puts the show on the page of whoever posted it. A
-# show under way sits with what has been watched, the way it does on a member's
-# own shelves; a show that was dropped sits on neither.
-_TV_STATE_ACTIONS = {
+# Where a shelf standing puts a title on the page of whoever posted it. A show
+# under way sits with what has been watched, the way it does on a member's own
+# shelves; a title that was dropped sits on neither. One table for both kinds:
+# a catalogue peer says where a film stands in the same four words.
+_SHELF_ACTIONS = {
     WIRE_WISHLIST: WATCHLIST,
     WIRE_PROGRESS: WATCHED,
     WIRE_COMPLETE: WATCHED,
@@ -87,10 +88,15 @@ def note_action(obj: dict) -> str:
     meant to watch was filed as neither.
     """
     if is_tv_note(obj):
-        return _TV_STATE_ACTIONS.get(watch_state_of(obj), NOTE)
+        return _SHELF_ACTIONS.get(watch_state_of(obj), NOTE)
     declared = obj.get(ACTION_FIELD)
     if isinstance(declared, str) and declared.lower() in KNOWN_ACTIONS:
         return declared.lower()
+    # A catalogue peer files a film on a shelf without a word of ours for it,
+    # and its sentence is written in whatever language its author speaks.
+    filed = _SHELF_ACTIONS.get(mark_in(obj).status)
+    if filed:
+        return filed
     opening = _first_line(obj.get("content")).lower()
     if "watchlist" in opening:
         return WATCHLIST
@@ -156,10 +162,7 @@ def note_rating(obj: dict):
 
 def note_review(obj: dict) -> str:
     """Return the text a note carries, as the plain text it is sent as."""
-    review = obj.get("review")
-    if not isinstance(review, str):
-        return ""
-    return review.strip()[:MAX_REVIEW_CHARS]
+    return review_of(obj)
 
 
 def note_movie(obj: dict) -> tuple[str, str]:

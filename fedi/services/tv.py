@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from django.utils.dateparse import parse_datetime
 
-from fedi.services.movies import MAX_REVIEW_CHARS, _as_int, rating_of, watched_date_of
+from fedi.services.movies import _as_int, rating_of, review_of, watched_date_of
 from fedi.services.pieces import (
     TVEPISODE_TYPE,
     TVSEASON_TYPE,
@@ -21,6 +21,8 @@ from fedi.services.pieces import (
     WIRE_PROGRESS,
     WIRE_STATES,
     WIRE_WISHLIST,
+    catalogue_href,
+    mark_in,
 )
 from fedi.utils import absolute_url
 from moviebuff.catalogues import CATALOGUES, TV, catalogue_urls
@@ -248,9 +250,16 @@ def note_subject(obj: dict) -> dict:
 
 
 def watch_state_of(obj: dict) -> str:
-    """Return the wire ``watchState`` a note carries, if it is one we know."""
+    """Return the wire ``watchState`` a note carries, if it is one we know.
+
+    A catalogue peer says the same thing in a ``Status`` piece rather than in a
+    field of ours, and the two say it in the same four words — so a show a peer
+    means to watch lands on the shelf they put it on either way.
+    """
     state = obj.get(WATCH_STATE_FIELD)
-    return state if isinstance(state, str) and state in WIRE_STATES else ""
+    if isinstance(state, str) and state in WIRE_STATES:
+        return state
+    return mark_in(obj).status
 
 
 def _show_ids_in(identity: dict) -> dict:
@@ -348,6 +357,9 @@ def ensure_subject_from_note(obj: dict, *, allow_fetch: bool = False):
             if subject is not None:
                 return subject
     href, _ = tv_reference(obj)
+    if not href and not catalogue_href(obj):
+        # A note that puts no work in ``tag`` may still name one in its pieces.
+        href = mark_in(obj).work
     return local_tv_subject(href) if href else None
 
 
@@ -367,8 +379,7 @@ def upsert_remote_tv_review(remote_actor, obj: dict, *, allow_fetch: bool = True
 
     subject = ensure_subject_from_note(obj, allow_fetch=allow_fetch)
     rating = rating_of(obj)
-    review = obj.get("review")
-    review = review.strip()[:MAX_REVIEW_CHARS] if isinstance(review, str) else ""
+    review = review_of(obj)
     wire_state = watch_state_of(obj)
 
     if subject is None or (rating is None and not review and not wire_state):

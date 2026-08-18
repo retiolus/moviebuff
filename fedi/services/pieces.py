@@ -11,12 +11,21 @@ given, what was said about it — and they are the same three whether the work i
 a film or a show. They are built here, once, for both: the two sides drifted
 apart before by each spelling for itself what they were both saying.
 
+It reads as well as it writes. A catalogue peer says in its pieces what this
+server says in fields of its own, so a note arriving with a mark only there is
+read back here into the same three statements — and one shared vocabulary means
+a grade cannot go out on one scale and come in on another.
+
 Nothing here reads or writes a row. A mark that has been built into a note is
 already everything a piece needs to know, so a piece is read off the note it
 travels in and cannot end up saying something the note does not.
 """
 
 from __future__ import annotations
+
+from typing import NamedTuple
+
+from django.utils.html import strip_tags
 
 # The catalogue types a peer reads out of ``tag``. Exactly one may appear on a
 # note: at two, NeoDB cannot tell which work the mark is about and drops the
@@ -124,3 +133,106 @@ def _piece(note: dict, piece_type: str, work: str, **fields) -> dict:
     if updated:
         piece["updated"] = updated
     return piece
+
+
+# --- Reading a mark back -----------------------------------------------------
+
+# Where a catalogue peer puts what somebody wrote. ``Comment`` accompanies a
+# mark, ``Review`` is a piece of writing standing on its own; both are, to a
+# reader here, the text of the mark, and a note carrying the two is read off the
+# first.
+REVIEW_TYPE = "Review"
+TEXT_TYPES = (COMMENT_TYPE, REVIEW_TYPE)
+
+
+class Mark(NamedTuple):
+    """What a note's pieces say, in the terms this server stores them in."""
+
+    status: str = ""
+    rating: float | None = None
+    review: str = ""
+    # The work the pieces regard, as the address the peer names it by.
+    work: str = ""
+
+
+def pieces_in(note: dict) -> list[dict]:
+    """Return the pieces a note carries, whether it sent one or a list of them.
+
+    A catalogue's older posts carry a single object where its newer ones carry a
+    list, and a mark read from only one of the two shapes is a mark lost for
+    every post written before the other.
+    """
+    carried = note.get("relatedWith")
+    if isinstance(carried, dict):
+        carried = [carried]
+    if not isinstance(carried, list):
+        return []
+    return [piece for piece in carried if isinstance(piece, dict)]
+
+
+def mark_in(note: dict) -> Mark:
+    """Return the mark a note's pieces make, or an empty one when they make none.
+
+    The first statement of each kind stands: a note is one mark, and a peer
+    repeating itself does not get to grade a film twice.
+    """
+    status, rating, work = "", None, ""
+    texts: dict[str, str] = {}
+    for piece in pieces_in(note):
+        piece_type = piece.get("type")
+        if piece_type == STATUS_TYPE and not status:
+            declared = piece.get("status")
+            if isinstance(declared, str) and declared in WIRE_STATES:
+                status = declared
+        elif piece_type == RATING_TYPE and rating is None:
+            rating = _graded(piece)
+        elif piece_type in TEXT_TYPES:
+            texts.setdefault(piece_type, _written(piece))
+        if not work:
+            regarding = piece.get("withRegardTo")
+            work = regarding if isinstance(regarding, str) else ""
+    return Mark(status, rating, texts.get(COMMENT_TYPE) or texts.get(REVIEW_TYPE, ""), work)
+
+
+def _graded(piece: dict) -> float | None:
+    """Return a piece's grade on the scale this server stores, or nothing.
+
+    A peer grades on the scale its piece declares, and this is where that scale
+    becomes ours: an 8 out of 10 read as an 8 out of 5 is not a grade at all,
+    which is why one used to be dropped. Bounds a piece leaves out are taken to
+    be this server's own rather than guessed at — that is what a peer speaking
+    the same vocabulary means by them, and the reading a bare grade already got.
+    """
+    value = _number(piece.get("value"))
+    if value is None:
+        return None
+    best = _number(piece.get("best"))
+    worst = _number(piece.get("worst"))
+    if best is None or worst is None or best <= worst:
+        return value if RATING_WORST <= value <= RATING_BEST else None
+    held = min(max(value, worst), best)
+    scaled = RATING_WORST + (held - worst) * (RATING_BEST - RATING_WORST) / (best - worst)
+    # Half a star is the smallest grade anybody gives here, and four fifths of
+    # one is a grade no member could have entered.
+    return round(scaled * 2) / 2
+
+
+def _number(value) -> float | None:
+    """Read a number out of whatever a peer sent. ``True`` is not one."""
+    if isinstance(value, bool) or not isinstance(value, int | float | str):
+        return None
+    try:
+        return float(value)
+    except ValueError:
+        return None
+
+
+def _written(piece: dict) -> str:
+    """Return what a piece says, as the plain text this server keeps it as.
+
+    A comment travels as text and a review as markup; both are stored as text
+    and escaped where they are shown, so the markup comes off here rather than
+    being shown raw by a second escaping.
+    """
+    content = piece.get("content")
+    return strip_tags(content).strip() if isinstance(content, str) else ""

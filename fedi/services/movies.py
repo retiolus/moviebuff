@@ -15,7 +15,16 @@ from django.utils.dateparse import parse_date, parse_datetime
 
 from connectors.tmdb_connector import TMDbConnector
 from fedi.models import FediRemoteActor, FediRemoteReview
-from fedi.services.pieces import MOVIE_TYPE, WIRE_COMPLETE, WIRE_WISHLIST
+from fedi.services.pieces import (
+    CATALOGUE_TYPES,
+    MOVIE_TYPE,
+    RATING_BEST,
+    RATING_WORST,
+    WIRE_COMPLETE,
+    WIRE_WISHLIST,
+    catalogue_href,
+    mark_in,
+)
 from fedi.utils import absolute_url, ensure_movie, fetch_ap_object
 from fedi.utils_remote import local_movie, local_movie_id
 from moviebuff.catalogues import (
@@ -144,6 +153,11 @@ def _movie_reference(obj: dict) -> str:
 
     Carried in ``tag`` the way NeoDB carries its catalogue items, so a server
     that knows nothing of movies still shows the note and ignores the entry.
+
+    A note that puts no work in ``tag`` at all may still name one in its pieces,
+    and that address is read the same way. A note whose ``tag`` names a work of
+    another kind is left alone: its pieces regard a show, and a show resolved as
+    a film would catalogue a second film that nobody watched.
     """
     for tag in obj.get("tag") or []:
         if not isinstance(tag, dict) or tag.get("type") != MOVIE_TYPE:
@@ -151,7 +165,7 @@ def _movie_reference(obj: dict) -> str:
         href = tag.get("href")
         if isinstance(href, str) and href:
             return href
-    return ""
+    return "" if catalogue_href(obj) else mark_in(obj).work
 
 
 def remember_alias(movie: Movie, url: str) -> None:
@@ -182,6 +196,10 @@ def _movie_from_reference(reference: str, *, allow_fetch: bool) -> Movie | None:
         return None
     # A document is only allowed to speak for the address it was fetched from.
     if data.get("id") != reference:
+        return None
+    # An address read off a piece says nothing about what stands at it, so what
+    # stands there says it: a catalogue entry that is not a film is not one.
+    if data.get("type") in CATALOGUE_TYPES - {MOVIE_TYPE}:
         return None
     return _movie_from_catalogue_object(data)
 
@@ -396,16 +414,38 @@ def movie_ap_object(movie: Movie) -> dict:
 
 
 def rating_of(obj: dict) -> float | None:
-    """Return the rating a note carries, out of five, or nothing."""
+    """Return the rating a note carries, out of five, or nothing.
+
+    A MovieBuff peer grades outright, on the scale this server stores. A
+    catalogue peer grades in a ``Rating`` piece instead, on whatever scale that
+    piece declares, and it is rescaled from those bounds — an 8 out of 10 read
+    as an 8 out of 5 is not a grade at all, which is why it used to be dropped.
+    """
     rating = obj.get("rating")
-    if rating is None or isinstance(rating, bool):
-        return None
-    try:
-        rating = float(rating)
-    except (TypeError, ValueError):
-        return None
-    # A peer is free to send anything; a grade outside the scale is not a grade.
-    return rating if 0.0 <= rating <= 5.0 else None
+    if rating is not None and not isinstance(rating, bool):
+        try:
+            rating = float(rating)
+        except (TypeError, ValueError):
+            rating = None
+        # A peer is free to send anything; a grade outside the scale is not one,
+        # and a note that graded off-scale may still have said it properly in a
+        # piece beside it.
+        if rating is not None and RATING_WORST <= rating <= RATING_BEST:
+            return rating
+    return mark_in(obj).rating
+
+
+def review_of(obj: dict) -> str:
+    """Return the text a note carries, as the plain text this server keeps.
+
+    Said outright by a MovieBuff peer and in a ``Comment`` piece by a catalogue
+    one. Kept as text and escaped where it is rendered: sanitizing it here would
+    store entities that a second escaping shows raw.
+    """
+    review = obj.get("review")
+    if not isinstance(review, str) or not review.strip():
+        review = mark_in(obj).review
+    return review.strip()[:MAX_REVIEW_CHARS]
 
 
 def watched_date_of(obj: dict):
@@ -439,10 +479,7 @@ def upsert_remote_review(
     # Ingestion is where a movie may be fetched: it runs off the request cycle.
     movie = ensure_movie_from_note(obj, allow_fetch=allow_fetch)
     rating = rating_of(obj)
-    review = obj.get("review")
-    # Kept as the plain text it is sent as, and escaped where it is rendered.
-    # Sanitizing it here would store entities that a second escaping shows raw.
-    review = review.strip()[:MAX_REVIEW_CHARS] if isinstance(review, str) else ""
+    review = review_of(obj)
 
     if movie is None or (rating is None and not review):
         FediRemoteReview.objects.filter(ap_id=ap_id).delete()

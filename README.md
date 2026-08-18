@@ -259,6 +259,16 @@ arrive normally. MovieBuff does not paper over this by publishing an episode
 mark at season level: that would tell the other server something the member
 never said.
 
+The same pieces are read on the way in. A note that says nothing in MovieBuff's
+own fields but carries its mark in `relatedWith` is filed here all the same: the
+`Status` says which shelf the work is on, the `Comment` — or a `Review` — is
+what was written about it, and the `Rating` is rescaled from the `best` and
+`worst` it declares, so a grade out of ten arrives as the grade out of five it
+stands for instead of being dropped for being off a scale it never claimed to be
+on. A peer that sends one piece where another sends a list is read the same way,
+and a note that names its work nowhere but in `withRegardTo` is resolved by that
+address, through the same identity work as any other.
+
 ### Reviews from other servers
 
 A viewing delivered by an account somebody here follows is filed against the
