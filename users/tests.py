@@ -27,9 +27,7 @@ from movies.models import Movie, Watched, Watchlist
 class DefaultFediSettingsTests(TestCase):
     def test_profile_defaults_enabled(self):
         User = get_user_model()
-        user = User.objects.create_user(
-            username="default", password="pwd", email="d@example.com"
-        )
+        user = User.objects.create_user(username="default", password="pwd", email="d@example.com")
         profile = user.userprofile
         self.assertTrue(profile.fedi_enabled)
         self.assertTrue(profile.fedi_discoverable)
@@ -96,9 +94,7 @@ class ProfileToggleTests(TestCase):
 class UserProfileTabsTests(TestCase):
     def setUp(self):
         User = get_user_model()
-        self.user = User.objects.create_user(
-            username="bob", password="pwd", email="b@example.com"
-        )
+        self.user = User.objects.create_user(username="bob", password="pwd", email="b@example.com")
         self.watchlist_movie = Movie.objects.create(
             title="Watchlist Movie",
             overview="desc",
@@ -134,13 +130,9 @@ class UserProfileTabsTests(TestCase):
 
     def test_the_lists_of_an_account_are_its_owner_business(self):
         url = reverse("user_profile_legacy", args=[self.user.username])
-        self.assertEqual(
-            self.client.get(url + "?tab=lists").context["active_tab"], "activity"
-        )
+        self.assertEqual(self.client.get(url + "?tab=lists").context["active_tab"], "activity")
         self.client.force_login(self.user)
-        self.assertEqual(
-            self.client.get(url + "?tab=lists").context["active_tab"], "lists"
-        )
+        self.assertEqual(self.client.get(url + "?tab=lists").context["active_tab"], "lists")
 
     def test_watched_tab(self):
         url = reverse("user_profile_legacy", args=[self.user.username])
@@ -213,9 +205,7 @@ class HomeTests(TestCase):
         # decides which page opens when the app is launched from a home screen.
         User = get_user_model()
         self.client.force_login(User.objects.create_user(username="bob", password="pwd"))
-        self.assertRedirects(
-            self.client.get(reverse("home")), reverse("subscribed_timeline")
-        )
+        self.assertRedirects(self.client.get(reverse("home")), reverse("subscribed_timeline"))
 
     def test_the_page_the_bar_leads_to_is_not_the_one_the_brand_leads_to(self):
         # The brand and one of two entries used to land on the same page, which
@@ -240,9 +230,7 @@ class HomeTests(TestCase):
         # back from a page that is not there still cannot spell out a username.
         User = get_user_model()
         self.client.force_login(User.objects.create_user(username="bob", password="pwd"))
-        self.assertRedirects(
-            self.client.get(reverse("my_movies")), reverse("actor", args=["bob"])
-        )
+        self.assertRedirects(self.client.get(reverse("my_movies")), reverse("actor", args=["bob"]))
 
     def test_the_address_the_dashboard_had_still_leads_somewhere(self):
         User = get_user_model()
@@ -269,9 +257,7 @@ class ProfileSearchTests(TestCase):
     def test_search_profiles_returns_profile_link(self):
         url = reverse("search")
         resp = self.client.get(url, {"q": f"@{self.user.username}"})
-        self.assertContains(
-            resp, reverse("user_profile_legacy", args=[self.user.username])
-        )
+        self.assertContains(resp, reverse("user_profile_legacy", args=[self.user.username]))
         self.assertNotContains(resp, 'target="_blank"')
 
     def test_search_remote_profile_links_to_proxy(self):
@@ -309,9 +295,7 @@ class ProfileSearchTests(TestCase):
         )
         url = reverse("search")
         resp = self.client.get(url, {"q": "@erin@remote.example"})
-        self.assertContains(
-            resp, reverse("remote_profile", args=["remote.example", "erin"])
-        )
+        self.assertContains(resp, reverse("remote_profile", args=["remote.example", "erin"]))
         self.assertNotContains(resp, 'target="_blank"')
         self.assertTrue(FediRemoteActor.objects.filter(id=actor_id).exists())
 
@@ -348,9 +332,7 @@ class ProfileSearchTests(TestCase):
         url = reverse("search")
         with resolving_publicly():
             resp = self.client.get(url, {"q": "@alice@remote.example"})
-        self.assertContains(
-            resp, reverse("remote_profile", args=["remote.example", "alice"])
-        )
+        self.assertContains(resp, reverse("remote_profile", args=["remote.example", "alice"]))
         self.assertTrue(
             FediRemoteActor.objects.filter(id="https://remote.example/actors/alice").exists()
         )
@@ -375,9 +357,7 @@ class ProfileSearchTests(TestCase):
         url = reverse("search")
         resp = self.client.get(url, {"q": "@dave"})
         self.assertContains(resp, reverse("user_profile_legacy", args=["dave"]))
-        self.assertNotContains(
-            resp, reverse("remote_profile", args=["example.com", "dave"])
-        )
+        self.assertNotContains(resp, reverse("remote_profile", args=["example.com", "dave"]))
 
     def test_search_profiles_includes_avatar_url(self):
         profile = self.user.userprofile
@@ -462,9 +442,7 @@ class UserActivityTabTests(TestCase):
 class GravatarTests(TestCase):
     def setUp(self):
         User = get_user_model()
-        self.user = User.objects.create_user(
-            username="zoe", password="pwd", email="z@example.com"
-        )
+        self.user = User.objects.create_user(username="zoe", password="pwd", email="z@example.com")
         profile = self.user.userprofile
         profile.gravatar_slug = "testslug"
         profile.save()
@@ -493,9 +471,7 @@ class GravatarTests(TestCase):
         mock_get.return_value.raise_for_status.return_value = None
         self.client.login(username="zoe", password="pwd")
         url = reverse("settings")
-        resp = self.client.post(
-            url, {"gravatar_slug": "newslug"}, follow=True
-        )
+        resp = self.client.post(url, {"gravatar_slug": "newslug"}, follow=True)
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, "Picture updated from Gravatar.")
         profile = self.user.userprofile
@@ -511,9 +487,7 @@ class GravatarTests(TestCase):
         mock_get.side_effect = Exception("boom")
         self.client.login(username="zoe", password="pwd")
         url = reverse("settings")
-        resp = self.client.post(
-            url, {"gravatar_slug": "badslug"}, follow=True
-        )
+        resp = self.client.post(url, {"gravatar_slug": "badslug"}, follow=True)
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, "That Gravatar profile could not be read.")
         profile = self.user.userprofile

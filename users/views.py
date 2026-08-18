@@ -236,9 +236,7 @@ def search_profiles(request, query=None):
                 continue
             followers = FediFollowing.objects.filter(remote_actor_id=actor_id).count()
             following = FediFollower.objects.filter(remote_actor_id=actor_id).count()
-            local_url = reverse(
-                "remote_profile", args=[data["host"], data["username"]]
-            )
+            local_url = reverse("remote_profile", args=[data["host"], data["username"]])
             results.append(
                 {
                     "username": data["username"],
@@ -256,9 +254,7 @@ def search_profiles(request, query=None):
     # Discover remote actor via WebFinger when no local data exist
     if not results and username and host:
         try:
-            actor_id, actor_data, display_name, avatar_url = discover_actor(
-                username, host
-            )
+            actor_id, actor_data, display_name, avatar_url = discover_actor(username, host)
         except Http404:
             actor_id = None
         if actor_id:
@@ -280,9 +276,7 @@ def search_profiles(request, query=None):
                     "description": display_name or "",
                     "followers": 0,
                     "following": 0,
-                    "url": reverse(
-                        "remote_profile", args=[discovered_host, username]
-                    ),
+                    "url": reverse("remote_profile", args=[discovered_host, username]),
                     "handle": f"@{username}@{discovered_host}",
                     "is_local": False,
                 }
@@ -291,6 +285,7 @@ def search_profiles(request, query=None):
     return render(
         request, "users/profile_search_results.html", {"results": results, "query": query}
     )
+
 
 def register(request):
     if request.method == "POST":
@@ -301,6 +296,7 @@ def register(request):
     else:
         form = RegisterForm()
     return render(request, "users/register.html", {"form": form})
+
 
 @login_required
 def my_movies(request):
@@ -404,9 +400,7 @@ def _activity_page(request, actor, *, include_followers: bool, shelf: str = ""):
     movies = Movie.objects.in_bulk(movie_ids)
     reply_counts = {
         r["parent_note_id"]: r["c"]
-        for r in FediReply.objects.filter(
-            parent_note_id__in=note_ids, deleted_at__isnull=True
-        )
+        for r in FediReply.objects.filter(parent_note_id__in=note_ids, deleted_at__isnull=True)
         .values("parent_note_id")
         .annotate(c=Count("id"))
     }
@@ -486,8 +480,9 @@ def user_profile(request, username):
             .prefetch_related(
                 Prefetch(
                     "items",
-                    queryset=CustomWatchlistItem.objects.select_related("movie")
-                    .order_by("-added_date")[:6],
+                    queryset=CustomWatchlistItem.objects.select_related("movie").order_by(
+                        "-added_date"
+                    )[:6],
                     to_attr="first_movies",
                 )
             )
@@ -503,9 +498,7 @@ def user_profile(request, username):
         # The paginator has just counted the rows it is showing a slice of, and
         # counting them is all the number above the tab is.
         known_counts["activity"] = page_obj.paginator.count
-    delete_activity_url = (
-        reverse("delete_activity", args=[user.username]) if is_owner else None
-    )
+    delete_activity_url = reverse("delete_activity", args=[user.username]) if is_owner else None
 
     follow = follow_panel(
         request.user,
@@ -529,9 +522,7 @@ def user_profile(request, username):
             "active_tab": tab,
             "shelf": shelf,
             "counts": SimpleLazyObject(
-                lambda: _profile_counts(
-                    user, actor, include_followers=is_owner, known=known_counts
-                )
+                lambda: _profile_counts(user, actor, include_followers=is_owner, known=known_counts)
             ),
             "delete_activity_url": delete_activity_url,
             "follow": follow,
@@ -551,9 +542,7 @@ def delete_activity(request, username):
     if not actor or not note_id:
         return HttpResponseBadRequest("Missing actor or note_id")
 
-    qs = actor.activities.filter(
-        payload__object__id=note_id, type__in=["Create", "Update"]
-    )
+    qs = actor.activities.filter(payload__object__id=note_id, type__in=["Create", "Update"])
     qs.update(deleted_at=timezone.now(), visibility="deleted")
 
     profile = get_or_create_profile(request.user)
@@ -733,8 +722,9 @@ def _import_panel(user) -> dict:
         "past_jobs": jobs_of(user)[:5],
     }
 
+
 @require_POST
 def logout_view(request):
     """Sign out. A POST, because a link a prefetcher follows would do it too."""
     logout(request)
-    return redirect('login')
+    return redirect("login")

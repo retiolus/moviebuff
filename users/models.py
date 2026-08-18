@@ -17,9 +17,7 @@ class UserProfile(models.Model):
     # freeze today's header into a choice they never made. The choices are a
     # callable so that adding a language to settings.LANGUAGES does not write a
     # migration that only restates the list.
-    language = models.CharField(
-        max_length=10, blank=True, default="", choices=language_choices
-    )
+    language = models.CharField(max_length=10, blank=True, default="", choices=language_choices)
     fedi_enabled = models.BooleanField(default=True)
     fedi_discoverable = models.BooleanField(default=True)
     fedi_watchlist = models.BooleanField(default=True)
@@ -71,8 +69,7 @@ class UserProfile(models.Model):
         if not hash_value:
             return False
         self.avatar_url = (
-            f"{settings.GRAVATAR_AVATAR_ENDPOINT}{hash_value}"
-            f"?{settings.GRAVATAR_AVATAR_PARAMS}"
+            f"{settings.GRAVATAR_AVATAR_ENDPOINT}{hash_value}?{settings.GRAVATAR_AVATAR_PARAMS}"
         )
         return True
 
@@ -131,4 +128,3 @@ def get_or_create_profile(user):
     """Return ``UserProfile`` for ``user``, creating if necessary."""
     profile, _ = UserProfile.objects.get_or_create(user=user)
     return profile
-

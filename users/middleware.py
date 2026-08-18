@@ -32,11 +32,7 @@ class UserLanguageMiddleware:
             return ""
         # Read the column rather than the profile: this runs on every
         # authenticated request, and nothing else here needs the row.
-        language = (
-            UserProfile.objects.filter(user=user)
-            .values_list("language", flat=True)
-            .first()
-        )
+        language = UserProfile.objects.filter(user=user).values_list("language", flat=True).first()
         if not language:
             return ""
         # A language dropped from settings.LANGUAGES leaves the rows that chose it
