@@ -444,9 +444,7 @@ def _write_tv(user, item, subject):
         set_watched(
             user,
             subject,
-            episodes_watched=_episodes_under(
-                subject, item.episodes_watched, item.episode_offset
-            ),
+            episodes_watched=_episodes_under(subject, item.episodes_watched, item.episode_offset),
             watched_date=_moment(item.watched_date),
             rating=item.rating,
             review=(item.review or "")[:TV_REVIEW_LIMIT],
@@ -464,9 +462,7 @@ def _write_tv(user, item, subject):
         seen = _episodes_under(subject, item.episodes_watched, item.episode_offset)
         if seen:
             tick_episodes(user, seen, _moment(item.watched_date))
-            done.append(
-                _("Ticked off %(count)s episodes.") % {"count": len(seen)}
-            )
+            done.append(_("Ticked off %(count)s episodes.") % {"count": len(seen)})
     # A standing the member set by hand is theirs. A list saying "dropped" about
     # a series they have since marked watched does not get to move it.
     if not TvShelf.objects.filter(user=user, **{subject_field(subject): subject}).exists():
