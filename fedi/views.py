@@ -1849,7 +1849,7 @@ def _record_delivery(request, username) -> bool:
     rec = FediInboxActivity.objects.create(
         actor=actor,
         body=request.body.decode(),
-        headers={k: v for k, v in request.headers.items()},
+        headers=dict(request.headers),
         method=request.method,
         path=request.get_full_path(),
     )

@@ -8,7 +8,7 @@ and extracts the MovieBuff extension.
 from __future__ import annotations
 
 import re
-from typing import Any, Dict, Optional
+from typing import Any
 from urllib.parse import urlparse
 
 from django.conf import settings
@@ -119,7 +119,7 @@ def localize_movie_links(html: str, movie_path: str) -> str:
     return _HREF.sub(swap, html)
 
 
-def parse_remote_movie_activity(payload: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+def parse_remote_movie_activity(payload: dict[str, Any]) -> dict[str, Any] | None:
     """Parse a remote movie activity payload.
 
     Returns a dict with keys ``type`` (``"Watched"`` or ``"AddedToWatchList"``),
@@ -139,7 +139,7 @@ def parse_remote_movie_activity(payload: Dict[str, Any]) -> Optional[Dict[str, A
 
     movie_id = movie.get("tmdb_id") or movie.get("imdb_id")
     content = (obj.get("content") or "").lower()
-    activity_type: Optional[str] = None
+    activity_type: str | None = None
     if "watched" in content:
         activity_type = "Watched"
     elif "watchlist" in content or "added" in content:

@@ -12,7 +12,7 @@ actor is then fetched to provide basic metadata.
 """
 from __future__ import annotations
 
-from typing import Any, Dict, Tuple
+from typing import Any
 
 import requests
 from django.conf import settings
@@ -20,10 +20,10 @@ from django.http import Http404
 
 from fedi.utils import fetch_actor
 
-ActorInfo = Dict[str, Any]
+ActorInfo = dict[str, Any]
 
 
-def discover_actor(username: str, host: str) -> Tuple[str, ActorInfo, str, str]:
+def discover_actor(username: str, host: str) -> tuple[str, ActorInfo, str, str]:
     """Return actor id, actor JSON, display name and avatar URL.
 
     Parameters
@@ -35,7 +35,7 @@ def discover_actor(username: str, host: str) -> Tuple[str, ActorInfo, str, str]:
 
     Returns
     -------
-    Tuple[str, dict, str, str]
+    tuple[str, dict, str, str]
         ``(actor_id, actor_data, display_name, avatar_url)``.
 
     Raises

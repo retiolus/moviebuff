@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import time
+from datetime import UTC
 from typing import TypedDict
 
 import requests
@@ -234,8 +235,7 @@ def refresh_reply(iri: str, *, budget_remaining: float | None = None) -> FetchRe
         updated_remote = parse_datetime(data.get("updated"))
         if updated_remote and updated_remote.tzinfo is None:
             # Assume UTC if server forgot tz
-            from datetime import timezone as _tz
-            updated_remote = updated_remote.replace(tzinfo=_tz.utc)
+            updated_remote = updated_remote.replace(tzinfo=UTC)
 
     # Decide if changed
     changed = False

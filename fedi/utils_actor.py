@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Dict
-
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from django.core.exceptions import ImproperlyConfigured
@@ -62,7 +60,7 @@ def _generate_rsa_keypair() -> tuple[str, str]:
 @transaction.atomic
 def ensure_activitypub_identity(
     user, *, rotate_keys: bool = False, expose: bool | None = None
-) -> Dict[str, bool]:
+) -> dict[str, bool]:
     """Ensure that ``user`` has a complete ActivityPub identity.
 
     This function is idempotent and creates missing ``UserProfile`` and

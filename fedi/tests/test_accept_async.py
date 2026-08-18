@@ -42,7 +42,7 @@ class AcceptAsyncTests(TestCase):
         }
         rf = RequestFactory()
         req = rf.post(
-            f"/users/alice/inbox",
+            "/users/alice/inbox",
             json.dumps(follow),
             content_type=AP_CT,
             HTTP_SIGNATURE="sig",

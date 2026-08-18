@@ -7,7 +7,7 @@ import socket
 import time
 import uuid
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from email.utils import formatdate, parsedate_to_datetime
 from urllib.parse import urlparse, urlunparse
 
@@ -716,8 +716,8 @@ def verify_http_signature(request) -> tuple[dict, str]:
     if parsed_date is None:
         raise HttpSignatureError("Invalid Date header")
     if parsed_date.tzinfo is None:
-        parsed_date = parsed_date.replace(tzinfo=timezone.utc)
-    now = datetime.now(timezone.utc)
+        parsed_date = parsed_date.replace(tzinfo=UTC)
+    now = datetime.now(UTC)
     if abs((now - parsed_date).total_seconds()) > 300:
         raise HttpSignatureError("Date header out of range")
 

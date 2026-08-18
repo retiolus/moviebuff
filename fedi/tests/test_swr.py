@@ -32,7 +32,7 @@ def test_schedule_revalidation_limit_dedup_budget_lock(monkeypatch):
     key_lock = "fedi:lock:" + hashlib.sha1(items[1][0].encode("utf-8")).hexdigest()
     cache.set(key_lock, 1, 60)
     # budget exhausted for third
-    host_budget_key = f"fedi:hb:h2.ex"
+    host_budget_key = "fedi:hb:h2.ex"
     cache.set(host_budget_key, (0, time.monotonic()), timeout=60)
 
     schedule_revalidation(items)

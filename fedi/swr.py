@@ -3,7 +3,7 @@ from __future__ import annotations
 import hashlib
 import random
 import time
-from typing import Iterable, Tuple
+from collections.abc import Iterable
 
 from django.conf import settings
 from django.core.cache import cache
@@ -46,7 +46,7 @@ def _is_stale(state: FediRemoteState, now) -> bool:
     return True
 
 
-def schedule_revalidation(items: Iterable[Tuple[str, str]]) -> None:
+def schedule_revalidation(items: Iterable[tuple[str, str]]) -> None:
     """Schedule background refresh for stale remote entities.
 
     Parameters

@@ -9,7 +9,7 @@ every inbox delivery has to carry anyway.
 
 from __future__ import annotations
 
-from datetime import timezone as datetime_timezone
+from datetime import UTC
 from urllib.parse import urlparse
 from uuid import uuid4
 
@@ -125,7 +125,7 @@ def _published_at(value):
     if published is None:
         return timezone.now()
     if published.tzinfo is None:
-        return published.replace(tzinfo=datetime_timezone.utc)
+        return published.replace(tzinfo=UTC)
     return published
 
 
