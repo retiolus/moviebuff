@@ -15,6 +15,7 @@ import requests
 from django.conf import settings
 from django.core.cache import cache
 from django.db import IntegrityError, transaction
+from django.db.models import Max
 from django.utils import timezone
 
 from connectors.tmdb_connector import TMDbConnector
@@ -42,6 +43,7 @@ from .models import (
     TvWatch,
     subject_field,
 )
+from .selectors import logged_watch
 
 # A show already read from TMDB within this window is served from the database
 # rather than fetched again, the way the movie page treats its own freshness.
@@ -382,6 +384,7 @@ def quick_watch(user, subject):
         entry = TvWatch.objects.create(
             user=user, watched_date=timezone.now(), **{field: subject}
         )
+        carry_completion_up(user, subject)
     return entry
 
 
@@ -436,6 +439,9 @@ def set_watched(
         fill_only and _already_shelved(user, subject)
     ):
         set_shelf(user, subject, TvShelf.WATCHED)
+    if not fill_only:
+        # Not for an import: it promised the date already on a viewing stands.
+        carry_completion_up(user, subject)
     return watch
 
 
@@ -461,6 +467,86 @@ def unmark_watched(user, subject):
         watch.delete()
     _clear_bare_ticks_under(user, subject)
     clear_shelf(user, subject)
+
+
+# --- A finished season is dated by the day it was finished -------------------
+
+
+def carry_completion_up(user, subject) -> None:
+    """Move a finished season or show to the day its last episode was seen.
+
+    A season is marked watched on the day the member marks it, and that used to
+    be the end of it. But a season still airing can only be marked as far as it
+    has aired — the picker offers what is out and leaves the rest — so a member
+    who marks a run part-way through finishes it weeks later, one episode at a
+    time. The season went on saying it was watched the day they started, here
+    and on every server the note had reached.
+
+    Only a viewing the member already holds is moved, and only forwards. Ticking
+    an episode is not a way of claiming the season, and a season logged after
+    its last episode was seen was logged when the member says it was.
+    """
+    if isinstance(subject, TvEpisode):
+        season, show = subject.season, subject.season.show
+    elif isinstance(subject, TvSeason):
+        season, show = subject, subject.show
+    elif isinstance(subject, TvShow):
+        season, show = None, subject
+    else:
+        return
+    if season is not None:
+        _redate_if_finished(user, season)
+    _redate_if_finished(user, show)
+
+
+def _redate_if_finished(user, subject) -> None:
+    """Date ``subject``'s viewing by its last episode, when every one is seen."""
+    entry = logged_watch(subject, user)
+    if entry is None or entry.watched_date is None or not _is_finished(user, subject):
+        return
+    finished = _last_episode_seen(user, subject)
+    if finished is None or finished <= entry.watched_date:
+        return
+    # Saved whole rather than through update_fields: the note that carries this
+    # mark is rewritten by the receiver on the way out, and it reads the row.
+    entry.watched_date = finished
+    entry.save()
+
+
+def _is_finished(user, subject) -> bool:
+    """Whether the member has logged every episode a subject holds."""
+    seasons = [subject] if isinstance(subject, TvSeason) else list(
+        # Specials are not what a series is finished by, and a member who has
+        # not watched them has still watched the show.
+        subject.seasons.exclude(season_number=0)
+    )
+    if not seasons:
+        return False
+    for season in seasons:
+        total = max(season.episode_count, season.episodes.count())
+        if not total:
+            return False
+        seen = (
+            TvWatch.objects.filter(user=user, episode__season=season)
+            .values("episode")
+            .distinct()
+            .count()
+        )
+        if seen < total:
+            return False
+    return True
+
+
+def _last_episode_seen(user, subject):
+    """The latest day any episode under ``subject`` was logged."""
+    under = (
+        {"episode__season": subject}
+        if isinstance(subject, TvSeason)
+        else {"episode__season__show": subject}
+    )
+    return TvWatch.objects.filter(user=user, **under).aggregate(
+        last=Max("watched_date")
+    )["last"]
 
 
 def tick_episodes(user, episodes, watched_date=None):
