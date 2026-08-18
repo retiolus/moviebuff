@@ -75,9 +75,7 @@ def build_tv_activity_content(
     label_html = escape(label)
     parts: list[str] = []
     if watched_date:
-        parts.append(
-            f'{verb} <a href="{url}">{label_html}</a> on {watched_date.isoformat()}.'
-        )
+        parts.append(f'{verb} <a href="{url}">{label_html}</a> on {watched_date.isoformat()}.')
     else:
         parts.append(f'{verb} <a href="{url}">{label_html}</a>.')
 
