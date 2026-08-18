@@ -395,7 +395,7 @@ def shared_rows(following_ids, limit: int) -> list[dict]:
             "payload": boost.activity.payload,
             # When the boost reached us, not when the post was written: it is
             # the passing on that is new, and a feed is ordered by what is new.
-            "created_at": boost.created_at,
+            "at": boost.created_at,
             "remote_actor__id": boost.activity.remote_actor_id,
             "remote_actor__username": boost.activity.remote_actor.username,
             "remote_actor__display_name": boost.activity.remote_actor.display_name,

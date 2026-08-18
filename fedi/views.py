@@ -23,7 +23,8 @@ import time
 import uuid
 import logging
 import mimetypes
-from django.db.models import Count
+from django.db.models import Count, F
+from django.db.models.functions import Coalesce
 from django.db import transaction
 from .models import (
     FediFollower,
@@ -187,15 +188,19 @@ def subscribed_timeline(request):
             )
         )
         .order_by("-created_at")
+        # ``at`` is what the three streams are put in order by, and each says it
+        # in its own terms: a post of ours was written the moment it was stored,
+        # a peer's says so itself, and a boost is new when it reaches us however
+        # old the post under it.
         .values(
             "id",
             "payload",
-            "created_at",
             "visibility",
             "actor__user__username",
             "actor__user__userprofile__avatar_url",
             "actor__user__userprofile__display_name",
             "actor__actor_id",
+            at=F("created_at"),
         )
     )
     remote_qs = (
@@ -206,11 +211,12 @@ def subscribed_timeline(request):
                 payload__object__type="Note",
             )
         )
-        .order_by("-created_at")
+        .annotate(at=Coalesce("published_at", "created_at"))
+        .order_by("-at")
         .values(
             "id",
             "payload",
-            "created_at",
+            "at",
             "remote_actor__username",
             "remote_actor__display_name",
             "remote_actor__avatar_url",
@@ -221,7 +227,7 @@ def subscribed_timeline(request):
         following_ids, page_window(request, TIMELINE_PAGE_SIZE)
     )
     combined = merge_newest_first(
-        (local_qs, remote_qs, passed_on), request, TIMELINE_PAGE_SIZE, key="created_at"
+        (local_qs, remote_qs, passed_on), request, TIMELINE_PAGE_SIZE, key="at"
     )
     for act in combined:
         act.setdefault("visibility", "public")
@@ -290,7 +296,7 @@ def subscribed_timeline(request):
             build_card(
                 obj,
                 movie=movies.get(mid) if mid else None,
-                created=act["created_at"],
+                created=act["at"],
                 replies=reply_counts.get(obj.get("id"), 0),
                 thread=threads.get(obj.get("id")),
                 visibility=visibility,
@@ -465,7 +471,9 @@ def remote_profile(request, actor_host, username):
     rows = notes.filter(action=desired_action) if desired_action else notes
     page_obj, next_page_url = page_of(
         request,
-        rows.order_by("-created_at").values("id", "payload", "created_at"),
+        rows.annotate(at=Coalesce("published_at", "created_at"))
+        .order_by("-at")
+        .values("id", "payload", "at"),
         TIMELINE_PAGE_SIZE,
     )
 
@@ -514,7 +522,7 @@ def remote_profile(request, actor_host, username):
             build_card(
                 obj,
                 movie=movies.get(mid) if mid else None,
-                created=act["created_at"],
+                created=act["at"],
                 replies=reply_counts.get(obj.get("id"), 0),
                 thread=threads.get(obj.get("id")),
                 author=author,

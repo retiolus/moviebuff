@@ -89,9 +89,10 @@ def _marks(remote_actor):
     ).exclude(movie__isnull=True, show__isnull=True)
     return (
         rows
-        # A mark that names no day of its own stands where it reached us, which
-        # is the closest this server can get to when it happened.
-        .annotate(at=Coalesce("marked_at", F("created_at")))
+        # A mark that names no day of its own stands when it was posted, and
+        # failing that where it reached us — the closest this server can get to
+        # when it happened.
+        .annotate(at=Coalesce("marked_at", F("published_at"), F("created_at")))
         .order_by("at", "pk")
         .values("movie_id", "show_id", "action", "rating", "at")
     )
