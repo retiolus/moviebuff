@@ -820,7 +820,11 @@ def _nodeinfo_document(version):
     return {
         "version": version,
         "software": software,
-        "protocols": ["activitypub"],
+        # "neodb" is not in NodeInfo's protocol enum; it is the token NeoDB and
+        # its siblings advertise to recognise one another as film and TV
+        # catalogues, read past the standard set, while "activitypub" keeps the
+        # node legible to every other reader.
+        "protocols": ["activitypub", "neodb"],
         "services": {"inbound": [], "outbound": []},
         "openRegistrations": settings.NODEINFO_OPEN_REGISTRATIONS,
         "usage": {
@@ -836,6 +840,10 @@ def _nodeinfo_document(version):
         "metadata": {
             "nodeName": settings.NODEINFO_NODE_NAME,
             "nodeDescription": settings.NODEINFO_NODE_DESCRIPTION,
+            # Driven by the deployment rather than an operator string, so the dev
+            # mirror reports "development" and production "production" and a peer
+            # can tell a canary apart from the instance it shadows.
+            "nodeEnvironment": settings.DJANGO_ENV,
         },
     }
 
