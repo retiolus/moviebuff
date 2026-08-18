@@ -74,6 +74,10 @@ class Movie(models.Model):
     imdb_id = models.TextField(null=True, blank=True)
     last_updated = models.IntegerField(null=True, blank=True)
 
+    def __str__(self):
+        year = self.release_date.year if self.release_date else None
+        return f"{self.title} ({year})" if year else self.title
+
     @property
     def poster_path(self):
         if not self.tmdb_poster_path:
@@ -227,11 +231,17 @@ class Watched(models.Model):
             ),
         ]
 
+    def __str__(self):
+        return f"{self.user} · {self.movie}"
+
 
 class Watchlist(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE)
     movie = models.ForeignKey(Movie, on_delete=models.CASCADE)
     added_date = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.user} · {self.movie}"
 
 
 class CustomWatchlist(models.Model):
@@ -241,10 +251,16 @@ class CustomWatchlist(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     users = models.ManyToManyField(User, related_name='shared_custom_watchlists', blank=True)
 
+    def __str__(self):
+        return self.name
+
 
 class CustomWatchlistItem(models.Model):
     watchlist = models.ForeignKey(CustomWatchlist, on_delete=models.CASCADE, related_name='items')
     movie = models.ForeignKey(Movie, on_delete=models.CASCADE)
     added_by = models.ForeignKey(User, on_delete=models.CASCADE, related_name='added_watchlist_items')
     added_date = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.movie} in {self.watchlist}"
 

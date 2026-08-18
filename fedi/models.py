@@ -18,6 +18,9 @@ class FediActor(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    def __str__(self):
+        return self.actor_id
+
     def save(self, *args, **kwargs):
         if not self.public_key_pem or not self.private_key_pem:
             key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
@@ -55,6 +58,9 @@ class FediFollower(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    def __str__(self):
+        return f"{self.remote_actor_id} ({self.state})"
+
 
 class FediFollowing(models.Model):
     PENDING = "pending"
@@ -76,6 +82,9 @@ class FediFollowing(models.Model):
 
     class Meta:
         ordering = ["-created_at", "-pk"]
+
+    def __str__(self):
+        return f"{self.remote_actor_id} ({self.state})"
 
 
 # The longest note IRI we will store. Nothing near it exists in practice; the
@@ -136,6 +145,9 @@ class FediActivity(models.Model):
             models.Index(fields=["actor", "-created_at"]),
         ]
 
+    def __str__(self):
+        return f"{self.type} {self.ap_id}"
+
     def save(self, *args, **kwargs):
         from fedi.backfill import is_backfilling
         from fedi.cards import note_action
@@ -177,6 +189,9 @@ class FediDelivery(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    def __str__(self):
+        return f"{self.status} delivery of activity {self.activity_id}"
+
 
 class FediInboxActivity(models.Model):
     """Inbound ActivityPub message awaiting processing."""
@@ -200,6 +215,9 @@ class FediInboxActivity(models.Model):
     last_error = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"{self.method} {self.path} ({self.status})"
 
 
 class FediRemoteActor(models.Model):
@@ -296,6 +314,9 @@ class FediRemoteActivity(models.Model):
             # first.
             models.Index(fields=["remote_actor", "-published_at"]),
         ]
+
+    def __str__(self):
+        return f"{self.type} {self.ap_id}"
 
     def save(self, *args, **kwargs):
         # Imported here and not at module scope: what reads a note imports what

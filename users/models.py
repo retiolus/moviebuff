@@ -43,6 +43,9 @@ class UserProfile(models.Model):
     gravatar_slug = models.CharField(max_length=255, blank=True, null=True)
     avatar_url = models.URLField(blank=True, null=True)
 
+    def __str__(self):
+        return f"Profile of {self.user}"
+
     @property
     def name(self) -> str:
         """What to call this member: the name they chose, or their handle's."""
