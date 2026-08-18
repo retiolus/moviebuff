@@ -518,7 +518,7 @@ class GravatarTests(TestCase):
         self.assertContains(resp, "That Gravatar profile could not be read.")
         profile = self.user.userprofile
         profile.refresh_from_db()
-        self.assertIsNone(profile.avatar_url)
+        self.assertEqual(profile.avatar_url, "")
         self.assertEqual(profile.gravatar_slug, "badslug")
 
 

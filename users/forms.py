@@ -49,9 +49,10 @@ class ProfileForm(forms.ModelForm):
     def clean_gravatar_slug(self):
         slug = (self.cleaned_data["gravatar_slug"] or "").strip()
         if not slug:
-            # None rather than "", which is what every row that never had one
-            # holds: two spellings of empty would be two things to test for.
-            return None
+            # The empty string is what every row that never had one holds, and
+            # since the column stopped taking NULL it is the only spelling of
+            # empty there is. Clearing the field has to land on that one.
+            return ""
         if not GRAVATAR_SLUG.fullmatch(slug):
             raise forms.ValidationError(
                 _("A Gravatar name is made of letters, digits, dots, dashes and underscores.")

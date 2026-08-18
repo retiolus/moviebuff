@@ -327,6 +327,18 @@ def _needs_refresh(movie):
     )
 
 
+def _kept(value, current):
+    """Return what TMDB sent, or what is stored when it sent nothing.
+
+    The columns these feed no longer accept NULL, and TMDB sends one for any
+    field it has no value for — an absent key and an explicit null both mean
+    "leave it alone".
+    """
+    if value is not None:
+        return value
+    return current if current is not None else ""
+
+
 def _apply_details(movie, data):
     """Copy one TMDB payload onto the row, keeping what it does not mention."""
     movie.title = data.get("title") or movie.title
@@ -336,16 +348,16 @@ def _apply_details(movie, data):
     # already know rather than storing a blank.
     movie.release_date = data.get("release_date") or movie.release_date
     movie.status = data.get("status") or movie.status
-    movie.original_language = data.get("original_language", movie.original_language)
-    movie.budget = data.get("budget", movie.budget)
+    movie.original_language = _kept(data.get("original_language"), movie.original_language)
+    movie.budget = _kept(data.get("budget"), movie.budget)
     movie.revenue = data.get("revenue", movie.revenue)
-    movie.runtime = data.get("runtime", movie.runtime)
+    movie.runtime = _kept(data.get("runtime"), movie.runtime)
     movie.production_countries = tmdb_countries(data.get("production_countries"))
     movie.studios = tmdb_names(data.get("production_companies"))
     movie.genres = tmdb_names(data.get("genres"))
     movie.tmdb_vote_average = data.get("vote_average", movie.tmdb_vote_average)
     movie.tmdb_vote_count = data.get("vote_count", movie.tmdb_vote_count)
-    movie.imdb_id = data.get("imdb_id", movie.imdb_id)
+    movie.imdb_id = _kept(data.get("imdb_id"), movie.imdb_id)
     # TMDB sends a null poster for a film it has no artwork for. The column
     # holds text, so an announced film keeps an empty path rather than failing
     # the save the page depends on.

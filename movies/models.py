@@ -55,10 +55,10 @@ class Movie(models.Model):
     digital_release_date = models.DateField(null=True, blank=True)
     physical_release_date = models.DateField(null=True, blank=True)
     status = models.CharField(max_length=40, blank=True, default="")
-    original_language = models.TextField(null=True, blank=True)
-    budget = models.TextField(null=True, blank=True)
+    original_language = models.TextField(blank=True, default="")
+    budget = models.TextField(blank=True, default="")
     revenue = models.BigIntegerField(null=True, blank=True)
-    runtime = models.TextField(null=True, blank=True)
+    runtime = models.TextField(blank=True, default="")
     # [{"code": "GB", "name": "United Kingdom"}] and ["Universal Pictures", …],
     # kept as TMDB hands them over: names to read, never keys to join on.
     production_countries = models.JSONField(default=list, blank=True)
@@ -71,7 +71,7 @@ class Movie(models.Model):
     tmdb_poster_path = models.TextField()
     tmdb_vote_average = models.FloatField(null=True, blank=True)
     tmdb_vote_count = models.IntegerField(null=True, blank=True)
-    imdb_id = models.TextField(null=True, blank=True)
+    imdb_id = models.TextField(blank=True, default="")
     last_updated = models.IntegerField(null=True, blank=True)
 
     def __str__(self):
@@ -204,7 +204,7 @@ class Watched(models.Model):
     )
     source_ref = models.CharField(max_length=255, blank=True, default="")
     fedi_review_uuid = models.UUIDField(null=True, blank=True, editable=False)
-    ap_object_id = models.URLField(null=True, blank=True, editable=False)
+    ap_object_id = models.URLField(blank=True, default="", editable=False)
     activity = models.ForeignKey(
         FediActivity,
         null=True,
@@ -240,7 +240,7 @@ class Watchlist(models.Model):
 
 class CustomWatchlist(models.Model):
     name = models.CharField(max_length=255)
-    description = models.TextField(blank=True, null=True)
+    description = models.TextField(blank=True, default="")
     created_by = models.ForeignKey(
         User, on_delete=models.CASCADE, related_name="created_custom_watchlists"
     )

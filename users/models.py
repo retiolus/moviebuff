@@ -40,8 +40,8 @@ class UserProfile(models.Model):
     # of the Fediverse already reads, and carries ``rel="me"`` so the site at
     # the other end can point back and have the pair verified.
     website = models.URLField(max_length=200, blank=True, default="")
-    gravatar_slug = models.CharField(max_length=255, blank=True, null=True)
-    avatar_url = models.URLField(blank=True, null=True)
+    gravatar_slug = models.CharField(max_length=255, blank=True, default="")
+    avatar_url = models.URLField(blank=True, default="")
 
     def __str__(self):
         return f"Profile of {self.user}"
