@@ -26,6 +26,30 @@ def note_document(note: dict) -> dict:
     return {"@context": AP_CONTEXT, **note}
 
 
+# Where this server would show what it has filed under a word. Published on
+# every hashtag it emits, because a hashtag is a link: a reader's own server
+# rewrites it to its local timeline for that word, and one that does not still
+# has somewhere to send whoever clicks.
+HASHTAG_PATH = "/tags/"
+
+
+def hashtag_href(name: str) -> str:
+    """Return the address a hashtag names, in the shape every server spells it."""
+    return absolute_url(f"{HASHTAG_PATH}{name.lower()}")
+
+
+def hashtag_tags(names) -> list[dict]:
+    """Return the ``tag`` entries that make a note's words real hashtags.
+
+    A run of ``#Movie`` in a sentence is text, and text is all it stays: what a
+    server files a post under is what the post declares here (ActivityStreams
+    2.0 §4.6, ``Hashtag`` as Mastodon spells it). Declared beside the catalogue
+    entry a mark already carries — a reader looking for the work takes the one
+    it knows and steps over these.
+    """
+    return [{"type": "Hashtag", "name": f"#{name}", "href": hashtag_href(name)} for name in names]
+
+
 def note_collections(note_uuid) -> dict:
     """Return what hangs off a note: its likes, its boosts, and its answers.
 

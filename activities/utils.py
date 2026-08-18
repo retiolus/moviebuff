@@ -5,6 +5,7 @@ from math import floor
 import bleach
 from django.utils.html import escape
 
+from fedi.services.notes import hashtag_href
 from fedi.utils import absolute_url
 
 ALLOWED_TAGS = ["a", "p", "br", "strong", "em", "span"]
@@ -15,6 +16,29 @@ ALLOWED_ATTRS = {
 }
 
 _cleaner = bleach.Cleaner(tags=ALLOWED_TAGS, attributes=ALLOWED_ATTRS, strip=True)
+
+
+def hashtags_for(kind: str, *, watched_date=None, rating=None) -> list[str]:
+    """Return the words a mark is filed under, in one place for both domains.
+
+    The sentence links them and the note declares them, and the two have to be
+    the same words — a post filed under something it never said, or saying
+    something it is not filed under, is worse than one with no hashtags at all.
+    """
+    names = [kind]
+    if watched_date:
+        names.append("Watched")
+    if rating is not None:
+        names.append("Rated")
+    return names
+
+
+def hashtag_html(names) -> str:
+    """Return those words as the links a hashtag has to be to read as one."""
+    return " ".join(
+        f'<a href="{hashtag_href(name)}" class="mention hashtag" rel="tag">#{name}</a>'
+        for name in names
+    )
 
 
 def build_activity_content(watched) -> str:
@@ -50,12 +74,11 @@ def build_activity_content(watched) -> str:
         review = escape(watched.review).replace("\n", "<br>")
         parts.append(f"<p>{review}</p>")
 
-    tags = ["#Movie"]
-    if watched.watched_date:
-        tags.append("#Watched")
-    if watched.rating is not None:
-        tags.append("#Rated")
-    parts.append(" ".join(tags))
+    parts.append(
+        hashtag_html(
+            hashtags_for("Movie", watched_date=watched.watched_date, rating=watched.rating)
+        )
+    )
 
     html = "<br>".join(parts)
     return _cleaner.clean(html)
@@ -88,11 +111,6 @@ def build_tv_activity_content(
     if review:
         parts.append(f"<p>{escape(review).replace(chr(10), '<br>')}</p>")
 
-    tags = ["#TV"]
-    if watched_date:
-        tags.append("#Watched")
-    if rating is not None:
-        tags.append("#Rated")
-    parts.append(" ".join(tags))
+    parts.append(hashtag_html(hashtags_for("TV", watched_date=watched_date, rating=rating)))
 
     return _cleaner.clean("<br>".join(parts))
