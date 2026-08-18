@@ -2,9 +2,9 @@ from __future__ import annotations
 
 from math import floor
 
+import bleach
 from django.utils import timezone
 from django.utils.html import escape
-import bleach
 
 from fedi.utils import absolute_url
 
