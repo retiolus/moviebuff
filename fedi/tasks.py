@@ -489,7 +489,7 @@ def process_inbox_activity(self, inbox_activity_id):
             error=str(exc),
             next_backoff_s=next_backoff_s,
         )
-        raise self.retry(exc=exc, countdown=next_backoff_s)
+        raise self.retry(exc=exc, countdown=next_backoff_s) from exc
 
 
 @shared_task(bind=True, max_retries=MAX_RETRY, **KILLED_MEANS_UNDONE)
@@ -622,7 +622,7 @@ def deliver_activity(self, activity_id, follower_id):
         next_backoff_s = _calc_backoff(self.request.retries + 1)
         log_evt("delivery.exception", error=str(exc), next_backoff_s=next_backoff_s)
         if self.request.retries < MAX_RETRY:
-            raise self.retry(exc=exc, countdown=next_backoff_s)
+            raise self.retry(exc=exc, countdown=next_backoff_s) from exc
         return False
 
 
@@ -716,7 +716,7 @@ def send_undo_follow(self, actor_id, target_actor_id, follow_ap_id):
         if self.request.retries >= MAX_RETRY:
             log_evt("unfollow.send.failed", remote_actor=target_actor_id, error=str(exc))
             return False
-        raise self.retry(exc=exc, countdown=_calc_backoff(self.request.retries + 1))
+        raise self.retry(exc=exc, countdown=_calc_backoff(self.request.retries + 1)) from exc
 
     if not target_inbox:
         return False
@@ -770,7 +770,7 @@ def send_to_actor(self, actor_id, target_actor_id, payload):
                 error=str(exc),
             )
             return False
-        raise self.retry(exc=exc, countdown=_calc_backoff(self.request.retries + 1))
+        raise self.retry(exc=exc, countdown=_calc_backoff(self.request.retries + 1)) from exc
 
     if not target_inbox:
         log_evt(

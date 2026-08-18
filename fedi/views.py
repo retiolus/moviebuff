@@ -955,7 +955,7 @@ def webfinger(request):
     try:
         user = User.objects.get(username=username)
     except User.DoesNotExist:
-        raise Http404
+        raise Http404 from None
 
     profile = get_or_create_profile(user)
     if not profile.fedi_enabled or not profile.fedi_discoverable:
@@ -1093,7 +1093,7 @@ def outbox(request, username):
         try:
             page = int(page)
         except ValueError:
-            raise Http404
+            raise Http404 from None
         last_page = max(1, ceil(total / PAGE_SIZE)) if total else 1
         start = (page - 1) * PAGE_SIZE
         end = start + PAGE_SIZE
@@ -1215,7 +1215,7 @@ def followers(request, username):
     try:
         user = User.objects.get(username=username)
     except User.DoesNotExist:
-        raise Http404
+        raise Http404 from None
 
     profile = get_or_create_profile(user)
     if not profile.fedi_enabled:
@@ -1231,7 +1231,7 @@ def followers(request, username):
         try:
             page = int(page)
         except ValueError:
-            raise Http404
+            raise Http404 from None
         last_page = max(1, ceil(total / PAGE_SIZE)) if total else 1
         start = (page - 1) * PAGE_SIZE
         end = start + PAGE_SIZE
@@ -1277,7 +1277,7 @@ def following(request, username):
     try:
         user = User.objects.get(username=username)
     except User.DoesNotExist:
-        raise Http404
+        raise Http404 from None
 
     profile = get_or_create_profile(user)
     if not profile.fedi_enabled:
@@ -1293,7 +1293,7 @@ def following(request, username):
         try:
             page = int(page)
         except ValueError:
-            raise Http404
+            raise Http404 from None
         last_page = max(1, ceil(total / PAGE_SIZE)) if total else 1
         start = (page - 1) * PAGE_SIZE
         end = start + PAGE_SIZE
@@ -1340,7 +1340,7 @@ def activity(request, activity_id):
     try:
         activity = FediActivity.objects.get(ap_id=ap_id)
     except FediActivity.DoesNotExist:
-        raise Http404
+        raise Http404 from None
 
     if activity.deleted_at:
         return HttpResponse(status=410)
@@ -1793,7 +1793,7 @@ def note(request, activity_id):
     try:
         activity = FediActivity.objects.get(ap_id=activity_url)
     except FediActivity.DoesNotExist:
-        raise Http404
+        raise Http404 from None
 
     if activity.deleted_at:
         return HttpResponse(status=410)

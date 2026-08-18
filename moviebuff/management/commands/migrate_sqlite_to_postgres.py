@@ -26,10 +26,10 @@ class Command(BaseCommand):
     def handle(self, *app_labels, **options):
         try:
             connections["default"].ensure_connection()
-        except OperationalError:
+        except OperationalError as exc:
             raise CommandError(
                 "Impossible de se connecter à PostgreSQL — vérifier utilisateur/mot de passe"
-            )
+            ) from exc
 
         table_names = connections["default"].introspection.table_names()
         if "django_migrations" not in table_names:
