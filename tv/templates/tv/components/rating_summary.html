@@ -27,6 +27,19 @@ under it was folded in. Read from context.
       <p class="small text-secondary mb-0">{% translate "No member has rated this yet." %}</p>
     {% endif %}
 
+    {% comment %}What accounts elsewhere gave it, kept apart from the members'
+    figure: the two are not the same measurement, and only what reached this
+    server is in it. Drawn exactly as a film's page draws it.{% endcomment %}
+    {% if fedi_rating_count %}
+      <div class="d-flex justify-content-between align-items-baseline border-top mt-3 pt-3">
+        <span class="small text-secondary">{% translate "Fediverse" %}</span>
+        <span><span class="fw-semibold">{{ fedi_rating_average|floatformat:1 }}</span><span class="small text-secondary">/5</span></span>
+      </div>
+      <p class="small text-secondary mb-0">
+        {% blocktranslate count counter=fedi_rating_count %}{{ counter }} account elsewhere rated it{% plural %}{{ counter }} accounts elsewhere rated it{% endblocktranslate %}
+      </p>
+    {% endif %}
+
     {% include 'moviebuff/components/rating_badges.html' %}
   </div>
 </section>

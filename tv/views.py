@@ -32,6 +32,7 @@ from .selectors import (
     episode_logs,
     logged_watch,
     member_rating,
+    remote_rating,
     remote_reviews,
     season_progress,
     season_rating,
@@ -120,6 +121,7 @@ def tv_show(request, show_id):
             "diary": _diary(request, show),
             "reviews": _reviews(request, show),
             "remote_reviews": _remote_reviews(show),
+            **_remote_rating(show),
             "rating_direct_count": direct_count,
             "rating_shown": rolled if rolled is not None else direct_average,
             "rating_rolled_children": rolled_children,
@@ -171,6 +173,7 @@ def tv_season(request, show_id, season_number):
             "diary": _diary(request, season),
             "reviews": _reviews(request, season),
             "remote_reviews": _remote_reviews(season),
+            **_remote_rating(season),
             "rating_direct_count": direct_count,
             "rating_shown": rolled if rolled is not None else direct_average,
             "rating_rolled_children": rolled_children,
@@ -206,6 +209,7 @@ def tv_episode(request, episode_id):
             "diary": list(_diary(request, episode)),
             "reviews": _reviews(request, episode),
             "remote_reviews": _remote_reviews(episode),
+            **_remote_rating(episode),
             "rating_direct_count": direct_count,
             "rating_shown": direct_average,
             "rating_rolled_children": False,
@@ -589,6 +593,12 @@ def _diary(request, subject):
 def _reviews(request, subject):
     exclude = request.user if request.user.is_authenticated else None
     return subject_reviews(subject, exclude_user=exclude)
+
+
+def _remote_rating(subject) -> dict:
+    """Return what accounts elsewhere gave this subject, as the page reads it."""
+    average, count = remote_rating(subject)
+    return {"fedi_rating_average": average, "fedi_rating_count": count}
 
 
 def _remote_reviews(subject):

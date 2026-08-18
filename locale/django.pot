@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-18 21:44+0200\n"
+"POT-Creation-Date: 2026-08-18 22:32+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1707,10 +1707,12 @@ msgid "No member has rated this movie yet."
 msgstr ""
 
 #: movies/templates/movies/movie_details.html
+#: tv/templates/tv/components/rating_summary.html
 msgid "Fediverse"
 msgstr ""
 
 #: movies/templates/movies/movie_details.html
+#: tv/templates/tv/components/rating_summary.html
 #, python-format
 msgid "%(counter)s account elsewhere rated it"
 msgid_plural "%(counter)s accounts elsewhere rated it"
