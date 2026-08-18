@@ -269,6 +269,22 @@ on. A peer that sends one piece where another sends a list is read the same way,
 and a note that names its work nowhere but in `withRegardTo` is resolved by that
 address, through the same identity work as any other.
 
+Either shape is read wherever a peer may send one: NeoDB writes its `tag` as a
+bare object and its `relatedWith` as a list, and a note read only the way this
+server writes one is a note whose work, or whose mark, went missing without a
+word. Its catalogue entries are asked for as `application/activity+json` — the
+profiled `ld+json` gets a web page from them — and read for the title they
+spell `title` rather than the `name` ActivityStreams asks for.
+
+An account on such a server gets a page here like a sibling's: its shelves, what
+it has watched, what it means to watch, and the marks behind them, read from its
+outbox because its posts are marks this server can file. A server says it keeps
+a catalogue by advertising the `neodb` protocol in its NodeInfo. Only what this
+catalogue holds crosses over — a catalogue keeps books, records and games as
+well, and a mark about one of those is not stored, not shown and not counted —
+and the page says as much rather than passing for the whole of somebody's
+account.
+
 ### Reviews from other servers
 
 A viewing delivered by an account somebody here follows is filed against the

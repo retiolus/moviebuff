@@ -236,6 +236,10 @@ class FediRemoteActor(models.Model):
     profile_url = models.URLField(blank=True)
     # Only a MovieBuff server publishes viewings we know how to read.
     is_moviebuff = models.BooleanField(default=False)
+    # Whether the server keeps a catalogue of works and marks them the way this
+    # one does — NeoDB and its siblings, which say so in NodeInfo by
+    # advertising the ``neodb`` protocol beside ActivityPub.
+    is_catalogue = models.BooleanField(default=False)
     # When the outbox was last read, as opposed to updated_at which moves on
     # every profile view.
     last_synced_at = models.DateTimeField(null=True, blank=True)
@@ -254,6 +258,18 @@ class FediRemoteActor(models.Model):
 
     def __str__(self) -> str:  # pragma: no cover - trivial
         return f"@{self.username}@{self.host}"
+
+    @property
+    def publishes_marks(self) -> bool:
+        """Whether this account's posts are marks this server can read.
+
+        What decides whether an account gets a page here — its shelves, what it
+        has seen, what it means to see — or a card pointing at its own server.
+        A sibling qualifies, and so does any catalogue: both say what somebody
+        did with a work in terms this one can file, which is the whole of what
+        such a page is drawn from.
+        """
+        return self.is_moviebuff or self.is_catalogue
 
 
 class FediRemoteActivity(models.Model):

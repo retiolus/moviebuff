@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-18 07:45+0200\n"
+"POT-Creation-Date: 2026-08-18 21:44+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -202,6 +202,13 @@ msgstr ""
 
 #: fedi/templates/fedi/remote_profile.html
 msgid "Open the original profile"
+msgstr ""
+
+#: fedi/templates/fedi/remote_profile.html
+#, python-format
+msgid ""
+"%(host)s keeps a catalogue of its own, so what this account watched shows "
+"here. Only films and series do: anything else it logs stays on its server."
 msgstr ""
 
 #: fedi/templates/fedi/remote_profile.html

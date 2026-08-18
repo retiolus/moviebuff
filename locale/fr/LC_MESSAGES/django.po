@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-18 07:45+0200\n"
+"POT-Creation-Date: 2026-08-18 21:44+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -207,6 +207,16 @@ msgstr ""
 #: fedi/templates/fedi/remote_profile.html
 msgid "Open the original profile"
 msgstr "Ouvrir le profil d'origine"
+
+#: fedi/templates/fedi/remote_profile.html
+#, python-format
+msgid ""
+"%(host)s keeps a catalogue of its own, so what this account watched shows "
+"here. Only films and series do: anything else it logs stays on its server."
+msgstr ""
+"%(host)s tient son propre catalogue : ce que ce compte a vu s'affiche donc "
+"ici. Seuls les films et les séries : tout ce qu'il note d'autre reste sur son "
+"serveur."
 
 #: fedi/templates/fedi/remote_profile.html
 msgid ""

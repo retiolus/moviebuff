@@ -262,9 +262,46 @@ def advertises_moviebuff(data: dict) -> bool:
     return isinstance(name, str) and name.lower() == "moviebuff"
 
 
-def is_moviebuff_host(host: str) -> bool:
-    """Return ``True`` if ``host`` advertises MovieBuff via NodeInfo 2.1."""
-    cache_key = f"fedi:moviebuff-host:{host}"
+def advertises_catalogue(data: dict) -> bool:
+    """Return ``True`` if a NodeInfo document says the server keeps a catalogue.
+
+    ``neodb`` in ``protocols`` is the token a film and TV catalogue advertises
+    to be recognised as one — NeoDB's own, and this server's beside it. What it
+    buys a peer is the reading of its marks: a server that speaks it says what
+    somebody did with a work in terms this one can file.
+    """
+    protocols = data.get("protocols")
+    return isinstance(protocols, list) and "neodb" in protocols
+
+
+def _nodeinfo_href(links) -> str:
+    """Return the newest NodeInfo document a server's discovery names.
+
+    2.1 by preference and 2.0 when that is all there is — which is all NeoDB
+    offers, so a server looking only for the newer one decides that a running
+    catalogue is not one.
+    """
+    found = {}
+    for link in links if isinstance(links, list) else []:
+        href = link.get("href") if isinstance(link, dict) else None
+        rel = str(link.get("rel", "")) if isinstance(link, dict) else ""
+        if not isinstance(href, str) or not href:
+            continue
+        for version in ("2.1", "2.0"):
+            if rel.endswith(f"/{version}"):
+                found.setdefault(version, href)
+    return found.get("2.1") or found.get("2.0", "")
+
+
+def nodeinfo_of_host(host: str, endpoint: str = "") -> dict:
+    """Return a server's NodeInfo document, or an empty one when it has none.
+
+    Kept whole rather than read down to one answer on the way in: what a peer
+    says about itself is asked several questions — which software it runs, and
+    whether it keeps a catalogue — and fetching the same document once per
+    question is a request a peer does not owe us.
+    """
+    cache_key = f"fedi:nodeinfo:{host}"
     cached = cache.get(cache_key)
     if cached is not None:
         return cached
@@ -273,43 +310,43 @@ def is_moviebuff_host(host: str) -> bool:
         "Accept": "application/json",
         "User-Agent": settings.ACTIVITYPUB_USER_AGENT,
     }
+    document = {}
     try:
-        resp = requests.get(f"https://{host}/.well-known/nodeinfo", headers=headers, timeout=3)
-        resp.raise_for_status()
-        links = resp.json().get("links", [])
-        href = next(
-            (link.get("href") for link in links if str(link.get("rel", "")).endswith("/2.1")),
-            None,
-        )
-        if not href:
-            cache.set(cache_key, False, MOVIEBUFF_HOST_TTL)
-            return False
-        resp2 = requests.get(href, headers=headers, timeout=3)
-        resp2.raise_for_status()
-        data = resp2.json()
-        result = advertises_moviebuff(data)
+        if not endpoint:
+            resp = requests.get(f"https://{host}/.well-known/nodeinfo", headers=headers, timeout=3)
+            resp.raise_for_status()
+            endpoint = _nodeinfo_href(resp.json().get("links"))
+        if endpoint:
+            resp = requests.get(endpoint, headers=headers, timeout=3)
+            resp.raise_for_status()
+            read = resp.json()
+            document = read if isinstance(read, dict) else {}
     except (requests.RequestException, ValueError, KeyError):
-        result = False
-    cache.set(cache_key, result, MOVIEBUFF_HOST_TTL)
-    return result
+        document = {}
+    cache.set(cache_key, document, MOVIEBUFF_HOST_TTL)
+    return document
+
+
+def is_moviebuff_host(host: str) -> bool:
+    """Return ``True`` if ``host`` advertises MovieBuff via NodeInfo."""
+    return advertises_moviebuff(nodeinfo_of_host(host))
+
+
+def _actor_nodeinfo(actor_id: str, data: dict) -> dict:
+    """Return the NodeInfo document of the server an actor lives on."""
+    host = urlparse(actor_id).hostname or ""
+    endpoint = (data.get("endpoints") or {}).get("nodeinfo")
+    return nodeinfo_of_host(host, endpoint if isinstance(endpoint, str) else "")
 
 
 def is_moviebuff_actor(actor_id: str, data: dict) -> bool:
     """Return ``True`` if the remote actor advertises MovieBuff."""
-    nodeinfo = data.get("endpoints", {}).get("nodeinfo")
-    headers = {
-        "Accept": "application/json",
-        "User-Agent": settings.ACTIVITYPUB_USER_AGENT,
-    }
-    if nodeinfo:
-        try:
-            resp = requests.get(nodeinfo, headers=headers, timeout=3)
-            resp.raise_for_status()
-            return advertises_moviebuff(resp.json())
-        except requests.RequestException:
-            return False
-    host = urlparse(actor_id).hostname or ""
-    return is_moviebuff_host(host)
+    return advertises_moviebuff(_actor_nodeinfo(actor_id, data))
+
+
+def is_catalogue_actor(actor_id: str, data: dict) -> bool:
+    """Return ``True`` if the remote actor's server keeps a catalogue of works."""
+    return advertises_catalogue(_actor_nodeinfo(actor_id, data))
 
 
 class HttpSignatureError(Exception):
