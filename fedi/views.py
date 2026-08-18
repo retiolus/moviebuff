@@ -23,7 +23,8 @@ import time
 import uuid
 import logging
 import mimetypes
-from django.db.models import Count
+from django.db.models import Count, F
+from django.db.models.functions import Coalesce
 from django.db import transaction
 from .models import (
     FediFollower,
@@ -41,6 +42,7 @@ from .models import (
 )
 from users.models import get_or_create_profile
 from movies.models import Movie
+from .actors.document import actor_document
 from .utils import (
     HttpSignatureError,
     absolute_url,
@@ -87,6 +89,7 @@ from fedi.selectors import (
     reactions_for,
     relations_of,
     replies_under,
+    shared_rows,
 )
 from fedi.swr import schedule_revalidation
 from fedi.sse import event_stream
@@ -94,7 +97,12 @@ from fedi.actors.services import create_following, delete_following
 from fedi.services.addressing import recipients
 from fedi.services.webfinger import discover_actor
 from moviebuff.logs import log_evt
-from moviebuff.pagination import merge_newest_first, page_of, paged_render
+from moviebuff.pagination import (
+    merge_newest_first,
+    page_of,
+    page_window,
+    paged_render,
+)
 from moviebuff.shelves import (
     POSTERS,
     POSTERS_PER_PAGE,
@@ -180,14 +188,19 @@ def subscribed_timeline(request):
             )
         )
         .order_by("-created_at")
+        # ``at`` is what the three streams are put in order by, and each says it
+        # in its own terms: a post of ours was written the moment it was stored,
+        # a peer's says so itself, and a boost is new when it reaches us however
+        # old the post under it.
         .values(
             "id",
             "payload",
-            "created_at",
             "visibility",
             "actor__user__username",
             "actor__user__userprofile__avatar_url",
+            "actor__user__userprofile__display_name",
             "actor__actor_id",
+            at=F("created_at"),
         )
     )
     remote_qs = (
@@ -198,19 +211,23 @@ def subscribed_timeline(request):
                 payload__object__type="Note",
             )
         )
-        .order_by("-created_at")
+        .annotate(at=Coalesce("published_at", "created_at"))
+        .order_by("-at")
         .values(
             "id",
             "payload",
-            "created_at",
+            "at",
             "remote_actor__username",
             "remote_actor__display_name",
             "remote_actor__avatar_url",
             "remote_actor__id",
         )
     )
+    passed_on = shared_rows(
+        following_ids, page_window(request, TIMELINE_PAGE_SIZE)
+    )
     combined = merge_newest_first(
-        (local_qs, remote_qs), request, TIMELINE_PAGE_SIZE, key="created_at"
+        (local_qs, remote_qs, passed_on), request, TIMELINE_PAGE_SIZE, key="at"
     )
     for act in combined:
         act.setdefault("visibility", "public")
@@ -251,9 +268,11 @@ def subscribed_timeline(request):
         # A post of ours is at home under its own id; a peer's is drawn on a
         # page of this server's own, and that is the address the card carries.
         local_url = ""
+        shared_by = None
         if "actor__user__username" in act:
             author = local_author(
                 act["actor__user__username"],
+                display_name=act.get("actor__user__userprofile__display_name") or "",
                 avatar=act.get("actor__user__userprofile__avatar_url") or "",
             )
             visibility = act["visibility"]
@@ -266,17 +285,25 @@ def subscribed_timeline(request):
             )
             visibility = "public"
             local_url = reverse("remote_note", args=[act["id"]])
+            if act.get("shared_by__id"):
+                shared_by = remote_author(
+                    act["shared_by__id"],
+                    act["shared_by__username"],
+                    display_name=act.get("shared_by__display_name") or "",
+                    avatar=act.get("shared_by__avatar_url") or "",
+                )
         activities.append(
             build_card(
                 obj,
                 movie=movies.get(mid) if mid else None,
-                created=act["created_at"],
+                created=act["at"],
                 replies=reply_counts.get(obj.get("id"), 0),
                 thread=threads.get(obj.get("id")),
                 visibility=visibility,
                 author=author,
                 local_url=local_url,
                 reactions=reactions.get(obj.get("id")),
+                shared_by=shared_by,
             )
         )
     context = {
@@ -317,6 +344,7 @@ def local_timeline(request):
             "visibility",
             "actor__user__username",
             "actor__user__userprofile__avatar_url",
+            "actor__user__userprofile__display_name",
         )
     )
     page_obj, next_page_url = page_of(request, qs, TIMELINE_PAGE_SIZE)
@@ -363,6 +391,7 @@ def local_timeline(request):
                 visibility=act["visibility"],
                 author=local_author(
                     act["actor__user__username"],
+                    display_name=act.get("actor__user__userprofile__display_name") or "",
                     avatar=act.get("actor__user__userprofile__avatar_url") or "",
                 ),
                 reactions=reactions.get(obj.get("id")),
@@ -442,7 +471,9 @@ def remote_profile(request, actor_host, username):
     rows = notes.filter(action=desired_action) if desired_action else notes
     page_obj, next_page_url = page_of(
         request,
-        rows.order_by("-created_at").values("id", "payload", "created_at"),
+        rows.annotate(at=Coalesce("published_at", "created_at"))
+        .order_by("-at")
+        .values("id", "payload", "at"),
         TIMELINE_PAGE_SIZE,
     )
 
@@ -491,7 +522,7 @@ def remote_profile(request, actor_host, username):
             build_card(
                 obj,
                 movie=movies.get(mid) if mid else None,
-                created=act["created_at"],
+                created=act["at"],
                 replies=reply_counts.get(obj.get("id"), 0),
                 thread=threads.get(obj.get("id")),
                 author=author,
@@ -632,14 +663,14 @@ def _safe_next(request):
     return ""
 
 
-def _follow_response(request, panel, redirect_to, *, message=None):
+def _follow_response(request, panel, redirect_to, *, message=None, level=messages.SUCCESS):
     """Swap the button in place for HTMX, otherwise redirect with a toast."""
     if request.headers.get("HX-Request"):
         return render(
             request, "fedi/components/follow_button.html", {"follow": panel}
         )
     if message:
-        messages.success(request, message)
+        messages.add_message(request, level, message)
     # A follow acted on from a list belongs back on that list, not on the
     # profile of whoever was followed.
     return redirect(_safe_next(request) or redirect_to)
@@ -657,8 +688,17 @@ def follow_user(request, username):
 
     User = get_user_model()
     target = get_object_or_404(User, username=username)
-    create_following(request.user.fediactor, target.fediactor.actor_id)
+    sent = create_following(request.user.fediactor, target.fediactor.actor_id)
     panel = _local_follow_panel(request, target)
+    if sent is None:
+        return _follow_response(
+            request,
+            panel,
+            reverse("actor", args=[username]),
+            message=_("%(handle)s does not accept anything from this account.")
+            % {"handle": panel["handle"]},
+            level=messages.ERROR,
+        )
     return _follow_response(
         request,
         panel,
@@ -694,8 +734,19 @@ def follow_remote(request, actor_host, username):
     """
 
     actor_id = _resolve_remote_actor(actor_host, username)
-    create_following(request.user.fediactor, actor_id)
+    sent = create_following(request.user.fediactor, actor_id)
     panel = _remote_follow_panel(request, actor_host, username, actor_id=actor_id)
+    if sent is None:
+        # Their server has already said it will carry nothing between the two.
+        # Sending it anyway would show a request pending for ever.
+        return _follow_response(
+            request,
+            panel,
+            reverse("remote_profile", args=[actor_host, username]),
+            message=_("%(handle)s does not accept anything from this account.")
+            % {"handle": panel["handle"]},
+            level=messages.ERROR,
+        )
     return _follow_response(
         request,
         panel,
@@ -982,51 +1033,7 @@ def actor(request, username):
     if not settings.ACTIVITYPUB_ENABLED or not profile.fedi_enabled:
         raise Http404
 
-    actor = user.fediactor
-
-    actor_url = absolute_url(reverse("actor", args=[username]))
-    inbox_url = absolute_url(reverse("inbox", args=[username]))
-    outbox_url = absolute_url(reverse("outbox", args=[username]))
-    followers_url = absolute_url(reverse("followers", args=[username]))
-    following_url = absolute_url(reverse("following", args=[username]))
-    shared_inbox_url = absolute_url(reverse("shared_inbox"))
-
-    # Extend AS2 context to include a MovieBuff namespace and software hint.
-    # ActivityStreams 2.0 allows extension terms via JSON-LD contexts.
-    mb_ns = (settings.ACTIVITYPUB_DOMAIN.rstrip("/") or "https://example.com") + "/ns#"
-    data = {
-        "@context": [
-            "https://www.w3.org/ns/activitystreams",
-            # Defines publicKey/owner/publicKeyPem; a strict JSON-LD consumer
-            # drops those terms (and can't verify our signatures) without it.
-            "https://w3id.org/security/v1",
-            {"mb": mb_ns},
-        ],
-        "id": actor_url,
-        "type": "Person",
-        "preferredUsername": user.username,
-        "name": user.username,
-        "summary": "",
-        "url": actor_url,
-        "inbox": inbox_url,
-        "outbox": outbox_url,
-        "followers": followers_url,
-        "following": following_url,
-        "discoverable": actor.discoverable,
-        "manuallyApprovesFollowers": False,
-        "endpoints": {"sharedInbox": shared_inbox_url},
-        "publicKey": {
-            "id": f"{actor_url}#main-key",
-            "owner": actor_url,
-            "publicKeyPem": actor.public_key_pem,
-        },
-        # Non-standard extension to advertise the software name as a fallback.
-        "mb:software": "moviebuff",
-    }
-    if profile.avatar_url:
-        # ActivityStreams 2.0 Vocabulary §2.3 allows Actors to expose an ``icon``
-        # image representing the user.
-        data["icon"] = {"type": "Image", "url": profile.avatar_url}
+    data = actor_document(user, profile=profile, actor=user.fediactor)
 
     response = JsonResponse(data, content_type="application/activity+json")
     response["Vary"] = "Accept"
@@ -1035,12 +1042,12 @@ def actor(request, username):
         accept_header=request.META.get("HTTP_ACCEPT", ""),
         content_type="application/activity+json",
         vary_accept=True,
-        actor_id=actor_url,
-        inbox=inbox_url,
-        outbox=outbox_url,
-        followers=followers_url,
-        following=following_url,
-        public_key_id=f"{actor_url}#main-key",
+        actor_id=data["id"],
+        inbox=data["inbox"],
+        outbox=data["outbox"],
+        followers=data["followers"],
+        following=data["following"],
+        public_key_id=data["publicKey"]["id"],
         status=200,
         match_actor_href=True,
     )
@@ -1666,6 +1673,10 @@ def note_object(request, note_uuid):
             visibility=act.visibility,
             author=local_author(
                 getattr(owner, "username", ""),
+                display_name=getattr(
+                    getattr(owner, "userprofile", None), "display_name", ""
+                )
+                or "",
                 avatar=getattr(getattr(owner, "userprofile", None), "avatar_url", "")
                 or "",
             ),
@@ -1739,6 +1750,44 @@ def note_shares(request, note_uuid):
         "type": "Collection",
         "totalItems": shares_qs.count(),
         "items": [s.raw for s in shares_qs],
+    }
+    response = JsonResponse(data, content_type="application/activity+json")
+    response["Vary"] = "Accept"
+    return response
+
+
+def note_replies(request, note_uuid):
+    """Return the ``replies`` Collection for a local Note.
+
+    What a server that has come across one of our notes follows to find the
+    conversation under it. The entries are addresses and not the answers
+    themselves: most of a thread was written on other servers, and serving
+    their words from ours would be republishing them under our name.
+    """
+    if not settings.ACTIVITYPUB_ENABLED:
+        raise Http404
+
+    accept = request.META.get("HTTP_ACCEPT", "")
+    if "application/activity+json" not in accept and "application/ld+json" not in accept:
+        raise Http404
+
+    note_id = absolute_url(reverse("note_object", args=[note_uuid]))
+    if not local_note_activity(note_id):
+        raise Http404
+
+    # What answers this note, rather than everything in its thread: an answer to
+    # an answer belongs to the collection of the answer it names.
+    answers = (
+        FediReply.objects.filter(in_reply_to=note_id, deleted_at__isnull=True)
+        .order_by("published", "pk")
+        .values_list("ap_id", flat=True)
+    )
+    data = {
+        "@context": ["https://www.w3.org/ns/activitystreams"],
+        "id": absolute_url(reverse("note_replies", args=[note_uuid])),
+        "type": "Collection",
+        "totalItems": len(answers),
+        "items": list(answers),
     }
     response = JsonResponse(data, content_type="application/activity+json")
     response["Vary"] = "Accept"

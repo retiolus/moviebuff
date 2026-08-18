@@ -12,6 +12,7 @@ from django.utils import timezone
 
 from fedi.models import (
     FediActor,
+    FediBoost,
     FediFollower,
     FediFollowing,
     FediLike,
@@ -361,3 +362,48 @@ def reactions_for(note_ids, viewer_actor=None) -> dict:
                 if kind == wanted and note_id in tally:
                     tally[note_id][field] = True
     return tally
+
+
+def shared_rows(following_ids, limit: int) -> list[dict]:
+    """Return the posts those accounts passed on, shaped like their own posts.
+
+    A boost is a row in a table of its own — the post it carries belongs to
+    whoever wrote it — so it cannot be read by the query that reads the rest of
+    a feed. It is shaped here into the same keys instead, so that the merge
+    below and the loop that draws the cards need know nothing about it beyond
+    who passed it on.
+
+    A post by an account the reader already follows is left out: it reaches
+    them attributed to its author anyway, and a boost of it would be the same
+    post twice on one screen.
+    """
+    boosts = (
+        FediBoost.objects.filter(booster_id__in=following_ids)
+        .exclude(activity__remote_actor_id__in=following_ids)
+        .filter(
+            activity__type__in=["Create", "Update"],
+            activity__payload__object__type="Note",
+            # See the feeds: an answer is read under what it answers.
+            activity__payload__object__inReplyTo__isnull=True,
+        )
+        .select_related("activity", "activity__remote_actor", "booster")
+        .order_by("-created_at")[:limit]
+    )
+    return [
+        {
+            "id": boost.activity_id,
+            "payload": boost.activity.payload,
+            # When the boost reached us, not when the post was written: it is
+            # the passing on that is new, and a feed is ordered by what is new.
+            "at": boost.created_at,
+            "remote_actor__id": boost.activity.remote_actor_id,
+            "remote_actor__username": boost.activity.remote_actor.username,
+            "remote_actor__display_name": boost.activity.remote_actor.display_name,
+            "remote_actor__avatar_url": boost.activity.remote_actor.avatar_url,
+            "shared_by__id": boost.booster_id,
+            "shared_by__username": boost.booster.username,
+            "shared_by__display_name": boost.booster.display_name,
+            "shared_by__avatar_url": boost.booster.avatar_url,
+        }
+        for boost in boosts
+    ]

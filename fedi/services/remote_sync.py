@@ -46,24 +46,33 @@ CATCHUP_MAX_PAGES = 5
 HISTORY_MAX_PAGES = 40
 
 
-def actor_defaults(actor_id: str, data: dict) -> dict:
-    """Return the profile fields worth keeping for any remote actor."""
-    icon = data.get("icon")
+def actor_defaults(actor_id: str, data: dict, *, probe_software: bool = True) -> dict:
+    """Return the profile fields worth keeping for any remote actor.
+
+    ``probe_software`` off leaves ``is_moviebuff`` out of the result, for a
+    caller updating an actor already on file: which software a server runs does
+    not change because somebody edited their name, and finding out costs a
+    request to its nodeinfo.
+    """
+    from fedi.services.profiles import icon_url
+
     url = data.get("url")
     if isinstance(url, list):
         url = next((u for u in url if isinstance(u, str)), "")
     if isinstance(url, dict):
         url = url.get("href", "")
     fallback_name = urlparse(actor_id).path.rsplit("/", 1)[-1]
-    return {
+    defaults = {
         "username": data.get("preferredUsername") or fallback_name,
         "display_name": data.get("name") or data.get("preferredUsername") or "",
-        "avatar_url": icon.get("url", "") if isinstance(icon, dict) else "",
+        "avatar_url": icon_url(data),
         "summary": sanitize_remote_html(data.get("summary") or ""),
         "profile_url": url if isinstance(url, str) else "",
-        "is_moviebuff": is_moviebuff_actor(actor_id, data),
         "host": urlparse(actor_id).hostname or "",
     }
+    if probe_software:
+        defaults["is_moviebuff"] = is_moviebuff_actor(actor_id, data)
+    return defaults
 
 
 def _note_of(activity) -> tuple[str, dict] | None:
@@ -309,35 +318,41 @@ def sync_remote_actor(actor_id: str) -> dict:
     return result
 
 
+def remote_actor_for(actor_id: str) -> FediRemoteActor | None:
+    """Return the row for a peer's account, reading their profile if it is new."""
+    remote_actor = FediRemoteActor.objects.filter(id=actor_id).first()
+    if remote_actor is not None:
+        return remote_actor
+    try:
+        data = fetch_actor(actor_id)
+    except Exception as exc:
+        log_evt("remote.record.actor.failed", remote_actor=actor_id, error=str(exc))
+        return None
+    return FediRemoteActor.objects.create(
+        id=actor_id, **actor_defaults(actor_id, data)
+    )
+
+
 def record_remote_activity(remote_actor_id: str, activity: dict):
     """Store a Note that arrived in the inbox from an account we follow.
 
     Keyed on the activity id, so the same delivery twice leaves one row
-    (ActivityPub §7: delivery has to be idempotent).
+    (ActivityPub §7: delivery has to be idempotent) — and the row comes back
+    either way, because a caller filing something else against the note needs
+    it whether this delivery is the one that stored it or the second copy.
     """
     parsed = _note_of(activity)
     if parsed is None:
         return None
 
-    remote_actor = FediRemoteActor.objects.filter(id=remote_actor_id).first()
+    remote_actor = remote_actor_for(remote_actor_id)
     if remote_actor is None:
-        try:
-            data = fetch_actor(remote_actor_id)
-        except Exception as exc:
-            log_evt(
-                "remote.record.actor.failed",
-                remote_actor=remote_actor_id,
-                error=str(exc),
-            )
-            return None
-        remote_actor = FediRemoteActor.objects.create(
-            id=remote_actor_id, **actor_defaults(remote_actor_id, data)
-        )
+        return None
 
     ap_id, payload = parsed
-    if not _store(remote_actor, ap_id, payload):
-        return None
-    log_evt("remote.record.stored", remote_actor=remote_actor_id, ap_id=ap_id)
+    stored = _store(remote_actor, ap_id, payload)
+    if stored:
+        log_evt("remote.record.stored", remote_actor=remote_actor_id, ap_id=ap_id)
     return FediRemoteActivity.objects.filter(ap_id=ap_id).first()
 
 

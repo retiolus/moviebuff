@@ -20,6 +20,95 @@ MovieBuff is a Django-based web application that allows users to manage their mo
 
 MovieBuff exposes ActivityPub collections for the [Outbox](docs/activitypub/activitypub.html#outbox), [Inbox](docs/activitypub/activitypub.html#inbox) and [Followers collection](docs/activitypub/activitypub.html#followers) as defined in ActivityPub §5.1–§5.3. These endpoints allow federated servers to deliver and retrieve activities.
 
+### What an account looks like
+
+An account is served as an ActivityStreams `Person` at its actor address, built
+in one place (`fedi/actors/document.py`) so that the document fetched from that
+address and the one sent out when a profile changes are the same document.
+
+```json
+{
+  "@context": [
+    "https://www.w3.org/ns/activitystreams",
+    "https://w3id.org/security/v1",
+    {
+      "mb": "https://moviebuff.example/ns#",
+      "toot": "http://joinmastodon.org/ns#",
+      "schema": "http://schema.org#",
+      "PropertyValue": "schema:PropertyValue",
+      "value": "schema:value",
+      "discoverable": "toot:discoverable",
+      "indexable": "toot:indexable"
+    }
+  ],
+  "id": "https://moviebuff.example/users/alice",
+  "type": "Person",
+  "preferredUsername": "alice",
+  "name": "Alice B.",
+  "summary": "<p>Watches too much noir.</p>",
+  "url": "https://moviebuff.example/users/alice",
+  "published": "2026-01-04T18:22:31+00:00",
+  "inbox": "https://moviebuff.example/users/alice/inbox",
+  "outbox": "https://moviebuff.example/users/alice/outbox",
+  "followers": "https://moviebuff.example/users/alice/followers",
+  "following": "https://moviebuff.example/users/alice/following",
+  "discoverable": true,
+  "indexable": true,
+  "manuallyApprovesFollowers": false,
+  "endpoints": { "sharedInbox": "https://moviebuff.example/inbox" },
+  "publicKey": {
+    "id": "https://moviebuff.example/users/alice#main-key",
+    "owner": "https://moviebuff.example/users/alice",
+    "publicKeyPem": "-----BEGIN PUBLIC KEY-----…"
+  },
+  "icon": { "type": "Image", "mediaType": "image/png", "url": "https://gravatar.example/…" },
+  "attachment": [
+    { "type": "PropertyValue", "name": "Website",
+      "value": "<a href=\"https://alice.example\" rel=\"me nofollow noopener\">https://alice.example</a>" }
+  ],
+  "mb:software": "moviebuff"
+}
+```
+
+`name`, `summary` and `attachment` come from what the member wrote in Settings;
+the bio is stored as text and escaped here, so nothing a member types reaches a
+peer as markup. `icon` states a `mediaType` only when the address says what it
+is — a Gravatar URL carries no extension and serves whatever was uploaded.
+`discoverable` and `indexable` both follow the "let other servers find my
+account" switch. The same address answers HTML to a browser; the response
+carries `Vary: Accept`.
+
+When a member edits any of that in Settings, an `Update` carrying the whole
+document goes to their followers (ActivityPub §6.3) — the whole document,
+because an `Update` replaces the object it names and half a profile would show
+as half a profile. Editing something a peer holds no copy of, such as the
+interface language, sends nothing, and neither does an account whose federation
+switch is off. The `Update` is a push, not a record: it is written only when
+there is a follower to deliver it to, since the same document is always
+available from the actor address.
+
+The same thing arriving is read the same way. An `Update` whose object is an
+actor type (`Person`, `Service`, `Group`, `Organization`, `Application`) and
+whose id is the sender's own replaces what is held for that account — its name,
+its bio, its picture — on the stored profile and on every follower row pointing
+at it, and drops the cached copy of its document. It is not filed as a post. A
+`Delete` naming the sender rather than one of their notes is an account that has
+gone: the stored profile goes with everything cascading off it, both directions
+of the follow go, the marks they left here go, and their replies are tombstoned
+so the same `Delete` arriving twice is answered without a lookup.
+
+A `Block` from a peer (ActivityPub §7.5) severs the relationship in both
+directions at once — they stop receiving what the member posts, and the member
+stops following them — and is recorded, so a follow sent afterwards is refused
+here with a message rather than left pending against a server that will never
+answer it. It is never answered: a `Block` is a statement, not a request. An
+`Undo` of one lifts it; the follows it severed do not come back. Blocking *from*
+here is not implemented — there is no way for a member to ask for one.
+
+Not implemented yet: `Move` (account migration — the `alsoKnownAs` and `movedTo`
+properties are neither published nor read), and locked accounts, which is why
+`manuallyApprovesFollowers` is stated as `false` rather than made a setting.
+
 ### ActivityStreams examples
 
 MovieBuff invents no activity type. Everything it publishes is a `Create` — or
@@ -163,9 +252,20 @@ After that, notes arrive by delivery: `Create`, `Update` and `Delete` are accept
 
 Most of those arrive at `POST /inbox`, the shared inbox, which every peer prefers because one copy there stands for the whole server (ActivityPub §7.1.3). Working out who a copy is for takes three questions, and a delivery belongs to the accounts any of them names: who it **addresses**, meaning an account written into `to` or `cc`; whose **audience** it addresses, meaning the public collection or the sender's own followers, which stand for everyone here who follows them; and what it is **about**, since a `Follow` and the `Accept`, `Reject` or `Undo` that answer one carry no addressing whatsoever, and a `Like` or an `Announce` names the note it marks rather than the account that wrote it. None of that dereferences a remote address: a collection URL arriving in a request is a name to read, never one to dial. One delivery costs its sender one turn of the inbox rate limit however many accounts it reaches, or a peer with an audience here would lock itself out on a single post.
 
-Notes gathered this way feed the "subscribed" timeline and the remote profile's Activity, Watched and Watchlist tabs, ordered by creation time and deduplicated by object identifier. Local activities in that timeline are filtered to public and followers-only; remote ones are shown as received, since a remote server sends only what it has decided we may see.
+Notes gathered this way feed the "subscribed" timeline and the remote profile's Activity, Watched and Watchlist tabs, deduplicated by object identifier. Local activities in that timeline are filtered to public and followers-only; remote ones are shown as received, since a remote server sends only what it has decided we may see.
+
+A peer's posts are ordered by **when the note says it was written**, never by when this server stored it. The two are not merely different, they run in opposite directions: an outbox is served newest first, so a walk that reads one stores the newest post first and the oldest last, and ordering by arrival turns an account's history upside down — a post from last week sitting above one from this morning. The written time is read off the note as it arrives and kept in a column of its own, capped at the moment the row landed here, because a note claiming to have been written tomorrow is one this server has already disproved by holding it today. A post that names no time at all falls back to its arrival, which is the closest we can get. Posts of this server's own are ordered by their own creation, which is when they were written.
 
 A `Like` or an `Announce` on a local note is kept whoever left it — somebody who likes a post is not somebody this server follows — and published by the note's `likes` and `shares` collections (ActivityPub §5.7 and §5.8). A mark naming a note this server does not serve is acknowledged and dropped, so the collections cannot be filled with marks on objects nobody here published; the same mark twice leaves one row, keyed on its id; and an `Undo` takes back only what its own sender left.
+
+An `Announce` naming a post on some *third* server is not a mark on anything of ours — it is the boost itself, and it reaches the timeline of everyone who follows the account that sent it. Four things are true of one that is kept:
+
+- **The post is read from its own address**, never from a copy the boost carried. An `Announce` is not a licence to publish under the name of the account it names, and an embedded object is whatever the booster's server chose to write. The author it claims must live on the same host as the post, or the boost is dropped.
+- **It is stored under whoever wrote it**, not under whoever passed it on, so a page of somebody's films holds what they watched. The card names the author, and says above it who shared it.
+- **Only a note that marks a title is kept.** A boost carries whatever its author felt like boosting; a movie log is not a place to store strangers' posts about anything at all, and one about nothing we catalogue is acknowledged and dropped without being stored.
+- **Nobody's reading list arrives unasked.** The account that sent it has to be one somebody here follows, and that is checked before any fetch — otherwise a stranger could make this server dial an address of their choosing. A post by an account the reader already follows is left out of their timeline, since it reaches them attributed to its author anyway.
+
+An `Undo` of the `Announce` drops the boost and leaves the post, which was never the booster's to withdraw. A `Delete` from the author drops both.
 
 ### Answering, liking and boosting from here
 
@@ -173,9 +273,17 @@ The same three verbs go the other way. `POST /posts/like`, `POST /posts/boost` a
 
 - A **`Like`** is addressed to the account the post is attributed to and to nobody else. Its id is a fragment of the actor document (`<actor>#likes/<uuid>`), the form Mastodon mints and peers send us; it is never dereferenced, only named by the `Undo` that takes it back.
 - An **`Announce`** is a post of its own: `to` the public collection, `cc` the sender's followers and the original author, carrying a `published` time — a server handed one without it has nowhere to file it. It is delivered through the same retrying fanout every post uses, and appears in the actor's outbox.
-- A **reply** is a `Create` carrying a `Note` with `inReplyTo`, addressed to the post's author and `cc` public. It is not fanned out to followers, and it is filtered out of the timelines and the profile pages: an answer is read under what it answers.
+- A **reply** is a `Create` carrying a `Note` with `inReplyTo`, addressed `to` whoever wrote the thing being answered — which is not the thread's owner once an answer answers another answer — with the thread's owner in `cc` beside the public collection. It carries a `Mention` tag for each of them: addressing alone puts the answer in an inbox, but Mastodon builds the notification out of the tag, so without it the answer arrives and is never shown. It is delivered to each named account, not fanned out to followers, and it is filtered out of the timelines and the profile pages: an answer is read under what it answers.
 
 Taking a mark back sends the `Undo` that names the activity that made it (ActivityPub §7.12), to the same recipients; an `Undo` of an `Announce` also marks the boost deleted so it stops being served.
+
+Every note this server publishes — a viewing, a watchlist entry, a show, and an answer, which is a note like any other — names three collections, and each is served:
+
+- `GET /notes/<uuid>/likes` — ActivityPub §5.7, the `Like` activities peers sent for it.
+- `GET /notes/<uuid>/shares` — ActivityPub §5.8, the `Announce` activities.
+- `GET /notes/<uuid>/replies` — the answers to *that* note: an answer to an answer belongs to the collection of the answer it names, not to the one at the root. The entries are addresses rather than the answers themselves, because most of a thread was written on other servers and serving their words from ours would be republishing them under our name. This is what a server that comes across one of our posts follows to find the conversation under it; without it, every post of ours read elsewhere as one nobody had said anything about.
+
+All three answer only to an ActivityStreams `Accept`, and only for a note this server actually published.
 
 A post that came from another server is drawn on a page of this one, at `/posts/<id>`, which is what "open on this server" opens and what a reply or a like of ours hangs from. The page names the original as its `rel="canonical"` and says plainly that only the part of the conversation that reached this server is shown. Counts under such a post are what this server knows — its own members' marks, plus what peers delivered here — and not what the original server would show.
 
@@ -216,6 +324,8 @@ Alongside movies, MovieBuff tracks television. A show, its seasons and its episo
 Finding a title is **one search for the whole catalogue**. The field at the top of every page and `GET /search/` look for movies and series together, ranked in a single list over TMDB's `/search/multi`; a `type=movie` or `type=tv` filter narrows it to one kind when the reader wants, and the `@` prefix still searches people. The movie- and show-only search addresses redirect here. A member's own page is unified the same way: the **Watched** and **Watchlist** tabs hold films and shows side by side, ordered together and marked by a small corner icon, a show sitting under the tab its shelf names.
 
 Tracking is shaped like a movie's, carried up the tree. **Marking watched** opens a picker — the film log form with a checklist above it: a show lists its seasons, a season its episodes, each ticked when already watched and, on a first mark, every released season but the specials. A season not out yet, one with no episodes, or one still airing is left for the member to pick, and an episode still to come is never ticked even in a season marked whole. Saving logs the checked episodes and clears the rest, and the picker opens in a dialog where there is script (its own page otherwise, and an episode row's Edit loads it through HTMX). One log per member and subject carries the date, an optional half-star rating and a review; a season's or a show's rating folds in the grades below it, as a display figure only. A member also keeps a **watchlist** and, secondary to it, a *watching* or *dropped* standing — set by hand, never advanced by logging. Progress ("12 of 40 episodes") is derived from what has been logged, so a season watched through its show reads as watched with no shelf of its own; the specials are left out of a show's progress unless the member opts in. A show finished before a new season aired is nudged rather than left reading complete.
+
+**A season is dated by the day it was finished, not the day it was marked.** A run still airing can only be marked as far as it has aired, so a member who marks a season part-way through finishes it weeks later, one episode at a time — and the viewing went on saying it was watched the day they started, here and on every server the note had reached. Logging the episode that completes a season now moves that season's viewing to its day, and the note is rewritten in place, so a peer receives an `Update` of the mark they already hold rather than a second viewing of the same season. The same rule runs one level up for a show. Only a viewing the member already holds is moved, and only forwards: ticking an episode is not a way of claiming the season, a season logged after its last episode was seen keeps the day the member gave it, and an import — which promises to touch nothing already recorded — moves nothing.
 
 A TV mark federates the way a film's does, and a binge travels as **one note, not one per episode**: marking a season or a show logs a single subject-level viewing — the analogue of a film's `Watched` — while the episodes under it are ticked off silently. The note carries the standing as a `watchState` (wishlist/progress/complete/dropped) and a viewing's `startTime`, and the show, season or episode is served as a `TVShow`/`TVSeason`/`TVEpisode` object (NeoDB's types) at its own address when a peer asks for it that way. A note resolves to the same subject on any server by the show's TMDB id and the season and episode numbers laid over it, so a mark from an account someone here follows is filed under the local subject and shown on its page under "From other servers" and in the subscribed feed. Taking a mark back at the level that published it deletes that note; clearing a child only drops a silent tick, so the parent's note stays. Each side leaves the other's notes alone: a film note is not a TV mark, and the fanout obeys the same per-member federation switches. TMDB stays the only catalogue source.
 

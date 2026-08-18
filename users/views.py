@@ -17,8 +17,7 @@ from django.utils.functional import SimpleLazyObject
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
 from uuid import uuid4
-from hashlib import md5
-from .forms import RegisterForm
+from .forms import ProfileForm, RegisterForm
 from movies.models import Watchlist, CustomWatchlist, CustomWatchlistItem, Movie
 from movies.selectors import watched_movies
 from tv.selectors import watched_shows, watchlist_shows
@@ -133,17 +132,17 @@ def search_profiles(request, query=None):
                     actor=actor, state=FediFollowing.ACCEPTED
                 ).count()
             profile = get_or_create_profile(user)
-            avatar_url = profile.avatar_url or ""
-            if not avatar_url:
-                email_hash = md5((user.email or "").lower().encode("utf-8")).hexdigest()
-                avatar_url = (
-                    f"{settings.GRAVATAR_AVATAR_ENDPOINT}{email_hash}?{settings.GRAVATAR_AVATAR_PARAMS}"
-                )
             results.append(
                 {
                     "username": user.username,
-                    "display_name": user.username,
-                    "avatar_url": avatar_url,
+                    "display_name": profile.name,
+                    # Whatever the member set, and nothing when they set
+                    # nothing: the row falls back to the same drawn placeholder
+                    # their own page uses. It used to fall back to Gravatar,
+                    # keyed on a hash of their address — which handed that hash
+                    # to a third party for every stranger who searched, on
+                    # behalf of members who had never asked for a picture.
+                    "avatar_url": profile.avatar_url or "",
                     "description": "",
                     "followers": followers,
                     "following": following,
@@ -410,9 +409,11 @@ def _activity_page(request, actor, *, include_followers: bool, shelf: str = ""):
     }
 
     owner = getattr(actor, "user", None)
+    owner_profile = getattr(owner, "userprofile", None)
     author = local_author(
         getattr(owner, "username", ""),
-        avatar=getattr(getattr(owner, "userprofile", None), "avatar_url", "") or "",
+        display_name=getattr(owner_profile, "display_name", "") or "",
+        avatar=getattr(owner_profile, "avatar_url", "") or "",
     )
     viewer = acting_actor(request)
     threads = replies_under(note_ids, viewer)
@@ -643,6 +644,7 @@ def settings_view(request):
     tab = request.POST.get("tab") or request.GET.get("tab", "account")
     if tab not in SETTINGS_TABS:
         tab = "account"
+    profile_form = ProfileForm(instance=profile)
 
     if request.method == "POST":
         updated_fields = []
@@ -656,18 +658,29 @@ def settings_view(request):
                     setattr(profile, field, value)
                     updated_fields.append(field)
         elif tab == "account":
-            if "gravatar_slug" in request.POST:
-                slug = request.POST.get("gravatar_slug", "").strip()
-                if profile.gravatar_slug != slug:
-                    profile.gravatar_slug = slug or None
-                    updated_fields.append("gravatar_slug")
-                    if slug:
-                        if profile.update_avatar_from_gravatar():
-                            messages.success(request, _("Picture updated from Gravatar."))
-                        else:
-                            messages.error(
-                                request, _("That Gravatar profile could not be read.")
-                            )
+            profile_form = ProfileForm(request.POST, instance=profile)
+            if not profile_form.is_valid():
+                # Back to the panel with the complaint next to the field that
+                # caused it, rather than a redirect that throws away what was
+                # typed and says only that something was wrong.
+                return render(
+                    request,
+                    "users/settings.html",
+                    {"profile": profile, "tab": tab, "profile_form": profile_form},
+                )
+            # Validating wrote the cleaned values onto ``profile``; what is
+            # saved is settled below, once the rest of the panel has had its
+            # say, so the whole form is one write.
+            updated_fields.extend(profile_form.changed_data)
+            if "gravatar_slug" in profile_form.changed_data and profile.gravatar_slug:
+                if profile.update_avatar_from_gravatar():
+                    # Written by the single save below, with the rest of the
+                    # panel, so followers hear of the new picture and the new
+                    # name in one Update rather than two.
+                    updated_fields.append("avatar_url")
+                    messages.success(request, _("Picture updated from Gravatar."))
+                else:
+                    messages.error(request, _("That Gravatar profile could not be read."))
             # A switch off sends nothing, so read from what the form carries.
             specials = "progress_includes_specials" in request.POST
             if profile.progress_includes_specials != specials:
@@ -696,7 +709,7 @@ def settings_view(request):
             set_language_cookie(response, profile.language)
         return response
 
-    context = {"profile": profile, "tab": tab}
+    context = {"profile": profile, "tab": tab, "profile_form": profile_form}
     if tab == "import":
         context.update(_import_panel(request.user))
     return render(request, "users/settings.html", context)

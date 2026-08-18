@@ -281,17 +281,28 @@ class FediRemoteActivity(models.Model):
     # from 2023 belongs among the things of 2023.
     marked_at = models.DateTimeField(null=True, blank=True)
     rating = models.FloatField(null=True, blank=True)
+    # When the note says it was written. ``created_at`` says when this server
+    # stored the row, which is not the same thing and is not even in the same
+    # order: an outbox is served newest first, so a walk that reads one stores
+    # the newest post first and the oldest last. Ordering a page of somebody's
+    # posts by arrival therefore turns their history upside down. Never later
+    # than the row landed here — a note claiming to have been written tomorrow
+    # is one this server has already disproved by holding it today.
+    published_at = models.DateTimeField(null=True, blank=True, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         indexes = [
             models.Index(fields=["remote_actor", "-created_at"]),
+            # How a page of somebody's posts is read: theirs, newest written
+            # first.
+            models.Index(fields=["remote_actor", "-published_at"]),
         ]
 
     def save(self, *args, **kwargs):
         # Imported here and not at module scope: what reads a note imports what
         # stores one, so naming it up here would close the circle.
-        from fedi.cards import note_action, note_moment, note_rating
+        from fedi.cards import note_action, note_moment, note_published, note_rating
         from fedi.shelves import title_named_by
 
         self.object_id = note_id_of(self.payload)
@@ -300,6 +311,10 @@ class FediRemoteActivity(models.Model):
         self.action = note_action(obj) if obj else ""
         self.marked_at = note_moment(obj) if obj else None
         self.rating = note_rating(obj) if obj else None
+        # ``created_at`` is not readable here on an insert — the column is filled
+        # as the row goes out — so the ceiling is now, which is the same instant
+        # to within the write.
+        self.published_at = note_published(obj, timezone.now()) if obj else None
         # Whatever the payload names and this server already holds. A title it
         # names and we have never seen is filed by the ingestion that fetches it,
         # once it exists — see fedi.services.remote_sync.
@@ -311,11 +326,46 @@ class FediRemoteActivity(models.Model):
                 "object_id",
                 "action",
                 "marked_at",
+                "published_at",
                 "rating",
                 "movie",
                 "show",
             ]
         super().save(*args, **kwargs)
+
+
+class FediBoost(models.Model):
+    """A post a followed account passed on, written by somebody else.
+
+    The post itself is stored the way any other is — under the account that
+    wrote it, so a page of somebody's films holds what they watched and not
+    what a reader of theirs happened to pass on. This row is the passing on:
+    who did it, and which post, and nothing of the post itself.
+
+    Keyed on the ``Announce``, because that is what an ``Undo`` names when the
+    boost is taken back (ActivityPub §7.12), and because the same delivery
+    twice has to leave one row.
+    """
+
+    ap_id = models.URLField(unique=True)
+    booster = models.ForeignKey(
+        FediRemoteActor, on_delete=models.CASCADE, related_name="boosts"
+    )
+    activity = models.ForeignKey(
+        FediRemoteActivity, on_delete=models.CASCADE, related_name="boosts"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        indexes = [
+            # How a feed reads them: everything the accounts on it passed on,
+            # newest first.
+            models.Index(fields=["booster", "-created_at"]),
+        ]
+
+    def __str__(self) -> str:  # pragma: no cover - trivial
+        return f"Announce<{self.ap_id}> → {self.activity_id}"
 
 
 class FediRemoteReview(models.Model):
@@ -496,6 +546,31 @@ class FediShare(models.Model):
 
     def __str__(self):  # pragma: no cover - trivial
         return f"Share<{self.ap_id}> → {self.parent_note_id}"
+
+
+class FediBlock(models.Model):
+    """A peer who has blocked one of this server's accounts (ActivityPub §7.5).
+
+    Only that direction. A ``Block`` arriving here is somebody else's server
+    saying it will no longer carry anything between the two, so the follow goes
+    both ways at once — and the row stays behind so a member cannot spend the
+    next month with a follow request that will never be answered.
+    """
+
+    actor = models.ForeignKey(FediActor, on_delete=models.CASCADE, related_name="blocked_by")
+    remote_actor_id = models.URLField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["actor", "remote_actor_id"], name="uniq_block_of_actor"
+            ),
+        ]
+
+    def __str__(self) -> str:  # pragma: no cover - trivial
+        return f"Block<{self.remote_actor_id} → {self.actor_id}>"
 
 
 class FediMark(models.Model):

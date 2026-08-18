@@ -38,6 +38,15 @@ def _page_number(request, param: str) -> int:
     return asked if asked > 0 else 1
 
 
+def page_window(request, per_page, *, param="page") -> int:
+    """How far into a stream the page being asked for reaches.
+
+    What a caller shaping its rows in Python needs in order to read no more of
+    them than the merge below is going to keep.
+    """
+    return per_page * _page_number(request, param) + 1
+
+
 def merge_newest_first(streams, request, per_page, *, key, param="page") -> list:
     """Interleave several ordered streams, reading only as far as the page asked.
 
@@ -48,7 +57,7 @@ def merge_newest_first(streams, request, per_page, *, key, param="page") -> list
     them is asked for. One row beyond is read as well — it is what tells the
     marker at the bottom of the list whether there is more to come.
     """
-    window = per_page * _page_number(request, param) + 1
+    window = page_window(request, per_page, param=param)
     rows = [row for stream in streams for row in stream[:window]]
     rows.sort(key=lambda row: row[key], reverse=True)
     return rows

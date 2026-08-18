@@ -1,6 +1,5 @@
 from datetime import date
 import uuid
-import hashlib
 from unittest.mock import patch, Mock
 
 from django.conf import settings
@@ -388,15 +387,16 @@ class ProfileSearchTests(TestCase):
         resp = self.client.get(url, {"q": f"@{self.user.username}"})
         self.assertContains(resp, profile.avatar_url)
 
-    def test_search_profiles_uses_gravatar_fallback(self):
+    def test_a_member_without_a_picture_is_not_looked_up_at_gravatar(self):
         url = reverse("search")
         resp = self.client.get(url, {"q": f"@{self.user.username}"})
-        email_hash = hashlib.md5(self.user.email.lower().encode("utf-8")).hexdigest()
-        expected = f"https://gravatar.com/avatar/{email_hash}?s=400&d=mp&r=g"
-        self.assertIn(
-            expected,
-            resp.content.decode().replace("&amp;", "&"),
-        )
+
+        # A row used to fall back to a Gravatar keyed on a hash of the member's
+        # address, which handed that hash to a third party for every stranger
+        # who searched — for members who had never asked for a picture. The
+        # drawn placeholder their own page uses stands in instead.
+        self.assertNotIn("gravatar.com", resp.content.decode())
+        self.assertContains(resp, "bi-person-circle")
 
 
 @override_settings(
@@ -477,8 +477,10 @@ class GravatarTests(TestCase):
             "hash": "abc123",
         }
         profile = self.user.userprofile
-        profile.update_avatar_from_gravatar()
-        profile.refresh_from_db()
+        # It points the picture without writing it: the caller is saving a form
+        # and does the one write, so followers hear about the new picture and
+        # whatever else moved in the same Update.
+        self.assertTrue(profile.update_avatar_from_gravatar())
         self.assertEqual(
             profile.avatar_url,
             "https://gravatar.com/avatar/abc123?s=400&d=mp&r=g",

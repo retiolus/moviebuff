@@ -302,6 +302,7 @@ def build_card(
     author: dict | None = None,
     local_url: str = "",
     reactions: dict | None = None,
+    shared_by: dict | None = None,
 ) -> dict:
     """Return everything a card needs, read from the note's fields.
 
@@ -312,18 +313,25 @@ def build_card(
     A note that is a TV mark rather than a movie one is drawn the same way, from
     the show/season/episode it names — the one shape both feeds and both pages
     read a card in.
+
+    ``shared_by`` is whoever passed the post on, when it reached the reader that
+    way. It says nothing about the post and everything about why it is here, so
+    it is drawn above the card rather than inside it.
     """
     if movie is None and is_tv_note(obj):
-        return _tv_card(
-            obj,
-            created=created,
-            replies=replies,
-            thread=thread,
-            visibility=visibility,
-            author=author,
-            local_url=local_url,
-            reactions=reactions,
-        )
+        return {
+            **_tv_card(
+                obj,
+                created=created,
+                replies=replies,
+                thread=thread,
+                visibility=visibility,
+                author=author,
+                local_url=local_url,
+                reactions=reactions,
+            ),
+            "shared_by": shared_by or {},
+        }
 
     action = note_action(obj)
     note_id = obj.get("id") or ""
@@ -401,6 +409,7 @@ def build_card(
         # falls back to the peer's own address, and a trail that walks off the
         # site is worse than one that stops.
         "local_href": movie_page,
+        "shared_by": shared_by or {},
     }
 
 

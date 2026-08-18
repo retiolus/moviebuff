@@ -17,7 +17,7 @@ def _is_local(actor_id: str) -> bool:
 
 
 @transaction.atomic
-def create_following(actor: FediActor, target_actor_id: str) -> FediFollowing:
+def create_following(actor: FediActor, target_actor_id: str) -> FediFollowing | None:
     """Follow ``target_actor_id`` on behalf of ``actor``.
 
     Handles both local and remote follows. When the target actor is local the
@@ -26,7 +26,15 @@ def create_following(actor: FediActor, target_actor_id: str) -> FediFollowing:
     Remote follows record the request first and hand the ``Follow`` to a worker,
     staying ``pending`` until an ``Accept`` comes back (ActivityPub §7.1
     *Following*).
+
+    Returns ``None`` when that account has blocked this one: their server has
+    already said it will carry nothing between the two, so sending the Follow
+    would leave a request pending against an answer that is never coming.
     """
+    from fedi.services.profiles import blocks
+
+    if blocks(actor, target_actor_id):
+        return None
 
     if _is_local(target_actor_id):
         target = FediActor.objects.get(actor_id=target_actor_id)
