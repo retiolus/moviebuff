@@ -40,6 +40,49 @@ ActivityStreams 2.0 Core §5 (*Extensibility*).
 Both appear only on the note for a viewing. A note announcing a watchlist
 addition never carries them.
 
+## `relatedWith` — the mark itself
+
+`rating` and `review` above are MovieBuff's own spelling, read by MovieBuff
+peers. A catalogue server reads the same mark from `relatedWith`, a list of
+pieces beside the `tag` that names the work. This vocabulary is not ours: it is
+NeoDB's, reused rather than reinvented, on the same reasoning as `Movie`,
+`imdb` and `external_resources`.
+
+```json
+{
+  "type": "Note",
+  "tag": [{ "type": "Movie", "href": "https://moviebuff.example/movies/details/123/" }],
+  "relatedWith": [
+    { "id": "https://moviebuff.example/notes/<uuid>#status", "type": "Status", "status": "complete",
+      "withRegardTo": "https://moviebuff.example/movies/details/123/",
+      "attributedTo": "https://moviebuff.example/users/alice",
+      "href": "https://moviebuff.example/notes/<uuid>",
+      "published": "2026-08-11T09:15:00+00:00" },
+    { "id": "https://moviebuff.example/notes/<uuid>#rating", "type": "Rating",
+      "value": 4.5, "best": 5, "worst": 0, "withRegardTo": "…", "published": "…" },
+    { "id": "https://moviebuff.example/notes/<uuid>#comment", "type": "Comment",
+      "content": "Still the slowest hour I would happily lose again.",
+      "withRegardTo": "…", "published": "…" }
+  ]
+}
+```
+
+- `Status` is always present; `status` is one of `wishlist`, `progress`,
+  `complete`, `dropped`. A film's mark uses the same four words a show's does,
+  while `movieAction` (`watched` / `watchlist`) is still published beside it.
+- `Rating` appears only when a grade was given, and always declares the scale it
+  was given on. A reader normalizes from `best` and `worst`, and assumes bounds
+  of its own when they are missing.
+- `Comment` appears only when something was written.
+- `id` and `published` are on every piece: a reader reaches for both without
+  checking first.
+
+A piece's `id` is a fragment of the note's own address. The statement has no
+page of its own here, and dereferencing it lands on the note it was made in.
+
+Films and shows are broken into pieces by one module, `fedi/services/pieces.py`,
+so the two cannot drift apart again.
+
 Every published note also references its interaction collections
 (ActivityPub §5.7, §5.8), which a peer may dereference:
 

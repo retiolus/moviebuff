@@ -12,16 +12,24 @@ from __future__ import annotations
 from django.utils.dateparse import parse_datetime
 
 from fedi.services.movies import MAX_REVIEW_CHARS, _as_int, rating_of, watched_date_of
+from fedi.services.pieces import (
+    TVEPISODE_TYPE,
+    TVSEASON_TYPE,
+    TVSHOW_TYPE,
+    WIRE_COMPLETE,
+    WIRE_DROPPED,
+    WIRE_PROGRESS,
+    WIRE_STATES,
+    WIRE_WISHLIST,
+)
 from fedi.utils import absolute_url
 from moviebuff.catalogues import CATALOGUES, TV, catalogue_urls
 
 AS2 = "https://www.w3.org/ns/activitystreams"
 
-# The types NeoDB gives a series and its parts. Reused rather than minted, so the
-# other federated catalogue can read them; NeoDB folds anime into these too.
-TVSHOW_TYPE = "TVShow"
-TVSEASON_TYPE = "TVSeason"
-TVEPISODE_TYPE = "TVEpisode"
+# The types a series and its parts wear on the wire, laid over the levels this
+# app names them by. The names themselves are a catalogue's, not ours — see
+# :mod:`fedi.services.pieces`, where both domains take them from.
 LEVEL_TYPES = {"show": TVSHOW_TYPE, "season": TVSEASON_TYPE, "episode": TVEPISODE_TYPE}
 TYPE_LEVELS = {ap_type: level for level, ap_type in LEVEL_TYPES.items()}
 TV_TAG_TYPES = frozenset(LEVEL_TYPES.values())
@@ -29,11 +37,6 @@ TV_TAG_TYPES = frozenset(LEVEL_TYPES.values())
 # What a TV note records, said outright beside the prose (AS2 §3.3): the wire
 # spelling of a shelf state, so a peer need not read a sentence to know it.
 WATCH_STATE_FIELD = "watchState"
-WIRE_WISHLIST = "wishlist"
-WIRE_PROGRESS = "progress"
-WIRE_COMPLETE = "complete"
-WIRE_DROPPED = "dropped"
-WIRE_STATES = frozenset({WIRE_WISHLIST, WIRE_PROGRESS, WIRE_COMPLETE, WIRE_DROPPED})
 
 # The catalogue's shelf words on the left, NeoDB's wire words on the right. This
 # mapping is the only place the two vocabularies meet: a show is "watchlist" and

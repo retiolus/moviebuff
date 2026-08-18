@@ -11,8 +11,9 @@ from django.utils.html import escape
 
 from activities.utils import build_activity_content
 from fedi.models import FediActivity
-from fedi.services.movies import ACTION_FIELD, WATCHED, WATCHLIST, movie_tag
+from fedi.services.movies import ACTION_FIELD, ACTION_TO_WIRE, WATCHED, WATCHLIST, movie_tag
 from fedi.services.notes import note_collections
+from fedi.services.pieces import attach_pieces
 from fedi.utils import absolute_url, ap_actor, enqueue_fanout, should_publish_event
 
 from .models import Watched, Watchlist
@@ -114,6 +115,11 @@ def _upsert_review_note(user, movie, watched):
         payload["published"] = watched.activity.payload.get("published", now)
         payload["updated"] = now
 
+    # After the times are settled and before the payload is stored: a piece
+    # wears the note's own published and updated, and a catalogue keeps the
+    # newest of two marks by comparing them.
+    attach_pieces(note, ACTION_TO_WIRE[WATCHED])
+
     if is_update:
         act = watched.activity
         act.ap_id = activity_id
@@ -193,6 +199,7 @@ def _create_note(user, content, attachment_url=None, kind=None, movie=None, acti
     if action:
         # See ``_upsert_review_note``: what the note records, not left to prose.
         note[ACTION_FIELD] = action
+        attach_pieces(note, ACTION_TO_WIRE.get(action, ""))
     if attachment_url:
         note["attachment"] = _build_attachment(attachment_url, movie)
 

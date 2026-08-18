@@ -143,6 +143,21 @@ itself.
     ],
     "rating": 4.5,
     "review": "Still the slowest hour I would happily lose again.",
+    "relatedWith": [
+      { "id": "https://moviebuff.example/notes/<uuid>#status", "type": "Status", "status": "complete",
+        "withRegardTo": "https://moviebuff.example/movies/details/123/",
+        "attributedTo": "https://moviebuff.example/users/alice",
+        "href": "https://moviebuff.example/notes/<uuid>", "published": "2026-08-11T09:15:00+00:00" },
+      { "id": "https://moviebuff.example/notes/<uuid>#rating", "type": "Rating", "value": 4.5, "best": 5, "worst": 0,
+        "withRegardTo": "https://moviebuff.example/movies/details/123/",
+        "attributedTo": "https://moviebuff.example/users/alice",
+        "href": "https://moviebuff.example/notes/<uuid>", "published": "2026-08-11T09:15:00+00:00" },
+      { "id": "https://moviebuff.example/notes/<uuid>#comment", "type": "Comment",
+        "content": "Still the slowest hour I would happily lose again.",
+        "withRegardTo": "https://moviebuff.example/movies/details/123/",
+        "attributedTo": "https://moviebuff.example/users/alice",
+        "href": "https://moviebuff.example/notes/<uuid>", "published": "2026-08-11T09:15:00+00:00" }
+    ],
     "attachment": [
       { "type": "Document", "mediaType": "image/jpeg", "url": "https://image.tmdb.org/…", "name": "Poster: Stalker" }
     ],
@@ -187,7 +202,6 @@ it has already been paired with:
   ]
 }
 ```
-
 `Movie`, `imdb` and `external_resources` are spelled the way NeoDB spells them,
 because identity is the one thing two catalogues must agree on and a private
 vocabulary for it agrees with nobody. Interoperability with a running NeoDB
@@ -204,6 +218,39 @@ An address taken out of a payload is checked before it is dialled: HTTPS only,
 every address the name resolves to has to be global, redirects are refused, the
 reply is size-bounded, and a document is only trusted to speak for the address
 it was fetched from.
+
+### What a mark says to a catalogue
+
+A `tag` entry says which work a note is about; it says nothing about what was
+done with it. The mark itself travels beside it in `relatedWith`, broken into
+the statements a catalogue files separately:
+
+- `Status` — where the work now stands, always present. Its `status` is one of
+  `wishlist`, `progress`, `complete`, `dropped`.
+- `Rating` — only when a grade was given, carrying `value` with the `best` and
+  `worst` of the scale it was given on. A reader that finds no bounds assumes
+  its own, which turns a 3.5 out of 5 into a number nobody meant; MovieBuff's
+  scale is unchanged, it is merely now declared.
+- `Comment` — only when something was written.
+
+Each piece names the work in `withRegardTo`, is attributed to the same account
+as the note, and carries the note's `published` and `updated`, so a server
+holding two versions of a mark can tell which is the newer.
+
+Films and shows are broken up by the same code, and a film's `Status` now says
+`complete` or `wishlist` the way a show's always has. The older `movieAction`
+(`watched` / `watchlist`) is still published beside it, unchanged, because
+MovieBuff peers already read it.
+
+A note names exactly **one** work. A catalogue finding two entries in `tag`
+cannot tell which the mark is about and drops the note whole, so a season's
+mark names the season and never its show as well.
+
+**Known loss:** a catalogue peer that refuses `TVEpisode` on ingestion — NeoDB
+does — records nothing for an episode mark. Marks at show and season level
+arrive normally. MovieBuff does not paper over this by publishing an episode
+mark at season level: that would tell the other server something the member
+never said.
 
 ### Reviews from other servers
 

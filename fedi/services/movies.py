@@ -15,6 +15,7 @@ from django.utils.dateparse import parse_date, parse_datetime
 
 from connectors.tmdb_connector import TMDbConnector
 from fedi.models import FediRemoteActor, FediRemoteReview
+from fedi.services.pieces import MOVIE_TYPE, WIRE_COMPLETE, WIRE_WISHLIST
 from fedi.utils import absolute_url, ensure_movie, fetch_ap_object
 from fedi.utils_remote import local_movie, local_movie_id
 from moviebuff.catalogues import (
@@ -30,10 +31,6 @@ from movies.services import remember_external_id
 
 AS2 = "https://www.w3.org/ns/activitystreams"
 
-# The type NeoDB gives a movie in its catalogue. Reusing it, rather than minting
-# a private one, is what lets the other federated movie catalogue read this.
-MOVIE_TYPE = "Movie"
-
 # ActivityStreams 2.0 Core §3.3: what a note is a record of, said outright.  The
 # sentence a note carries says it too, but only in English and only to a reader,
 # and a peer should not have to parse prose to know what it is looking at.
@@ -41,6 +38,12 @@ ACTION_FIELD = "movieAction"
 WATCHED = "watched"
 WATCHLIST = "watchlist"
 KNOWN_ACTIONS = frozenset({WATCHED, WATCHLIST})
+
+# The same standing in the two vocabularies this server speaks at once: its own,
+# which every MovieBuff peer already reads, and the shelf words a catalogue
+# reads. One table for the two, so a note cannot say one thing in the field
+# above and another in the piece beside it.
+ACTION_TO_WIRE = {WATCHED: WIRE_COMPLETE, WATCHLIST: WIRE_WISHLIST}
 
 # Where a movie is catalogued outside the Fediverse lives in one table for both
 # directions — see :mod:`moviebuff.catalogues`. Every catalogue in it is written

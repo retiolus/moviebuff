@@ -20,6 +20,7 @@ from django.utils import timezone
 from activities.utils import build_tv_activity_content
 from fedi.models import FediActivity
 from fedi.services.notes import note_collections
+from fedi.services.pieces import attach_pieces
 from fedi.services.tv import (
     SHELF_STATE_TO_WIRE,
     WATCH_STATE_FIELD,
@@ -148,6 +149,12 @@ def _upsert_tv_note(user, row, *, wire_state, verb, watched_date, publish):
         note["updated"] = now
         payload["published"] = row.activity.payload.get("published", now)
         payload["updated"] = now
+
+    # After the times are settled and before the payload is stored, as a film's
+    # note does it: a piece wears the note's own published and updated.
+    attach_pieces(note, wire_state)
+
+    if is_update:
         act = row.activity
         act.ap_id = activity_id
         act.type = activity_type
