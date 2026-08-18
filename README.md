@@ -195,6 +195,8 @@ it has already been paired with:
   "release_date": "1979-05-13",
   "imdb": "tt0079944",
   "tmdb_id": 1398,
+  "cover_image_url": "https://image.tmdb.org/t/p/w500/poster.jpg",
+  "image": { "type": "Image", "url": "https://image.tmdb.org/t/p/w500/poster.jpg" },
   "external_resources": [
     { "url": "https://www.themoviedb.org/movie/1398" },
     { "url": "https://www.imdb.com/title/tt0079944/" },
@@ -202,6 +204,11 @@ it has already been paired with:
   ]
 }
 ```
+
+The poster is named twice on purpose: `image` for a reader of ActivityStreams,
+`cover_image_url` for a catalogue, which reads a bare address and would
+otherwise import the film without its jacket.
+
 `Movie`, `imdb` and `external_resources` are spelled the way NeoDB spells them,
 because identity is the one thing two catalogues must agree on and a private
 vocabulary for it agrees with nobody. Interoperability with a running NeoDB

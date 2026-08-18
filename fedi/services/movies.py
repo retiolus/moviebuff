@@ -344,6 +344,10 @@ def movie_ap_object(movie: Movie) -> dict:
     identity is the one thing two catalogues have to agree on, and a private
     vocabulary for it would agree with nobody.
 
+    The poster is named twice for the same reason — ``image`` for a reader of
+    ActivityStreams, ``cover_image_url`` for a catalogue — and neither spelling
+    is the private one.
+
     Every catalogue id this server holds goes into ``external_resources``, not
     only TMDB's and IMDb's. A peer that knows the film under one of the others —
     an anime numbered on MyAnimeList but absent from TMDB, say — recognises it
@@ -363,6 +367,7 @@ def movie_ap_object(movie: Movie) -> dict:
                 "tmdb_id": "moviebuff:tmdb_id",
                 "release_date": "moviebuff:release_date",
                 "external_resources": "moviebuff:external_resources",
+                "cover_image_url": "moviebuff:cover_image_url",
             },
         ],
         "id": movie_url,
@@ -381,7 +386,12 @@ def movie_ap_object(movie: Movie) -> dict:
     if movie.tmdb_id is not None:
         obj["tmdb_id"] = movie.tmdb_id
     if movie.poster_url_large:
+        # The same poster twice, because the two readers of this document look
+        # in different places: an ActivityStreams reader wants an ``Image``
+        # object, a catalogue reads a bare address off ``cover_image_url``, and
+        # a film imported without its poster is a film nobody recognises.
         obj["image"] = {"type": "Image", "url": movie.poster_url_large}
+        obj["cover_image_url"] = movie.poster_url_large
     return obj
 
 

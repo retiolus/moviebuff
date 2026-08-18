@@ -160,6 +160,7 @@ def tv_ap_object(subject, level) -> dict:
                 "seasonNumber": "moviebuff:seasonNumber",
                 "episodeNumber": "moviebuff:episodeNumber",
                 "external_resources": "moviebuff:external_resources",
+                "cover_image_url": "moviebuff:cover_image_url",
             },
         ],
         "id": subject_url,
@@ -175,7 +176,10 @@ def tv_ap_object(subject, level) -> dict:
         obj["tmdb_id"] = show.tmdb_id
     poster = show.poster_url_card
     if poster:
+        # Both spellings, as a film's object carries both: an ActivityStreams
+        # reader wants an ``Image`` object, a catalogue reads a bare address.
         obj["image"] = {"type": "Image", "url": poster}
+        obj["cover_image_url"] = poster
     if level == "season":
         obj["seasonNumber"] = subject.season_number
         obj["partOf"] = absolute_url(show.get_absolute_url())
