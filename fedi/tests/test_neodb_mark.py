@@ -15,8 +15,10 @@ from django.test import TestCase, override_settings
 from fedi.cards import build_card, note_action, note_movie
 from fedi.services.movies import WATCHED, ensure_movie_from_note
 from fedi.services.pieces import mark_in
+from fedi.services.tv import ensure_subject_from_note
 from fedi.utils import AP_ACCEPT, fetch_ap_object
 from movies.models import Movie, MovieAlias
+from tv.models import TvEpisode, TvSeason, TvShow
 
 WORK = "https://neodb.social/movie/0NWnd19YM31Ze9WBXt1m0i"
 COVER = "https://neodb.social/m/movie/2021/09/140227e919.jpg"
@@ -192,3 +194,111 @@ class CatalogueFetchTests(TestCase):
         self.assertEqual(asked, AP_ACCEPT)
         self.assertTrue(asked.startswith("application/activity+json"))
         self.assertNotIn(";", asked)
+
+
+SEASON = "https://neodb.social/tv/season/1w1lMpMeBGQmbqiPKYmVXM"
+EPISODE = "https://neodb.social/tv/episode/43owyL35yE1HjuHKde94oO"
+
+
+def neodb_tv_note(href: str = SEASON, work_type: str = "TVSeason") -> dict:
+    """Return a NeoDB shelf mark about a series, tag first and bare."""
+    return {
+        "id": "https://neodb.social/@retiolus@neodb.social/posts/610410801835897999/",
+        "type": "Note",
+        "attributedTo": WHO,
+        "content": '<p>wants to watch <a href="…">Severance Season 1</a></p>',
+        "published": "2026-08-18T19:00:00+00:00",
+        "tag": {"type": work_type, "href": href, "name": "Severance Season 1"},
+        "relatedWith": {
+            "id": "https://neodb.social/p/9",
+            "type": "Status",
+            "status": "wishlist",
+            "withRegardTo": href,
+            "published": "2026-08-18T19:00:00+00:00",
+        },
+    }
+
+
+def season_entry(**overrides) -> dict:
+    """Return the document NeoDB serves for a season, as it really serves it."""
+    data = {
+        "id": SEASON,
+        "type": "TVSeason",
+        "title": "Severance Season 1",
+        "display_title": "Severance Season 1",
+        "season_number": 1,
+        "episode_count": 9,
+        "parent_uuid": "4R9QW6VMMkZzK3LESoTTrz",
+        # The season's own IMDb number, which is not the series'.
+        "imdb": "tt11280740",
+        "cover_image_url": "https://neodb.social/m/item/tmdb_tvseason/severance.jpg",
+        "external_resources": [
+            {"url": "https://movie.douban.com/subject/34885342/"},
+            {"url": "https://bgm.tv/subject/375024"},
+            # The series and the season in one address, which is the whole of
+            # what this server resolves a season by.
+            {"url": "https://www.themoviedb.org/tv/95396/season/1"},
+        ],
+    }
+    data.update(overrides)
+    return data
+
+
+@override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
+class NeodbTvMarkTests(TestCase):
+    """A series mark from a catalogue, filed under the series this server holds."""
+
+    def setUp(self):
+        self.show = TvShow.objects.create(tmdb_id=95396, title="Severance")
+        self.season = TvSeason.objects.create(show=self.show, season_number=1, episode_count=9)
+        for number in range(1, 10):
+            TvEpisode.objects.create(season=self.season, episode_number=number)
+
+    def resolve(self, note: dict, entry=None):
+        with (
+            patch("fedi.services.tv.fetch_ap_object", return_value=entry),
+            # Nothing here goes to TMDB: the series is already catalogued.
+            patch("tv.services.TMDbConnector"),
+        ):
+            return ensure_subject_from_note(note, allow_fetch=True)
+
+    def test_a_season_is_resolved_by_the_address_its_catalogue_lists(self):
+        # It used to resolve to nothing, so the card sent the reader to
+        # neodb.social for a season this server holds.
+        found = self.resolve(neodb_tv_note(), season_entry())
+
+        self.assertEqual(found, self.season)
+
+    def test_the_address_is_remembered_so_a_page_never_asks_again(self):
+        self.resolve(neodb_tv_note(), season_entry())
+
+        with patch("fedi.services.tv.fetch_ap_object") as fetch:
+            found = ensure_subject_from_note(neodb_tv_note())
+
+        self.assertEqual(found, self.season)
+        fetch.assert_not_called()
+
+    def test_a_document_speaking_for_another_address_is_refused(self):
+        impostor = season_entry(id="https://neodb.social/tv/season/somethingelse")
+
+        self.assertIsNone(self.resolve(neodb_tv_note(), impostor))
+
+    def test_an_episode_stays_unresolved_rather_than_guessed_at(self):
+        # Its document names no series — only the season above it, by an
+        # identifier of the peer's own.
+        entry = {
+            "id": EPISODE,
+            "type": "TVEpisode",
+            "episode_number": 1,
+            "parent_uuid": "1w1lMpMeBGQmbqiPKYmVXM",
+            "external_resources": [{"url": "https://www.imdb.com/title/tt11650328/"}],
+        }
+
+        self.assertIsNone(self.resolve(neodb_tv_note(EPISODE, "TVEpisode"), entry))
+
+    def test_a_card_drawn_from_it_stays_on_this_server(self):
+        self.resolve(neodb_tv_note(), season_entry())
+        card = build_card(neodb_tv_note())
+
+        self.assertEqual(card["local_href"], self.season.get_absolute_url())
+        self.assertEqual(card["state"], "watchlist")

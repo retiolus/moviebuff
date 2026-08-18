@@ -276,6 +276,13 @@ word. Its catalogue entries are asked for as `application/activity+json` — the
 profiled `ld+json` gets a web page from them — and read for the title they
 spell `title` rather than the `name` ActivityStreams asks for.
 
+A series resolves the same way a film does, through the address the catalogue
+lists for it: TMDB's, which names the show and the season in one, so a season
+somebody marked there is filed under the season here and the card opens on this
+server. An episode is left unresolved — a catalogue's episode entry names no
+series, only the entry above it by a number of its own — which is the same
+boundary their side draws on the way in.
+
 An account on such a server gets a page here like a sibling's: its shelves, what
 it has watched, what it means to watch, and the marks behind them, read from its
 outbox because its posts are marks this server can file. A server says it keeps
