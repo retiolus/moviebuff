@@ -1,19 +1,21 @@
+import mimetypes
+from uuid import uuid4
+
 from django.conf import settings
 from django.db import transaction
 from django.db.models.signals import post_delete, post_save, pre_save
 from django.dispatch import receiver
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import escape
-from django.urls import reverse
-from uuid import uuid4
-import mimetypes
 
-from .models import Watchlist, Watched
+from activities.utils import build_activity_content
 from fedi.models import FediActivity
 from fedi.services.movies import ACTION_FIELD, WATCHED, WATCHLIST, movie_tag
 from fedi.services.notes import note_collections
-from fedi.utils import absolute_url, enqueue_fanout, should_publish_event, ap_actor
-from activities.utils import build_activity_content
+from fedi.utils import absolute_url, ap_actor, enqueue_fanout, should_publish_event
+
+from .models import Watched, Watchlist
 
 PUBLIC = "https://www.w3.org/ns/activitystreams#Public"
 

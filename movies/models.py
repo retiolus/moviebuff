@@ -1,11 +1,11 @@
-from django.db import models
+from urllib.parse import urlparse
+
 from django.contrib.auth.models import User
 from django.core.validators import MaxValueValidator, MinValueValidator
-from urllib.parse import urlparse
-import uuid
+from django.db import models
 
-from .utils import tmdb_poster_url
 from fedi.models import FediActivity
+
 # Two questions with the same word for an answer: where the pairing of an *id*
 # came from, and where a *viewing* came from. Aliased apart here so neither can
 # be read for the other — the tv app spells the distinction the same way.
@@ -13,6 +13,8 @@ from moviebuff.catalogues import SOURCE_CHOICES as ID_SOURCE_CHOICES
 from moviebuff.catalogues import SOURCE_PEER as ID_SOURCE_PEER
 from moviebuff.facts import language_name
 from moviebuff.viewings import SOURCE_CHOICES, SOURCE_MANUAL, SOURCE_MAX_LENGTH
+
+from .utils import tmdb_poster_url
 
 # Where a film is catalogued outside this server. ``tmdb`` and ``imdb`` are the
 # canonical anchors: they live on the row itself (``Movie.tmdb_id``,

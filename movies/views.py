@@ -1,17 +1,24 @@
+from django.conf import settings
 from django.contrib import messages
-from django.shortcuts import render, get_object_or_404, redirect
+from django.contrib.auth.decorators import login_required
 from django.http import Http404, JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.html import format_html
+from django.utils.timesince import timesince
 from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 from django.views.decorators.http import require_POST
-from django.contrib.auth.decorators import login_required
-from django.utils.html import format_html
-from django.utils.timesince import timesince
+
+from fedi.models import FediReply
+from fedi.services.movies import movie_ap_object
+from fedi.utils import wants_activitypub
 from moviebuff.facts import movie_facts
 from moviebuff.pagination import page_of, paged_render
-from .models import Movie, Watched, Watchlist, CustomWatchlist, CustomWatchlistItem
+
+from .forms import WatchedForm, WatchlistForm
+from .models import CustomWatchlist, CustomWatchlistItem, Movie, Watched, Watchlist
 from .selectors import (
     federated_rating,
     federated_reviews,
@@ -20,8 +27,6 @@ from .selectors import (
     movie_diary,
     movie_reviews,
 )
-from django.conf import settings
-from .forms import WatchedForm, WatchlistForm
 from .services import (
     catalogue_movie,
     movie_more_at,
@@ -29,9 +34,6 @@ from .services import (
     movie_ratings_fetch,
     refresh_movie,
 )
-from fedi.models import FediReply
-from fedi.services.movies import movie_ap_object
-from fedi.utils import wants_activitypub
 
 
 def movie_details(request, movie_id):
