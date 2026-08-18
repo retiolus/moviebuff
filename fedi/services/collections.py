@@ -14,10 +14,9 @@ from urllib.parse import urlparse
 import requests
 from django.conf import settings
 
-from fedi.utils import signed_get
+from fedi.utils import AP_ACCEPT, signed_get
 from moviebuff.logs import log_evt
 
-AP_MEDIA_TYPES = ("application/activity+json", "application/ld+json")
 AS2_PROFILE = "https://www.w3.org/ns/activitystreams"
 
 DEFAULT_MAX_PAGES = 3
@@ -56,7 +55,7 @@ def fetch_page(url: str, *, reference_uri: str = "") -> dict | None:
         return None
 
     headers = {
-        "Accept": ", ".join(AP_MEDIA_TYPES),
+        "Accept": AP_ACCEPT,
         "User-Agent": settings.ACTIVITYPUB_USER_AGENT,
     }
     try:

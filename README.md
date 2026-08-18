@@ -143,6 +143,21 @@ itself.
     ],
     "rating": 4.5,
     "review": "Still the slowest hour I would happily lose again.",
+    "relatedWith": [
+      { "id": "https://moviebuff.example/notes/<uuid>#status", "type": "Status", "status": "complete",
+        "withRegardTo": "https://moviebuff.example/movies/details/123/",
+        "attributedTo": "https://moviebuff.example/users/alice",
+        "href": "https://moviebuff.example/notes/<uuid>", "published": "2026-08-11T09:15:00+00:00" },
+      { "id": "https://moviebuff.example/notes/<uuid>#rating", "type": "Rating", "value": 4.5, "best": 5, "worst": 0,
+        "withRegardTo": "https://moviebuff.example/movies/details/123/",
+        "attributedTo": "https://moviebuff.example/users/alice",
+        "href": "https://moviebuff.example/notes/<uuid>", "published": "2026-08-11T09:15:00+00:00" },
+      { "id": "https://moviebuff.example/notes/<uuid>#comment", "type": "Comment",
+        "content": "Still the slowest hour I would happily lose again.",
+        "withRegardTo": "https://moviebuff.example/movies/details/123/",
+        "attributedTo": "https://moviebuff.example/users/alice",
+        "href": "https://moviebuff.example/notes/<uuid>", "published": "2026-08-11T09:15:00+00:00" }
+    ],
     "attachment": [
       { "type": "Document", "mediaType": "image/jpeg", "url": "https://image.tmdb.org/…", "name": "Poster: Stalker" }
     ],
@@ -180,6 +195,8 @@ it has already been paired with:
   "release_date": "1979-05-13",
   "imdb": "tt0079944",
   "tmdb_id": 1398,
+  "cover_image_url": "https://image.tmdb.org/t/p/w500/poster.jpg",
+  "image": { "type": "Image", "url": "https://image.tmdb.org/t/p/w500/poster.jpg" },
   "external_resources": [
     { "url": "https://www.themoviedb.org/movie/1398" },
     { "url": "https://www.imdb.com/title/tt0079944/" },
@@ -187,6 +204,10 @@ it has already been paired with:
   ]
 }
 ```
+
+The poster is named twice on purpose: `image` for a reader of ActivityStreams,
+`cover_image_url` for a catalogue, which reads a bare address and would
+otherwise import the film without its jacket.
 
 `Movie`, `imdb` and `external_resources` are spelled the way NeoDB spells them,
 because identity is the one thing two catalogues must agree on and a private
@@ -204,6 +225,72 @@ An address taken out of a payload is checked before it is dialled: HTTPS only,
 every address the name resolves to has to be global, redirects are refused, the
 reply is size-bounded, and a document is only trusted to speak for the address
 it was fetched from.
+
+### What a mark says to a catalogue
+
+A `tag` entry says which work a note is about; it says nothing about what was
+done with it. The mark itself travels beside it in `relatedWith`, broken into
+the statements a catalogue files separately:
+
+- `Status` — where the work now stands, always present. Its `status` is one of
+  `wishlist`, `progress`, `complete`, `dropped`.
+- `Rating` — only when a grade was given, carrying `value` with the `best` and
+  `worst` of the scale it was given on. A reader that finds no bounds assumes
+  its own, which turns a 3.5 out of 5 into a number nobody meant; MovieBuff's
+  scale is unchanged, it is merely now declared.
+- `Comment` — only when something was written.
+
+Each piece names the work in `withRegardTo`, is attributed to the same account
+as the note, and carries the note's `published` and `updated`, so a server
+holding two versions of a mark can tell which is the newer.
+
+Films and shows are broken up by the same code, and a film's `Status` now says
+`complete` or `wishlist` the way a show's always has. The older `movieAction`
+(`watched` / `watchlist`) is still published beside it, unchanged, because
+MovieBuff peers already read it.
+
+A note names exactly **one** work. A catalogue finding two entries in `tag`
+cannot tell which the mark is about and drops the note whole, so a season's
+mark names the season and never its show as well.
+
+**Known loss:** a catalogue peer that refuses `TVEpisode` on ingestion — NeoDB
+does — records nothing for an episode mark. Marks at show and season level
+arrive normally. MovieBuff does not paper over this by publishing an episode
+mark at season level: that would tell the other server something the member
+never said.
+
+The same pieces are read on the way in. A note that says nothing in MovieBuff's
+own fields but carries its mark in `relatedWith` is filed here all the same: the
+`Status` says which shelf the work is on, the `Comment` — or a `Review` — is
+what was written about it, and the `Rating` is rescaled from the `best` and
+`worst` it declares, so a grade out of ten arrives as the grade out of five it
+stands for instead of being dropped for being off a scale it never claimed to be
+on. A peer that sends one piece where another sends a list is read the same way,
+and a note that names its work nowhere but in `withRegardTo` is resolved by that
+address, through the same identity work as any other.
+
+Either shape is read wherever a peer may send one: NeoDB writes its `tag` as a
+bare object and its `relatedWith` as a list, and a note read only the way this
+server writes one is a note whose work, or whose mark, went missing without a
+word. Its catalogue entries are asked for as `application/activity+json` — the
+profiled `ld+json` gets a web page from them — and read for the title they
+spell `title` rather than the `name` ActivityStreams asks for.
+
+A series resolves the same way a film does, through the address the catalogue
+lists for it: TMDB's, which names the show and the season in one, so a season
+somebody marked there is filed under the season here and the card opens on this
+server. An episode is left unresolved — a catalogue's episode entry names no
+series, only the entry above it by a number of its own — which is the same
+boundary their side draws on the way in.
+
+An account on such a server gets a page here like a sibling's: its shelves, what
+it has watched, what it means to watch, and the marks behind them, read from its
+outbox because its posts are marks this server can file. A server says it keeps
+a catalogue by advertising the `neodb` protocol in its NodeInfo. Only what this
+catalogue holds crosses over — a catalogue keeps books, records and games as
+well, and a mark about one of those is not stored, not shown and not counted —
+and the page says as much rather than passing for the whole of somebody's
+account.
 
 ### Reviews from other servers
 

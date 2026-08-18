@@ -15,6 +15,16 @@ from django.utils.dateparse import parse_date, parse_datetime
 
 from connectors.tmdb_connector import TMDbConnector
 from fedi.models import FediRemoteActor, FediRemoteReview
+from fedi.services.pieces import (
+    MOVIE_TYPE,
+    RATING_BEST,
+    RATING_WORST,
+    WIRE_COMPLETE,
+    WIRE_WISHLIST,
+    catalogue_href,
+    mark_in,
+    tags_in,
+)
 from fedi.utils import absolute_url, ensure_movie, fetch_ap_object
 from fedi.utils_remote import local_movie, local_movie_id
 from moviebuff.catalogues import (
@@ -30,10 +40,6 @@ from movies.services import remember_external_id
 
 AS2 = "https://www.w3.org/ns/activitystreams"
 
-# The type NeoDB gives a movie in its catalogue. Reusing it, rather than minting
-# a private one, is what lets the other federated movie catalogue read this.
-MOVIE_TYPE = "Movie"
-
 # ActivityStreams 2.0 Core §3.3: what a note is a record of, said outright.  The
 # sentence a note carries says it too, but only in English and only to a reader,
 # and a peer should not have to parse prose to know what it is looking at.
@@ -41,6 +47,12 @@ ACTION_FIELD = "movieAction"
 WATCHED = "watched"
 WATCHLIST = "watchlist"
 KNOWN_ACTIONS = frozenset({WATCHED, WATCHLIST})
+
+# The same standing in the two vocabularies this server speaks at once: its own,
+# which every MovieBuff peer already reads, and the shelf words a catalogue
+# reads. One table for the two, so a note cannot say one thing in the field
+# above and another in the piece beside it.
+ACTION_TO_WIRE = {WATCHED: WIRE_COMPLETE, WATCHLIST: WIRE_WISHLIST}
 
 # Where a movie is catalogued outside the Fediverse lives in one table for both
 # directions — see :mod:`moviebuff.catalogues`. Every catalogue in it is written
@@ -111,8 +123,18 @@ def _movie_from_identifiers(obj: dict) -> Movie | None:
             tmdb_poster_path="",
         )
     _remember_the_rest(movie, ids)
-    # Without a TMDb identifier we cannot enrich metadata, but we still return
-    # the ensured ``Movie`` instance.
+    return enrich_from_tmdb(movie)
+
+
+def enrich_from_tmdb(movie: Movie) -> Movie:
+    """Fill in from TMDB what the payload a film arrived in did not say.
+
+    A peer's document names the film; it does not describe it the way this
+    catalogue describes one, and a film with no poster and no date is a film
+    that draws as a grey rectangle on every page it appears on. Only empty
+    fields are filled, and a film with no TMDB id is returned as it stands —
+    there is nothing to ask.
+    """
     if not movie.tmdb_id:
         return movie
     if movie.title and movie.overview and movie.release_date and movie.tmdb_poster_path:
@@ -141,14 +163,19 @@ def _movie_reference(obj: dict) -> str:
 
     Carried in ``tag`` the way NeoDB carries its catalogue items, so a server
     that knows nothing of movies still shows the note and ignores the entry.
+
+    A note that puts no work in ``tag`` at all may still name one in its pieces,
+    and that address is read the same way. A note whose ``tag`` names a work of
+    another kind is left alone: its pieces regard a show, and a show resolved as
+    a film would catalogue a second film that nobody watched.
     """
-    for tag in obj.get("tag") or []:
-        if not isinstance(tag, dict) or tag.get("type") != MOVIE_TYPE:
+    for tag in tags_in(obj):
+        if tag.get("type") != MOVIE_TYPE:
             continue
         href = tag.get("href")
         if isinstance(href, str) and href:
             return href
-    return ""
+    return "" if catalogue_href(obj) else mark_in(obj).work
 
 
 def remember_alias(movie: Movie, url: str) -> None:
@@ -179,6 +206,12 @@ def _movie_from_reference(reference: str, *, allow_fetch: bool) -> Movie | None:
         return None
     # A document is only allowed to speak for the address it was fetched from.
     if data.get("id") != reference:
+        return None
+    # An address read off a piece says nothing about what stands at it, so what
+    # stands there says it. A catalogue holds more kinds of thing than this one
+    # does — books, records, games — and none of them is a film however many
+    # identifiers it carries.
+    if data.get("type") != MOVIE_TYPE:
         return None
     return _movie_from_catalogue_object(data)
 
@@ -274,13 +307,11 @@ def _movie_from_catalogue_object(data: dict) -> Movie | None:
         return None
     movie = _resolve_any(ids)
     if movie is None:
-        name = data.get("name")
-        summary = data.get("summary")
         movie = ensure_movie(
             tmdb_id=_as_int(ids.get("tmdb")),
             imdb_id=ids.get("imdb", ""),
-            title=name if isinstance(name, str) else "",
-            overview=summary if isinstance(summary, str) else "",
+            title=_said(data, "name", "title", "display_title"),
+            overview=_said(data, "summary", "description", "brief"),
             tmdb_poster_path="",
         )
     _remember_the_rest(movie, ids)
@@ -289,7 +320,21 @@ def _movie_from_catalogue_object(data: dict) -> Movie | None:
         # that names no catalogue is a peer's own page worth remembering.
         if not ids_in(MOVIE, [url]):
             remember_alias(movie, url)
-    return movie
+    return enrich_from_tmdb(movie)
+
+
+def _said(data: dict, *keys: str) -> str:
+    """Return the first of those a catalogue's document actually filled in.
+
+    Every catalogue spells a title its own way — ``name`` is ActivityStreams',
+    ``title`` and ``display_title`` are NeoDB's — and a film read under the
+    wrong spelling is catalogued here with no title at all.
+    """
+    for key in keys:
+        value = data.get(key)
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    return ""
 
 
 def release_date_of(movie: Movie):
@@ -341,6 +386,10 @@ def movie_ap_object(movie: Movie) -> dict:
     identity is the one thing two catalogues have to agree on, and a private
     vocabulary for it would agree with nobody.
 
+    The poster is named twice for the same reason — ``image`` for a reader of
+    ActivityStreams, ``cover_image_url`` for a catalogue — and neither spelling
+    is the private one.
+
     Every catalogue id this server holds goes into ``external_resources``, not
     only TMDB's and IMDb's. A peer that knows the film under one of the others —
     an anime numbered on MyAnimeList but absent from TMDB, say — recognises it
@@ -360,6 +409,7 @@ def movie_ap_object(movie: Movie) -> dict:
                 "tmdb_id": "moviebuff:tmdb_id",
                 "release_date": "moviebuff:release_date",
                 "external_resources": "moviebuff:external_resources",
+                "cover_image_url": "moviebuff:cover_image_url",
             },
         ],
         "id": movie_url,
@@ -378,21 +428,48 @@ def movie_ap_object(movie: Movie) -> dict:
     if movie.tmdb_id is not None:
         obj["tmdb_id"] = movie.tmdb_id
     if movie.poster_url_large:
+        # The same poster twice, because the two readers of this document look
+        # in different places: an ActivityStreams reader wants an ``Image``
+        # object, a catalogue reads a bare address off ``cover_image_url``, and
+        # a film imported without its poster is a film nobody recognises.
         obj["image"] = {"type": "Image", "url": movie.poster_url_large}
+        obj["cover_image_url"] = movie.poster_url_large
     return obj
 
 
 def rating_of(obj: dict) -> float | None:
-    """Return the rating a note carries, out of five, or nothing."""
+    """Return the rating a note carries, out of five, or nothing.
+
+    A MovieBuff peer grades outright, on the scale this server stores. A
+    catalogue peer grades in a ``Rating`` piece instead, on whatever scale that
+    piece declares, and it is rescaled from those bounds — an 8 out of 10 read
+    as an 8 out of 5 is not a grade at all, which is why it used to be dropped.
+    """
     rating = obj.get("rating")
-    if rating is None or isinstance(rating, bool):
-        return None
-    try:
-        rating = float(rating)
-    except (TypeError, ValueError):
-        return None
-    # A peer is free to send anything; a grade outside the scale is not a grade.
-    return rating if 0.0 <= rating <= 5.0 else None
+    if rating is not None and not isinstance(rating, bool):
+        try:
+            rating = float(rating)
+        except (TypeError, ValueError):
+            rating = None
+        # A peer is free to send anything; a grade outside the scale is not one,
+        # and a note that graded off-scale may still have said it properly in a
+        # piece beside it.
+        if rating is not None and RATING_WORST <= rating <= RATING_BEST:
+            return rating
+    return mark_in(obj).rating
+
+
+def review_of(obj: dict) -> str:
+    """Return the text a note carries, as the plain text this server keeps.
+
+    Said outright by a MovieBuff peer and in a ``Comment`` piece by a catalogue
+    one. Kept as text and escaped where it is rendered: sanitizing it here would
+    store entities that a second escaping shows raw.
+    """
+    review = obj.get("review")
+    if not isinstance(review, str) or not review.strip():
+        review = mark_in(obj).review
+    return review.strip()[:MAX_REVIEW_CHARS]
 
 
 def watched_date_of(obj: dict):
@@ -426,10 +503,7 @@ def upsert_remote_review(
     # Ingestion is where a movie may be fetched: it runs off the request cycle.
     movie = ensure_movie_from_note(obj, allow_fetch=allow_fetch)
     rating = rating_of(obj)
-    review = obj.get("review")
-    # Kept as the plain text it is sent as, and escaped where it is rendered.
-    # Sanitizing it here would store entities that a second escaping shows raw.
-    review = review.strip()[:MAX_REVIEW_CHARS] if isinstance(review, str) else ""
+    review = review_of(obj)
 
     if movie is None or (rating is None and not review):
         FediRemoteReview.objects.filter(ap_id=ap_id).delete()

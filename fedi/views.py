@@ -436,12 +436,12 @@ def remote_profile(request, actor_host, username):
     # A peer's shelves are what their marks came to, so the two tabs count the
     # titles on them rather than the notes about them — the same number the grid
     # below draws, and the same thing a member's own page counts.
-    shelves = peer_shelves(remote_actor) if remote_actor.is_moviebuff else {}
+    shelves = peer_shelves(remote_actor) if remote_actor.publishes_marks else {}
     counts = notes.aggregate(activity=Count("id"))
     counts[WATCHED] = len(shelves.get(WATCHED, ()))
     counts[WATCHLIST] = len(shelves.get(WATCHLIST, ()))
 
-    on_shelf = desired_action and remote_actor.is_moviebuff
+    on_shelf = desired_action and remote_actor.publishes_marks
     shelf = shelf_view(request, tab) if on_shelf else None
     if on_shelf and shelf["view"] == POSTERS:
         return _peer_shelf_page(
@@ -536,10 +536,10 @@ def _reading_state(remote_actor):
     posted more than one pass can hold takes several — so a page that says
     nothing would be claiming a half-read account is all there is to it.
     """
-    never_synced = remote_actor.is_moviebuff and remote_actor.last_synced_at is None
+    never_synced = remote_actor.publishes_marks and remote_actor.last_synced_at is None
     return {
         "never_synced": never_synced,
-        "still_reading": remote_actor.is_moviebuff
+        "still_reading": remote_actor.publishes_marks
         and not remote_actor.outbox_complete
         and not never_synced,
     }

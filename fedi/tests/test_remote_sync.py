@@ -48,11 +48,13 @@ ACTOR_DOC = {
     ROOT_URLCONF="moviebuff.urls",
 )
 class OutboxBackfillTests(TestCase):
-    def _sync(self, items, *, moviebuff=True, actor=None):
+    def _sync(self, items, *, moviebuff=True, catalogue=False, actor=None):
         """Sync an actor whose whole outbox is one page holding ``items``."""
-        return self._sync_pages([(items, "")], moviebuff=moviebuff, actor=actor)
+        return self._sync_pages(
+            [(items, "")], moviebuff=moviebuff, catalogue=catalogue, actor=actor
+        )
 
-    def _sync_pages(self, pages, *, moviebuff=True, actor=None, dies_after=None):
+    def _sync_pages(self, pages, *, moviebuff=True, catalogue=False, actor=None, dies_after=None):
         """Sync an actor whose outbox walks ``[(items, next_url), ...]``.
 
         The walk is replayed from wherever it is asked to start, so a run that
@@ -75,6 +77,7 @@ class OutboxBackfillTests(TestCase):
         with (
             patch("fedi.services.remote_sync.fetch_actor", return_value=actor or ACTOR_DOC),
             patch("fedi.services.remote_sync.is_moviebuff_actor", return_value=moviebuff),
+            patch("fedi.services.remote_sync.is_catalogue_actor", return_value=catalogue),
             patch("fedi.services.remote_sync.collection_pages", side_effect=walk_from) as walk,
         ):
             result = sync_remote_actor(ACTOR_ID)

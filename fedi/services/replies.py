@@ -22,6 +22,7 @@ from moviebuff.logs import log_evt
 
 from ..models import FediActivity, FediRemoteActor, FediReply
 from ..utils import (
+    AP_CONTEXT,
     AS_PUBLIC,
     absolute_url,
     ap_actor,
@@ -271,7 +272,7 @@ def post_reply(actor, parent_note_id: str, text: str, *, parent_reply=None) -> F
     }
     activity_id = absolute_url(reverse("activity", args=[uuid4()]))
     payload = {
-        "@context": ["https://www.w3.org/ns/activitystreams"],
+        "@context": AP_CONTEXT,
         "id": activity_id,
         "type": "Create",
         "actor": ap_actor(actor),
@@ -366,7 +367,7 @@ def withdraw_reply(actor, reply) -> bool:
     # followers were shown the answer, so none are owed its withdrawal.
     told = addressed_by(reply.raw)
     payload = {
-        "@context": ["https://www.w3.org/ns/activitystreams"],
+        "@context": AP_CONTEXT,
         "id": absolute_url(reverse("activity", args=[uuid4()])),
         "type": "Delete",
         "actor": ap_actor(actor),

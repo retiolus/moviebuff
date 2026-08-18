@@ -4,30 +4,18 @@ A note delivered to a peer travels inside a Create, and inherits that activity's
 context. Dereferenced under its own id it has no wrapper to inherit from, so the
 context has to be part of it — Mastodon drops a body without one before parsing
 it, which is enough to make a permalink unresolvable and a reply unthreadable.
+
+It is the same context either way: see ``AP_CONTEXT`` in :mod:`fedi.utils`. The
+two used to be written out separately, and a note served under its own id
+declared four of the terms it was using while the activity carrying it declared
+none.
 """
 
 from __future__ import annotations
 
 from django.urls import reverse
 
-from fedi.utils import absolute_url
-
-AS2 = "https://www.w3.org/ns/activitystreams"
-
-# Spelled the way the movie object spells its own extensions: a namespace only
-# means anything if the same term means the same thing on every instance.
-MOVIEBUFF_NS = "https://moviebuff.social/ns#"
-
-NOTE_CONTEXT = [
-    AS2,
-    {
-        "moviebuff": MOVIEBUFF_NS,
-        "movie": "moviebuff:movie",
-        "movieAction": "moviebuff:movieAction",
-        "rating": "moviebuff:rating",
-        "review": "moviebuff:review",
-    },
-]
+from fedi.utils import AP_CONTEXT, absolute_url
 
 
 def note_document(note: dict) -> dict:
@@ -35,7 +23,31 @@ def note_document(note: dict) -> dict:
     if not note or "@context" in note:
         return note
     # Kept first, where a reader looks for it.
-    return {"@context": NOTE_CONTEXT, **note}
+    return {"@context": AP_CONTEXT, **note}
+
+
+# Where this server would show what it has filed under a word. Published on
+# every hashtag it emits, because a hashtag is a link: a reader's own server
+# rewrites it to its local timeline for that word, and one that does not still
+# has somewhere to send whoever clicks.
+HASHTAG_PATH = "/tags/"
+
+
+def hashtag_href(name: str) -> str:
+    """Return the address a hashtag names, in the shape every server spells it."""
+    return absolute_url(f"{HASHTAG_PATH}{name.lower()}")
+
+
+def hashtag_tags(names) -> list[dict]:
+    """Return the ``tag`` entries that make a note's words real hashtags.
+
+    A run of ``#Movie`` in a sentence is text, and text is all it stays: what a
+    server files a post under is what the post declares here (ActivityStreams
+    2.0 §4.6, ``Hashtag`` as Mastodon spells it). Declared beside the catalogue
+    entry a mark already carries — a reader looking for the work takes the one
+    it knows and steps over these.
+    """
+    return [{"type": "Hashtag", "name": f"#{name}", "href": hashtag_href(name)} for name in names]
 
 
 def note_collections(note_uuid) -> dict:

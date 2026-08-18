@@ -9,11 +9,18 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import escape
 
-from activities.utils import build_activity_content
+from activities.utils import build_activity_content, hashtags_for
 from fedi.models import FediActivity
-from fedi.services.movies import ACTION_FIELD, WATCHED, WATCHLIST, movie_tag
-from fedi.services.notes import note_collections
-from fedi.utils import absolute_url, ap_actor, enqueue_fanout, should_publish_event
+from fedi.services.movies import ACTION_FIELD, ACTION_TO_WIRE, WATCHED, WATCHLIST, movie_tag
+from fedi.services.notes import hashtag_tags, note_collections
+from fedi.services.pieces import attach_pieces
+from fedi.utils import (
+    AP_CONTEXT,
+    absolute_url,
+    ap_actor,
+    enqueue_fanout,
+    should_publish_event,
+)
 
 from .models import Watched, Watchlist
 
@@ -75,7 +82,14 @@ def _upsert_review_note(user, movie, watched):
             note["movie"] = movie_obj
         # The identifiers above only resolve for a peer reading the same
         # catalogues; this points at the movie itself, which anyone can fetch.
-        note["tag"] = [movie_tag(movie)]
+        # The words the sentence ends on are declared beside it, or a server
+        # that files posts by word has nothing to file this one under.
+        note["tag"] = [
+            movie_tag(movie),
+            *hashtag_tags(
+                hashtags_for("Movie", watched_date=watched.watched_date, rating=watched.rating)
+            ),
+        ]
     # What the note is a record of, said outright. The sentence in ``content``
     # says it too, but only in English and only to a reader, and a peer should
     # not have to parse prose to know it is looking at a viewing.
@@ -98,7 +112,7 @@ def _upsert_review_note(user, movie, watched):
     activity_id = absolute_url(reverse("activity", args=[uuid4()]))
     activity_type = "Update" if is_update else "Create"
     payload = {
-        "@context": ["https://www.w3.org/ns/activitystreams"],
+        "@context": AP_CONTEXT,
         "id": activity_id,
         "type": activity_type,
         "actor": ap_actor(actor),
@@ -113,6 +127,11 @@ def _upsert_review_note(user, movie, watched):
         note["updated"] = now
         payload["published"] = watched.activity.payload.get("published", now)
         payload["updated"] = now
+
+    # After the times are settled and before the payload is stored: a piece
+    # wears the note's own published and updated, and a catalogue keeps the
+    # newest of two marks by comparing them.
+    attach_pieces(note, ACTION_TO_WIRE[WATCHED])
 
     if is_update:
         act = watched.activity
@@ -193,13 +212,14 @@ def _create_note(user, content, attachment_url=None, kind=None, movie=None, acti
     if action:
         # See ``_upsert_review_note``: what the note records, not left to prose.
         note[ACTION_FIELD] = action
+        attach_pieces(note, ACTION_TO_WIRE.get(action, ""))
     if attachment_url:
         note["attachment"] = _build_attachment(attachment_url, movie)
 
     note.update(note_collections(note_uuid))
 
     payload = {
-        "@context": ["https://www.w3.org/ns/activitystreams"],
+        "@context": AP_CONTEXT,
         "id": activity_id,
         "type": "Create",
         "actor": ap_actor(actor),
@@ -279,7 +299,7 @@ def watched_deleted(sender, instance, **kwargs):
             publish = True
 
     delete_payload = {
-        "@context": ["https://www.w3.org/ns/activitystreams"],
+        "@context": AP_CONTEXT,
         "id": absolute_url(reverse("activity", args=[uuid4()])),
         "type": "Delete",
         "actor": ap_actor(actor) if actor else "",

@@ -34,6 +34,7 @@ from .services.profiles import (
 from .services.remote_sync import forget_remote_object, record_remote_activity
 from .services.replies import forget_reply, ingest_reply
 from .utils import (
+    AP_CONTEXT,
     HttpSignatureError,
     ap_actor,
     fetch_actor,
@@ -314,7 +315,7 @@ def process_inbox_activity(self, inbox_activity_id):
                     follower.state = FediFollower.BLOCKED
                     follower.save()
                     reject = {
-                        "@context": ["https://www.w3.org/ns/activitystreams"],
+                        "@context": AP_CONTEXT,
                         "id": f"{actor_url}/rejects/{uuid.uuid4()}",
                         "type": "Reject",
                         "actor": ap_actor(actor),
@@ -353,7 +354,7 @@ def process_inbox_activity(self, inbox_activity_id):
                 follower.save()
 
                 accept = {
-                    "@context": ["https://www.w3.org/ns/activitystreams"],
+                    "@context": AP_CONTEXT,
                     "id": f"{actor_url}/accepts/{uuid.uuid4()}",
                     "type": "Accept",
                     "actor": ap_actor(actor),
@@ -641,7 +642,7 @@ def send_follow(self, following_id):
         return _fail_follow(following, "the remote account advertises no inbox")
 
     payload = {
-        "@context": ["https://www.w3.org/ns/activitystreams"],
+        "@context": AP_CONTEXT,
         "id": following.follow_ap_id,
         "type": "Follow",
         "actor": ap_actor(following.actor),
@@ -706,7 +707,7 @@ def send_undo_follow(self, actor_id, target_actor_id, follow_ap_id):
         return False
 
     payload = {
-        "@context": ["https://www.w3.org/ns/activitystreams"],
+        "@context": AP_CONTEXT,
         "id": f"{actor.actor_id}/activities/{uuid.uuid4()}",
         "type": "Undo",
         "actor": ap_actor(actor),

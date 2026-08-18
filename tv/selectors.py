@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from statistics import fmean
 
-from django.db.models import Count, Max
+from django.db.models import Count, F, Max
 from django.db.models.functions import Coalesce
 
 from .models import (
@@ -241,6 +241,70 @@ def show_rating(show, *, direct=None):
     )
     value = _blend(direct_average, seasons, episodes)
     return value, (seasons is not None or episodes is not None)
+
+
+def remote_rating(subject):
+    """Return the average grade peers gave this subject and how many gave one.
+
+    The TV read of :func:`movies.selectors.federated_rating`, folded the way a
+    member's figure is folded: what accounts elsewhere gave the subject itself
+    and what they gave the levels under it, so the two lines a page shows are
+    the same measurement taken of two populations. One grade per account, the
+    most recently published — an account that marked something twice counts
+    once. It covers only what reached this server.
+    """
+    groups = [_remote_grades(_remote_marks(subject), ("remote_actor_id",))]
+    if isinstance(subject, TvShow):
+        groups.append(
+            _remote_grades(
+                FediRemoteTvReview.objects.filter(season__show=subject),
+                ("remote_actor_id", "season_id"),
+            )
+        )
+        groups.append(
+            _remote_grades(
+                FediRemoteTvReview.objects.filter(episode__season__show=subject),
+                ("remote_actor_id", "episode_id"),
+            )
+        )
+    elif isinstance(subject, TvSeason):
+        groups.append(
+            _remote_grades(
+                FediRemoteTvReview.objects.filter(episode__season=subject),
+                ("remote_actor_id", "episode_id"),
+            )
+        )
+    averages = [fmean([grade for _actor, grade in group]) for group in groups if group]
+    accounts = {actor for group in groups for actor, _grade in group}
+    return (fmean(averages) if averages else None), len(accounts)
+
+
+def _remote_marks(subject):
+    """Return the marks peers filed against this subject and nothing under it."""
+    return FediRemoteTvReview.objects.filter(**{subject_field(subject): subject})
+
+
+def _remote_grades(queryset, keys):
+    """Return ``(account, grade)`` once per group, the most recently published.
+
+    Ordered by what the mark says rather than by when it reached us, and a mark
+    that says nothing sorts last instead of winning by default — which is what a
+    NULL does in a plain descending order.
+    """
+    rows = (
+        queryset.filter(rating__isnull=False)
+        .values(*keys, "remote_actor_id", "rating", "published", "pk")
+        .order_by(F("published").desc(nulls_last=True), "-pk")
+    )
+    seen = set()
+    picked = []
+    for row in rows:
+        group = tuple(row[key] for key in keys)
+        if group in seen:
+            continue
+        seen.add(group)
+        picked.append((row["remote_actor_id"], row["rating"]))
+    return picked
 
 
 def _latest_grades(queryset, keys):
