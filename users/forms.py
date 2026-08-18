@@ -27,16 +27,22 @@ class ProfileForm(forms.ModelForm):
         }
         help_texts = {
             "display_name": _("Shown instead of your handle. Leave it empty to go by your handle."),
-            "summary": _("A few words about you, shown on your profile here and on every server that reads it."),
-            "website": _("One link, shown on your profile. A site that links back to you can be verified from it."),
-            "gravatar_slug": _("The name in your Gravatar address, which is where your picture is fetched from."),
+            "summary": _(
+                "A few words about you, shown on your profile here and on every"
+                " server that reads it."
+            ),
+            "website": _(
+                "One link, shown on your profile. A site that links back to you"
+                " can be verified from it."
+            ),
+            "gravatar_slug": _(
+                "The name in your Gravatar address, which is where your picture is fetched from."
+            ),
         }
         widgets = {
             "display_name": forms.TextInput(attrs={"class": "form-control"}),
             "summary": forms.Textarea(attrs={"class": "form-control", "rows": 3}),
-            "website": forms.URLInput(
-                attrs={"class": "form-control", "placeholder": "https://"}
-            ),
+            "website": forms.URLInput(attrs={"class": "form-control", "placeholder": "https://"}),
             "gravatar_slug": forms.TextInput(attrs={"class": "form-control"}),
         }
 

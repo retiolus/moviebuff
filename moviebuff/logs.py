@@ -5,7 +5,9 @@ import os
 from typing import Any
 
 # Context variable holding the current request id
-request_id_var: contextvars.ContextVar[str | None] = contextvars.ContextVar("request_id", default=None)
+request_id_var: contextvars.ContextVar[str | None] = contextvars.ContextVar(
+    "request_id", default=None
+)
 
 # Fields that should never expose their raw value
 _SENSITIVE = {"signature", "digest", "authorization", "privatekey"}
@@ -17,7 +19,9 @@ def _redact(key: str, value: Any) -> Any:
     return value
 
 
-def log_evt(evt: str, *, level: str | int = "INFO", logger: logging.Logger | None = None, **fields: Any) -> None:
+def log_evt(
+    evt: str, *, level: str | int = "INFO", logger: logging.Logger | None = None, **fields: Any
+) -> None:
     """Emit a structured log event.
 
     Parameters
@@ -37,7 +41,10 @@ def log_evt(evt: str, *, level: str | int = "INFO", logger: logging.Logger | Non
     clean: dict[str, Any] = {}
     for key, value in fields.items():
         if key == "body":
-            if os.getenv("AP_DEBUG_BODIES", "").lower() == "true" or os.getenv("LOG_REQUESTS", "").lower() == "true":
+            if (
+                os.getenv("AP_DEBUG_BODIES", "").lower() == "true"
+                or os.getenv("LOG_REQUESTS", "").lower() == "true"
+            ):
                 body_bytes = value if isinstance(value, (bytes, bytearray)) else str(value).encode()
                 clean["body_preview"] = body_bytes[:2048].decode("utf-8", "replace")
                 clean["body_sha256"] = hashlib.sha256(body_bytes).hexdigest()

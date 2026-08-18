@@ -17,8 +17,12 @@ class Command(BaseCommand):
         g.add_argument("--replies", action="store_true", help="Refresh recent replies batch")
         g.add_argument("--actor", dest="actor", help="Refresh a specific remote actor by IRI")
         g.add_argument("--iri", dest="iri", help="Refresh a specific object/reply by IRI")
-        parser.add_argument("--limit", type=int, default=200, help="Max entities to process in batch mode")
-        parser.add_argument("--days", type=int, default=30, help="Look back window for replies batch")
+        parser.add_argument(
+            "--limit", type=int, default=200, help="Max entities to process in batch mode"
+        )
+        parser.add_argument(
+            "--days", type=int, default=30, help="Look back window for replies batch"
+        )
 
     def handle(self, *args, **opts):
         if opts.get("actor"):

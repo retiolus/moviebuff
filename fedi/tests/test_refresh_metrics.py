@@ -43,7 +43,11 @@ def test_metrics_increment(monkeypatch):
 def test_queue_gauge(monkeypatch):
     monkeypatch.setattr(refresher, "_acquire_lock", lambda iri: True)
     monkeypatch.setattr(refresher._HOST_BUDGET, "consume", lambda host: (True, 0, 0))
-    monkeypatch.setattr(refresher, "refresh_reply", lambda iri, budget_remaining=None: {"ok": True, "not_modified": True})
+    monkeypatch.setattr(
+        refresher,
+        "refresh_reply",
+        lambda iri, budget_remaining=None: {"ok": True, "not_modified": True},
+    )
     FediRemoteState.objects.create(ap_id="https://h/obj", kind=FediRemoteState.REPLY, host="h")
     refresher.refresh_remote_batch(limit=10)
     assert refresher.QUEUE_DEPTH_GAUGE._value.get() >= 1

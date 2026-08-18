@@ -25,7 +25,9 @@ REQUIRED_KEYS = {
 }
 
 
-@override_settings(ACTIVITYPUB_ENABLED=True, ROOT_URLCONF="moviebuff.urls", MOVIEBUFF_VERSION="1.0.0")
+@override_settings(
+    ACTIVITYPUB_ENABLED=True, ROOT_URLCONF="moviebuff.urls", MOVIEBUFF_VERSION="1.0.0"
+)
 class NodeInfoTests(TestCase):
     def test_wellknown(self):
         rf = RequestFactory()

@@ -39,7 +39,8 @@ class Command(BaseCommand):
             )
             try:
                 proceed = input(
-                    "La table 'django_migrations' est absente. Exécuter les migrations maintenant ? [y/N] "
+                    "La table 'django_migrations' est absente. "
+                    "Exécuter les migrations maintenant ? [y/N] "
                 )
             except EOFError:
                 proceed = "n"
@@ -111,9 +112,7 @@ class Command(BaseCommand):
                             )
                             migrated += len(batch)
                             counts[model.__name__] += len(batch)
-                            self.stdout.write(
-                                f"{model.__name__}: {migrated}/{total}"
-                            )
+                            self.stdout.write(f"{model.__name__}: {migrated}/{total}")
                             batch = []
                     if batch:
                         model.objects.using("default").bulk_create(

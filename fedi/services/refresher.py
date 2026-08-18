@@ -28,7 +28,7 @@ from moviebuff.logs import log_evt
 
 AcceptHeader = (
     'application/ld+json; profile="https://www.w3.org/ns/activitystreams"'
-    ', application/activity+json; q=0.9'
+    ", application/activity+json; q=0.9"
 )
 
 
@@ -74,6 +74,7 @@ class HostBudget:
         wait = (1 - tokens) / self.rate if self.rate else self.window
         cache.set(key, (tokens, now), timeout=self.window or None)
         return False, wait, tokens
+
 
 _HOST_BUDGET = HostBudget(HOST_BUDGET_TOKENS, HOST_BUDGET_WINDOW)
 
@@ -126,6 +127,7 @@ def _http_get_ap(
 # Reply refresh
 # ------------------------------
 
+
 def refresh_reply(iri: str, *, budget_remaining: float | None = None) -> FetchResult:
     """Refresh a remote Note/Reply by its IRI (ActivityPub object id).
 
@@ -143,7 +145,15 @@ def refresh_reply(iri: str, *, budget_remaining: float | None = None) -> FetchRe
     etag = state.etag or None
     lastmod = state.last_modified or None
 
-    log_evt("reply.refresh.start", reply_id=iri, host=state.host, kind=state.kind, has_etag=bool(etag), has_lastmod=bool(lastmod), budget_remaining=budget_remaining)
+    log_evt(
+        "reply.refresh.start",
+        reply_id=iri,
+        host=state.host,
+        kind=state.kind,
+        has_etag=bool(etag),
+        has_lastmod=bool(lastmod),
+        budget_remaining=budget_remaining,
+    )
     t0 = time.monotonic()
     status, data, resp = _http_get_ap(iri, etag=etag, last_modified=lastmod)
 
@@ -162,7 +172,16 @@ def refresh_reply(iri: str, *, budget_remaining: float | None = None) -> FetchRe
     # Not modified fast-path
     if status == 304:
         remote_state.mark_success(state, now=now)
-        log_evt("reply.refresh.result", reply_id=iri, host=state.host, kind=state.kind, status=status, not_modified=True, elapsed_ms=elapsed_ms, budget_remaining=budget_remaining)
+        log_evt(
+            "reply.refresh.result",
+            reply_id=iri,
+            host=state.host,
+            kind=state.kind,
+            status=status,
+            not_modified=True,
+            elapsed_ms=elapsed_ms,
+            budget_remaining=budget_remaining,
+        )
         REFRESH_RESULT.labels(host=state.host, result="not_modified").inc()
         return {"ok": True, "status": status, "not_modified": True}
 
@@ -172,7 +191,15 @@ def refresh_reply(iri: str, *, budget_remaining: float | None = None) -> FetchRe
             reply.deleted_at = now
             reply.save(update_fields=["deleted_at"])
         remote_state.mark_success(state, now=now)
-        log_evt("reply.refresh.deleted", reply_id=iri, host=state.host, kind=state.kind, status=status, elapsed_ms=elapsed_ms, budget_remaining=budget_remaining)
+        log_evt(
+            "reply.refresh.deleted",
+            reply_id=iri,
+            host=state.host,
+            kind=state.kind,
+            status=status,
+            elapsed_ms=elapsed_ms,
+            budget_remaining=budget_remaining,
+        )
         REFRESH_RESULT.labels(host=state.host, result="deleted").inc()
         if getattr(settings, "FEDI_PUSH_UPDATES_ENABLED", False):
             broadcast({"iri": iri, "kind": "reply", "event": "deleted"})
@@ -206,7 +233,15 @@ def refresh_reply(iri: str, *, budget_remaining: float | None = None) -> FetchRe
     if not (200 <= status < 300) or data is None:
         delay = remote_state.mark_error(state, now=now)
         log_evt(
-            "reply.refresh.result", reply_id=iri, host=state.host, kind=state.kind, status=status, ok=False, elapsed_ms=elapsed_ms, backoff_seconds=delay, budget_remaining=budget_remaining
+            "reply.refresh.result",
+            reply_id=iri,
+            host=state.host,
+            kind=state.kind,
+            status=status,
+            ok=False,
+            elapsed_ms=elapsed_ms,
+            backoff_seconds=delay,
+            budget_remaining=budget_remaining,
         )
         return {"ok": False, "status": status, "reason": "http-error"}
 
@@ -224,7 +259,15 @@ def refresh_reply(iri: str, *, budget_remaining: float | None = None) -> FetchRe
             reply.deleted_at = now
             reply.save(update_fields=["deleted_at"])
         remote_state.mark_success(state, now=now)
-        log_evt("reply.refresh.tombstone", reply_id=iri, host=state.host, kind=state.kind, status=status, elapsed_ms=elapsed_ms, budget_remaining=budget_remaining)
+        log_evt(
+            "reply.refresh.tombstone",
+            reply_id=iri,
+            host=state.host,
+            kind=state.kind,
+            status=status,
+            elapsed_ms=elapsed_ms,
+            budget_remaining=budget_remaining,
+        )
         REFRESH_RESULT.labels(host=state.host, result="deleted").inc()
         return {"ok": True, "status": status, "deleted": True}
 
@@ -271,7 +314,16 @@ def refresh_reply(iri: str, *, budget_remaining: float | None = None) -> FetchRe
         )
         fp = remote_state.compute_fingerprint(data)
         remote_state.mark_success(state, now=now, fingerprint=fp)
-        log_evt("reply.refresh.updated", reply_id=iri, host=state.host, kind=state.kind, status=status, elapsed_ms=elapsed_ms, edit_count=reply.edit_count, budget_remaining=budget_remaining)
+        log_evt(
+            "reply.refresh.updated",
+            reply_id=iri,
+            host=state.host,
+            kind=state.kind,
+            status=status,
+            elapsed_ms=elapsed_ms,
+            edit_count=reply.edit_count,
+            budget_remaining=budget_remaining,
+        )
         REFRESH_RESULT.labels(host=state.host, result="updated").inc()
         if getattr(settings, "FEDI_PUSH_UPDATES_ENABLED", False):
             broadcast({"iri": iri, "kind": "reply", "event": "updated"})
@@ -279,7 +331,16 @@ def refresh_reply(iri: str, *, budget_remaining: float | None = None) -> FetchRe
 
     # No change
     remote_state.mark_success(state, now=now)
-    log_evt("reply.refresh.result", reply_id=iri, host=state.host, kind=state.kind, status=status, not_modified=True, elapsed_ms=elapsed_ms, budget_remaining=budget_remaining)
+    log_evt(
+        "reply.refresh.result",
+        reply_id=iri,
+        host=state.host,
+        kind=state.kind,
+        status=status,
+        not_modified=True,
+        elapsed_ms=elapsed_ms,
+        budget_remaining=budget_remaining,
+    )
     REFRESH_RESULT.labels(host=state.host, result="not_modified").inc()
     return {"ok": True, "status": status, "not_modified": True}
 
@@ -287,6 +348,7 @@ def refresh_reply(iri: str, *, budget_remaining: float | None = None) -> FetchRe
 # ------------------------------
 # Actor refresh (followers / authors)
 # ------------------------------
+
 
 def refresh_actor(actor_iri: str, *, budget_remaining: float | None = None) -> FetchResult:
     """Refresh remote actor to update profile fields/inboxes on our side.
@@ -298,7 +360,15 @@ def refresh_actor(actor_iri: str, *, budget_remaining: float | None = None) -> F
     etag = state.etag or None
     lastmod = state.last_modified or None
 
-    log_evt("actor.refresh.start", remote_actor=actor_iri, host=state.host, kind=state.kind, has_etag=bool(etag), has_lastmod=bool(lastmod), budget_remaining=budget_remaining)
+    log_evt(
+        "actor.refresh.start",
+        remote_actor=actor_iri,
+        host=state.host,
+        kind=state.kind,
+        has_etag=bool(etag),
+        has_lastmod=bool(lastmod),
+        budget_remaining=budget_remaining,
+    )
     t0 = time.monotonic()
     status, data, resp = _http_get_ap(actor_iri, etag=etag, last_modified=lastmod)
     elapsed_ms = int((time.monotonic() - t0) * 1000)
@@ -315,7 +385,16 @@ def refresh_actor(actor_iri: str, *, budget_remaining: float | None = None) -> F
 
     if status == 304:
         remote_state.mark_success(state, now=now)
-        log_evt("actor.refresh.result", remote_actor=actor_iri, host=state.host, kind=state.kind, status=status, not_modified=True, elapsed_ms=elapsed_ms, budget_remaining=budget_remaining)
+        log_evt(
+            "actor.refresh.result",
+            remote_actor=actor_iri,
+            host=state.host,
+            kind=state.kind,
+            status=status,
+            not_modified=True,
+            elapsed_ms=elapsed_ms,
+            budget_remaining=budget_remaining,
+        )
         REFRESH_RESULT.labels(host=state.host, result="not_modified").inc()
         return {"ok": True, "status": status, "not_modified": True}
 
@@ -371,10 +450,28 @@ def refresh_actor(actor_iri: str, *, budget_remaining: float | None = None) -> F
     fp = remote_state.compute_fingerprint(data)
     remote_state.mark_success(state, now=now, fingerprint=fp)
     if updated:
-        log_evt("actor.refresh.updated", remote_actor=actor_iri, host=state.host, kind=state.kind, status=status, followers_updated=updated, elapsed_ms=elapsed_ms, budget_remaining=budget_remaining)
+        log_evt(
+            "actor.refresh.updated",
+            remote_actor=actor_iri,
+            host=state.host,
+            kind=state.kind,
+            status=status,
+            followers_updated=updated,
+            elapsed_ms=elapsed_ms,
+            budget_remaining=budget_remaining,
+        )
         REFRESH_RESULT.labels(host=state.host, result="updated").inc()
     else:
-        log_evt("actor.refresh.result", remote_actor=actor_iri, host=state.host, kind=state.kind, status=status, not_modified=True, elapsed_ms=elapsed_ms, budget_remaining=budget_remaining)
+        log_evt(
+            "actor.refresh.result",
+            remote_actor=actor_iri,
+            host=state.host,
+            kind=state.kind,
+            status=status,
+            not_modified=True,
+            elapsed_ms=elapsed_ms,
+            budget_remaining=budget_remaining,
+        )
         REFRESH_RESULT.labels(host=state.host, result="not_modified").inc()
     return {"ok": True, "status": status, "updated": bool(updated), "not_modified": not updated}
 
@@ -383,16 +480,14 @@ def refresh_actor(actor_iri: str, *, budget_remaining: float | None = None) -> F
 # Batch helpers
 # ------------------------------
 
+
 def refresh_recent_replies(limit: int = 200, days: int = 30) -> dict:
     """Refresh a batch of the most recent replies we know about.
 
     Chooses replies that are **not** deleted locally and were published
     in the last `days`. Uses stored ETag/Last-Modified for efficiency.
     """
-    qs = (
-        FediReply.objects.filter(deleted_at__isnull=True)
-        .order_by("-published")
-    )
+    qs = FediReply.objects.filter(deleted_at__isnull=True).order_by("-published")
     if days:
         since = timezone.now() - timezone.timedelta(days=days)
         qs = qs.filter(published__gte=since)

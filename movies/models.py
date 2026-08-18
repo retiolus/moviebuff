@@ -162,9 +162,7 @@ class MovieExternalId(models.Model):
     # Who paired the id with this film, which is what settles a disagreement —
     # see :func:`moviebuff.catalogues.outranks`. Weakest by default, so a writer
     # that does not say where it got a pairing cannot pin it down for good.
-    source = models.CharField(
-        max_length=20, choices=ID_SOURCE_CHOICES, default=ID_SOURCE_PEER
-    )
+    source = models.CharField(max_length=20, choices=ID_SOURCE_CHOICES, default=ID_SOURCE_PEER)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -172,9 +170,7 @@ class MovieExternalId(models.Model):
         constraints = [
             # An id names one thing: filing the same (provider, value) against a
             # second film is refused, which is what makes resolution certain.
-            models.UniqueConstraint(
-                fields=["provider", "value"], name="uniq_movie_external_id"
-            ),
+            models.UniqueConstraint(fields=["provider", "value"], name="uniq_movie_external_id"),
             # The canonical anchors live on the row; keeping them off the
             # secondary table is what makes identity single-homed.
             models.CheckConstraint(
@@ -194,9 +190,7 @@ class Watched(models.Model):
     movie = models.ForeignKey(Movie, on_delete=models.CASCADE)
     watched_date = models.DateTimeField()
     rating = models.FloatField(
-        validators=[MinValueValidator(0.0), MaxValueValidator(5.0)],
-        null=True,
-        blank=True
+        validators=[MinValueValidator(0.0), MaxValueValidator(5.0)], null=True, blank=True
     )
     review = models.TextField(max_length=500, blank=True)
     # Where this viewing came from, on the terms :class:`~tv.models.TvWatch`
@@ -247,20 +241,23 @@ class Watchlist(models.Model):
 class CustomWatchlist(models.Model):
     name = models.CharField(max_length=255)
     description = models.TextField(blank=True, null=True)
-    created_by = models.ForeignKey(User, on_delete=models.CASCADE, related_name='created_custom_watchlists')
+    created_by = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name="created_custom_watchlists"
+    )
     created_at = models.DateTimeField(auto_now_add=True)
-    users = models.ManyToManyField(User, related_name='shared_custom_watchlists', blank=True)
+    users = models.ManyToManyField(User, related_name="shared_custom_watchlists", blank=True)
 
     def __str__(self):
         return self.name
 
 
 class CustomWatchlistItem(models.Model):
-    watchlist = models.ForeignKey(CustomWatchlist, on_delete=models.CASCADE, related_name='items')
+    watchlist = models.ForeignKey(CustomWatchlist, on_delete=models.CASCADE, related_name="items")
     movie = models.ForeignKey(Movie, on_delete=models.CASCADE)
-    added_by = models.ForeignKey(User, on_delete=models.CASCADE, related_name='added_watchlist_items')
+    added_by = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name="added_watchlist_items"
+    )
     added_date = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
         return f"{self.movie} in {self.watchlist}"
-
