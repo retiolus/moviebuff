@@ -12,4 +12,3 @@ app.autodiscover_tasks()
 @app.task(bind=True)
 def debug_task(self):  # pragma: no cover - debug helper
     print(f"Request: {self.request!r}")
-

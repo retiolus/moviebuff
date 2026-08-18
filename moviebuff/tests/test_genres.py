@@ -41,9 +41,18 @@ class CapturedFromTmdbTests(TestCase):
 
     def test_a_film_catalogued_without_genres_is_read_again_for_them(self):
         movie = Movie.objects.create(
-            tmdb_id=1949, title="Zodiac", overview="x", tmdb_poster_path="/z.jpg",
-            release_date="2007-03-02", original_language="en", budget="1", runtime="157",
-            status="Released", tmdb_vote_average=7.7, tmdb_vote_count=10, imdb_id="tt0443706",
+            tmdb_id=1949,
+            title="Zodiac",
+            overview="x",
+            tmdb_poster_path="/z.jpg",
+            release_date="2007-03-02",
+            original_language="en",
+            budget="1",
+            runtime="157",
+            status="Released",
+            tmdb_vote_average=7.7,
+            tmdb_vote_count=10,
+            imdb_id="tt0443706",
             last_updated=2**31,
         )
         connector = Mock()

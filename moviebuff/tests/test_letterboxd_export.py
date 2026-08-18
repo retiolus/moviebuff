@@ -22,18 +22,16 @@ from connectors.letterboxd_export import (
 DIARY_CSV = (
     "Date,Name,Year,Letterboxd URI,Rating,Rewatch,Tags,Watched Date\n"
     "2023-11-01,Princess Mononoke,1997,https://boxd.it/55NUer,5,,,2010-11-01\n"
-    "2024-01-05,All Your Faces,2023,https://boxd.it/5uID6F,4,Yes,\"epic, rewatch\",2024-01-04\n"
+    '2024-01-05,All Your Faces,2023,https://boxd.it/5uID6F,4,Yes,"epic, rewatch",2024-01-04\n'
 )
 
 REVIEWS_CSV = (
     "Date,Name,Year,Letterboxd URI,Rating,Rewatch,Review,Tags,Watched Date\n"
-    '2023-11-01,The Boy and the Heron,2023,https://boxd.it/55NHdl,3.5,,'
+    "2023-11-01,The Boy and the Heron,2023,https://boxd.it/55NHdl,3.5,,"
     '"A delight,\nand a puzzle.",,2023-10-29\n'
 )
 
-WATCHLIST_CSV = (
-    "Date,Name,Year,Letterboxd URI\n2023-11-02,GoodFellas,1990,https://boxd.it/29FA\n"
-)
+WATCHLIST_CSV = "Date,Name,Year,Letterboxd URI\n2023-11-02,GoodFellas,1990,https://boxd.it/29FA\n"
 
 
 def archive(**files) -> io.BytesIO:
@@ -47,9 +45,7 @@ def archive(**files) -> io.BytesIO:
 
 class LetterboxdArchiveTests(SimpleTestCase):
     def test_reads_each_file_under_its_own_name(self):
-        export = read_archive(
-            archive(**{"diary.csv": DIARY_CSV, "watchlist.csv": WATCHLIST_CSV})
-        )
+        export = read_archive(archive(**{"diary.csv": DIARY_CSV, "watchlist.csv": WATCHLIST_CSV}))
 
         self.assertEqual(len(export.of(DIARY)), 2)
         self.assertEqual(len(export.of(WATCHLIST)), 1)

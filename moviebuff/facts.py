@@ -196,6 +196,4 @@ def _release_dates(movie):
         (movie.digital_release_date, "cloud-arrow-down", _("Digital release")),
         (movie.physical_release_date, "disc", _("Physical release")),
     )
-    return [
-        {"date": when, "icon": icon, "note": note} for when, icon, note in kinds if when
-    ]
+    return [{"date": when, "icon": icon, "note": note} for when, icon, note in kinds if when]

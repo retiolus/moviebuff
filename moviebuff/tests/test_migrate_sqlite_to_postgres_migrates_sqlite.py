@@ -57,4 +57,3 @@ def test_migrate_sqlite_to_postgres_runs_sqlite_migrations(tmp_path, monkeypatch
 
     assert called["count"] == 1
     assert "migrate --database sqlite_source" in str(exc.value)
-

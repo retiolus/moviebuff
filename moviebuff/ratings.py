@@ -93,7 +93,9 @@ def tmdb_show_url(tmdb_id):
 def tmdb_episode_url(tmdb_id, season_number, episode_number):
     if not tmdb_id:
         return None
-    return f"https://www.themoviedb.org/tv/{tmdb_id}/season/{season_number}/episode/{episode_number}"
+    return (
+        f"https://www.themoviedb.org/tv/{tmdb_id}/season/{season_number}/episode/{episode_number}"
+    )
 
 
 def imdb_url(imdb_id):

@@ -38,4 +38,3 @@ else:
 
     result = subprocess.run([sys.executable, "-c", script])
     assert result.returncode == 0
-

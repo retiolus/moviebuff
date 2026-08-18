@@ -85,4 +85,3 @@ def test_migrate_sqlite_to_postgres_resets_sequences(tmp_path):
     finally:
         settings.DATABASES["default"] = base_config
         connections.databases["default"] = base_config
-
