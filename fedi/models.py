@@ -318,6 +318,40 @@ class FediRemoteActivity(models.Model):
         super().save(*args, **kwargs)
 
 
+class FediBoost(models.Model):
+    """A post a followed account passed on, written by somebody else.
+
+    The post itself is stored the way any other is — under the account that
+    wrote it, so a page of somebody's films holds what they watched and not
+    what a reader of theirs happened to pass on. This row is the passing on:
+    who did it, and which post, and nothing of the post itself.
+
+    Keyed on the ``Announce``, because that is what an ``Undo`` names when the
+    boost is taken back (ActivityPub §7.12), and because the same delivery
+    twice has to leave one row.
+    """
+
+    ap_id = models.URLField(unique=True)
+    booster = models.ForeignKey(
+        FediRemoteActor, on_delete=models.CASCADE, related_name="boosts"
+    )
+    activity = models.ForeignKey(
+        FediRemoteActivity, on_delete=models.CASCADE, related_name="boosts"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        indexes = [
+            # How a feed reads them: everything the accounts on it passed on,
+            # newest first.
+            models.Index(fields=["booster", "-created_at"]),
+        ]
+
+    def __str__(self) -> str:  # pragma: no cover - trivial
+        return f"Announce<{self.ap_id}> → {self.activity_id}"
+
+
 class FediRemoteReview(models.Model):
     """A viewing a peer published, filed under the movie it is about.
 

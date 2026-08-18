@@ -318,35 +318,41 @@ def sync_remote_actor(actor_id: str) -> dict:
     return result
 
 
+def remote_actor_for(actor_id: str) -> FediRemoteActor | None:
+    """Return the row for a peer's account, reading their profile if it is new."""
+    remote_actor = FediRemoteActor.objects.filter(id=actor_id).first()
+    if remote_actor is not None:
+        return remote_actor
+    try:
+        data = fetch_actor(actor_id)
+    except Exception as exc:
+        log_evt("remote.record.actor.failed", remote_actor=actor_id, error=str(exc))
+        return None
+    return FediRemoteActor.objects.create(
+        id=actor_id, **actor_defaults(actor_id, data)
+    )
+
+
 def record_remote_activity(remote_actor_id: str, activity: dict):
     """Store a Note that arrived in the inbox from an account we follow.
 
     Keyed on the activity id, so the same delivery twice leaves one row
-    (ActivityPub §7: delivery has to be idempotent).
+    (ActivityPub §7: delivery has to be idempotent) — and the row comes back
+    either way, because a caller filing something else against the note needs
+    it whether this delivery is the one that stored it or the second copy.
     """
     parsed = _note_of(activity)
     if parsed is None:
         return None
 
-    remote_actor = FediRemoteActor.objects.filter(id=remote_actor_id).first()
+    remote_actor = remote_actor_for(remote_actor_id)
     if remote_actor is None:
-        try:
-            data = fetch_actor(remote_actor_id)
-        except Exception as exc:
-            log_evt(
-                "remote.record.actor.failed",
-                remote_actor=remote_actor_id,
-                error=str(exc),
-            )
-            return None
-        remote_actor = FediRemoteActor.objects.create(
-            id=remote_actor_id, **actor_defaults(remote_actor_id, data)
-        )
+        return None
 
     ap_id, payload = parsed
-    if not _store(remote_actor, ap_id, payload):
-        return None
-    log_evt("remote.record.stored", remote_actor=remote_actor_id, ap_id=ap_id)
+    stored = _store(remote_actor, ap_id, payload)
+    if stored:
+        log_evt("remote.record.stored", remote_actor=remote_actor_id, ap_id=ap_id)
     return FediRemoteActivity.objects.filter(ap_id=ap_id).first()
 
 

@@ -33,6 +33,7 @@ from .utils import (
     save_activity,
 )
 from .utils_actor import canonicalize_local_actor
+from .services.boosts import forget_boost, ingest_boost
 from .services.marks import forget_mark, record_mark
 from .services.profiles import (
     absorb_actor_update,
@@ -251,7 +252,9 @@ def process_inbox_activity(self, inbox_activity_id):
                     inbox_activity_id=rec.id,
                     remote_actor_id=remote_actor_id,
                 )
-            elif forget_mark(obj, remote_actor_id or ""):
+            elif forget_mark(obj, remote_actor_id or "") or forget_boost(
+                obj, remote_actor_id or ""
+            ):
                 log_evt(
                     "inbox.undo.mark",
                     inbox_activity_id=rec.id,
@@ -266,6 +269,12 @@ def process_inbox_activity(self, inbox_activity_id):
             # A mark belongs to the note it names, whoever left it: somebody
             # who likes a post is not somebody this server follows.
             kept = record_mark(activity, remote_actor_id or "")
+            # Nothing was marked because the note is not ours. A boost is still
+            # a post in its own right, and one from an account somebody here
+            # follows is what they followed it for.
+            boosted = None
+            if not kept and activity_type == "Announce":
+                boosted = ingest_boost(activity, remote_actor_id or "")
             rec.status = FediInboxActivity.PROCESSED
             rec.last_error = ""
             rec.save(update_fields=["status", "last_error"])
@@ -276,6 +285,7 @@ def process_inbox_activity(self, inbox_activity_id):
                 remote_actor_id=remote_actor_id,
                 object_id=obj_id,
                 kept=kept,
+                boosted=boosted is not None,
             )
             return True
 
