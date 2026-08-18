@@ -101,9 +101,7 @@ class RefreshMovieTests(TestCase):
             ],
         )
         # A company TMDB lists without a name is not a studio anyone can read.
-        self.assertEqual(
-            self.movie.studios, ["Universal Pictures", "Scott Free Productions"]
-        )
+        self.assertEqual(self.movie.studios, ["Universal Pictures", "Scott Free Productions"])
 
     def test_the_home_releases_are_the_earliest_of_their_kind_anywhere(self):
         # France pressed the disc first and streamed it first; the page has no

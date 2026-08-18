@@ -113,9 +113,7 @@ def _contradicts_a_better_source(movie, provider, value, source):
     recording an id that is right three times in a thousand.
     """
     held = (
-        MovieExternalId.objects.filter(movie=movie, provider=provider)
-        .exclude(value=value)
-        .first()
+        MovieExternalId.objects.filter(movie=movie, provider=provider).exclude(value=value).first()
     )
     return held is not None and outranks(held.source, source)
 
@@ -214,9 +212,7 @@ def _keep_the_old_address(keep, drop):
     that guard exists to stop a peer's copy of our own URL being filed as theirs,
     and this is the one case where the address really is ours to give away.
     """
-    MovieAlias.objects.get_or_create(
-        url=local_movie_url(drop.pk), defaults={"movie": keep}
-    )
+    MovieAlias.objects.get_or_create(url=local_movie_url(drop.pk), defaults={"movie": keep})
 
 
 def _adopt_identity(keep, drop):
@@ -394,6 +390,7 @@ def _day(stamp):
     except ValueError:
         return None
 
+
 # Neither the director of a movie nor the names it was released under change. Caching
 # them for a month means a search costs one extra call per unseen result and none at
 # all for anything already looked at.
@@ -445,9 +442,7 @@ def extras_for(tmdb_ids):
         # not cost this movie its director for a month.
         if extras is None:
             continue
-        cache.set(
-            EXTRAS_CACHE_KEY.format(tmdb_id=tmdb_id), extras, EXTRAS_CACHE_SECONDS
-        )
+        cache.set(EXTRAS_CACHE_KEY.format(tmdb_id=tmdb_id), extras, EXTRAS_CACHE_SECONDS)
         found[tmdb_id] = extras
     return found
 
@@ -476,9 +471,7 @@ def _directors(credits):
 
 def _alternative_titles(payload):
     """List the other names of a movie, skipping the two the result already shows."""
-    seen = {
-        (payload.get(field) or "").casefold() for field in ("title", "original_title")
-    }
+    seen = {(payload.get(field) or "").casefold() for field in ("title", "original_title")}
     names = []
     for entry in (payload.get("alternative_titles") or {}).get("titles", []):
         name = (entry.get("title") or "").strip()

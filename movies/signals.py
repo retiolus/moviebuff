@@ -154,10 +154,7 @@ def _create_note(user, content, attachment_url=None, kind=None, movie=None, acti
     if not actor:
         return
 
-    publish = (
-        settings.ACTIVITYPUB_ENABLED
-        and profile.fedi_enabled
-    )
+    publish = settings.ACTIVITYPUB_ENABLED and profile.fedi_enabled
     if kind:
         if kind in ("WATCHLIST_ADD", "WATCHLIST_REMOVE") and not profile.fedi_watchlist:
             publish = False
@@ -225,7 +222,7 @@ def watchlist_added(sender, instance, created, **kwargs):
     movie = instance.movie
     url = absolute_url(f"/movies/details/{movie.id}/")
     title = escape(movie.title)
-    content = f"Added <a href=\"{url}\">{title}</a> to watchlist"
+    content = f'Added <a href="{url}">{title}</a> to watchlist'
     _create_note(
         instance.user,
         content,

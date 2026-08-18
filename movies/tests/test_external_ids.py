@@ -79,9 +79,7 @@ class RememberExternalIdTests(TestCase):
 
 class ResolveMovieTests(TestCase):
     def setUp(self):
-        self.movie = Movie.objects.create(
-            tmdb_id=372058, imdb_id="tt5311514", title="Your Name."
-        )
+        self.movie = Movie.objects.create(tmdb_id=372058, imdb_id="tt5311514", title="Your Name.")
 
     def test_the_anchors_resolve_off_the_row(self):
         self.assertEqual(resolve_movie("tmdb", 372058), self.movie)

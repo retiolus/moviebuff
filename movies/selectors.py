@@ -51,8 +51,8 @@ def _latest_entry_per(field, **filters):
     """Return a subquery picking each group's most recent viewing."""
     return Subquery(
         Watched.objects.filter(**filters, **{field: OuterRef(field)})
-        .order_by('-watched_date', '-pk')
-        .values('pk')[:1]
+        .order_by("-watched_date", "-pk")
+        .values("pk")[:1]
     )
 
 
@@ -62,19 +62,19 @@ def member_rating(movie):
     A member who logged the same movie three times counts once, with the rating
     they gave it most recently.
     """
-    latest_rated = _latest_entry_per('user', movie=movie, rating__isnull=False)
-    stats = Watched.objects.filter(
-        movie=movie, rating__isnull=False, pk=latest_rated
-    ).aggregate(average=Avg('rating'), count=Count('rating'))
-    return stats['average'], stats['count']
+    latest_rated = _latest_entry_per("user", movie=movie, rating__isnull=False)
+    stats = Watched.objects.filter(movie=movie, rating__isnull=False, pk=latest_rated).aggregate(
+        average=Avg("rating"), count=Count("rating")
+    )
+    return stats["average"], stats["count"]
 
 
 def movie_reviews(movie, exclude_user=None):
     """Return the reviews written about ``movie``, most recent first."""
     reviews = (
         Watched.objects.filter(movie=movie)
-        .exclude(review='')
-        .select_related('user', 'user__userprofile')
+        .exclude(review="")
+        .select_related("user", "user__userprofile")
     )
     if exclude_user is not None:
         reviews = reviews.exclude(user=exclude_user)
@@ -95,7 +95,7 @@ def logged_entry(movie, user):
     rating nor a review; the one that carries something wins over them.
     """
     entries = movie_diary(movie, user)
-    return entries.exclude(rating__isnull=True, review='').first() or entries.first()
+    return entries.exclude(rating__isnull=True, review="").first() or entries.first()
 
 
 def _latest_remote_per_actor(movie):
@@ -104,12 +104,12 @@ def _latest_remote_per_actor(movie):
         FediRemoteReview.objects.filter(
             movie=movie,
             rating__isnull=False,
-            remote_actor=OuterRef('remote_actor'),
+            remote_actor=OuterRef("remote_actor"),
         )
         # A note without a published date sorts last rather than winning by
         # default, which is what a NULL does in a plain descending order.
-        .order_by(F('published').desc(nulls_last=True), '-pk')
-        .values('pk')[:1]
+        .order_by(F("published").desc(nulls_last=True), "-pk")
+        .values("pk")[:1]
     )
 
 
@@ -121,9 +121,7 @@ def federated_reviews(movie):
     other trace on this server: counting it into an average without ever saying
     who gave it would be the only thing this page said about them.
     """
-    return FediRemoteReview.objects.filter(movie=movie).select_related(
-        'remote_actor'
-    )
+    return FediRemoteReview.objects.filter(movie=movie).select_related("remote_actor")
 
 
 def federated_rating(movie):
@@ -135,13 +133,12 @@ def federated_rating(movie):
     """
     stats = FediRemoteReview.objects.filter(
         movie=movie, rating__isnull=False, pk=_latest_remote_per_actor(movie)
-    ).aggregate(average=Avg('rating'), count=Count('rating'))
-    return stats['average'], stats['count']
+    ).aggregate(average=Avg("rating"), count=Count("rating"))
+    return stats["average"], stats["count"]
 
 
 def watched_movies(user):
     """Return one entry per movie ``user`` has logged, most recently watched first."""
-    return (
-        Watched.objects.filter(user=user, pk=_latest_entry_per('movie', user=user))
-        .select_related('movie')
-    )
+    return Watched.objects.filter(
+        user=user, pk=_latest_entry_per("movie", user=user)
+    ).select_related("movie")

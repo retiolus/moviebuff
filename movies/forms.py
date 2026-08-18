@@ -16,10 +16,8 @@ class WatchedForm(forms.ModelForm):
     # format is pinned instead of following the translation.
     watched_date = forms.DateField(
         label=_("Watched on"),
-        widget=forms.DateInput(
-            attrs={'type': 'date', 'class': 'form-control'}, format='%Y-%m-%d'
-        ),
-        input_formats=['%Y-%m-%d'],
+        widget=forms.DateInput(attrs={"type": "date", "class": "form-control"}, format="%Y-%m-%d"),
+        input_formats=["%Y-%m-%d"],
     )
     rating = forms.TypedChoiceField(
         label=_("Rating"),
@@ -33,86 +31,80 @@ class WatchedForm(forms.ModelForm):
         max_length=500,
         required=False,
         help_text=_("Optional, 500 characters at most."),
-        widget=forms.Textarea(
-            attrs={'class': 'form-control', 'rows': 4, 'maxlength': 500}
-        ),
+        widget=forms.Textarea(attrs={"class": "form-control", "rows": 4, "maxlength": 500}),
     )
 
     class Meta:
         model = Watched
-        fields = ['watched_date', 'rating', 'review']
+        fields = ["watched_date", "rating", "review"]
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         # A ModelForm seeds self.initial from the instance and prefers it over a
         # field's own initial, so the date box is filled here, in local time.
         watched_at = timezone.localtime(self.instance.watched_date) if self.instance.pk else None
-        self.initial['watched_date'] = watched_at.date() if watched_at else timezone.localdate()
+        self.initial["watched_date"] = watched_at.date() if watched_at else timezone.localdate()
         if self.instance.pk and self.instance.rating is not None:
             # A rating stored off the half-star scale would check no radio at
             # all, and the next save would silently clear it.
             half_star = min(max(round(self.instance.rating * 2) / 2, 0.5), 5.0)
-            self.initial['rating'] = f"{half_star:.1f}"
+            self.initial["rating"] = f"{half_star:.1f}"
 
     def clean(self):
         # The model keeps an aware datetime but nothing ever shows the time, so
         # the form only asks for a day. Editing an entry keeps the time it was
         # stored with rather than dragging it to midnight.
         cleaned = super().clean()
-        watched_on = cleaned.get('watched_date')
+        watched_on = cleaned.get("watched_date")
         if watched_on:
             at = (
                 timezone.localtime(self.instance.watched_date).time()
                 if self.instance.pk
                 else datetime.time()
             )
-            cleaned['watched_date'] = timezone.make_aware(
-                datetime.datetime.combine(watched_on, at)
-            )
+            cleaned["watched_date"] = timezone.make_aware(datetime.datetime.combine(watched_on, at))
         return cleaned
 
 
 class WatchlistForm(forms.Form):
     def __init__(self, *args, **kwargs):
-        user = kwargs.pop('user', None)
+        user = kwargs.pop("user", None)
         super().__init__(*args, **kwargs)
 
-        choices = [('default', _('Your watchlist'))]
+        choices = [("default", _("Your watchlist"))]
         if user:
             custom_watchlists = CustomWatchlist.objects.filter(users=user)
             if custom_watchlists.exists():
-                choices.extend(
-                    [(watchlist.id, watchlist.name) for watchlist in custom_watchlists]
-                )
+                choices.extend([(watchlist.id, watchlist.name) for watchlist in custom_watchlists])
 
-        choices.append(('new', _('A new list…')))
+        choices.append(("new", _("A new list…")))
 
-        self.fields['watchlist'] = forms.ChoiceField(
+        self.fields["watchlist"] = forms.ChoiceField(
             choices=choices,
-            label=_('Put it on'),
-            widget=forms.Select(attrs={'class': 'form-select'}),
+            label=_("Put it on"),
+            widget=forms.Select(attrs={"class": "form-select"}),
         )
-        self.fields['new_watchlist_name'] = forms.CharField(
+        self.fields["new_watchlist_name"] = forms.CharField(
             max_length=255,
             required=False,
-            label=_('Name of the new list'),
+            label=_("Name of the new list"),
             widget=forms.TextInput(
-                attrs={'class': 'form-control', 'placeholder': _('Christmas movies')}
+                attrs={"class": "form-control", "placeholder": _("Christmas movies")}
             ),
         )
-        self.fields['new_watchlist_description'] = forms.CharField(
+        self.fields["new_watchlist_description"] = forms.CharField(
             required=False,
-            label=_('What it is for'),
-            help_text=_('Optional.'),
-            widget=forms.Textarea(attrs={'class': 'form-control', 'rows': 2}),
+            label=_("What it is for"),
+            help_text=_("Optional."),
+            widget=forms.Textarea(attrs={"class": "form-control", "rows": 2}),
         )
 
     def clean(self):
         cleaned_data = super().clean()
-        watchlist_choice = cleaned_data.get('watchlist')
+        watchlist_choice = cleaned_data.get("watchlist")
 
-        if watchlist_choice == 'new':
-            new_watchlist_name = cleaned_data.get('new_watchlist_name')
+        if watchlist_choice == "new":
+            new_watchlist_name = cleaned_data.get("new_watchlist_name")
             if not new_watchlist_name:
                 raise forms.ValidationError(_("A new list needs a name."))
 
