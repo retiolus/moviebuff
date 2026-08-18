@@ -33,6 +33,44 @@ from .models import FediActivity, FediDelivery, FediFollower
 
 AP_MEDIA_TYPE = 'application/ld+json; profile="https://www.w3.org/ns/activitystreams"'
 
+# The namespace this server's own terms live under. One spelling for all of
+# them: a term only means anything if it means the same thing on every instance.
+MOVIEBUFF_NS = "https://moviebuff.social/ns#"
+
+# The context every document this server publishes carries — the activity as it
+# is delivered and the note as it is served, which are the same note twice and
+# were not saying the same thing.
+#
+# A property no context defines is a property a peer normalizing the document
+# into JSON-LD drops, and what would be dropped here is the whole of what the
+# note records: the work, the grade, the standing, the mark itself. Declaring a
+# term a document does not happen to use costs it a line; leaving one out costs
+# the mark. So there is one context, shared, rather than one per kind of
+# activity — the way the last two got out of step with what was being sent.
+AP_CONTEXT = [
+    "https://www.w3.org/ns/activitystreams",
+    {
+        "moviebuff": MOVIEBUFF_NS,
+        "movie": "moviebuff:movie",
+        "movieAction": "moviebuff:movieAction",
+        "rating": "moviebuff:rating",
+        "review": "moviebuff:review",
+        "tv": "moviebuff:tv",
+        "watchState": "moviebuff:watchState",
+        # The mark broken into the pieces a catalogue files it under, and what
+        # each piece says. The words are a catalogue's rather than this
+        # server's, and no peer resolves them through a context — they are
+        # declared under this namespace so that a reader which expands the
+        # document keeps them, not to claim they were invented here.
+        "relatedWith": "moviebuff:relatedWith",
+        "withRegardTo": "moviebuff:withRegardTo",
+        "status": "moviebuff:status",
+        "value": "moviebuff:value",
+        "best": "moviebuff:best",
+        "worst": "moviebuff:worst",
+    },
+]
+
 
 def same_actor(one: str | None, other: str | None) -> bool:
     """Return whether two actor ids name the same actor.
@@ -829,7 +867,7 @@ def ap_actor(actor) -> str:
 
 def ensure_addressing(actor, payload: dict, visibility: str = "public") -> dict:
     """Complète ``to``/``cc`` selon la visibilité et la spec."""
-    payload.setdefault("@context", ["https://www.w3.org/ns/activitystreams"])
+    payload.setdefault("@context", AP_CONTEXT)
     payload.setdefault("actor", ap_actor(actor))
     if visibility == "public":
         to = set(payload.get("to", []))

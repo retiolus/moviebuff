@@ -14,7 +14,13 @@ from fedi.models import FediActivity
 from fedi.services.movies import ACTION_FIELD, ACTION_TO_WIRE, WATCHED, WATCHLIST, movie_tag
 from fedi.services.notes import note_collections
 from fedi.services.pieces import attach_pieces
-from fedi.utils import absolute_url, ap_actor, enqueue_fanout, should_publish_event
+from fedi.utils import (
+    AP_CONTEXT,
+    absolute_url,
+    ap_actor,
+    enqueue_fanout,
+    should_publish_event,
+)
 
 from .models import Watched, Watchlist
 
@@ -99,7 +105,7 @@ def _upsert_review_note(user, movie, watched):
     activity_id = absolute_url(reverse("activity", args=[uuid4()]))
     activity_type = "Update" if is_update else "Create"
     payload = {
-        "@context": ["https://www.w3.org/ns/activitystreams"],
+        "@context": AP_CONTEXT,
         "id": activity_id,
         "type": activity_type,
         "actor": ap_actor(actor),
@@ -206,7 +212,7 @@ def _create_note(user, content, attachment_url=None, kind=None, movie=None, acti
     note.update(note_collections(note_uuid))
 
     payload = {
-        "@context": ["https://www.w3.org/ns/activitystreams"],
+        "@context": AP_CONTEXT,
         "id": activity_id,
         "type": "Create",
         "actor": ap_actor(actor),
@@ -286,7 +292,7 @@ def watched_deleted(sender, instance, **kwargs):
             publish = True
 
     delete_payload = {
-        "@context": ["https://www.w3.org/ns/activitystreams"],
+        "@context": AP_CONTEXT,
         "id": absolute_url(reverse("activity", args=[uuid4()])),
         "type": "Delete",
         "actor": ap_actor(actor) if actor else "",

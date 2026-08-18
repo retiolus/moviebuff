@@ -30,7 +30,7 @@ from fedi.services.tv import (
     tv_subject_label,
     tv_tag,
 )
-from fedi.utils import absolute_url, ap_actor, enqueue_fanout
+from fedi.utils import AP_CONTEXT, absolute_url, ap_actor, enqueue_fanout
 
 from .models import TvShelf, TvWatch
 
@@ -134,7 +134,7 @@ def _upsert_tv_note(user, row, *, wire_state, verb, watched_date, publish):
     activity_type = "Update" if is_update else "Create"
     activity_id = absolute_url(reverse("activity", args=[uuid4()]))
     payload = {
-        "@context": ["https://www.w3.org/ns/activitystreams"],
+        "@context": AP_CONTEXT,
         "id": activity_id,
         "type": activity_type,
         "actor": ap_actor(actor),
@@ -186,7 +186,7 @@ def _delete_tv_note(user, row):
     profile = getattr(user, "userprofile", None)
     publish = bool(settings.ACTIVITYPUB_ENABLED and profile and actor and profile.fedi_enabled)
     payload = {
-        "@context": ["https://www.w3.org/ns/activitystreams"],
+        "@context": AP_CONTEXT,
         "id": absolute_url(reverse("activity", args=[uuid4()])),
         "type": "Delete",
         "actor": ap_actor(actor) if actor else "",

@@ -37,7 +37,7 @@ from fedi.selectors import (
     replies_under,
 )
 from fedi.services.webfinger import discover_actor
-from fedi.utils import ap_actor, enqueue_fanout
+from fedi.utils import AP_CONTEXT, ap_actor, enqueue_fanout
 from fedi.utils_remote import (
     local_movie_id,
     local_movie_id_in,
@@ -551,7 +551,7 @@ def delete_activity(request, username):
         return HttpResponseRedirect(request.META.get("HTTP_REFERER", "/"))
 
     delete_payload = {
-        "@context": ["https://www.w3.org/ns/activitystreams"],
+        "@context": AP_CONTEXT,
         "id": f"{actor.actor_id}/activities/{uuid4()}",
         "type": "Delete",
         "actor": ap_actor(actor),
