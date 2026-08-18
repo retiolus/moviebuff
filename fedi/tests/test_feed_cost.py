@@ -31,18 +31,21 @@ REMOTE_HOST = "remote.example"
 REMOTE_ACTOR_ID = f"https://{REMOTE_HOST}/actors/bob"
 
 
-def note_payload(*, activity_id, note_id, content, kind="Create", actor=""):
+def note_payload(*, activity_id, note_id, content, kind="Create", actor="", published=None):
     """One activity, shaped the way both sides of the federation send them."""
+    obj = {
+        "id": note_id,
+        "type": "Note",
+        "content": content,
+    }
+    if published is not None:
+        obj["published"] = published.isoformat()
     return {
         "@context": ["https://www.w3.org/ns/activitystreams"],
         "id": activity_id,
         "type": kind,
         "actor": actor,
-        "object": {
-            "id": note_id,
-            "type": "Note",
-            "content": content,
-        },
+        "object": obj,
     }
 
 
@@ -123,6 +126,9 @@ class FeedTestCase(TestCase):
                 content=content,
                 kind=kind,
                 actor=REMOTE_ACTOR_ID,
+                # A peer's post says when it was written, and that is what a
+                # page of them is put in order by — not when we stored it.
+                published=when,
             ),
         )
         if when is not None:
