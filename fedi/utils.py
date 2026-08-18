@@ -33,12 +33,17 @@ from .models import FediActivity, FediDelivery, FediFollower
 
 AP_MEDIA_TYPE = 'application/ld+json; profile="https://www.w3.org/ns/activitystreams"'
 
-# What this server asks for when it fetches a document from a peer. Both
-# spellings, because a server is free to recognise only one of them: NeoDB
-# answers the first with its catalogue entry and the second with a web page,
-# and a film asked for the wrong way comes back as 28 kB of HTML that parses
-# as nothing at all.
-AP_ACCEPT = f"application/activity+json, {AP_MEDIA_TYPE}"
+# What this server asks for when it fetches a document from a peer: both
+# spellings ActivityPub §3.2 makes equivalent, and **no parameters on either**.
+#
+# The profile parameter belongs on what a server sends, not on what it asks
+# for. NeoDB matches the header it receives against a handful of exact strings,
+# so ``application/activity+json`` is answered with a catalogue entry while the
+# same thing carrying ``profile=`` — or a ``q=`` — is answered with a web page,
+# and a film asked for the polite way came back as 28 kB of HTML that parses as
+# nothing at all. Measured against neodb.social; a server that reads the header
+# properly is unaffected by which of the two it finds.
+AP_ACCEPT = "application/activity+json, application/ld+json"
 
 # The namespace this server's own terms live under. One spelling for all of
 # them: a term only means anything if it means the same thing on every instance.

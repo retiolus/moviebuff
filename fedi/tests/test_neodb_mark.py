@@ -175,10 +175,11 @@ class NeodbMarkTests(TestCase):
 class CatalogueFetchTests(TestCase):
     """What this server asks for when it goes and looks at a peer's document."""
 
-    def test_a_document_is_asked_for_in_both_spellings(self):
-        # NeoDB answers ``application/activity+json`` with its catalogue entry
-        # and the profiled ``ld+json`` with a web page: asked the second way
-        # only, every film came back as 28 kB of HTML and resolved to nothing.
+    def test_a_document_is_asked_for_in_both_spellings_and_no_parameters(self):
+        # NeoDB matches the header it receives against a handful of exact
+        # strings. ``application/activity+json`` is answered with a catalogue
+        # entry; the same thing carrying ``profile=`` is answered with a web
+        # page, so every film we went to look at came back as HTML.
         with (
             patch("fedi.utils.is_public_https_url", return_value=True),
             patch("fedi.utils.signed_get") as get,
@@ -190,4 +191,4 @@ class CatalogueFetchTests(TestCase):
         asked = get.call_args.kwargs["headers"]["Accept"]
         self.assertEqual(asked, AP_ACCEPT)
         self.assertTrue(asked.startswith("application/activity+json"))
-        self.assertIn('profile="https://www.w3.org/ns/activitystreams"', asked)
+        self.assertNotIn(";", asked)
