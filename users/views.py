@@ -1,43 +1,34 @@
-from django.shortcuts import render, redirect, get_object_or_404
-from django.contrib.auth import login, authenticate, logout
+from urllib.parse import urlparse
+from uuid import uuid4
+
+from django.conf import settings
+from django.contrib import messages
+from django.contrib.auth import logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
-from django.contrib import messages
-from django.views.decorators.http import require_POST
+from django.db.models import Count, Prefetch
 from django.http import (
+    Http404,
     HttpResponseBadRequest,
     HttpResponseForbidden,
     HttpResponseRedirect,
-    Http404,
 )
-from django.db.models import Count, Prefetch
-from django.utils import timezone
-from django.utils import translation
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone, translation
 from django.utils.functional import SimpleLazyObject
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
-from uuid import uuid4
-from .forms import ProfileForm, RegisterForm
-from movies.models import Watchlist, CustomWatchlist, CustomWatchlistItem, Movie
-from movies.selectors import watched_movies
-from tv.selectors import watched_shows, watchlist_shows
+from django.views.decorators.http import require_POST
+
+from fedi.cards import build_card, local_author
 from fedi.models import (
     FediActivity,
-    FediReply,
     FediFollower,
     FediFollowing,
     FediRemoteActor,
+    FediReply,
 )
-from django.urls import reverse
-from django.conf import settings
-from urllib.parse import urlparse
-from fedi.views import TIMELINE_PAGE_SIZE, acting_actor
-from fedi.cards import build_card, local_author
-from fedi.utils_remote import (
-    local_movie_id,
-    local_movie_id_in,
-)
-from fedi.utils import enqueue_fanout, ap_actor
 from fedi.selectors import (
     follow_counts,
     follow_panel,
@@ -45,6 +36,13 @@ from fedi.selectors import (
     reactions_for,
     replies_under,
 )
+from fedi.services.webfinger import discover_actor
+from fedi.utils import ap_actor, enqueue_fanout
+from fedi.utils_remote import (
+    local_movie_id,
+    local_movie_id_in,
+)
+from fedi.views import TIMELINE_PAGE_SIZE, acting_actor
 from moviebuff.pagination import page_of, paged_render
 from moviebuff.shelves import (
     ACTIVITY,
@@ -56,8 +54,13 @@ from moviebuff.shelves import (
     watched_cards,
     watchlist_cards,
 )
-from fedi.services.webfinger import discover_actor
+from movies.models import CustomWatchlist, CustomWatchlistItem, Movie, Watchlist
+from movies.selectors import watched_movies
+from tv.selectors import watched_shows, watchlist_shows
+
+from .forms import ProfileForm, RegisterForm
 from .models import UserProfile, get_or_create_profile
+
 
 def home(request):
     """Show the landing page, or the feed to whoever is already signed in."""

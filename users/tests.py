@@ -1,6 +1,6 @@
-from datetime import date
 import uuid
-from unittest.mock import patch, Mock
+from datetime import date
+from unittest.mock import Mock, patch
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -8,8 +8,6 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from movies.models import Movie, Watchlist, Watched
-from fedi.tests.fakes import actor_response, resolving_publicly
 from fedi.models import (
     FediActivity,
     FediFollower,
@@ -17,6 +15,8 @@ from fedi.models import (
     FediRemoteActivity,
     FediRemoteActor,
 )
+from fedi.tests.fakes import actor_response, resolving_publicly
+from movies.models import Movie, Watched, Watchlist
 
 
 @override_settings(

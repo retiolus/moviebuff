@@ -1,5 +1,4 @@
 import requests
-
 from django.conf import settings
 from django.db import models
 from django.db.models.signals import post_save
@@ -87,6 +86,7 @@ def manage_fedi_actor(sender, instance, **kwargs):
         return
 
     from django.urls import reverse
+
     from fedi.models import FediActor
     from fedi.utils import absolute_url
 

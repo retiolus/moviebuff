@@ -1,9 +1,10 @@
+from django.contrib.auth import views as auth_views
 from django.urls import path
 from django.views.generic.base import RedirectView
+
 from . import views
-from .views import logout_view
 from .forms import LoginForm
-from django.contrib.auth import views as auth_views
+from .views import logout_view
 
 urlpatterns = [
     path("", views.home, name="home"),
