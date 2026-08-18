@@ -99,9 +99,7 @@ def _apply_series(mapping, dry_run, report):
         return
     subject = show
     if mapping.season_number is not None:
-        subject = TvSeason.objects.filter(
-            show=show, season_number=mapping.season_number
-        ).first()
+        subject = TvSeason.objects.filter(show=show, season_number=mapping.season_number).first()
         if subject is None:
             # Seasons are read from TMDB only when somebody opens one, so a season
             # nobody has opened has no row to file anything against yet. Counted

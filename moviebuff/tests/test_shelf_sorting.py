@@ -68,9 +68,7 @@ class ArrangeTests(TestCase):
         ]
 
     def test_a_name_is_read_regardless_of_case(self):
-        cards = self.cards(
-            ("Zodiac", 1, None), ("amélie", 2, None), ("Brazil", 3, None)
-        )
+        cards = self.cards(("Zodiac", 1, None), ("amélie", 2, None), ("Brazil", 3, None))
 
         read = arrange(cards, {"sort": "title", "descending": False})
 
@@ -110,12 +108,12 @@ class ShelfValuesTests(TestCase):
 
     def test_a_film_carries_its_length_its_release_and_the_grade_it_was_given(self):
         movie = Movie.objects.create(
-            title="Heat", tmdb_poster_path="/h.jpg", runtime="170",
+            title="Heat",
+            tmdb_poster_path="/h.jpg",
+            runtime="170",
             release_date=date(1995, 12, 15),
         )
-        Watched.objects.create(
-            user=self.user, movie=movie, watched_date=timezone.now(), rating=4.5
-        )
+        Watched.objects.create(user=self.user, movie=movie, watched_date=timezone.now(), rating=4.5)
 
         card = watched_cards(self.user)[0]
 
@@ -178,9 +176,7 @@ class ShelfValuesTests(TestCase):
         bob = get_user_model().objects.create_user(username="bob", password="pwd")
         show = TvShow.objects.create(tmdb_id=5, title="Shared", tmdb_poster_path="/s.jpg")
         TvShelf.objects.create(user=self.user, show=show, state=TvShelf.WATCHED)
-        TvWatch.objects.create(
-            user=bob, show=show, watched_date=timezone.now(), rating=5.0
-        )
+        TvWatch.objects.create(user=bob, show=show, watched_date=timezone.now(), rating=5.0)
 
         self.assertIsNone(watched_cards(self.user)[0]["rating"])
 
@@ -227,9 +223,7 @@ class ShelfPageTests(TestCase):
         )
 
     def test_the_controls_stand_above_the_shelf_they_read(self):
-        body = self.client.get(
-            reverse("actor", args=["alice"]) + "?tab=watched"
-        ).content.decode()
+        body = self.client.get(reverse("actor", args=["alice"]) + "?tab=watched").content.decode()
 
         self.assertIn('class="shelf-controls"', body)
         self.assertIn('name="sort"', body)
@@ -238,9 +232,7 @@ class ShelfPageTests(TestCase):
         bob = get_user_model().objects.create_user(username="bob", password="pwd")
         self.client.force_login(bob)
 
-        body = self.client.get(
-            reverse("actor", args=["bob"]) + "?tab=watched"
-        ).content.decode()
+        body = self.client.get(reverse("actor", args=["bob"]) + "?tab=watched").content.decode()
 
         self.assertNotIn('class="shelf-controls"', body)
 

@@ -1,0 +1,269 @@
+"""Break a mark into the pieces a catalogue peer files it under.
+
+A note says in prose what somebody did with a film or a show, and points at the
+work itself in ``tag``. That is enough for a reader, and enough for another
+catalogue to recognise the work — but not to record the mark: NeoDB reads the
+work out of ``tag`` and the mark out of ``relatedWith``, and a note carrying
+only the first is catalogued with nothing said about it.
+
+A mark is three statements at most — where the work now stands, what it was
+given, what was said about it — and they are the same three whether the work is
+a film or a show. They are built here, once, for both: the two sides drifted
+apart before by each spelling for itself what they were both saying.
+
+It reads as well as it writes. A catalogue peer says in its pieces what this
+server says in fields of its own, so a note arriving with a mark only there is
+read back here into the same three statements — and one shared vocabulary means
+a grade cannot go out on one scale and come in on another.
+
+Nothing here reads or writes a row. A mark that has been built into a note is
+already everything a piece needs to know, so a piece is read off the note it
+travels in and cannot end up saying something the note does not.
+"""
+
+from __future__ import annotations
+
+from typing import NamedTuple
+
+from django.utils.html import strip_tags
+
+# The catalogue types a peer reads out of ``tag``. Exactly one may appear on a
+# note: at two, NeoDB cannot tell which work the mark is about and drops the
+# post whole rather than guess.
+MOVIE_TYPE = "Movie"
+TVSHOW_TYPE = "TVShow"
+TVSEASON_TYPE = "TVSeason"
+TVEPISODE_TYPE = "TVEpisode"
+CATALOGUE_TYPES = frozenset({MOVIE_TYPE, TVSHOW_TYPE, TVSEASON_TYPE, TVEPISODE_TYPE})
+
+# Where a work stands on somebody's shelves, in the four words NeoDB's
+# ``ShelfType`` uses. The TV side has always spoken them; the movie side says
+# ``watched``/``watchlist`` in its own ``movieAction`` and translates here.
+WIRE_WISHLIST = "wishlist"
+WIRE_PROGRESS = "progress"
+WIRE_COMPLETE = "complete"
+WIRE_DROPPED = "dropped"
+WIRE_STATES = frozenset({WIRE_WISHLIST, WIRE_PROGRESS, WIRE_COMPLETE, WIRE_DROPPED})
+
+# The three statements a mark can make, in the vocabulary the reader dispatches
+# on. A type it does not know is skipped, so an unknown one costs the mark only
+# that statement — but the whole point is to use the ones it does know.
+STATUS_TYPE = "Status"
+RATING_TYPE = "Rating"
+COMMENT_TYPE = "Comment"
+
+# The scale this server grades on, said on every ``Rating`` rather than left to
+# be guessed. A reader rescales a received grade from the bounds the piece
+# declares, and assumes a scale of its own when they are missing — which is how
+# a 3.5 out of 5 arrives as something else entirely. Nothing changes in the
+# database: this describes the scale already stored, it does not impose one.
+RATING_BEST = 5
+RATING_WORST = 0
+
+
+def listed(carried) -> list[dict]:
+    """Return what a peer sent as a list, whether it sent one or a list of them.
+
+    A catalogue writes a single object where it has one thing to say and a list
+    where it has several — ``tag`` one way, ``relatedWith`` the other, and each
+    of them the other way on a different post. Reading either shape as only the
+    one this server happens to write is how a mark, or the work it is about,
+    goes missing without a word.
+    """
+    if isinstance(carried, dict):
+        carried = [carried]
+    if not isinstance(carried, list):
+        return []
+    return [item for item in carried if isinstance(item, dict)]
+
+
+def tags_in(note: dict) -> list[dict]:
+    """Return the tags a note carries."""
+    return listed(note.get("tag"))
+
+
+def catalogue_tag(note: dict) -> dict:
+    """Return the one catalogue entry a note's ``tag`` names, if it names one."""
+    for tag in tags_in(note):
+        if tag.get("type") not in CATALOGUE_TYPES:
+            continue
+        if isinstance(tag.get("href"), str) and tag["href"]:
+            return tag
+    return {}
+
+
+def catalogue_href(note: dict) -> str:
+    """Return the address of the one catalogue entry a note's ``tag`` names."""
+    return catalogue_tag(note).get("href", "")
+
+
+def tag_image(note: dict) -> str:
+    """Return the cover a catalogue peer hangs on the work its note names.
+
+    The only picture such a note carries: a catalogue draws the work's own card
+    rather than attaching a poster to the post, so without this a mark from one
+    is a card with a hole where the film should be.
+    """
+    image = catalogue_tag(note).get("image")
+    if isinstance(image, dict):
+        image = image.get("url")
+    return image if isinstance(image, str) else ""
+
+
+def related_pieces(note: dict, status: str) -> list[dict]:
+    """Return the ``relatedWith`` pieces a note carries its mark in.
+
+    ``Status`` always: where the work stands is the whole of what a watchlist
+    entry has to say, and the floor under everything else. ``Rating`` when a
+    grade was given, ``Comment`` when something was written.
+
+    A note naming no work gets none. A peer drops such a post before it looks
+    for a mark at all, and pieces regarding nothing would only be noise on a
+    wire that already carries the sentence.
+    """
+    work = catalogue_href(note)
+    if not work or status not in WIRE_STATES:
+        return []
+
+    pieces = [_piece(note, STATUS_TYPE, work, status=status)]
+    rating = note.get("rating")
+    if isinstance(rating, int | float) and not isinstance(rating, bool):
+        pieces.append(
+            _piece(note, RATING_TYPE, work, value=rating, best=RATING_BEST, worst=RATING_WORST)
+        )
+    review = note.get("review")
+    if isinstance(review, str) and review.strip():
+        pieces.append(_piece(note, COMMENT_TYPE, work, content=review))
+    return pieces
+
+
+def attach_pieces(note: dict, status: str) -> None:
+    """Put a mark's pieces on the note that carries it, when it has any.
+
+    The one call both domains make. An empty ``relatedWith`` is left off rather
+    than sent bare — a note that records nothing filable should read as a note,
+    not as a mark whose pieces went missing.
+    """
+    pieces = related_pieces(note, status)
+    if pieces:
+        note["relatedWith"] = pieces
+
+
+def _piece(note: dict, piece_type: str, work: str, **fields) -> dict:
+    """Return one piece, wearing the note's own author, times and address."""
+    note_id = note.get("id", "")
+    piece = {
+        # A fragment of the note rather than an address of its own: the
+        # statement has no page here, and a reader that dereferences it still
+        # lands on the note it was made in.
+        "id": f"{note_id}#{piece_type.lower()}",
+        "type": piece_type,
+        "attributedTo": note.get("attributedTo", ""),
+        "withRegardTo": work,
+        "href": note_id,
+        # Not optional the way the rest of a piece is: a reader reaches for
+        # ``published`` without checking, and a piece without one is not
+        # ignored, it takes the whole delivery down with it.
+        "published": note.get("published", ""),
+        **fields,
+    }
+    updated = note.get("updated")
+    if updated:
+        piece["updated"] = updated
+    return piece
+
+
+# --- Reading a mark back -----------------------------------------------------
+
+# Where a catalogue peer puts what somebody wrote. ``Comment`` accompanies a
+# mark, ``Review`` is a piece of writing standing on its own; both are, to a
+# reader here, the text of the mark, and a note carrying the two is read off the
+# first.
+REVIEW_TYPE = "Review"
+TEXT_TYPES = (COMMENT_TYPE, REVIEW_TYPE)
+
+
+class Mark(NamedTuple):
+    """What a note's pieces say, in the terms this server stores them in."""
+
+    status: str = ""
+    rating: float | None = None
+    review: str = ""
+    # The work the pieces regard, as the address the peer names it by.
+    work: str = ""
+
+
+def pieces_in(note: dict) -> list[dict]:
+    """Return the pieces a note carries, whether it sent one or a list of them.
+
+    See :func:`listed`: a catalogue is free to send either shape, and does.
+    """
+    return listed(note.get("relatedWith"))
+
+
+def mark_in(note: dict) -> Mark:
+    """Return the mark a note's pieces make, or an empty one when they make none.
+
+    The first statement of each kind stands: a note is one mark, and a peer
+    repeating itself does not get to grade a film twice.
+    """
+    status, rating, work = "", None, ""
+    texts: dict[str, str] = {}
+    for piece in pieces_in(note):
+        piece_type = piece.get("type")
+        if piece_type == STATUS_TYPE and not status:
+            declared = piece.get("status")
+            if isinstance(declared, str) and declared in WIRE_STATES:
+                status = declared
+        elif piece_type == RATING_TYPE and rating is None:
+            rating = _graded(piece)
+        elif piece_type in TEXT_TYPES:
+            texts.setdefault(piece_type, _written(piece))
+        if not work:
+            regarding = piece.get("withRegardTo")
+            work = regarding if isinstance(regarding, str) else ""
+    return Mark(status, rating, texts.get(COMMENT_TYPE) or texts.get(REVIEW_TYPE, ""), work)
+
+
+def _graded(piece: dict) -> float | None:
+    """Return a piece's grade on the scale this server stores, or nothing.
+
+    A peer grades on the scale its piece declares, and this is where that scale
+    becomes ours: an 8 out of 10 read as an 8 out of 5 is not a grade at all,
+    which is why one used to be dropped. Bounds a piece leaves out are taken to
+    be this server's own rather than guessed at — that is what a peer speaking
+    the same vocabulary means by them, and the reading a bare grade already got.
+    """
+    value = _number(piece.get("value"))
+    if value is None:
+        return None
+    best = _number(piece.get("best"))
+    worst = _number(piece.get("worst"))
+    if best is None or worst is None or best <= worst:
+        return value if RATING_WORST <= value <= RATING_BEST else None
+    held = min(max(value, worst), best)
+    scaled = RATING_WORST + (held - worst) * (RATING_BEST - RATING_WORST) / (best - worst)
+    # Half a star is the smallest grade anybody gives here, and four fifths of
+    # one is a grade no member could have entered.
+    return round(scaled * 2) / 2
+
+
+def _number(value) -> float | None:
+    """Read a number out of whatever a peer sent. ``True`` is not one."""
+    if isinstance(value, bool) or not isinstance(value, int | float | str):
+        return None
+    try:
+        return float(value)
+    except ValueError:
+        return None
+
+
+def _written(piece: dict) -> str:
+    """Return what a piece says, as the plain text this server keeps it as.
+
+    A comment travels as text and a review as markup; both are stored as text
+    and escaped where they are shown, so the markup comes off here rather than
+    being shown raw by a second escaping.
+    """
+    content = piece.get("content")
+    return strip_tags(content).strip() if isinstance(content, str) else ""

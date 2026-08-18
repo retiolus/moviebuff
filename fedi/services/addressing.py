@@ -108,8 +108,7 @@ def _speaks_to_the_senders_audience(addresses: list[str], sender: str | None) ->
     """
     prefix = f"{sender.rstrip('/')}/" if sender else None
     return any(
-        address in PUBLIC or (prefix and address.startswith(prefix))
-        for address in addresses
+        address in PUBLIC or (prefix and address.startswith(prefix)) for address in addresses
     )
 
 

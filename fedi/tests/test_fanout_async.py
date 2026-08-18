@@ -1,8 +1,9 @@
-from django.contrib.auth import get_user_model
-from django.test import TestCase, override_settings
 from unittest.mock import MagicMock, patch
 
-from fedi.models import FediActivity, FediFollower, FediDelivery
+from django.contrib.auth import get_user_model
+from django.test import TestCase, override_settings
+
+from fedi.models import FediActivity, FediDelivery, FediFollower
 from fedi.utils import enqueue_fanout
 
 
@@ -42,4 +43,3 @@ class FanoutAsyncTests(TestCase):
         task_mock.assert_not_called()
         delivery = FediDelivery.objects.get(activity=activity, follower=follower)
         self.assertEqual(delivery.status, FediDelivery.QUEUED)
-

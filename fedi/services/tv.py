@@ -11,17 +11,28 @@ from __future__ import annotations
 
 from django.utils.dateparse import parse_datetime
 
-from fedi.services.movies import MAX_REVIEW_CHARS, _as_int, rating_of, watched_date_of
-from fedi.utils import absolute_url
-from moviebuff.catalogues import CATALOGUES, TV, catalogue_urls
+from fedi.services.movies import _as_int, rating_of, review_of, watched_date_of
+from fedi.services.pieces import (
+    TVEPISODE_TYPE,
+    TVSEASON_TYPE,
+    TVSHOW_TYPE,
+    WIRE_COMPLETE,
+    WIRE_DROPPED,
+    WIRE_PROGRESS,
+    WIRE_STATES,
+    WIRE_WISHLIST,
+    catalogue_href,
+    mark_in,
+    tags_in,
+)
+from fedi.utils import absolute_url, fetch_ap_object
+from moviebuff.catalogues import CATALOGUES, TV, catalogue_urls, ids_in
 
 AS2 = "https://www.w3.org/ns/activitystreams"
 
-# The types NeoDB gives a series and its parts. Reused rather than minted, so the
-# other federated catalogue can read them; NeoDB folds anime into these too.
-TVSHOW_TYPE = "TVShow"
-TVSEASON_TYPE = "TVSeason"
-TVEPISODE_TYPE = "TVEpisode"
+# The types a series and its parts wear on the wire, laid over the levels this
+# app names them by. The names themselves are a catalogue's, not ours — see
+# :mod:`fedi.services.pieces`, where both domains take them from.
 LEVEL_TYPES = {"show": TVSHOW_TYPE, "season": TVSEASON_TYPE, "episode": TVEPISODE_TYPE}
 TYPE_LEVELS = {ap_type: level for level, ap_type in LEVEL_TYPES.items()}
 TV_TAG_TYPES = frozenset(LEVEL_TYPES.values())
@@ -29,11 +40,6 @@ TV_TAG_TYPES = frozenset(LEVEL_TYPES.values())
 # What a TV note records, said outright beside the prose (AS2 §3.3): the wire
 # spelling of a shelf state, so a peer need not read a sentence to know it.
 WATCH_STATE_FIELD = "watchState"
-WIRE_WISHLIST = "wishlist"
-WIRE_PROGRESS = "progress"
-WIRE_COMPLETE = "complete"
-WIRE_DROPPED = "dropped"
-WIRE_STATES = frozenset({WIRE_WISHLIST, WIRE_PROGRESS, WIRE_COMPLETE, WIRE_DROPPED})
 
 # The catalogue's shelf words on the left, NeoDB's wire words on the right. This
 # mapping is the only place the two vocabularies meet: a show is "watchlist" and
@@ -157,6 +163,7 @@ def tv_ap_object(subject, level) -> dict:
                 "seasonNumber": "moviebuff:seasonNumber",
                 "episodeNumber": "moviebuff:episodeNumber",
                 "external_resources": "moviebuff:external_resources",
+                "cover_image_url": "moviebuff:cover_image_url",
             },
         ],
         "id": subject_url,
@@ -172,7 +179,10 @@ def tv_ap_object(subject, level) -> dict:
         obj["tmdb_id"] = show.tmdb_id
     poster = show.poster_url_card
     if poster:
+        # Both spellings, as a film's object carries both: an ActivityStreams
+        # reader wants an ``Image`` object, a catalogue reads a bare address.
         obj["image"] = {"type": "Image", "url": poster}
+        obj["cover_image_url"] = poster
     if level == "season":
         obj["seasonNumber"] = subject.season_number
         obj["partOf"] = absolute_url(show.get_absolute_url())
@@ -195,8 +205,8 @@ def level_of(subject) -> str | None:
 
 def tv_reference(obj: dict) -> tuple[str, str]:
     """Return the address and name of the subject a note's ``tag`` points at."""
-    for tag in obj.get("tag") or []:
-        if isinstance(tag, dict) and tag.get("type") in TV_TAG_TYPES:
+    for tag in tags_in(obj):
+        if tag.get("type") in TV_TAG_TYPES:
             href = tag.get("href")
             name = tag.get("name")
             return (
@@ -229,8 +239,8 @@ def note_subject(obj: dict) -> dict:
     level = identity.get("type")
     if level not in LEVEL_TYPES:
         level = ""
-        for tag in obj.get("tag") or []:
-            if isinstance(tag, dict) and tag.get("type") in TV_TAG_TYPES:
+        for tag in tags_in(obj):
+            if tag.get("type") in TV_TAG_TYPES:
                 level = TYPE_LEVELS[tag["type"]]
                 break
     return {
@@ -241,9 +251,16 @@ def note_subject(obj: dict) -> dict:
 
 
 def watch_state_of(obj: dict) -> str:
-    """Return the wire ``watchState`` a note carries, if it is one we know."""
+    """Return the wire ``watchState`` a note carries, if it is one we know.
+
+    A catalogue peer says the same thing in a ``Status`` piece rather than in a
+    field of ours, and the two say it in the same four words — so a show a peer
+    means to watch lands on the shelf they put it on either way.
+    """
     state = obj.get(WATCH_STATE_FIELD)
-    return state if isinstance(state, str) and state in WIRE_STATES else ""
+    if isinstance(state, str) and state in WIRE_STATES:
+        return state
+    return mark_in(obj).status
 
 
 def _show_ids_in(identity: dict) -> dict:
@@ -312,6 +329,80 @@ def _under(show, level, season_number, episode_number, *, allow_fetch):
     return TvEpisode.objects.filter(season=season, episode_number=episode_number).first()
 
 
+def remember_tv_alias(subject, url: str) -> None:
+    """Record that ``url`` names ``subject``, so it resolves without asking again."""
+    from tv.models import TvAlias, subject_field
+    from tv.utils_remote import local_tv_subject
+
+    if not url or subject is None or local_tv_subject(url) is not None:
+        return
+    TvAlias.objects.get_or_create(url=url, defaults={subject_field(subject): subject})
+
+
+def _subject_from_reference(href: str, *, allow_fetch: bool):
+    """Return the subject a peer's address names, fetching it only when allowed.
+
+    The TV analogue of :func:`fedi.services.movies._movie_from_reference`: this
+    server's own page, then an address already paired with a subject, and only
+    then the network — and the network only while ingesting, never while
+    drawing a page.
+    """
+    from tv.models import TvAlias
+    from tv.utils_remote import local_tv_subject
+
+    if not href:
+        return None
+    subject = local_tv_subject(href)
+    if subject is not None:
+        return subject
+    alias = TvAlias.objects.filter(url=href).first()
+    if alias is not None:
+        return alias.subject
+    if not allow_fetch:
+        return None
+    data = fetch_ap_object(href)
+    if not isinstance(data, dict) or data.get("id") != href:
+        # A document is only allowed to speak for the address it was fetched from.
+        return None
+    return _subject_from_catalogue_object(data)
+
+
+def _subject_from_catalogue_object(data: dict):
+    """Return the local subject a catalogue's own document describes.
+
+    A catalogue publishes the series' TMDB address among the work's other
+    addresses — a season's names the show and the season in one — which is the
+    same identity a MovieBuff note carries in its ``tv`` extension, spelled as
+    an address instead. What is read from it is the show and the numbers under
+    it; the catalogue's own numbering of its seasons means nothing here.
+
+    An episode is left unresolved: its document names no series, only the season
+    above it by an identifier of the peer's own, and a catalogue that refuses an
+    episode mark on the way in is not sending many on the way out.
+    """
+    level = TYPE_LEVELS.get(data.get("type", ""))
+    if level not in ("show", "season"):
+        return None
+    urls = [
+        resource["url"]
+        for resource in data.get("external_resources") or []
+        if isinstance(resource, dict) and isinstance(resource.get("url"), str)
+    ]
+    ids = {
+        provider: value
+        for provider, value in ids_in(TV, urls).items()
+        # A season's own IMDb number is the season's, not the series'; the TMDB
+        # address names the series even when it points at one of its seasons.
+        if level == "show" or provider == "tmdb"
+    }
+    if not ids:
+        return None
+    show = _show_named_by(ids, allow_fetch=True)
+    if show is None:
+        return None
+    return _under(show, level, _as_int(data.get("season_number")), None, allow_fetch=True)
+
+
 def ensure_subject_from_note(obj: dict, *, allow_fetch: bool = False):
     """Return the local subject a note is about, the TV analogue of ``ensure_movie_from_note``.
 
@@ -324,7 +415,6 @@ def ensure_subject_from_note(obj: dict, *, allow_fetch: bool = False):
     into a TMDB call; ingestion turns it on to create a subject a peer named that
     this server has not seen.
     """
-    from tv.utils_remote import local_tv_subject
 
     identity = obj.get("tv") if isinstance(obj.get("tv"), dict) else {}
     level = identity.get("type")
@@ -341,7 +431,13 @@ def ensure_subject_from_note(obj: dict, *, allow_fetch: bool = False):
             if subject is not None:
                 return subject
     href, _ = tv_reference(obj)
-    return local_tv_subject(href) if href else None
+    if not href and not catalogue_href(obj):
+        # A note that puts no work in ``tag`` may still name one in its pieces.
+        href = mark_in(obj).work
+    subject = _subject_from_reference(href, allow_fetch=allow_fetch)
+    if subject is not None:
+        remember_tv_alias(subject, href)
+    return subject
 
 
 def upsert_remote_tv_review(remote_actor, obj: dict, *, allow_fetch: bool = True):
@@ -360,8 +456,7 @@ def upsert_remote_tv_review(remote_actor, obj: dict, *, allow_fetch: bool = True
 
     subject = ensure_subject_from_note(obj, allow_fetch=allow_fetch)
     rating = rating_of(obj)
-    review = obj.get("review")
-    review = review.strip()[:MAX_REVIEW_CHARS] if isinstance(review, str) else ""
+    review = review_of(obj)
     wire_state = watch_state_of(obj)
 
     if subject is None or (rating is None and not review and not wire_state):
@@ -383,9 +478,7 @@ def upsert_remote_tv_review(remote_actor, obj: dict, *, allow_fetch: bool = True
         "url": url if isinstance(url, str) else "",
     }
     defaults[subject_field(subject)] = subject
-    remote_review, _ = FediRemoteTvReview.objects.update_or_create(
-        ap_id=ap_id, defaults=defaults
-    )
+    remote_review, _ = FediRemoteTvReview.objects.update_or_create(ap_id=ap_id, defaults=defaults)
     return remote_review
 
 

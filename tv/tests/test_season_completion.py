@@ -17,12 +17,9 @@ class SeasonFollowsItsEpisodesTests(TestCase):
     def setUp(self):
         self.user = get_user_model().objects.create_user("alice", password="pwd")
         self.show = TvShow.objects.create(tmdb_id=1396, title="Grand Blue Dreaming")
-        self.season = TvSeason.objects.create(
-            show=self.show, season_number=2, episode_count=3
-        )
+        self.season = TvSeason.objects.create(show=self.show, season_number=2, episode_count=3)
         self.episodes = [
-            TvEpisode.objects.create(season=self.season, episode_number=n)
-            for n in (1, 2, 3)
+            TvEpisode.objects.create(season=self.season, episode_number=n) for n in (1, 2, 3)
         ]
         self.started = timezone.now() - timedelta(days=5)
         self.finished = timezone.now() - timedelta(days=1)
@@ -95,9 +92,7 @@ class SeasonFollowsItsEpisodesTests(TestCase):
         self.assertEqual(logged_watch(self.show, self.user).watched_date, self.finished)
 
     def test_specials_left_unwatched_do_not_hold_a_show_open(self):
-        specials = TvSeason.objects.create(
-            show=self.show, season_number=0, episode_count=1
-        )
+        specials = TvSeason.objects.create(show=self.show, season_number=0, episode_count=1)
         TvEpisode.objects.create(season=specials, episode_number=1)
         set_watched(
             self.user,
@@ -112,9 +107,7 @@ class SeasonFollowsItsEpisodesTests(TestCase):
 
     def test_an_import_leaves_the_date_it_was_given(self):
         self.mark_season(self.episodes[:2], self.started)
-        TvWatch.objects.create(
-            user=self.user, episode=self.episodes[2], watched_date=self.finished
-        )
+        TvWatch.objects.create(user=self.user, episode=self.episodes[2], watched_date=self.finished)
 
         set_watched(
             self.user,
@@ -132,9 +125,7 @@ class CorrectingAnEpisodeDateTests(TestCase):
         self.user = get_user_model().objects.create_user("bob", password="pwd")
         self.client.force_login(self.user)
         self.show = TvShow.objects.create(tmdb_id=42, title="Severance")
-        self.season = TvSeason.objects.create(
-            show=self.show, season_number=1, episode_count=1
-        )
+        self.season = TvSeason.objects.create(show=self.show, season_number=1, episode_count=1)
         self.episode = TvEpisode.objects.create(season=self.season, episode_number=1)
 
     def test_correcting_an_episode_moves_the_season_it_finished(self):
@@ -164,12 +155,9 @@ class TheCorrectionTravelsTests(TestCase):
     def setUp(self):
         self.user = get_user_model().objects.create_user("carol", password="pwd")
         self.show = TvShow.objects.create(tmdb_id=7, title="Grand Blue Dreaming")
-        self.season = TvSeason.objects.create(
-            show=self.show, season_number=2, episode_count=2
-        )
+        self.season = TvSeason.objects.create(show=self.show, season_number=2, episode_count=2)
         self.episodes = [
-            TvEpisode.objects.create(season=self.season, episode_number=n)
-            for n in (1, 2)
+            TvEpisode.objects.create(season=self.season, episode_number=n) for n in (1, 2)
         ]
 
     def test_the_note_says_the_day_the_season_was_finished(self):
@@ -183,21 +171,13 @@ class TheCorrectionTravelsTests(TestCase):
             rating=3.5,
         )
 
-        TvWatch.objects.create(
-            user=self.user, episode=self.episodes[1], watched_date=finished
-        )
+        TvWatch.objects.create(user=self.user, episode=self.episodes[1], watched_date=finished)
         carry_completion_up(self.user, self.episodes[1])
 
         entry = logged_watch(self.season, self.user)
-        latest = (
-            FediActivity.objects.filter(object_id=entry.ap_object_id)
-            .order_by("-id")
-            .first()
-        )
+        latest = FediActivity.objects.filter(object_id=entry.ap_object_id).order_by("-id").first()
         # One note, rewritten in place — the same object a peer already holds,
         # so the correction reaches them as an Update rather than as a second
         # viewing of the same season.
         self.assertEqual(latest.payload["object"]["startTime"], finished.isoformat())
-        self.assertEqual(
-            FediActivity.objects.filter(object_id=entry.ap_object_id).count(), 1
-        )
+        self.assertEqual(FediActivity.objects.filter(object_id=entry.ap_object_id).count(), 1)

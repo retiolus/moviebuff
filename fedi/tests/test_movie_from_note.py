@@ -5,7 +5,6 @@ from django.test import TestCase
 
 from fedi.services.movies import ensure_movie_from_note
 
-
 # A movie this instance has never seen, as TMDB describes it.
 TMDB_PAYLOAD = {
     "title": "Ghost in the Shell",

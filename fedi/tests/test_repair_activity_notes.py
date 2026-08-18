@@ -17,9 +17,7 @@ from fedi.models import FediActivity, FediRemoteActivity, FediRemoteActor
 )
 class RepairingActivityNotesTests(TestCase):
     def setUp(self):
-        self.user = get_user_model().objects.create_user(
-            username="alice", password="pwd"
-        )
+        self.user = get_user_model().objects.create_user(username="alice", password="pwd")
         self.actor = self.user.fediactor
         self.note_id = "https://example.com/notes/one"
         FediActivity.objects.create(
@@ -64,9 +62,7 @@ class RepairingActivityNotesTests(TestCase):
 
     def test_a_feed_gone_quiet_comes_back(self):
         self.empty_the_columns()
-        self.assertNotContains(
-            self.client.get("/users/alice?tab=activity"), "Watched it"
-        )
+        self.assertNotContains(self.client.get("/users/alice?tab=activity"), "Watched it")
 
         self.run_command()
 

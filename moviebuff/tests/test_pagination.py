@@ -66,9 +66,7 @@ class ScrollingAListTests(TestCase):
         self.client.force_login(self.user)
         self.url = reverse("actor", args=["alice"]) + "?tab=watchlist"
         for index in range(20):
-            movie = Movie.objects.create(
-                title=f"Movie {index}", overview="", tmdb_poster_path=""
-            )
+            movie = Movie.objects.create(title=f"Movie {index}", overview="", tmdb_poster_path="")
             Watchlist.objects.create(user=self.user, movie=movie)
 
     def scroll(self, url):

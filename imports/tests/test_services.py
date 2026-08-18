@@ -387,13 +387,9 @@ class SeriesWriteTests(TestCase):
     def setUp(self):
         self.user = get_user_model().objects.create_user("member", password="x")
         self.show = TvShow.objects.create(tmdb_id=95479, title="Jujutsu Kaisen")
-        self.season = TvSeason.objects.create(
-            show=self.show, season_number=1, episode_count=24
-        )
+        self.season = TvSeason.objects.create(show=self.show, season_number=1, episode_count=24)
         for number in range(1, 25):
-            TvEpisode.objects.create(
-                season=self.season, episode_number=number, name=f"E{number}"
-            )
+            TvEpisode.objects.create(season=self.season, episode_number=number, name=f"E{number}")
         self.job = ImportJob.objects.create(user=self.user, source="mal", total=1)
 
     def item(self, **fields):
@@ -430,9 +426,7 @@ class SeriesWriteTests(TestCase):
         watched = TvWatch.objects.filter(user=self.user, episode__isnull=False)
         self.assertEqual(watched.count(), 11)
         # The first eleven, in the order they aired — not eleven arbitrary ones.
-        self.assertEqual(
-            sorted(w.episode.episode_number for w in watched), list(range(1, 12))
-        )
+        self.assertEqual(sorted(w.episode.episode_number for w in watched), list(range(1, 12)))
 
     def test_two_cours_of_one_season_tick_their_own_episodes(self):
         # A list numbers each cour from one and TMDB numbers the season straight
@@ -488,9 +482,7 @@ class SeriesWriteTests(TestCase):
 
         # The list is the only place that progress is written down, and the
         # shelf alone would throw it away.
-        self.assertEqual(
-            TvWatch.objects.filter(user=self.user, episode__isnull=False).count(), 19
-        )
+        self.assertEqual(TvWatch.objects.filter(user=self.user, episode__isnull=False).count(), 19)
         self.assertEqual(
             TvShelf.objects.get(user=self.user, season=self.season).state, TvShelf.DROPPED
         )
@@ -586,7 +578,10 @@ class CorrectionTests(TestCase):
     def test_a_kind_nobody_offered_leaves_the_row_the_one_it_has(self):
         with patch("movies.services.TMDbConnector") as connector_cls:
             connector_cls.return_value.get_movie_details.return_value = {
-                "id": 949, "title": "Heat", "overview": "", "release_date": "1995-12-15"
+                "id": 949,
+                "title": "Heat",
+                "overview": "",
+                "release_date": "1995-12-15",
             }
             services.choose(self.item, 949, "person")
 
@@ -600,9 +595,7 @@ class BackfillTests(TestCase):
 
     def setUp(self):
         self.user = get_user_model().objects.create_user("member", password="x")
-        self.movie = Movie.objects.create(
-            tmdb_id=1, title="Heat", overview="", tmdb_poster_path=""
-        )
+        self.movie = Movie.objects.create(tmdb_id=1, title="Heat", overview="", tmdb_poster_path="")
         self.job = ImportJob.objects.create(user=self.user, source="letterboxd", total=1)
         ImportItem.objects.create(
             job=self.job,

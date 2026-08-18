@@ -17,9 +17,7 @@ from movies.services import remember_external_id as remember_movie_id
 from tv.models import TvExternalId, TvSeason, TvShow
 from tv.selectors import resolve_subject
 
-MONONOKE = AnimeMapping(
-    kind=MOVIE, tmdb_id=128, ids={"mal": "164", "anidb": "7", "kitsu": "142"}
-)
+MONONOKE = AnimeMapping(kind=MOVIE, tmdb_id=128, ids={"mal": "164", "anidb": "7", "kitsu": "142"})
 
 
 class MovieBackfillTests(TestCase):
@@ -39,9 +37,7 @@ class MovieBackfillTests(TestCase):
     def test_a_film_this_server_does_not_hold_is_counted_and_not_catalogued(self):
         # The mapping covers some 8000 titles; importing them would be a
         # different thing from filing the ids of the ones that are here.
-        report = apply_mappings(
-            [AnimeMapping(kind=MOVIE, tmdb_id=99999, ids={"mal": "1"})]
-        )
+        report = apply_mappings([AnimeMapping(kind=MOVIE, tmdb_id=99999, ids={"mal": "1"})])
 
         self.assertEqual(Movie.objects.count(), 1)
         self.assertEqual((report.unknown, report.titles), (1, 0))
@@ -108,9 +104,7 @@ class SeriesBackfillTests(TestCase):
     def test_a_season_the_mapping_names_is_filed_against_that_season(self):
         season = TvSeason.objects.create(show=self.show, season_number=2)
 
-        apply_mappings(
-            [AnimeMapping(kind=TV, tmdb_id=26209, ids={"mal": "396"}, season_number=2)]
-        )
+        apply_mappings([AnimeMapping(kind=TV, tmdb_id=26209, ids={"mal": "396"}, season_number=2)])
 
         self.assertEqual(resolve_subject("mal", "396"), season)
 

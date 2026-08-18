@@ -45,9 +45,7 @@ class RemoteNotePageTests(TestCase):
         self.note_id = f"https://{REMOTE_HOST}/notes/{uuid.uuid4()}"
 
     def store(self, *, content="hello from bob", kind="Create", url=""):
-        payload = note_payload(
-            note_id=self.note_id, content=content, kind=kind, url=url
-        )
+        payload = note_payload(note_id=self.note_id, content=content, kind=kind, url=url)
         return FediRemoteActivity.objects.create(
             remote_actor=self.peer,
             ap_id=payload["id"],
@@ -77,9 +75,7 @@ class RemoteNotePageTests(TestCase):
         self.assertNotContains(response, "first go")
 
     def test_a_post_nobody_here_has_seen_is_not_invented(self):
-        self.assertEqual(
-            self.client.get(reverse("remote_note", args=[9999])).status_code, 404
-        )
+        self.assertEqual(self.client.get(reverse("remote_note", args=[9999])).status_code, 404)
 
     def test_a_peers_page_sends_the_reader_here_and_not_off_the_site(self):
         row = self.store()
@@ -115,9 +111,7 @@ class NoteAddressTests(TestCase):
 
         there = "https://peer.example/notes/abc"
         self.assertEqual(
-            note_addresses(
-                {"id": there, "url": "https://peer.example/@bob/1"}, "/posts/7"
-            ),
+            note_addresses({"id": there, "url": "https://peer.example/@bob/1"}, "/posts/7"),
             {
                 "note_id": there,
                 "permalink": "/posts/7",

@@ -38,16 +38,26 @@ opposite orders, with the counts on this page only.
   <div class="remote-bio mb-4">{{ summary_html }}</div>
 {% endif %}
 
-{% if not remote_actor.is_moviebuff %}
+{% if not remote_actor.publishes_marks %}
   <div class="alert alert-light border" role="note">
     {% blocktranslate with host=remote_actor.host %}{{ host }} does not run MovieBuff, so this page only shows the account's profile. You can still follow it, and it will receive what you post.{% endblocktranslate %}
     {% if remote_actor.profile_url %}
       <a href="{{ remote_actor.profile_url }}" target="_blank" rel="noopener">{% translate "Open the original profile" %}</a>
     {% endif %}
   </div>
+{% elif not remote_actor.is_moviebuff %}
+  {% comment %}A catalogue holds more kinds of work than this server does, and
+  what it logged of the rest is not something we can show. Saying so beats a
+  page that looks like the whole of somebody's account and is not.{% endcomment %}
+  <div class="alert alert-light border" role="note">
+    {% blocktranslate with host=remote_actor.host %}{{ host }} keeps a catalogue of its own, so what this account watched shows here. Only films and series do: anything else it logs stays on its server.{% endblocktranslate %}
+    {% if remote_actor.profile_url %}
+      <a href="{{ remote_actor.profile_url }}" target="_blank" rel="noopener">{% translate "Open the original profile" %}</a>
+    {% endif %}
+  </div>
 {% endif %}
 
-{% if remote_actor.is_moviebuff %}
+{% if remote_actor.publishes_marks %}
 {% if still_reading %}
   {% comment %}An account with more history than one pass can hold is read over
   several, so what is below may be part of it. Saying so beats letting a half-read

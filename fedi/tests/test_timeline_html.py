@@ -1,8 +1,11 @@
-from django.test import TestCase, override_settings
-from django.contrib.auth import get_user_model
-from movies.models import Movie
-from fedi.models import FediActivity
 import uuid
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase, override_settings
+
+from fedi.models import FediActivity
+from movies.models import Movie
+
 
 @override_settings(
     ACTIVITYPUB_ENABLED=True,
@@ -44,7 +47,9 @@ class TimelineHTMLTests(TestCase):
         obj2 = dict(obj1)
         obj2["content"] = "new content"
         payload2 = dict(payload1)
-        payload2.update({"id": f"https://example.com/activity/{uuid.uuid4()}", "type": "Update", "object": obj2})
+        payload2.update(
+            {"id": f"https://example.com/activity/{uuid.uuid4()}", "type": "Update", "object": obj2}
+        )
         FediActivity.objects.create(
             actor=self.actor, ap_id=payload2["id"], type="Update", payload=payload2
         )
@@ -56,9 +61,7 @@ class TimelineHTMLTests(TestCase):
         self.assertEqual(legacy.status_code, 200)
 
     def test_actor_json(self):
-        response = self.client.get(
-            "/users/alice", HTTP_ACCEPT="application/activity+json"
-        )
+        response = self.client.get("/users/alice", HTTP_ACCEPT="application/activity+json")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["Content-Type"], "application/activity+json")
 

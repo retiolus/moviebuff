@@ -32,12 +32,8 @@ class NoteActionTests(TestCase):
         self.assertEqual(note_action(obj), WATCHED)
 
     def test_an_older_note_is_read_from_its_sentence(self):
-        self.assertEqual(
-            note_action({"content": "Watched <a>X</a> on 2020-01-01."}), WATCHED
-        )
-        self.assertEqual(
-            note_action({"content": "Added <a>X</a> to watchlist"}), WATCHLIST
-        )
+        self.assertEqual(note_action({"content": "Watched <a>X</a> on 2020-01-01."}), WATCHED)
+        self.assertEqual(note_action({"content": "Added <a>X</a> to watchlist"}), WATCHLIST)
 
     def test_a_review_does_not_get_to_reclassify_the_note(self):
         # The words below are the reader's, not ours; only the line we wrote counts.
@@ -95,9 +91,7 @@ class NoteMovieTests(TestCase):
                 },
             ]
         }
-        self.assertEqual(
-            note_movie(obj), ("Ponyo (2008)", "https://remote/movies/details/3/")
-        )
+        self.assertEqual(note_movie(obj), ("Ponyo (2008)", "https://remote/movies/details/3/"))
 
     def test_a_note_without_a_tag_names_nothing(self):
         self.assertEqual(note_movie({"content": "hi"}), ("", ""))
@@ -184,18 +178,14 @@ class AuthorTests(TestCase):
         self.assertTrue(author["is_local"])
 
     def test_a_peer_carries_the_host_that_tells_two_of_them_apart(self):
-        author = remote_author(
-            "https://peer.example/users/bob", "bob", display_name="Bob"
-        )
+        author = remote_author("https://peer.example/users/bob", "bob", display_name="Bob")
         self.assertEqual(author["handle"], "@bob@peer.example")
         self.assertEqual(author["name"], "Bob")
         self.assertEqual(author["url"], "/remote/peer.example/bob")
         self.assertFalse(author["is_local"])
 
     def test_an_account_that_names_itself_nothing_falls_back_to_its_handle(self):
-        self.assertEqual(
-            remote_author("https://peer.example/users/bob", "bob")["name"], "bob"
-        )
+        self.assertEqual(remote_author("https://peer.example/users/bob", "bob")["name"], "bob")
 
     def test_nobody_is_nobody(self):
         self.assertEqual(remote_author("https://peer.example/users/bob", ""), {})
@@ -241,9 +231,7 @@ class RenderedCardTests(TestCase):
         self.assertNotIn("{%", body)
 
     def test_a_viewing_wears_the_colour_the_whole_site_gives_that_state(self):
-        Watched.objects.create(
-            user=self.user, movie=self.movie, watched_date=timezone.now()
-        )
+        Watched.objects.create(user=self.user, movie=self.movie, watched_date=timezone.now())
         response = self.client.get(f"/users/{self.user.username}?tab=activity")
         self.assertContains(response, "state-badge state-watched")
         # The grade has its own colour already, on the stars.
@@ -281,9 +269,7 @@ class RenderedCardTests(TestCase):
     def test_a_card_says_what_was_done_and_not_only_where_it_landed(self):
         # The badge says "watched"; only the sentence says watched what, and a
         # feed of series read the same on every card without it.
-        Watched.objects.create(
-            user=self.user, movie=self.movie, watched_date=timezone.now()
-        )
+        Watched.objects.create(user=self.user, movie=self.movie, watched_date=timezone.now())
         response = self.client.get(f"/users/{self.user.username}?tab=activity")
         self.assertContains(response, "watched a movie")
 
@@ -306,9 +292,7 @@ class RenderedCardTests(TestCase):
         # It used to be pinned at the top, which put the least used control on
         # the card where the eye lands first.
         Watchlist.objects.create(user=self.user, movie=self.movie)
-        body = self.client.get(
-            f"/users/{self.user.username}?tab=activity"
-        ).content.decode()
+        body = self.client.get(f"/users/{self.user.username}?tab=activity").content.decode()
         self.assertLess(body.index('class="activity-bar"'), body.index("activity-menu"))
 
     def test_a_card_says_when_in_the_room_the_line_has(self):

@@ -1,5 +1,6 @@
 import json
-from django.core.management.base import BaseCommand, CommandParser, CommandError
+
+from django.core.management.base import BaseCommand, CommandError, CommandParser
 
 from fedi.models import FediRemoteState, FediReply
 from fedi.utils import normalize_ap_id
@@ -16,7 +17,7 @@ class Command(BaseCommand):
         try:
             state = FediRemoteState.objects.get(ap_id=iri)
         except FediRemoteState.DoesNotExist:
-            raise CommandError("IRI not found")
+            raise CommandError("IRI not found") from None
 
         info = {
             "ap_id": state.ap_id,

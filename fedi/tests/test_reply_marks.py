@@ -95,9 +95,7 @@ class ReplyMarkTests(TestCase):
         self.client.login(username="alice", password="pwd")
         # Straight at the endpoint the control posts to, which is the same one
         # a post's own heart uses.
-        response = self.client.post(
-            "/posts/like", {"note_id": answer.ap_id, "next": "/local"}
-        )
+        response = self.client.post("/posts/like", {"note_id": answer.ap_id, "next": "/local"})
         self.assertEqual(response.status_code, 302)
         self.assertTrue(
             FediMark.objects.filter(

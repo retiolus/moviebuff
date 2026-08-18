@@ -18,17 +18,11 @@ from movies.models import Movie, Watched, Watchlist
 class ScrollingCostsLessThanArrivingTests(TestCase):
     @classmethod
     def setUpTestData(cls):
-        cls.user = get_user_model().objects.create_user(
-            username="alice", password="pwd"
-        )
+        cls.user = get_user_model().objects.create_user(username="alice", password="pwd")
         for index in range(20):
-            movie = Movie.objects.create(
-                title=f"Movie {index}", overview="", tmdb_poster_path=""
-            )
+            movie = Movie.objects.create(title=f"Movie {index}", overview="", tmdb_poster_path="")
             Watchlist.objects.create(user=cls.user, movie=movie)
-            Watched.objects.create(
-                user=cls.user, movie=movie, watched_date=timezone.now()
-            )
+            Watched.objects.create(user=cls.user, movie=movie, watched_date=timezone.now())
 
     def queries_for(self, url, **kwargs):
         with CaptureQueriesContext(connection) as captured:

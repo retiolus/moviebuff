@@ -1,14 +1,14 @@
 from __future__ import annotations
 
-from pathlib import Path
 from collections import Counter
+from pathlib import Path
 
+from django.apps import apps
 from django.conf import settings
 from django.core.management import BaseCommand, CommandError, call_command
 from django.core.management.color import no_style
 from django.db import connections, transaction
 from django.db.utils import OperationalError
-from django.apps import apps
 
 
 class Command(BaseCommand):
@@ -26,10 +26,10 @@ class Command(BaseCommand):
     def handle(self, *app_labels, **options):
         try:
             connections["default"].ensure_connection()
-        except OperationalError:
+        except OperationalError as exc:
             raise CommandError(
                 "Impossible de se connecter à PostgreSQL — vérifier utilisateur/mot de passe"
-            )
+            ) from exc
 
         table_names = connections["default"].introspection.table_names()
         if "django_migrations" not in table_names:
@@ -39,7 +39,8 @@ class Command(BaseCommand):
             )
             try:
                 proceed = input(
-                    "La table 'django_migrations' est absente. Exécuter les migrations maintenant ? [y/N] "
+                    "La table 'django_migrations' est absente. "
+                    "Exécuter les migrations maintenant ? [y/N] "
                 )
             except EOFError:
                 proceed = "n"
@@ -111,9 +112,7 @@ class Command(BaseCommand):
                             )
                             migrated += len(batch)
                             counts[model.__name__] += len(batch)
-                            self.stdout.write(
-                                f"{model.__name__}: {migrated}/{total}"
-                            )
+                            self.stdout.write(f"{model.__name__}: {migrated}/{total}")
                             batch = []
                     if batch:
                         model.objects.using("default").bulk_create(

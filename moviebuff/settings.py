@@ -10,12 +10,13 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/3.2/ref/settings/
 """
 
-from pathlib import Path
-from django.utils.translation import gettext_lazy as _
-from django.core.exceptions import ImproperlyConfigured
-from urllib.parse import urlparse, urlunparse
-import environ
 import os
+from pathlib import Path
+from urllib.parse import urlparse, urlunparse
+
+import environ
+from django.core.exceptions import ImproperlyConfigured
+from django.utils.translation import gettext_lazy as _
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -25,28 +26,28 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 # Initialize environment variables
 env = environ.Env()
-environ.Env.read_env(os.path.join(BASE_DIR, '.env'))
+environ.Env.read_env(os.path.join(BASE_DIR, ".env"))
 
-DJANGO_ENV = env('DJANGO_ENV', default='development')
+DJANGO_ENV = env("DJANGO_ENV", default="development")
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = env('SECRET_KEY')
+SECRET_KEY = env("SECRET_KEY")
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = DJANGO_ENV != 'production'
+DEBUG = DJANGO_ENV != "production"
 
-ALLOWED_HOSTS = env.list('ALLOWED_HOSTS')
-CSRF_TRUSTED_ORIGINS = env.list('CSRF_TRUSTED_ORIGINS')
+ALLOWED_HOSTS = env.list("ALLOWED_HOSTS")
+CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS")
 
-if DJANGO_ENV == 'production':
+if DJANGO_ENV == "production":
     CSRF_COOKIE_SECURE = True
     SESSION_COOKIE_SECURE = True
-    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     USE_X_FORWARDED_HOST = True
     CACHES = {
-        'default': {
-            'BACKEND': 'django.core.cache.backends.filebased.FileBasedCache',
-            'LOCATION': BASE_DIR / 'cache',
+        "default": {
+            "BACKEND": "django.core.cache.backends.filebased.FileBasedCache",
+            "LOCATION": BASE_DIR / "cache",
         }
     }
 else:
@@ -55,88 +56,88 @@ else:
     SECURE_PROXY_SSL_HEADER = None
     USE_X_FORWARDED_HOST = False
     CACHES = {
-        'default': {
-            'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
         }
     }
 
 # Application definition
 
 INSTALLED_APPS = [
-    'users',
-    'movies',
-    'fedi',
-    'tv',
-    'imports',
-    'moviebuff',
-    'django.contrib.admin',
-    'django.contrib.auth',
-    'django.contrib.contenttypes',
-    'django.contrib.sessions',
-    'django.contrib.messages',
-    'django.contrib.staticfiles',
+    "users",
+    "movies",
+    "fedi",
+    "tv",
+    "imports",
+    "moviebuff",
+    "django.contrib.admin",
+    "django.contrib.auth",
+    "django.contrib.contenttypes",
+    "django.contrib.sessions",
+    "django.contrib.messages",
+    "django.contrib.staticfiles",
 ]
 
 MIDDLEWARE = [
-    'django.middleware.security.SecurityMiddleware',
-    'django.contrib.sessions.middleware.SessionMiddleware',
+    "django.middleware.security.SecurityMiddleware",
+    "django.contrib.sessions.middleware.SessionMiddleware",
     # Between the session and CommonMiddleware, as the locale docs require: what
     # comes after it — CommonMiddleware's redirects included — already runs under
     # the chosen language.
-    'django.middleware.locale.LocaleMiddleware',
-    'django.middleware.common.CommonMiddleware',
-    'django.middleware.csrf.CsrfViewMiddleware',
-    'django.contrib.auth.middleware.AuthenticationMiddleware',
+    "django.middleware.locale.LocaleMiddleware",
+    "django.middleware.common.CommonMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
     # After authentication, because only then is there a member whose stored
     # choice can outrank the browser's header.
-    'users.middleware.UserLanguageMiddleware',
-    'django.contrib.messages.middleware.MessageMiddleware',
-    'django.middleware.clickjacking.XFrameOptionsMiddleware',
-    'moviebuff.middleware.CorrelationIdMiddleware',
-    'moviebuff.middleware.RequestLoggingMiddleware',
-    'moviebuff.middleware.SecurityHeadersMiddleware',
+    "users.middleware.UserLanguageMiddleware",
+    "django.contrib.messages.middleware.MessageMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "moviebuff.middleware.CorrelationIdMiddleware",
+    "moviebuff.middleware.RequestLoggingMiddleware",
+    "moviebuff.middleware.SecurityHeadersMiddleware",
 ]
 
-ROOT_URLCONF = 'moviebuff.urls'
+ROOT_URLCONF = "moviebuff.urls"
 
 STATICFILES_DIRS = [
-    BASE_DIR / 'moviebuff/static',
-    BASE_DIR / 'static',
+    BASE_DIR / "moviebuff/static",
+    BASE_DIR / "static",
 ]
 
 TEMPLATES = [
     {
-        'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [
-            BASE_DIR / 'moviebuff/templates',
-            BASE_DIR / 'users/templates',  # Make sure this is included
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "DIRS": [
+            BASE_DIR / "moviebuff/templates",
+            BASE_DIR / "users/templates",  # Make sure this is included
         ],
-        'APP_DIRS': True,
-        'OPTIONS': {
-            'context_processors': [
-                'django.template.context_processors.debug',
-                'django.template.context_processors.request',
-                'django.contrib.auth.context_processors.auth',
-                'django.contrib.messages.context_processors.messages',
-                'moviebuff.context_processors.navigation',
+        "APP_DIRS": True,
+        "OPTIONS": {
+            "context_processors": [
+                "django.template.context_processors.debug",
+                "django.template.context_processors.request",
+                "django.contrib.auth.context_processors.auth",
+                "django.contrib.messages.context_processors.messages",
+                "moviebuff.context_processors.navigation",
             ],
         },
     },
 ]
 
-WSGI_APPLICATION = 'moviebuff.wsgi.application'
+WSGI_APPLICATION = "moviebuff.wsgi.application"
 
 
 # Database
 # https://docs.djangoproject.com/en/3.2/ref/settings/#databases
 
 DATABASES = {
-    'default': env.db('DATABASE_URL', default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}"),
+    "default": env.db("DATABASE_URL", default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}"),
 }
 
-if DATABASES['default']['ENGINE'] == 'django.db.backends.sqlite3':
-    DATABASES['default'].setdefault('OPTIONS', {})
-    DATABASES['default']['OPTIONS']['timeout'] = 20
+if DATABASES["default"]["ENGINE"] == "django.db.backends.sqlite3":
+    DATABASES["default"].setdefault("OPTIONS", {})
+    DATABASES["default"]["OPTIONS"]["timeout"] = 20
 
 
 # Password validation
@@ -144,16 +145,16 @@ if DATABASES['default']['ENGINE'] == 'django.db.backends.sqlite3':
 
 AUTH_PASSWORD_VALIDATORS = [
     {
-        'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator',
+        "NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator",
     },
     {
-        'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
+        "NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
     },
     {
-        'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator',
+        "NAME": "django.contrib.auth.password_validation.CommonPasswordValidator",
     },
     {
-        'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator',
+        "NAME": "django.contrib.auth.password_validation.NumericPasswordValidator",
     },
 ]
 
@@ -163,28 +164,28 @@ AUTH_PASSWORD_VALIDATORS = [
 
 # The language served when nothing else picks one: no stored choice, no cookie,
 # and no usable Accept-Language header.
-LANGUAGE_CODE = env('LANGUAGE_CODE', default='en')
+LANGUAGE_CODE = env("LANGUAGE_CODE", default="en")
 
 # Adding a language means adding it here and running
 # `manage.py makemessages -l <code>` — see docs/translations.md.
 LANGUAGES = [
-    ('en', _('English')),
-    ('fr', _('French')),
+    ("en", _("English")),
+    ("fr", _("French")),
 ]
 
 LOCALE_PATHS = [
-    BASE_DIR / 'locale',
+    BASE_DIR / "locale",
 ]
 
 # A visitor with no account still gets to keep their choice, so the cookie has to
 # outlive the browser session. A year, and readable by script: the language is not
 # a secret, and nothing is authorised from it.
-LANGUAGE_COOKIE_NAME = 'moviebuff_language'
+LANGUAGE_COOKIE_NAME = "moviebuff_language"
 LANGUAGE_COOKIE_AGE = 60 * 60 * 24 * 365
-LANGUAGE_COOKIE_SAMESITE = 'Lax'
+LANGUAGE_COOKIE_SAMESITE = "Lax"
 LANGUAGE_COOKIE_HTTPONLY = False
 
-TIME_ZONE = env('TIME_ZONE', default='Europe/Paris')
+TIME_ZONE = env("TIME_ZONE", default="Europe/Paris")
 
 USE_I18N = True
 
@@ -194,33 +195,33 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/3.2/howto/static-files/
 
-STATIC_URL = env('STATIC_URL', default='/static/')
-STATIC_ROOT = env('STATIC_ROOT', default=str(BASE_DIR / 'staticfiles'))
+STATIC_URL = env("STATIC_URL", default="/static/")
+STATIC_ROOT = env("STATIC_ROOT", default=str(BASE_DIR / "staticfiles"))
 
-STATIC_VENDOR_DIR = BASE_DIR / 'static' / 'vendor'
+STATIC_VENDOR_DIR = BASE_DIR / "static" / "vendor"
 
-BOOTSTRAP_VERSION = env('BOOTSTRAP_VERSION', default="5.3.3")
-BOOTSTRAP_ICONS_VERSION = env('BOOTSTRAP_ICONS_VERSION', default="1.11.3")
-HTMX_VERSION = env('HTMX_VERSION', default="2.0.7")
+BOOTSTRAP_VERSION = env("BOOTSTRAP_VERSION", default="5.3.3")
+BOOTSTRAP_ICONS_VERSION = env("BOOTSTRAP_ICONS_VERSION", default="1.11.3")
+HTMX_VERSION = env("HTMX_VERSION", default="2.0.7")
 
 BOOTSTRAP_CSS_URL = env(
-    'BOOTSTRAP_CSS_URL',
+    "BOOTSTRAP_CSS_URL",
     default=f"https://cdn.jsdelivr.net/npm/bootstrap@{BOOTSTRAP_VERSION}/dist/css/bootstrap.min.css",
 )
 BOOTSTRAP_JS_URL = env(
-    'BOOTSTRAP_JS_URL',
+    "BOOTSTRAP_JS_URL",
     default=f"https://cdn.jsdelivr.net/npm/bootstrap@{BOOTSTRAP_VERSION}/dist/js/bootstrap.bundle.min.js",
 )
 BOOTSTRAP_ICONS_CSS_URL = env(
-    'BOOTSTRAP_ICONS_CSS_URL',
+    "BOOTSTRAP_ICONS_CSS_URL",
     default=f"https://cdn.jsdelivr.net/npm/bootstrap-icons@{BOOTSTRAP_ICONS_VERSION}/font/bootstrap-icons.css",
 )
 BOOTSTRAP_ICONS_WOFF2_URL = env(
-    'BOOTSTRAP_ICONS_WOFF2_URL',
+    "BOOTSTRAP_ICONS_WOFF2_URL",
     default=f"https://cdn.jsdelivr.net/npm/bootstrap-icons@{BOOTSTRAP_ICONS_VERSION}/font/fonts/bootstrap-icons.woff2",
 )
 HTMX_JS_URL = env(
-    'HTMX_JS_URL',
+    "HTMX_JS_URL",
     default=f"https://cdn.jsdelivr.net/npm/htmx.org@{HTMX_VERSION}/dist/htmx.min.js",
 )
 
@@ -252,97 +253,93 @@ FRONTEND_ASSETS = {
     },
 }
 
-AUTO_FETCH_ASSETS = env.bool('AUTO_FETCH_ASSETS', default=True)
-LOG_REQUESTS = env.bool('LOG_REQUESTS', default=False)
+AUTO_FETCH_ASSETS = env.bool("AUTO_FETCH_ASSETS", default=True)
+LOG_REQUESTS = env.bool("LOG_REQUESTS", default=False)
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/3.2/ref/settings/#default-auto-field
 
-DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # Authentication URLs
-LOGIN_URL = 'login'
+LOGIN_URL = "login"
 # Where "/" sends a member, so that signing in and opening the installed app
 # land on the same page rather than on two different ideas of where to start.
-LOGIN_REDIRECT_URL = '/subscribed'
+LOGIN_REDIRECT_URL = "/subscribed"
 
-TMDB_API_KEY = env('TMDB_API_KEY')
+TMDB_API_KEY = env("TMDB_API_KEY")
 
-DOMAIN_NAME = env('DOMAIN_NAME')
+DOMAIN_NAME = env("DOMAIN_NAME")
 
 GRAVATAR_PROFILE_ENDPOINT = env(
-    'GRAVATAR_PROFILE_ENDPOINT', default='https://api.gravatar.com/v3/profiles/'
+    "GRAVATAR_PROFILE_ENDPOINT", default="https://api.gravatar.com/v3/profiles/"
 )
-GRAVATAR_AVATAR_ENDPOINT = env(
-    'GRAVATAR_AVATAR_ENDPOINT', default='https://gravatar.com/avatar/'
-)
-GRAVATAR_AVATAR_PARAMS = env(
-    'GRAVATAR_AVATAR_PARAMS', default='s=400&d=mp&r=g'
-)
+GRAVATAR_AVATAR_ENDPOINT = env("GRAVATAR_AVATAR_ENDPOINT", default="https://gravatar.com/avatar/")
+GRAVATAR_AVATAR_PARAMS = env("GRAVATAR_AVATAR_PARAMS", default="s=400&d=mp&r=g")
 
 
 # ActivityPub/Federation logging configuration
-FEDI_LOG_LEVEL = env('FEDI_LOG_LEVEL', default='INFO')
-FEDI_LOG_SIGNING_STRING = env.bool('FEDI_LOG_SIGNING_STRING', default=False)
-FEDI_LOG_BODY_SAMPLE_RATE = env.float('FEDI_LOG_BODY_SAMPLE_RATE', default=0.0)
+FEDI_LOG_LEVEL = env("FEDI_LOG_LEVEL", default="INFO")
+FEDI_LOG_SIGNING_STRING = env.bool("FEDI_LOG_SIGNING_STRING", default=False)
+FEDI_LOG_BODY_SAMPLE_RATE = env.float("FEDI_LOG_BODY_SAMPLE_RATE", default=0.0)
 
 LOGGING = {
-    'version': 1,
-    'disable_existing_loggers': False,
-    'formatters': {
-        'fedi_json': {'()': 'fedi.log.FediJsonFormatter'},
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "fedi_json": {"()": "fedi.log.FediJsonFormatter"},
     },
-    'handlers': {
-        'fedi': {
-            'class': 'logging.StreamHandler',
-            'formatter': 'fedi_json',
-            'level': FEDI_LOG_LEVEL,
+    "handlers": {
+        "fedi": {
+            "class": "logging.StreamHandler",
+            "formatter": "fedi_json",
+            "level": FEDI_LOG_LEVEL,
         },
     },
-    'loggers': {
-        'fedi': {'handlers': ['fedi'], 'level': FEDI_LOG_LEVEL, 'propagate': False},
-        'fedi.http': {
-            'handlers': ['fedi'],
-            'level': FEDI_LOG_LEVEL,
-            'propagate': False,
+    "loggers": {
+        "fedi": {"handlers": ["fedi"], "level": FEDI_LOG_LEVEL, "propagate": False},
+        "fedi.http": {
+            "handlers": ["fedi"],
+            "level": FEDI_LOG_LEVEL,
+            "propagate": False,
         },
     },
 }
 
-ACTIVITYPUB_ENABLED = env.bool('ACTIVITYPUB_ENABLED', default=True)
-ACTIVITYPUB_DOMAIN = env('ACTIVITYPUB_DOMAIN', default='')
+ACTIVITYPUB_ENABLED = env.bool("ACTIVITYPUB_ENABLED", default=True)
+ACTIVITYPUB_DOMAIN = env("ACTIVITYPUB_DOMAIN", default="")
 parsed_domain = urlparse(ACTIVITYPUB_DOMAIN)
 if parsed_domain.scheme != "https" or not parsed_domain.netloc:
     raise ImproperlyConfigured("ACTIVITYPUB_DOMAIN must be an https URL")
 ACTIVITYPUB_DOMAIN = urlunparse(("https", parsed_domain.netloc, "", "", "", ""))
 # Default User-Agent for ActivityPub outbound requests
 # Use a simple, consistent product token by default.
-ACTIVITYPUB_USER_AGENT = env('ACTIVITYPUB_USER_AGENT', default='MovieBuff')
-MOVIEBUFF_VERSION = env('MOVIEBUFF_VERSION', default='0.1.0')
+ACTIVITYPUB_USER_AGENT = env("ACTIVITYPUB_USER_AGENT", default="MovieBuff")
+MOVIEBUFF_VERSION = env("MOVIEBUFF_VERSION", default="0.1.0")
 # NodeInfo facts that describe this instance rather than the software itself.
 # (The software identity — name, repository, homepage — lives in fedi/views.py:
 # it is the same for every deployment and peers match on it.)
-NODEINFO_NODE_NAME = env('NODEINFO_NODE_NAME', default='MovieBuff')
+NODEINFO_NODE_NAME = env("NODEINFO_NODE_NAME", default="MovieBuff")
 NODEINFO_NODE_DESCRIPTION = env(
-    'NODEINFO_NODE_DESCRIPTION',
-    default='A federated social network for film and TV lovers.',
+    "NODEINFO_NODE_DESCRIPTION",
+    default="A federated social network for film and TV lovers.",
 )
-NODEINFO_OPEN_REGISTRATIONS = env.bool('NODEINFO_OPEN_REGISTRATIONS', default=True)
-FEDI_INBOX_MAX_BODY = env.int('FEDI_INBOX_MAX_BODY', default=64 * 1024)
-FEDI_INBOX_RATELIMIT = env.int('FEDI_INBOX_RATELIMIT', default=30)
-FEDI_ACTOR_CACHE_TTL = env.int('FEDI_ACTOR_CACHE_TTL', default=3600)
-FEDI_SIGNED_FETCH_ENABLED = env.bool('FEDI_SIGNED_FETCH_ENABLED', default=False)
-FEDI_SIGNED_FETCH_KEY_ID = env('FEDI_SIGNED_FETCH_KEY_ID', default='')
-FEDI_SIGNED_FETCH_PRIVATE_KEY = env('FEDI_SIGNED_FETCH_PRIVATE_KEY', default='')
-FEDI_SIGNED_FETCH_HOSTS = env.list('FEDI_SIGNED_FETCH_HOSTS', default=[])
-FEDI_PUSH_UPDATES_ENABLED = env.bool('FEDI_PUSH_UPDATES_ENABLED', default=False)
+NODEINFO_OPEN_REGISTRATIONS = env.bool("NODEINFO_OPEN_REGISTRATIONS", default=True)
+FEDI_INBOX_MAX_BODY = env.int("FEDI_INBOX_MAX_BODY", default=64 * 1024)
+FEDI_INBOX_RATELIMIT = env.int("FEDI_INBOX_RATELIMIT", default=30)
+FEDI_ACTOR_CACHE_TTL = env.int("FEDI_ACTOR_CACHE_TTL", default=3600)
+FEDI_SIGNED_FETCH_ENABLED = env.bool("FEDI_SIGNED_FETCH_ENABLED", default=False)
+FEDI_SIGNED_FETCH_KEY_ID = env("FEDI_SIGNED_FETCH_KEY_ID", default="")
+FEDI_SIGNED_FETCH_PRIVATE_KEY = env("FEDI_SIGNED_FETCH_PRIVATE_KEY", default="")
+FEDI_SIGNED_FETCH_HOSTS = env.list("FEDI_SIGNED_FETCH_HOSTS", default=[])
+FEDI_PUSH_UPDATES_ENABLED = env.bool("FEDI_PUSH_UPDATES_ENABLED", default=False)
 
 # Celery configuration
-if DJANGO_ENV == 'test':
-    CELERY_BROKER_URL = env('CELERY_BROKER_URL', default='memory://')
-    CELERY_RESULT_BACKEND = env('CELERY_RESULT_BACKEND', default='cache+memory://')
+if DJANGO_ENV == "test":
+    CELERY_BROKER_URL = env("CELERY_BROKER_URL", default="memory://")
+    CELERY_RESULT_BACKEND = env("CELERY_RESULT_BACKEND", default="cache+memory://")
 else:
-    CELERY_BROKER_URL = env('CELERY_BROKER_URL')
-    CELERY_RESULT_BACKEND = env('CELERY_RESULT_BACKEND', default=None)
+    CELERY_BROKER_URL = env("CELERY_BROKER_URL")
+    CELERY_RESULT_BACKEND = env("CELERY_RESULT_BACKEND", default=None)
 
-CELERY_TASK_ALWAYS_EAGER = env.bool('CELERY_TASK_ALWAYS_EAGER', default=DJANGO_ENV == 'test')
+CELERY_TASK_ALWAYS_EAGER = env.bool("CELERY_TASK_ALWAYS_EAGER", default=DJANGO_ENV == "test")

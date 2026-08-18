@@ -163,9 +163,13 @@ class Matcher:
         if mapping is None:
             return None
         agreed = (mapping.kind == MOVIE) == entry.is_movie
-        disagreement = "" if agreed else _(
-            "Your list calls this a film and the correspondence table places it "
-            "under a series, or the other way round. Check it is the right title."
+        disagreement = (
+            ""
+            if agreed
+            else _(
+                "Your list calls this a film and the correspondence table places it "
+                "under a series, or the other way round. Check it is the right title."
+            )
         )
         if mapping.kind == MOVIE:
             movie = catalogue_movie(mapping.tmdb_id, connector=self.connector)

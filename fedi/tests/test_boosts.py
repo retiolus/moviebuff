@@ -76,7 +76,10 @@ class BoostIngestionTests(TestCase):
             actor=self.actor, remote_actor_id=BOB, state=FediFollowing.ACCEPTED
         )
         FediRemoteActor.objects.create(
-            id=BOB, username="bob", display_name="Bob", host="peer.example",
+            id=BOB,
+            username="bob",
+            display_name="Bob",
+            host="peer.example",
             is_moviebuff=True,
         )
         # Complete on purpose: an incomplete movie sends the resolver to TMDB.
@@ -91,12 +94,15 @@ class BoostIngestionTests(TestCase):
 
     def take(self, activity=None, *, note=None, actor_doc=None):
         """Run the ingestion with the network answering what the test says."""
-        with patch(
-            "fedi.services.boosts.fetch_ap_object",
-            return_value=carol_note() if note is None else note,
-        ), patch(
-            "fedi.services.remote_sync.fetch_actor",
-            return_value=carol_actor() if actor_doc is None else actor_doc,
+        with (
+            patch(
+                "fedi.services.boosts.fetch_ap_object",
+                return_value=carol_note() if note is None else note,
+            ),
+            patch(
+                "fedi.services.remote_sync.fetch_actor",
+                return_value=carol_actor() if actor_doc is None else actor_doc,
+            ),
         ):
             return ingest_boost(activity or announce(), BOB)
 
@@ -111,10 +117,9 @@ class BoostIngestionTests(TestCase):
         self.assertEqual(boost.activity.object_id, NOTE)
 
     def test_the_boosted_post_is_read_from_its_own_address(self):
-        with patch(
-            "fedi.services.boosts.fetch_ap_object", return_value=carol_note()
-        ) as fetched, patch(
-            "fedi.services.remote_sync.fetch_actor", return_value=carol_actor()
+        with (
+            patch("fedi.services.boosts.fetch_ap_object", return_value=carol_note()) as fetched,
+            patch("fedi.services.remote_sync.fetch_actor", return_value=carol_actor()),
         ):
             ingest_boost(announce(), BOB)
 
@@ -124,14 +129,13 @@ class BoostIngestionTests(TestCase):
     def test_a_boost_carrying_the_post_inline_still_fetches_it(self):
         inline = dict(carol_note(), review="Bob wrote this bit himself.")
 
-        with patch(
-            "fedi.services.boosts.fetch_ap_object", return_value=carol_note()
-        ), patch("fedi.services.remote_sync.fetch_actor", return_value=carol_actor()):
+        with (
+            patch("fedi.services.boosts.fetch_ap_object", return_value=carol_note()),
+            patch("fedi.services.remote_sync.fetch_actor", return_value=carol_actor()),
+        ):
             ingest_boost(announce(inline), BOB)
 
-        self.assertEqual(
-            FediRemoteReview.objects.get().review, "Still holds up."
-        )
+        self.assertEqual(FediRemoteReview.objects.get().review, "Still holds up.")
 
     def test_the_same_boost_twice_leaves_one_row(self):
         self.take()
@@ -228,16 +232,15 @@ class BoostThroughTheInboxTests(BoostIngestionTests):
         request = RequestFactory().post(
             "/users/alice/inbox",
             json.dumps(activity),
-            content_type=(
-                'application/ld+json; profile="https://www.w3.org/ns/activitystreams"'
-            ),
+            content_type=('application/ld+json; profile="https://www.w3.org/ns/activitystreams"'),
             HTTP_SIGNATURE="sig",
         )
-        with patch("fedi.tasks.verify_http_signature") as verify, patch(
-            "fedi.views.process_inbox_activity.delay"
-        ) as queued, patch(
-            "fedi.services.boosts.fetch_ap_object", return_value=carol_note()
-        ), patch("fedi.services.remote_sync.fetch_actor", return_value=carol_actor()):
+        with (
+            patch("fedi.tasks.verify_http_signature") as verify,
+            patch("fedi.views.process_inbox_activity.delay") as queued,
+            patch("fedi.services.boosts.fetch_ap_object", return_value=carol_note()),
+            patch("fedi.services.remote_sync.fetch_actor", return_value=carol_actor()),
+        ):
             verify.return_value = ({"id": BOB}, f"{BOB}#main-key")
             queued.side_effect = lambda rec_id: process_inbox_activity(rec_id)
             return inbox(request, "alice")

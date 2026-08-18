@@ -22,6 +22,7 @@ from fedi.services.movies import (
     forget_remote_review,
     upsert_remote_review,
 )
+from fedi.services.pieces import catalogue_tag
 from fedi.services.tv import (
     ensure_subject_from_note,
     forget_remote_tv_review,
@@ -29,7 +30,12 @@ from fedi.services.tv import (
     show_of,
     upsert_remote_tv_review,
 )
-from fedi.utils import fetch_actor, is_moviebuff_actor, sanitize_remote_html
+from fedi.utils import (
+    fetch_actor,
+    is_catalogue_actor,
+    is_moviebuff_actor,
+    sanitize_remote_html,
+)
 from moviebuff.logs import log_evt
 
 # Verbs that carry a Note we can show. Anything else is another server's
@@ -49,10 +55,11 @@ HISTORY_MAX_PAGES = 40
 def actor_defaults(actor_id: str, data: dict, *, probe_software: bool = True) -> dict:
     """Return the profile fields worth keeping for any remote actor.
 
-    ``probe_software`` off leaves ``is_moviebuff`` out of the result, for a
-    caller updating an actor already on file: which software a server runs does
-    not change because somebody edited their name, and finding out costs a
-    request to its nodeinfo.
+    ``probe_software`` off leaves out what the server runs, for a caller
+    updating an actor already on file: which software a server runs does not
+    change because somebody edited their name, and finding out costs a request
+    to its nodeinfo. The two questions asked of it read one document — see
+    :func:`fedi.utils.nodeinfo_of_host` — so asking both costs one request.
     """
     from fedi.services.profiles import icon_url
 
@@ -72,6 +79,7 @@ def actor_defaults(actor_id: str, data: dict, *, probe_software: bool = True) ->
     }
     if probe_software:
         defaults["is_moviebuff"] = is_moviebuff_actor(actor_id, data)
+        defaults["is_catalogue"] = is_catalogue_actor(actor_id, data)
     return defaults
 
 
@@ -82,8 +90,16 @@ def _note_of(activity) -> tuple[str, dict] | None:
         # along next time the account posts, so it is not worth the traffic.
         return None
     ap_id = activity.get("id")
+    if not isinstance(ap_id, str):
+        return None
+    if activity.get("type") == "Note":
+        # An outbox is meant to hold the activities that raised the posts, and
+        # NeoDB's holds the posts themselves. What we came for is the post, so
+        # it is wrapped in the activity that would have carried it rather than
+        # skipped for arriving without one.
+        return ap_id, {"type": "Create", "id": ap_id, "object": activity}
     obj = activity.get("object")
-    if not isinstance(ap_id, str) or not isinstance(obj, dict):
+    if not isinstance(obj, dict):
         return None
     if activity.get("type") not in STORED_TYPES or obj.get("type") != "Note":
         return None
@@ -94,6 +110,8 @@ def _store(remote_actor: FediRemoteActor, ap_id: str, payload: dict) -> bool:
     """Upsert one remote activity. Returns whether it was new."""
     # An outbox is not a licence to publish under someone else's name.
     if urlparse(ap_id).hostname != remote_actor.host:
+        return False
+    if not _for_us(remote_actor, payload.get("object")):
         return False
     activity, created = FediRemoteActivity.objects.update_or_create(
         ap_id=ap_id,
@@ -112,6 +130,23 @@ def _store(remote_actor: FediRemoteActor, ap_id: str, payload: dict) -> bool:
         upsert_remote_tv_review(remote_actor, obj)
         _file_under_title(activity, obj)
     return created
+
+
+def _for_us(remote_actor: FediRemoteActor, obj) -> bool:
+    """Whether a peer's post is one this server has anywhere to put.
+
+    A sibling's are, all of them: it holds what this one holds, and its posts
+    read here the way they read there. A catalogue holds more kinds of work
+    than this one does — books, records, games — and a mark about one of those
+    is not something this server can file, show or ever act on. Such an account
+    still reads as an account here: what it watched is on its page, and the
+    rest stays where it belongs.
+    """
+    if not isinstance(obj, dict):
+        return False
+    if remote_actor.is_moviebuff or not remote_actor.is_catalogue:
+        return True
+    return bool(catalogue_tag(obj))
 
 
 def _file_under_title(activity, obj: dict) -> None:
@@ -192,7 +227,8 @@ def _read_stretch(
 def sync_remote_actor(actor_id: str) -> dict:
     """Refresh a remote actor's profile and backfill its posts.
 
-    Only a MovieBuff server has its outbox read: another server's posts are not
+    Only a server whose posts are marks has its outbox read — a sibling, or a
+    catalogue that says so in its NodeInfo. Another server's posts are not
     viewings, and showing them as such would be a lie.
 
     The outbox is read in two parts. What an account published most recently is
@@ -220,26 +256,23 @@ def sync_remote_actor(actor_id: str) -> dict:
         return result
 
     defaults = actor_defaults(actor_id, data)
-    remote_actor, _ = FediRemoteActor.objects.update_or_create(
-        id=actor_id, defaults=defaults
-    )
+    remote_actor, _ = FediRemoteActor.objects.update_or_create(id=actor_id, defaults=defaults)
     log_evt(
         "remote.sync.actor.ok",
         remote_actor=actor_id,
         moviebuff=defaults["is_moviebuff"],
+        catalogue=defaults.get("is_catalogue", False),
     )
 
     outbox = data.get("outbox")
     if isinstance(outbox, dict):
         outbox = outbox.get("id")
-    if not defaults["is_moviebuff"]:
+    if not (defaults["is_moviebuff"] or defaults.get("is_catalogue")):
         # There is no outbox to read here, but the profile above was just
         # refreshed, and that is the whole of what this account gets. Saying so
         # is what starts the clock: without it every page view would ask for
         # this work again.
-        FediRemoteActor.objects.filter(pk=remote_actor.pk).update(
-            last_synced_at=timezone.now()
-        )
+        FediRemoteActor.objects.filter(pk=remote_actor.pk).update(last_synced_at=timezone.now())
         return result
     if not isinstance(outbox, str):
         return result
@@ -328,9 +361,7 @@ def remote_actor_for(actor_id: str) -> FediRemoteActor | None:
     except Exception as exc:
         log_evt("remote.record.actor.failed", remote_actor=actor_id, error=str(exc))
         return None
-    return FediRemoteActor.objects.create(
-        id=actor_id, **actor_defaults(actor_id, data)
-    )
+    return FediRemoteActor.objects.create(id=actor_id, **actor_defaults(actor_id, data))
 
 
 def record_remote_activity(remote_actor_id: str, activity: dict):
@@ -366,9 +397,7 @@ def forget_remote_object(remote_actor_id: str, object_id: str) -> int:
     forget_remote_review(object_id)
     forget_remote_tv_review(object_id)
     if removed:
-        log_evt(
-            "remote.record.deleted", remote_actor=remote_actor_id, object_id=object_id
-        )
+        log_evt("remote.record.deleted", remote_actor=remote_actor_id, object_id=object_id)
     return removed
 
 

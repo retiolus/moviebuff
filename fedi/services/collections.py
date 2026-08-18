@@ -14,10 +14,9 @@ from urllib.parse import urlparse
 import requests
 from django.conf import settings
 
-from fedi.utils import signed_get
+from fedi.utils import AP_ACCEPT, signed_get
 from moviebuff.logs import log_evt
 
-AP_MEDIA_TYPES = ("application/activity+json", "application/ld+json")
 AS2_PROFILE = "https://www.w3.org/ns/activitystreams"
 
 DEFAULT_MAX_PAGES = 3
@@ -56,7 +55,7 @@ def fetch_page(url: str, *, reference_uri: str = "") -> dict | None:
         return None
 
     headers = {
-        "Accept": ", ".join(AP_MEDIA_TYPES),
+        "Accept": AP_ACCEPT,
         "User-Agent": settings.ACTIVITYPUB_USER_AGENT,
     }
     try:
@@ -110,9 +109,7 @@ def _first_page(collection_or_uri, *, reference_uri: str, start_url: str):
     first = page.get("first")
     if not first:
         return page
-    return (
-        first if isinstance(first, dict) else fetch_page(first, reference_uri=reference_uri)
-    )
+    return first if isinstance(first, dict) else fetch_page(first, reference_uri=reference_uri)
 
 
 def collection_pages(
@@ -132,9 +129,7 @@ def collection_pages(
     to resume; the page is fetched under the same host and content-type checks
     as any other, because a stored cursor is still another server's URL.
     """
-    page = _first_page(
-        collection_or_uri, reference_uri=reference_uri, start_url=start_url
-    )
+    page = _first_page(collection_or_uri, reference_uri=reference_uri, start_url=start_url)
     seen_pages: set[str] = {start_url} if start_url else set()
     walked = 0
     while isinstance(page, dict) and walked < max_pages:

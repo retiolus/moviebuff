@@ -40,7 +40,11 @@ class UploadForm(forms.Form):
     def hints(self) -> list[dict]:
         """Where to find the file on each service, for the picker to show."""
         return [
-            {"key": source.key, "label": source.label, "hint": source.hint,
-             "accepts": source.accepts}
+            {
+                "key": source.key,
+                "label": source.label,
+                "hint": source.hint,
+                "accepts": source.accepts,
+            }
             for source in sources()
         ]

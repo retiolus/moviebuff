@@ -1,82 +1,31 @@
-from django.conf import settings
-from django.contrib.auth import get_user_model
-from django.contrib.auth.decorators import login_required
-from django.http import JsonResponse, Http404, HttpResponse, StreamingHttpResponse
-from django.urls import reverse
-from django.views.decorators.csrf import csrf_exempt
-from django.views.decorators.http import require_POST
-from django.core.cache import cache
-from django.shortcuts import get_object_or_404, render, redirect
-from django.utils.cache import patch_vary_headers
-from django.utils.safestring import mark_safe
-from django.utils.dateparse import parse_datetime
-from django.utils.encoding import iri_to_uri
-from django.utils.http import url_has_allowed_host_and_scheme
-from django.utils import timezone
-from urllib.parse import urlparse
-from math import ceil
+import json
+import mimetypes
+import re
 from datetime import timedelta
 from functools import wraps
-import json
-import re
-import time
-import uuid
-import logging
-import mimetypes
+from math import ceil
+from urllib.parse import urlparse
+
+from django.conf import settings
+from django.contrib import messages
+from django.contrib.auth import get_user_model
+from django.contrib.auth.decorators import login_required
+from django.core.cache import cache
 from django.db.models import Count, F
 from django.db.models.functions import Coalesce
-from django.db import transaction
-from .models import (
-    FediFollower,
-    FediFollowing,
-    FediActivity,
-    FediReply,
-    FediRemoteState,
-    FediLike,
-    FediMark,
-    FediShare,
-    FediRemoteActor,
-    FediRemoteActivity,
-    FediDelivery,
-    FediInboxActivity,
-)
-from users.models import get_or_create_profile
-from movies.models import Movie
-from .actors.document import actor_document
-from .utils import (
-    HttpSignatureError,
-    absolute_url,
-    verify_http_signature,
-    fetch_actor,
-    is_moviebuff_host,
-    ap_actor,
-    same_host_path,
-    normalize_ap_id,
-    sanitize_remote_html,
-    wants_activitypub,
-    save_activity,
-)
-from .utils_remote import (
-    is_local_iri,
-    local_movie_id,
-    local_movie_id_in,
-)
-from .cards import WATCHED, WATCHLIST, build_card, local_author, remote_author
-from .tasks import (
-    _queue,
-    backfill_posts,
-    deliver_activity,
-    process_inbox_activity,
-    sync_remote_actor_task,
-)
-from .services.movies import ensure_movie_from_note
-from .shelves import peer_shelves
-from .services.notes import note_document
-from .services.remote_sync import actor_defaults, sync_is_due
-from .forms import ReplyDeleteForm, ReplyForm
-from .services.reactions import put_mark, take_mark
-from .services.replies import local_note_activity, post_reply, withdraw_reply
-from .utils_actor import canonicalize_local_actor
+from django.http import Http404, HttpResponse, JsonResponse, StreamingHttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone
+from django.utils.cache import patch_vary_headers
+from django.utils.encoding import iri_to_uri
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.safestring import mark_safe
+from django.utils.translation import gettext as _
+from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_POST
+
+from fedi.actors.services import create_following, delete_following
 from fedi.selectors import (
     FOLLOW_LIST_PAGE_SIZE,
     FOLLOWERS,
@@ -84,18 +33,17 @@ from fedi.selectors import (
     follow_counts,
     follow_panel,
     follow_rows,
-    newest_per_note,
     mark_replies,
+    newest_per_note,
     reactions_for,
     relations_of,
     replies_under,
     shared_rows,
 )
-from fedi.swr import schedule_revalidation
-from fedi.sse import event_stream
-from fedi.actors.services import create_following, delete_following
 from fedi.services.addressing import recipients
 from fedi.services.webfinger import discover_actor
+from fedi.sse import event_stream
+from fedi.swr import schedule_revalidation
 from moviebuff.logs import log_evt
 from moviebuff.pagination import (
     merge_newest_first,
@@ -109,8 +57,50 @@ from moviebuff.shelves import (
     read_shelf,
     shelf_view,
 )
-from django.contrib import messages
-from django.utils.translation import gettext as _
+from movies.models import Movie
+from users.models import get_or_create_profile
+
+from .actors.document import actor_document
+from .cards import WATCHED, WATCHLIST, build_card, local_author, remote_author
+from .forms import ReplyDeleteForm, ReplyForm
+from .models import (
+    FediActivity,
+    FediFollower,
+    FediFollowing,
+    FediInboxActivity,
+    FediLike,
+    FediMark,
+    FediRemoteActivity,
+    FediRemoteActor,
+    FediRemoteState,
+    FediReply,
+    FediShare,
+)
+from .services.movies import ensure_movie_from_note
+from .services.notes import note_document
+from .services.reactions import put_mark, take_mark
+from .services.remote_sync import actor_defaults, sync_is_due
+from .services.replies import local_note_activity, post_reply, withdraw_reply
+from .shelves import peer_shelves
+from .tasks import (
+    _queue,
+    process_inbox_activity,
+    sync_remote_actor_task,
+)
+from .utils import (
+    HttpSignatureError,
+    absolute_url,
+    normalize_ap_id,
+    sanitize_remote_html,
+    verify_http_signature,
+    wants_activitypub,
+)
+from .utils_actor import canonicalize_local_actor
+from .utils_remote import (
+    is_local_iri,
+    local_movie_id,
+    local_movie_id_in,
+)
 
 PAGE_SIZE = 10
 TIMELINE_PAGE_SIZE = 20
@@ -146,9 +136,7 @@ def _extract_delete_target_id(obj) -> str:
     if isinstance(obj, str):
         return normalize_ap_id(obj)
     if isinstance(obj, dict):
-        return normalize_ap_id(
-            obj.get("atomUri") or obj.get("id") or obj.get("object") or ""
-        )
+        return normalize_ap_id(obj.get("atomUri") or obj.get("id") or obj.get("object") or "")
     return ""
 
 
@@ -223,9 +211,7 @@ def subscribed_timeline(request):
             "remote_actor__id",
         )
     )
-    passed_on = shared_rows(
-        following_ids, page_window(request, TIMELINE_PAGE_SIZE)
-    )
+    passed_on = shared_rows(following_ids, page_window(request, TIMELINE_PAGE_SIZE))
     combined = merge_newest_first(
         (local_qs, remote_qs, passed_on), request, TIMELINE_PAGE_SIZE, key="at"
     )
@@ -252,9 +238,7 @@ def subscribed_timeline(request):
     movies = Movie.objects.in_bulk(movie_ids)
     reply_counts = {
         r["parent_note_id"]: r["c"]
-        for r in FediReply.objects.filter(
-            parent_note_id__in=note_ids, deleted_at__isnull=True
-        )
+        for r in FediReply.objects.filter(parent_note_id__in=note_ids, deleted_at__isnull=True)
         .values("parent_note_id")
         .annotate(c=Count("id"))
     }
@@ -368,9 +352,7 @@ def local_timeline(request):
     movies = Movie.objects.in_bulk(movie_ids)
     reply_counts = {
         r["parent_note_id"]: r["c"]
-        for r in FediReply.objects.filter(
-            parent_note_id__in=note_ids, deleted_at__isnull=True
-        )
+        for r in FediReply.objects.filter(parent_note_id__in=note_ids, deleted_at__isnull=True)
         .values("parent_note_id")
         .annotate(c=Count("id"))
     }
@@ -434,9 +416,7 @@ def remote_profile(request, actor_host, username):
         # The page has to print something under the avatar, and an account that
         # names itself nothing is still reachable by its handle.
         defaults["display_name"] = defaults["display_name"] or username
-        remote_actor, _ = FediRemoteActor.objects.update_or_create(
-            id=actor_id, defaults=defaults
-        )
+        remote_actor, _ = FediRemoteActor.objects.update_or_create(id=actor_id, defaults=defaults)
     schedule_revalidation([(remote_actor.id, FediRemoteState.ACTOR)])
     if sync_is_due(remote_actor):
         # Both the profile and the outbox are a network walk, and neither one
@@ -456,12 +436,12 @@ def remote_profile(request, actor_host, username):
     # A peer's shelves are what their marks came to, so the two tabs count the
     # titles on them rather than the notes about them — the same number the grid
     # below draws, and the same thing a member's own page counts.
-    shelves = peer_shelves(remote_actor) if remote_actor.is_moviebuff else {}
+    shelves = peer_shelves(remote_actor) if remote_actor.publishes_marks else {}
     counts = notes.aggregate(activity=Count("id"))
     counts[WATCHED] = len(shelves.get(WATCHED, ()))
     counts[WATCHLIST] = len(shelves.get(WATCHLIST, ()))
 
-    on_shelf = desired_action and remote_actor.is_moviebuff
+    on_shelf = desired_action and remote_actor.publishes_marks
     shelf = shelf_view(request, tab) if on_shelf else None
     if on_shelf and shelf["view"] == POSTERS:
         return _peer_shelf_page(
@@ -498,9 +478,7 @@ def remote_profile(request, actor_host, username):
     movies = Movie.objects.in_bulk(movie_ids)
     reply_counts = {
         r["parent_note_id"]: r["c"]
-        for r in FediReply.objects.filter(
-            parent_note_id__in=note_ids, deleted_at__isnull=True
-        )
+        for r in FediReply.objects.filter(parent_note_id__in=note_ids, deleted_at__isnull=True)
         .values("parent_note_id")
         .annotate(c=Count("id"))
     }
@@ -541,9 +519,7 @@ def remote_profile(request, actor_host, username):
         "shelf": shelf,
         "counts": counts,
         **_reading_state(remote_actor),
-        "follow": _remote_follow_panel(
-            request, actor_host, username, actor_id=remote_actor.id
-        ),
+        "follow": _remote_follow_panel(request, actor_host, username, actor_id=remote_actor.id),
     }
     return paged_render(
         request,
@@ -560,10 +536,10 @@ def _reading_state(remote_actor):
     posted more than one pass can hold takes several — so a page that says
     nothing would be claiming a half-read account is all there is to it.
     """
-    never_synced = remote_actor.is_moviebuff and remote_actor.last_synced_at is None
+    never_synced = remote_actor.publishes_marks and remote_actor.last_synced_at is None
     return {
         "never_synced": never_synced,
-        "still_reading": remote_actor.is_moviebuff
+        "still_reading": remote_actor.publishes_marks
         and not remote_actor.outbox_complete
         and not never_synced,
     }
@@ -592,9 +568,7 @@ def _peer_shelf_page(request, remote_actor, actor_host, username, cards, tab, co
             "shelf": shelf,
             "counts": counts,
             **_reading_state(remote_actor),
-            "follow": _remote_follow_panel(
-                request, actor_host, username, actor_id=remote_actor.id
-            ),
+            "follow": _remote_follow_panel(request, actor_host, username, actor_id=remote_actor.id),
         },
     )
 
@@ -666,9 +640,7 @@ def _safe_next(request):
 def _follow_response(request, panel, redirect_to, *, message=None, level=messages.SUCCESS):
     """Swap the button in place for HTMX, otherwise redirect with a toast."""
     if request.headers.get("HX-Request"):
-        return render(
-            request, "fedi/components/follow_button.html", {"follow": panel}
-        )
+        return render(request, "fedi/components/follow_button.html", {"follow": panel})
     if message:
         messages.add_message(request, level, message)
     # A follow acted on from a list belongs back on that list, not on the
@@ -790,14 +762,10 @@ def follow_state_user(request, username):
 @login_required
 def follow_state_remote(request, actor_host, username):
     """Return the follow button for a remote account, for in-place refreshes."""
-    remote_actor = FediRemoteActor.objects.filter(
-        host=actor_host, username=username
-    ).first()
+    remote_actor = FediRemoteActor.objects.filter(host=actor_host, username=username).first()
     if remote_actor is None:
         raise Http404
-    panel = _remote_follow_panel(
-        request, actor_host, username, actor_id=remote_actor.id
-    )
+    panel = _remote_follow_panel(request, actor_host, username, actor_id=remote_actor.id)
     return render(request, "fedi/components/follow_button.html", {"follow": panel})
 
 
@@ -852,7 +820,11 @@ def _nodeinfo_document(version):
     return {
         "version": version,
         "software": software,
-        "protocols": ["activitypub"],
+        # "neodb" is not in NodeInfo's protocol enum; it is the token NeoDB and
+        # its siblings advertise to recognise one another as film and TV
+        # catalogues, read past the standard set, while "activitypub" keeps the
+        # node legible to every other reader.
+        "protocols": ["activitypub", "neodb"],
         "services": {"inbound": [], "outbound": []},
         "openRegistrations": settings.NODEINFO_OPEN_REGISTRATIONS,
         "usage": {
@@ -868,6 +840,10 @@ def _nodeinfo_document(version):
         "metadata": {
             "nodeName": settings.NODEINFO_NODE_NAME,
             "nodeDescription": settings.NODEINFO_NODE_DESCRIPTION,
+            # Driven by the deployment rather than an operator string, so the dev
+            # mirror reports "development" and production "production" and a peer
+            # can tell a canary apart from the instance it shadows.
+            "nodeEnvironment": settings.DJANGO_ENV,
         },
     }
 
@@ -875,9 +851,7 @@ def _nodeinfo_document(version):
 def _nodeinfo_response(version):
     """Serve a NodeInfo document under the content type its schema calls for."""
     response = JsonResponse(_nodeinfo_document(version))
-    response["Content-Type"] = (
-        f'application/json; profile="{NODEINFO_SCHEMA}{version}#"'
-    )
+    response["Content-Type"] = f'application/json; profile="{NODEINFO_SCHEMA}{version}#"'
     return response
 
 
@@ -965,7 +939,7 @@ def webfinger(request):
     try:
         user = User.objects.get(username=username)
     except User.DoesNotExist:
-        raise Http404
+        raise Http404 from None
 
     profile = get_or_create_profile(user)
     if not profile.fedi_enabled or not profile.fedi_discoverable:
@@ -1090,11 +1064,9 @@ def outbox(request, username):
     visibility_filter = ["public"]
     if include_followers:
         visibility_filter.append("followers")
-    activities = (
-        actor.activities.filter(
-            deleted_at__isnull=True, visibility__in=visibility_filter
-        ).order_by("-created_at")
-    )
+    activities = actor.activities.filter(
+        deleted_at__isnull=True, visibility__in=visibility_filter
+    ).order_by("-created_at")
     outbox_url = absolute_url(reverse("outbox", args=[username]))
     total = activities.count()
     page = request.GET.get("page")
@@ -1103,7 +1075,7 @@ def outbox(request, username):
         try:
             page = int(page)
         except ValueError:
-            raise Http404
+            raise Http404 from None
         last_page = max(1, ceil(total / PAGE_SIZE)) if total else 1
         start = (page - 1) * PAGE_SIZE
         end = start + PAGE_SIZE
@@ -1225,7 +1197,7 @@ def followers(request, username):
     try:
         user = User.objects.get(username=username)
     except User.DoesNotExist:
-        raise Http404
+        raise Http404 from None
 
     profile = get_or_create_profile(user)
     if not profile.fedi_enabled:
@@ -1241,7 +1213,7 @@ def followers(request, username):
         try:
             page = int(page)
         except ValueError:
-            raise Http404
+            raise Http404 from None
         last_page = max(1, ceil(total / PAGE_SIZE)) if total else 1
         start = (page - 1) * PAGE_SIZE
         end = start + PAGE_SIZE
@@ -1287,7 +1259,7 @@ def following(request, username):
     try:
         user = User.objects.get(username=username)
     except User.DoesNotExist:
-        raise Http404
+        raise Http404 from None
 
     profile = get_or_create_profile(user)
     if not profile.fedi_enabled:
@@ -1303,7 +1275,7 @@ def following(request, username):
         try:
             page = int(page)
         except ValueError:
-            raise Http404
+            raise Http404 from None
         last_page = max(1, ceil(total / PAGE_SIZE)) if total else 1
         start = (page - 1) * PAGE_SIZE
         end = start + PAGE_SIZE
@@ -1350,7 +1322,7 @@ def activity(request, activity_id):
     try:
         activity = FediActivity.objects.get(ap_id=ap_id)
     except FediActivity.DoesNotExist:
-        raise Http404
+        raise Http404 from None
 
     if activity.deleted_at:
         return HttpResponse(status=410)
@@ -1396,11 +1368,7 @@ def _page_here_for(note_id: str) -> str:
     """Return this server's page for a post, whoever published it."""
     if is_local_iri(note_id):
         return note_id
-    row = (
-        FediRemoteActivity.objects.filter(object_id=note_id)
-        .order_by("-created_at")
-        .first()
-    )
+    row = FediRemoteActivity.objects.filter(object_id=note_id).order_by("-created_at").first()
     return reverse("remote_note", args=[row.id]) if row else ""
 
 
@@ -1441,8 +1409,7 @@ def reply_post(request):
         # back rather than dropping them.
         messages.error(
             request,
-            " ".join(form.errors.get("content", []))
-            or _("That reply could not be sent."),
+            " ".join(form.errors.get("content", [])) or _("That reply could not be sent."),
         )
         return redirect(
             _safe_next(request)
@@ -1487,9 +1454,7 @@ def delete_reply(request):
         raise Http404
 
     messages.success(request, _("Your reply has been deleted."))
-    return redirect(
-        _safe_next(request) or _page_here_for(reply.parent_note_id) or "/"
-    )
+    return redirect(_safe_next(request) or _page_here_for(reply.parent_note_id) or "/")
 
 
 @require_POST
@@ -1557,9 +1522,7 @@ def _reply_tree(note_id: str, viewer=None) -> list:
         reply.child_nodes = []
         nodes_by_id[reply.id] = reply
     for reply in replies:
-        parent = (
-            nodes_by_id.get(reply.parent_reply_id) if reply.parent_reply_id else None
-        )
+        parent = nodes_by_id.get(reply.parent_reply_id) if reply.parent_reply_id else None
         if parent is not None:
             parent.child_nodes.append(reply)
         else:
@@ -1607,9 +1570,7 @@ def remote_note(request, activity_id):
         obj,
         movie=movie,
         created=act.created_at,
-        replies=FediReply.objects.filter(
-            parent_note_id=note_id, deleted_at__isnull=True
-        ).count(),
+        replies=FediReply.objects.filter(parent_note_id=note_id, deleted_at__isnull=True).count(),
         visibility="public",
         author=remote_author(
             peer.id,
@@ -1639,8 +1600,7 @@ def note_object(request, note_uuid):
 
     note_id = absolute_url(reverse("note_object", args=[note_uuid]))
     act = (
-        FediActivity.objects
-        .filter(deleted_at__isnull=True, payload__object__id=note_id)
+        FediActivity.objects.filter(deleted_at__isnull=True, payload__object__id=note_id)
         .order_by("-created_at")
         .first()
     )
@@ -1649,9 +1609,7 @@ def note_object(request, note_uuid):
 
     obj = act.payload.get("object", {})
     if wants_activitypub(request):
-        response = JsonResponse(
-            note_document(obj), content_type="application/activity+json"
-        )
+        response = JsonResponse(note_document(obj), content_type="application/activity+json")
         response["Vary"] = "Accept"
         return response
 
@@ -1659,9 +1617,7 @@ def note_object(request, note_uuid):
     if not movie:
         mid = _movie_id_from_links(obj)
         movie = Movie.objects.filter(id=mid).first() if mid else None
-    reply_count = FediReply.objects.filter(
-        parent_note_id=note_id, deleted_at__isnull=True
-    ).count()
+    reply_count = FediReply.objects.filter(parent_note_id=note_id, deleted_at__isnull=True).count()
 
     owner = getattr(act.actor, "user", None)
     context = {
@@ -1673,12 +1629,8 @@ def note_object(request, note_uuid):
             visibility=act.visibility,
             author=local_author(
                 getattr(owner, "username", ""),
-                display_name=getattr(
-                    getattr(owner, "userprofile", None), "display_name", ""
-                )
-                or "",
-                avatar=getattr(getattr(owner, "userprofile", None), "avatar_url", "")
-                or "",
+                display_name=getattr(getattr(owner, "userprofile", None), "display_name", "") or "",
+                avatar=getattr(getattr(owner, "userprofile", None), "avatar_url", "") or "",
             ),
             reactions=reactions_for([note_id], acting_actor(request)).get(note_id),
         ),
@@ -1717,7 +1669,7 @@ def note_likes(request, note_uuid):
         "id": likes_url,
         "type": "Collection",
         "totalItems": likes_qs.count(),
-        "items": [l.raw for l in likes_qs],
+        "items": [like.raw for like in likes_qs],
     }
     response = JsonResponse(data, content_type="application/activity+json")
     response["Vary"] = "Accept"
@@ -1741,9 +1693,7 @@ def note_shares(request, note_uuid):
         raise Http404
 
     shares_url = absolute_url(reverse("note_shares", args=[note_uuid]))
-    shares_qs = FediShare.objects.filter(parent_note_id=note_id).order_by(
-        "created_at"
-    )
+    shares_qs = FediShare.objects.filter(parent_note_id=note_id).order_by("created_at")
     data = {
         "@context": ["https://www.w3.org/ns/activitystreams"],
         "id": shares_url,
@@ -1803,7 +1753,7 @@ def note(request, activity_id):
     try:
         activity = FediActivity.objects.get(ap_id=activity_url)
     except FediActivity.DoesNotExist:
-        raise Http404
+        raise Http404 from None
 
     if activity.deleted_at:
         return HttpResponse(status=410)
@@ -1859,7 +1809,7 @@ def _record_delivery(request, username) -> bool:
     rec = FediInboxActivity.objects.create(
         actor=actor,
         body=request.body.decode(),
-        headers={k: v for k, v in request.headers.items()},
+        headers=dict(request.headers),
         method=request.method,
         path=request.get_full_path(),
     )
@@ -1901,7 +1851,6 @@ def inbox(request, username):
     if not _record_delivery(request, username):
         raise Http404
     return HttpResponse(status=202)
-
 
 
 def stream(request):

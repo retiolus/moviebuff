@@ -1,6 +1,7 @@
 import os
 import sys
 from pathlib import Path
+
 import pytest
 
 os.environ.setdefault("SECRET_KEY", "test")
@@ -13,13 +14,13 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "moviebuff.settings")
 
 sys.path.append(str(Path(__file__).resolve().parents[2]))
 
+import django
 from django.conf import settings
 from django.core.management import call_command
 from django.db import connections
-import django
 
 django.setup()
-from django.contrib.auth.models import Group
+from django.contrib.auth.models import Group  # noqa: E402 — needs setup() first
 
 
 @pytest.mark.skip(reason="requires full database stack")
@@ -84,4 +85,3 @@ def test_migrate_sqlite_to_postgres_resets_sequences(tmp_path):
     finally:
         settings.DATABASES["default"] = base_config
         connections.databases["default"] = base_config
-

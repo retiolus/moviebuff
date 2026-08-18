@@ -1,14 +1,16 @@
-from django.test import TestCase, override_settings
+import uuid
+
 from django.contrib.auth import get_user_model
+from django.test import TestCase, override_settings
 from django.urls import reverse
-from movies.models import Movie
+
 from fedi.models import (
     FediActivity,
     FediFollowing,
-    FediRemoteActor,
     FediRemoteActivity,
+    FediRemoteActor,
 )
-import uuid
+from movies.models import Movie
 
 
 @override_settings(
@@ -64,7 +66,9 @@ class SubscribedTimelineHTMLTests(TestCase):
             "actor": actor.actor_id,
             "object": obj,
         }
-        FediActivity.objects.create(actor=actor, ap_id=payload["id"], type="Create", payload=payload)
+        FediActivity.objects.create(
+            actor=actor, ap_id=payload["id"], type="Create", payload=payload
+        )
         if followed:
             FediFollowing.objects.create(
                 actor=self.actor,
@@ -139,7 +143,6 @@ class SubscribedTimelineHTMLTests(TestCase):
         self.assertContains(response, "Great!")
 
 
-
 @override_settings(ROOT_URLCONF="moviebuff.urls")
 class NoIdentityTests(TestCase):
     """The feed opens for a member who never got an ActivityPub identity.
@@ -166,6 +169,4 @@ class NoIdentityTests(TestCase):
 
     def test_the_page_that_opens_the_app_is_the_one_that_opens(self):
         self.client.login(username="alice", password="pwd")
-        self.assertRedirects(
-            self.client.get(reverse("home")), reverse("subscribed_timeline")
-        )
+        self.assertRedirects(self.client.get(reverse("home")), reverse("subscribed_timeline"))

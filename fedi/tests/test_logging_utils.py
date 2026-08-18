@@ -1,8 +1,10 @@
 import json
 import os
+
 from django.test import SimpleTestCase
-from moviebuff.logs import log_evt
+
 from fedi.log import FediJsonFormatter
+from moviebuff.logs import log_evt
 
 
 class LoggingUtilsTests(SimpleTestCase):

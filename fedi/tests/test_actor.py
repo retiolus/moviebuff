@@ -37,13 +37,9 @@ class ActorTests(TestCase):
         self.assertEqual(data["outbox"], "https://example.com/users/alice/outbox")
         self.assertEqual(data["followers"], "https://example.com/users/alice/followers")
         self.assertEqual(data["following"], "https://example.com/users/alice/following")
-        self.assertEqual(
-            data["publicKey"]["id"], "https://example.com/users/alice#main-key"
-        )
+        self.assertEqual(data["publicKey"]["id"], "https://example.com/users/alice#main-key")
         self.assertEqual(data["publicKey"]["owner"], "https://example.com/users/alice")
-        self.assertTrue(
-            data["publicKey"]["publicKeyPem"].startswith("-----BEGIN PUBLIC KEY-----")
-        )
+        self.assertTrue(data["publicKey"]["publicKeyPem"].startswith("-----BEGIN PUBLIC KEY-----"))
         self.assertEqual(data["endpoints"]["sharedInbox"], "https://example.com/inbox")
 
     def test_actor_includes_icon(self):

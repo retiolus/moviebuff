@@ -2,7 +2,6 @@ from django.urls import path
 
 from . import views
 
-
 urlpatterns = [
     path(".well-known/webfinger", views.webfinger, name="webfinger"),
     path(".well-known/nodeinfo", views.nodeinfo_wellknown, name="nodeinfo_wellknown"),
@@ -12,8 +11,14 @@ urlpatterns = [
     path("local", views.local_timeline, name="local_timeline"),
     path("subscribed", views.subscribed_timeline, name="subscribed_timeline"),
     path("remote/<str:actor_host>/<str:username>", views.remote_profile, name="remote_profile"),
-    path("remote/<str:actor_host>/<str:username>/follow", views.follow_remote, name="follow_remote"),
-    path("remote/<str:actor_host>/<str:username>/unfollow", views.unfollow_remote, name="unfollow_remote"),
+    path(
+        "remote/<str:actor_host>/<str:username>/follow", views.follow_remote, name="follow_remote"
+    ),
+    path(
+        "remote/<str:actor_host>/<str:username>/unfollow",
+        views.unfollow_remote,
+        name="unfollow_remote",
+    ),
     path(
         "remote/<str:actor_host>/<str:username>/follow-state",
         views.follow_state_remote,

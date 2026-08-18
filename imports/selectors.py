@@ -57,11 +57,7 @@ def review(job) -> dict:
     what this server was not sure of, and everything else is a number they glance
     at and a button they press.
     """
-    rows = list(
-        job.items.select_related("movie", "show", "season").order_by(
-            "kind", "title", "pk"
-        )
-    )
+    rows = list(job.items.select_related("movie", "show", "season").order_by("kind", "title", "pk"))
     doubtful = Half()
     ready = Half()
     for row in rows:

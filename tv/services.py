@@ -171,9 +171,7 @@ def ensure_season(show, season_number, *, connector=None):
     season = TvSeason.objects.filter(show=show, season_number=season_number).first()
     if season is not None and _season_is_current(season):
         return season
-    data = _fetch(
-        lambda c: c.get_tv_season_details(show.tmdb_id, season_number), connector
-    )
+    data = _fetch(lambda c: c.get_tv_season_details(show.tmdb_id, season_number), connector)
     if data is None:
         return season
     season = _upsert_season(show, season_number, data)
@@ -263,9 +261,7 @@ def _episode_runtime(runtimes):
 
 
 def _is_anime(keywords):
-    return any(
-        entry.get("id") == ANIME_KEYWORD_ID for entry in keywords.get("results") or []
-    )
+    return any(entry.get("id") == ANIME_KEYWORD_ID for entry in keywords.get("results") or [])
 
 
 def _upsert_seasons(show, seasons):
@@ -381,9 +377,7 @@ def quick_watch(user, subject):
         .first()
     )
     if entry is None:
-        entry = TvWatch.objects.create(
-            user=user, watched_date=timezone.now(), **{field: subject}
-        )
+        entry = TvWatch.objects.create(user=user, watched_date=timezone.now(), **{field: subject})
         carry_completion_up(user, subject)
     return entry
 
@@ -429,15 +423,11 @@ def set_watched(
     watched_date = watched_date or timezone.now()
     _tick_episodes(user, episodes_watched, watched_date)
     _untick_episodes(user, episodes_unwatched)
-    watch = _upsert_subject_watch(
-        user, subject, watched_date, rating, review, fill_only=fill_only
-    )
+    watch = _upsert_subject_watch(user, subject, watched_date, rating, review, fill_only=fill_only)
     # An episode carries no shelf in the interface; its viewing is the mark. A
     # show or a season stands on its shelf, which the profile reads — unless the
     # member has already put it somewhere themselves and this is only filling in.
-    if not isinstance(subject, TvEpisode) and not (
-        fill_only and _already_shelved(user, subject)
-    ):
+    if not isinstance(subject, TvEpisode) and not (fill_only and _already_shelved(user, subject)):
         set_shelf(user, subject, TvShelf.WATCHED)
     if not fill_only:
         # Not for an import: it promised the date already on a viewing stands.
@@ -515,10 +505,14 @@ def _redate_if_finished(user, subject) -> None:
 
 def _is_finished(user, subject) -> bool:
     """Whether the member has logged every episode a subject holds."""
-    seasons = [subject] if isinstance(subject, TvSeason) else list(
-        # Specials are not what a series is finished by, and a member who has
-        # not watched them has still watched the show.
-        subject.seasons.exclude(season_number=0)
+    seasons = (
+        [subject]
+        if isinstance(subject, TvSeason)
+        else list(
+            # Specials are not what a series is finished by, and a member who has
+            # not watched them has still watched the show.
+            subject.seasons.exclude(season_number=0)
+        )
     )
     if not seasons:
         return False
@@ -544,9 +538,7 @@ def _last_episode_seen(user, subject):
         if isinstance(subject, TvSeason)
         else {"episode__season__show": subject}
     )
-    return TvWatch.objects.filter(user=user, **under).aggregate(
-        last=Max("watched_date")
-    )["last"]
+    return TvWatch.objects.filter(user=user, **under).aggregate(last=Max("watched_date"))["last"]
 
 
 def tick_episodes(user, episodes, watched_date=None):
@@ -571,9 +563,7 @@ def _tick_episodes(user, episodes, watched_date):
     if not episodes:
         return
     already = set(
-        TvWatch.objects.filter(user=user, episode__in=episodes).values_list(
-            "episode_id", flat=True
-        )
+        TvWatch.objects.filter(user=user, episode__in=episodes).values_list("episode_id", flat=True)
     )
     missing = [
         TvWatch(user=user, episode=episode, watched_date=watched_date)
@@ -589,9 +579,7 @@ def _untick_episodes(user, episodes):
     episodes = list(episodes)
     if not episodes:
         return
-    TvWatch.objects.filter(
-        user=user, episode__in=episodes, rating__isnull=True, review=""
-    ).delete()
+    TvWatch.objects.filter(user=user, episode__in=episodes, rating__isnull=True, review="").delete()
 
 
 def _clear_bare_ticks_under(user, subject):

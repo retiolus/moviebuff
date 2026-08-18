@@ -34,9 +34,7 @@ SHOW_DETAILS = {
 SEASON_DETAILS = {
     "season_number": 2,
     "name": "Season 2",
-    "episodes": [
-        {"id": 900 + n, "episode_number": n, "name": f"E{n}"} for n in range(1, 24)
-    ],
+    "episodes": [{"id": 900 + n, "episode_number": n, "name": f"E{n}"} for n in range(1, 24)],
 }
 
 MOVIE_DETAILS = {
@@ -119,7 +117,9 @@ class MappingTests(TestCase):
     def test_a_number_becomes_a_season_and_the_show_is_catalogued(self):
         mapping = {
             "51009": AnimeMapping(
-                kind=TV, tmdb_id=95479, ids={"mal": "51009", "anidb": "17067"},
+                kind=TV,
+                tmdb_id=95479,
+                ids={"mal": "51009", "anidb": "17067"},
                 season_number=2,
             )
         }
@@ -134,9 +134,7 @@ class MappingTests(TestCase):
 
     def test_the_pairing_it_gave_is_filed_so_the_next_import_is_free(self):
         mapping = {
-            "51009": AnimeMapping(
-                kind=TV, tmdb_id=95479, ids={"mal": "51009"}, season_number=2
-            )
+            "51009": AnimeMapping(kind=TV, tmdb_id=95479, ids={"mal": "51009"}, season_number=2)
         }
         connector = a_connector()
 
@@ -164,9 +162,7 @@ class MappingTests(TestCase):
         self.assertEqual(match.movie.title, "Spirited Away")
 
     def test_a_season_tmdb_cannot_give_offers_the_series_unticked(self):
-        mapping = {
-            "1": AnimeMapping(kind=TV, tmdb_id=95479, ids={"mal": "1"}, season_number=9)
-        }
+        mapping = {"1": AnimeMapping(kind=TV, tmdb_id=95479, ids={"mal": "1"}, season_number=9)}
         connector = a_connector()
         connector.get_tv_season_details.side_effect = requests.Timeout
 
@@ -183,9 +179,7 @@ class MappingTests(TestCase):
         # What the table does with an anime film: Cowboy Bebop's is season 0 of
         # the series, not a film of its own. The pairing is still used — two
         # identities for one title would be worse — but a member is asked.
-        mapping = {
-            "5": AnimeMapping(kind=TV, tmdb_id=30991, ids={"mal": "5"}, season_number=0)
-        }
+        mapping = {"5": AnimeMapping(kind=TV, tmdb_id=30991, ids={"mal": "5"}, season_number=0)}
 
         match = Matcher(connector=a_connector(), mapping=mapping).match(
             movie_entry("Cowboy Bebop: Tengoku no Tobira", ids={"mal": "5"})
@@ -196,9 +190,7 @@ class MappingTests(TestCase):
         self.assertIn("film", str(match.note))
 
     def test_the_kinds_agreeing_is_what_makes_it_certain(self):
-        mapping = {
-            "5": AnimeMapping(kind=TV, tmdb_id=95479, ids={"mal": "5"}, season_number=2)
-        }
+        mapping = {"5": AnimeMapping(kind=TV, tmdb_id=95479, ids={"mal": "5"}, season_number=2)}
 
         match = Matcher(connector=a_connector(), mapping=mapping).match(
             series_entry("Something 2nd Season", ids={"mal": "5"})
@@ -210,8 +202,11 @@ class MappingTests(TestCase):
     def test_where_a_cour_starts_in_its_season_is_carried(self):
         mapping = {
             "48569": AnimeMapping(
-                kind=TV, tmdb_id=95479, ids={"mal": "48569"},
-                season_number=2, episode_offset=11,
+                kind=TV,
+                tmdb_id=95479,
+                ids={"mal": "48569"},
+                season_number=2,
+                episode_offset=11,
             )
         }
 
@@ -224,9 +219,7 @@ class MappingTests(TestCase):
     def test_a_pairing_the_kinds_disagree_about_is_used_but_not_filed(self):
         # Filing it would make the next import certain of what this one is
         # asking the member about.
-        mapping = {
-            "43": AnimeMapping(kind=TV, tmdb_id=95479, ids={"mal": "43"}, season_number=0)
-        }
+        mapping = {"43": AnimeMapping(kind=TV, tmdb_id=95479, ids={"mal": "43"}, season_number=0)}
 
         match = Matcher(connector=a_connector(), mapping=mapping).match(
             movie_entry("Koukaku Kidoutai", ids={"mal": "43"})
@@ -264,9 +257,7 @@ class TitleSearchTests(TestCase):
 
     def test_a_title_matching_only_in_the_original_language_still_counts(self):
         connector = a_connector(
-            search_movie=[
-                {"id": 129, "title": "Spirited Away", "original_title": "Sen to Chihiro"}
-            ]
+            search_movie=[{"id": 129, "title": "Spirited Away", "original_title": "Sen to Chihiro"}]
         )
 
         match = Matcher(connector=connector).match(movie_entry("Sen to Chihiro", 2001))
@@ -373,9 +364,7 @@ class CrossKindTests(TestCase):
             search_movie=[{"id": 129, "title": "Spirited Away", "release_date": "2001-07-20"}]
         )
 
-        match = Matcher(connector=connector).match(
-            series_entry("Spirited Away", year=2001)
-        )
+        match = Matcher(connector=connector).match(series_entry("Spirited Away", year=2001))
 
         self.assertEqual(match.movie.tmdb_id, 129)
         self.assertFalse(match.certain)

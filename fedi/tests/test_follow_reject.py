@@ -1,12 +1,12 @@
 import json
 from unittest.mock import patch
 
-from django.test import TestCase, RequestFactory, override_settings
+from django.test import RequestFactory, TestCase, override_settings
 
-from fedi.models import FediFollower, FediActivity, FediDelivery
+from fedi.models import FediActivity, FediDelivery, FediFollower
+from fedi.tasks import process_inbox_activity
 from fedi.tests.fakes import actor_response, resolving_publicly
 from fedi.views import inbox
-from fedi.tasks import process_inbox_activity
 
 AP_CT = 'application/ld+json; profile="https://www.w3.org/ns/activitystreams"'
 
@@ -44,17 +44,17 @@ class RejectFollowTests(TestCase):
         }
         rf = RequestFactory()
         req = rf.post(
-            f"/users/alice/inbox",
+            "/users/alice/inbox",
             json.dumps(follow),
             content_type=AP_CT,
             HTTP_SIGNATURE="sig",
         )
-        with resolving_publicly(), patch(
-            "fedi.tasks.verify_http_signature"
-        ) as mock_verify, patch("fedi.views.process_inbox_activity.delay") as mock_proc:
-            mock_verify.return_value = (
-                {"id": self.remote_actor}, f"{self.remote_actor}#main-key"
-            )
+        with (
+            resolving_publicly(),
+            patch("fedi.tasks.verify_http_signature") as mock_verify,
+            patch("fedi.views.process_inbox_activity.delay") as mock_proc,
+        ):
+            mock_verify.return_value = ({"id": self.remote_actor}, f"{self.remote_actor}#main-key")
             mock_proc.side_effect = lambda aid: process_inbox_activity(aid)
             resp = inbox(req, "alice")
         self.assertEqual(resp.status_code, 202)

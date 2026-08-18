@@ -156,9 +156,7 @@ class ImportItem(models.Model):
         # review page draws and the order a member scans for a title they doubt.
         ordering = ["kind", "title", "pk"]
         constraints = [
-            models.UniqueConstraint(
-                fields=["job", "source_ref"], name="uniq_import_item_per_job"
-            ),
+            models.UniqueConstraint(fields=["job", "source_ref"], name="uniq_import_item_per_job"),
             # A row names a film or a series, never both.
             models.CheckConstraint(
                 condition=models.Q(movie__isnull=True) | models.Q(show__isnull=True),

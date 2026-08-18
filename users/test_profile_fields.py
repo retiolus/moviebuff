@@ -95,7 +95,7 @@ class ProfileFieldsTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "letters, digits, dots, dashes and underscores")
         self.user.userprofile.refresh_from_db()
-        self.assertIsNone(self.user.userprofile.gravatar_slug)
+        self.assertEqual(self.user.userprofile.gravatar_slug, "")
 
     def test_clearing_the_gravatar_name_leaves_no_second_spelling_of_empty(self):
         profile = self.user.userprofile
@@ -105,4 +105,4 @@ class ProfileFieldsTests(TestCase):
         self.save_account(gravatar_slug="")
 
         profile.refresh_from_db()
-        self.assertIsNone(profile.gravatar_slug)
+        self.assertEqual(profile.gravatar_slug, "")

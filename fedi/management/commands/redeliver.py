@@ -29,9 +29,7 @@ class Command(BaseCommand):
             default=STALE_AFTER_MINUTES,
             help="Minutes without an update before a queued delivery is stranded",
         )
-        parser.add_argument(
-            "--limit", type=int, default=200, help="Most deliveries to re-queue"
-        )
+        parser.add_argument("--limit", type=int, default=200, help="Most deliveries to re-queue")
         parser.add_argument(
             "--host",
             default="",
@@ -60,9 +58,7 @@ class Command(BaseCommand):
         )
         deliveries = deliveries.exclude(Exists(delivered))
         if opts["host"]:
-            deliveries = deliveries.filter(
-                follower__remote_actor_id__contains=opts["host"]
-            )
+            deliveries = deliveries.filter(follower__remote_actor_id__contains=opts["host"])
         deliveries = deliveries.order_by("id")[: opts["limit"]]
 
         requeued = []

@@ -4,22 +4,15 @@ import ipaddress
 import json
 import logging
 import socket
+import time
 import uuid
 from dataclasses import dataclass
-from datetime import datetime, timezone, timedelta
+from datetime import UTC, datetime
 from email.utils import formatdate, parsedate_to_datetime
 from urllib.parse import urlparse, urlunparse
 
 import bleach
 import requests
-from django.conf import settings
-from django.urls import reverse
-from django.core.cache import cache
-from django.core.exceptions import ImproperlyConfigured
-from django.db import IntegrityError, transaction
-import time
-from moviebuff.logs import log_evt
-from movies.models import Movie
 from cryptography.exceptions import InvalidSignature, UnsupportedAlgorithm
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import padding
@@ -27,10 +20,68 @@ from cryptography.hazmat.primitives.serialization import (
     load_pem_private_key,
     load_pem_public_key,
 )
-from .models import FediActivity, FediFollower, FediDelivery
+from django.conf import settings
+from django.core.cache import cache
+from django.core.exceptions import ImproperlyConfigured
+from django.db import IntegrityError, transaction
+from django.urls import reverse
 
+from moviebuff.logs import log_evt
+from movies.models import Movie
+
+from .models import FediActivity, FediDelivery, FediFollower
 
 AP_MEDIA_TYPE = 'application/ld+json; profile="https://www.w3.org/ns/activitystreams"'
+
+# What this server asks for when it fetches a document from a peer: both
+# spellings ActivityPub §3.2 makes equivalent, and **no parameters on either**.
+#
+# The profile parameter belongs on what a server sends, not on what it asks
+# for. NeoDB matches the header it receives against a handful of exact strings,
+# so ``application/activity+json`` is answered with a catalogue entry while the
+# same thing carrying ``profile=`` — or a ``q=`` — is answered with a web page,
+# and a film asked for the polite way came back as 28 kB of HTML that parses as
+# nothing at all. Measured against neodb.social; a server that reads the header
+# properly is unaffected by which of the two it finds.
+AP_ACCEPT = "application/activity+json, application/ld+json"
+
+# The namespace this server's own terms live under. One spelling for all of
+# them: a term only means anything if it means the same thing on every instance.
+MOVIEBUFF_NS = "https://moviebuff.social/ns#"
+
+# The context every document this server publishes carries — the activity as it
+# is delivered and the note as it is served, which are the same note twice and
+# were not saying the same thing.
+#
+# A property no context defines is a property a peer normalizing the document
+# into JSON-LD drops, and what would be dropped here is the whole of what the
+# note records: the work, the grade, the standing, the mark itself. Declaring a
+# term a document does not happen to use costs it a line; leaving one out costs
+# the mark. So there is one context, shared, rather than one per kind of
+# activity — the way the last two got out of step with what was being sent.
+AP_CONTEXT = [
+    "https://www.w3.org/ns/activitystreams",
+    {
+        "moviebuff": MOVIEBUFF_NS,
+        "movie": "moviebuff:movie",
+        "movieAction": "moviebuff:movieAction",
+        "rating": "moviebuff:rating",
+        "review": "moviebuff:review",
+        "tv": "moviebuff:tv",
+        "watchState": "moviebuff:watchState",
+        # The mark broken into the pieces a catalogue files it under, and what
+        # each piece says. The words are a catalogue's rather than this
+        # server's, and no peer resolves them through a context — they are
+        # declared under this namespace so that a reader which expands the
+        # document keeps them, not to claim they were invented here.
+        "relatedWith": "moviebuff:relatedWith",
+        "withRegardTo": "moviebuff:withRegardTo",
+        "status": "moviebuff:status",
+        "value": "moviebuff:value",
+        "best": "moviebuff:best",
+        "worst": "moviebuff:worst",
+    },
+]
 
 
 def same_actor(one: str | None, other: str | None) -> bool:
@@ -73,9 +124,7 @@ def normalize_ap_id(ap_id: str) -> str:
     parsed = urlparse(ap_id)
     netloc = parsed.netloc.lower()
     path = parsed.path.rstrip("/")
-    return urlunparse(
-        (parsed.scheme, netloc, path, parsed.params, parsed.query, parsed.fragment)
-    )
+    return urlunparse((parsed.scheme, netloc, path, parsed.params, parsed.query, parsed.fragment))
 
 
 def same_host_path(url_a: str, url_b: str) -> bool:
@@ -218,9 +267,46 @@ def advertises_moviebuff(data: dict) -> bool:
     return isinstance(name, str) and name.lower() == "moviebuff"
 
 
-def is_moviebuff_host(host: str) -> bool:
-    """Return ``True`` if ``host`` advertises MovieBuff via NodeInfo 2.1."""
-    cache_key = f"fedi:moviebuff-host:{host}"
+def advertises_catalogue(data: dict) -> bool:
+    """Return ``True`` if a NodeInfo document says the server keeps a catalogue.
+
+    ``neodb`` in ``protocols`` is the token a film and TV catalogue advertises
+    to be recognised as one — NeoDB's own, and this server's beside it. What it
+    buys a peer is the reading of its marks: a server that speaks it says what
+    somebody did with a work in terms this one can file.
+    """
+    protocols = data.get("protocols")
+    return isinstance(protocols, list) and "neodb" in protocols
+
+
+def _nodeinfo_href(links) -> str:
+    """Return the newest NodeInfo document a server's discovery names.
+
+    2.1 by preference and 2.0 when that is all there is — which is all NeoDB
+    offers, so a server looking only for the newer one decides that a running
+    catalogue is not one.
+    """
+    found = {}
+    for link in links if isinstance(links, list) else []:
+        href = link.get("href") if isinstance(link, dict) else None
+        rel = str(link.get("rel", "")) if isinstance(link, dict) else ""
+        if not isinstance(href, str) or not href:
+            continue
+        for version in ("2.1", "2.0"):
+            if rel.endswith(f"/{version}"):
+                found.setdefault(version, href)
+    return found.get("2.1") or found.get("2.0", "")
+
+
+def nodeinfo_of_host(host: str, endpoint: str = "") -> dict:
+    """Return a server's NodeInfo document, or an empty one when it has none.
+
+    Kept whole rather than read down to one answer on the way in: what a peer
+    says about itself is asked several questions — which software it runs, and
+    whether it keeps a catalogue — and fetching the same document once per
+    question is a request a peer does not owe us.
+    """
+    cache_key = f"fedi:nodeinfo:{host}"
     cached = cache.get(cache_key)
     if cached is not None:
         return cached
@@ -229,49 +315,43 @@ def is_moviebuff_host(host: str) -> bool:
         "Accept": "application/json",
         "User-Agent": settings.ACTIVITYPUB_USER_AGENT,
     }
+    document = {}
     try:
-        resp = requests.get(
-            f"https://{host}/.well-known/nodeinfo", headers=headers, timeout=3
-        )
-        resp.raise_for_status()
-        links = resp.json().get("links", [])
-        href = next(
-            (
-                link.get("href")
-                for link in links
-                if str(link.get("rel", "")).endswith("/2.1")
-            ),
-            None,
-        )
-        if not href:
-            cache.set(cache_key, False, MOVIEBUFF_HOST_TTL)
-            return False
-        resp2 = requests.get(href, headers=headers, timeout=3)
-        resp2.raise_for_status()
-        data = resp2.json()
-        result = advertises_moviebuff(data)
+        if not endpoint:
+            resp = requests.get(f"https://{host}/.well-known/nodeinfo", headers=headers, timeout=3)
+            resp.raise_for_status()
+            endpoint = _nodeinfo_href(resp.json().get("links"))
+        if endpoint:
+            resp = requests.get(endpoint, headers=headers, timeout=3)
+            resp.raise_for_status()
+            read = resp.json()
+            document = read if isinstance(read, dict) else {}
     except (requests.RequestException, ValueError, KeyError):
-        result = False
-    cache.set(cache_key, result, MOVIEBUFF_HOST_TTL)
-    return result
+        document = {}
+    cache.set(cache_key, document, MOVIEBUFF_HOST_TTL)
+    return document
+
+
+def is_moviebuff_host(host: str) -> bool:
+    """Return ``True`` if ``host`` advertises MovieBuff via NodeInfo."""
+    return advertises_moviebuff(nodeinfo_of_host(host))
+
+
+def _actor_nodeinfo(actor_id: str, data: dict) -> dict:
+    """Return the NodeInfo document of the server an actor lives on."""
+    host = urlparse(actor_id).hostname or ""
+    endpoint = (data.get("endpoints") or {}).get("nodeinfo")
+    return nodeinfo_of_host(host, endpoint if isinstance(endpoint, str) else "")
 
 
 def is_moviebuff_actor(actor_id: str, data: dict) -> bool:
     """Return ``True`` if the remote actor advertises MovieBuff."""
-    nodeinfo = data.get("endpoints", {}).get("nodeinfo")
-    headers = {
-        "Accept": "application/json",
-        "User-Agent": settings.ACTIVITYPUB_USER_AGENT,
-    }
-    if nodeinfo:
-        try:
-            resp = requests.get(nodeinfo, headers=headers, timeout=3)
-            resp.raise_for_status()
-            return advertises_moviebuff(resp.json())
-        except requests.RequestException:
-            return False
-    host = urlparse(actor_id).hostname or ""
-    return is_moviebuff_host(host)
+    return advertises_moviebuff(_actor_nodeinfo(actor_id, data))
+
+
+def is_catalogue_actor(actor_id: str, data: dict) -> bool:
+    """Return ``True`` if the remote actor's server keeps a catalogue of works."""
+    return advertises_catalogue(_actor_nodeinfo(actor_id, data))
 
 
 class HttpSignatureError(Exception):
@@ -348,9 +428,7 @@ def is_public_https_url(url: str) -> bool:
     if parsed.scheme != "https" or not parsed.hostname:
         return False
     try:
-        infos = socket.getaddrinfo(
-            parsed.hostname, parsed.port or 443, proto=socket.IPPROTO_TCP
-        )
+        infos = socket.getaddrinfo(parsed.hostname, parsed.port or 443, proto=socket.IPPROTO_TCP)
     except (socket.gaierror, UnicodeError, ValueError):
         return False
     if not infos:
@@ -375,7 +453,7 @@ def fetch_ap_object(url: str) -> dict | None:
         log_evt("remote.object.refused", target_url=url)
         return None
     headers = {
-        "Accept": AP_MEDIA_TYPE,
+        "Accept": AP_ACCEPT,
         "User-Agent": settings.ACTIVITYPUB_USER_AGENT,
     }
     try:
@@ -458,9 +536,9 @@ def webfinger_discover(username: str, host: str) -> str | None:
         return None
     data = resp.json()
     for link in data.get("links", []):
-        if (
-            link.get("rel") == "self"
-            and link.get("type") in ("application/activity+json", "application/ld+json")
+        if link.get("rel") == "self" and link.get("type") in (
+            "application/activity+json",
+            "application/ld+json",
         ):
             return link.get("href")
     return None
@@ -478,7 +556,7 @@ def fetch_actor(actor_id: str) -> dict:
         log_evt("actor.fetch.refused", remote_actor=actor_id, target_url=actor_id)
         raise HttpSignatureError(f"Refusing to fetch actor {actor_id}")
     headers = {
-        "Accept": AP_MEDIA_TYPE,
+        "Accept": AP_ACCEPT,
         "User-Agent": settings.ACTIVITYPUB_USER_AGENT,
     }
     log_evt(
@@ -551,9 +629,7 @@ REMOTE_ALLOWED_ATTRS = {
 
 def sanitize_remote_html(html: str) -> str:
     """Return remote HTML reduced to the allowlist. Remote markup is user input."""
-    return bleach.clean(
-        html or "", tags=REMOTE_ALLOWED_TAGS, attributes=REMOTE_ALLOWED_ATTRS
-    )
+    return bleach.clean(html or "", tags=REMOTE_ALLOWED_TAGS, attributes=REMOTE_ALLOWED_ATTRS)
 
 
 def inbox_for(actor_data: dict) -> str:
@@ -569,7 +645,7 @@ def parse_signature_header(header: str) -> dict:
         if "=" not in part:
             continue
         k, v = part.strip().split("=", 1)
-        params[k] = v.strip("\"")
+        params[k] = v.strip('"')
     return params
 
 
@@ -634,9 +710,7 @@ def _signed_string_candidates(request, headers_list) -> list[str]:
             for part in content_type.split(";")
             if not part.strip().lower().startswith("charset=")
         )
-        candidates.append(
-            _signed_string(request, headers_list, content_type=without_charset)
-        )
+        candidates.append(_signed_string(request, headers_list, content_type=without_charset))
     return candidates
 
 
@@ -715,17 +789,15 @@ def verify_http_signature(request) -> tuple[dict, str]:
     if parsed_date is None:
         raise HttpSignatureError("Invalid Date header")
     if parsed_date.tzinfo is None:
-        parsed_date = parsed_date.replace(tzinfo=timezone.utc)
-    now = datetime.now(timezone.utc)
+        parsed_date = parsed_date.replace(tzinfo=UTC)
+    now = datetime.now(UTC)
     if abs((now - parsed_date).total_seconds()) > 300:
         raise HttpSignatureError("Date header out of range")
 
     return actor_data, key_id
 
 
-def build_signed_headers(
-    actor, url: str, body: bytes, method: str = "post"
-) -> tuple[dict, str]:
+def build_signed_headers(actor, url: str, body: bytes, method: str = "post") -> tuple[dict, str]:
     """Build headers with HTTP signatures for an outgoing request.
 
     Parameters
@@ -769,7 +841,7 @@ def build_signed_headers(
             f'headers="(request-target) host date digest content-type",signature="{signature}"'
         ),
         "Content-Type": AP_MEDIA_TYPE,
-        "Accept": AP_MEDIA_TYPE,
+        "Accept": AP_ACCEPT,
         "User-Agent": settings.ACTIVITYPUB_USER_AGENT,
     }
     return headers, signed_string
@@ -841,9 +913,10 @@ def ap_actor(actor) -> str:
     """
     return actor.actor_id
 
+
 def ensure_addressing(actor, payload: dict, visibility: str = "public") -> dict:
     """Complète ``to``/``cc`` selon la visibilité et la spec."""
-    payload.setdefault("@context", ["https://www.w3.org/ns/activitystreams"])
+    payload.setdefault("@context", AP_CONTEXT)
     payload.setdefault("actor", ap_actor(actor))
     if visibility == "public":
         to = set(payload.get("to", []))

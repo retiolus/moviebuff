@@ -95,9 +95,7 @@ class MovieTrailTests(TestCase):
     def test_a_film_hangs_off_the_one_search(self):
         response = self.client.get(reverse("movie_details", args=[self.movie.id]))
 
-        self.assertEqual(
-            trail_of(response), [("Search", reverse("search")), ("Gladiator", None)]
-        )
+        self.assertEqual(trail_of(response), [("Search", reverse("search")), ("Gladiator", None)])
 
     def test_a_form_opened_from_a_film_keeps_the_film_and_what_is_above_it(self):
         get_user_model().objects.create_user(username="ana", password="pw-for-a-test")
@@ -206,9 +204,7 @@ class PermalinkTrailTests(TestCase):
     NOTE_ID = "https://example.com/notes/11111111-2222-3333-4444-555555555555"
 
     def setUp(self):
-        self.user = get_user_model().objects.create_user(
-            username="alice", password="pw-for-a-test"
-        )
+        self.user = get_user_model().objects.create_user(username="alice", password="pw-for-a-test")
         profile = self.user.userprofile
         profile.fedi_enabled = True
         profile.save()
@@ -230,9 +226,7 @@ class PermalinkTrailTests(TestCase):
                 "object": {"id": self.NOTE_ID, "type": "Note", "content": content},
             },
         )
-        return self.client.get(
-            reverse("note_object", args=[self.NOTE_ID.rsplit("/", 1)[-1]])
-        )
+        return self.client.get(reverse("note_object", args=[self.NOTE_ID.rsplit("/", 1)[-1]]))
 
     def test_the_film_a_note_is_about_is_a_step_and_not_the_end(self):
         # It used to end the trail, which is the one place a name is not a

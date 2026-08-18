@@ -84,9 +84,7 @@ class MovieReadsEveryIdTests(TestCase):
 
     def test_the_ids_a_peer_publishes_are_filed_for_next_time(self):
         _movie_from_catalogue_object(
-            catalogue_object(
-                tmdb_id=9323, external_resources=[{"url": MAL_URL}]
-            )
+            catalogue_object(tmdb_id=9323, external_resources=[{"url": MAL_URL}])
         )
 
         self.assertEqual(resolve_movie("mal", "43").tmdb_id, 9323)

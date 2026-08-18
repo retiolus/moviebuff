@@ -2,15 +2,14 @@ import importlib
 from datetime import timedelta
 
 import pytest
-from django.utils import timezone
 from django.contrib.auth import get_user_model
+from django.utils import timezone
 
 from fedi import remote_state
 from fedi.models import (
-    FediActor,
     FediFollower,
-    FediReply,
     FediRemoteState,
+    FediReply,
 )
 from fedi.services import refresher
 from fedi.utils import normalize_ap_id
@@ -44,9 +43,7 @@ def test_backfill_creates_states(settings):
     m = importlib.import_module("fedi.migrations.0011_backfill_remote_state")
     m.backfill(importlib.import_module("django.apps").apps, None)
 
-    assert FediRemoteState.objects.filter(
-        ap_id=normalize_ap_id(reply.ap_id), kind="reply"
-    ).exists()
+    assert FediRemoteState.objects.filter(ap_id=normalize_ap_id(reply.ap_id), kind="reply").exists()
     assert FediRemoteState.objects.filter(
         ap_id=normalize_ap_id("https://remote.example/users/a"), kind="actor"
     ).exists()
@@ -60,6 +57,7 @@ class DummyResp:
 def _fake_get(status, data=None, headers=None):
     def inner(url, etag=None, last_modified=None, timeout=10.0):
         return status, data, DummyResp(headers or {})
+
     return inner
 
 
@@ -74,12 +72,12 @@ def test_refresh_reply_transitions(monkeypatch):
 
     # 200
     data = {"content": "<p>hi</p>"}
-    headers = {"ETag": "W/\"1\"", "Last-Modified": "Mon, 01 Jan 2024 00:00:00 GMT"}
+    headers = {"ETag": 'W/"1"', "Last-Modified": "Mon, 01 Jan 2024 00:00:00 GMT"}
     monkeypatch.setattr(refresher, "_http_get_ap", _fake_get(200, data, headers))
     res = refresher.refresh_reply(reply.ap_id)
     assert res["ok"] and res["updated"]
     state = FediRemoteState.objects.get(ap_id=normalize_ap_id(reply.ap_id), kind="reply")
-    assert state.etag == "W/\"1\""
+    assert state.etag == 'W/"1"'
     assert state.last_modified == "Mon, 01 Jan 2024 00:00:00 GMT"
     assert state.content_fingerprint
 

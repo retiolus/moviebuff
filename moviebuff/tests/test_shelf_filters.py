@@ -44,9 +44,7 @@ class NarrowingTests(TestCase):
     def test_a_shelf_offers_the_genres_it_holds_in_alphabetical_order(self):
         _cards, how = self.read()
 
-        self.assertEqual(
-            how["genres"], ["Comedy", "Crime", "Drama", "Romance", "Thriller"]
-        )
+        self.assertEqual(how["genres"], ["Comedy", "Crime", "Drama", "Romance", "Thriller"])
 
     def test_a_decade_leaves_what_came_out_in_those_ten_years(self):
         cards, _how = self.read("decade=2000")

@@ -119,9 +119,7 @@ def follow_panel(
     is_pending = state == FediFollowing.PENDING
     settling = False
     if is_pending and live:
-        settling = following.created_at > timezone.now() - timedelta(
-            seconds=FOLLOW_SETTLE_SECONDS
-        )
+        settling = following.created_at > timezone.now() - timedelta(seconds=FOLLOW_SETTLE_SECONDS)
     return {
         "panel_id": panel_id_for(target_actor_id),
         "state": state,
@@ -167,9 +165,7 @@ def follow_rows(actor, kind: str, *, include_pending: bool = False) -> list[dict
         rows = list(actor.following.filter(state__in=states))
     else:
         rows = list(
-            actor.followers.filter(state=FediFollower.ACCEPTED).order_by(
-                "-created_at", "-pk"
-            )
+            actor.followers.filter(state=FediFollower.ACCEPTED).order_by("-created_at", "-pk")
         )
     return _describe(rows)
 
@@ -185,9 +181,7 @@ def _describe(rows) -> list[dict]:
     }
     remote = {a.id: a for a in FediRemoteActor.objects.filter(id__in=ids)}
     return [
-        _describe_one(
-            row, local.get(row.remote_actor_id), remote.get(row.remote_actor_id)
-        )
+        _describe_one(row, local.get(row.remote_actor_id), remote.get(row.remote_actor_id))
         for row in rows
     ]
 
@@ -354,9 +348,9 @@ def reactions_for(note_ids, viewer_actor=None) -> dict:
 
     if viewer_actor is not None:
         mine = {"liked": FediMark.LIKE, "shared": FediMark.ANNOUNCE}
-        marked = FediMark.objects.filter(
-            actor=viewer_actor, object_id__in=ids
-        ).values_list("object_id", "kind")
+        marked = FediMark.objects.filter(actor=viewer_actor, object_id__in=ids).values_list(
+            "object_id", "kind"
+        )
         for note_id, kind in marked:
             for field, wanted in mine.items():
                 if kind == wanted and note_id in tally:

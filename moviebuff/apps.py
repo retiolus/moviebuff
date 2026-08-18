@@ -1,5 +1,5 @@
-from pathlib import Path
 import sys
+from pathlib import Path
 
 from django.apps import AppConfig
 from django.conf import settings
@@ -7,8 +7,8 @@ from django.core.exceptions import ImproperlyConfigured
 
 
 class MoviebuffConfig(AppConfig):
-    default_auto_field = 'django.db.models.BigAutoField'
-    name = 'moviebuff'
+    default_auto_field = "django.db.models.BigAutoField"
+    name = "moviebuff"
 
     def ready(self) -> None:  # pragma: no cover - tested via integration
         engine = settings.DATABASES["default"].get("ENGINE", "")
@@ -22,4 +22,3 @@ class MoviebuffConfig(AppConfig):
                 raise ImproperlyConfigured(
                     "SQLite database detected. Run `migrate_sqlite_to_postgres`.",
                 )
-

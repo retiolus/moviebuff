@@ -41,14 +41,10 @@ class Command(BaseCommand):
             self.stdout.write(f"{total_written} rows would be filled")
         elif total_written:
             self.stdout.write(
-                self.style.SUCCESS(
-                    f"{total_written} rows filled; the feeds can see them again"
-                )
+                self.style.SUCCESS(f"{total_written} rows filled; the feeds can see them again")
             )
         else:
-            self.stdout.write(
-                "Nothing to repair — every activity already names its note."
-            )
+            self.stdout.write("Nothing to repair — every activity already names its note.")
 
     def repair(self, model, columns, *, dry_run: bool) -> int:
         name = model.__name__
@@ -67,9 +63,7 @@ class Command(BaseCommand):
         for row in blank.only("id", "payload").iterator(chunk_size=BATCH):
             row.object_id = note_id_of(row.payload)
             if "action" in columns:
-                obj = (
-                    row.payload.get("object") if isinstance(row.payload, dict) else None
-                )
+                obj = row.payload.get("object") if isinstance(row.payload, dict) else None
                 row.action = note_action(obj) if isinstance(obj, dict) else ""
             pending.append(row)
             if len(pending) >= BATCH:

@@ -22,9 +22,7 @@ class TvWatchForm(forms.ModelForm):
 
     watched_date = forms.DateField(
         label=_("Watched on"),
-        widget=forms.DateInput(
-            attrs={"type": "date", "class": "form-control"}, format="%Y-%m-%d"
-        ),
+        widget=forms.DateInput(attrs={"type": "date", "class": "form-control"}, format="%Y-%m-%d"),
         input_formats=["%Y-%m-%d"],
     )
     rating = forms.TypedChoiceField(
@@ -50,12 +48,8 @@ class TvWatchForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         # A ModelForm seeds self.initial from the instance and prefers it over a
         # field's own initial, so the date box is filled here, in local time.
-        watched_at = (
-            timezone.localtime(self.instance.watched_date) if self.instance.pk else None
-        )
-        self.initial["watched_date"] = (
-            watched_at.date() if watched_at else timezone.localdate()
-        )
+        watched_at = timezone.localtime(self.instance.watched_date) if self.instance.pk else None
+        self.initial["watched_date"] = watched_at.date() if watched_at else timezone.localdate()
         if self.instance.pk and self.instance.rating is not None:
             # A grade off the half-star scale would check no radio at all, and
             # the next save would silently clear it.
@@ -74,9 +68,7 @@ class TvWatchForm(forms.ModelForm):
                 if self.instance.pk
                 else datetime.time()
             )
-            cleaned["watched_date"] = timezone.make_aware(
-                datetime.datetime.combine(watched_on, at)
-            )
+            cleaned["watched_date"] = timezone.make_aware(datetime.datetime.combine(watched_on, at))
         return cleaned
 
 
@@ -93,9 +85,7 @@ class TvMarkWatchedForm(forms.Form):
 
     watched_date = forms.DateField(
         label=_("Watched on"),
-        widget=forms.DateInput(
-            attrs={"type": "date", "class": "form-control"}, format="%Y-%m-%d"
-        ),
+        widget=forms.DateInput(attrs={"type": "date", "class": "form-control"}, format="%Y-%m-%d"),
         input_formats=["%Y-%m-%d"],
     )
     rating = forms.TypedChoiceField(

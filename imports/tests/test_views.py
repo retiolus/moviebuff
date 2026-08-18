@@ -126,12 +126,23 @@ class ReviewTests(TestCase):
         )
         self.show = TvShow.objects.create(tmdb_id=2, title="Jujutsu Kaisen")
         self.sure = ImportItem.objects.create(
-            job=self.job, source_ref="a", kind="movie", title="Parasite",
-            movie=self.movie, shelf="watched", state=ImportItem.MATCHED, selected=True,
+            job=self.job,
+            source_ref="a",
+            kind="movie",
+            title="Parasite",
+            movie=self.movie,
+            shelf="watched",
+            state=ImportItem.MATCHED,
+            selected=True,
         )
         self.doubtful = ImportItem.objects.create(
-            job=self.job, source_ref="b", kind="tv", title="Jujutsu Kaisen",
-            show=self.show, shelf="watched", state=ImportItem.DOUBTFUL,
+            job=self.job,
+            source_ref="b",
+            kind="tv",
+            title="Jujutsu Kaisen",
+            show=self.show,
+            shelf="watched",
+            state=ImportItem.DOUBTFUL,
             note="No exact match; this is the closest.",
         )
 
@@ -144,12 +155,16 @@ class ReviewTests(TestCase):
 
     def test_a_row_shows_what_the_export_said_and_what_was_found_for_it(self):
         wrong = ImportItem.objects.create(
-            job=self.job, source_ref="d", kind="movie",
-            title="A Very Different Film", year=2019,
+            job=self.job,
+            source_ref="d",
+            kind="movie",
+            title="A Very Different Film",
+            year=2019,
             movie=Movie.objects.create(
                 tmdb_id=9, title="Mother of Chernobyl", overview="", tmdb_poster_path=""
             ),
-            shelf="watched", state=ImportItem.DOUBTFUL,
+            shelf="watched",
+            state=ImportItem.DOUBTFUL,
             note="No exact match; this is the closest.",
         )
 
@@ -196,7 +211,10 @@ class ReviewTests(TestCase):
 
     def test_a_row_nothing_was_found_for_cannot_be_ticked_into_existence(self):
         nothing = ImportItem.objects.create(
-            job=self.job, source_ref="c", kind="movie", title="Zzz",
+            job=self.job,
+            source_ref="c",
+            kind="movie",
+            title="Zzz",
             state=ImportItem.UNMATCHED,
         )
 
@@ -224,8 +242,12 @@ class FindTests(TestCase):
             user=self.user, source="letterboxd", state=ImportJob.REVIEW, total=1
         )
         self.item = ImportItem.objects.create(
-            job=self.job, source_ref="a", kind="movie", title="Heat",
-            state=ImportItem.UNMATCHED, note="Nothing answers to this title.",
+            job=self.job,
+            source_ref="a",
+            kind="movie",
+            title="Heat",
+            state=ImportItem.UNMATCHED,
+            note="Nothing answers to this title.",
         )
 
     def test_the_search_offers_what_tmdb_has(self):
@@ -256,9 +278,7 @@ class FindTests(TestCase):
 
         with patch("imports.services.TMDbConnector") as connector_cls:
             connector_cls.return_value.search_movie.return_value = []
-            self.client.get(
-                reverse("import_find", args=[self.item.pk]), {"q": "Heat and Dust"}
-            )
+            self.client.get(reverse("import_find", args=[self.item.pk]), {"q": "Heat and Dust"})
 
         connector_cls.return_value.search_movie.assert_any_call("Heat and Dust")
 
@@ -276,8 +296,7 @@ class FindTests(TestCase):
     def test_a_scroll_asking_for_more_gets_the_rows_and_not_the_page(self):
         with patch("imports.services.TMDbConnector") as connector_cls:
             connector_cls.return_value.search_movie.return_value = [
-                {"id": n, "title": f"Heat {n}", "release_date": "1995-12-15"}
-                for n in range(1, 15)
+                {"id": n, "title": f"Heat {n}", "release_date": "1995-12-15"} for n in range(1, 15)
             ]
             response = self.client.get(
                 reverse("import_find", args=[self.item.pk]),
@@ -298,7 +317,10 @@ class FindTests(TestCase):
     def test_picking_a_result_catalogues_it_and_ticks_the_row(self):
         with patch("movies.services.TMDbConnector") as connector_cls:
             connector_cls.return_value.get_movie_details.return_value = {
-                "id": 949, "title": "Heat", "overview": "Cops.", "release_date": "1995-12-15"
+                "id": 949,
+                "title": "Heat",
+                "overview": "Cops.",
+                "release_date": "1995-12-15",
             }
             response = self.client.post(
                 reverse("import_choose", args=[self.item.pk]), {"tmdb_id": "949"}

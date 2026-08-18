@@ -21,7 +21,7 @@ class MemberRatingTests(TestCase):
         self.movie = complete_movie()
 
     def rate(self, username, rating):
-        user = User.objects.create_user(username, password='pass-for-tests')
+        user = User.objects.create_user(username, password="pass-for-tests")
         Watched.objects.create(
             user=user, movie=self.movie, watched_date=timezone.now(), rating=rating
         )
@@ -32,9 +32,9 @@ class MemberRatingTests(TestCase):
         self.assertEqual(count, 0)
 
     def test_unrated_logs_are_left_out_of_the_average(self):
-        self.rate('a', 4.0)
-        self.rate('b', 5.0)
-        self.rate('c', None)
+        self.rate("a", 4.0)
+        self.rate("b", 5.0)
+        self.rate("c", None)
         average, count = member_rating(self.movie)
         self.assertEqual(average, 4.5)
         self.assertEqual(count, 2)
@@ -43,8 +43,8 @@ class MemberRatingTests(TestCase):
 class MovieReviewsTests(TestCase):
     def setUp(self):
         self.movie = complete_movie()
-        self.author = User.objects.create_user('author', password='pass-for-tests')
-        self.reader = User.objects.create_user('reader', password='pass-for-tests')
+        self.author = User.objects.create_user("author", password="pass-for-tests")
+        self.reader = User.objects.create_user("reader", password="pass-for-tests")
 
     def test_a_log_without_a_review_is_not_a_review(self):
         Watched.objects.create(
@@ -57,7 +57,7 @@ class MovieReviewsTests(TestCase):
             user=self.author,
             movie=self.movie,
             watched_date=timezone.now(),
-            review='Blistering.',
+            review="Blistering.",
         )
         self.assertEqual(movie_reviews(self.movie).count(), 1)
         self.assertEqual(movie_reviews(self.movie, exclude_user=self.author).count(), 0)
@@ -66,56 +66,56 @@ class MovieReviewsTests(TestCase):
 class MoviePageTests(TestCase):
     def setUp(self):
         self.movie = complete_movie()
-        self.user = User.objects.create_user('viewer', password='pass-for-tests')
-        self.url = reverse('movie_details', args=[self.movie.id])
+        self.user = User.objects.create_user("viewer", password="pass-for-tests")
+        self.url = reverse("movie_details", args=[self.movie.id])
 
     def test_a_visitor_is_invited_to_log_in_rather_than_to_log(self):
         response = self.client.get(self.url)
-        self.assertContains(response, 'Log in to track this movie')
-        self.assertNotContains(response, 'movie-log-dialog')
+        self.assertContains(response, "Log in to track this movie")
+        self.assertNotContains(response, "movie-log-dialog")
 
     def test_a_member_gets_the_log_dialog_and_a_link_that_works_without_it(self):
         self.client.force_login(self.user)
         response = self.client.get(self.url)
         self.assertContains(response, 'id="movie-log-dialog"')
-        log_url = reverse('add_to_watched', args=[self.movie.id])
+        log_url = reverse("add_to_watched", args=[self.movie.id])
         self.assertContains(response, f'href="{log_url}"')
 
     def test_the_viewers_own_viewings_are_kept_apart_from_the_reviews(self):
-        other = User.objects.create_user('other', password='pass-for-tests')
+        other = User.objects.create_user("other", password="pass-for-tests")
         Watched.objects.create(
             user=other,
             movie=self.movie,
             watched_date=timezone.now(),
-            review='Theirs.',
+            review="Theirs.",
         )
         Watched.objects.create(
             user=self.user,
             movie=self.movie,
             watched_date=timezone.now(),
-            review='Mine.',
+            review="Mine.",
         )
         self.client.force_login(self.user)
         body = self.client.get(self.url).content.decode()
-        diary = body[body.index('movie-diary-title') : body.index('movie-reviews-title')]
-        reviews = body[body.index('movie-reviews-title') : body.index('movie-log-dialog')]
-        self.assertIn('Mine.', diary)
-        self.assertNotIn('Theirs.', diary)
-        self.assertIn('Theirs.', reviews)
-        self.assertNotIn('Mine.', reviews)
+        diary = body[body.index("movie-diary-title") : body.index("movie-reviews-title")]
+        reviews = body[body.index("movie-reviews-title") : body.index("movie-log-dialog")]
+        self.assertIn("Mine.", diary)
+        self.assertNotIn("Theirs.", diary)
+        self.assertIn("Theirs.", reviews)
+        self.assertNotIn("Mine.", reviews)
 
     def test_every_viewing_of_the_viewer_is_listed_and_editable(self):
         first = Watched.objects.create(
-            user=self.user, movie=self.movie, watched_date=timezone.now(), review='First.'
+            user=self.user, movie=self.movie, watched_date=timezone.now(), review="First."
         )
         second = Watched.objects.create(
-            user=self.user, movie=self.movie, watched_date=timezone.now(), review='Second.'
+            user=self.user, movie=self.movie, watched_date=timezone.now(), review="Second."
         )
         self.client.force_login(self.user)
         response = self.client.get(self.url)
         for entry in (first, second):
-            self.assertContains(response, reverse('edit_watched', args=[entry.id]))
-            self.assertContains(response, reverse('remove_watched', args=[entry.id]))
+            self.assertContains(response, reverse("edit_watched", args=[entry.id]))
+            self.assertContains(response, reverse("remove_watched", args=[entry.id]))
 
     def test_a_rewatch_without_a_rating_keeps_the_one_already_given(self):
         Watched.objects.create(
@@ -129,8 +129,8 @@ class MoviePageTests(TestCase):
         )
         self.client.force_login(self.user)
         response = self.client.get(self.url)
-        self.assertContains(response, '4.5')
-        self.assertNotContains(response, 'Not rated')
+        self.assertContains(response, "4.5")
+        self.assertNotContains(response, "Not rated")
 
 
 class MovieDetailsWatchedTests(TestCase):
@@ -201,19 +201,19 @@ class MovieDetailsWatchedTests(TestCase):
 
 class StarsTests(TestCase):
     def test_no_rating_draws_no_star(self):
-        self.assertEqual(stars(None)['icons'], [])
+        self.assertEqual(stars(None)["icons"], [])
 
     def test_a_half_rating_draws_a_half_star(self):
         self.assertEqual(
-            stars(4.5)['icons'],
-            ['star-fill'] * 4 + ['star-half'],
+            stars(4.5)["icons"],
+            ["star-fill"] * 4 + ["star-half"],
         )
 
     def test_a_ten_point_scale_is_brought_back_to_five_stars(self):
-        self.assertEqual(stars(8.0, out_of=10)['icons'], ['star-fill'] * 4 + ['star'])
+        self.assertEqual(stars(8.0, out_of=10)["icons"], ["star-fill"] * 4 + ["star"])
 
     def test_stars_never_claim_more_than_the_rating_gives(self):
-        self.assertEqual(stars(4.75)['icons'], ['star-fill'] * 4 + ['star-half'])
+        self.assertEqual(stars(4.75)["icons"], ["star-fill"] * 4 + ["star-half"])
 
     def test_a_full_rating_draws_five_full_stars(self):
-        self.assertEqual(stars(5.0)['icons'], ['star-fill'] * 5)
+        self.assertEqual(stars(5.0)["icons"], ["star-fill"] * 5)

@@ -32,6 +32,7 @@ from .selectors import (
     episode_logs,
     logged_watch,
     member_rating,
+    remote_rating,
     remote_reviews,
     season_progress,
     season_rating,
@@ -66,9 +67,7 @@ def _wants_ap(request):
 
 def _ap_document(subject, level):
     """Return the subject as an ActivityPub object, telling caches it varies on Accept."""
-    response = JsonResponse(
-        tv_ap_object(subject, level), content_type="application/activity+json"
-    )
+    response = JsonResponse(tv_ap_object(subject, level), content_type="application/activity+json")
     response["Vary"] = "Accept"
     return response
 
@@ -95,9 +94,7 @@ def tv_show(request, show_id):
         show = ensure_show(show.tmdb_id) or show
     show.poster_url_large = tmdb_poster_url(show.tmdb_poster_path, size="w500")
 
-    seasons = list(
-        show.seasons.annotate(ingested=Count("episodes")).order_by("season_number")
-    )
+    seasons = list(show.seasons.annotate(ingested=Count("episodes")).order_by("season_number"))
     watched_counts = watched_episode_counts(request.user, show)
     for season in seasons:
         season.watched_count = watched_counts.get(season.id, 0)
@@ -124,6 +121,7 @@ def tv_show(request, show_id):
             "diary": _diary(request, show),
             "reviews": _reviews(request, show),
             "remote_reviews": _remote_reviews(show),
+            **_remote_rating(show),
             "rating_direct_count": direct_count,
             "rating_shown": rolled if rolled is not None else direct_average,
             "rating_rolled_children": rolled_children,
@@ -175,6 +173,7 @@ def tv_season(request, show_id, season_number):
             "diary": _diary(request, season),
             "reviews": _reviews(request, season),
             "remote_reviews": _remote_reviews(season),
+            **_remote_rating(season),
             "rating_direct_count": direct_count,
             "rating_shown": rolled if rolled is not None else direct_average,
             "rating_rolled_children": rolled_children,
@@ -210,6 +209,7 @@ def tv_episode(request, episode_id):
             "diary": list(_diary(request, episode)),
             "reviews": _reviews(request, episode),
             "remote_reviews": _remote_reviews(episode),
+            **_remote_rating(episode),
             "rating_direct_count": direct_count,
             "rating_shown": direct_average,
             "rating_rolled_children": False,
@@ -405,9 +405,7 @@ def _mark_context(user, subject, state, watched, total):
         else None,
         "mark_children": mark_children(user, subject),
         "is_watched": is_watched,
-        "new_episodes": total - watched
-        if is_watched and total and watched < total
-        else 0,
+        "new_episodes": total - watched if is_watched and total and watched < total else 0,
     }
 
 
@@ -595,6 +593,12 @@ def _diary(request, subject):
 def _reviews(request, subject):
     exclude = request.user if request.user.is_authenticated else None
     return subject_reviews(subject, exclude_user=exclude)
+
+
+def _remote_rating(subject) -> dict:
+    """Return what accounts elsewhere gave this subject, as the page reads it."""
+    average, count = remote_rating(subject)
+    return {"fedi_rating_average": average, "fedi_rating_count": count}
 
 
 def _remote_reviews(subject):

@@ -32,8 +32,10 @@ from .services.movies import (
     WATCHLIST,
     rating_of,
     release_date_of,
+    review_of,
     watched_date_of,
 )
+from .services.pieces import mark_in, tag_image, tags_in
 from .services.tv import (
     WIRE_COMPLETE,
     WIRE_PROGRESS,
@@ -61,17 +63,16 @@ NOTE = "note"
 # is free to contain the same words without meaning them.
 _LEGACY_DATE = re.compile(r"\bon (\d{4}-\d{2}-\d{2})\.")
 
-MAX_REVIEW_CHARS = 2000
-
 
 def _first_line(content: str | None) -> str:
     return (content or "").split("<br>", 1)[0]
 
 
-# Where a TV mark's standing puts the show on the page of whoever posted it. A
-# show under way sits with what has been watched, the way it does on a member's
-# own shelves; a show that was dropped sits on neither.
-_TV_STATE_ACTIONS = {
+# Where a shelf standing puts a title on the page of whoever posted it. A show
+# under way sits with what has been watched, the way it does on a member's own
+# shelves; a title that was dropped sits on neither. One table for both kinds:
+# a catalogue peer says where a film stands in the same four words.
+_SHELF_ACTIONS = {
     WIRE_WISHLIST: WATCHLIST,
     WIRE_PROGRESS: WATCHED,
     WIRE_COMPLETE: WATCHED,
@@ -87,10 +88,15 @@ def note_action(obj: dict) -> str:
     meant to watch was filed as neither.
     """
     if is_tv_note(obj):
-        return _TV_STATE_ACTIONS.get(watch_state_of(obj), NOTE)
+        return _SHELF_ACTIONS.get(watch_state_of(obj), NOTE)
     declared = obj.get(ACTION_FIELD)
     if isinstance(declared, str) and declared.lower() in KNOWN_ACTIONS:
         return declared.lower()
+    # A catalogue peer files a film on a shelf without a word of ours for it,
+    # and its sentence is written in whatever language its author speaks.
+    filed = _SHELF_ACTIONS.get(mark_in(obj).status)
+    if filed:
+        return filed
     opening = _first_line(obj.get("content")).lower()
     if "watchlist" in opening:
         return WATCHLIST
@@ -156,10 +162,7 @@ def note_rating(obj: dict):
 
 def note_review(obj: dict) -> str:
     """Return the text a note carries, as the plain text it is sent as."""
-    review = obj.get("review")
-    if not isinstance(review, str):
-        return ""
-    return review.strip()[:MAX_REVIEW_CHARS]
+    return review_of(obj)
 
 
 def note_movie(obj: dict) -> tuple[str, str]:
@@ -168,11 +171,8 @@ def note_movie(obj: dict) -> tuple[str, str]:
     ``movie_tag`` puts both on every note we emit, so a movie we do not hold
     locally can still be named and pointed at rather than left blank.
     """
-    tags = obj.get("tag")
-    if not isinstance(tags, list):
-        return "", ""
-    for tag in tags:
-        if not isinstance(tag, dict) or tag.get("type") != MOVIE_TYPE:
+    for tag in tags_in(obj):
+        if tag.get("type") != MOVIE_TYPE:
             continue
         name = tag.get("name")
         href = tag.get("href")
@@ -369,9 +369,7 @@ def build_card(
     content_html = ""
     if action == NOTE or not speaks_for_itself:
         content_html = mark_safe(
-            localize_movie_links(
-                sanitize_remote_html(obj.get("content") or ""), movie_page
-            )
+            localize_movie_links(sanitize_remote_html(obj.get("content") or ""), movie_page)
         )
 
     return {
@@ -386,7 +384,9 @@ def build_card(
         "year": year,
         "details": details,
         "href": href,
-        "poster": movie.poster_url_small if movie else _attachment_url(obj),
+        # A peer of ours attaches the poster to the post; a catalogue hangs it
+        # on the work its ``tag`` names and attaches nothing.
+        "poster": movie.poster_url_small if movie else (_attachment_url(obj) or tag_image(obj)),
         "rating": rating,
         "review": review,
         "watched_date": watched_date,
@@ -451,7 +451,9 @@ def _tv_card(
         }
         href = tag_href or obj.get("url") or note_id
         local_href = ""
-        poster = _attachment_url(obj)
+        # As a film's card does it: a catalogue hangs the cover on the work its
+        # ``tag`` names rather than attaching it to the post.
+        poster = _attachment_url(obj) or tag_image(obj)
 
     state = WIRE_STATE_DISPLAY.get(watch_state_of(obj), "")
     rating = rating_of(obj)

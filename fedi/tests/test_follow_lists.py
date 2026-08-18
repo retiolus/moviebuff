@@ -60,9 +60,7 @@ class FollowListTests(TestCase):
 
     def test_a_peer_still_gets_the_activitypub_collection(self):
         self._follows(CHARLIE)
-        resp = self.client.get(
-            self.following_url, HTTP_ACCEPT="application/activity+json"
-        )
+        resp = self.client.get(self.following_url, HTTP_ACCEPT="application/activity+json")
         self.assertEqual(resp["Content-Type"], "application/activity+json")
         self.assertEqual(resp.json()["totalItems"], 1)
 
@@ -113,9 +111,7 @@ class FollowListTests(TestCase):
         self._follows(CHARLIE)
         self.client.force_login(self.alice)
         resp = self.client.get(self.following_url)
-        self.assertContains(
-            resp, reverse("unfollow_remote", args=["remote.example", "charlie"])
-        )
+        self.assertContains(resp, reverse("unfollow_remote", args=["remote.example", "charlie"]))
 
         with (
             patch("fedi.tasks.send_undo_follow.delay"),
@@ -127,9 +123,7 @@ class FollowListTests(TestCase):
             )
         self.assertRedirects(done, self.following_url)
         self.assertFalse(
-            FediFollowing.objects.filter(
-                actor=self.actor, remote_actor_id=CHARLIE
-            ).exists()
+            FediFollowing.objects.filter(actor=self.actor, remote_actor_id=CHARLIE).exists()
         )
 
     def test_a_member_is_offered_no_button_against_themselves(self):

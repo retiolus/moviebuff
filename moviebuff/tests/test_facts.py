@@ -74,12 +74,8 @@ class MovieFactsTests(TestCase):
         self.assertEqual(_texts(rows, "revenue"), ["$465,516,248"])
         self.assertEqual(_texts(rows, "budget"), ["$103,000,000"])
         self.assertEqual(_texts(rows, "language"), ["English"])
-        self.assertEqual(
-            _texts(rows, "countries"), ["United Kingdom", "United States of America"]
-        )
-        self.assertEqual(
-            _texts(rows, "studios"), ["Universal Pictures", "Scott Free Productions"]
-        )
+        self.assertEqual(_texts(rows, "countries"), ["United Kingdom", "United States of America"])
+        self.assertEqual(_texts(rows, "studios"), ["Universal Pictures", "Scott Free Productions"])
 
     def test_a_country_carries_its_flag(self):
         countries = _row(movie_facts(self.movie), "countries")["values"]

@@ -9,7 +9,7 @@ every inbox delivery has to carry anyway.
 
 from __future__ import annotations
 
-from datetime import timezone as datetime_timezone
+from datetime import UTC
 from urllib.parse import urlparse
 from uuid import uuid4
 
@@ -22,6 +22,7 @@ from moviebuff.logs import log_evt
 
 from ..models import FediActivity, FediRemoteActor, FediReply
 from ..utils import (
+    AP_CONTEXT,
     AS_PUBLIC,
     absolute_url,
     ap_actor,
@@ -125,7 +126,7 @@ def _published_at(value):
     if published is None:
         return timezone.now()
     if published.tzinfo is None:
-        return published.replace(tzinfo=datetime_timezone.utc)
+        return published.replace(tzinfo=UTC)
     return published
 
 
@@ -218,9 +219,7 @@ def _as_html(text: str) -> str:
     return "".join(f"<p>{line}</p>" for line in lines if line.strip())
 
 
-def post_reply(
-    actor, parent_note_id: str, text: str, *, parent_reply=None
-) -> FediReply | None:
+def post_reply(actor, parent_note_id: str, text: str, *, parent_reply=None) -> FediReply | None:
     """Answer a post, from one of this server's own accounts.
 
     Kept as a :class:`FediReply` beside the answers peers send us — one table
@@ -273,7 +272,7 @@ def post_reply(
     }
     activity_id = absolute_url(reverse("activity", args=[uuid4()]))
     payload = {
-        "@context": ["https://www.w3.org/ns/activitystreams"],
+        "@context": AP_CONTEXT,
         "id": activity_id,
         "type": "Create",
         "actor": ap_actor(actor),
@@ -368,7 +367,7 @@ def withdraw_reply(actor, reply) -> bool:
     # followers were shown the answer, so none are owed its withdrawal.
     told = addressed_by(reply.raw)
     payload = {
-        "@context": ["https://www.w3.org/ns/activitystreams"],
+        "@context": AP_CONTEXT,
         "id": absolute_url(reverse("activity", args=[uuid4()])),
         "type": "Delete",
         "actor": ap_actor(actor),

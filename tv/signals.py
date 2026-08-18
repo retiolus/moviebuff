@@ -17,9 +17,10 @@ from django.dispatch import receiver
 from django.urls import reverse
 from django.utils import timezone
 
-from activities.utils import build_tv_activity_content
+from activities.utils import build_tv_activity_content, hashtags_for
 from fedi.models import FediActivity
-from fedi.services.notes import note_collections
+from fedi.services.notes import hashtag_tags, note_collections
+from fedi.services.pieces import attach_pieces
 from fedi.services.tv import (
     SHELF_STATE_TO_WIRE,
     WATCH_STATE_FIELD,
@@ -29,7 +30,7 @@ from fedi.services.tv import (
     tv_subject_label,
     tv_tag,
 )
-from fedi.utils import absolute_url, ap_actor, enqueue_fanout
+from fedi.utils import AP_CONTEXT, absolute_url, ap_actor, enqueue_fanout
 
 from .models import TvShelf, TvWatch
 
@@ -115,7 +116,12 @@ def _upsert_tv_note(user, row, *, wire_state, verb, watched_date, publish):
         # AS2 §3.3 extensions: the identity a peer resolves the subject by, and
         # the standing the mark records, neither left to the prose.
         "tv": tv_identity(subject, level),
-        "tag": [tv_tag(subject, level)],
+        # The subject, and the words the sentence ends on: a hashtag is what a
+        # note declares, not what its text happens to spell.
+        "tag": [
+            tv_tag(subject, level),
+            *hashtag_tags(hashtags_for("TV", watched_date=watched_date, rating=row.rating)),
+        ],
         WATCH_STATE_FIELD: wire_state,
     }
     if watched_date:
@@ -133,7 +139,7 @@ def _upsert_tv_note(user, row, *, wire_state, verb, watched_date, publish):
     activity_type = "Update" if is_update else "Create"
     activity_id = absolute_url(reverse("activity", args=[uuid4()]))
     payload = {
-        "@context": ["https://www.w3.org/ns/activitystreams"],
+        "@context": AP_CONTEXT,
         "id": activity_id,
         "type": activity_type,
         "actor": ap_actor(actor),
@@ -148,6 +154,12 @@ def _upsert_tv_note(user, row, *, wire_state, verb, watched_date, publish):
         note["updated"] = now
         payload["published"] = row.activity.payload.get("published", now)
         payload["updated"] = now
+
+    # After the times are settled and before the payload is stored, as a film's
+    # note does it: a piece wears the note's own published and updated.
+    attach_pieces(note, wire_state)
+
+    if is_update:
         act = row.activity
         act.ap_id = activity_id
         act.type = activity_type
@@ -177,11 +189,9 @@ def _delete_tv_note(user, row):
         return
     actor = getattr(user, "fediactor", None)
     profile = getattr(user, "userprofile", None)
-    publish = bool(
-        settings.ACTIVITYPUB_ENABLED and profile and actor and profile.fedi_enabled
-    )
+    publish = bool(settings.ACTIVITYPUB_ENABLED and profile and actor and profile.fedi_enabled)
     payload = {
-        "@context": ["https://www.w3.org/ns/activitystreams"],
+        "@context": AP_CONTEXT,
         "id": absolute_url(reverse("activity", args=[uuid4()])),
         "type": "Delete",
         "actor": ap_actor(actor) if actor else "",

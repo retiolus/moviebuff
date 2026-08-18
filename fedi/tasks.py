@@ -1,38 +1,27 @@
-import time
-import random
-from datetime import timedelta
 import json
+import random
+import time
 import uuid
+from datetime import timedelta
 from types import SimpleNamespace
 from urllib.parse import urlparse
 
+from celery import shared_task
+from celery.exceptions import Retry
 from django.conf import settings
 from django.utils import timezone
 from django.utils.datastructures import CaseInsensitiveMapping
-from celery import shared_task
-from celery.exceptions import Retry
+
+from moviebuff.logs import log_evt
 
 from .models import (
     FediActivity,
     FediActor,
-    FediFollower,
     FediDelivery,
-    FediInboxActivity,
+    FediFollower,
     FediFollowing,
+    FediInboxActivity,
 )
-from .utils import (
-    post_activity,
-    fetch_actor,
-    inbox_for,
-    HttpSignatureError,
-    verify_http_signature,
-    same_host_path,
-    normalize_ap_id,
-    ap_actor,
-    same_actor,
-    save_activity,
-)
-from .utils_actor import canonicalize_local_actor
 from .services.boosts import forget_boost, ingest_boost
 from .services.marks import forget_mark, record_mark
 from .services.profiles import (
@@ -44,8 +33,19 @@ from .services.profiles import (
 )
 from .services.remote_sync import forget_remote_object, record_remote_activity
 from .services.replies import forget_reply, ingest_reply
-from moviebuff.logs import log_evt
-
+from .utils import (
+    AP_CONTEXT,
+    HttpSignatureError,
+    ap_actor,
+    fetch_actor,
+    inbox_for,
+    post_activity,
+    same_actor,
+    same_host_path,
+    save_activity,
+    verify_http_signature,
+)
+from .utils_actor import canonicalize_local_actor
 
 # Eight tries on a base of three spans a bit over an hour, which is what a peer
 # needs to be restarted, upgraded or briefly unreachable without a post being
@@ -75,7 +75,7 @@ def _choose_target(f: FediFollower) -> str:
 
 
 def _calc_backoff(retry_count: int) -> int:
-    base = BACKOFF_BASE ** retry_count
+    base = BACKOFF_BASE**retry_count
     jitter = random.uniform(JITTER_MIN, JITTER_MAX)
     return max(1, min(MAX_BACKOFF_S, int(round(base * jitter))))
 
@@ -107,9 +107,8 @@ def process_inbox_activity(self, inbox_activity_id):
 
     log_evt("inbox.process.start", inbox_activity_id=inbox_activity_id)
     try:
-        rec = (
-            FediInboxActivity.objects.select_related("actor", "actor__user")
-            .get(id=inbox_activity_id)
+        rec = FediInboxActivity.objects.select_related("actor", "actor__user").get(
+            id=inbox_activity_id
         )
     except FediInboxActivity.DoesNotExist:
         log_evt("inbox.process.missing", inbox_activity_id=inbox_activity_id)
@@ -197,7 +196,6 @@ def process_inbox_activity(self, inbox_activity_id):
                 _queue(sync_remote_actor_task, remote_actor_id)
             return True
 
-
         if activity_type == "Reject":
             # ActivityPub §7.1: the target refused. Drop the request so the
             # member is not left staring at a pending badge for ever.
@@ -236,9 +234,7 @@ def process_inbox_activity(self, inbox_activity_id):
             # object may be the embedded Follow or just its id.
             undone = obj if isinstance(obj, dict) else {}
             if undone.get("type") == "Follow" and remote_actor_id:
-                FediFollower.objects.filter(
-                    actor=actor, remote_actor_id=remote_actor_id
-                ).delete()
+                FediFollower.objects.filter(actor=actor, remote_actor_id=remote_actor_id).delete()
                 log_evt(
                     "inbox.undo.follow",
                     inbox_activity_id=rec.id,
@@ -319,16 +315,14 @@ def process_inbox_activity(self, inbox_activity_id):
                     follower.state = FediFollower.BLOCKED
                     follower.save()
                     reject = {
-                        "@context": ["https://www.w3.org/ns/activitystreams"],
+                        "@context": AP_CONTEXT,
                         "id": f"{actor_url}/rejects/{uuid.uuid4()}",
                         "type": "Reject",
                         "actor": ap_actor(actor),
                         "object": _answered_follow(activity, remote_actor_id, actor_url),
                         "to": [remote_actor_id],
                     }
-                    act_rec = save_activity(
-                        actor, "Reject", reject, visibility="direct"
-                    )
+                    act_rec = save_activity(actor, "Reject", reject, visibility="direct")
                     FediDelivery.objects.create(activity=act_rec, follower=follower)
                     deliver_activity.delay(act_rec.id, follower.id)
                 rec.status = FediInboxActivity.PROCESSED
@@ -360,7 +354,7 @@ def process_inbox_activity(self, inbox_activity_id):
                 follower.save()
 
                 accept = {
-                    "@context": ["https://www.w3.org/ns/activitystreams"],
+                    "@context": AP_CONTEXT,
                     "id": f"{actor_url}/accepts/{uuid.uuid4()}",
                     "type": "Accept",
                     "actor": ap_actor(actor),
@@ -368,17 +362,12 @@ def process_inbox_activity(self, inbox_activity_id):
                     "to": [remote_actor_id],
                 }
                 if target_inbox_url:
-                    act_rec = save_activity(
-                        actor, "Accept", accept, visibility="direct"
-                    )
-                    FediDelivery.objects.create(
-                        activity=act_rec, follower=follower
-                    )
+                    act_rec = save_activity(actor, "Accept", accept, visibility="direct")
+                    FediDelivery.objects.create(activity=act_rec, follower=follower)
                     deliver_activity.delay(act_rec.id, follower.id)
                     try:
-                        if (
-                            getattr(settings, "FEDI_DELIVERY_ASYNC", False)
-                            and hasattr(backfill_posts, "delay")
+                        if getattr(settings, "FEDI_DELIVERY_ASYNC", False) and hasattr(
+                            backfill_posts, "delay"
                         ):
                             backfill_posts.delay(follower.id)
                         else:
@@ -435,16 +424,17 @@ def process_inbox_activity(self, inbox_activity_id):
             if activity_type in ("Create", "Update") and isinstance(obj, dict):
                 answered = ingest_reply(obj, author=signed_actor) is not None
             elif activity_type == "Delete":
-                answered = forget_reply(
-                    obj_id or "", author_actor_id=remote_actor_id or ""
-                )
+                answered = forget_reply(obj_id or "", author_actor_id=remote_actor_id or "")
 
             # A post, on the other hand, is only kept when somebody here
             # follows its author. Anything else is an open invitation to fill
             # the database with strangers' posts.
-            followed = bool(remote_actor_id) and FediFollowing.objects.filter(
-                remote_actor_id=remote_actor_id, state=FediFollowing.ACCEPTED
-            ).exists()
+            followed = (
+                bool(remote_actor_id)
+                and FediFollowing.objects.filter(
+                    remote_actor_id=remote_actor_id, state=FediFollowing.ACCEPTED
+                ).exists()
+            )
             if followed and not answered:
                 if activity_type == "Delete":
                     forget_remote_object(remote_actor_id, obj_id or "")
@@ -490,7 +480,7 @@ def process_inbox_activity(self, inbox_activity_id):
             error=str(exc),
             next_backoff_s=next_backoff_s,
         )
-        raise self.retry(exc=exc, countdown=next_backoff_s)
+        raise self.retry(exc=exc, countdown=next_backoff_s) from exc
 
 
 @shared_task(bind=True, max_retries=MAX_RETRY, **KILLED_MEANS_UNDONE)
@@ -500,11 +490,7 @@ def deliver_activity(self, activity_id, follower_id):
     try:
         act = FediActivity.objects.select_related("actor", "actor__user").get(id=activity_id)
         fol = FediFollower.objects.get(id=follower_id)
-        d = (
-            FediDelivery.objects.filter(activity=act, follower=fol)
-            .order_by("id")
-            .first()
-        )
+        d = FediDelivery.objects.filter(activity=act, follower=fol).order_by("id").first()
         if d is None:
             d = FediDelivery.objects.create(activity=act, follower=fol)
 
@@ -575,13 +561,11 @@ def deliver_activity(self, activity_id, follower_id):
             return True
         else:
             d.retry_count += 1
-            d.status = (
-                FediDelivery.FAILED if d.retry_count >= MAX_RETRY else FediDelivery.QUEUED
+            d.status = FediDelivery.FAILED if d.retry_count >= MAX_RETRY else FediDelivery.QUEUED
+            d.last_error = getattr(resp, "text", "")[:500] if resp is not None else "request failed"
+            next_backoff_s = (
+                _calc_backoff(d.retry_count) if d.status == FediDelivery.QUEUED else None
             )
-            d.last_error = (
-                getattr(resp, "text", "")[:500] if resp is not None else "request failed"
-            )
-            next_backoff_s = _calc_backoff(d.retry_count) if d.status == FediDelivery.QUEUED else None
             d.next_backoff_s = next_backoff_s
             d.save(
                 update_fields=[
@@ -623,7 +607,7 @@ def deliver_activity(self, activity_id, follower_id):
         next_backoff_s = _calc_backoff(self.request.retries + 1)
         log_evt("delivery.exception", error=str(exc), next_backoff_s=next_backoff_s)
         if self.request.retries < MAX_RETRY:
-            raise self.retry(exc=exc, countdown=next_backoff_s)
+            raise self.retry(exc=exc, countdown=next_backoff_s) from exc
         return False
 
 
@@ -658,7 +642,7 @@ def send_follow(self, following_id):
         return _fail_follow(following, "the remote account advertises no inbox")
 
     payload = {
-        "@context": ["https://www.w3.org/ns/activitystreams"],
+        "@context": AP_CONTEXT,
         "id": following.follow_ap_id,
         "type": "Follow",
         "actor": ap_actor(following.actor),
@@ -717,13 +701,13 @@ def send_undo_follow(self, actor_id, target_actor_id, follow_ap_id):
         if self.request.retries >= MAX_RETRY:
             log_evt("unfollow.send.failed", remote_actor=target_actor_id, error=str(exc))
             return False
-        raise self.retry(exc=exc, countdown=_calc_backoff(self.request.retries + 1))
+        raise self.retry(exc=exc, countdown=_calc_backoff(self.request.retries + 1)) from exc
 
     if not target_inbox:
         return False
 
     payload = {
-        "@context": ["https://www.w3.org/ns/activitystreams"],
+        "@context": AP_CONTEXT,
         "id": f"{actor.actor_id}/activities/{uuid.uuid4()}",
         "type": "Undo",
         "actor": ap_actor(actor),
@@ -771,7 +755,7 @@ def send_to_actor(self, actor_id, target_actor_id, payload):
                 error=str(exc),
             )
             return False
-        raise self.retry(exc=exc, countdown=_calc_backoff(self.request.retries + 1))
+        raise self.retry(exc=exc, countdown=_calc_backoff(self.request.retries + 1)) from exc
 
     if not target_inbox:
         log_evt(
@@ -785,14 +769,10 @@ def send_to_actor(self, actor_id, target_actor_id, payload):
     resp = post_activity(actor, target_inbox, payload)
     status = getattr(resp, "status_code", None)
     if resp is not None and 200 <= status < 300:
-        log_evt(
-            "direct.send.sent", ap_type=kind, remote_actor=target_actor_id, status=status
-        )
+        log_evt("direct.send.sent", ap_type=kind, remote_actor=target_actor_id, status=status)
         return True
     if self.request.retries >= MAX_RETRY:
-        log_evt(
-            "direct.send.failed", ap_type=kind, remote_actor=target_actor_id, status=status
-        )
+        log_evt("direct.send.failed", ap_type=kind, remote_actor=target_actor_id, status=status)
         return False
     raise self.retry(countdown=_calc_backoff(self.request.retries + 1))
 
@@ -837,6 +817,7 @@ def deliver_activity_locally(activity_id, follower_id):
         return False
     log_evt("delivery.local", follower_id=fol.id, ap_id=act.ap_id)
     return True
+
 
 def backfill_posts(follower_id, limit: int = 20, max_age_days: int = 90) -> int:
     """Push the most recent activities to a newly accepted follower.
@@ -889,4 +870,3 @@ def backfill_posts(follower_id, limit: int = 20, max_age_days: int = 90) -> int:
         time.sleep(0.2)
     log_evt("backfill.done", follower_id=fol.id, delivered=delivered)
     return delivered
-

@@ -296,9 +296,7 @@ class TvExternalId(SubjectMixin, models.Model):
     # Who paired the id with this subject, which is what settles a disagreement —
     # see :func:`moviebuff.catalogues.outranks`. Weakest by default, so a writer
     # that does not say where it got a pairing cannot pin it down for good.
-    source = models.CharField(
-        max_length=20, choices=ID_SOURCE_CHOICES, default=ID_SOURCE_PEER
-    )
+    source = models.CharField(max_length=20, choices=ID_SOURCE_CHOICES, default=ID_SOURCE_PEER)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -620,6 +618,41 @@ class TvInboxEvent(models.Model):
 
     def __str__(self):  # pragma: no cover - trivial
         return f"TvInboxEvent<{self.source}:{self.status}>"
+
+
+class TvAlias(SubjectMixin, models.Model):
+    """Another address that names this subject — the TV analogue of MovieAlias.
+
+    A catalogue numbers its own seasons, so the only durable way to know that
+    its page and ours are the same season is to remember the pairing once it has
+    been worked out. Without it, drawing a card would mean going and asking
+    again, and a page render never leaves this server — so every mark from a
+    catalogue drew a title that opened on somebody else's site.
+    """
+
+    url = models.URLField(unique=True)
+    show = models.ForeignKey(
+        TvShow, null=True, blank=True, on_delete=models.CASCADE, related_name="aliases"
+    )
+    season = models.ForeignKey(
+        TvSeason, null=True, blank=True, on_delete=models.CASCADE, related_name="aliases"
+    )
+    episode = models.ForeignKey(
+        TvEpisode, null=True, blank=True, on_delete=models.CASCADE, related_name="aliases"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["url"]
+        constraints = [
+            models.CheckConstraint(condition=_exactly_one_subject(), name="tv_alias_one_subject"),
+        ]
+
+    def __str__(self):  # pragma: no cover - trivial
+        return f"TvAlias<{self.url}>"
+
+    def clean(self):
+        self._validate_subject()
 
 
 class FediRemoteTvReview(SubjectMixin, models.Model):

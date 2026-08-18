@@ -70,14 +70,10 @@ class MergeMoviesTests(TestCase):
 
     def test_every_mark_filed_against_the_merged_film_comes_across(self):
         peer = self.peer()
-        Watched.objects.create(
-            user=self.ana, movie=self.drop, watched_date=day(1)
-        )
+        Watched.objects.create(user=self.ana, movie=self.drop, watched_date=day(1))
         Watchlist.objects.create(user=self.ana, movie=self.drop)
         custom = CustomWatchlist.objects.create(name="Anime", created_by=self.ana)
-        CustomWatchlistItem.objects.create(
-            watchlist=custom, movie=self.drop, added_by=self.ana
-        )
+        CustomWatchlistItem.objects.create(watchlist=custom, movie=self.drop, added_by=self.ana)
         MovieAlias.objects.create(movie=self.drop, url="https://peer.example/movies/9")
         MovieExternalId.objects.create(movie=self.drop, provider="mal", value="43")
         FediRemoteReview.objects.create(
@@ -106,12 +102,8 @@ class MergeMoviesTests(TestCase):
     def test_two_viewings_of_the_merged_film_both_survive(self):
         # A rewatch is another row, and a merge must not decide that one of the
         # viewings never happened.
-        Watched.objects.create(
-            user=self.ana, movie=self.keep, watched_date=day(1)
-        )
-        Watched.objects.create(
-            user=self.ana, movie=self.drop, watched_date=day(2)
-        )
+        Watched.objects.create(user=self.ana, movie=self.keep, watched_date=day(1))
+        Watched.objects.create(user=self.ana, movie=self.drop, watched_date=day(2))
 
         merge_movies(keep=self.keep, drop=self.drop)
 
@@ -137,9 +129,7 @@ class MergeMoviesTests(TestCase):
     def test_a_film_on_both_rows_is_left_on_a_custom_list_once(self):
         custom = CustomWatchlist.objects.create(name="Anime", created_by=self.ana)
         for movie in (self.keep, self.drop):
-            CustomWatchlistItem.objects.create(
-                watchlist=custom, movie=movie, added_by=self.ana
-            )
+            CustomWatchlistItem.objects.create(watchlist=custom, movie=movie, added_by=self.ana)
 
         merge_movies(keep=self.keep, drop=self.drop)
 
@@ -148,12 +138,8 @@ class MergeMoviesTests(TestCase):
     def test_two_custom_lists_each_keep_their_entry(self):
         first = CustomWatchlist.objects.create(name="Anime", created_by=self.ana)
         second = CustomWatchlist.objects.create(name="Rewatch", created_by=self.ana)
-        CustomWatchlistItem.objects.create(
-            watchlist=first, movie=self.keep, added_by=self.ana
-        )
-        CustomWatchlistItem.objects.create(
-            watchlist=second, movie=self.drop, added_by=self.ana
-        )
+        CustomWatchlistItem.objects.create(watchlist=first, movie=self.keep, added_by=self.ana)
+        CustomWatchlistItem.objects.create(watchlist=second, movie=self.drop, added_by=self.ana)
 
         merge_movies(keep=self.keep, drop=self.drop)
 
@@ -168,9 +154,7 @@ class MergeMoviesTests(TestCase):
         # Both ways a peer can reach it: by our own address, and as the reference
         # a note carries.
         self.assertEqual(local_movie(old_id), self.keep)
-        self.assertEqual(
-            _movie_from_reference(old_url, allow_fetch=False), self.keep
-        )
+        self.assertEqual(_movie_from_reference(old_url, allow_fetch=False), self.keep)
 
     def test_a_mark_stored_again_after_a_merge_keeps_its_film(self):
         # ``FediRemoteActivity.save`` re-reads the payload every time, so an edit
@@ -192,9 +176,7 @@ class MergeMoviesTests(TestCase):
         self.assertEqual(activity.movie, self.keep)
 
     def test_merging_a_film_into_itself_changes_nothing(self):
-        Watched.objects.create(
-            user=self.ana, movie=self.keep, watched_date=day(1)
-        )
+        Watched.objects.create(user=self.ana, movie=self.keep, watched_date=day(1))
 
         merge_movies(keep=self.keep, drop=self.keep)
 
@@ -208,11 +190,7 @@ class MergeMoviesTests(TestCase):
         merge_movies(keep=self.keep, drop=self.drop)
 
         self.assertEqual(
-            sorted(
-                MovieExternalId.objects.values_list("provider", flat=True)
-            ),
+            sorted(MovieExternalId.objects.values_list("provider", flat=True)),
             ["anidb", "mal"],
         )
-        self.assertTrue(
-            all(e.movie == self.keep for e in MovieExternalId.objects.all())
-        )
+        self.assertTrue(all(e.movie == self.keep for e in MovieExternalId.objects.all()))

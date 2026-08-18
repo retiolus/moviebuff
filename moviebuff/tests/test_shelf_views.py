@@ -19,9 +19,7 @@ class ShelfViewSwitchTests(TestCase):
         Watched.objects.create(user=cls.user, movie=cls.movie, watched_date=timezone.now())
 
     def page(self, query):
-        return self.client.get(
-            reverse("actor", args=["alice"]) + f"?{query}"
-        ).content.decode()
+        return self.client.get(reverse("actor", args=["alice"]) + f"?{query}").content.decode()
 
     def test_a_shelf_opens_on_its_posters(self):
         body = self.page("tab=watched")

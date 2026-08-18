@@ -14,11 +14,11 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "moviebuff.settings")
 
 sys.path.append(str(Path(__file__).resolve().parents[2]))
 
+import django
 from django.conf import settings
-from django.core.management import call_command, CommandError
+from django.core.management import CommandError, call_command
 from django.db import connections
 from django.db.utils import OperationalError
-import django
 
 django.setup()
 
@@ -57,4 +57,3 @@ def test_migrate_sqlite_to_postgres_runs_sqlite_migrations(tmp_path, monkeypatch
 
     assert called["count"] == 1
     assert "migrate --database sqlite_source" in str(exc.value)
-

@@ -103,12 +103,8 @@ class TvSubjectTests(TestCase):
             first_air_date="2022-02-18",
             genres=["Drama", "Mystery"],
         )
-        self.season = TvSeason.objects.create(
-            show=self.show, season_number=2, episode_count=10
-        )
-        self.episode = TvEpisode.objects.create(
-            season=self.season, episode_number=7, name="Legacy"
-        )
+        self.season = TvSeason.objects.create(show=self.show, season_number=2, episode_count=10)
+        self.episode = TvEpisode.objects.create(season=self.season, episode_number=7, name="Legacy")
 
     def test_a_series_is_what_the_card_names_at_every_level(self):
         # A season of Severance is Severance; which season it was is stated

@@ -127,7 +127,5 @@ def forget_boost(undone, booster_actor_id: str) -> bool:
     ap_id = _named_id(undone)
     if not ap_id or not booster_actor_id:
         return False
-    removed, _ = FediBoost.objects.filter(
-        ap_id=ap_id, booster_id=booster_actor_id
-    ).delete()
+    removed, _ = FediBoost.objects.filter(ap_id=ap_id, booster_id=booster_actor_id).delete()
     return bool(removed)

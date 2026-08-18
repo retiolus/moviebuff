@@ -48,11 +48,13 @@ ACTOR_DOC = {
     ROOT_URLCONF="moviebuff.urls",
 )
 class OutboxBackfillTests(TestCase):
-    def _sync(self, items, *, moviebuff=True, actor=None):
+    def _sync(self, items, *, moviebuff=True, catalogue=False, actor=None):
         """Sync an actor whose whole outbox is one page holding ``items``."""
-        return self._sync_pages([(items, "")], moviebuff=moviebuff, actor=actor)
+        return self._sync_pages(
+            [(items, "")], moviebuff=moviebuff, catalogue=catalogue, actor=actor
+        )
 
-    def _sync_pages(self, pages, *, moviebuff=True, actor=None, dies_after=None):
+    def _sync_pages(self, pages, *, moviebuff=True, catalogue=False, actor=None, dies_after=None):
         """Sync an actor whose outbox walks ``[(items, next_url), ...]``.
 
         The walk is replayed from wherever it is asked to start, so a run that
@@ -72,13 +74,12 @@ class OutboxBackfillTests(TestCase):
                     raise RuntimeError("killed mid-walk")
                 yield page
 
-        with patch(
-            "fedi.services.remote_sync.fetch_actor", return_value=actor or ACTOR_DOC
-        ), patch(
-            "fedi.services.remote_sync.is_moviebuff_actor", return_value=moviebuff
-        ), patch(
-            "fedi.services.remote_sync.collection_pages", side_effect=walk_from
-        ) as walk:
+        with (
+            patch("fedi.services.remote_sync.fetch_actor", return_value=actor or ACTOR_DOC),
+            patch("fedi.services.remote_sync.is_moviebuff_actor", return_value=moviebuff),
+            patch("fedi.services.remote_sync.is_catalogue_actor", return_value=catalogue),
+            patch("fedi.services.remote_sync.collection_pages", side_effect=walk_from) as walk,
+        ):
             result = sync_remote_actor(ACTOR_ID)
         return result, walk
 
@@ -134,8 +135,9 @@ class OutboxBackfillTests(TestCase):
         # — an imported list is hundreds — was never known past its newest few.
         pages = [([note_activity(i)], f"page={i + 1}") for i in range(6)]
         pages[-1] = (pages[-1][0], "")
-        with patch("fedi.services.remote_sync.CATCHUP_MAX_PAGES", 1), patch(
-            "fedi.services.remote_sync.HISTORY_MAX_PAGES", 5
+        with (
+            patch("fedi.services.remote_sync.CATCHUP_MAX_PAGES", 1),
+            patch("fedi.services.remote_sync.HISTORY_MAX_PAGES", 5),
         ):
             result, _ = self._sync_pages(pages)
 
@@ -206,8 +208,9 @@ class OutboxBackfillTests(TestCase):
             ([note_activity(11)], "page=3"),
             ([note_activity(0)], ""),
         ]
-        with patch("fedi.services.remote_sync.CATCHUP_MAX_PAGES", 1), patch(
-            "fedi.services.remote_sync.HISTORY_MAX_PAGES", 5
+        with (
+            patch("fedi.services.remote_sync.CATCHUP_MAX_PAGES", 1),
+            patch("fedi.services.remote_sync.HISTORY_MAX_PAGES", 5),
         ):
             result, _ = self._sync_pages(grown)
 
@@ -254,8 +257,9 @@ class OutboxBackfillTests(TestCase):
 
     def test_a_page_it_cannot_fetch_does_not_count_as_the_end(self):
         pages = [([note_activity(1)], "page=2")]
-        with patch("fedi.services.remote_sync.CATCHUP_MAX_PAGES", 1), patch(
-            "fedi.services.remote_sync.HISTORY_MAX_PAGES", 5
+        with (
+            patch("fedi.services.remote_sync.CATCHUP_MAX_PAGES", 1),
+            patch("fedi.services.remote_sync.HISTORY_MAX_PAGES", 5),
         ):
             # The walk from "page=2" yields nothing, as an unreachable page does.
             result, _ = self._sync_pages(pages)
@@ -266,9 +270,7 @@ class OutboxBackfillTests(TestCase):
         self.assertFalse(result["more"])
 
     def test_it_survives_an_unreachable_actor(self):
-        with patch(
-            "fedi.services.remote_sync.fetch_actor", side_effect=OSError("boom")
-        ):
+        with patch("fedi.services.remote_sync.fetch_actor", side_effect=OSError("boom")):
             result = sync_remote_actor(ACTOR_ID)
         self.assertEqual(result["stored"], 0)
         self.assertFalse(FediRemoteActor.objects.exists())
@@ -307,9 +309,7 @@ class SyncScheduleTests(TestCase):
     def test_refreshing_an_account_with_no_outbox_to_read_still_counts(self):
         # Otherwise the clock never starts, and every page view asks for the
         # same refresh again.
-        FediRemoteActor.objects.create(
-            id=ACTOR_ID, username="bob", host="remote.example"
-        )
+        FediRemoteActor.objects.create(id=ACTOR_ID, username="bob", host="remote.example")
         with patch(
             "fedi.services.remote_sync.fetch_actor",
             return_value={"id": ACTOR_ID, "preferredUsername": "bob"},
@@ -341,9 +341,10 @@ class AcceptBackfillTests(TestCase):
             content_type=AP_CT,
             HTTP_SIGNATURE="sig",
         )
-        with patch("fedi.tasks.verify_http_signature") as verify, patch(
-            "fedi.views.process_inbox_activity.delay"
-        ) as queued:
+        with (
+            patch("fedi.tasks.verify_http_signature") as verify,
+            patch("fedi.views.process_inbox_activity.delay") as queued,
+        ):
             verify.return_value = ({"id": ACTOR_ID}, f"{ACTOR_ID}#main-key")
             queued.side_effect = lambda rec_id: process_inbox_activity(rec_id)
             return inbox(req, "alice")

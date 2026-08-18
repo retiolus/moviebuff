@@ -127,14 +127,15 @@ class NoteReferencesTheMovieTests(TestCase):
 
         obj = FediActivity.objects.order_by("-id").first().payload["object"]
 
+        # The film first, and the words the sentence ends on after it: a
+        # catalogue reads the one entry it knows and steps over the rest.
         self.assertEqual(
-            obj["tag"],
-            [
-                {
-                    "type": "Movie",
-                    "href": f"https://example.com/movies/details/{self.movie.id}/",
-                    "name": "Gladiator (2000)",
-                }
-            ],
+            obj["tag"][0],
+            {
+                "type": "Movie",
+                "href": f"https://example.com/movies/details/{self.movie.id}/",
+                "name": "Gladiator (2000)",
+            },
         )
+        self.assertEqual({tag["type"] for tag in obj["tag"][1:]}, {"Hashtag"})
         self.assertTrue(obj["startTime"].startswith(str(watched.watched_date.date())))

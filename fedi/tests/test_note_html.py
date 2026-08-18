@@ -1,11 +1,13 @@
-from django.test import TestCase, override_settings
-from django.contrib.auth import get_user_model
-from django.utils import timezone
-from movies.models import Movie
-from fedi.models import FediActivity, FediReply
-from fedi.services.notes import NOTE_CONTEXT
-from django.urls import reverse
 import uuid
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase, override_settings
+from django.utils import timezone
+
+from fedi.models import FediActivity, FediReply
+from fedi.utils import AP_CONTEXT
+from movies.models import Movie
+
 
 @override_settings(
     ACTIVITYPUB_ENABLED=True,
@@ -95,9 +97,7 @@ class NoteHTMLTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["Content-Type"], "application/activity+json")
         # The stored note, plus the context it needs to stand on its own.
-        self.assertJSONEqual(
-            response.content, {"@context": NOTE_CONTEXT, **self.note_obj}
-        )
+        self.assertJSONEqual(response.content, {"@context": AP_CONTEXT, **self.note_obj})
         self.assertIn("Accept", response["Vary"])
 
     def test_note_likes_collection(self):
@@ -140,9 +140,7 @@ class NoteHTMLTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["Content-Type"], "application/activity+json")
         # The stored note, plus the context it needs to stand on its own.
-        self.assertJSONEqual(
-            response.content, {"@context": NOTE_CONTEXT, **self.note_obj}
-        )
+        self.assertJSONEqual(response.content, {"@context": AP_CONTEXT, **self.note_obj})
         self.assertIn("Accept", response["Vary"])
 
     def test_a_dereferenced_note_declares_its_own_extensions(self):
@@ -159,9 +157,7 @@ class NoteHTMLTests(TestCase):
             self.assertIn(term, terms)
 
     def test_note_ld_json_without_profile(self):
-        response = self.client.get(
-            f"/notes/{self.note_uuid}", HTTP_ACCEPT="application/ld+json"
-        )
+        response = self.client.get(f"/notes/{self.note_uuid}", HTTP_ACCEPT="application/ld+json")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["Content-Type"], "text/html; charset=utf-8")
 
