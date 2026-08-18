@@ -88,6 +88,7 @@ from fedi.selectors import (
     reactions_for,
     relations_of,
     replies_under,
+    shared_rows,
 )
 from fedi.swr import schedule_revalidation
 from fedi.sse import event_stream
@@ -95,7 +96,12 @@ from fedi.actors.services import create_following, delete_following
 from fedi.services.addressing import recipients
 from fedi.services.webfinger import discover_actor
 from moviebuff.logs import log_evt
-from moviebuff.pagination import merge_newest_first, page_of, paged_render
+from moviebuff.pagination import (
+    merge_newest_first,
+    page_of,
+    page_window,
+    paged_render,
+)
 from moviebuff.shelves import (
     POSTERS,
     POSTERS_PER_PAGE,
@@ -211,8 +217,11 @@ def subscribed_timeline(request):
             "remote_actor__id",
         )
     )
+    passed_on = shared_rows(
+        following_ids, page_window(request, TIMELINE_PAGE_SIZE)
+    )
     combined = merge_newest_first(
-        (local_qs, remote_qs), request, TIMELINE_PAGE_SIZE, key="created_at"
+        (local_qs, remote_qs, passed_on), request, TIMELINE_PAGE_SIZE, key="created_at"
     )
     for act in combined:
         act.setdefault("visibility", "public")
@@ -253,6 +262,7 @@ def subscribed_timeline(request):
         # A post of ours is at home under its own id; a peer's is drawn on a
         # page of this server's own, and that is the address the card carries.
         local_url = ""
+        shared_by = None
         if "actor__user__username" in act:
             author = local_author(
                 act["actor__user__username"],
@@ -269,6 +279,13 @@ def subscribed_timeline(request):
             )
             visibility = "public"
             local_url = reverse("remote_note", args=[act["id"]])
+            if act.get("shared_by__id"):
+                shared_by = remote_author(
+                    act["shared_by__id"],
+                    act["shared_by__username"],
+                    display_name=act.get("shared_by__display_name") or "",
+                    avatar=act.get("shared_by__avatar_url") or "",
+                )
         activities.append(
             build_card(
                 obj,
@@ -280,6 +297,7 @@ def subscribed_timeline(request):
                 author=author,
                 local_url=local_url,
                 reactions=reactions.get(obj.get("id")),
+                shared_by=shared_by,
             )
         )
     context = {

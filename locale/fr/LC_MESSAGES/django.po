@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-18 00:01+0200\n"
+"POT-Creation-Date: 2026-08-18 07:45+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -1201,6 +1201,11 @@ msgstr "Public"
 msgctxt "who may read a post"
 msgid "Followers"
 msgstr "Abonnés"
+
+#: moviebuff/templates/moviebuff/partials/activity_card.html
+#, python-format
+msgid "<a href=\"%(url)s\">%(name)s</a> shared this"
+msgstr "<a href=\"%(url)s\">%(name)s</a> a partagé"
 
 #: moviebuff/templates/moviebuff/partials/activity_card.html
 #, python-format

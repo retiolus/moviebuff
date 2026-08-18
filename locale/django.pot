@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-18 00:01+0200\n"
+"POT-Creation-Date: 2026-08-18 07:45+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1152,6 +1152,11 @@ msgstr ""
 #: moviebuff/templates/moviebuff/partials/activity_byline.html
 msgctxt "who may read a post"
 msgid "Followers"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/partials/activity_card.html
+#, python-format
+msgid "<a href=\"%(url)s\">%(name)s</a> shared this"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/partials/activity_card.html

@@ -256,6 +256,15 @@ Notes gathered this way feed the "subscribed" timeline and the remote profile's 
 
 A `Like` or an `Announce` on a local note is kept whoever left it — somebody who likes a post is not somebody this server follows — and published by the note's `likes` and `shares` collections (ActivityPub §5.7 and §5.8). A mark naming a note this server does not serve is acknowledged and dropped, so the collections cannot be filled with marks on objects nobody here published; the same mark twice leaves one row, keyed on its id; and an `Undo` takes back only what its own sender left.
 
+An `Announce` naming a post on some *third* server is not a mark on anything of ours — it is the boost itself, and it reaches the timeline of everyone who follows the account that sent it. Four things are true of one that is kept:
+
+- **The post is read from its own address**, never from a copy the boost carried. An `Announce` is not a licence to publish under the name of the account it names, and an embedded object is whatever the booster's server chose to write. The author it claims must live on the same host as the post, or the boost is dropped.
+- **It is stored under whoever wrote it**, not under whoever passed it on, so a page of somebody's films holds what they watched. The card names the author, and says above it who shared it.
+- **Only a note that marks a title is kept.** A boost carries whatever its author felt like boosting; a movie log is not a place to store strangers' posts about anything at all, and one about nothing we catalogue is acknowledged and dropped without being stored.
+- **Nobody's reading list arrives unasked.** The account that sent it has to be one somebody here follows, and that is checked before any fetch — otherwise a stranger could make this server dial an address of their choosing. A post by an account the reader already follows is left out of their timeline, since it reaches them attributed to its author anyway.
+
+An `Undo` of the `Announce` drops the boost and leaves the post, which was never the booster's to withdraw. A `Delete` from the author drops both.
+
 ### Answering, liking and boosting from here
 
 The same three verbs go the other way. `POST /posts/like`, `POST /posts/boost` and `POST /posts/reply` are the endpoints behind the strip of controls under every post, and each refuses any note this server does not already hold — otherwise a form field would be choosing the address the server signs a request to.

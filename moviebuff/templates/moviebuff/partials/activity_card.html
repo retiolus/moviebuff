@@ -20,6 +20,18 @@ a frame with the post rather than sitting under it.
 {% endcomment %}
 <div class="{{ outer_class }} activity-card">
     <div class="activity-post">
+    {% if card.shared_by %}
+    {% comment %}Above the byline, not inside it: this says why the post is on
+    the reader's screen, and the byline says who wrote it. Written the other way
+    round, the two names read as one and the post looks like the sharer's.
+
+    Set in the indent the avatar leaves, so the line hangs over the card rather
+    than starting a column of its own.{% endcomment %}
+    <p class="activity-shared">
+        <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
+        {% blocktranslate with name=card.shared_by.name url=card.shared_by.url trimmed %}<a href="{{ url }}">{{ name }}</a> shared this{% endblocktranslate %}
+    </p>
+    {% endif %}
     {% include 'moviebuff/partials/activity_byline.html' with card=card author=card.author created=card.created visibility=card.visibility %}
 
     <div class="activity-body">
