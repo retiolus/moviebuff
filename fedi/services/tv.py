@@ -23,6 +23,7 @@ from fedi.services.pieces import (
     WIRE_WISHLIST,
     catalogue_href,
     mark_in,
+    tags_in,
 )
 from fedi.utils import absolute_url
 from moviebuff.catalogues import CATALOGUES, TV, catalogue_urls
@@ -204,8 +205,8 @@ def level_of(subject) -> str | None:
 
 def tv_reference(obj: dict) -> tuple[str, str]:
     """Return the address and name of the subject a note's ``tag`` points at."""
-    for tag in obj.get("tag") or []:
-        if isinstance(tag, dict) and tag.get("type") in TV_TAG_TYPES:
+    for tag in tags_in(obj):
+        if tag.get("type") in TV_TAG_TYPES:
             href = tag.get("href")
             name = tag.get("name")
             return (
@@ -238,8 +239,8 @@ def note_subject(obj: dict) -> dict:
     level = identity.get("type")
     if level not in LEVEL_TYPES:
         level = ""
-        for tag in obj.get("tag") or []:
-            if isinstance(tag, dict) and tag.get("type") in TV_TAG_TYPES:
+        for tag in tags_in(obj):
+            if tag.get("type") in TV_TAG_TYPES:
                 level = TYPE_LEVELS[tag["type"]]
                 break
     return {

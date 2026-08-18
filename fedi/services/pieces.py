@@ -61,15 +61,53 @@ RATING_BEST = 5
 RATING_WORST = 0
 
 
+def listed(carried) -> list[dict]:
+    """Return what a peer sent as a list, whether it sent one or a list of them.
+
+    A catalogue writes a single object where it has one thing to say and a list
+    where it has several — ``tag`` one way, ``relatedWith`` the other, and each
+    of them the other way on a different post. Reading either shape as only the
+    one this server happens to write is how a mark, or the work it is about,
+    goes missing without a word.
+    """
+    if isinstance(carried, dict):
+        carried = [carried]
+    if not isinstance(carried, list):
+        return []
+    return [item for item in carried if isinstance(item, dict)]
+
+
+def tags_in(note: dict) -> list[dict]:
+    """Return the tags a note carries."""
+    return listed(note.get("tag"))
+
+
+def catalogue_tag(note: dict) -> dict:
+    """Return the one catalogue entry a note's ``tag`` names, if it names one."""
+    for tag in tags_in(note):
+        if tag.get("type") not in CATALOGUE_TYPES:
+            continue
+        if isinstance(tag.get("href"), str) and tag["href"]:
+            return tag
+    return {}
+
+
 def catalogue_href(note: dict) -> str:
     """Return the address of the one catalogue entry a note's ``tag`` names."""
-    for tag in note.get("tag") or []:
-        if not isinstance(tag, dict) or tag.get("type") not in CATALOGUE_TYPES:
-            continue
-        href = tag.get("href")
-        if isinstance(href, str) and href:
-            return href
-    return ""
+    return catalogue_tag(note).get("href", "")
+
+
+def tag_image(note: dict) -> str:
+    """Return the cover a catalogue peer hangs on the work its note names.
+
+    The only picture such a note carries: a catalogue draws the work's own card
+    rather than attaching a poster to the post, so without this a mark from one
+    is a card with a hole where the film should be.
+    """
+    image = catalogue_tag(note).get("image")
+    if isinstance(image, dict):
+        image = image.get("url")
+    return image if isinstance(image, str) else ""
 
 
 def related_pieces(note: dict, status: str) -> list[dict]:
@@ -158,16 +196,9 @@ class Mark(NamedTuple):
 def pieces_in(note: dict) -> list[dict]:
     """Return the pieces a note carries, whether it sent one or a list of them.
 
-    A catalogue's older posts carry a single object where its newer ones carry a
-    list, and a mark read from only one of the two shapes is a mark lost for
-    every post written before the other.
+    See :func:`listed`: a catalogue is free to send either shape, and does.
     """
-    carried = note.get("relatedWith")
-    if isinstance(carried, dict):
-        carried = [carried]
-    if not isinstance(carried, list):
-        return []
-    return [piece for piece in carried if isinstance(piece, dict)]
+    return listed(note.get("relatedWith"))
 
 
 def mark_in(note: dict) -> Mark:

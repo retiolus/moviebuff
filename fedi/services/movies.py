@@ -16,7 +16,6 @@ from django.utils.dateparse import parse_date, parse_datetime
 from connectors.tmdb_connector import TMDbConnector
 from fedi.models import FediRemoteActor, FediRemoteReview
 from fedi.services.pieces import (
-    CATALOGUE_TYPES,
     MOVIE_TYPE,
     RATING_BEST,
     RATING_WORST,
@@ -24,6 +23,7 @@ from fedi.services.pieces import (
     WIRE_WISHLIST,
     catalogue_href,
     mark_in,
+    tags_in,
 )
 from fedi.utils import absolute_url, ensure_movie, fetch_ap_object
 from fedi.utils_remote import local_movie, local_movie_id
@@ -123,8 +123,18 @@ def _movie_from_identifiers(obj: dict) -> Movie | None:
             tmdb_poster_path="",
         )
     _remember_the_rest(movie, ids)
-    # Without a TMDb identifier we cannot enrich metadata, but we still return
-    # the ensured ``Movie`` instance.
+    return enrich_from_tmdb(movie)
+
+
+def enrich_from_tmdb(movie: Movie) -> Movie:
+    """Fill in from TMDB what the payload a film arrived in did not say.
+
+    A peer's document names the film; it does not describe it the way this
+    catalogue describes one, and a film with no poster and no date is a film
+    that draws as a grey rectangle on every page it appears on. Only empty
+    fields are filled, and a film with no TMDB id is returned as it stands —
+    there is nothing to ask.
+    """
     if not movie.tmdb_id:
         return movie
     if movie.title and movie.overview and movie.release_date and movie.tmdb_poster_path:
@@ -159,8 +169,8 @@ def _movie_reference(obj: dict) -> str:
     another kind is left alone: its pieces regard a show, and a show resolved as
     a film would catalogue a second film that nobody watched.
     """
-    for tag in obj.get("tag") or []:
-        if not isinstance(tag, dict) or tag.get("type") != MOVIE_TYPE:
+    for tag in tags_in(obj):
+        if tag.get("type") != MOVIE_TYPE:
             continue
         href = tag.get("href")
         if isinstance(href, str) and href:
@@ -198,8 +208,10 @@ def _movie_from_reference(reference: str, *, allow_fetch: bool) -> Movie | None:
     if data.get("id") != reference:
         return None
     # An address read off a piece says nothing about what stands at it, so what
-    # stands there says it: a catalogue entry that is not a film is not one.
-    if data.get("type") in CATALOGUE_TYPES - {MOVIE_TYPE}:
+    # stands there says it. A catalogue holds more kinds of thing than this one
+    # does — books, records, games — and none of them is a film however many
+    # identifiers it carries.
+    if data.get("type") != MOVIE_TYPE:
         return None
     return _movie_from_catalogue_object(data)
 
@@ -295,13 +307,11 @@ def _movie_from_catalogue_object(data: dict) -> Movie | None:
         return None
     movie = _resolve_any(ids)
     if movie is None:
-        name = data.get("name")
-        summary = data.get("summary")
         movie = ensure_movie(
             tmdb_id=_as_int(ids.get("tmdb")),
             imdb_id=ids.get("imdb", ""),
-            title=name if isinstance(name, str) else "",
-            overview=summary if isinstance(summary, str) else "",
+            title=_said(data, "name", "title", "display_title"),
+            overview=_said(data, "summary", "description", "brief"),
             tmdb_poster_path="",
         )
     _remember_the_rest(movie, ids)
@@ -310,7 +320,21 @@ def _movie_from_catalogue_object(data: dict) -> Movie | None:
         # that names no catalogue is a peer's own page worth remembering.
         if not ids_in(MOVIE, [url]):
             remember_alias(movie, url)
-    return movie
+    return enrich_from_tmdb(movie)
+
+
+def _said(data: dict, *keys: str) -> str:
+    """Return the first of those a catalogue's document actually filled in.
+
+    Every catalogue spells a title its own way — ``name`` is ActivityStreams',
+    ``title`` and ``display_title`` are NeoDB's — and a film read under the
+    wrong spelling is catalogued here with no title at all.
+    """
+    for key in keys:
+        value = data.get(key)
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    return ""
 
 
 def release_date_of(movie: Movie):

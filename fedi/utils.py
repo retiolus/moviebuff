@@ -33,6 +33,13 @@ from .models import FediActivity, FediDelivery, FediFollower
 
 AP_MEDIA_TYPE = 'application/ld+json; profile="https://www.w3.org/ns/activitystreams"'
 
+# What this server asks for when it fetches a document from a peer. Both
+# spellings, because a server is free to recognise only one of them: NeoDB
+# answers the first with its catalogue entry and the second with a web page,
+# and a film asked for the wrong way comes back as 28 kB of HTML that parses
+# as nothing at all.
+AP_ACCEPT = f"application/activity+json, {AP_MEDIA_TYPE}"
+
 # The namespace this server's own terms live under. One spelling for all of
 # them: a term only means anything if it means the same thing on every instance.
 MOVIEBUFF_NS = "https://moviebuff.social/ns#"
@@ -404,7 +411,7 @@ def fetch_ap_object(url: str) -> dict | None:
         log_evt("remote.object.refused", target_url=url)
         return None
     headers = {
-        "Accept": AP_MEDIA_TYPE,
+        "Accept": AP_ACCEPT,
         "User-Agent": settings.ACTIVITYPUB_USER_AGENT,
     }
     try:
@@ -507,7 +514,7 @@ def fetch_actor(actor_id: str) -> dict:
         log_evt("actor.fetch.refused", remote_actor=actor_id, target_url=actor_id)
         raise HttpSignatureError(f"Refusing to fetch actor {actor_id}")
     headers = {
-        "Accept": AP_MEDIA_TYPE,
+        "Accept": AP_ACCEPT,
         "User-Agent": settings.ACTIVITYPUB_USER_AGENT,
     }
     log_evt(
@@ -792,7 +799,7 @@ def build_signed_headers(actor, url: str, body: bytes, method: str = "post") -> 
             f'headers="(request-target) host date digest content-type",signature="{signature}"'
         ),
         "Content-Type": AP_MEDIA_TYPE,
-        "Accept": AP_MEDIA_TYPE,
+        "Accept": AP_ACCEPT,
         "User-Agent": settings.ACTIVITYPUB_USER_AGENT,
     }
     return headers, signed_string

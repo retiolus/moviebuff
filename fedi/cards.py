@@ -35,7 +35,7 @@ from .services.movies import (
     review_of,
     watched_date_of,
 )
-from .services.pieces import mark_in
+from .services.pieces import mark_in, tag_image, tags_in
 from .services.tv import (
     WIRE_COMPLETE,
     WIRE_PROGRESS,
@@ -171,11 +171,8 @@ def note_movie(obj: dict) -> tuple[str, str]:
     ``movie_tag`` puts both on every note we emit, so a movie we do not hold
     locally can still be named and pointed at rather than left blank.
     """
-    tags = obj.get("tag")
-    if not isinstance(tags, list):
-        return "", ""
-    for tag in tags:
-        if not isinstance(tag, dict) or tag.get("type") != MOVIE_TYPE:
+    for tag in tags_in(obj):
+        if tag.get("type") != MOVIE_TYPE:
             continue
         name = tag.get("name")
         href = tag.get("href")
@@ -387,7 +384,9 @@ def build_card(
         "year": year,
         "details": details,
         "href": href,
-        "poster": movie.poster_url_small if movie else _attachment_url(obj),
+        # A peer of ours attaches the poster to the post; a catalogue hangs it
+        # on the work its ``tag`` names and attaches nothing.
+        "poster": movie.poster_url_small if movie else (_attachment_url(obj) or tag_image(obj)),
         "rating": rating,
         "review": review,
         "watched_date": watched_date,
@@ -452,7 +451,9 @@ def _tv_card(
         }
         href = tag_href or obj.get("url") or note_id
         local_href = ""
-        poster = _attachment_url(obj)
+        # As a film's card does it: a catalogue hangs the cover on the work its
+        # ``tag`` names rather than attaching it to the post.
+        poster = _attachment_url(obj) or tag_image(obj)
 
     state = WIRE_STATE_DISPLAY.get(watch_state_of(obj), "")
     rating = rating_of(obj)
