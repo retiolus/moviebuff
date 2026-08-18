@@ -1,0 +1,203 @@
+"""A season still airing is finished on the day its last episode is watched."""
+
+from datetime import timedelta
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase, override_settings
+from django.urls import reverse
+from django.utils import timezone
+
+from fedi.models import FediActivity
+from tv.models import TvEpisode, TvSeason, TvShow, TvWatch
+from tv.selectors import logged_watch
+from tv.services import carry_completion_up, quick_watch, set_watched
+
+
+class SeasonFollowsItsEpisodesTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user("alice", password="pwd")
+        self.show = TvShow.objects.create(tmdb_id=1396, title="Grand Blue Dreaming")
+        self.season = TvSeason.objects.create(
+            show=self.show, season_number=2, episode_count=3
+        )
+        self.episodes = [
+            TvEpisode.objects.create(season=self.season, episode_number=n)
+            for n in (1, 2, 3)
+        ]
+        self.started = timezone.now() - timedelta(days=5)
+        self.finished = timezone.now() - timedelta(days=1)
+
+    def mark_season(self, episodes, when):
+        """Mark the season watched with only what has aired so far ticked."""
+        return set_watched(
+            self.user,
+            self.season,
+            episodes_watched=episodes,
+            watched_date=when,
+            rating=3.5,
+        )
+
+    def watch(self, episode, when):
+        TvWatch.objects.create(user=self.user, episode=episode, watched_date=when)
+        carry_completion_up(self.user, episode)
+
+    def season_date(self):
+        return logged_watch(self.season, self.user).watched_date
+
+    def test_a_season_finished_later_is_dated_by_its_last_episode(self):
+        self.mark_season(self.episodes[:2], self.started)
+
+        self.watch(self.episodes[2], self.finished)
+
+        self.assertEqual(self.season_date(), self.finished)
+
+    def test_a_season_still_short_of_its_end_keeps_the_day_it_was_marked(self):
+        self.mark_season(self.episodes[:1], self.started)
+
+        self.watch(self.episodes[1], self.finished)
+
+        self.assertEqual(self.season_date(), self.started)
+
+    def test_the_date_only_ever_moves_forward(self):
+        self.mark_season(self.episodes, self.finished)
+
+        self.watch(self.episodes[0], self.started)
+
+        self.assertEqual(self.season_date(), self.finished)
+
+    def test_a_season_nobody_marked_is_not_marked_by_finishing_it(self):
+        for episode in self.episodes:
+            self.watch(episode, self.finished)
+
+        # Ticking episodes is progress, not a claim on the season.
+        self.assertIsNone(logged_watch(self.season, self.user))
+
+    def test_re_opening_the_picker_no_longer_re_saves_the_stale_date(self):
+        self.mark_season(self.episodes[:2], self.started)
+        quick_watch(self.user, self.episodes[2])
+
+        # The picker offers the date already on the viewing, which is the day
+        # the run was started, not the day it was finished.
+        self.mark_season(self.episodes, self.started)
+
+        self.assertGreater(self.season_date(), self.started)
+
+    def test_a_show_finished_later_follows_its_last_episode_too(self):
+        set_watched(
+            self.user,
+            self.show,
+            episodes_watched=self.episodes[:2],
+            watched_date=self.started,
+        )
+
+        self.watch(self.episodes[2], self.finished)
+
+        self.assertEqual(logged_watch(self.show, self.user).watched_date, self.finished)
+
+    def test_specials_left_unwatched_do_not_hold_a_show_open(self):
+        specials = TvSeason.objects.create(
+            show=self.show, season_number=0, episode_count=1
+        )
+        TvEpisode.objects.create(season=specials, episode_number=1)
+        set_watched(
+            self.user,
+            self.show,
+            episodes_watched=self.episodes[:2],
+            watched_date=self.started,
+        )
+
+        self.watch(self.episodes[2], self.finished)
+
+        self.assertEqual(logged_watch(self.show, self.user).watched_date, self.finished)
+
+    def test_an_import_leaves_the_date_it_was_given(self):
+        self.mark_season(self.episodes[:2], self.started)
+        TvWatch.objects.create(
+            user=self.user, episode=self.episodes[2], watched_date=self.finished
+        )
+
+        set_watched(
+            self.user,
+            self.season,
+            episodes_watched=self.episodes,
+            watched_date=self.started,
+            fill_only=True,
+        )
+
+        self.assertEqual(self.season_date(), self.started)
+
+
+class CorrectingAnEpisodeDateTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user("bob", password="pwd")
+        self.client.force_login(self.user)
+        self.show = TvShow.objects.create(tmdb_id=42, title="Severance")
+        self.season = TvSeason.objects.create(
+            show=self.show, season_number=1, episode_count=1
+        )
+        self.episode = TvEpisode.objects.create(season=self.season, episode_number=1)
+
+    def test_correcting_an_episode_moves_the_season_it_finished(self):
+        set_watched(
+            self.user,
+            self.season,
+            episodes_watched=[self.episode],
+            watched_date=timezone.now() - timedelta(days=9),
+        )
+        watch = TvWatch.objects.get(user=self.user, episode=self.episode)
+
+        self.client.post(
+            reverse("tv_edit_watch", args=[watch.id]),
+            {"watched_date": timezone.localdate().isoformat(), "rating": "", "review": ""},
+        )
+
+        self.assertEqual(
+            logged_watch(self.season, self.user).watched_date.date(),
+            timezone.localdate(),
+        )
+
+
+@override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
+class TheCorrectionTravelsTests(TestCase):
+    """The wrong date was wrong on every server it had reached, not only here."""
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_user("carol", password="pwd")
+        self.show = TvShow.objects.create(tmdb_id=7, title="Grand Blue Dreaming")
+        self.season = TvSeason.objects.create(
+            show=self.show, season_number=2, episode_count=2
+        )
+        self.episodes = [
+            TvEpisode.objects.create(season=self.season, episode_number=n)
+            for n in (1, 2)
+        ]
+
+    def test_the_note_says_the_day_the_season_was_finished(self):
+        started = timezone.now() - timedelta(days=4)
+        finished = timezone.now() - timedelta(days=1)
+        set_watched(
+            self.user,
+            self.season,
+            episodes_watched=self.episodes[:1],
+            watched_date=started,
+            rating=3.5,
+        )
+
+        TvWatch.objects.create(
+            user=self.user, episode=self.episodes[1], watched_date=finished
+        )
+        carry_completion_up(self.user, self.episodes[1])
+
+        entry = logged_watch(self.season, self.user)
+        latest = (
+            FediActivity.objects.filter(object_id=entry.ap_object_id)
+            .order_by("-id")
+            .first()
+        )
+        # One note, rewritten in place — the same object a peer already holds,
+        # so the correction reaches them as an Update rather than as a second
+        # viewing of the same season.
+        self.assertEqual(latest.payload["object"]["startTime"], finished.isoformat())
+        self.assertEqual(
+            FediActivity.objects.filter(object_id=entry.ap_object_id).count(), 1
+        )

@@ -43,6 +43,7 @@ from .selectors import (
     watched_episode_counts,
 )
 from .services import (
+    carry_completion_up,
     clear_shelf,
     ensure_season,
     ensure_show,
@@ -496,6 +497,11 @@ def _log_viewing(request, subject, entry):
         form = TvWatchForm(request.POST, instance=entry)
         if form.is_valid():
             form.save()
+            if isinstance(subject, TvEpisode):
+                # A date corrected on an episode moves the season it finished.
+                # A date corrected on the season itself is the member telling us
+                # when they finished it, and is left where they put it.
+                carry_completion_up(request.user, subject)
             messages.success(request, _("Your log has been saved."))
             return redirect(_subject_url(subject))
         messages.error(request, _("Your log could not be saved, please check the form."))
