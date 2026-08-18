@@ -32,19 +32,13 @@ class OutboxTests(TestCase):
             )
 
     def test_outbox_collection(self):
-        response = self.client.get(
-            "/users/alice/outbox", HTTP_ACCEPT="application/activity+json"
-        )
+        response = self.client.get("/users/alice/outbox", HTTP_ACCEPT="application/activity+json")
         self.assertEqual(response.status_code, 200)
         data = response.json()
         self.assertEqual(data["type"], "OrderedCollection")
         self.assertEqual(data["totalItems"], 3)
-        self.assertEqual(
-            data["first"], "https://example.com/users/alice/outbox?page=1"
-        )
-        self.assertEqual(
-            data["last"], "https://example.com/users/alice/outbox?page=1"
-        )
+        self.assertEqual(data["first"], "https://example.com/users/alice/outbox?page=1")
+        self.assertEqual(data["last"], "https://example.com/users/alice/outbox?page=1")
 
     def test_outbox_page(self):
         response = self.client.get(
@@ -54,15 +48,9 @@ class OutboxTests(TestCase):
         data = response.json()
         self.assertEqual(data["type"], "OrderedCollectionPage")
         self.assertEqual(len(data["orderedItems"]), 3)
-        self.assertEqual(
-            data["orderedItems"][0]["id"], "https://example.com/activities/2"
-        )
-        self.assertEqual(
-            data["orderedItems"][1]["id"], "https://example.com/activities/1"
-        )
-        self.assertEqual(
-            data["orderedItems"][2]["id"], "https://example.com/activities/0"
-        )
+        self.assertEqual(data["orderedItems"][0]["id"], "https://example.com/activities/2")
+        self.assertEqual(data["orderedItems"][1]["id"], "https://example.com/activities/1")
+        self.assertEqual(data["orderedItems"][2]["id"], "https://example.com/activities/0")
 
     def test_outbox_followers_visibility(self):
         FediActivity.objects.create(
@@ -103,4 +91,3 @@ class OutboxTests(TestCase):
         ids = [item["id"] for item in data["orderedItems"]]
         self.assertIn("https://example.com/activities/priv", ids)
         self.assertEqual(len(data["orderedItems"]), 4)
-

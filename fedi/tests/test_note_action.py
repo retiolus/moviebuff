@@ -36,9 +36,7 @@ class EmittedNoteTests(TestCase):
         return FediActivity.objects.order_by("-id").first().payload["object"]
 
     def test_a_viewing_says_what_it_is(self):
-        Watched.objects.create(
-            user=self.user, movie=self.movie, watched_date=timezone.now()
-        )
+        Watched.objects.create(user=self.user, movie=self.movie, watched_date=timezone.now())
         self.assertEqual(self._last_note()[ACTION_FIELD], WATCHED)
 
     def test_a_watchlist_entry_says_what_it_is(self):

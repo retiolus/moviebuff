@@ -23,9 +23,7 @@ class FollowNextTests(TestCase):
         profile = self.alice.userprofile
         profile.fedi_enabled = True
         profile.save()
-        FediRemoteActor.objects.create(
-            id=REMOTE_ID, username="charlie", host="remote.example"
-        )
+        FediRemoteActor.objects.create(id=REMOTE_ID, username="charlie", host="remote.example")
         self.client.force_login(self.alice)
         self.url = reverse("follow_remote", args=["remote.example", "charlie"])
         self.here = reverse("following", args=["alice"])

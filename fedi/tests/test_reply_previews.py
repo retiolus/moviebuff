@@ -82,9 +82,7 @@ class ReplyBandTests(TestCase):
         movie = Movie.objects.create(
             tmdb_id=1, title="The Movie", overview="", release_date="2020-01-01"
         )
-        Watched.objects.create(
-            user=self.user, movie=movie, watched_date=timezone.now()
-        )
+        Watched.objects.create(user=self.user, movie=movie, watched_date=timezone.now())
         self.page = f"/users/{self.user.username}?tab=activity"
         self.note_id = self.user.fediactor.activities.first().payload["object"]["id"]
 

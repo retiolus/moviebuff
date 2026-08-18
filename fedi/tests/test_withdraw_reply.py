@@ -80,9 +80,7 @@ class WithdrawReplyTests(TestCase):
         reply = self.mine()
         with patch("fedi.tasks.send_to_actor.delay"):
             withdraw_reply(self.actor, reply)
-        published = FediActivity.objects.get(
-            type="Create", payload__object__id=reply.ap_id
-        )
+        published = FediActivity.objects.get(type="Create", payload__object__id=reply.ap_id)
         self.assertIsNotNone(published.deleted_at)
 
     def test_the_server_it_was_sent_to_is_told(self):
@@ -113,9 +111,7 @@ class WithdrawReplyTests(TestCase):
     def test_a_withdrawn_answer_leaves_the_thread(self):
         reply = self.mine()
         with patch("fedi.tasks.send_to_actor.delay"):
-            self.client.post(
-                "/posts/reply/delete", {"reply": reply.id, "next": "/local"}
-            )
+            self.client.post("/posts/reply/delete", {"reply": reply.id, "next": "/local"})
         response = self.client.get(f"/notes/{self.note_uuid}")
         self.assertNotContains(response, "So did I")
 
@@ -127,9 +123,7 @@ class WithdrawReplyTests(TestCase):
         self.assertIsNone(theirs.deleted_at)
 
     def test_the_endpoint_refuses_an_answer_that_is_not_there(self):
-        self.assertEqual(
-            self.client.post("/posts/reply/delete", {"reply": 9999}).status_code, 404
-        )
+        self.assertEqual(self.client.post("/posts/reply/delete", {"reply": 9999}).status_code, 404)
         self.assertEqual(
             self.client.post("/posts/reply/delete", {"reply": "nonsense"}).status_code,
             404,

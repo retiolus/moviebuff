@@ -61,18 +61,14 @@ class UnfollowTests(TestCase):
         self._remote_following(remote_id)
         self.client.force_login(self.alice)
         with self.captureOnCommitCallbacks(execute=True):
-            resp = self.client.post(
-                reverse("unfollow_remote", args=["remote.example", "charlie"])
-            )
+            resp = self.client.post(reverse("unfollow_remote", args=["remote.example", "charlie"]))
         self.assertRedirects(
             resp,
             reverse("remote_profile", args=["remote.example", "charlie"]),
             fetch_redirect_response=False,
         )
         self.assertFalse(
-            FediFollowing.objects.filter(
-                actor=self.alice_actor, remote_actor_id=remote_id
-            ).exists()
+            FediFollowing.objects.filter(actor=self.alice_actor, remote_actor_id=remote_id).exists()
         )
         mock_post.assert_called_once()
         undo = mock_post.call_args.args[2]
@@ -89,8 +85,6 @@ class UnfollowTests(TestCase):
         with self.captureOnCommitCallbacks(execute=True):
             delete_following(self.alice_actor, remote_id)
         self.assertFalse(
-            FediFollowing.objects.filter(
-                actor=self.alice_actor, remote_actor_id=remote_id
-            ).exists()
+            FediFollowing.objects.filter(actor=self.alice_actor, remote_actor_id=remote_id).exists()
         )
         mock_post.assert_not_called()

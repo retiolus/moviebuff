@@ -43,4 +43,3 @@ class FanoutAsyncTests(TestCase):
         task_mock.assert_not_called()
         delivery = FediDelivery.objects.get(activity=activity, follower=follower)
         self.assertEqual(delivery.status, FediDelivery.QUEUED)
-

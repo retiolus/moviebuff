@@ -73,9 +73,10 @@ class IncomingReplyTests(TestCase):
             HTTP_SIGNATURE="sig",
         )
         signer = signer or actor_doc()
-        with patch("fedi.tasks.verify_http_signature") as verify, patch(
-            "fedi.views.process_inbox_activity.delay"
-        ) as queued:
+        with (
+            patch("fedi.tasks.verify_http_signature") as verify,
+            patch("fedi.views.process_inbox_activity.delay") as queued,
+        ):
             verify.return_value = (signer, f"{signer['id']}#main-key")
             queued.side_effect = lambda rec_id: process_inbox_activity(rec_id)
             return inbox(req, "alice")
@@ -111,9 +112,7 @@ class IncomingReplyTests(TestCase):
     def test_the_note_page_shows_it_and_counts_it(self):
         self.deliver(self.reply_activity("https://mamot.example/notes/1", NOTE_ID))
 
-        page = self.client.get(
-            reverse("note_object", args=[NOTE_ID.rsplit("/", 1)[-1]])
-        )
+        page = self.client.get(reverse("note_object", args=[NOTE_ID.rsplit("/", 1)[-1]]))
         self.assertContains(page, "C VRAI.")
         self.assertContains(page, "1 reply")
         self.assertNotContains(page, "No replies yet")
@@ -150,9 +149,7 @@ class IncomingReplyTests(TestCase):
     def test_an_edit_replaces_the_text(self):
         self.deliver(self.reply_activity("https://mamot.example/notes/1", NOTE_ID))
         self.deliver(
-            self.reply_activity(
-                "https://mamot.example/notes/1", NOTE_ID, "c faux", type="Update"
-            )
+            self.reply_activity("https://mamot.example/notes/1", NOTE_ID, "c faux", type="Update")
         )
 
         reply = FediReply.objects.get()
@@ -174,9 +171,7 @@ class IncomingReplyTests(TestCase):
         )
 
         self.assertIsNotNone(FediReply.objects.get().deleted_at)
-        page = self.client.get(
-            reverse("note_object", args=[NOTE_ID.rsplit("/", 1)[-1]])
-        )
+        page = self.client.get(reverse("note_object", args=[NOTE_ID.rsplit("/", 1)[-1]]))
         self.assertNotContains(page, "C VRAI.")
 
     def test_nobody_else_may_delete_it(self):

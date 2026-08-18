@@ -14,9 +14,7 @@ class FakeResponse:
     def __init__(self, payload, *, status=200, content_type=AP_CT):
         self.status_code = status
         self.headers = {"Content-Type": content_type}
-        self.content = (
-            payload if isinstance(payload, bytes) else json.dumps(payload).encode()
-        )
+        self.content = payload if isinstance(payload, bytes) else json.dumps(payload).encode()
 
 
 @override_settings(ACTIVITYPUB_USER_AGENT="MovieBuff")

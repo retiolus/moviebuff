@@ -27,14 +27,10 @@ class FollowRequestTests(TestCase):
         profile.fedi_enabled = True
         profile.save()
         self.actor = self.alice.fediactor
-        FediRemoteActor.objects.create(
-            id=REMOTE_ID, username="charlie", host="remote.example"
-        )
+        FediRemoteActor.objects.create(id=REMOTE_ID, username="charlie", host="remote.example")
         self.client.force_login(self.alice)
         self.follow_url = reverse("follow_remote", args=["remote.example", "charlie"])
-        self.state_url = reverse(
-            "follow_state_remote", args=["remote.example", "charlie"]
-        )
+        self.state_url = reverse("follow_state_remote", args=["remote.example", "charlie"])
 
     def _follow(self, **kwargs):
         return self.client.post(self.follow_url, **kwargs)
@@ -49,9 +45,7 @@ class FollowRequestTests(TestCase):
         queued.assert_called_once_with(following.id)
 
     def test_follow_resolves_a_known_actor_without_webfinger(self):
-        with patch("fedi.views.discover_actor") as discover, patch(
-            "fedi.tasks.send_follow.delay"
-        ):
+        with patch("fedi.views.discover_actor") as discover, patch("fedi.tasks.send_follow.delay"):
             self._follow()
         discover.assert_not_called()
 
@@ -119,13 +113,9 @@ class FollowRequestTests(TestCase):
             follow_ap_id="https://example.com/follows/1",
         )
         with patch("fedi.tasks.send_undo_follow.delay"):
-            resp = self.client.post(
-                reverse("unfollow_remote", args=["remote.example", "charlie"])
-            )
+            resp = self.client.post(reverse("unfollow_remote", args=["remote.example", "charlie"]))
         notices = [str(m) for m in get_messages(resp.wsgi_request)]
         self.assertIn("Follow request to @charlie@remote.example withdrawn.", notices)
         self.assertFalse(
-            FediFollowing.objects.filter(
-                actor=self.actor, remote_actor_id=REMOTE_ID
-            ).exists()
+            FediFollowing.objects.filter(actor=self.actor, remote_actor_id=REMOTE_ID).exists()
         )

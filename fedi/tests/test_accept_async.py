@@ -47,12 +47,12 @@ class AcceptAsyncTests(TestCase):
             content_type=AP_CT,
             HTTP_SIGNATURE="sig",
         )
-        with resolving_publicly(), patch(
-            "fedi.tasks.verify_http_signature"
-        ) as mock_verify, patch("fedi.views.process_inbox_activity.delay") as mock_proc:
-            mock_verify.return_value = (
-                {"id": self.remote_actor}, f"{self.remote_actor}#main-key"
-            )
+        with (
+            resolving_publicly(),
+            patch("fedi.tasks.verify_http_signature") as mock_verify,
+            patch("fedi.views.process_inbox_activity.delay") as mock_proc,
+        ):
+            mock_verify.return_value = ({"id": self.remote_actor}, f"{self.remote_actor}#main-key")
             mock_proc.side_effect = lambda aid: process_inbox_activity(aid)
             resp = inbox(req, "alice")
         self.assertEqual(resp.status_code, 202)

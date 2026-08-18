@@ -84,9 +84,7 @@ class ThreadedReplyTests(TestCase):
 
     def test_naming_no_answer_still_answers_the_post(self):
         with patch("fedi.tasks.send_to_actor.delay"):
-            self.client.post(
-                "/posts/reply", {"note_id": self.note_id, "content": "First"}
-            )
+            self.client.post("/posts/reply", {"note_id": self.note_id, "content": "First"})
         mine = FediReply.objects.get(author_actor_id=self.actor.actor_id)
         self.assertIsNone(mine.parent_reply_id)
         self.assertEqual(mine.depth, 1)
@@ -96,9 +94,7 @@ class ThreadedReplyTests(TestCase):
         # anywhere on the server could be named.
         elsewhere = peer_answer("https://example.com/notes/2")
         self.assertEqual(self.answer_the_answer(elsewhere).status_code, 404)
-        self.assertFalse(
-            FediReply.objects.filter(author_actor_id=self.actor.actor_id).exists()
-        )
+        self.assertFalse(FediReply.objects.filter(author_actor_id=self.actor.actor_id).exists())
 
     def test_an_answer_that_was_taken_down_is_refused(self):
         answered = peer_answer(self.note_id)

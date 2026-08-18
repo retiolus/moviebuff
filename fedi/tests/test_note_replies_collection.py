@@ -101,18 +101,14 @@ class NoteRepliesCollectionTests(TestCase):
         collections = note_collections(NOTE_UUID)
 
         self.assertEqual(set(collections), {"likes", "shares", "replies"})
-        self.assertEqual(
-            collections["replies"]["id"], absolute_url(f"/notes/{NOTE_UUID}/replies")
-        )
+        self.assertEqual(collections["replies"]["id"], absolute_url(f"/notes/{NOTE_UUID}/replies"))
         self.assertEqual(collections["replies"]["type"], "Collection")
 
     def test_a_published_viewing_carries_them(self):
         from movies.models import Movie, Watched
 
         movie = Movie.objects.create(title="Heat", tmdb_id=949)
-        watched = Watched.objects.create(
-            user=self.user, movie=movie, watched_date=timezone.now()
-        )
+        watched = Watched.objects.create(user=self.user, movie=movie, watched_date=timezone.now())
         watched.refresh_from_db()
 
         note = watched.activity.payload["object"]

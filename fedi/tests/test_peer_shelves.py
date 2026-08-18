@@ -189,9 +189,7 @@ class PeerTvShelfTests(PeerShelfTests):
         show = self.series(102, "Older")
         recent = self.film(9, "Recent film")
         self.episode_mark(show, "complete", episode=1, day="2005-04-01T00:00:00+00:00")
-        self.watched_film(
-            recent, day=(timezone.now() - timedelta(days=2)).isoformat()
-        )
+        self.watched_film(recent, day=(timezone.now() - timedelta(days=2)).isoformat())
         self.assertEqual(
             [card["title"] for card in peer_shelves(self.peer)[WATCHED]],
             ["Recent film", "Older"],
@@ -222,9 +220,7 @@ class PeerShelfViewTests(TestCase):
         self.peer = FediRemoteActor.objects.create(
             id=ACTOR_ID, username="bob", host="peer.example", is_moviebuff=True
         )
-        self.movie = Movie.objects.create(
-            tmdb_id=98, title="Gladiator", tmdb_poster_path="/g.jpg"
-        )
+        self.movie = Movie.objects.create(tmdb_id=98, title="Gladiator", tmdb_poster_path="/g.jpg")
         FediRemoteActivity.objects.create(
             remote_actor=self.peer,
             ap_id=f"{ACTOR_ID}/act/1",

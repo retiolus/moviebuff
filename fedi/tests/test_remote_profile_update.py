@@ -174,9 +174,7 @@ class ForgetRemoteActorTests(TestCase):
             type="Create",
             payload={"object": {"type": "Note", "id": f"{BOB}/notes/1"}},
         )
-        FediFollower.objects.create(
-            actor=self.actor, remote_actor_id=BOB, inbox=f"{BOB}/inbox"
-        )
+        FediFollower.objects.create(actor=self.actor, remote_actor_id=BOB, inbox=f"{BOB}/inbox")
         FediFollowing.objects.create(actor=self.actor, remote_actor_id=BOB)
         FediLike.objects.create(
             parent_note_id="https://example.com/notes/1", ap_id=f"{BOB}/likes/1", actor_id=BOB
@@ -246,9 +244,10 @@ class InboxRoutesProfileChangesTests(TestCase):
             content_type=AP_CT,
             HTTP_SIGNATURE="sig",
         )
-        with patch("fedi.tasks.verify_http_signature") as verify, patch(
-            "fedi.views.process_inbox_activity.delay"
-        ) as queued:
+        with (
+            patch("fedi.tasks.verify_http_signature") as verify,
+            patch("fedi.views.process_inbox_activity.delay") as queued,
+        ):
             verify.return_value = ({"id": BOB}, f"{BOB}#main-key")
             queued.side_effect = lambda rec_id: process_inbox_activity(rec_id)
             return inbox(request, "alice")

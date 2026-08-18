@@ -44,17 +44,13 @@ class TheColumnFollowsThePayloadTests(TestCase):
     """
 
     def setUp(self):
-        self.user = get_user_model().objects.create_user(
-            username="alice", password="pwd"
-        )
+        self.user = get_user_model().objects.create_user(username="alice", password="pwd")
         self.actor = self.user.fediactor
         profile = self.user.userprofile
         profile.fedi_enabled = True
         profile.fedi_rating_review = True
         profile.save()
-        self.movie = Movie.objects.create(
-            title="The Movie", overview="", tmdb_poster_path=""
-        )
+        self.movie = Movie.objects.create(title="The Movie", overview="", tmdb_poster_path="")
 
     def stored(self):
         return FediActivity.objects.get(actor=self.actor)

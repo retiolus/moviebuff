@@ -36,9 +36,12 @@ class FollowAnswerTests(TestCase):
             method="POST",
             path="/inbox",
         )
-        with resolving_publicly(), patch("fedi.utils.requests.get") as mock_get, patch(
-            "fedi.tasks.verify_http_signature"
-        ) as mock_verify, patch("fedi.tasks.deliver_activity.delay"):
+        with (
+            resolving_publicly(),
+            patch("fedi.utils.requests.get") as mock_get,
+            patch("fedi.tasks.verify_http_signature") as mock_verify,
+            patch("fedi.tasks.deliver_activity.delay"),
+        ):
             mock_get.return_value = actor_response(
                 {"id": self.remote_actor, "inbox": "https://remote.example/inbox"}
             )

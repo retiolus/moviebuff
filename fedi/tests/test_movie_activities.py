@@ -49,9 +49,7 @@ class MovieActivityTests(TestCase):
         self.assertTrue(attachment["mediaType"].startswith("image/"))
         self.assertEqual(obj["url"], obj["id"])
         self.assertEqual(obj["attributedTo"], self.user.fediactor.actor_id)
-        self.assertEqual(
-            activity.payload["to"], ["https://www.w3.org/ns/activitystreams#Public"]
-        )
+        self.assertEqual(activity.payload["to"], ["https://www.w3.org/ns/activitystreams#Public"])
         self.assertEqual(activity.payload["cc"], [self.user.fediactor.followers_url])
         self.assertEqual(obj["to"], ["https://www.w3.org/ns/activitystreams#Public"])
         self.assertEqual(obj["cc"], [self.user.fediactor.followers_url])

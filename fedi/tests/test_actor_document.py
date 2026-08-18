@@ -78,9 +78,7 @@ class ActorDocumentTests(TestCase):
         self.assertEqual(document["mb:software"], "moviebuff")
 
     def test_the_day_the_account_opened_travels_with_it(self):
-        self.assertEqual(
-            actor_document(self.user)["published"], self.user.date_joined.isoformat()
-        )
+        self.assertEqual(actor_document(self.user)["published"], self.user.date_joined.isoformat())
 
     def test_search_indexing_follows_being_discoverable(self):
         actor = self.user.fediactor

@@ -191,9 +191,7 @@ class MoviePageFederatedReviewTests(TestCase):
             rating=2.0,
             published="2026-08-11T12:00:00+00:00",
         )
-        record_remote_activity(
-            ACTOR_ID, activity(rewatch, ap_id="https://peer.example/act/2")
-        )
+        record_remote_activity(ACTOR_ID, activity(rewatch, ap_id="https://peer.example/act/2"))
 
         response = self.client.get(reverse("movie_details", args=[self.movie.id]))
 
