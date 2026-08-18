@@ -12,14 +12,13 @@ actor is then fetched to provide basic metadata.
 """
 from __future__ import annotations
 
-from typing import Tuple, Dict, Any
+from typing import Any, Dict, Tuple
 
 import requests
-from django.http import Http404
 from django.conf import settings
+from django.http import Http404
 
 from fedi.utils import fetch_actor
-
 
 ActorInfo = Dict[str, Any]
 

@@ -9,9 +9,9 @@ from django.conf import settings
 from django.core.cache import cache
 from django.utils import timezone
 
-from moviebuff.logs import log_evt
 from fedi import remote_state
 from fedi.models import FediRemoteState
+from moviebuff.logs import log_evt
 
 PER_REQUEST_LIMIT = getattr(settings, "FEDI_SWR_PER_REQUEST_LIMIT", 20)
 

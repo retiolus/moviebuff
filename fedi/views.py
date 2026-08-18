@@ -1,82 +1,31 @@
-from django.conf import settings
-from django.contrib.auth import get_user_model
-from django.contrib.auth.decorators import login_required
-from django.http import JsonResponse, Http404, HttpResponse, StreamingHttpResponse
-from django.urls import reverse
-from django.views.decorators.csrf import csrf_exempt
-from django.views.decorators.http import require_POST
-from django.core.cache import cache
-from django.shortcuts import get_object_or_404, render, redirect
-from django.utils.cache import patch_vary_headers
-from django.utils.safestring import mark_safe
-from django.utils.dateparse import parse_datetime
-from django.utils.encoding import iri_to_uri
-from django.utils.http import url_has_allowed_host_and_scheme
-from django.utils import timezone
-from urllib.parse import urlparse
-from math import ceil
+import json
+import mimetypes
+import re
 from datetime import timedelta
 from functools import wraps
-import json
-import re
-import time
-import uuid
-import logging
-import mimetypes
+from math import ceil
+from urllib.parse import urlparse
+
+from django.conf import settings
+from django.contrib import messages
+from django.contrib.auth import get_user_model
+from django.contrib.auth.decorators import login_required
+from django.core.cache import cache
 from django.db.models import Count, F
 from django.db.models.functions import Coalesce
-from django.db import transaction
-from .models import (
-    FediFollower,
-    FediFollowing,
-    FediActivity,
-    FediReply,
-    FediRemoteState,
-    FediLike,
-    FediMark,
-    FediShare,
-    FediRemoteActor,
-    FediRemoteActivity,
-    FediDelivery,
-    FediInboxActivity,
-)
-from users.models import get_or_create_profile
-from movies.models import Movie
-from .actors.document import actor_document
-from .utils import (
-    HttpSignatureError,
-    absolute_url,
-    verify_http_signature,
-    fetch_actor,
-    is_moviebuff_host,
-    ap_actor,
-    same_host_path,
-    normalize_ap_id,
-    sanitize_remote_html,
-    wants_activitypub,
-    save_activity,
-)
-from .utils_remote import (
-    is_local_iri,
-    local_movie_id,
-    local_movie_id_in,
-)
-from .cards import WATCHED, WATCHLIST, build_card, local_author, remote_author
-from .tasks import (
-    _queue,
-    backfill_posts,
-    deliver_activity,
-    process_inbox_activity,
-    sync_remote_actor_task,
-)
-from .services.movies import ensure_movie_from_note
-from .shelves import peer_shelves
-from .services.notes import note_document
-from .services.remote_sync import actor_defaults, sync_is_due
-from .forms import ReplyDeleteForm, ReplyForm
-from .services.reactions import put_mark, take_mark
-from .services.replies import local_note_activity, post_reply, withdraw_reply
-from .utils_actor import canonicalize_local_actor
+from django.http import Http404, HttpResponse, JsonResponse, StreamingHttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone
+from django.utils.cache import patch_vary_headers
+from django.utils.encoding import iri_to_uri
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.safestring import mark_safe
+from django.utils.translation import gettext as _
+from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_POST
+
+from fedi.actors.services import create_following, delete_following
 from fedi.selectors import (
     FOLLOW_LIST_PAGE_SIZE,
     FOLLOWERS,
@@ -84,18 +33,17 @@ from fedi.selectors import (
     follow_counts,
     follow_panel,
     follow_rows,
-    newest_per_note,
     mark_replies,
+    newest_per_note,
     reactions_for,
     relations_of,
     replies_under,
     shared_rows,
 )
-from fedi.swr import schedule_revalidation
-from fedi.sse import event_stream
-from fedi.actors.services import create_following, delete_following
 from fedi.services.addressing import recipients
 from fedi.services.webfinger import discover_actor
+from fedi.sse import event_stream
+from fedi.swr import schedule_revalidation
 from moviebuff.logs import log_evt
 from moviebuff.pagination import (
     merge_newest_first,
@@ -109,8 +57,50 @@ from moviebuff.shelves import (
     read_shelf,
     shelf_view,
 )
-from django.contrib import messages
-from django.utils.translation import gettext as _
+from movies.models import Movie
+from users.models import get_or_create_profile
+
+from .actors.document import actor_document
+from .cards import WATCHED, WATCHLIST, build_card, local_author, remote_author
+from .forms import ReplyDeleteForm, ReplyForm
+from .models import (
+    FediActivity,
+    FediFollower,
+    FediFollowing,
+    FediInboxActivity,
+    FediLike,
+    FediMark,
+    FediRemoteActivity,
+    FediRemoteActor,
+    FediRemoteState,
+    FediReply,
+    FediShare,
+)
+from .services.movies import ensure_movie_from_note
+from .services.notes import note_document
+from .services.reactions import put_mark, take_mark
+from .services.remote_sync import actor_defaults, sync_is_due
+from .services.replies import local_note_activity, post_reply, withdraw_reply
+from .shelves import peer_shelves
+from .tasks import (
+    _queue,
+    process_inbox_activity,
+    sync_remote_actor_task,
+)
+from .utils import (
+    HttpSignatureError,
+    absolute_url,
+    normalize_ap_id,
+    sanitize_remote_html,
+    verify_http_signature,
+    wants_activitypub,
+)
+from .utils_actor import canonicalize_local_actor
+from .utils_remote import (
+    is_local_iri,
+    local_movie_id,
+    local_movie_id_in,
+)
 
 PAGE_SIZE = 10
 TIMELINE_PAGE_SIZE = 20

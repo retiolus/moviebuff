@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import hashlib
 import json
-from urllib.parse import urlparse
 from datetime import timedelta
+from urllib.parse import urlparse
 
 from django.conf import settings
 from django.utils import timezone

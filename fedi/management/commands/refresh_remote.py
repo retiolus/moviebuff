@@ -3,9 +3,9 @@ import json
 from django.core.management.base import BaseCommand, CommandParser
 
 from fedi.services.refresher import (
+    refresh_actor,
     refresh_recent_replies,
     refresh_reply,
-    refresh_actor,
 )
 
 

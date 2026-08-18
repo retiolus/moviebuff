@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from .models import FediActor, FediFollower, FediActivity, FediDelivery
+from .models import FediActivity, FediActor, FediDelivery, FediFollower
 
 
 class FediActorSerializer(serializers.ModelSerializer):

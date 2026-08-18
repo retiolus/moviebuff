@@ -1,5 +1,7 @@
 import json
+
 from django.core.management.base import BaseCommand, CommandParser
+
 from fedi.services.refresher import refresh_remote_batch
 
 

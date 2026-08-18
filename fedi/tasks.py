@@ -1,38 +1,27 @@
-import time
-import random
-from datetime import timedelta
 import json
+import random
+import time
 import uuid
+from datetime import timedelta
 from types import SimpleNamespace
 from urllib.parse import urlparse
 
+from celery import shared_task
+from celery.exceptions import Retry
 from django.conf import settings
 from django.utils import timezone
 from django.utils.datastructures import CaseInsensitiveMapping
-from celery import shared_task
-from celery.exceptions import Retry
+
+from moviebuff.logs import log_evt
 
 from .models import (
     FediActivity,
     FediActor,
-    FediFollower,
     FediDelivery,
-    FediInboxActivity,
+    FediFollower,
     FediFollowing,
+    FediInboxActivity,
 )
-from .utils import (
-    post_activity,
-    fetch_actor,
-    inbox_for,
-    HttpSignatureError,
-    verify_http_signature,
-    same_host_path,
-    normalize_ap_id,
-    ap_actor,
-    same_actor,
-    save_activity,
-)
-from .utils_actor import canonicalize_local_actor
 from .services.boosts import forget_boost, ingest_boost
 from .services.marks import forget_mark, record_mark
 from .services.profiles import (
@@ -44,8 +33,18 @@ from .services.profiles import (
 )
 from .services.remote_sync import forget_remote_object, record_remote_activity
 from .services.replies import forget_reply, ingest_reply
-from moviebuff.logs import log_evt
-
+from .utils import (
+    HttpSignatureError,
+    ap_actor,
+    fetch_actor,
+    inbox_for,
+    post_activity,
+    same_actor,
+    same_host_path,
+    save_activity,
+    verify_http_signature,
+)
+from .utils_actor import canonicalize_local_actor
 
 # Eight tries on a base of three spans a bit over an hour, which is what a peer
 # needs to be restarted, upgraded or briefly unreachable without a post being

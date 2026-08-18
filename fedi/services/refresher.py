@@ -6,27 +6,24 @@
 # ----------------------------------------------------------------------------
 from __future__ import annotations
 
-import json
-import time
 import hashlib
-from typing import Literal, TypedDict, Optional
-from urllib.parse import urlparse
+import time
+from typing import TypedDict
 
 import requests
 from django.conf import settings
 from django.core.cache import cache
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
-from prometheus_client import Counter, Histogram, Gauge
+from prometheus_client import Counter, Gauge, Histogram
 
-from moviebuff.logs import log_evt
 from fedi import remote_state
-from fedi.models import FediReply, FediRemoteState
+from fedi.models import FediRemoteState, FediReply
 from fedi.services.profiles import refresh_follower_records
-from fedi.utils import normalize_ap_id, signed_get
 from fedi.sse import broadcast
+from fedi.utils import normalize_ap_id, signed_get
 from fedi.views import _sanitize_html
-
+from moviebuff.logs import log_evt
 
 AcceptHeader = (
     'application/ld+json; profile="https://www.w3.org/ns/activitystreams"'

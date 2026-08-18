@@ -1,15 +1,15 @@
 from django.contrib import admin
 
 from .models import (
+    FediActivity,
     FediActor,
+    FediDelivery,
     FediFollower,
     FediFollowing,
-    FediActivity,
-    FediDelivery,
-    FediReply,
     FediLike,
-    FediShare,
     FediRemoteState,
+    FediReply,
+    FediShare,
 )
 
 

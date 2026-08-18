@@ -4,12 +4,11 @@ from __future__ import annotations
 
 from typing import Dict
 
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
 from django.core.exceptions import ImproperlyConfigured
 from django.db import transaction
 from django.urls import reverse
-
-from cryptography.hazmat.primitives.asymmetric import rsa
-from cryptography.hazmat.primitives import serialization
 
 from moviebuff.logs import log_evt
 from users.models import UserProfile
