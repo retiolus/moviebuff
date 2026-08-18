@@ -71,9 +71,7 @@ class TvIdProvenanceTests(TestCase):
     def test_a_lesser_source_cannot_give_a_second_number_at_one_catalogue(self):
         remember_external_id(self.show, "mal", 290, source=SOURCE_MAPPING)
 
-        self.assertIsNone(
-            remember_external_id(self.show, "mal", 999, source=SOURCE_PEER)
-        )
+        self.assertIsNone(remember_external_id(self.show, "mal", 999, source=SOURCE_PEER))
         self.assertIsNone(resolve_subject("mal", "999"))
 
     def test_a_season_may_carry_its_own_number_beside_the_series(self):

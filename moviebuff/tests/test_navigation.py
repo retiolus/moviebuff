@@ -33,9 +33,7 @@ class OneListTests(TestCase):
 class WhoSeesWhatTests(TestCase):
     def setUp(self):
         self.factory = RequestFactory()
-        self.user = get_user_model().objects.create_user(
-            username="alice", password="pwd"
-        )
+        self.user = get_user_model().objects.create_user(username="alice", password="pwd")
 
     def bar_for(self, path, user):
         request = self.factory.get(path)
@@ -72,12 +70,8 @@ class WhereAmITests(TestCase):
 
     def setUp(self):
         self.factory = RequestFactory()
-        self.user = get_user_model().objects.create_user(
-            username="alice", password="pwd"
-        )
-        self.other = get_user_model().objects.create_user(
-            username="bob", password="pwd"
-        )
+        self.user = get_user_model().objects.create_user(username="alice", password="pwd")
+        self.other = get_user_model().objects.create_user(username="bob", password="pwd")
 
     def bar_for(self, path, url_name=None):
         request = self.factory.get(path)
@@ -122,9 +116,7 @@ class TabBarTests(TestCase):
     """
 
     def setUp(self):
-        self.user = get_user_model().objects.create_user(
-            username="alice", password="pwd"
-        )
+        self.user = get_user_model().objects.create_user(username="alice", password="pwd")
 
     def tabs(self, path):
         body = self.client.get(path).content.decode()
@@ -149,7 +141,9 @@ class TabBarTests(TestCase):
 
     def test_the_tab_being_read_is_the_one_that_lights(self):
         self.client.force_login(self.user)
-        lit = [url for classes, url in self.tabs(reverse("subscribed_timeline")) if "active" in classes]
+        lit = [
+            url for classes, url in self.tabs(reverse("subscribed_timeline")) if "active" in classes
+        ]
         self.assertEqual(lit, [reverse("subscribed_timeline")])
 
     def test_nothing_has_to_be_opened_to_reach_a_destination(self):

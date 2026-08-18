@@ -73,9 +73,7 @@ class MovieReferenceResolutionTests(TestCase):
         fetch.assert_not_called()
 
     def test_an_unknown_address_is_fetched_and_then_remembered(self):
-        with patch(
-            "fedi.services.movies.fetch_ap_object", return_value=catalogue_object()
-        ):
+        with patch("fedi.services.movies.fetch_ap_object", return_value=catalogue_object()):
             movie = ensure_movie_from_note(self.note(), allow_fetch=True)
 
         self.assertEqual(movie, self.movie)

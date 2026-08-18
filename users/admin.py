@@ -20,4 +20,3 @@ class UserProfileAdmin(admin.ModelAdmin):
         "fedi_watched",
         "fedi_rating_review",
     )
-

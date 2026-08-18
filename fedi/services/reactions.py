@@ -42,16 +42,10 @@ def known_post(note_id: str) -> dict | None:
         activity = local_note_activity(note_id)
         obj = activity.payload.get("object") if activity else None
     else:
-        row = (
-            FediRemoteActivity.objects.filter(object_id=note_id)
-            .order_by("-created_at")
-            .first()
-        )
+        row = FediRemoteActivity.objects.filter(object_id=note_id).order_by("-created_at").first()
         obj = row.payload.get("object") if row else None
     if not isinstance(obj, dict):
-        answer = FediReply.objects.filter(
-            ap_id=note_id, deleted_at__isnull=True
-        ).first()
+        answer = FediReply.objects.filter(ap_id=note_id, deleted_at__isnull=True).first()
         obj = answer.raw if answer else None
     return obj if isinstance(obj, dict) else None
 
@@ -152,9 +146,7 @@ def put_mark(actor, kind: str, note_id: str) -> FediMark | None:
         if kind == FediMark.ANNOUNCE:
             # A boost is published, so it goes out the way every post does and
             # reaches the followers through the same retrying delivery.
-            activity = save_activity(
-                actor, "Announce", _announce_payload(actor, note_id, author)
-            )
+            activity = save_activity(actor, "Announce", _announce_payload(actor, note_id, author))
             mark_ap_id = activity.ap_id
         else:
             activity = None

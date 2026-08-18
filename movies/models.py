@@ -1,11 +1,11 @@
-from django.db import models
+from urllib.parse import urlparse
+
 from django.contrib.auth.models import User
 from django.core.validators import MaxValueValidator, MinValueValidator
-from urllib.parse import urlparse
-import uuid
+from django.db import models
 
-from .utils import tmdb_poster_url
 from fedi.models import FediActivity
+
 # Two questions with the same word for an answer: where the pairing of an *id*
 # came from, and where a *viewing* came from. Aliased apart here so neither can
 # be read for the other — the tv app spells the distinction the same way.
@@ -13,6 +13,8 @@ from moviebuff.catalogues import SOURCE_CHOICES as ID_SOURCE_CHOICES
 from moviebuff.catalogues import SOURCE_PEER as ID_SOURCE_PEER
 from moviebuff.facts import language_name
 from moviebuff.viewings import SOURCE_CHOICES, SOURCE_MANUAL, SOURCE_MAX_LENGTH
+
+from .utils import tmdb_poster_url
 
 # Where a film is catalogued outside this server. ``tmdb`` and ``imdb`` are the
 # canonical anchors: they live on the row itself (``Movie.tmdb_id``,
@@ -53,10 +55,10 @@ class Movie(models.Model):
     digital_release_date = models.DateField(null=True, blank=True)
     physical_release_date = models.DateField(null=True, blank=True)
     status = models.CharField(max_length=40, blank=True, default="")
-    original_language = models.TextField(null=True, blank=True)
-    budget = models.TextField(null=True, blank=True)
+    original_language = models.TextField(blank=True, default="")
+    budget = models.TextField(blank=True, default="")
     revenue = models.BigIntegerField(null=True, blank=True)
-    runtime = models.TextField(null=True, blank=True)
+    runtime = models.TextField(blank=True, default="")
     # [{"code": "GB", "name": "United Kingdom"}] and ["Universal Pictures", …],
     # kept as TMDB hands them over: names to read, never keys to join on.
     production_countries = models.JSONField(default=list, blank=True)
@@ -69,8 +71,12 @@ class Movie(models.Model):
     tmdb_poster_path = models.TextField()
     tmdb_vote_average = models.FloatField(null=True, blank=True)
     tmdb_vote_count = models.IntegerField(null=True, blank=True)
-    imdb_id = models.TextField(null=True, blank=True)
+    imdb_id = models.TextField(blank=True, default="")
     last_updated = models.IntegerField(null=True, blank=True)
+
+    def __str__(self):
+        year = self.release_date.year if self.release_date else None
+        return f"{self.title} ({year})" if year else self.title
 
     @property
     def poster_path(self):
@@ -156,9 +162,7 @@ class MovieExternalId(models.Model):
     # Who paired the id with this film, which is what settles a disagreement —
     # see :func:`moviebuff.catalogues.outranks`. Weakest by default, so a writer
     # that does not say where it got a pairing cannot pin it down for good.
-    source = models.CharField(
-        max_length=20, choices=ID_SOURCE_CHOICES, default=ID_SOURCE_PEER
-    )
+    source = models.CharField(max_length=20, choices=ID_SOURCE_CHOICES, default=ID_SOURCE_PEER)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -166,9 +170,7 @@ class MovieExternalId(models.Model):
         constraints = [
             # An id names one thing: filing the same (provider, value) against a
             # second film is refused, which is what makes resolution certain.
-            models.UniqueConstraint(
-                fields=["provider", "value"], name="uniq_movie_external_id"
-            ),
+            models.UniqueConstraint(fields=["provider", "value"], name="uniq_movie_external_id"),
             # The canonical anchors live on the row; keeping them off the
             # secondary table is what makes identity single-homed.
             models.CheckConstraint(
@@ -188,9 +190,7 @@ class Watched(models.Model):
     movie = models.ForeignKey(Movie, on_delete=models.CASCADE)
     watched_date = models.DateTimeField()
     rating = models.FloatField(
-        validators=[MinValueValidator(0.0), MaxValueValidator(5.0)],
-        null=True,
-        blank=True
+        validators=[MinValueValidator(0.0), MaxValueValidator(5.0)], null=True, blank=True
     )
     review = models.TextField(max_length=500, blank=True)
     # Where this viewing came from, on the terms :class:`~tv.models.TvWatch`
@@ -204,7 +204,7 @@ class Watched(models.Model):
     )
     source_ref = models.CharField(max_length=255, blank=True, default="")
     fedi_review_uuid = models.UUIDField(null=True, blank=True, editable=False)
-    ap_object_id = models.URLField(null=True, blank=True, editable=False)
+    ap_object_id = models.URLField(blank=True, default="", editable=False)
     activity = models.ForeignKey(
         FediActivity,
         null=True,
@@ -225,24 +225,39 @@ class Watched(models.Model):
             ),
         ]
 
+    def __str__(self):
+        return f"{self.user} · {self.movie}"
+
 
 class Watchlist(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE)
     movie = models.ForeignKey(Movie, on_delete=models.CASCADE)
     added_date = models.DateTimeField(auto_now_add=True)
 
+    def __str__(self):
+        return f"{self.user} · {self.movie}"
+
 
 class CustomWatchlist(models.Model):
     name = models.CharField(max_length=255)
-    description = models.TextField(blank=True, null=True)
-    created_by = models.ForeignKey(User, on_delete=models.CASCADE, related_name='created_custom_watchlists')
+    description = models.TextField(blank=True, default="")
+    created_by = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name="created_custom_watchlists"
+    )
     created_at = models.DateTimeField(auto_now_add=True)
-    users = models.ManyToManyField(User, related_name='shared_custom_watchlists', blank=True)
+    users = models.ManyToManyField(User, related_name="shared_custom_watchlists", blank=True)
+
+    def __str__(self):
+        return self.name
 
 
 class CustomWatchlistItem(models.Model):
-    watchlist = models.ForeignKey(CustomWatchlist, on_delete=models.CASCADE, related_name='items')
+    watchlist = models.ForeignKey(CustomWatchlist, on_delete=models.CASCADE, related_name="items")
     movie = models.ForeignKey(Movie, on_delete=models.CASCADE)
-    added_by = models.ForeignKey(User, on_delete=models.CASCADE, related_name='added_watchlist_items')
+    added_by = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name="added_watchlist_items"
+    )
     added_date = models.DateTimeField(auto_now_add=True)
 
+    def __str__(self):
+        return f"{self.movie} in {self.watchlist}"

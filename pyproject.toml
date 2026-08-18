@@ -1,0 +1,20 @@
+# Ruff is the authority on style here, and this file is what it reads.
+#
+# The settings below are the ones AGENTS.md section 4 has always described; the
+# file holding them was missing, so ruff ran on its own defaults and reported a
+# different set of rules than the one the project agreed on.
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+# Migrations are generated, and section 4 forbids editing one that has been
+# merged. Linting them reports 135 findings that nobody is allowed to fix.
+#
+# docs/ is prose: vendored RFC copies, and snippets written to be read rather
+# than run — the formatter unwraps the wrapping that makes them legible. The
+# Makefile leaves it alone for the same reason.
+extend-exclude = ["*/migrations/*", "docs"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "C4", "DJ"]

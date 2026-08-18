@@ -112,9 +112,7 @@ class ReplyAddressingTests(TestCase):
 
         post_reply(self.actor, self.note_id, "True.", parent_reply=answered)
 
-        published = FediActivity.objects.filter(type="Create").exclude(
-            id=self.thread.id
-        ).get()
+        published = FediActivity.objects.filter(type="Create").exclude(id=self.thread.id).get()
         self.assertEqual(published.payload["to"], [DAVE])
         self.assertIn(CAROL, published.payload["cc"])
 

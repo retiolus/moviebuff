@@ -88,9 +88,7 @@ class InboxActorBindingTests(TestCase):
         self.deliver(self.review_by(VICTIM), signed_by=VICTIM)
 
         self.assertEqual(FediRemoteActivity.objects.count(), 1)
-        self.assertEqual(
-            FediInboxActivity.objects.get().status, FediInboxActivity.PROCESSED
-        )
+        self.assertEqual(FediInboxActivity.objects.get().status, FediInboxActivity.PROCESSED)
 
     def test_a_stranger_cannot_cancel_somebody_elses_follow(self):
         FediFollower.objects.create(actor=self.actor, remote_actor_id=VICTIM)
@@ -122,6 +120,4 @@ class InboxActorBindingTests(TestCase):
         self.deliver(activity, signed_by=VICTIM)
 
         self.assertFalse(FediRemoteActivity.objects.exists())
-        self.assertEqual(
-            FediInboxActivity.objects.get().status, FediInboxActivity.FAILED
-        )
+        self.assertEqual(FediInboxActivity.objects.get().status, FediInboxActivity.FAILED)

@@ -174,13 +174,9 @@ def choose(request, item_id):
     # back with it; anything else is nothing this server offered.
     kind = request.POST.get("kind", "")
     if not services.choose(item, int(tmdb_id), kind if kind in (MOVIE, TV) else ""):
-        messages.error(
-            request, _("That title could not be read from TMDB. Try again in a moment.")
-        )
+        messages.error(request, _("That title could not be read from TMDB. Try again in a moment."))
         return redirect("import_find", item_id=item.pk)
-    messages.success(
-        request, _("“%(title)s” is set, and ticked.") % {"title": item.title}
-    )
+    messages.success(request, _("“%(title)s” is set, and ticked.") % {"title": item.title})
     return redirect("import_review", job_id=item.job_id)
 
 

@@ -104,9 +104,7 @@ class MarkTests(TestCase):
     def test_a_post_this_server_has_never_seen_cannot_be_marked(self):
         # Otherwise a form field would choose the address the server signs a
         # request to.
-        self.assertIsNone(
-            put_mark(self.actor, FediMark.LIKE, "https://elsewhere.example/notes/1")
-        )
+        self.assertIsNone(put_mark(self.actor, FediMark.LIKE, "https://elsewhere.example/notes/1"))
         self.assertFalse(FediMark.objects.exists())
 
 
@@ -189,9 +187,7 @@ class MarkViewTests(TestCase):
         )
 
     def like(self, **extra):
-        return self.client.post(
-            reverse("like_post"), {"note_id": self.note_id, **extra}
-        )
+        return self.client.post(reverse("like_post"), {"note_id": self.note_id, **extra})
 
     def test_a_like_toggles_and_answers_with_the_new_count(self):
         self.client.login(username="alice", password="pwd")

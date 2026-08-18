@@ -35,9 +35,10 @@ class InboundFollowLifecycleTests(TestCase):
             content_type=AP_CT,
             HTTP_SIGNATURE="sig",
         )
-        with patch("fedi.tasks.verify_http_signature") as verify, patch(
-            "fedi.views.process_inbox_activity.delay"
-        ) as queued:
+        with (
+            patch("fedi.tasks.verify_http_signature") as verify,
+            patch("fedi.views.process_inbox_activity.delay") as queued,
+        ):
             verify.return_value = (
                 {"id": self.remote_actor},
                 f"{self.remote_actor}#main-key",

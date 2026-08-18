@@ -11,9 +11,7 @@ from moviebuff.templatetags.moment import short_form
 
 def drawn(at, extra=""):
     """Render the tag the way a template does."""
-    return Template("{% load moment %}{% moment at " + extra + " %}").render(
-        Context({"at": at})
-    )
+    return Template("{% load moment %}{% moment at " + extra + " %}").render(Context({"at": at}))
 
 
 class ShortFormTests(SimpleTestCase):

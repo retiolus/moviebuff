@@ -43,9 +43,7 @@ class Command(BaseCommand):
             if not isinstance(obj, dict):
                 continue
             seen += 1
-            if upsert_remote_review(
-                entry.remote_actor, obj, allow_fetch=opts["fetch"]
-            ):
+            if upsert_remote_review(entry.remote_actor, obj, allow_fetch=opts["fetch"]):
                 filed += 1
 
         self.stdout.write(f"{seen} notes read, {filed} filed against a movie")

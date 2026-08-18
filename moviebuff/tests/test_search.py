@@ -118,9 +118,7 @@ class SearchResultsTests(TestCase):
     def test_a_result_shows_the_original_title_when_it_differs(self):
         response, _, _ = self.search()
 
-        self.assertContains(
-            response, "Original title: Le Fabuleux Destin d&#x27;Amélie Poulain"
-        )
+        self.assertContains(response, "Original title: Le Fabuleux Destin d&#x27;Amélie Poulain")
         self.assertNotContains(response, "Original title: Fight Club")
 
     def test_a_movie_result_lists_the_names_it_was_sold_under(self):

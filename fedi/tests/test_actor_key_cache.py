@@ -48,13 +48,9 @@ class ActorKeyCacheTests(TestCase):
             "object": f"{self.actor.actor_id}/follows/1",
         }
         body = json.dumps(activity).encode()
-        headers, _ = build_signed_headers(
-            self.sender, f"https://example.com{path}", body
-        )
+        headers, _ = build_signed_headers(self.sender, f"https://example.com{path}", body)
         content_type = headers.pop("Content-Type")
-        request = RequestFactory().post(
-            path, body, content_type=content_type, headers=headers
-        )
+        request = RequestFactory().post(path, body, content_type=content_type, headers=headers)
         with (
             patch("fedi.utils.fetch_actor", side_effect=fetch) as fetched,
             patch("fedi.views.process_inbox_activity.delay") as queue,

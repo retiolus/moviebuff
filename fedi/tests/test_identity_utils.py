@@ -1,10 +1,11 @@
-from django.contrib.auth import get_user_model
-from django.test import TestCase, override_settings
-from django.core.exceptions import ImproperlyConfigured
 from unittest.mock import patch
 
+from django.contrib.auth import get_user_model
+from django.core.exceptions import ImproperlyConfigured
+from django.test import TestCase, override_settings
+
 from fedi.models import FediActor
-from fedi.utils_actor import ensure_activitypub_identity, canonicalize_local_actor
+from fedi.utils_actor import canonicalize_local_actor, ensure_activitypub_identity
 
 
 @override_settings(

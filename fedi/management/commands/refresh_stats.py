@@ -33,7 +33,8 @@ class Command(BaseCommand):
                 total_res = sum(m.values())
                 not_mod_rate = m.get("not_modified", 0) / total_res if total_res else 0
                 self.stdout.write(
-                    f"{host}: states={total} error_rate={error_rate:.2%} 304_rate={not_mod_rate:.2%}"
+                    f"{host}: states={total} error_rate={error_rate:.2%} "
+                    f"304_rate={not_mod_rate:.2%}"
                 )
         else:
             total = FediRemoteState.objects.count()

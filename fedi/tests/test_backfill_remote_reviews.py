@@ -48,9 +48,7 @@ class BackfillRemoteReviewsTests(TestCase):
         return obj
 
     def test_a_viewing_stored_before_the_feature_is_filed(self):
-        self._store(
-            "https://peer.example/act/1", self._note("https://peer.example/notes/1")
-        )
+        self._store("https://peer.example/act/1", self._note("https://peer.example/notes/1"))
 
         out = StringIO()
         call_command("backfill_remote_reviews", stdout=out)
@@ -61,9 +59,7 @@ class BackfillRemoteReviewsTests(TestCase):
         self.assertIn("1 filed against a movie", out.getvalue())
 
     def test_running_it_twice_files_the_same_viewing_once(self):
-        self._store(
-            "https://peer.example/act/1", self._note("https://peer.example/notes/1")
-        )
+        self._store("https://peer.example/act/1", self._note("https://peer.example/notes/1"))
 
         call_command("backfill_remote_reviews", stdout=StringIO())
         call_command("backfill_remote_reviews", stdout=StringIO())
@@ -73,9 +69,7 @@ class BackfillRemoteReviewsTests(TestCase):
     def test_the_latest_edit_of_a_note_wins(self):
         note_id = "https://peer.example/notes/1"
         self._store("https://peer.example/act/1", self._note(note_id))
-        self._store(
-            "https://peer.example/act/2", self._note(note_id, rating=1.0, review="No.")
-        )
+        self._store("https://peer.example/act/2", self._note(note_id, rating=1.0, review="No."))
 
         call_command("backfill_remote_reviews", stdout=StringIO())
 
@@ -84,9 +78,7 @@ class BackfillRemoteReviewsTests(TestCase):
         self.assertEqual(entry.review, "No.")
 
     def test_another_peer_can_be_left_alone(self):
-        self._store(
-            "https://peer.example/act/1", self._note("https://peer.example/notes/1")
-        )
+        self._store("https://peer.example/act/1", self._note("https://peer.example/notes/1"))
 
         call_command("backfill_remote_reviews", host="elsewhere.example", stdout=StringIO())
 

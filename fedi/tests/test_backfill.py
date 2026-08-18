@@ -53,7 +53,9 @@ class ActivityTests(TestCase):
     def test_an_activity_written_in_a_backfill_is_marked(self):
         with backfilling():
             activity = FediActivity.objects.create(
-                actor=self.actor, ap_id="https://example.test/a/1", type="Create",
+                actor=self.actor,
+                ap_id="https://example.test/a/1",
+                type="Create",
                 payload=a_note(self.actor),
             )
 
@@ -61,7 +63,9 @@ class ActivityTests(TestCase):
 
     def test_an_ordinary_activity_is_not(self):
         activity = FediActivity.objects.create(
-            actor=self.actor, ap_id="https://example.test/a/2", type="Create",
+            actor=self.actor,
+            ap_id="https://example.test/a/2",
+            type="Create",
             payload=a_note(self.actor),
         )
 
@@ -70,7 +74,9 @@ class ActivityTests(TestCase):
     def test_editing_a_marked_activity_later_does_not_unmark_it(self):
         with backfilling():
             activity = FediActivity.objects.create(
-                actor=self.actor, ap_id="https://example.test/a/3", type="Create",
+                actor=self.actor,
+                ap_id="https://example.test/a/3",
+                type="Create",
                 payload=a_note(self.actor),
             )
 
@@ -91,17 +97,13 @@ class DeliveryTests(TestCase):
             inbox="https://peer.test/users/other/inbox",
             state=FediFollower.ACCEPTED,
         )
-        self.movie = Movie.objects.create(
-            tmdb_id=1, title="Heat", overview="", tmdb_poster_path=""
-        )
+        self.movie = Movie.objects.create(tmdb_id=1, title="Heat", overview="", tmdb_poster_path="")
 
     def test_a_viewing_logged_by_hand_is_delivered(self):
         # The fanout is queued on commit, which a test transaction never reaches
         # on its own — without this the muted case below would pass vacuously.
         with self.captureOnCommitCallbacks(execute=True):
-            Watched.objects.create(
-                user=self.user, movie=self.movie, watched_date=timezone.now()
-            )
+            Watched.objects.create(user=self.user, movie=self.movie, watched_date=timezone.now())
 
         self.assertTrue(FediDelivery.objects.exists())
 
@@ -141,18 +143,14 @@ class TimelineTests(TestCase):
 
     def test_an_import_does_not_fill_this_servers_public_feed(self):
         with backfilling():
-            Watched.objects.create(
-                user=self.user, movie=self.movie, watched_date=timezone.now()
-            )
+            Watched.objects.create(user=self.user, movie=self.movie, watched_date=timezone.now())
 
         response = self.client.get(reverse("local_timeline"))
 
         self.assertNotContains(response, "Solaris")
 
     def test_a_viewing_logged_by_hand_is_on_it(self):
-        Watched.objects.create(
-            user=self.user, movie=self.movie, watched_date=timezone.now()
-        )
+        Watched.objects.create(user=self.user, movie=self.movie, watched_date=timezone.now())
 
         response = self.client.get(reverse("local_timeline"))
 
@@ -160,13 +158,9 @@ class TimelineTests(TestCase):
 
     def test_the_members_own_page_still_shows_what_was_imported(self):
         with backfilling():
-            Watched.objects.create(
-                user=self.user, movie=self.movie, watched_date=timezone.now()
-            )
+            Watched.objects.create(user=self.user, movie=self.movie, watched_date=timezone.now())
 
-        response = self.client.get(
-            reverse("actor", args=[self.user.username]) + "?tab=activity"
-        )
+        response = self.client.get(reverse("actor", args=[self.user.username]) + "?tab=activity")
 
         # The whole point of writing the notes: the history is on the account,
         # for anyone reading it — here and, through the outbox, on any peer.
@@ -174,9 +168,7 @@ class TimelineTests(TestCase):
 
     def test_the_outbox_still_publishes_it(self):
         with backfilling():
-            Watched.objects.create(
-                user=self.user, movie=self.movie, watched_date=timezone.now()
-            )
+            Watched.objects.create(user=self.user, movie=self.movie, watched_date=timezone.now())
 
         response = self.client.get(
             reverse("outbox", args=[self.user.username]) + "?page=1",

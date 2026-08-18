@@ -132,8 +132,7 @@ class EnsureSeasonTests(TestCase):
             "season_number": 1,
             "name": "Season 1",
             "episodes": [
-                {"id": 63056 + i, "episode_number": i + 1, "name": f"E{i + 1}"}
-                for i in range(4)
+                {"id": 63056 + i, "episode_number": i + 1, "name": f"E{i + 1}"} for i in range(4)
             ],
         }
         self.connector.get_tv_season_details.reset_mock()

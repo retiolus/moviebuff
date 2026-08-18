@@ -175,8 +175,7 @@ def _narrow(cards, how):
     return [
         card
         for card in cards
-        if (decade is None or card["decade"] == decade)
-        and (not genre or genre in card["genres"])
+        if (decade is None or card["decade"] == decade) and (not genre or genre in card["genres"])
     ]
 
 
@@ -303,9 +302,7 @@ def watched_cards(user):
 
 def watchlist_cards(user):
     """A member's wished-for films and shows as one grid, most recently added first."""
-    rows = (
-        Watchlist.objects.filter(user=user).select_related("movie").order_by("-added_date")
-    )
+    rows = Watchlist.objects.filter(user=user).select_related("movie").order_by("-added_date")
     cards = [movie_card(row.movie, row.added_date) for row in rows]
     marks = watchlist_shows(user)
     episodes = episode_totals([show.id for show, _when in marks])

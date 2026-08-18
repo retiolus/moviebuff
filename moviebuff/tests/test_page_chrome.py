@@ -64,9 +64,7 @@ class EveryPageTests(TestCase):
         Watched.objects.create(user=cls.user, movie=movie, watched_date=timezone.now())
         cls.list = CustomWatchlist.objects.create(name="Christmas", created_by=cls.user)
         cls.list.users.add(cls.user)
-        CustomWatchlistItem.objects.create(
-            watchlist=cls.list, movie=movie, added_by=cls.user
-        )
+        CustomWatchlistItem.objects.create(watchlist=cls.list, movie=movie, added_by=cls.user)
 
     def pages(self):
         # "/" is not here: a member is redirected off it, so it is only ever a
@@ -94,21 +92,15 @@ class EveryPageTests(TestCase):
         for path in self.pages():
             with self.subTest(path=path):
                 body = self.client.get(path).content.decode()
-                self.assertEqual(
-                    len(H1.findall(body)), 1, f"{path} has the wrong count"
-                )
+                self.assertEqual(len(H1.findall(body)), 1, f"{path} has the wrong count")
 
     def test_every_tab_carries_the_name_of_the_site_but_the_landing_page(self):
         self.client.force_login(self.user)
         for path in self.pages():
             with self.subTest(path=path):
-                title = words(
-                    TITLE.search(self.client.get(path).content.decode()).group(1)
-                )
+                title = words(TITLE.search(self.client.get(path).content.decode()).group(1))
                 self.assertTrue(title, f"{path} has an empty title")
-                self.assertTrue(
-                    title.endswith("· MovieBuff"), f"{path} titled {title!r}"
-                )
+                self.assertTrue(title.endswith("· MovieBuff"), f"{path} titled {title!r}")
 
     def test_no_page_opens_by_repeating_the_bar_entry_that_leads_to_it(self):
         self.client.force_login(self.user)
@@ -133,9 +125,7 @@ class EveryPageTests(TestCase):
         # Once in the bar, once in the licence line at the foot of the page.
         # Everything else naming it was a page saying it over again.
         shown = re.sub(r"<head>.*?</head>", "", body, flags=re.DOTALL)
-        shown = re.sub(
-            r'<div class="pwa-offer".*?</div>\s*</div>', "", shown, flags=re.DOTALL
-        )
+        shown = re.sub(r'<div class="pwa-offer".*?</div>\s*</div>', "", shown, flags=re.DOTALL)
         self.assertEqual(shown.count(">MovieBuff<"), 1)
 
 

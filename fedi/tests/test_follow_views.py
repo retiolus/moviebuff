@@ -1,7 +1,9 @@
+from unittest.mock import patch
+
+from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
-from unittest.mock import patch
-from django.contrib.auth import get_user_model
+
 
 @override_settings(
     ACTIVITYPUB_ENABLED=True,
@@ -48,9 +50,7 @@ class FollowViewTests(TestCase):
 
     @patch("fedi.views.create_following")
     @patch("fedi.views.discover_actor")
-    def test_follow_remote_works_on_any_activitypub_server(
-        self, mock_discover, mock_create
-    ):
+    def test_follow_remote_works_on_any_activitypub_server(self, mock_discover, mock_create):
         """A Follow is core ActivityPub, so a Mastodon account is fair game."""
         mock_discover.return_value = (
             self.remote_actor_id,

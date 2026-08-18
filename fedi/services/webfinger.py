@@ -10,21 +10,21 @@ link with ``rel="self"`` whose type is ``application/activity+json`` or
 ``application/ld+json`` per ActivityPub's use of WebFinger.  The referenced
 actor is then fetched to provide basic metadata.
 """
+
 from __future__ import annotations
 
-from typing import Tuple, Dict, Any
+from typing import Any
 
 import requests
-from django.http import Http404
 from django.conf import settings
+from django.http import Http404
 
 from fedi.utils import fetch_actor
 
+ActorInfo = dict[str, Any]
 
-ActorInfo = Dict[str, Any]
 
-
-def discover_actor(username: str, host: str) -> Tuple[str, ActorInfo, str, str]:
+def discover_actor(username: str, host: str) -> tuple[str, ActorInfo, str, str]:
     """Return actor id, actor JSON, display name and avatar URL.
 
     Parameters
@@ -36,7 +36,7 @@ def discover_actor(username: str, host: str) -> Tuple[str, ActorInfo, str, str]:
 
     Returns
     -------
-    Tuple[str, dict, str, str]
+    tuple[str, dict, str, str]
         ``(actor_id, actor_data, display_name, avatar_url)``.
 
     Raises
@@ -62,9 +62,9 @@ def discover_actor(username: str, host: str) -> Tuple[str, ActorInfo, str, str]:
     data = resp.json()
     actor_id = None
     for link in data.get("links", []):
-        if (
-            link.get("rel") == "self"
-            and link.get("type") in ("application/activity+json", "application/ld+json")
+        if link.get("rel") == "self" and link.get("type") in (
+            "application/activity+json",
+            "application/ld+json",
         ):
             actor_id = link.get("href")
             break

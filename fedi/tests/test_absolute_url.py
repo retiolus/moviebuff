@@ -20,4 +20,3 @@ def test_absolute_url_rejects_http_scheme():
 def test_absolute_url_requires_scheme():
     with pytest.raises(ImproperlyConfigured):
         absolute_url("/foo")
-

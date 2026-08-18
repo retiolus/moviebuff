@@ -220,9 +220,7 @@ def sync_remote_actor(actor_id: str) -> dict:
         return result
 
     defaults = actor_defaults(actor_id, data)
-    remote_actor, _ = FediRemoteActor.objects.update_or_create(
-        id=actor_id, defaults=defaults
-    )
+    remote_actor, _ = FediRemoteActor.objects.update_or_create(id=actor_id, defaults=defaults)
     log_evt(
         "remote.sync.actor.ok",
         remote_actor=actor_id,
@@ -237,9 +235,7 @@ def sync_remote_actor(actor_id: str) -> dict:
         # refreshed, and that is the whole of what this account gets. Saying so
         # is what starts the clock: without it every page view would ask for
         # this work again.
-        FediRemoteActor.objects.filter(pk=remote_actor.pk).update(
-            last_synced_at=timezone.now()
-        )
+        FediRemoteActor.objects.filter(pk=remote_actor.pk).update(last_synced_at=timezone.now())
         return result
     if not isinstance(outbox, str):
         return result
@@ -328,9 +324,7 @@ def remote_actor_for(actor_id: str) -> FediRemoteActor | None:
     except Exception as exc:
         log_evt("remote.record.actor.failed", remote_actor=actor_id, error=str(exc))
         return None
-    return FediRemoteActor.objects.create(
-        id=actor_id, **actor_defaults(actor_id, data)
-    )
+    return FediRemoteActor.objects.create(id=actor_id, **actor_defaults(actor_id, data))
 
 
 def record_remote_activity(remote_actor_id: str, activity: dict):
@@ -366,9 +360,7 @@ def forget_remote_object(remote_actor_id: str, object_id: str) -> int:
     forget_remote_review(object_id)
     forget_remote_tv_review(object_id)
     if removed:
-        log_evt(
-            "remote.record.deleted", remote_actor=remote_actor_id, object_id=object_id
-        )
+        log_evt("remote.record.deleted", remote_actor=remote_actor_id, object_id=object_id)
     return removed
 
 

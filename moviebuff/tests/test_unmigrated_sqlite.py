@@ -2,7 +2,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -40,4 +39,3 @@ else:
 
     result = subprocess.run([sys.executable, "-c", script])
     assert result.returncode == 0
-

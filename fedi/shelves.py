@@ -64,9 +64,7 @@ def peer_shelves(remote_actor):
     # a film wished for and then watched has left the watchlist.
     for mark in _marks(remote_actor):
         held = (mark["movie_id"], mark["show_id"])
-        current = standing.setdefault(
-            held, {"when": None, "rating": None, "shelf": ""}
-        )
+        current = standing.setdefault(held, {"when": None, "rating": None, "shelf": ""})
         current["shelf"] = mark["action"]
         if mark["rating"] is not None:
             current["rating"] = mark["rating"]

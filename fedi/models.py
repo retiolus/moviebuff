@@ -1,10 +1,8 @@
-from django.conf import settings
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
 from django.contrib.auth import get_user_model
 from django.db import models
 from django.utils import timezone
-
-from cryptography.hazmat.primitives.asymmetric import rsa
-from cryptography.hazmat.primitives import serialization
 
 
 class FediActor(models.Model):
@@ -20,6 +18,9 @@ class FediActor(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    def __str__(self):
+        return self.actor_id
+
     def save(self, *args, **kwargs):
         if not self.public_key_pem or not self.private_key_pem:
             key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
@@ -28,10 +29,14 @@ class FediActor(models.Model):
                 format=serialization.PrivateFormat.PKCS8,
                 encryption_algorithm=serialization.NoEncryption(),
             ).decode()
-            self.public_key_pem = key.public_key().public_bytes(
-                encoding=serialization.Encoding.PEM,
-                format=serialization.PublicFormat.SubjectPublicKeyInfo,
-            ).decode()
+            self.public_key_pem = (
+                key.public_key()
+                .public_bytes(
+                    encoding=serialization.Encoding.PEM,
+                    format=serialization.PublicFormat.SubjectPublicKeyInfo,
+                )
+                .decode()
+            )
         super().save(*args, **kwargs)
 
 
@@ -57,6 +62,9 @@ class FediFollower(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    def __str__(self):
+        return f"{self.remote_actor_id} ({self.state})"
+
 
 class FediFollowing(models.Model):
     PENDING = "pending"
@@ -78,6 +86,9 @@ class FediFollowing(models.Model):
 
     class Meta:
         ordering = ["-created_at", "-pk"]
+
+    def __str__(self):
+        return f"{self.remote_actor_id} ({self.state})"
 
 
 # The longest note IRI we will store. Nothing near it exists in practice; the
@@ -138,6 +149,9 @@ class FediActivity(models.Model):
             models.Index(fields=["actor", "-created_at"]),
         ]
 
+    def __str__(self):
+        return f"{self.type} {self.ap_id}"
+
     def save(self, *args, **kwargs):
         from fedi.backfill import is_backfilling
         from fedi.cards import note_action
@@ -179,6 +193,9 @@ class FediDelivery(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    def __str__(self):
+        return f"{self.status} delivery of activity {self.activity_id}"
+
 
 class FediInboxActivity(models.Model):
     """Inbound ActivityPub message awaiting processing."""
@@ -202,6 +219,9 @@ class FediInboxActivity(models.Model):
     last_error = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"{self.method} {self.path} ({self.status})"
 
 
 class FediRemoteActor(models.Model):
@@ -299,6 +319,9 @@ class FediRemoteActivity(models.Model):
             models.Index(fields=["remote_actor", "-published_at"]),
         ]
 
+    def __str__(self):
+        return f"{self.type} {self.ap_id}"
+
     def save(self, *args, **kwargs):
         # Imported here and not at module scope: what reads a note imports what
         # stores one, so naming it up here would close the circle.
@@ -348,9 +371,7 @@ class FediBoost(models.Model):
     """
 
     ap_id = models.URLField(unique=True)
-    booster = models.ForeignKey(
-        FediRemoteActor, on_delete=models.CASCADE, related_name="boosts"
-    )
+    booster = models.ForeignKey(FediRemoteActor, on_delete=models.CASCADE, related_name="boosts")
     activity = models.ForeignKey(
         FediRemoteActivity, on_delete=models.CASCADE, related_name="boosts"
     )
@@ -612,9 +633,7 @@ class FediMark(models.Model):
             # Liking something twice is liking it once. Enforced here rather
             # than in the view, because two taps on a slow phone are two
             # requests and the second one is already on its way.
-            models.UniqueConstraint(
-                fields=["actor", "kind", "object_id"], name="uniq_own_mark"
-            ),
+            models.UniqueConstraint(fields=["actor", "kind", "object_id"], name="uniq_own_mark"),
         ]
         indexes = [
             # How a page of posts counts them: every mark on this screenful.
@@ -623,5 +642,3 @@ class FediMark(models.Model):
 
     def __str__(self):  # pragma: no cover - trivial
         return f"{self.kind}<{self.ap_id}> → {self.object_id}"
-
-

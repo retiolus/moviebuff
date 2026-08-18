@@ -1,10 +1,9 @@
-import contextvars
 import datetime
 import json
 import logging
 from typing import Any
 
-from moviebuff.logs import request_id_var, log_evt as log_event
+from moviebuff.logs import request_id_var
 
 
 class FediJsonFormatter(logging.Formatter):
@@ -97,4 +96,3 @@ class FediJsonFormatter(logging.Formatter):
                 key = "from" if attr == "from_" else attr
                 data[key] = getattr(record, attr)
         return json.dumps(data, default=str)
-

@@ -73,9 +73,10 @@ class InboundActivityTests(TestCase):
             content_type=AP_CT,
             HTTP_SIGNATURE="sig",
         )
-        with patch("fedi.tasks.verify_http_signature") as verify, patch(
-            "fedi.views.process_inbox_activity.delay"
-        ) as queued:
+        with (
+            patch("fedi.tasks.verify_http_signature") as verify,
+            patch("fedi.views.process_inbox_activity.delay") as queued,
+        ):
             verify.return_value = ({"id": ACTOR_ID}, f"{ACTOR_ID}#main-key")
             queued.side_effect = lambda rec_id: process_inbox_activity(rec_id)
             return inbox(req, "alice")
@@ -133,7 +134,5 @@ class InboundActivityTests(TestCase):
 
     def test_record_ignores_an_activity_without_a_note(self):
         self.assertIsNone(
-            record_remote_activity(
-                ACTOR_ID, {"id": "https://remote.example/a/1", "type": "Like"}
-            )
+            record_remote_activity(ACTOR_ID, {"id": "https://remote.example/a/1", "type": "Like"})
         )

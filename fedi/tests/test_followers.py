@@ -48,12 +48,8 @@ class FollowersTests(TestCase):
         data = response.json()
         self.assertEqual(data["type"], "OrderedCollection")
         self.assertEqual(data["totalItems"], 2)
-        self.assertEqual(
-            data["first"], "https://example.com/users/alice/followers?page=1"
-        )
-        self.assertEqual(
-            data["last"], "https://example.com/users/alice/followers?page=1"
-        )
+        self.assertEqual(data["first"], "https://example.com/users/alice/followers?page=1")
+        self.assertEqual(data["last"], "https://example.com/users/alice/followers?page=1")
 
     def test_followers_page(self):
         response = self.client.get(
@@ -78,12 +74,8 @@ class FollowersTests(TestCase):
         data = response.json()
         self.assertEqual(data["type"], "OrderedCollection")
         self.assertEqual(data["totalItems"], 2)
-        self.assertEqual(
-            data["first"], "https://example.com/users/alice/following?page=1"
-        )
-        self.assertEqual(
-            data["last"], "https://example.com/users/alice/following?page=1"
-        )
+        self.assertEqual(data["first"], "https://example.com/users/alice/following?page=1")
+        self.assertEqual(data["last"], "https://example.com/users/alice/following?page=1")
 
     def test_following_page(self):
         response = self.client.get(
@@ -99,4 +91,3 @@ class FollowersTests(TestCase):
                 "https://remote.example/users/erin",
             ],
         )
-

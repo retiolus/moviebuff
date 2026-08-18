@@ -150,9 +150,7 @@ def refresh_follower_records(actor_id: str, document: dict) -> int:
         return 0
     moved = 0
     for follower in FediFollower.objects.filter(remote_actor_id=actor_id):
-        changed = [
-            name for name, value in values.items() if getattr(follower, name) != value
-        ]
+        changed = [name for name, value in values.items() if getattr(follower, name) != value]
         if not changed:
             continue
         for name in changed:
@@ -210,9 +208,9 @@ def forget_remote_actor(actor_id: str) -> bool:
     FediFollowing.objects.filter(remote_actor_id=actor_id).delete()
     FediLike.objects.filter(actor_id=actor_id).delete()
     FediShare.objects.filter(actor_id=actor_id).delete()
-    tombstoned = FediReply.objects.filter(
-        author_actor_id=actor_id, deleted_at__isnull=True
-    ).update(deleted_at=timezone.now())
+    tombstoned = FediReply.objects.filter(author_actor_id=actor_id, deleted_at__isnull=True).update(
+        deleted_at=timezone.now()
+    )
     forget_cached_actor(actor_id)
     log_evt(
         "profile.deleted",
@@ -247,9 +245,7 @@ def lift_block(actor, remote_actor_id: str) -> bool:
     """Drop a block a peer has taken back. The follows do not come back with it."""
     if actor is None or not remote_actor_id:
         return False
-    removed, _ = FediBlock.objects.filter(
-        actor=actor, remote_actor_id=remote_actor_id
-    ).delete()
+    removed, _ = FediBlock.objects.filter(actor=actor, remote_actor_id=remote_actor_id).delete()
     if removed:
         log_evt("block.lifted", actor_id=actor.actor_id, remote_actor=remote_actor_id)
     return bool(removed)
@@ -259,6 +255,4 @@ def blocks(actor, remote_actor_id: str) -> bool:
     """Return whether that account has blocked this one."""
     if actor is None or not remote_actor_id:
         return False
-    return FediBlock.objects.filter(
-        actor=actor, remote_actor_id=remote_actor_id
-    ).exists()
+    return FediBlock.objects.filter(actor=actor, remote_actor_id=remote_actor_id).exists()

@@ -3,15 +3,15 @@ from __future__ import annotations
 import hashlib
 import random
 import time
-from typing import Iterable, Tuple
+from collections.abc import Iterable
 
 from django.conf import settings
 from django.core.cache import cache
 from django.utils import timezone
 
-from moviebuff.logs import log_evt
 from fedi import remote_state
 from fedi.models import FediRemoteState
+from moviebuff.logs import log_evt
 
 PER_REQUEST_LIMIT = getattr(settings, "FEDI_SWR_PER_REQUEST_LIMIT", 20)
 
@@ -46,7 +46,7 @@ def _is_stale(state: FediRemoteState, now) -> bool:
     return True
 
 
-def schedule_revalidation(items: Iterable[Tuple[str, str]]) -> None:
+def schedule_revalidation(items: Iterable[tuple[str, str]]) -> None:
     """Schedule background refresh for stale remote entities.
 
     Parameters

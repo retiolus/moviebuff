@@ -1,15 +1,14 @@
 from datetime import UTC, datetime
+from unittest.mock import MagicMock, patch
 
-from django.test import TestCase, override_settings
 from django.contrib.auth import get_user_model
-from django.utils import timezone
 from django.core.cache import cache
-from django.db import transaction
-from unittest.mock import patch, MagicMock
+from django.test import TestCase, override_settings
+from django.utils import timezone
 
-from movies.models import Movie, Watchlist, Watched
 from fedi.models import FediActivity, FediFollower
 from fedi.utils import ensure_note_collections
+from movies.models import Movie, Watched, Watchlist
 
 
 @override_settings(
@@ -50,9 +49,7 @@ class MovieActivityTests(TestCase):
         self.assertTrue(attachment["mediaType"].startswith("image/"))
         self.assertEqual(obj["url"], obj["id"])
         self.assertEqual(obj["attributedTo"], self.user.fediactor.actor_id)
-        self.assertEqual(
-            activity.payload["to"], ["https://www.w3.org/ns/activitystreams#Public"]
-        )
+        self.assertEqual(activity.payload["to"], ["https://www.w3.org/ns/activitystreams#Public"])
         self.assertEqual(activity.payload["cc"], [self.user.fediactor.followers_url])
         self.assertEqual(obj["to"], ["https://www.w3.org/ns/activitystreams#Public"])
         self.assertEqual(obj["cc"], [self.user.fediactor.followers_url])

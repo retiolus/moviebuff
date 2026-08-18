@@ -62,9 +62,7 @@ def create_following(actor: FediActor, target_actor_id: str) -> FediFollowing | 
             pass
         return following
 
-    following, _ = FediFollowing.objects.get_or_create(
-        actor=actor, remote_actor_id=target_actor_id
-    )
+    following, _ = FediFollowing.objects.get_or_create(actor=actor, remote_actor_id=target_actor_id)
     following.state = FediFollowing.PENDING
     following.last_error = ""
     # The id is minted once and reused across retries, because the Undo that may
@@ -89,19 +87,13 @@ def delete_following(actor: FediActor, target_actor_id: str) -> None:
     """
 
     if _is_local(target_actor_id):
-        FediFollowing.objects.filter(
-            actor=actor, remote_actor_id=target_actor_id
-        ).delete()
+        FediFollowing.objects.filter(actor=actor, remote_actor_id=target_actor_id).delete()
         target = FediActor.objects.filter(actor_id=target_actor_id).first()
         if target:
-            FediFollower.objects.filter(
-                actor=target, remote_actor_id=actor.actor_id
-            ).delete()
+            FediFollower.objects.filter(actor=target, remote_actor_id=actor.actor_id).delete()
         return
 
-    following = FediFollowing.objects.filter(
-        actor=actor, remote_actor_id=target_actor_id
-    ).first()
+    following = FediFollowing.objects.filter(actor=actor, remote_actor_id=target_actor_id).first()
     if following is None:
         return
 
@@ -113,6 +105,4 @@ def delete_following(actor: FediActor, target_actor_id: str) -> None:
         # Nothing to undo: the Follow never got an id, so the remote server
         # cannot have a matching request.
         return
-    transaction.on_commit(
-        lambda: send_undo_follow.delay(actor_id, target_actor_id, follow_ap_id)
-    )
+    transaction.on_commit(lambda: send_undo_follow.delay(actor_id, target_actor_id, follow_ap_id))

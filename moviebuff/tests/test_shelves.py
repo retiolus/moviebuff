@@ -43,9 +43,7 @@ class WatchedOrderTests(TestCase):
             user=self.user, movie=self.old, watched_date=timezone.now() - timedelta(days=2)
         )
 
-        self.assertEqual(
-            _keys(watched_cards(self.user)), [f"tv-{show.id}", f"movie-{self.old.id}"]
-        )
+        self.assertEqual(_keys(watched_cards(self.user)), [f"tv-{show.id}", f"movie-{self.old.id}"])
 
     def test_a_show_marked_watched_long_ago_rises_when_an_episode_is_logged_now(self):
         show = TvShow.objects.create(tmdb_id=2, title="Severance", tmdb_poster_path="/s.jpg")
@@ -53,21 +51,15 @@ class WatchedOrderTests(TestCase):
         episode = TvEpisode.objects.create(season=season, episode_number=1)
         shelf = TvShelf.objects.create(user=self.user, show=show, state=TvShelf.WATCHED)
         # The shelf was moved long ago, and nothing since has touched it.
-        TvShelf.objects.filter(pk=shelf.pk).update(
-            updated_at=timezone.now() - timedelta(days=1000)
-        )
+        TvShelf.objects.filter(pk=shelf.pk).update(updated_at=timezone.now() - timedelta(days=1000))
         Watched.objects.create(
             user=self.user, movie=self.old, watched_date=timezone.now() - timedelta(days=2)
         )
-        self.assertEqual(
-            _keys(watched_cards(self.user)), [f"movie-{self.old.id}", f"tv-{show.id}"]
-        )
+        self.assertEqual(_keys(watched_cards(self.user)), [f"movie-{self.old.id}", f"tv-{show.id}"])
 
         TvWatch.objects.create(user=self.user, episode=episode, watched_date=timezone.now())
 
-        self.assertEqual(
-            _keys(watched_cards(self.user)), [f"tv-{show.id}", f"movie-{self.old.id}"]
-        )
+        self.assertEqual(_keys(watched_cards(self.user)), [f"tv-{show.id}", f"movie-{self.old.id}"])
 
     def test_a_show_watched_years_ago_sinks_below_what_was_seen_since(self):
         show = TvShow.objects.create(tmdb_id=3, title="Older", tmdb_poster_path="/s.jpg")
@@ -80,25 +72,19 @@ class WatchedOrderTests(TestCase):
             user=self.user, movie=self.old, watched_date=timezone.now() - timedelta(days=2)
         )
 
-        self.assertEqual(
-            _keys(watched_cards(self.user)), [f"movie-{self.old.id}", f"tv-{show.id}"]
-        )
+        self.assertEqual(_keys(watched_cards(self.user)), [f"movie-{self.old.id}", f"tv-{show.id}"])
 
     def test_a_viewing_logged_by_somebody_else_does_not_date_the_shelf(self):
         bob = get_user_model().objects.create_user(username="bob", password="pwd")
         show = TvShow.objects.create(tmdb_id=4, title="Shared", tmdb_poster_path="/s.jpg")
         shelf = TvShelf.objects.create(user=self.user, show=show, state=TvShelf.WATCHED)
-        TvShelf.objects.filter(pk=shelf.pk).update(
-            updated_at=timezone.now() - timedelta(days=1000)
-        )
+        TvShelf.objects.filter(pk=shelf.pk).update(updated_at=timezone.now() - timedelta(days=1000))
         TvWatch.objects.create(user=bob, show=show, watched_date=timezone.now())
         Watched.objects.create(
             user=self.user, movie=self.old, watched_date=timezone.now() - timedelta(days=2)
         )
 
-        self.assertEqual(
-            _keys(watched_cards(self.user)), [f"movie-{self.old.id}", f"tv-{show.id}"]
-        )
+        self.assertEqual(_keys(watched_cards(self.user)), [f"movie-{self.old.id}", f"tv-{show.id}"])
 
 
 class WatchlistOrderTests(TestCase):
@@ -112,15 +98,11 @@ class WatchlistOrderTests(TestCase):
         first = Movie.objects.create(title="First", tmdb_poster_path="/f.jpg")
         second = Movie.objects.create(title="Second", tmdb_poster_path="/s.jpg")
         row = Watchlist.objects.create(user=self.user, movie=first)
-        Watchlist.objects.filter(pk=row.pk).update(
-            added_date=timezone.now() - timedelta(days=30)
-        )
+        Watchlist.objects.filter(pk=row.pk).update(added_date=timezone.now() - timedelta(days=30))
         Watchlist.objects.create(user=self.user, movie=second)
         show = TvShow.objects.create(tmdb_id=5, title="Wished", tmdb_poster_path="/w.jpg")
         shelf = TvShelf.objects.create(user=self.user, show=show, state=TvShelf.WATCHLIST)
-        TvShelf.objects.filter(pk=shelf.pk).update(
-            updated_at=timezone.now() - timedelta(days=15)
-        )
+        TvShelf.objects.filter(pk=shelf.pk).update(updated_at=timezone.now() - timedelta(days=15))
 
         self.assertEqual(
             _keys(watchlist_cards(self.user)),
@@ -150,9 +132,7 @@ class MarkedAtAnyLevelTests(TestCase):
 
     def test_an_episode_ticked_off_puts_its_series_on_the_watched_shelf(self):
         episode = TvEpisode.objects.create(season=self.second, episode_number=9)
-        TvWatch.objects.create(
-            user=self.user, episode=episode, watched_date=timezone.now()
-        )
+        TvWatch.objects.create(user=self.user, episode=episode, watched_date=timezone.now())
 
         self.assertEqual(self.watched(), [f"tv-{self.show.id}"])
 
@@ -160,9 +140,7 @@ class MarkedAtAnyLevelTests(TestCase):
         TvShelf.objects.create(user=self.user, season=self.first, state=TvShelf.WATCHED)
         TvShelf.objects.create(user=self.user, season=self.second, state=TvShelf.WATCHING)
         episode = TvEpisode.objects.create(season=self.second, episode_number=9)
-        TvWatch.objects.create(
-            user=self.user, episode=episode, watched_date=timezone.now()
-        )
+        TvWatch.objects.create(user=self.user, episode=episode, watched_date=timezone.now())
 
         self.assertEqual(self.watched(), [f"tv-{self.show.id}"])
 
@@ -180,9 +158,7 @@ class MarkedAtAnyLevelTests(TestCase):
     def test_a_series_started_is_no_longer_one_the_member_means_to_watch(self):
         TvShelf.objects.create(user=self.user, show=self.show, state=TvShelf.WATCHLIST)
         episode = TvEpisode.objects.create(season=self.first, episode_number=1)
-        TvWatch.objects.create(
-            user=self.user, episode=episode, watched_date=timezone.now()
-        )
+        TvWatch.objects.create(user=self.user, episode=episode, watched_date=timezone.now())
 
         # The mark on the series as a whole is what they said last about it.
         self.assertEqual(self.watched(), [])

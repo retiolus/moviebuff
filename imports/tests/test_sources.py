@@ -52,9 +52,7 @@ class LetterboxdSourceTests(SimpleTestCase):
         entries = source("letterboxd").entries(
             letterboxd_archive(
                 **{
-                    "watched.csv": (
-                        "Date,Name,Year,Letterboxd URI\n2023-11-01,Parasite,2019,x\n"
-                    ),
+                    "watched.csv": ("Date,Name,Year,Letterboxd URI\n2023-11-01,Parasite,2019,x\n"),
                     "ratings.csv": (
                         "Date,Name,Year,Letterboxd URI,Rating\n2023-11-01,Parasite,2019,x,4\n"
                     ),
@@ -150,9 +148,7 @@ class LetterboxdSourceTests(SimpleTestCase):
 
 class MyAnimeListSourceTests(SimpleTestCase):
     def test_a_score_out_of_ten_becomes_one_out_of_five(self):
-        entries = source("mal").entries(
-            mal_document(anime(1, my_score=9), anime(2, my_score=0))
-        )
+        entries = source("mal").entries(mal_document(anime(1, my_score=9), anime(2, my_score=0)))
 
         self.assertEqual(entries[0].rating, 4.5)
         # Zero is no score given, not the lowest one.

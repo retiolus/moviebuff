@@ -66,9 +66,7 @@ def _wants_ap(request):
 
 def _ap_document(subject, level):
     """Return the subject as an ActivityPub object, telling caches it varies on Accept."""
-    response = JsonResponse(
-        tv_ap_object(subject, level), content_type="application/activity+json"
-    )
+    response = JsonResponse(tv_ap_object(subject, level), content_type="application/activity+json")
     response["Vary"] = "Accept"
     return response
 
@@ -95,9 +93,7 @@ def tv_show(request, show_id):
         show = ensure_show(show.tmdb_id) or show
     show.poster_url_large = tmdb_poster_url(show.tmdb_poster_path, size="w500")
 
-    seasons = list(
-        show.seasons.annotate(ingested=Count("episodes")).order_by("season_number")
-    )
+    seasons = list(show.seasons.annotate(ingested=Count("episodes")).order_by("season_number"))
     watched_counts = watched_episode_counts(request.user, show)
     for season in seasons:
         season.watched_count = watched_counts.get(season.id, 0)
@@ -405,9 +401,7 @@ def _mark_context(user, subject, state, watched, total):
         else None,
         "mark_children": mark_children(user, subject),
         "is_watched": is_watched,
-        "new_episodes": total - watched
-        if is_watched and total and watched < total
-        else 0,
+        "new_episodes": total - watched if is_watched and total and watched < total else 0,
     }
 
 

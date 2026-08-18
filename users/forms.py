@@ -1,8 +1,8 @@
 import re
 
 from django import forms
+from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
 from django.contrib.auth.models import User
-from django.contrib.auth.forms import UserCreationForm, AuthenticationForm
 from django.utils.translation import gettext_lazy as _
 
 from .models import UserProfile
@@ -27,25 +27,32 @@ class ProfileForm(forms.ModelForm):
         }
         help_texts = {
             "display_name": _("Shown instead of your handle. Leave it empty to go by your handle."),
-            "summary": _("A few words about you, shown on your profile here and on every server that reads it."),
-            "website": _("One link, shown on your profile. A site that links back to you can be verified from it."),
-            "gravatar_slug": _("The name in your Gravatar address, which is where your picture is fetched from."),
+            "summary": _(
+                "A few words about you, shown on your profile here and on every"
+                " server that reads it."
+            ),
+            "website": _(
+                "One link, shown on your profile. A site that links back to you"
+                " can be verified from it."
+            ),
+            "gravatar_slug": _(
+                "The name in your Gravatar address, which is where your picture is fetched from."
+            ),
         }
         widgets = {
             "display_name": forms.TextInput(attrs={"class": "form-control"}),
             "summary": forms.Textarea(attrs={"class": "form-control", "rows": 3}),
-            "website": forms.URLInput(
-                attrs={"class": "form-control", "placeholder": "https://"}
-            ),
+            "website": forms.URLInput(attrs={"class": "form-control", "placeholder": "https://"}),
             "gravatar_slug": forms.TextInput(attrs={"class": "form-control"}),
         }
 
     def clean_gravatar_slug(self):
         slug = (self.cleaned_data["gravatar_slug"] or "").strip()
         if not slug:
-            # None rather than "", which is what every row that never had one
-            # holds: two spellings of empty would be two things to test for.
-            return None
+            # The empty string is what every row that never had one holds, and
+            # since the column stopped taking NULL it is the only spelling of
+            # empty there is. Clearing the field has to land on that one.
+            return ""
         if not GRAVATAR_SLUG.fullmatch(slug):
             raise forms.ValidationError(
                 _("A Gravatar name is made of letters, digits, dots, dashes and underscores.")
@@ -72,7 +79,7 @@ class RegisterForm(UserCreationForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         # Apply Bootstrap classes to widgets
-        for name, field in self.fields.items():
+        for field in self.fields.values():
             css = field.widget.attrs.get("class", "")
             field.widget.attrs["class"] = (css + " form-control").strip()
             # Provide sensible placeholders
@@ -84,7 +91,7 @@ class LoginForm(AuthenticationForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         # Apply Bootstrap classes to widgets
-        for name, field in self.fields.items():
+        for field in self.fields.values():
             css = field.widget.attrs.get("class", "")
             field.widget.attrs["class"] = (css + " form-control").strip()
             if not field.widget.attrs.get("placeholder"):

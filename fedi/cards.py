@@ -369,9 +369,7 @@ def build_card(
     content_html = ""
     if action == NOTE or not speaks_for_itself:
         content_html = mark_safe(
-            localize_movie_links(
-                sanitize_remote_html(obj.get("content") or ""), movie_page
-            )
+            localize_movie_links(sanitize_remote_html(obj.get("content") or ""), movie_page)
         )
 
     return {

@@ -197,9 +197,7 @@ class AnEditIsTheSameViewingTests(FeedTestCase):
         self.follow(self.bob_actor.actor_id)
         self.follow(REMOTE_ACTOR_ID)
         local_note = self.local_note(self.bob_actor, "here first")
-        self.local_note(
-            self.bob_actor, "here better", note_id=local_note, kind="Update"
-        )
+        self.local_note(self.bob_actor, "here better", note_id=local_note, kind="Update")
         remote_note = self.remote_note("there first")
         self.remote_note("there better", note_id=remote_note, kind="Update")
 
@@ -247,9 +245,7 @@ class AFeedReadsThePageNotTheAccountTests(FeedTestCase):
         # The counts under the tabs are what used to read the account twice
         # over: once to say how many, once to show twenty.
         self.assert_bounded(reverse("remote_profile", args=[REMOTE_HOST, "bob"]))
-        self.assert_bounded(
-            reverse("remote_profile", args=[REMOTE_HOST, "bob"]) + "?tab=watched"
-        )
+        self.assert_bounded(reverse("remote_profile", args=[REMOTE_HOST, "bob"]) + "?tab=watched")
 
 
 class TwoTablesReadAsOneListTests(FeedTestCase):

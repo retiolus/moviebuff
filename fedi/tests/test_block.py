@@ -47,9 +47,10 @@ class BlockTests(TestCase):
             content_type=AP_CT,
             HTTP_SIGNATURE="sig",
         )
-        with patch("fedi.tasks.verify_http_signature") as verify, patch(
-            "fedi.views.process_inbox_activity.delay"
-        ) as queued:
+        with (
+            patch("fedi.tasks.verify_http_signature") as verify,
+            patch("fedi.views.process_inbox_activity.delay") as queued,
+        ):
             verify.return_value = ({"id": BOB}, f"{BOB}#main-key")
             queued.side_effect = lambda rec_id: process_inbox_activity(rec_id)
             return inbox(request, "alice")
@@ -110,8 +111,9 @@ class BlockTests(TestCase):
 
         self.assertEqual(response.status_code, 202)
         self.assertFalse(blocks(self.actor, BOB))
-        with patch("django.db.transaction.on_commit", lambda f: f()), patch(
-            "fedi.tasks.send_follow.delay"
+        with (
+            patch("django.db.transaction.on_commit", lambda f: f()),
+            patch("fedi.tasks.send_follow.delay"),
         ):
             self.assertIsNotNone(create_following(self.actor, BOB))
 

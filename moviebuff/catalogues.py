@@ -73,16 +73,12 @@ def _catalogue(template, pattern):
 
 
 _ANIME = {
-    "mal": _catalogue(
-        "https://myanimelist.net/anime/{}", r"myanimelist\.net/anime/(\d+)"
-    ),
+    "mal": _catalogue("https://myanimelist.net/anime/{}", r"myanimelist\.net/anime/(\d+)"),
     "anidb": _catalogue("https://anidb.net/anime/{}", r"anidb\.net/anime/(\d+)"),
     "anilist": _catalogue("https://anilist.co/anime/{}", r"anilist\.co/anime/(\d+)"),
     # Kitsu moved host and still answers on the old one; both read, the current
     # one written.
-    "kitsu": _catalogue(
-        "https://kitsu.io/anime/{}", r"kitsu\.(?:io|app)/anime/(\d+)"
-    ),
+    "kitsu": _catalogue("https://kitsu.io/anime/{}", r"kitsu\.(?:io|app)/anime/(\d+)"),
 }
 
 # IMDb numbers a film and a series in one sequence, so it reads the same either way.
@@ -90,17 +86,13 @@ _IMDB = _catalogue("https://www.imdb.com/title/{}/", r"imdb\.com/title/(tt\d+)")
 
 CATALOGUES = {
     MOVIE: {
-        "tmdb": _catalogue(
-            "https://www.themoviedb.org/movie/{}", r"themoviedb\.org/movie/(\d+)"
-        ),
+        "tmdb": _catalogue("https://www.themoviedb.org/movie/{}", r"themoviedb\.org/movie/(\d+)"),
         "imdb": _IMDB,
         "trakt": _catalogue("https://trakt.tv/movies/{}", r"trakt\.tv/movies/([\w-]+)"),
         **_ANIME,
     },
     TV: {
-        "tmdb": _catalogue(
-            "https://www.themoviedb.org/tv/{}", r"themoviedb\.org/tv/(\d+)"
-        ),
+        "tmdb": _catalogue("https://www.themoviedb.org/tv/{}", r"themoviedb\.org/tv/(\d+)"),
         "imdb": _IMDB,
         "tvdb": _catalogue(
             "https://thetvdb.com/dereferrer/series/{}",

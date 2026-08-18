@@ -32,11 +32,14 @@ class FeedLinksLocalTests(TestCase):
         self.actor = self.viewer.fediactor
 
         self.remote = FediRemoteActor.objects.create(
-            id="https://remote/actors/bob", username="bob", host="remote",
+            id="https://remote/actors/bob",
+            username="bob",
+            host="remote",
             is_moviebuff=True,
         )
         FediFollowing.objects.create(
-            actor=self.actor, remote_actor_id=self.remote.id,
+            actor=self.actor,
+            remote_actor_id=self.remote.id,
             state=FediFollowing.ACCEPTED,
         )
 
@@ -57,18 +60,31 @@ class FeedLinksLocalTests(TestCase):
     def test_movie_card_links_local_page(self, MockConn):
         inst = MagicMock()
         inst.get_movie_details.return_value = {
-            "title": "Something", "overview": "plot",
-            "release_date": "2020-05-01", "poster_path": "/x.jpg",
+            "title": "Something",
+            "overview": "plot",
+            "release_date": "2020-05-01",
+            "poster_path": "/x.jpg",
         }
         MockConn.return_value = inst
-        self._ingest({
-            "id": "https://remote/notes/m1", "type": "Note",
-            "content": "Watched", "url": "https://remote/notes/m1",
-            "movie": {"tmdb_id": 999, "imdb_id": "tt0000999"},
-            "tag": [{"type": "Movie", "href": "https://remote/movies/details/42",
-                     "name": "Something (2020)"}],
-            "movieAction": "watched", "rating": 4.0, "review": "great",
-        })
+        self._ingest(
+            {
+                "id": "https://remote/notes/m1",
+                "type": "Note",
+                "content": "Watched",
+                "url": "https://remote/notes/m1",
+                "movie": {"tmdb_id": 999, "imdb_id": "tt0000999"},
+                "tag": [
+                    {
+                        "type": "Movie",
+                        "href": "https://remote/movies/details/42",
+                        "name": "Something (2020)",
+                    }
+                ],
+                "movieAction": "watched",
+                "rating": 4.0,
+                "review": "great",
+            }
+        )
         movie = Movie.objects.get(tmdb_id=999)
         html = self._feed_html()
         self.assertIn(f'href="/movies/details/{movie.id}/"', html)
@@ -79,14 +95,25 @@ class FeedLinksLocalTests(TestCase):
         # TMDB unreachable when the mark arrives: the movie is created with no
         # title, and the peer's name must carry the local link.
         MockConn.side_effect = Exception("offline")
-        self._ingest({
-            "id": "https://remote/notes/m2", "type": "Note",
-            "content": "Watched", "url": "https://remote/notes/m2",
-            "movie": {"tmdb_id": 999, "imdb_id": "tt0000999"},
-            "tag": [{"type": "Movie", "href": "https://remote/movies/details/42",
-                     "name": "Something (2020)"}],
-            "movieAction": "watched", "rating": 4.0, "review": "great",
-        })
+        self._ingest(
+            {
+                "id": "https://remote/notes/m2",
+                "type": "Note",
+                "content": "Watched",
+                "url": "https://remote/notes/m2",
+                "movie": {"tmdb_id": 999, "imdb_id": "tt0000999"},
+                "tag": [
+                    {
+                        "type": "Movie",
+                        "href": "https://remote/movies/details/42",
+                        "name": "Something (2020)",
+                    }
+                ],
+                "movieAction": "watched",
+                "rating": 4.0,
+                "review": "great",
+            }
+        )
         movie = Movie.objects.get(tmdb_id=999)
         self.assertEqual(movie.title, "")
         html = self._feed_html()
@@ -99,21 +126,32 @@ class FeedLinksLocalTests(TestCase):
         MockMovieConn.side_effect = Exception("offline")
         inst = MagicMock()
         inst.get_tv_details.return_value = {
-            "name": "Breaking Bad", "overview": "chem",
-            "first_air_date": "2008-01-20", "original_language": "en",
-            "poster_path": "/bb.jpg", "vote_average": 8.9, "vote_count": 100,
+            "name": "Breaking Bad",
+            "overview": "chem",
+            "first_air_date": "2008-01-20",
+            "original_language": "en",
+            "poster_path": "/bb.jpg",
+            "vote_average": 8.9,
+            "vote_count": 100,
             "seasons": [{"season_number": 1, "name": "Season 1", "episode_count": 7}],
             "external_ids": {"imdb_id": "tt0903747"},
         }
         MockTvConn.return_value = inst
-        self._ingest({
-            "id": "https://remote/notes/t1", "type": "Note",
-            "content": "Watched Breaking Bad", "url": "https://remote/notes/t1",
-            "tv": {"type": "show", "tmdb_id": 1396},
-            "tag": [{"type": "TVShow", "href": "https://remote/tv/show/7",
-                     "name": "Breaking Bad"}],
-            "watchState": "complete", "rating": 4.5, "review": "peak",
-        })
+        self._ingest(
+            {
+                "id": "https://remote/notes/t1",
+                "type": "Note",
+                "content": "Watched Breaking Bad",
+                "url": "https://remote/notes/t1",
+                "tv": {"type": "show", "tmdb_id": 1396},
+                "tag": [
+                    {"type": "TVShow", "href": "https://remote/tv/show/7", "name": "Breaking Bad"}
+                ],
+                "watchState": "complete",
+                "rating": 4.5,
+                "review": "peak",
+            }
+        )
         show = TvShow.objects.get(tmdb_id=1396)
         html = self._feed_html()
         self.assertIn(f'href="{show.get_absolute_url()}"', html)

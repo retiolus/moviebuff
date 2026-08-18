@@ -1,6 +1,8 @@
 import uuid
+
 from django.conf import settings
-from moviebuff.logs import request_id_var, log_evt
+
+from moviebuff.logs import log_evt, request_id_var
 
 
 class SecurityHeadersMiddleware:

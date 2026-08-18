@@ -95,10 +95,7 @@ def read_archive(fileobj) -> LetterboxdExport | None:
         with zipfile.ZipFile(fileobj) as archive:
             if _uncompressed_size(archive) > MAX_UNCOMPRESSED_BYTES:
                 return None
-            found = {
-                origin: _read_member(archive, name, origin)
-                for origin, name in FILES.items()
-            }
+            found = {origin: _read_member(archive, name, origin) for origin, name in FILES.items()}
     except (zipfile.BadZipFile, OSError, ValueError):
         return None
     rows = {origin: got for origin, got in found.items() if got is not None}

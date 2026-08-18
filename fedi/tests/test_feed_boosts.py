@@ -27,15 +27,16 @@ from movies.models import Movie
 )
 class FeedBoostTests(TestCase):
     def setUp(self):
-        self.viewer = get_user_model().objects.create_user(
-            username="alice", password="pwd"
-        )
+        self.viewer = get_user_model().objects.create_user(username="alice", password="pwd")
         profile = self.viewer.userprofile
         profile.fedi_enabled = True
         profile.save()
         self.actor = self.viewer.fediactor
         FediRemoteActor.objects.create(
-            id=BOB, username="bob", display_name="Bob", host="peer.example",
+            id=BOB,
+            username="bob",
+            display_name="Bob",
+            host="peer.example",
             is_moviebuff=True,
         )
         self.follow(BOB)
@@ -54,9 +55,10 @@ class FeedBoostTests(TestCase):
         )
 
     def boost(self):
-        with patch(
-            "fedi.services.boosts.fetch_ap_object", return_value=carol_note()
-        ), patch("fedi.services.remote_sync.fetch_actor", return_value=carol_actor()):
+        with (
+            patch("fedi.services.boosts.fetch_ap_object", return_value=carol_note()),
+            patch("fedi.services.remote_sync.fetch_actor", return_value=carol_actor()),
+        ):
             return ingest_boost(announce(), BOB)
 
     def feed(self):

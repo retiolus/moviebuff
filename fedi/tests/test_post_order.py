@@ -38,14 +38,15 @@ def note(content, *, published=None, note_id=None):
 )
 class PostOrderTests(TestCase):
     def setUp(self):
-        self.viewer = get_user_model().objects.create_user(
-            username="alice", password="pwd"
-        )
+        self.viewer = get_user_model().objects.create_user(username="alice", password="pwd")
         profile = self.viewer.userprofile
         profile.fedi_enabled = True
         profile.save()
         FediRemoteActor.objects.create(
-            id=PEER, username="bob", display_name="Bob", host="peer.example",
+            id=PEER,
+            username="bob",
+            display_name="Bob",
+            host="peer.example",
             is_moviebuff=True,
         )
         FediFollowing.objects.create(
@@ -77,9 +78,7 @@ class PostOrderTests(TestCase):
 
         stored = FediRemoteActivity.objects.get()
         self.assertIsNotNone(stored.published_at)
-        self.assertAlmostEqual(
-            stored.published_at, stored.created_at, delta=timedelta(seconds=5)
-        )
+        self.assertAlmostEqual(stored.published_at, stored.created_at, delta=timedelta(seconds=5))
 
     def test_an_outbox_read_backwards_still_reads_forwards(self):
         # An outbox is served newest first, so a walk that reads one stores the

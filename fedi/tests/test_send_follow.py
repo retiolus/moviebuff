@@ -47,9 +47,7 @@ class SendFollowTaskTests(TestCase):
 
     @patch("fedi.tasks.post_activity")
     @patch("fedi.tasks.fetch_actor")
-    def test_it_prefers_the_personal_inbox_over_the_shared_one(
-        self, mock_fetch, mock_post
-    ):
+    def test_it_prefers_the_personal_inbox_over_the_shared_one(self, mock_fetch, mock_post):
         mock_fetch.return_value = {
             "inbox": "https://remote.example/users/charlie/inbox",
             "endpoints": {"sharedInbox": "https://remote.example/inbox"},
@@ -58,9 +56,7 @@ class SendFollowTaskTests(TestCase):
 
         send_follow(self.following.id)
 
-        self.assertEqual(
-            mock_post.call_args.args[1], "https://remote.example/users/charlie/inbox"
-        )
+        self.assertEqual(mock_post.call_args.args[1], "https://remote.example/users/charlie/inbox")
 
     @patch("fedi.tasks.fetch_actor")
     def test_it_records_why_an_unreachable_server_failed(self, mock_fetch):

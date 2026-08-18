@@ -1,9 +1,11 @@
-from django.test import TestCase, override_settings
-from django.utils import timezone
 from unittest.mock import patch
-from django.urls import reverse
+
 from django.contrib.auth import get_user_model
-from fedi.models import FediRemoteActor, FediRemoteActivity
+from django.test import TestCase, override_settings
+from django.urls import reverse
+from django.utils import timezone
+
+from fedi.models import FediRemoteActivity, FediRemoteActor
 from movies.models import Movie
 
 ACTOR_ID = "https://remote.example/actors/bob"
@@ -91,8 +93,7 @@ class RemoteProfileViewTests(TestCase):
 
     def test_a_peer_s_shelf_is_read_in_the_order_the_address_asks_for(self):
         resp = self.client.get(
-            reverse("remote_profile", args=["remote.example", "bob"])
-            + "?tab=watched&sort=title"
+            reverse("remote_profile", args=["remote.example", "bob"]) + "?tab=watched&sort=title"
         )
 
         self.assertEqual(resp.context["shelf"]["sort"], "title")
@@ -108,9 +109,7 @@ class RemoteProfileViewTests(TestCase):
 
     @patch("fedi.views.discover_actor")
     def test_a_handle_written_in_another_case_is_the_same_handle(self, mock_discover):
-        resp = self.client.get(
-            reverse("remote_profile", args=["Remote.Example", "Bob"])
-        )
+        resp = self.client.get(reverse("remote_profile", args=["Remote.Example", "Bob"]))
         self.assertEqual(resp.status_code, 200)
         mock_discover.assert_not_called()
 
@@ -198,34 +197,24 @@ class RemoteProfileViewTests(TestCase):
     def test_a_remote_bio_is_sanitized_before_it_is_stored(self, mock_discover):
         FediRemoteActivity.objects.all().delete()
         FediRemoteActor.objects.all().delete()
-        mock_discover.return_value = discovered(
-            summary="<p>Hi<script>alert(1)</script></p>"
-        )
+        mock_discover.return_value = discovered(summary="<p>Hi<script>alert(1)</script></p>")
         with patch("fedi.views._queue"):
-            resp = self.client.get(
-                reverse("remote_profile", args=["remote.example", "bob"])
-            )
+            resp = self.client.get(reverse("remote_profile", args=["remote.example", "bob"]))
         stored = FediRemoteActor.objects.get(id=self.actor_id)
         self.assertNotIn("<script>", stored.summary)
         self.assertNotContains(resp, "<script>alert(1)</script>")
 
     def test_the_tabs_count_what_they_hold(self):
-        resp = self.client.get(
-            reverse("remote_profile", args=["remote.example", "bob"])
-        )
+        resp = self.client.get(reverse("remote_profile", args=["remote.example", "bob"]))
         self.assertEqual(resp.context["counts"]["activity"], 2)
         self.assertEqual(resp.context["counts"]["watched"], 1)
         self.assertEqual(resp.context["counts"]["watchlist"], 1)
 
     def test_a_profile_never_synced_asks_for_a_backfill(self):
         FediRemoteActivity.objects.all().delete()
-        FediRemoteActor.objects.filter(pk=self.remote_actor.pk).update(
-            last_synced_at=None
-        )
+        FediRemoteActor.objects.filter(pk=self.remote_actor.pk).update(last_synced_at=None)
         with patch("fedi.views._queue") as queued:
-            resp = self.client.get(
-                reverse("remote_profile", args=["remote.example", "bob"])
-            )
+            resp = self.client.get(reverse("remote_profile", args=["remote.example", "bob"]))
         self.assertTrue(resp.context["never_synced"])
         self.assertContains(resp, "Fetching this account")
         self.assertEqual(queued.call_args.args[1], self.actor_id)
