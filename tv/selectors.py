@@ -169,9 +169,9 @@ def episode_logs(user, season):
     if not user.is_authenticated:
         return {}
     best = {}
-    for watch in TvWatch.objects.filter(
-        user=user, episode__season=season
-    ).order_by("-watched_date", "-pk"):
+    for watch in TvWatch.objects.filter(user=user, episode__season=season).order_by(
+        "-watched_date", "-pk"
+    ):
         if _outranks(watch, best.get(watch.episode_id)):
             best[watch.episode_id] = watch
     return best
@@ -358,9 +358,7 @@ def shelved_shows(user, states):
     """
     rows = (
         TvShelf.objects.filter(user=user, state__in=states)
-        .annotate(
-            owner=Coalesce("show_id", "season__show_id", "episode__season__show_id")
-        )
+        .annotate(owner=Coalesce("show_id", "season__show_id", "episode__season__show_id"))
         .values("owner")
         .annotate(latest=Max("updated_at"))
     )
@@ -396,9 +394,9 @@ def remote_reviews(subject):
     The TV read of ``federated_reviews``: only what reached this server, from
     accounts someone here follows, filed against the canonical subject.
     """
-    return FediRemoteTvReview.objects.filter(
-        **{subject_field(subject): subject}
-    ).select_related("remote_actor")
+    return FediRemoteTvReview.objects.filter(**{subject_field(subject): subject}).select_related(
+        "remote_actor"
+    )
 
 
 def member_ratings(user, show_ids):
@@ -413,9 +411,7 @@ def member_ratings(user, show_ids):
         return {}
     rows = (
         TvWatch.objects.filter(user=user, rating__isnull=False)
-        .annotate(
-            owner=Coalesce("show_id", "season__show_id", "episode__season__show_id")
-        )
+        .annotate(owner=Coalesce("show_id", "season__show_id", "episode__season__show_id"))
         .filter(owner__in=show_ids)
         .values("owner", "season_id", "episode_id", "rating", "watched_date", "pk")
         .order_by("-watched_date", "-pk")

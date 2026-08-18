@@ -177,9 +177,7 @@ def _delete_tv_note(user, row):
         return
     actor = getattr(user, "fediactor", None)
     profile = getattr(user, "userprofile", None)
-    publish = bool(
-        settings.ACTIVITYPUB_ENABLED and profile and actor and profile.fedi_enabled
-    )
+    publish = bool(settings.ACTIVITYPUB_ENABLED and profile and actor and profile.fedi_enabled)
     payload = {
         "@context": ["https://www.w3.org/ns/activitystreams"],
         "id": absolute_url(reverse("activity", args=[uuid4()])),

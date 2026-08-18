@@ -84,9 +84,7 @@ class WarmTvRatingsTests(TestCase):
             "url": "https://www.rottentomatoes.com/tv/game_of_thrones",
         }
         badges = warm_tv_ratings(self.show, "show")
-        self.assertEqual(
-            [b["source"] for b in badges], ["rt_critic", "rt_audience", "tmdb"]
-        )
+        self.assertEqual([b["source"] for b in badges], ["rt_critic", "rt_audience", "tmdb"])
 
     @patch("moviebuff.ratings.TMDbConnector")
     def test_an_episode_takes_the_tmdb_episode_score(self, tmdb_cls):

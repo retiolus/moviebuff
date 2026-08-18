@@ -38,9 +38,7 @@ class TvMarkFederationTests(TestCase):
             tmdb_id=1396, title="Breaking Bad", tmdb_poster_path="/bb.jpg"
         )
         self.season = TvSeason.objects.create(show=self.show, season_number=1)
-        self.e1 = TvEpisode.objects.create(
-            season=self.season, episode_number=1, name="Pilot"
-        )
+        self.e1 = TvEpisode.objects.create(season=self.season, episode_number=1, name="Pilot")
         self.e2 = TvEpisode.objects.create(
             season=self.season, episode_number=2, name="Cat's in the Bag..."
         )
@@ -74,9 +72,7 @@ class TvMarkFederationTests(TestCase):
         self.assertEqual(self.activities().count(), 1)
         self.assertEqual(self.object_of(self.activities().get())["tv"]["type"], "show")
         # But the episodes are logged, so progress reads them.
-        self.assertEqual(
-            TvWatch.objects.filter(user=self.user, episode__isnull=False).count(), 2
-        )
+        self.assertEqual(TvWatch.objects.filter(user=self.user, episode__isnull=False).count(), 2)
 
     def test_setting_the_watched_shelf_by_hand_stays_silent(self):
         # The invariant the whole design turns on: a watched standing rides with a
@@ -365,9 +361,7 @@ class TvRemoteIngestionTests(TestCase):
         self.assertEqual(FediRemoteTvReview.objects.count(), 1)
 
     def test_an_empty_mark_files_nothing(self):
-        upsert_remote_tv_review(
-            self.actor, self._tv_note(rating=None, review="", watchState="")
-        )
+        upsert_remote_tv_review(self.actor, self._tv_note(rating=None, review="", watchState=""))
         self.assertFalse(FediRemoteTvReview.objects.exists())
 
     def test_a_movie_note_is_not_filed_as_a_tv_review(self):

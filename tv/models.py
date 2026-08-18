@@ -296,9 +296,7 @@ class TvExternalId(SubjectMixin, models.Model):
     # Who paired the id with this subject, which is what settles a disagreement —
     # see :func:`moviebuff.catalogues.outranks`. Weakest by default, so a writer
     # that does not say where it got a pairing cannot pin it down for good.
-    source = models.CharField(
-        max_length=20, choices=ID_SOURCE_CHOICES, default=ID_SOURCE_PEER
-    )
+    source = models.CharField(max_length=20, choices=ID_SOURCE_CHOICES, default=ID_SOURCE_PEER)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
