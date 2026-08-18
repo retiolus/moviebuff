@@ -25,4 +25,3 @@ class FediDeliverySerializer(serializers.ModelSerializer):
     class Meta:
         model = FediDelivery
         fields = "__all__"
-

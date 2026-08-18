@@ -383,9 +383,7 @@ def upsert_remote_tv_review(remote_actor, obj: dict, *, allow_fetch: bool = True
         "url": url if isinstance(url, str) else "",
     }
     defaults[subject_field(subject)] = subject
-    remote_review, _ = FediRemoteTvReview.objects.update_or_create(
-        ap_id=ap_id, defaults=defaults
-    )
+    remote_review, _ = FediRemoteTvReview.objects.update_or_create(ap_id=ap_id, defaults=defaults)
     return remote_review
 
 

@@ -136,9 +136,7 @@ def _extract_delete_target_id(obj) -> str:
     if isinstance(obj, str):
         return normalize_ap_id(obj)
     if isinstance(obj, dict):
-        return normalize_ap_id(
-            obj.get("atomUri") or obj.get("id") or obj.get("object") or ""
-        )
+        return normalize_ap_id(obj.get("atomUri") or obj.get("id") or obj.get("object") or "")
     return ""
 
 
@@ -213,9 +211,7 @@ def subscribed_timeline(request):
             "remote_actor__id",
         )
     )
-    passed_on = shared_rows(
-        following_ids, page_window(request, TIMELINE_PAGE_SIZE)
-    )
+    passed_on = shared_rows(following_ids, page_window(request, TIMELINE_PAGE_SIZE))
     combined = merge_newest_first(
         (local_qs, remote_qs, passed_on), request, TIMELINE_PAGE_SIZE, key="at"
     )
@@ -242,9 +238,7 @@ def subscribed_timeline(request):
     movies = Movie.objects.in_bulk(movie_ids)
     reply_counts = {
         r["parent_note_id"]: r["c"]
-        for r in FediReply.objects.filter(
-            parent_note_id__in=note_ids, deleted_at__isnull=True
-        )
+        for r in FediReply.objects.filter(parent_note_id__in=note_ids, deleted_at__isnull=True)
         .values("parent_note_id")
         .annotate(c=Count("id"))
     }
@@ -358,9 +352,7 @@ def local_timeline(request):
     movies = Movie.objects.in_bulk(movie_ids)
     reply_counts = {
         r["parent_note_id"]: r["c"]
-        for r in FediReply.objects.filter(
-            parent_note_id__in=note_ids, deleted_at__isnull=True
-        )
+        for r in FediReply.objects.filter(parent_note_id__in=note_ids, deleted_at__isnull=True)
         .values("parent_note_id")
         .annotate(c=Count("id"))
     }
@@ -424,9 +416,7 @@ def remote_profile(request, actor_host, username):
         # The page has to print something under the avatar, and an account that
         # names itself nothing is still reachable by its handle.
         defaults["display_name"] = defaults["display_name"] or username
-        remote_actor, _ = FediRemoteActor.objects.update_or_create(
-            id=actor_id, defaults=defaults
-        )
+        remote_actor, _ = FediRemoteActor.objects.update_or_create(id=actor_id, defaults=defaults)
     schedule_revalidation([(remote_actor.id, FediRemoteState.ACTOR)])
     if sync_is_due(remote_actor):
         # Both the profile and the outbox are a network walk, and neither one
@@ -488,9 +478,7 @@ def remote_profile(request, actor_host, username):
     movies = Movie.objects.in_bulk(movie_ids)
     reply_counts = {
         r["parent_note_id"]: r["c"]
-        for r in FediReply.objects.filter(
-            parent_note_id__in=note_ids, deleted_at__isnull=True
-        )
+        for r in FediReply.objects.filter(parent_note_id__in=note_ids, deleted_at__isnull=True)
         .values("parent_note_id")
         .annotate(c=Count("id"))
     }
@@ -531,9 +519,7 @@ def remote_profile(request, actor_host, username):
         "shelf": shelf,
         "counts": counts,
         **_reading_state(remote_actor),
-        "follow": _remote_follow_panel(
-            request, actor_host, username, actor_id=remote_actor.id
-        ),
+        "follow": _remote_follow_panel(request, actor_host, username, actor_id=remote_actor.id),
     }
     return paged_render(
         request,
@@ -582,9 +568,7 @@ def _peer_shelf_page(request, remote_actor, actor_host, username, cards, tab, co
             "shelf": shelf,
             "counts": counts,
             **_reading_state(remote_actor),
-            "follow": _remote_follow_panel(
-                request, actor_host, username, actor_id=remote_actor.id
-            ),
+            "follow": _remote_follow_panel(request, actor_host, username, actor_id=remote_actor.id),
         },
     )
 
@@ -656,9 +640,7 @@ def _safe_next(request):
 def _follow_response(request, panel, redirect_to, *, message=None, level=messages.SUCCESS):
     """Swap the button in place for HTMX, otherwise redirect with a toast."""
     if request.headers.get("HX-Request"):
-        return render(
-            request, "fedi/components/follow_button.html", {"follow": panel}
-        )
+        return render(request, "fedi/components/follow_button.html", {"follow": panel})
     if message:
         messages.add_message(request, level, message)
     # A follow acted on from a list belongs back on that list, not on the
@@ -780,14 +762,10 @@ def follow_state_user(request, username):
 @login_required
 def follow_state_remote(request, actor_host, username):
     """Return the follow button for a remote account, for in-place refreshes."""
-    remote_actor = FediRemoteActor.objects.filter(
-        host=actor_host, username=username
-    ).first()
+    remote_actor = FediRemoteActor.objects.filter(host=actor_host, username=username).first()
     if remote_actor is None:
         raise Http404
-    panel = _remote_follow_panel(
-        request, actor_host, username, actor_id=remote_actor.id
-    )
+    panel = _remote_follow_panel(request, actor_host, username, actor_id=remote_actor.id)
     return render(request, "fedi/components/follow_button.html", {"follow": panel})
 
 
@@ -865,9 +843,7 @@ def _nodeinfo_document(version):
 def _nodeinfo_response(version):
     """Serve a NodeInfo document under the content type its schema calls for."""
     response = JsonResponse(_nodeinfo_document(version))
-    response["Content-Type"] = (
-        f'application/json; profile="{NODEINFO_SCHEMA}{version}#"'
-    )
+    response["Content-Type"] = f'application/json; profile="{NODEINFO_SCHEMA}{version}#"'
     return response
 
 
@@ -1080,11 +1056,9 @@ def outbox(request, username):
     visibility_filter = ["public"]
     if include_followers:
         visibility_filter.append("followers")
-    activities = (
-        actor.activities.filter(
-            deleted_at__isnull=True, visibility__in=visibility_filter
-        ).order_by("-created_at")
-    )
+    activities = actor.activities.filter(
+        deleted_at__isnull=True, visibility__in=visibility_filter
+    ).order_by("-created_at")
     outbox_url = absolute_url(reverse("outbox", args=[username]))
     total = activities.count()
     page = request.GET.get("page")
@@ -1386,11 +1360,7 @@ def _page_here_for(note_id: str) -> str:
     """Return this server's page for a post, whoever published it."""
     if is_local_iri(note_id):
         return note_id
-    row = (
-        FediRemoteActivity.objects.filter(object_id=note_id)
-        .order_by("-created_at")
-        .first()
-    )
+    row = FediRemoteActivity.objects.filter(object_id=note_id).order_by("-created_at").first()
     return reverse("remote_note", args=[row.id]) if row else ""
 
 
@@ -1431,8 +1401,7 @@ def reply_post(request):
         # back rather than dropping them.
         messages.error(
             request,
-            " ".join(form.errors.get("content", []))
-            or _("That reply could not be sent."),
+            " ".join(form.errors.get("content", [])) or _("That reply could not be sent."),
         )
         return redirect(
             _safe_next(request)
@@ -1477,9 +1446,7 @@ def delete_reply(request):
         raise Http404
 
     messages.success(request, _("Your reply has been deleted."))
-    return redirect(
-        _safe_next(request) or _page_here_for(reply.parent_note_id) or "/"
-    )
+    return redirect(_safe_next(request) or _page_here_for(reply.parent_note_id) or "/")
 
 
 @require_POST
@@ -1547,9 +1514,7 @@ def _reply_tree(note_id: str, viewer=None) -> list:
         reply.child_nodes = []
         nodes_by_id[reply.id] = reply
     for reply in replies:
-        parent = (
-            nodes_by_id.get(reply.parent_reply_id) if reply.parent_reply_id else None
-        )
+        parent = nodes_by_id.get(reply.parent_reply_id) if reply.parent_reply_id else None
         if parent is not None:
             parent.child_nodes.append(reply)
         else:
@@ -1597,9 +1562,7 @@ def remote_note(request, activity_id):
         obj,
         movie=movie,
         created=act.created_at,
-        replies=FediReply.objects.filter(
-            parent_note_id=note_id, deleted_at__isnull=True
-        ).count(),
+        replies=FediReply.objects.filter(parent_note_id=note_id, deleted_at__isnull=True).count(),
         visibility="public",
         author=remote_author(
             peer.id,
@@ -1629,8 +1592,7 @@ def note_object(request, note_uuid):
 
     note_id = absolute_url(reverse("note_object", args=[note_uuid]))
     act = (
-        FediActivity.objects
-        .filter(deleted_at__isnull=True, payload__object__id=note_id)
+        FediActivity.objects.filter(deleted_at__isnull=True, payload__object__id=note_id)
         .order_by("-created_at")
         .first()
     )
@@ -1639,9 +1601,7 @@ def note_object(request, note_uuid):
 
     obj = act.payload.get("object", {})
     if wants_activitypub(request):
-        response = JsonResponse(
-            note_document(obj), content_type="application/activity+json"
-        )
+        response = JsonResponse(note_document(obj), content_type="application/activity+json")
         response["Vary"] = "Accept"
         return response
 
@@ -1649,9 +1609,7 @@ def note_object(request, note_uuid):
     if not movie:
         mid = _movie_id_from_links(obj)
         movie = Movie.objects.filter(id=mid).first() if mid else None
-    reply_count = FediReply.objects.filter(
-        parent_note_id=note_id, deleted_at__isnull=True
-    ).count()
+    reply_count = FediReply.objects.filter(parent_note_id=note_id, deleted_at__isnull=True).count()
 
     owner = getattr(act.actor, "user", None)
     context = {
@@ -1663,12 +1621,8 @@ def note_object(request, note_uuid):
             visibility=act.visibility,
             author=local_author(
                 getattr(owner, "username", ""),
-                display_name=getattr(
-                    getattr(owner, "userprofile", None), "display_name", ""
-                )
-                or "",
-                avatar=getattr(getattr(owner, "userprofile", None), "avatar_url", "")
-                or "",
+                display_name=getattr(getattr(owner, "userprofile", None), "display_name", "") or "",
+                avatar=getattr(getattr(owner, "userprofile", None), "avatar_url", "") or "",
             ),
             reactions=reactions_for([note_id], acting_actor(request)).get(note_id),
         ),
@@ -1731,9 +1685,7 @@ def note_shares(request, note_uuid):
         raise Http404
 
     shares_url = absolute_url(reverse("note_shares", args=[note_uuid]))
-    shares_qs = FediShare.objects.filter(parent_note_id=note_id).order_by(
-        "created_at"
-    )
+    shares_qs = FediShare.objects.filter(parent_note_id=note_id).order_by("created_at")
     data = {
         "@context": ["https://www.w3.org/ns/activitystreams"],
         "id": shares_url,
@@ -1891,7 +1843,6 @@ def inbox(request, username):
     if not _record_delivery(request, username):
         raise Http404
     return HttpResponse(status=202)
-
 
 
 def stream(request):

@@ -84,11 +84,7 @@ def local_movie(movie_id: int | None):
     movie = Movie.objects.filter(pk=movie_id).first()
     if movie is not None:
         return movie
-    alias = (
-        MovieAlias.objects.filter(url=local_movie_url(movie_id))
-        .select_related("movie")
-        .first()
-    )
+    alias = MovieAlias.objects.filter(url=local_movie_url(movie_id)).select_related("movie").first()
     return alias.movie if alias is not None else None
 
 

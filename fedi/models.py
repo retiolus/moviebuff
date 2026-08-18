@@ -29,10 +29,14 @@ class FediActor(models.Model):
                 format=serialization.PrivateFormat.PKCS8,
                 encryption_algorithm=serialization.NoEncryption(),
             ).decode()
-            self.public_key_pem = key.public_key().public_bytes(
-                encoding=serialization.Encoding.PEM,
-                format=serialization.PublicFormat.SubjectPublicKeyInfo,
-            ).decode()
+            self.public_key_pem = (
+                key.public_key()
+                .public_bytes(
+                    encoding=serialization.Encoding.PEM,
+                    format=serialization.PublicFormat.SubjectPublicKeyInfo,
+                )
+                .decode()
+            )
         super().save(*args, **kwargs)
 
 
@@ -367,9 +371,7 @@ class FediBoost(models.Model):
     """
 
     ap_id = models.URLField(unique=True)
-    booster = models.ForeignKey(
-        FediRemoteActor, on_delete=models.CASCADE, related_name="boosts"
-    )
+    booster = models.ForeignKey(FediRemoteActor, on_delete=models.CASCADE, related_name="boosts")
     activity = models.ForeignKey(
         FediRemoteActivity, on_delete=models.CASCADE, related_name="boosts"
     )
@@ -631,9 +633,7 @@ class FediMark(models.Model):
             # Liking something twice is liking it once. Enforced here rather
             # than in the view, because two taps on a slow phone are two
             # requests and the second one is already on its way.
-            models.UniqueConstraint(
-                fields=["actor", "kind", "object_id"], name="uniq_own_mark"
-            ),
+            models.UniqueConstraint(fields=["actor", "kind", "object_id"], name="uniq_own_mark"),
         ]
         indexes = [
             # How a page of posts counts them: every mark on this screenful.
@@ -642,5 +642,3 @@ class FediMark(models.Model):
 
     def __str__(self):  # pragma: no cover - trivial
         return f"{self.kind}<{self.ap_id}> → {self.object_id}"
-
-

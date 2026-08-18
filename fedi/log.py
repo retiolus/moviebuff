@@ -96,4 +96,3 @@ class FediJsonFormatter(logging.Formatter):
                 key = "from" if attr == "from_" else attr
                 data[key] = getattr(record, attr)
         return json.dumps(data, default=str)
-

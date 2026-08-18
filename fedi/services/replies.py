@@ -218,9 +218,7 @@ def _as_html(text: str) -> str:
     return "".join(f"<p>{line}</p>" for line in lines if line.strip())
 
 
-def post_reply(
-    actor, parent_note_id: str, text: str, *, parent_reply=None
-) -> FediReply | None:
+def post_reply(actor, parent_note_id: str, text: str, *, parent_reply=None) -> FediReply | None:
     """Answer a post, from one of this server's own accounts.
 
     Kept as a :class:`FediReply` beside the answers peers send us — one table

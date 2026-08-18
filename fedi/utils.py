@@ -74,9 +74,7 @@ def normalize_ap_id(ap_id: str) -> str:
     parsed = urlparse(ap_id)
     netloc = parsed.netloc.lower()
     path = parsed.path.rstrip("/")
-    return urlunparse(
-        (parsed.scheme, netloc, path, parsed.params, parsed.query, parsed.fragment)
-    )
+    return urlunparse((parsed.scheme, netloc, path, parsed.params, parsed.query, parsed.fragment))
 
 
 def same_host_path(url_a: str, url_b: str) -> bool:
@@ -231,17 +229,11 @@ def is_moviebuff_host(host: str) -> bool:
         "User-Agent": settings.ACTIVITYPUB_USER_AGENT,
     }
     try:
-        resp = requests.get(
-            f"https://{host}/.well-known/nodeinfo", headers=headers, timeout=3
-        )
+        resp = requests.get(f"https://{host}/.well-known/nodeinfo", headers=headers, timeout=3)
         resp.raise_for_status()
         links = resp.json().get("links", [])
         href = next(
-            (
-                link.get("href")
-                for link in links
-                if str(link.get("rel", "")).endswith("/2.1")
-            ),
+            (link.get("href") for link in links if str(link.get("rel", "")).endswith("/2.1")),
             None,
         )
         if not href:
@@ -349,9 +341,7 @@ def is_public_https_url(url: str) -> bool:
     if parsed.scheme != "https" or not parsed.hostname:
         return False
     try:
-        infos = socket.getaddrinfo(
-            parsed.hostname, parsed.port or 443, proto=socket.IPPROTO_TCP
-        )
+        infos = socket.getaddrinfo(parsed.hostname, parsed.port or 443, proto=socket.IPPROTO_TCP)
     except (socket.gaierror, UnicodeError, ValueError):
         return False
     if not infos:
@@ -459,9 +449,9 @@ def webfinger_discover(username: str, host: str) -> str | None:
         return None
     data = resp.json()
     for link in data.get("links", []):
-        if (
-            link.get("rel") == "self"
-            and link.get("type") in ("application/activity+json", "application/ld+json")
+        if link.get("rel") == "self" and link.get("type") in (
+            "application/activity+json",
+            "application/ld+json",
         ):
             return link.get("href")
     return None
@@ -552,9 +542,7 @@ REMOTE_ALLOWED_ATTRS = {
 
 def sanitize_remote_html(html: str) -> str:
     """Return remote HTML reduced to the allowlist. Remote markup is user input."""
-    return bleach.clean(
-        html or "", tags=REMOTE_ALLOWED_TAGS, attributes=REMOTE_ALLOWED_ATTRS
-    )
+    return bleach.clean(html or "", tags=REMOTE_ALLOWED_TAGS, attributes=REMOTE_ALLOWED_ATTRS)
 
 
 def inbox_for(actor_data: dict) -> str:
@@ -570,7 +558,7 @@ def parse_signature_header(header: str) -> dict:
         if "=" not in part:
             continue
         k, v = part.strip().split("=", 1)
-        params[k] = v.strip("\"")
+        params[k] = v.strip('"')
     return params
 
 
@@ -635,9 +623,7 @@ def _signed_string_candidates(request, headers_list) -> list[str]:
             for part in content_type.split(";")
             if not part.strip().lower().startswith("charset=")
         )
-        candidates.append(
-            _signed_string(request, headers_list, content_type=without_charset)
-        )
+        candidates.append(_signed_string(request, headers_list, content_type=without_charset))
     return candidates
 
 
@@ -724,9 +710,7 @@ def verify_http_signature(request) -> tuple[dict, str]:
     return actor_data, key_id
 
 
-def build_signed_headers(
-    actor, url: str, body: bytes, method: str = "post"
-) -> tuple[dict, str]:
+def build_signed_headers(actor, url: str, body: bytes, method: str = "post") -> tuple[dict, str]:
     """Build headers with HTTP signatures for an outgoing request.
 
     Parameters
@@ -841,6 +825,7 @@ def ap_actor(actor) -> str:
     (see the ``actor`` view), which consumers dereference from this IRI.
     """
     return actor.actor_id
+
 
 def ensure_addressing(actor, payload: dict, visibility: str = "public") -> dict:
     """Complète ``to``/``cc`` selon la visibilité et la spec."""

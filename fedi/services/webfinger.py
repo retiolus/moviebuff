@@ -10,6 +10,7 @@ link with ``rel="self"`` whose type is ``application/activity+json`` or
 ``application/ld+json`` per ActivityPub's use of WebFinger.  The referenced
 actor is then fetched to provide basic metadata.
 """
+
 from __future__ import annotations
 
 from typing import Any
@@ -61,9 +62,9 @@ def discover_actor(username: str, host: str) -> tuple[str, ActorInfo, str, str]:
     data = resp.json()
     actor_id = None
     for link in data.get("links", []):
-        if (
-            link.get("rel") == "self"
-            and link.get("type") in ("application/activity+json", "application/ld+json")
+        if link.get("rel") == "self" and link.get("type") in (
+            "application/activity+json",
+            "application/ld+json",
         ):
             actor_id = link.get("href")
             break

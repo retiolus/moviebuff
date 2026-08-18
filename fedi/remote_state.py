@@ -74,9 +74,7 @@ BACKOFF_BASE = getattr(settings, "FEDI_REMOTE_BACKOFF_BASE", 60)
 BACKOFF_MAX = getattr(settings, "FEDI_REMOTE_BACKOFF_MAX", 3600)
 
 
-def mark_error(
-    state: FediRemoteState, *, now=None, backoff_seconds: int | None = None
-) -> None:
+def mark_error(state: FediRemoteState, *, now=None, backoff_seconds: int | None = None) -> None:
     """Record an error and schedule a retry with exponential backoff.
 
     If ``backoff_seconds`` is provided, it overrides the computed backoff
@@ -90,15 +88,13 @@ def mark_error(
     base = getattr(settings, "FEDI_REMOTE_BACKOFF_BASE", BACKOFF_BASE)
     max_backoff = getattr(settings, "FEDI_REMOTE_BACKOFF_MAX", BACKOFF_MAX)
     if backoff_seconds is None:
-        delay = base * (2 ** state.error_count)
+        delay = base * (2**state.error_count)
         if max_backoff:
             delay = min(delay, max_backoff)
     else:
         delay = backoff_seconds
     state.next_retry_at = now + timedelta(seconds=delay)
-    state.save(
-        update_fields=["last_checked_at", "error_count", "next_retry_at", "updated_at"]
-    )
+    state.save(update_fields=["last_checked_at", "error_count", "next_retry_at", "updated_at"])
     return delay
 
 
@@ -115,8 +111,6 @@ def should_revalidate(state: FediRemoteState, now, policy: dict | None = None) -
 
 def compute_fingerprint(data) -> str:
     try:
-        return hashlib.sha256(
-            json.dumps(data, sort_keys=True).encode("utf-8")
-        ).hexdigest()
+        return hashlib.sha256(json.dumps(data, sort_keys=True).encode("utf-8")).hexdigest()
     except Exception:  # pragma: no cover
         return ""
