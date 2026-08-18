@@ -1,14 +1,14 @@
 from __future__ import annotations
 
-from pathlib import Path
 from collections import Counter
+from pathlib import Path
 
+from django.apps import apps
 from django.conf import settings
 from django.core.management import BaseCommand, CommandError, call_command
 from django.core.management.color import no_style
 from django.db import connections, transaction
 from django.db.utils import OperationalError
-from django.apps import apps
 
 
 class Command(BaseCommand):

@@ -9,7 +9,6 @@ from urllib.request import urlopen
 
 import certifi
 
-
 # Use the environment's trusted certificates and append certifi's bundle so that
 # corporate/self-signed CAs provided via SSL_CERT_FILE are still honored while
 # also including the standard root certificates from certifi.
