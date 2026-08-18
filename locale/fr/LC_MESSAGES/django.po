@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-17 20:32+0200\n"
+"POT-Creation-Date: 2026-08-18 07:45+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -248,6 +248,11 @@ msgstr "Rien n'a encore été dit sur cette étagère."
 #: fedi/templates/fedi/remote_profile.html
 msgid "Nothing from this account yet."
 msgstr "Rien de ce compte pour l'instant."
+
+#: fedi/views.py
+#, python-format
+msgid "%(handle)s does not accept anything from this account."
+msgstr "%(handle)s n’accepte plus rien venant de ce compte."
 
 #: fedi/views.py
 #, python-format
@@ -1199,6 +1204,11 @@ msgstr "Abonnés"
 
 #: moviebuff/templates/moviebuff/partials/activity_card.html
 #, python-format
+msgid "<a href=\"%(url)s\">%(name)s</a> shared this"
+msgstr "<a href=\"%(url)s\">%(name)s</a> a partagé"
+
+#: moviebuff/templates/moviebuff/partials/activity_card.html
+#, python-format
 msgid "watched %(day)s"
 msgstr "vu le %(day)s"
 
@@ -2048,6 +2058,56 @@ msgstr ""
 msgid "Removed from watched."
 msgstr "Retiré des vus."
 
+#: users/forms.py
+msgid "Display name"
+msgstr "Nom affiché"
+
+#: users/forms.py
+msgid "Bio"
+msgstr "Bio"
+
+#: users/forms.py
+msgid "Website"
+msgstr "Site web"
+
+#: users/forms.py
+msgid "Gravatar name"
+msgstr "Nom Gravatar"
+
+#: users/forms.py
+msgid "Shown instead of your handle. Leave it empty to go by your handle."
+msgstr ""
+"Affiché à la place de votre identifiant. Laissez vide pour garder ce dernier."
+
+#: users/forms.py
+msgid ""
+"A few words about you, shown on your profile here and on every server that "
+"reads it."
+msgstr ""
+"Quelques mots sur vous, affichés sur votre profil ici et sur tous les "
+"serveurs qui le lisent."
+
+#: users/forms.py
+msgid ""
+"One link, shown on your profile. A site that links back to you can be "
+"verified from it."
+msgstr ""
+"Un lien, affiché sur votre profil. Un site qui pointe en retour vers vous "
+"peut ainsi être vérifié."
+
+#: users/forms.py
+msgid ""
+"The name in your Gravatar address, which is where your picture is fetched "
+"from."
+msgstr "Le nom dans votre adresse Gravatar, d’où votre image est récupérée."
+
+#: users/forms.py
+msgid ""
+"A Gravatar name is made of letters, digits, dots, dashes and underscores."
+msgstr ""
+"Un nom Gravatar se compose de lettres, de chiffres, de points, de tirets et "
+"de tirets bas."
+
 #: users/templates/registration/password_change_done.html
 msgid "Password changed"
 msgstr "Mot de passe changé"
@@ -2231,16 +2291,6 @@ msgstr "Confidentialité"
 #: users/templates/users/settings.html
 msgid "Email"
 msgstr "Adresse e-mail"
-
-#: users/templates/users/settings.html
-msgid "Gravatar slug"
-msgstr "Identifiant Gravatar"
-
-#: users/templates/users/settings.html
-msgid ""
-"The name in your Gravatar address, which is where your picture is fetched "
-"from."
-msgstr "Le nom dans votre adresse Gravatar, d’où votre image est récupérée."
 
 #: users/templates/users/settings.html
 msgid "Follow my browser"

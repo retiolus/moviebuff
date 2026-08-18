@@ -10,6 +10,7 @@ every inbox delivery has to carry anyway.
 from __future__ import annotations
 
 from datetime import timezone as datetime_timezone
+from urllib.parse import urlparse
 from uuid import uuid4
 
 from django.urls import reverse
@@ -19,7 +20,7 @@ from django.utils.html import escape
 
 from moviebuff.logs import log_evt
 
-from ..models import FediActivity, FediReply
+from ..models import FediActivity, FediRemoteActor, FediReply
 from ..utils import (
     AS_PUBLIC,
     absolute_url,
@@ -27,6 +28,7 @@ from ..utils import (
     normalize_ap_id,
     sanitize_remote_html,
 )
+from .notes import note_collections
 
 
 def local_note_activity(note_id: str | None) -> FediActivity | None:
@@ -65,6 +67,56 @@ def actor_brief(actor: dict) -> dict:
         "author_avatar_url": icon.get("url", "") if isinstance(icon, dict) else "",
         "author_profile_url": actor.get("url") or actor.get("id", ""),
     }
+
+
+def _handle_of(actor_id: str) -> str:
+    """Return ``@name@host`` for an account, the way a Mention spells one."""
+    if not actor_id:
+        return ""
+    host = urlparse(actor_id).hostname or ""
+    known = FediRemoteActor.objects.filter(id=actor_id).only("username").first()
+    name = known.username if known and known.username else ""
+    if not name:
+        name = (
+            FediReply.objects.filter(author_actor_id=actor_id)
+            .exclude(author_username="")
+            .values_list("author_username", flat=True)
+            .first()
+            or ""
+        )
+    if not name:
+        # The last segment of the address, which is what every server minting
+        # an actor id out of a username puts there.
+        name = urlparse(actor_id).path.rstrip("/").rsplit("/", 1)[-1].lstrip("@")
+    return f"@{name}@{host}" if name and host else ""
+
+
+def mentions_for(actor_ids) -> list:
+    """Return the ``Mention`` tags that make an answer a notification.
+
+    Addressing alone puts an answer in somebody's inbox. Mastodon builds the
+    notification — and the "in reply to" line above it — out of these, so
+    without them an answer arrives and is never shown to whoever it answers.
+    """
+    tags = []
+    for actor_id in dict.fromkeys(actor_ids):
+        handle = _handle_of(actor_id)
+        if handle:
+            tags.append({"type": "Mention", "href": actor_id, "name": handle})
+    return tags
+
+
+def addressed_by(note: dict) -> list:
+    """Return the accounts a note names, Public and duplicates aside."""
+    named = []
+    for field in ("to", "cc"):
+        value = note.get(field) if isinstance(note, dict) else None
+        if isinstance(value, str):
+            value = [value]
+        for entry in value or []:
+            if isinstance(entry, str) and entry and entry != AS_PUBLIC:
+                named.append(entry)
+    return list(dict.fromkeys(named))
 
 
 def _published_at(value):
@@ -190,12 +242,20 @@ def post_reply(
     post = known_post(parent_note_id)
     if post is None:
         return None
-    author = author_of(post)
+    thread_author = author_of(post)
+    # Whoever wrote the thing actually being answered, which stops being the
+    # thread's owner as soon as an answer answers another answer. Addressing
+    # the owner and not them was an answer the person it replied to never got.
+    answered = parent_reply.author_actor_id if parent_reply else thread_author
 
     now = timezone.now().isoformat()
-    note_id = absolute_url(reverse("note_object", args=[uuid4()]))
+    note_uuid = uuid4()
+    note_id = absolute_url(reverse("note_object", args=[note_uuid]))
     in_reply_to = parent_reply.ap_id if parent_reply else parent_note_id
-    audience = [author] if author else []
+    audience = [answered] if answered else []
+    # The thread's owner still hears about it, one row down: it is their post
+    # the conversation hangs from.
+    onlookers = [thread_author] if thread_author and thread_author != answered else []
     note = {
         "id": note_id,
         "type": "Note",
@@ -203,9 +263,13 @@ def post_reply(
         "url": note_id,
         "inReplyTo": in_reply_to,
         "to": audience,
-        "cc": [AS_PUBLIC],
+        "cc": [AS_PUBLIC, *onlookers],
+        "tag": mentions_for([*audience, *onlookers]),
         "content": _as_html(text),
         "published": now,
+        # An answer is a note like any other: it can be liked, boosted, and
+        # answered in its turn, and it has to say where each of those lives.
+        **note_collections(note_uuid),
     }
     activity_id = absolute_url(reverse("activity", args=[uuid4()]))
     payload = {
@@ -214,7 +278,7 @@ def post_reply(
         "type": "Create",
         "actor": ap_actor(actor),
         "to": audience,
-        "cc": [AS_PUBLIC],
+        "cc": [AS_PUBLIC, *onlookers],
         "object": note,
         "published": now,
     }
@@ -239,7 +303,7 @@ def post_reply(
         depth=(parent_reply.depth or 1) + 1 if parent_reply else 1,
         ap_id=note_id,
         author_actor_id=actor.actor_id,
-        author_display_name=user.username,
+        author_display_name=getattr(profile, "name", "") or user.username,
         author_username=user.username,
         author_avatar_url=getattr(profile, "avatar_url", "") or "",
         author_profile_url=reverse("actor", args=[user.username]),
@@ -255,12 +319,14 @@ def post_reply(
         depth=reply.depth,
     )
 
+    from ..tasks import _queue, send_to_actor
     from ..utils_remote import is_local_iri
 
-    if author and not is_local_iri(author):
-        from ..tasks import _queue, send_to_actor
-
-        _queue(send_to_actor, actor.id, author, payload)
+    # Everyone the answer names. An account of ours needs no delivery: the
+    # answer is already in the table its own pages are drawn from.
+    for target in dict.fromkeys([*audience, *onlookers]):
+        if target and not is_local_iri(target):
+            _queue(send_to_actor, actor.id, target, payload)
     return reply
 
 
@@ -294,19 +360,20 @@ def withdraw_reply(actor, reply) -> bool:
         published.save(update_fields=["deleted_at", "updated_at"])
 
     from ..utils_remote import is_local_iri
-    from .reactions import author_of, known_post
 
-    # Told to whoever we told about the answer in the first place: the account
-    # whose post the thread hangs from. Never fanned out — nobody's followers
-    # were shown the answer, so nobody's followers are owed its withdrawal.
-    author = author_of(known_post(reply.parent_note_id) or {})
+    # Told to whoever we told about the answer in the first place, read off the
+    # answer itself rather than worked out a second time — the person answered
+    # and the owner of the thread are not always the same account, and only one
+    # of them used to hear that the words were gone. Never fanned out: nobody's
+    # followers were shown the answer, so none are owed its withdrawal.
+    told = addressed_by(reply.raw)
     payload = {
         "@context": ["https://www.w3.org/ns/activitystreams"],
         "id": absolute_url(reverse("activity", args=[uuid4()])),
         "type": "Delete",
         "actor": ap_actor(actor),
         "object": {"id": reply.ap_id, "type": "Tombstone"},
-        "to": [author] if author else [],
+        "to": told,
         "cc": [AS_PUBLIC],
     }
     FediActivity.objects.create(
@@ -321,10 +388,11 @@ def withdraw_reply(actor, reply) -> bool:
         object_id=reply.ap_id,
         parent_note_id=reply.parent_note_id,
     )
-    if author and not is_local_iri(author):
-        from ..tasks import _queue, send_to_actor
+    from ..tasks import _queue, send_to_actor
 
-        _queue(send_to_actor, actor.id, author, payload)
+    for target in told:
+        if not is_local_iri(target):
+            _queue(send_to_actor, actor.id, target, payload)
     return True
 
 

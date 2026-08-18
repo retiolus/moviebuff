@@ -41,6 +41,7 @@ urlpatterns = [
     path("posts/boost", views.boost_post, name="boost_post"),
     path("notes/<uuid:note_uuid>/likes", views.note_likes, name="note_likes"),
     path("notes/<uuid:note_uuid>/shares", views.note_shares, name="note_shares"),
+    path("notes/<uuid:note_uuid>/replies", views.note_replies, name="note_replies"),
     path("activities/<uuid:activity_id>", views.activity, name="activity"),
     path("activities/<uuid:activity_id>/note", views.note, name="note"),
     path("stream", views.stream, name="fedi_stream"),

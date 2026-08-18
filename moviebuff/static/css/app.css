@@ -96,6 +96,24 @@
 
 .activity-post { padding: 1rem; }
 
+/* Why the post is here, above who wrote it. Quiet on purpose: it is a note
+   about the card and not part of it, and it is set in the column the avatar
+   below occupies so the two names never line up as one. */
+.activity-shared {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    margin-bottom: 0.375rem;
+    padding-left: 3.375rem;
+    color: var(--bs-secondary-color);
+    font-size: 0.8125rem;
+}
+
+.activity-shared a {
+    color: inherit;
+    font-weight: 600;
+}
+
 /* The head of an activity: who posted it and what they did, on one line, with
    the moment held against the right edge. The badge follows that sentence
    rather than the far edge, where it used to land in a different place on every

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-17 20:33+0200\n"
+"POT-Creation-Date: 2026-08-18 07:45+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -239,6 +239,11 @@ msgstr ""
 
 #: fedi/templates/fedi/remote_profile.html
 msgid "Nothing from this account yet."
+msgstr ""
+
+#: fedi/views.py
+#, python-format
+msgid "%(handle)s does not accept anything from this account."
 msgstr ""
 
 #: fedi/views.py
@@ -1151,6 +1156,11 @@ msgstr ""
 
 #: moviebuff/templates/moviebuff/partials/activity_card.html
 #, python-format
+msgid "<a href=\"%(url)s\">%(name)s</a> shared this"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/partials/activity_card.html
+#, python-format
 msgid "watched %(day)s"
 msgstr ""
 
@@ -1987,6 +1997,49 @@ msgstr ""
 msgid "Removed from watched."
 msgstr ""
 
+#: users/forms.py
+msgid "Display name"
+msgstr ""
+
+#: users/forms.py
+msgid "Bio"
+msgstr ""
+
+#: users/forms.py
+msgid "Website"
+msgstr ""
+
+#: users/forms.py
+msgid "Gravatar name"
+msgstr ""
+
+#: users/forms.py
+msgid "Shown instead of your handle. Leave it empty to go by your handle."
+msgstr ""
+
+#: users/forms.py
+msgid ""
+"A few words about you, shown on your profile here and on every server that "
+"reads it."
+msgstr ""
+
+#: users/forms.py
+msgid ""
+"One link, shown on your profile. A site that links back to you can be "
+"verified from it."
+msgstr ""
+
+#: users/forms.py
+msgid ""
+"The name in your Gravatar address, which is where your picture is fetched "
+"from."
+msgstr ""
+
+#: users/forms.py
+msgid ""
+"A Gravatar name is made of letters, digits, dots, dashes and underscores."
+msgstr ""
+
 #: users/templates/registration/password_change_done.html
 msgid "Password changed"
 msgstr ""
@@ -2155,16 +2208,6 @@ msgstr ""
 
 #: users/templates/users/settings.html
 msgid "Email"
-msgstr ""
-
-#: users/templates/users/settings.html
-msgid "Gravatar slug"
-msgstr ""
-
-#: users/templates/users/settings.html
-msgid ""
-"The name in your Gravatar address, which is where your picture is fetched "
-"from."
 msgstr ""
 
 #: users/templates/users/settings.html

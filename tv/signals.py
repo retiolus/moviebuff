@@ -19,6 +19,7 @@ from django.utils import timezone
 
 from activities.utils import build_tv_activity_content
 from fedi.models import FediActivity
+from fedi.services.notes import note_collections
 from fedi.services.tv import (
     SHELF_STATE_TO_WIRE,
     WATCH_STATE_FIELD,
@@ -126,10 +127,7 @@ def _upsert_tv_note(user, row, *, wire_state, verb, watched_date, publish):
     poster = show_of(subject, level).poster_url_card
     if poster:
         note["attachment"] = _build_attachment(poster)
-    likes_url = absolute_url(reverse("note_likes", args=[row.fedi_review_uuid]))
-    shares_url = absolute_url(reverse("note_shares", args=[row.fedi_review_uuid]))
-    note["likes"] = {"id": likes_url, "type": "Collection"}
-    note["shares"] = {"id": shares_url, "type": "Collection"}
+    note.update(note_collections(row.fedi_review_uuid))
 
     is_update = row.activity is not None
     activity_type = "Update" if is_update else "Create"

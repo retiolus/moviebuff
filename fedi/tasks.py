@@ -33,7 +33,15 @@ from .utils import (
     save_activity,
 )
 from .utils_actor import canonicalize_local_actor
+from .services.boosts import forget_boost, ingest_boost
 from .services.marks import forget_mark, record_mark
+from .services.profiles import (
+    absorb_actor_update,
+    forget_remote_actor,
+    lift_block,
+    names_the_actor,
+    record_block,
+)
 from .services.remote_sync import forget_remote_object, record_remote_activity
 from .services.replies import forget_reply, ingest_reply
 from moviebuff.logs import log_evt
@@ -209,6 +217,20 @@ def process_inbox_activity(self, inbox_activity_id):
             )
             return True
 
+        if activity_type == "Block":
+            # ActivityPub §7.5: the peer will carry nothing between the two
+            # again. Never answered — a Block is a statement, not a request.
+            record_block(actor, remote_actor_id or "")
+            rec.status = FediInboxActivity.PROCESSED
+            rec.last_error = ""
+            rec.save(update_fields=["status", "last_error"])
+            log_evt(
+                "inbox.block.recorded",
+                inbox_activity_id=rec.id,
+                remote_actor_id=remote_actor_id,
+            )
+            return True
+
         if activity_type == "Undo":
             # ActivityPub §7.12: an Undo of a Follow ends the subscription. The
             # object may be the embedded Follow or just its id.
@@ -222,7 +244,17 @@ def process_inbox_activity(self, inbox_activity_id):
                     inbox_activity_id=rec.id,
                     remote_actor_id=remote_actor_id,
                 )
-            elif forget_mark(obj, remote_actor_id or ""):
+            elif undone.get("type") == "Block" and remote_actor_id:
+                # The block is lifted; the follows it severed do not come back.
+                lift_block(actor, remote_actor_id)
+                log_evt(
+                    "inbox.undo.block",
+                    inbox_activity_id=rec.id,
+                    remote_actor_id=remote_actor_id,
+                )
+            elif forget_mark(obj, remote_actor_id or "") or forget_boost(
+                obj, remote_actor_id or ""
+            ):
                 log_evt(
                     "inbox.undo.mark",
                     inbox_activity_id=rec.id,
@@ -237,6 +269,12 @@ def process_inbox_activity(self, inbox_activity_id):
             # A mark belongs to the note it names, whoever left it: somebody
             # who likes a post is not somebody this server follows.
             kept = record_mark(activity, remote_actor_id or "")
+            # Nothing was marked because the note is not ours. A boost is still
+            # a post in its own right, and one from an account somebody here
+            # follows is what they followed it for.
+            boosted = None
+            if not kept and activity_type == "Announce":
+                boosted = ingest_boost(activity, remote_actor_id or "")
             rec.status = FediInboxActivity.PROCESSED
             rec.last_error = ""
             rec.save(update_fields=["status", "last_error"])
@@ -247,6 +285,7 @@ def process_inbox_activity(self, inbox_activity_id):
                 remote_actor_id=remote_actor_id,
                 object_id=obj_id,
                 kept=kept,
+                boosted=boosted is not None,
             )
             return True
 
@@ -355,6 +394,37 @@ def process_inbox_activity(self, inbox_activity_id):
                 inbox_activity_id=rec.id,
                 remote_actor_id=remote_actor_id,
                 follower_id=follower.id,
+            )
+            return True
+
+        # A peer whose profile moved sends the whole actor document back
+        # (ActivityPub §6.3). It is not a post, and it used to fall through the
+        # branch below and be dropped without a word — so a name or a picture
+        # changed anywhere else stayed as it was here for ever.
+        if activity_type == "Update" and names_the_actor(obj, remote_actor_id):
+            moved = absorb_actor_update(remote_actor_id, obj)
+            rec.status = FediInboxActivity.PROCESSED
+            rec.last_error = ""
+            rec.save(update_fields=["status", "last_error"])
+            log_evt(
+                "inbox.profile.updated",
+                inbox_activity_id=rec.id,
+                remote_actor_id=remote_actor_id,
+                moved=moved,
+            )
+            return True
+
+        # An account that has been deleted, announced as a Delete naming the
+        # person rather than anything they wrote.
+        if activity_type == "Delete" and same_actor(obj_id, remote_actor_id):
+            forget_remote_actor(remote_actor_id or "")
+            rec.status = FediInboxActivity.PROCESSED
+            rec.last_error = ""
+            rec.save(update_fields=["status", "last_error"])
+            log_evt(
+                "inbox.profile.deleted",
+                inbox_activity_id=rec.id,
+                remote_actor_id=remote_actor_id,
             )
             return True
 

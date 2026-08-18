@@ -21,7 +21,8 @@ from prometheus_client import Counter, Histogram, Gauge
 
 from moviebuff.logs import log_evt
 from fedi import remote_state
-from fedi.models import FediReply, FediFollower, FediRemoteState
+from fedi.models import FediReply, FediRemoteState
+from fedi.services.profiles import refresh_follower_records
 from fedi.utils import normalize_ap_id, signed_get
 from fedi.sse import broadcast
 from fedi.views import _sanitize_html
@@ -367,33 +368,9 @@ def refresh_actor(actor_iri: str, *, budget_remaining: float | None = None) -> F
             last_modified=resp.headers.get("Last-Modified"),
         )
 
-    display_name = data.get("name") or data.get("preferredUsername") or ""
-    avatar_url = ""
-    if isinstance(data.get("icon"), dict):
-        avatar_url = data.get("icon", {}).get("url", "")
-    inbox = data.get("inbox") or ""
-    shared = data.get("endpoints", {}).get("sharedInbox", "") if isinstance(data.get("endpoints"), dict) else ""
-
-    # Update followers that point to this actor
-    followers = FediFollower.objects.filter(remote_actor_id=actor_iri)
-    updated = 0
-    for f in followers:
-        dirty = False
-        if display_name and f.display_name != display_name:
-            f.display_name = display_name
-            dirty = True
-        if avatar_url and f.avatar_url != avatar_url:
-            f.avatar_url = avatar_url
-            dirty = True
-        if inbox and f.inbox != inbox:
-            f.inbox = inbox
-            dirty = True
-        if shared and f.shared_inbox != shared:
-            f.shared_inbox = shared
-            dirty = True
-        if dirty:
-            f.save(update_fields=["display_name", "avatar_url", "inbox", "shared_inbox", "updated_at"])
-            updated += 1
+    # Whether the profile was fetched because it was due or pushed by its own
+    # server, what it says about the followers pointing at it is the same.
+    updated = refresh_follower_records(actor_iri, data)
     fp = remote_state.compute_fingerprint(data)
     remote_state.mark_success(state, now=now, fingerprint=fp)
     if updated:
