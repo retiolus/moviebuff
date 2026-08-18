@@ -8,15 +8,14 @@ from pathlib import Path
 from urllib.request import urlopen
 
 import certifi
+from django.conf import settings
+from django.core.management.base import BaseCommand, CommandError
 
 # Use the environment's trusted certificates and append certifi's bundle so that
 # corporate/self-signed CAs provided via SSL_CERT_FILE are still honored while
 # also including the standard root certificates from certifi.
 TLS_CONTEXT = ssl.create_default_context()
 TLS_CONTEXT.load_verify_locations(cafile=certifi.where())
-
-from django.conf import settings
-from django.core.management.base import BaseCommand, CommandError
 
 
 class Command(BaseCommand):

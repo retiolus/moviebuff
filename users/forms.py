@@ -72,7 +72,7 @@ class RegisterForm(UserCreationForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         # Apply Bootstrap classes to widgets
-        for name, field in self.fields.items():
+        for field in self.fields.values():
             css = field.widget.attrs.get("class", "")
             field.widget.attrs["class"] = (css + " form-control").strip()
             # Provide sensible placeholders
@@ -84,7 +84,7 @@ class LoginForm(AuthenticationForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         # Apply Bootstrap classes to widgets
-        for name, field in self.fields.items():
+        for field in self.fields.values():
             css = field.widget.attrs.get("class", "")
             field.widget.attrs["class"] = (css + " form-control").strip()
             if not field.widget.attrs.get("placeholder"):

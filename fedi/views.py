@@ -1707,7 +1707,7 @@ def note_likes(request, note_uuid):
         "id": likes_url,
         "type": "Collection",
         "totalItems": likes_qs.count(),
-        "items": [l.raw for l in likes_qs],
+        "items": [like.raw for like in likes_qs],
     }
     response = JsonResponse(data, content_type="application/activity+json")
     response["Vary"] = "Accept"

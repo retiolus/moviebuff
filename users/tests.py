@@ -452,7 +452,7 @@ class UserActivityTabTests(TestCase):
         self.assertContains(resp, "Delete")
 
     def test_activity_tab_hides_delete_for_others(self):
-        other = get_user_model().objects.create_user(username="erin", password="pwd")
+        get_user_model().objects.create_user(username="erin", password="pwd")
         self.client.login(username="erin", password="pwd")
         resp = self.client.get(self.url + "?tab=activity")
         self.assertNotContains(resp, reverse("delete_activity", args=["dave"]))

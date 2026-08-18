@@ -20,7 +20,7 @@ from django.core.management import call_command
 from django.db import connections
 
 django.setup()
-from django.contrib.auth.models import Group
+from django.contrib.auth.models import Group  # noqa: E402 — needs setup() first
 
 
 @pytest.mark.skip(reason="requires full database stack")

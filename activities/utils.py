@@ -3,7 +3,6 @@ from __future__ import annotations
 from math import floor
 
 import bleach
-from django.utils import timezone
 from django.utils.html import escape
 
 from fedi.utils import absolute_url
@@ -31,11 +30,6 @@ def build_activity_content(watched) -> str:
     movie_url = absolute_url(f"/movies/details/{movie.id}/")
 
     parts: list[str] = []
-
-    review_date = timezone.now().date()
-    activity = getattr(watched, "activity", None)
-    if getattr(activity, "created_at", None):
-        review_date = activity.created_at.date()
 
     if watched.watched_date:
         watch_date = watched.watched_date.date()
