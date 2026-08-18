@@ -1,12 +1,12 @@
 import json
 from unittest.mock import patch
 
-from django.test import TestCase, RequestFactory, override_settings
+from django.test import RequestFactory, TestCase, override_settings
 
-from fedi.models import FediFollower, FediActivity, FediDelivery
+from fedi.models import FediActivity, FediDelivery, FediFollower
+from fedi.tasks import process_inbox_activity
 from fedi.tests.fakes import actor_response, resolving_publicly
 from fedi.views import inbox
-from fedi.tasks import process_inbox_activity
 
 AP_CT = 'application/ld+json; profile="https://www.w3.org/ns/activitystreams"'
 

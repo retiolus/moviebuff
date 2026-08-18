@@ -2,15 +2,16 @@ import json
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from django.test import TestCase, override_settings
 from django.contrib.auth import get_user_model
-from fedi.tasks import deliver_activity, process_inbox_activity
+from django.test import TestCase, override_settings
+
 from fedi.models import (
     FediActivity,
-    FediFollower,
     FediDelivery,
+    FediFollower,
     FediInboxActivity,
 )
+from fedi.tasks import deliver_activity, process_inbox_activity
 
 
 @override_settings(ACTIVITYPUB_DOMAIN="https://example.com")

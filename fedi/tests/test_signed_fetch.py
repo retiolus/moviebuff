@@ -1,7 +1,7 @@
-import pytest
 from unittest.mock import patch
-from cryptography.hazmat.primitives.asymmetric import rsa
+
 from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
 
 from fedi.utils import signed_get
 

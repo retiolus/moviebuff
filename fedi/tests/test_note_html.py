@@ -1,11 +1,13 @@
-from django.test import TestCase, override_settings
+import uuid
+
 from django.contrib.auth import get_user_model
+from django.test import TestCase, override_settings
 from django.utils import timezone
-from movies.models import Movie
+
 from fedi.models import FediActivity, FediReply
 from fedi.services.notes import NOTE_CONTEXT
-from django.urls import reverse
-import uuid
+from movies.models import Movie
+
 
 @override_settings(
     ACTIVITYPUB_ENABLED=True,

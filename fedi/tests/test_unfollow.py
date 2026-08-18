@@ -1,11 +1,14 @@
 from types import SimpleNamespace
 from unittest.mock import patch
+
+from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
-from django.contrib.auth import get_user_model
+
+from fedi.actors.services import delete_following
 from fedi.models import FediFollowing, FediRemoteActor
 from fedi.utils import HttpSignatureError
-from fedi.actors.services import delete_following
+
 
 @override_settings(
     ACTIVITYPUB_ENABLED=True,

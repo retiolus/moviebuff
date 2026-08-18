@@ -1,13 +1,12 @@
-import json
 from datetime import timedelta
 
 import pytest
-from django.utils import timezone
 from django.core.cache import cache
 from django.test import override_settings
+from django.utils import timezone
 
-from fedi.models import FediRemoteState, FediReply
 from fedi import remote_state
+from fedi.models import FediRemoteState, FediReply
 from fedi.services import refresher
 
 

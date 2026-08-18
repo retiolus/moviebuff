@@ -2,15 +2,14 @@ import importlib
 from datetime import timedelta
 
 import pytest
-from django.utils import timezone
 from django.contrib.auth import get_user_model
+from django.utils import timezone
 
 from fedi import remote_state
 from fedi.models import (
-    FediActor,
     FediFollower,
-    FediReply,
     FediRemoteState,
+    FediReply,
 )
 from fedi.services import refresher
 from fedi.utils import normalize_ap_id

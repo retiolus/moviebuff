@@ -1,14 +1,16 @@
-from django.test import TestCase, override_settings
+import uuid
+
 from django.contrib.auth import get_user_model
+from django.test import TestCase, override_settings
 from django.urls import reverse
-from movies.models import Movie
+
 from fedi.models import (
     FediActivity,
     FediFollowing,
-    FediRemoteActor,
     FediRemoteActivity,
+    FediRemoteActor,
 )
-import uuid
+from movies.models import Movie
 
 
 @override_settings(

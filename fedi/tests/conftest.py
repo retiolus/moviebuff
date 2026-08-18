@@ -1,9 +1,10 @@
 import os
-import psycopg
-from psycopg.errors import DuplicateDatabase
-import django
-from django.core.management import call_command
 from pathlib import Path
+
+import django
+import psycopg
+from django.core.management import call_command
+from psycopg.errors import DuplicateDatabase
 
 os.environ.setdefault('DJANGO_ENV', 'test')
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'moviebuff.settings')

@@ -1,8 +1,11 @@
-from django.test import TestCase, override_settings
-from django.contrib.auth import get_user_model
-from movies.models import Movie
-from fedi.models import FediActivity
 import uuid
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase, override_settings
+
+from fedi.models import FediActivity
+from movies.models import Movie
+
 
 @override_settings(
     ACTIVITYPUB_ENABLED=True,

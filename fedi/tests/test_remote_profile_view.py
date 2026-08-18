@@ -1,9 +1,11 @@
-from django.test import TestCase, override_settings
-from django.utils import timezone
 from unittest.mock import patch
-from django.urls import reverse
+
 from django.contrib.auth import get_user_model
-from fedi.models import FediRemoteActor, FediRemoteActivity
+from django.test import TestCase, override_settings
+from django.urls import reverse
+from django.utils import timezone
+
+from fedi.models import FediRemoteActivity, FediRemoteActor
 from movies.models import Movie
 
 ACTOR_ID = "https://remote.example/actors/bob"

@@ -1,7 +1,8 @@
+from unittest.mock import patch
+
 import pytest
 from django.contrib.auth import get_user_model
 from django.urls import reverse
-from unittest.mock import patch
 
 from fedi.models import FediRemoteState
 

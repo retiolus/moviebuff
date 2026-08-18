@@ -6,7 +6,7 @@ from django.core.cache import cache
 from django.utils import timezone
 
 from fedi.models import FediRemoteState
-from fedi.swr import schedule_revalidation, PER_REQUEST_LIMIT
+from fedi.swr import PER_REQUEST_LIMIT, schedule_revalidation
 
 
 @pytest.mark.django_db

@@ -1,6 +1,5 @@
-import pytest
 
-from fedi.tasks import _calc_backoff, BACKOFF_BASE
+from fedi.tasks import BACKOFF_BASE, _calc_backoff
 
 
 def test_calc_backoff_jitter(monkeypatch):

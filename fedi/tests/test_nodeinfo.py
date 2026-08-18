@@ -3,11 +3,12 @@ import re
 from unittest.mock import patch
 
 import requests
+from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import RequestFactory, TestCase, override_settings
-from fedi.views import nodeinfo_wellknown, nodeinfo_2_1, nodeinfo_2_0
+
 from fedi.utils import is_moviebuff_host
-from django.contrib.auth import get_user_model
+from fedi.views import nodeinfo_2_0, nodeinfo_2_1, nodeinfo_wellknown
 
 # The NodeInfo schema constrains software.name to this pattern.
 SOFTWARE_NAME_PATTERN = re.compile(r"^[a-z0-9-]+$")

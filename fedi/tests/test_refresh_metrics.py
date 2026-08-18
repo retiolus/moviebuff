@@ -1,7 +1,7 @@
 import pytest
 from django.utils import timezone
 
-from fedi.models import FediReply, FediRemoteState
+from fedi.models import FediRemoteState, FediReply
 from fedi.services import refresher
 
 
