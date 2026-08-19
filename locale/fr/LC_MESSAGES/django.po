@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-19 07:56+0200\n"
+"POT-Creation-Date: 2026-08-19 08:23+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -1440,12 +1440,13 @@ msgstr "Recharger"
 msgid ""
 "Type a movie or series title. To look for people instead, begin with @ — "
 "<code>@alice</code> on this server, <code>@alice@example.social</code> "
-"anywhere else. Paste a post's address to open the post."
+"anywhere else. Paste a link to open the post, the film or the series it "
+"names."
 msgstr ""
 "Tapez le titre d’un film ou d’une série. Pour chercher des gens, commencez "
 "plutôt par @ — <code>@alice</code> sur ce serveur, "
-"<code>@alice@example.social</code> ailleurs. Collez l’adresse d’un message "
-"pour l’ouvrir."
+"<code>@alice@example.social</code> ailleurs. Collez un lien pour ouvrir le "
+"message, le film ou la série qu’il désigne."
 
 #: moviebuff/templates/moviebuff/search_results.html
 #, python-format
@@ -1455,8 +1456,8 @@ msgstr[0] "%(counter)s résultat"
 msgstr[1] "%(counter)s résultats"
 
 #: moviebuff/templates/moviebuff/search_results.html
-msgid "This server has not seen that post"
-msgstr "Ce serveur n’a pas vu ce message"
+msgid "Nothing here answers that link"
+msgstr "Rien ici ne répond à ce lien"
 
 #: moviebuff/templates/moviebuff/search_results.html
 #, python-format
@@ -1477,11 +1478,16 @@ msgstr "Films"
 
 #: moviebuff/templates/moviebuff/search_results.html
 msgid ""
-"A post reaches this server when its author is followed from here, or when it "
-"is written here. Follow the account, and what it posts from then on arrives."
+"A link opens a post this server has received — one written here, or one from "
+"an account somebody here follows — and it opens a film or a series that a "
+"catalogue's address names. This one is neither: follow the account whose "
+"posts you want, or look the title up by its name."
 msgstr ""
-"Un message n’arrive ici que si quelqu’un d’ici suit son auteur, ou s’il a "
-"été écrit ici. Abonnez-vous au compte, et ce qu’il publiera ensuite arrivera."
+"Un lien ouvre un message que ce serveur a reçu — écrit ici, ou publié par un "
+"compte que quelqu’un d’ici suit — et il ouvre le film ou la série que "
+"désigne l’adresse d’un catalogue. Celui-ci n’est ni l’un ni l’autre : "
+"abonnez-vous au compte dont vous voulez les messages, ou cherchez le titre "
+"par son nom."
 
 #: moviebuff/templates/moviebuff/search_results.html
 msgid ""

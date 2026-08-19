@@ -4,8 +4,9 @@ A single field at the top of every page reaches here. It asks TMDB once, over
 the ``/search/multi`` endpoint, so a title the reader half-remembers turns up
 whether it was a film or a series, in a single list ranked the same way for
 both. A query that begins with ``@`` is about people, not the catalogue, and is
-handed to the account search instead. A query that is a web address is about a
-post, and opens it. Those two are the only things this view forwards on.
+handed to the account search instead. A query that is a web address is about
+whatever stands at it — a post, a film, a series — and opens that. Those two are
+the only things this view forwards on.
 
 The view stays thin: it resolves the words, asks the connector, normalises each
 hit into the one shape the row template reads, and renders. The movies app fills
@@ -19,7 +20,7 @@ from django.shortcuts import redirect, render
 from django.utils.translation import gettext as _
 
 from connectors.tmdb_connector import TMDbConnector
-from fedi.selectors import post_page_for
+from fedi.services.links import page_for_address
 from moviebuff.pagination import page_of, paged_render
 from movies.services import attach_extras
 from movies.utils import tmdb_poster_url
@@ -84,17 +85,29 @@ def search(request):
         return render(
             request, "moviebuff/search_results.html", {"query": "", "active_type": kind or "all"}
         )
-    if query.lower().startswith(("http://", "https://")):
-        # An address is not a title. Somebody who pastes one is holding a post
-        # and asking to read it here, and asking TMDB about it would only spend
-        # a request to answer that no film is called that.
-        page = post_page_for(query)
-        if page:
-            return redirect(page)
+    # An address is not a title. Somebody who pastes one is holding something and
+    # asking to read it here, and asking TMDB about it would only spend a request
+    # to answer that no film is called that.
+    #
+    # A link pasted whole says outright that it is one, and is answered as one
+    # even when nothing here matches it. A few words that merely look like an
+    # address — a title with a dot in it — are checked against what this server
+    # already holds and then searched for as the title they probably are, so
+    # that reading a query generously can gain a reader a post but never cost
+    # them a search.
+    pasted_a_link = query.lower().startswith(("http://", "https://"))
+    page = page_for_address(
+        query,
+        client_ip=request.META.get("REMOTE_ADDR", ""),
+        allow_fetch=pasted_a_link,
+    )
+    if page:
+        return redirect(page)
+    if pasted_a_link:
         return render(
             request,
             "moviebuff/search_results.html",
-            {"query": query, "active_type": kind or "all", "asked_for_a_post": True},
+            {"query": query, "active_type": kind or "all", "asked_for_a_link": True},
         )
 
     results = []

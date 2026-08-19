@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-19 07:56+0200\n"
+"POT-Creation-Date: 2026-08-19 08:23+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1381,7 +1381,8 @@ msgstr ""
 msgid ""
 "Type a movie or series title. To look for people instead, begin with @ — "
 "<code>@alice</code> on this server, <code>@alice@example.social</code> "
-"anywhere else. Paste a post's address to open the post."
+"anywhere else. Paste a link to open the post, the film or the series it "
+"names."
 msgstr ""
 
 #: moviebuff/templates/moviebuff/search_results.html
@@ -1392,7 +1393,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: moviebuff/templates/moviebuff/search_results.html
-msgid "This server has not seen that post"
+msgid "Nothing here answers that link"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/search_results.html
@@ -1414,8 +1415,10 @@ msgstr ""
 
 #: moviebuff/templates/moviebuff/search_results.html
 msgid ""
-"A post reaches this server when its author is followed from here, or when it "
-"is written here. Follow the account, and what it posts from then on arrives."
+"A link opens a post this server has received — one written here, or one from "
+"an account somebody here follows — and it opens a film or a series that a "
+"catalogue's address names. This one is neither: follow the account whose "
+"posts you want, or look the title up by its name."
 msgstr ""
 
 #: moviebuff/templates/moviebuff/search_results.html

@@ -213,7 +213,7 @@ def _movie_from_reference(reference: str, *, allow_fetch: bool) -> Movie | None:
     # identifiers it carries.
     if data.get("type") != MOVIE_TYPE:
         return None
-    return _movie_from_catalogue_object(data)
+    return movie_from_catalogue_object(data)
 
 
 def _ids_in(data: dict) -> dict:
@@ -290,7 +290,7 @@ def _external_urls(data: dict) -> list[str]:
     return urls
 
 
-def _movie_from_catalogue_object(data: dict) -> Movie | None:
+def movie_from_catalogue_object(data: dict) -> Movie | None:
     """Return the local movie a peer's catalogue object describes.
 
     A peer republishes the addresses it already pairs with the movie, so one of
