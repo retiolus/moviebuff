@@ -59,7 +59,7 @@ class WhoSeesWhatTests(TestCase):
 
     def test_a_member_is_offered_their_own_page_and_their_own_feed(self):
         bar = self.bar_for("/local", self.user)
-        self.assertEqual([item["key"] for item in bar], ["movies", "feed"])
+        self.assertEqual([item["key"] for item in bar], ["library", "feed"])
         self.assertEqual(bar[0]["url"], reverse("actor", args=["alice"]))
         feed = next(item for item in bar if item["key"] == "feed")
         self.assertEqual(feed["url"], reverse("subscribed_timeline"))
@@ -81,13 +81,13 @@ class WhereAmITests(TestCase):
 
     def test_your_own_page_lights_your_own_entry(self):
         current = self.bar_for(reverse("actor", args=["alice"]), "actor")
-        self.assertTrue(current["movies"])
+        self.assertTrue(current["library"])
 
     def test_somebody_else_page_lights_nothing(self):
         # The entry links away from this page, and saying it is current would
         # be the bar claiming whose account this is.
         current = self.bar_for(reverse("actor", args=["bob"]), "actor")
-        self.assertFalse(current["movies"])
+        self.assertFalse(current["library"])
         self.assertFalse(current["feed"])
 
     def test_either_scope_of_the_feed_lights_the_feed(self):

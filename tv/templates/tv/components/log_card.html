@@ -6,7 +6,8 @@ where there is script, its own page otherwise). "Watching" and "Dropped" are
 secondary and offered only once they mean something — never a bare "give up" on a
 show not started. A season watched through its show carries no shelf of its own,
 so `is_watched` reads a complete progress as watched too. Reads level, subject_id,
-state, is_watched, own_log, progress_watched, progress_total and new_episodes.
+state, is_watched, own_log, progress_watched, progress_total, new_episodes and
+history.
 {% endcomment %}
 <section class="card" aria-labelledby="tv-log-title">
   <div class="card-body">
@@ -21,7 +22,11 @@ state, is_watched, own_log, progress_watched, progress_total and new_episodes.
         {% endif %}
       {% endif %}
 
-      {% if progress_total %}
+      {% comment %}A bar is for a run under way. A subject the member marked
+      watched is not behind on anything unless something aired since, and drawing
+      "0 of 4" under a Watched badge contradicts the badge rather than adding to
+      it.{% endcomment %}
+      {% if new_episodes or progress_total and not is_watched %}
         <div class="mb-3">
           <div class="d-flex justify-content-between small mb-1">
             <span class="text-secondary">{% translate "Progress" %}</span>
@@ -115,6 +120,8 @@ state, is_watched, own_log, progress_watched, progress_total and new_episodes.
           {% endif %}
         </div>
       {% endif %}
+
+      {% include 'tv/components/log_history.html' %}
     {% else %}
       <p class="small text-secondary">{% translate "Log in to track this, rate it and write a review." %}</p>
       <div class="d-grid gap-2">

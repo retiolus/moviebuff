@@ -32,6 +32,7 @@ from .selectors import (
     episode_logs,
     logged_watch,
     member_rating,
+    new_episodes_for,
     remote_rating,
     remote_reviews,
     season_progress,
@@ -39,6 +40,7 @@ from .selectors import (
     shelf_state,
     show_progress,
     show_rating,
+    subject_history,
     subject_reviews,
     watch_diary,
     watched_episode_counts,
@@ -119,6 +121,7 @@ def tv_show(request, show_id):
             "progress_total": total,
             "own_log": _own_log(request, show),
             "diary": _diary(request, show),
+            "history": subject_history(show, request.user),
             "reviews": _reviews(request, show),
             "remote_reviews": _remote_reviews(show),
             **_remote_rating(show),
@@ -171,6 +174,7 @@ def tv_season(request, show_id, season_number):
             "progress_total": total,
             "own_log": _own_log(request, season),
             "diary": _diary(request, season),
+            "history": subject_history(season, request.user),
             "reviews": _reviews(request, season),
             "remote_reviews": _remote_reviews(season),
             **_remote_rating(season),
@@ -207,6 +211,7 @@ def tv_episode(request, episode_id):
             "state": state,
             "own_log": _own_log(request, episode),
             "diary": list(_diary(request, episode)),
+            "history": subject_history(episode, request.user),
             "reviews": _reviews(request, episode),
             "remote_reviews": _remote_reviews(episode),
             **_remote_rating(episode),
@@ -391,9 +396,9 @@ def _mark_context(user, subject, state, watched, total):
     """The picker's form, its rows and any new-episode nudge, for a detail page.
 
     ``new_episodes`` is how a finished show that has aired more since is surfaced
-    rather than silently reading as complete: a watched standing whose progress no
-    longer reaches its total. The shelf stays as the member left it — the nudge is
-    the prompt, not an automatic downgrade.
+    rather than silently reading as complete: episodes that came out after the day
+    the member marked it and are still unticked. The shelf stays as the member
+    left it — the nudge is the prompt, not an automatic downgrade.
     """
     # A season watched through the show carries no shelf of its own, so a complete
     # progress reads as watched too. A standing the member set by hand (watching,
@@ -405,7 +410,7 @@ def _mark_context(user, subject, state, watched, total):
         else None,
         "mark_children": mark_children(user, subject),
         "is_watched": is_watched,
-        "new_episodes": total - watched if is_watched and total and watched < total else 0,
+        "new_episodes": new_episodes_for(user, subject) if is_watched else 0,
     }
 
 

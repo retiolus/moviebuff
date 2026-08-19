@@ -15,6 +15,11 @@ from moviebuff.logs import log_evt
 
 PER_REQUEST_LIMIT = getattr(settings, "FEDI_SWR_PER_REQUEST_LIMIT", 20)
 
+# How often marking things due may set off a sweep. Every visitor to a page
+# marks what it draws, and without a window between them a busy note would
+# queue one sweep per reader for work a single sweep already covers.
+SWEEP_EVERY_SECONDS = getattr(settings, "FEDI_SWR_SWEEP_SECONDS", 30)
+
 
 def _is_locked(iri: str) -> bool:
     key = "fedi:lock:" + hashlib.sha1(iri.encode("utf-8")).hexdigest()
@@ -78,3 +83,24 @@ def schedule_revalidation(items: Iterable[tuple[str, str]]) -> None:
         state.save(update_fields=["next_retry_at", "updated_at"])
         scheduled += 1
         log_evt("swr.schedule", iri=iri, reason="stale")
+    if scheduled:
+        _sweep_soon()
+
+
+def _sweep_soon() -> None:
+    """Hand the reading itself to a worker, at most once a window.
+
+    Marking something due writes a date on a row and nothing else: what turns
+    that into a fetch is :func:`fedi.tasks.refresh_due_remotes`, and until it is
+    asked for, nothing asks. A page must not do the fetching — it would wait on
+    a server that may be down, to show what it already holds — so it asks for it
+    and renders what it has, which is the whole of stale-while-revalidate.
+    """
+    from fedi.tasks import _queue, refresh_due_remotes
+
+    # Whoever gets the key does the asking; everyone else in the window is
+    # covered by the sweep they set off.
+    if not cache.add("fedi:swr:sweep", 1, timeout=SWEEP_EVERY_SECONDS):
+        return
+    _queue(refresh_due_remotes)
+    log_evt("swr.sweep.queued")

@@ -1,0 +1,113 @@
+"""Which addresses name a post this server can open, and which name nothing.
+
+Somebody holding a link asks to read it here by pasting it. Ours answers at the
+address itself; a peer's answers at the page minted for it when the post
+arrived. Nothing is dereferenced — a post that never reached this server has no
+page here.
+"""
+
+import uuid
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase, override_settings
+from django.urls import reverse
+from django.utils import timezone
+
+from fedi.models import FediActivity, FediRemoteActivity, FediRemoteActor
+from fedi.selectors import post_page_for
+from fedi.utils_actor import ensure_activitypub_identity
+
+HERE = "https://example.com"
+PEER = "peer.example"
+
+
+@override_settings(ACTIVITYPUB_DOMAIN=HERE, ACTIVITYPUB_ENABLED=True)
+class FindAPostByItsLinkTests(TestCase):
+    def setUp(self):
+        user = get_user_model().objects.create_user("alice", password="pass-for-tests")
+        ensure_activitypub_identity(user, expose=True)
+        self.actor = user.fediactor
+        self.peer = FediRemoteActor.objects.create(
+            id=f"https://{PEER}/users/bob", username="bob", host=PEER, is_moviebuff=True
+        )
+
+    def ours(self, *, deleted=False, obj=None):
+        note_id = f"{HERE}/notes/{uuid.uuid4()}"
+        activity_id = f"{HERE}/activities/{uuid.uuid4()}"
+        published = FediActivity.objects.create(
+            actor=self.actor,
+            ap_id=activity_id,
+            type="Create",
+            payload={"id": activity_id, "type": "Create", "object": obj or {"id": note_id}},
+        )
+        if deleted:
+            FediActivity.objects.filter(pk=published.pk).update(deleted_at=timezone.now())
+        return note_id, activity_id
+
+    def theirs(self, *, url=""):
+        note_id = f"https://{PEER}/notes/{uuid.uuid4()}"
+        obj = {"id": note_id, "type": "Note", "content": "hello"}
+        if url:
+            obj["url"] = url
+        return FediRemoteActivity.objects.create(
+            remote_actor=self.peer,
+            ap_id=f"https://{PEER}/act/{uuid.uuid4()}",
+            type="Create",
+            payload={"type": "Create", "actor": self.peer.id, "object": obj},
+        )
+
+    def test_our_own_note_opens_at_its_own_address(self):
+        note_id, _ = self.ours()
+        self.assertEqual(post_page_for(note_id), f"/notes/{note_id.rsplit('/', 1)[-1]}")
+
+    def test_the_activity_that_published_a_note_opens_the_note(self):
+        note_id, activity_id = self.ours()
+        self.assertEqual(post_page_for(activity_id), f"/notes/{note_id.rsplit('/', 1)[-1]}")
+
+    def test_a_note_taken_back_opens_nothing(self):
+        note_id, activity_id = self.ours(deleted=True)
+        self.assertIsNone(post_page_for(note_id))
+        self.assertIsNone(post_page_for(activity_id))
+
+    def test_an_activity_carrying_no_note_of_ours_is_not_a_post(self):
+        # A Like names somebody else's note; opening it here would open theirs.
+        activity_id = f"{HERE}/activities/{uuid.uuid4()}"
+        FediActivity.objects.create(
+            actor=self.actor,
+            ap_id=activity_id,
+            type="Like",
+            payload={"id": activity_id, "type": "Like", "object": f"https://{PEER}/notes/7"},
+        )
+        self.assertIsNone(post_page_for(activity_id))
+
+    def test_a_peers_post_opens_at_the_page_minted_for_it(self):
+        row = self.theirs()
+        self.assertEqual(post_page_for(row.object_id), reverse("remote_note", args=[row.id]))
+        self.assertEqual(post_page_for(row.ap_id), reverse("remote_note", args=[row.id]))
+
+    def test_a_peers_post_is_found_by_the_address_its_reader_would_copy(self):
+        # Most servers give a note one id and another address for people, and
+        # the second is the one in a reader's clipboard.
+        row = self.theirs(url=f"https://{PEER}/@bob/109")
+        self.assertEqual(
+            post_page_for(f"https://{PEER}/@bob/109"), reverse("remote_note", args=[row.id])
+        )
+
+    def test_a_post_that_never_reached_this_server_has_no_page(self):
+        self.assertIsNone(post_page_for(f"https://{PEER}/notes/{uuid.uuid4()}"))
+
+    def test_an_address_here_that_names_no_post_opens_nothing(self):
+        self.assertIsNone(post_page_for(f"{HERE}/movies/details/1/"))
+
+    def test_something_that_is_not_a_web_address_is_not_looked_up(self):
+        for query in ("", "  ", "Fight Club", "ftp://peer.example/notes/1", "@bob@peer.example"):
+            self.assertIsNone(post_page_for(query), query)
+
+
+@override_settings(ACTIVITYPUB_DOMAIN=HERE, ACTIVITYPUB_ENABLED=False)
+class FederationOffTests(TestCase):
+    def test_no_post_has_a_page_where_federation_is_off(self):
+        # The two pages that would answer are not served, so naming one would
+        # send the reader to a 404 dressed as an answer.
+        self.assertIsNone(post_page_for(f"{HERE}/notes/{uuid.uuid4()}"))
+        self.assertIsNone(post_page_for(f"https://{PEER}/notes/{uuid.uuid4()}"))

@@ -166,12 +166,19 @@ def _upsert_review_note(user, movie, watched):
 
 
 def _create_note(user, content, attachment_url=None, kind=None, movie=None, action=None):
+    """Write the note an action produced and return it, or ``None`` if there is none.
+
+    Whether it goes out to followers is a separate question from whether it is
+    written: a member with federation off still gets the note, at an address of
+    its own, and only the delivery is dropped. The caller keeps the return value
+    to remember where the action can be read.
+    """
     profile = getattr(user, "userprofile", None)
     if not profile:
-        return
+        return None
     actor = getattr(user, "fediactor", None)
     if not actor:
-        return
+        return None
 
     publish = settings.ACTIVITYPUB_ENABLED and profile.fedi_enabled
     if kind:
@@ -182,7 +189,7 @@ def _create_note(user, content, attachment_url=None, kind=None, movie=None, acti
         elif kind in ("RATING_UPDATE", "REVIEW_UPDATE") and not profile.fedi_rating_review:
             publish = False
         if publish and movie and not should_publish_event(actor.id, kind, movie.id):
-            return
+            return None
 
     now = timezone.now().isoformat()
     activity_uuid = uuid4()
@@ -233,6 +240,7 @@ def _create_note(user, content, attachment_url=None, kind=None, movie=None, acti
     )
     if publish:
         enqueue_fanout(activity)
+    return activity
 
 
 @receiver(post_save, sender=Watchlist)
@@ -243,7 +251,7 @@ def watchlist_added(sender, instance, created, **kwargs):
     url = absolute_url(f"/movies/details/{movie.id}/")
     title = escape(movie.title)
     content = f'Added <a href="{url}">{title}</a> to watchlist'
-    _create_note(
+    activity = _create_note(
         instance.user,
         content,
         attachment_url=movie.poster_url_card,
@@ -251,6 +259,12 @@ def watchlist_added(sender, instance, created, **kwargs):
         movie=movie,
         action=WATCHLIST,
     )
+    note_id = getattr(activity, "object_id", "")
+    if note_id:
+        # Written past the model: this runs inside the save that created the
+        # row, and saving it again from here would call this back.
+        Watchlist.objects.filter(pk=instance.pk).update(ap_object_id=note_id)
+        instance.ap_object_id = note_id
 
 
 @receiver(pre_save, sender=Watched)

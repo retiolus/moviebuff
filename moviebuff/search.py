@@ -4,7 +4,8 @@ A single field at the top of every page reaches here. It asks TMDB once, over
 the ``/search/multi`` endpoint, so a title the reader half-remembers turns up
 whether it was a film or a series, in a single list ranked the same way for
 both. A query that begins with ``@`` is about people, not the catalogue, and is
-handed to the account search instead — the only thing this view forwards on.
+handed to the account search instead. A query that is a web address is about a
+post, and opens it. Those two are the only things this view forwards on.
 
 The view stays thin: it resolves the words, asks the connector, normalises each
 hit into the one shape the row template reads, and renders. The movies app fills
@@ -14,10 +15,11 @@ in a movie's directors and other titles; a show carries neither.
 import requests
 from django.conf import settings
 from django.contrib import messages
-from django.shortcuts import render
+from django.shortcuts import redirect, render
 from django.utils.translation import gettext as _
 
 from connectors.tmdb_connector import TMDbConnector
+from fedi.selectors import post_page_for
 from moviebuff.pagination import page_of, paged_render
 from movies.services import attach_extras
 from movies.utils import tmdb_poster_url
@@ -81,6 +83,18 @@ def search(request):
     if not query:
         return render(
             request, "moviebuff/search_results.html", {"query": "", "active_type": kind or "all"}
+        )
+    if query.lower().startswith(("http://", "https://")):
+        # An address is not a title. Somebody who pastes one is holding a post
+        # and asking to read it here, and asking TMDB about it would only spend
+        # a request to answer that no film is called that.
+        page = post_page_for(query)
+        if page:
+            return redirect(page)
+        return render(
+            request,
+            "moviebuff/search_results.html",
+            {"query": query, "active_type": kind or "all", "asked_for_a_post": True},
         )
 
     results = []

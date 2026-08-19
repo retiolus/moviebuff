@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-18 22:32+0200\n"
+"POT-Creation-Date: 2026-08-19 07:56+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -209,6 +209,12 @@ msgstr ""
 msgid ""
 "%(host)s keeps a catalogue of its own, so what this account watched shows "
 "here. Only films and series do: anything else it logs stays on its server."
+msgstr ""
+
+#: fedi/templates/fedi/remote_profile.html
+msgid ""
+"It hands out only this account's most recent posts, so the counts below are "
+"what has reached this server, and they fill in as the account marks more."
 msgstr ""
 
 #: fedi/templates/fedi/remote_profile.html
@@ -853,12 +859,12 @@ msgstr ""
 msgid "Physical release"
 msgstr ""
 
-#: moviebuff/navigation.py moviebuff/templates/moviebuff/search_results.html
-msgid "Movies"
+#: moviebuff/navigation.py
+msgid "Library"
 msgstr ""
 
 #: moviebuff/navigation.py
-msgid "My movies"
+msgid "My library"
 msgstr ""
 
 #: moviebuff/navigation.py
@@ -926,7 +932,7 @@ msgid ""
 msgstr ""
 
 #: moviebuff/templates/404.html
-msgid "Your movies"
+msgid "Your library"
 msgstr ""
 
 #: moviebuff/templates/404.html users/templates/users/home.html
@@ -1194,7 +1200,9 @@ msgstr ""
 
 #: moviebuff/templates/moviebuff/partials/activity_menu.html
 #: moviebuff/templates/moviebuff/partials/reply_actions.html
+#: movies/templates/movies/components/log_history.html
 #: movies/templates/movies/components/review_row.html
+#: tv/templates/tv/components/log_history.html
 #: tv/templates/tv/components/watch_row.html
 msgid "Delete"
 msgstr ""
@@ -1373,7 +1381,7 @@ msgstr ""
 msgid ""
 "Type a movie or series title. To look for people instead, begin with @ — "
 "<code>@alice</code> on this server, <code>@alice@example.social</code> "
-"anywhere else."
+"anywhere else. Paste a post's address to open the post."
 msgstr ""
 
 #: moviebuff/templates/moviebuff/search_results.html
@@ -1382,6 +1390,10 @@ msgid "%(counter)s result"
 msgid_plural "%(counter)s results"
 msgstr[0] ""
 msgstr[1] ""
+
+#: moviebuff/templates/moviebuff/search_results.html
+msgid "This server has not seen that post"
+msgstr ""
 
 #: moviebuff/templates/moviebuff/search_results.html
 #, python-format
@@ -1394,6 +1406,16 @@ msgstr ""
 
 #: moviebuff/templates/moviebuff/search_results.html
 msgid "All"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/search_results.html
+msgid "Movies"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/search_results.html
+msgid ""
+"A post reaches this server when its author is followed from here, or when it "
+"is written here. Follow the account, and what it posts from then on arrives."
 msgstr ""
 
 #: moviebuff/templates/moviebuff/search_results.html
@@ -1528,6 +1550,31 @@ msgstr ""
 msgid "Save"
 msgstr ""
 
+#: movies/templates/movies/components/log_history.html
+#: tv/templates/tv/components/log_history.html
+msgid "History"
+msgstr ""
+
+#: movies/templates/movies/components/log_history.html
+#: tv/templates/tv/components/log_history.html
+#, python-format
+msgid "%(counter)s action"
+msgid_plural "%(counter)s actions"
+msgstr[0] ""
+msgstr[1] ""
+
+#: movies/templates/movies/components/log_history.html
+#: tv/templates/tv/components/log_history.html
+msgid "Open the post"
+msgstr ""
+
+#: movies/templates/movies/components/log_history.html
+#: movies/templates/movies/components/review_row.html
+#: tv/templates/tv/components/log_history.html
+#: tv/templates/tv/components/watch_row.html
+msgid "Edit"
+msgstr ""
+
 #: movies/templates/movies/components/rating_input.html
 #: tv/templates/tv/components/rating_input.html
 #, python-format
@@ -1542,11 +1589,6 @@ msgstr ""
 #: movies/templates/movies/components/remote_review_row.html
 #: tv/templates/tv/components/remote_review_row.html
 msgid "Read it on the original page"
-msgstr ""
-
-#: movies/templates/movies/components/review_row.html
-#: tv/templates/tv/components/watch_row.html
-msgid "Edit"
 msgstr ""
 
 #: movies/templates/movies/components/runtime.html
@@ -2262,11 +2304,11 @@ msgid "Kept for when you switch posting back on."
 msgstr ""
 
 #: users/templates/users/settings.html
-msgid "Movies I add to my watchlist"
+msgid "What I add to my watchlist"
 msgstr ""
 
 #: users/templates/users/settings.html
-msgid "Movies I log as watched"
+msgid "What I log as watched"
 msgstr ""
 
 #: users/templates/users/settings.html
@@ -2292,7 +2334,7 @@ msgid "Nothing logged yet."
 msgstr ""
 
 #: users/templates/users/user_profile.html
-msgid "Find a movie to start with"
+msgid "Find a movie or series to start with"
 msgstr ""
 
 #: users/templates/users/user_profile.html

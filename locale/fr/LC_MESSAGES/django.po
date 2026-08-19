@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-18 22:32+0200\n"
+"POT-Creation-Date: 2026-08-19 07:56+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -217,6 +217,15 @@ msgstr ""
 "%(host)s tient son propre catalogue : ce que ce compte a vu s'affiche donc "
 "ici. Seuls les films et les séries : tout ce qu'il note d'autre reste sur "
 "son serveur."
+
+#: fedi/templates/fedi/remote_profile.html
+msgid ""
+"It hands out only this account's most recent posts, so the counts below are "
+"what has reached this server, and they fill in as the account marks more."
+msgstr ""
+"Il ne diffuse que les publications les plus récentes de ce compte : les "
+"nombres ci-dessous comptent ce qui nous est parvenu, et se remplissent à "
+"mesure que le compte note d'autres œuvres."
 
 #: fedi/templates/fedi/remote_profile.html
 msgid ""
@@ -896,13 +905,13 @@ msgstr "Sortie numérique"
 msgid "Physical release"
 msgstr "Sortie physique"
 
-#: moviebuff/navigation.py moviebuff/templates/moviebuff/search_results.html
-msgid "Movies"
-msgstr "Films"
+#: moviebuff/navigation.py
+msgid "Library"
+msgstr "Bibliothèque"
 
 #: moviebuff/navigation.py
-msgid "My movies"
-msgstr "Mes films"
+msgid "My library"
+msgstr "Ma bibliothèque"
 
 #: moviebuff/navigation.py
 msgid "What people are watching"
@@ -973,8 +982,8 @@ msgstr ""
 "est erroné."
 
 #: moviebuff/templates/404.html
-msgid "Your movies"
-msgstr "Vos films"
+msgid "Your library"
+msgstr "Votre bibliothèque"
 
 #: moviebuff/templates/404.html users/templates/users/home.html
 msgid "See what people are watching"
@@ -1245,7 +1254,9 @@ msgstr "Supprimer cette activité pour tout le monde ?"
 
 #: moviebuff/templates/moviebuff/partials/activity_menu.html
 #: moviebuff/templates/moviebuff/partials/reply_actions.html
+#: movies/templates/movies/components/log_history.html
 #: movies/templates/movies/components/review_row.html
+#: tv/templates/tv/components/log_history.html
 #: tv/templates/tv/components/watch_row.html
 msgid "Delete"
 msgstr "Supprimer"
@@ -1429,11 +1440,12 @@ msgstr "Recharger"
 msgid ""
 "Type a movie or series title. To look for people instead, begin with @ — "
 "<code>@alice</code> on this server, <code>@alice@example.social</code> "
-"anywhere else."
+"anywhere else. Paste a post's address to open the post."
 msgstr ""
 "Tapez le titre d’un film ou d’une série. Pour chercher des gens, commencez "
 "plutôt par @ — <code>@alice</code> sur ce serveur, "
-"<code>@alice@example.social</code> ailleurs."
+"<code>@alice@example.social</code> ailleurs. Collez l’adresse d’un message "
+"pour l’ouvrir."
 
 #: moviebuff/templates/moviebuff/search_results.html
 #, python-format
@@ -1441,6 +1453,10 @@ msgid "%(counter)s result"
 msgid_plural "%(counter)s results"
 msgstr[0] "%(counter)s résultat"
 msgstr[1] "%(counter)s résultats"
+
+#: moviebuff/templates/moviebuff/search_results.html
+msgid "This server has not seen that post"
+msgstr "Ce serveur n’a pas vu ce message"
 
 #: moviebuff/templates/moviebuff/search_results.html
 #, python-format
@@ -1454,6 +1470,18 @@ msgstr "Filtrer par type"
 #: moviebuff/templates/moviebuff/search_results.html
 msgid "All"
 msgstr "Tous"
+
+#: moviebuff/templates/moviebuff/search_results.html
+msgid "Movies"
+msgstr "Films"
+
+#: moviebuff/templates/moviebuff/search_results.html
+msgid ""
+"A post reaches this server when its author is followed from here, or when it "
+"is written here. Follow the account, and what it posts from then on arrives."
+msgstr ""
+"Un message n’arrive ici que si quelqu’un d’ici suit son auteur, ou s’il a "
+"été écrit ici. Abonnez-vous au compte, et ce qu’il publiera ensuite arrivera."
 
 #: moviebuff/templates/moviebuff/search_results.html
 msgid ""
@@ -1589,6 +1617,31 @@ msgstr "Annuler"
 msgid "Save"
 msgstr "Enregistrer"
 
+#: movies/templates/movies/components/log_history.html
+#: tv/templates/tv/components/log_history.html
+msgid "History"
+msgstr "Historique"
+
+#: movies/templates/movies/components/log_history.html
+#: tv/templates/tv/components/log_history.html
+#, python-format
+msgid "%(counter)s action"
+msgid_plural "%(counter)s actions"
+msgstr[0] "%(counter)s action"
+msgstr[1] "%(counter)s actions"
+
+#: movies/templates/movies/components/log_history.html
+#: tv/templates/tv/components/log_history.html
+msgid "Open the post"
+msgstr "Ouvrir le message"
+
+#: movies/templates/movies/components/log_history.html
+#: movies/templates/movies/components/review_row.html
+#: tv/templates/tv/components/log_history.html
+#: tv/templates/tv/components/watch_row.html
+msgid "Edit"
+msgstr "Modifier"
+
 #: movies/templates/movies/components/rating_input.html
 #: tv/templates/tv/components/rating_input.html
 #, python-format
@@ -1604,11 +1657,6 @@ msgstr "Aucune note"
 #: tv/templates/tv/components/remote_review_row.html
 msgid "Read it on the original page"
 msgstr "Lire sur la page d'origine"
-
-#: movies/templates/movies/components/review_row.html
-#: tv/templates/tv/components/watch_row.html
-msgid "Edit"
-msgstr "Modifier"
 
 #: movies/templates/movies/components/runtime.html
 #, python-format
@@ -1890,8 +1938,7 @@ msgid "%(counter)s new episode since you marked this watched"
 msgid_plural "%(counter)s new episodes since you marked this watched"
 msgstr[0] "%(counter)s nouvel épisode depuis que vous l’avez marquée comme vue"
 msgstr[1] ""
-"%(counter)s nouveaux épisodes depuis que vous avez marqué ceci comme "
-"vu%(counter)s nouveaux épisodes depuis que vous l’avez marquée comme vue"
+"%(counter)s nouveaux épisodes depuis que vous l’avez marquée comme vue"
 
 #: tv/templates/tv/components/log_card.html
 msgid "Catch up"
@@ -2351,12 +2398,12 @@ msgid "Kept for when you switch posting back on."
 msgstr "Conservé pour le jour où vous réactiverez la publication."
 
 #: users/templates/users/settings.html
-msgid "Movies I add to my watchlist"
-msgstr "Les films que j’ajoute à ma liste à voir"
+msgid "What I add to my watchlist"
+msgstr "Ce que j’ajoute à ma liste à voir"
 
 #: users/templates/users/settings.html
-msgid "Movies I log as watched"
-msgstr "Les films que j’enregistre comme vus"
+msgid "What I log as watched"
+msgstr "Ce que j’enregistre comme vu"
 
 #: users/templates/users/settings.html
 msgid "My ratings and reviews"
@@ -2385,8 +2432,8 @@ msgid "Nothing logged yet."
 msgstr "Rien d’enregistré pour l’instant."
 
 #: users/templates/users/user_profile.html
-msgid "Find a movie to start with"
-msgstr "Trouvez un film pour commencer"
+msgid "Find a movie or series to start with"
+msgstr "Trouvez un film ou une série pour commencer"
 
 #: users/templates/users/user_profile.html
 #, python-format

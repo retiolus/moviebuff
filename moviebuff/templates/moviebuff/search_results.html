@@ -21,7 +21,7 @@ the heading here counts what came back rather than repeating them.
         <button class="btn btn-primary" type="submit">{% translate "Search" %}</button>
     </form>
     <p class="text-secondary small">
-        {% blocktranslate %}Type a movie or series title. To look for people instead, begin with @ — <code>@alice</code> on this server, <code>@alice@example.social</code> anywhere else.{% endblocktranslate %}
+        {% blocktranslate %}Type a movie or series title. To look for people instead, begin with @ — <code>@alice</code> on this server, <code>@alice@example.social</code> anywhere else. Paste a post's address to open the post.{% endblocktranslate %}
     </p>
 </section>
 
@@ -30,12 +30,17 @@ the heading here counts what came back rather than repeating them.
     <h1 class="h4 mb-0">
         {% if page_obj.paginator.count %}
             {% blocktranslate count counter=page_obj.paginator.count %}{{ counter }} result{% plural %}{{ counter }} results{% endblocktranslate %}
+        {% elif asked_for_a_post %}
+            {% translate "This server has not seen that post" %}
         {% else %}
             {% blocktranslate %}Nothing found for “{{ query }}”{% endblocktranslate %}
         {% endif %}
     </h1>
     {% comment %}Unified by default; the reader may narrow it to one kind. The
-    words are carried on every pill so switching kind keeps the same search.{% endcomment %}
+    words are carried on every pill so switching kind keeps the same search.
+    Narrowing an address to films or to series asks a question about it that has
+    no answer, so a post is not offered them at all.{% endcomment %}
+    {% if not asked_for_a_post %}
     <div class="btn-group btn-group-sm ms-auto" role="group" aria-label="{% translate 'Filter by kind' %}">
         <a class="btn {% if active_type == 'all' %}btn-primary{% else %}btn-outline-secondary{% endif %}"
            href="{% url 'search' %}?q={{ query|urlencode }}">{% translate "All" %}</a>
@@ -44,11 +49,16 @@ the heading here counts what came back rather than repeating them.
         <a class="btn {% if active_type == 'tv' %}btn-primary{% else %}btn-outline-secondary{% endif %}"
            href="{% url 'search' %}?q={{ query|urlencode }}&amp;type=tv">{% translate "Series" %}</a>
     </div>
+    {% endif %}
 </div>
 {% if page_obj.paginator.count %}
 <ul id="search-grid" class="list-unstyled mb-0 border-top" data-infinite-list>
     {% include 'moviebuff/components/search_result_rows.html' %}
 </ul>
+{% elif asked_for_a_post %}
+<p class="text-secondary">
+    {% blocktranslate %}A post reaches this server when its author is followed from here, or when it is written here. Follow the account, and what it posts from then on arrives.{% endblocktranslate %}
+</p>
 {% else %}
 <p class="text-secondary">
     {% blocktranslate %}Check the spelling, or try the original title. To look for people, begin with @.{% endblocktranslate %}

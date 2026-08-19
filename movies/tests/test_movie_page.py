@@ -11,7 +11,7 @@ from django.utils import timezone
 from fedi.models import FediActivity
 from fedi.utils_actor import ensure_activitypub_identity
 from movies.models import Watched, Watchlist
-from movies.selectors import member_rating, movie_reviews
+from movies.selectors import member_rating, movie_history, movie_reviews
 from movies.templatetags.movie_tags import stars
 from movies.tests.test_logging import complete_movie
 
@@ -197,6 +197,79 @@ class MovieDetailsWatchedTests(TestCase):
         response = self.client.get(reverse("movie_details", args=[self.movie.id]))
 
         self.assertContains(response, "0 replies")
+
+
+class MovieHistoryTests(TestCase):
+    """What the reader did to a movie, in the order they did it."""
+
+    def setUp(self):
+        self.movie = complete_movie()
+        self.user = User.objects.create_user("keeper", password="pass-for-tests")
+        self.url = reverse("movie_details", args=[self.movie.id])
+
+    def _watch(self, days_ago, **kwargs):
+        return Watched.objects.create(
+            user=self.user,
+            movie=self.movie,
+            watched_date=timezone.now() - datetime.timedelta(days=days_ago),
+            **kwargs,
+        )
+
+    def test_viewings_and_the_watchlist_are_one_history_oldest_first(self):
+        older = self._watch(30)
+        newer = self._watch(1)
+        listed = Watchlist.objects.create(user=self.user, movie=self.movie)
+        # ``added_date`` is stamped on write, so a row that belongs in the
+        # middle of the story has to be put back where it happened.
+        Watchlist.objects.filter(pk=listed.pk).update(
+            added_date=timezone.now() - datetime.timedelta(days=10)
+        )
+
+        rows = movie_history(self.movie, self.user)
+
+        self.assertEqual(
+            [(row["kind"], row["id"]) for row in rows],
+            [("watched", older.id), ("watchlist", listed.id), ("watched", newer.id)],
+        )
+
+    def test_a_movie_nobody_touched_has_no_history(self):
+        self.assertEqual(movie_history(self.movie, self.user), [])
+
+    def test_the_history_is_the_readers_own(self):
+        other = User.objects.create_user("other", password="pass-for-tests")
+        Watched.objects.create(user=other, movie=self.movie, watched_date=timezone.now())
+        self.assertEqual(movie_history(self.movie, self.user), [])
+
+    def test_the_card_offers_every_action_a_way_out(self):
+        entry = self._watch(2)
+        Watchlist.objects.create(user=self.user, movie=self.movie)
+        self.client.force_login(self.user)
+
+        response = self.client.get(self.url)
+
+        self.assertContains(response, "History")
+        self.assertContains(response, "2 actions")
+        self.assertContains(response, reverse("remove_watched", args=[entry.id]))
+        self.assertContains(response, reverse("remove_watchlist", args=[self.movie.id]))
+
+    def test_an_action_links_to_what_it_published_and_only_then(self):
+        published = self._watch(2)
+        silent = self._watch(1)
+        # What a viewing logged before this server kept note addresses looks
+        # like. Written past the model, so logging it again does not mint one.
+        Watched.objects.filter(pk=silent.pk).update(ap_object_id="")
+        self.client.force_login(self.user)
+
+        body = self.client.get(self.url).content.decode()
+
+        published.refresh_from_db()
+        self.assertTrue(published.ap_object_id)
+        self.assertIn(f'href="{published.ap_object_id}"', body)
+        self.assertEqual(body.count("Open the post"), 1)
+
+    def test_a_visitor_gets_no_history(self):
+        self._watch(1)
+        self.assertNotContains(self.client.get(self.url), "History")
 
 
 class StarsTests(TestCase):

@@ -233,6 +233,12 @@ class Watchlist(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE)
     movie = models.ForeignKey(Movie, on_delete=models.CASCADE)
     added_date = models.DateTimeField(auto_now_add=True)
+    # The note this addition was published as, remembered the way
+    # :class:`~tv.models.TvShelf` already remembers a shelf entry's. A member's
+    # own history can open what an action produced only if the row kept the
+    # address; rows written before it did carry none, and the history says so by
+    # offering nothing to open.
+    ap_object_id = models.URLField(blank=True, default="", editable=False)
 
     def __str__(self):
         return f"{self.user} · {self.movie}"

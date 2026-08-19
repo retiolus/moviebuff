@@ -397,3 +397,11 @@ class TvRemoteIngestionTests(TestCase):
         self.assertIn("From other servers", body)
         self.assertIn("Great", body)
         self.assertIn("@bob@peer.example", body)
+
+    def test_a_peer_grade_with_nothing_written_stays_out_of_the_list(self):
+        # A bare grade is a rating: it is counted in the average above, and the
+        # section that quotes what peers wrote has nothing to quote.
+        upsert_remote_tv_review(self.actor, self._tv_note(review=""))
+        body = self.client.get(self.show.get_absolute_url()).content.decode()
+        self.assertNotIn("From other servers", body)
+        self.assertNotIn("@bob@peer.example", body)

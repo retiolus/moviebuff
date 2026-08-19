@@ -55,8 +55,11 @@ class NavItem:
 # you follow once there are any, this server while there are none.
 PRIMARY_NAV_ITEMS: tuple[NavItem, ...] = (
     NavItem(
-        key="movies",
-        label=_("Movies"),
+        # Films and series both live behind this entry, and have since the two
+        # were folded into one page: naming it after half of what it holds sent
+        # a reader looking for a section that does not exist.
+        key="library",
+        label=_("Library"),
         url_name="actor",
         icon="bi-collection-play",
         audience=MEMBERS,
@@ -93,10 +96,10 @@ PRIMARY_NAV_ITEMS: tuple[NavItem, ...] = (
 # their own page by name, this sends them to the address that stands for it.
 SHORTCUT_ITEMS: tuple[dict, ...] = (
     {
-        "key": "movies",
+        "key": "library",
         "url_name": "my_movies",
-        "name": _("My movies"),
-        "short_name": _("Movies"),
+        "name": _("My library"),
+        "short_name": _("Library"),
     },
     {
         "key": "feed",
@@ -116,7 +119,7 @@ def items_for(request) -> list[dict]:
             continue
         url = reverse(item.url_name, args=item.args(request) if item.args else None)
         # An entry whose address is the reader's own page is only current when
-        # the page being read is theirs: on somebody else's movies the entry
+        # the page being read is theirs: on somebody else's library the entry
         # links away, and saying otherwise would make the bar lie about whose
         # page this is.
         current = url == request.path or current_url_name in item.current_on
