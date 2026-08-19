@@ -51,6 +51,11 @@ opposite orders, with the counts on this page only.
   page that looks like the whole of somebody's account and is not.{% endcomment %}
   <div class="alert alert-light border" role="note">
     {% blocktranslate with host=remote_actor.host %}{{ host }} keeps a catalogue of its own, so what this account watched shows here. Only films and series do: anything else it logs stays on its server.{% endblocktranslate %}
+    {% comment %}A catalogue hands out its latest posts and nothing under them —
+    there is no page below the first — so an account's back catalogue is not
+    something this server can ask for. The counts are what reached us, and
+    saying so beats letting three stand for the eighteen on their own site.{% endcomment %}
+    {% translate "It hands out only this account's most recent posts, so the counts below are what has reached this server, and they fill in as the account marks more." %}
     {% if remote_actor.profile_url %}
       <a href="{{ remote_actor.profile_url }}" target="_blank" rel="noopener">{% translate "Open the original profile" %}</a>
     {% endif %}
