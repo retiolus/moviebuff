@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-19 06:52+0200\n"
+"POT-Creation-Date: 2026-08-19 06:53+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -982,8 +982,8 @@ msgstr ""
 "est erroné."
 
 #: moviebuff/templates/404.html
-msgid "Your movies"
-msgstr "Vos films"
+msgid "Your library"
+msgstr "Votre bibliothèque"
 
 #: moviebuff/templates/404.html users/templates/users/home.html
 msgid "See what people are watching"
