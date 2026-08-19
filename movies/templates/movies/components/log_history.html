@@ -1,0 +1,49 @@
+{% load i18n movie_tags %}
+{% comment %}Every action the reader took on this movie, oldest first, each with
+what it published and the way to take it back. Takes `history` and `movie`.
+
+A disclosure and not a scripted panel: this is the long answer to a question the
+card above already answers shortly, so it starts closed — and `<details>` is the
+one control that still opens with scripting off.
+{% endcomment %}
+{% if history %}
+<details class="movie-log-history border-top mt-3 pt-3">
+  <summary class="movie-log-history-toggle small">
+    {% translate "History" %}
+    <span class="text-secondary">{% blocktranslate count counter=history|length %}{{ counter }} action{% plural %}{{ counter }} actions{% endblocktranslate %}</span>
+  </summary>
+  <ol class="list-unstyled small mt-2 mb-0">
+    {% for row in history %}
+      <li class="movie-log-history-row py-2">
+        <p class="mb-1 d-flex align-items-center gap-2 flex-wrap">
+          {% include 'moviebuff/partials/state_badge.html' with state=row.kind %}
+          <time class="text-secondary" datetime="{{ row.when|date:'c' }}">{{ row.when|date:"DATE_FORMAT" }}</time>
+          {% if row.rating is not None %}{% stars row.rating %}{% endif %}
+        </p>
+        {% if row.review %}
+          <p class="mb-1 text-secondary">{{ row.review|truncatechars:120 }}</p>
+        {% endif %}
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          {% comment %}An action federation never carried has nothing to open,
+          and says so by offering nothing rather than a dead link.{% endcomment %}
+          {% if row.note_url %}
+            <a href="{{ row.note_url }}">{% translate "Open the post" %}</a>
+            <span class="text-secondary" aria-hidden="true">&middot;</span>
+          {% endif %}
+          {% if row.kind == 'watched' %}
+            <a href="{% url 'edit_watched' row.id %}">{% translate "Edit" %}</a>
+            <span class="text-secondary" aria-hidden="true">&middot;</span>
+            <form method="post" action="{% url 'remove_watched' row.id %}">{% csrf_token %}
+              <button class="btn btn-link btn-sm p-0 align-baseline link-danger">{% translate "Delete" %}</button>
+            </form>
+          {% else %}
+            <form method="post" action="{% url 'remove_watchlist' movie.id %}">{% csrf_token %}
+              <button class="btn btn-link btn-sm p-0 align-baseline link-danger">{% translate "Delete" %}</button>
+            </form>
+          {% endif %}
+        </div>
+      </li>
+    {% endfor %}
+  </ol>
+</details>
+{% endif %}

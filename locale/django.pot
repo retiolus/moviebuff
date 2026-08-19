@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-19 06:54+0200\n"
+"POT-Creation-Date: 2026-08-19 07:27+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1200,6 +1200,7 @@ msgstr ""
 
 #: moviebuff/templates/moviebuff/partials/activity_menu.html
 #: moviebuff/templates/moviebuff/partials/reply_actions.html
+#: movies/templates/movies/components/log_history.html
 #: movies/templates/movies/components/review_row.html
 #: tv/templates/tv/components/watch_row.html
 msgid "Delete"
@@ -1538,6 +1539,27 @@ msgstr ""
 msgid "Save"
 msgstr ""
 
+#: movies/templates/movies/components/log_history.html
+msgid "History"
+msgstr ""
+
+#: movies/templates/movies/components/log_history.html
+#, python-format
+msgid "%(counter)s action"
+msgid_plural "%(counter)s actions"
+msgstr[0] ""
+msgstr[1] ""
+
+#: movies/templates/movies/components/log_history.html
+msgid "Open the post"
+msgstr ""
+
+#: movies/templates/movies/components/log_history.html
+#: movies/templates/movies/components/review_row.html
+#: tv/templates/tv/components/watch_row.html
+msgid "Edit"
+msgstr ""
+
 #: movies/templates/movies/components/rating_input.html
 #: tv/templates/tv/components/rating_input.html
 #, python-format
@@ -1552,11 +1574,6 @@ msgstr ""
 #: movies/templates/movies/components/remote_review_row.html
 #: tv/templates/tv/components/remote_review_row.html
 msgid "Read it on the original page"
-msgstr ""
-
-#: movies/templates/movies/components/review_row.html
-#: tv/templates/tv/components/watch_row.html
-msgid "Edit"
 msgstr ""
 
 #: movies/templates/movies/components/runtime.html

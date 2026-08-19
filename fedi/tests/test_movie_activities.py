@@ -61,6 +61,22 @@ class MovieActivityTests(TestCase):
         self.assertEqual(obj["movie"]["tmdb_id"], self.movie.tmdb_id)
         self.assertEqual(obj["movie"]["imdb_id"], self.movie.imdb_id)
 
+    def test_a_watchlist_row_remembers_the_note_it_was_published_as(self):
+        # Without it, the member's own history has an action it cannot open.
+        entry = Watchlist.objects.create(user=self.user, movie=self.movie)
+        entry.refresh_from_db()
+        obj = FediActivity.objects.get().payload["object"]
+        self.assertEqual(entry.ap_object_id, obj["id"])
+
+    def test_a_watchlist_row_nothing_was_published_for_points_nowhere(self):
+        Watchlist.objects.create(user=self.user, movie=self.movie)
+        Watchlist.objects.filter(user=self.user, movie=self.movie).delete()
+
+        again = Watchlist.objects.create(user=self.user, movie=self.movie)
+
+        self.assertEqual(FediActivity.objects.count(), 1)
+        self.assertEqual(again.ap_object_id, "")
+
     def test_backfill_note_collections(self):
         Watchlist.objects.create(user=self.user, movie=self.movie)
         activity = FediActivity.objects.get()

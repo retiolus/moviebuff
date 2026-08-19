@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-19 06:54+0200\n"
+"POT-Creation-Date: 2026-08-19 07:27+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -1254,6 +1254,7 @@ msgstr "Supprimer cette activité pour tout le monde ?"
 
 #: moviebuff/templates/moviebuff/partials/activity_menu.html
 #: moviebuff/templates/moviebuff/partials/reply_actions.html
+#: movies/templates/movies/components/log_history.html
 #: movies/templates/movies/components/review_row.html
 #: tv/templates/tv/components/watch_row.html
 msgid "Delete"
@@ -1602,6 +1603,27 @@ msgstr "Annuler"
 msgid "Save"
 msgstr "Enregistrer"
 
+#: movies/templates/movies/components/log_history.html
+msgid "History"
+msgstr "Historique"
+
+#: movies/templates/movies/components/log_history.html
+#, python-format
+msgid "%(counter)s action"
+msgid_plural "%(counter)s actions"
+msgstr[0] "%(counter)s action"
+msgstr[1] "%(counter)s actions"
+
+#: movies/templates/movies/components/log_history.html
+msgid "Open the post"
+msgstr "Ouvrir le message"
+
+#: movies/templates/movies/components/log_history.html
+#: movies/templates/movies/components/review_row.html
+#: tv/templates/tv/components/watch_row.html
+msgid "Edit"
+msgstr "Modifier"
+
 #: movies/templates/movies/components/rating_input.html
 #: tv/templates/tv/components/rating_input.html
 #, python-format
@@ -1617,11 +1639,6 @@ msgstr "Aucune note"
 #: tv/templates/tv/components/remote_review_row.html
 msgid "Read it on the original page"
 msgstr "Lire sur la page d'origine"
-
-#: movies/templates/movies/components/review_row.html
-#: tv/templates/tv/components/watch_row.html
-msgid "Edit"
-msgstr "Modifier"
 
 #: movies/templates/movies/components/runtime.html
 #, python-format

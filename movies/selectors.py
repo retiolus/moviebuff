@@ -10,6 +10,7 @@ from .models import (
     Movie,
     MovieExternalId,
     Watched,
+    Watchlist,
 )
 
 
@@ -138,6 +139,46 @@ def federated_rating(movie):
         movie=movie, rating__isnull=False, pk=_latest_remote_per_actor(movie)
     ).aggregate(average=Avg("rating"), count=Count("rating"))
     return stats["average"], stats["count"]
+
+
+def movie_history(movie, user):
+    """Return everything ``user`` did about ``movie``, oldest first.
+
+    The panel above it says where the movie stands — seen, on the list, graded.
+    This says how it got there: one row per thing that happened, in the order it
+    happened, each one something the reader can open or take back on its own.
+
+    Two tables answer that question and no queryset spans both, so the rows are
+    flattened to what the page needs rather than handed over as models. A row
+    without ``note_url`` is one whose action was never published, or was
+    published before this server kept the address.
+    """
+    rows = [
+        {
+            "kind": "watched",
+            "id": entry.id,
+            "when": entry.watched_date,
+            "rating": entry.rating,
+            "review": entry.review,
+            "note_url": entry.ap_object_id,
+        }
+        for entry in movie_diary(movie, user)
+    ]
+    rows += [
+        {
+            "kind": "watchlist",
+            "id": entry.id,
+            "when": entry.added_date,
+            "rating": None,
+            "review": "",
+            "note_url": entry.ap_object_id,
+        }
+        for entry in Watchlist.objects.filter(movie=movie, user=user)
+    ]
+    # Two things can land on the same day; the kind settles it, so the order is
+    # the same on every page load rather than whatever the merge happened to do.
+    rows.sort(key=lambda row: (row["when"], row["kind"], row["id"]))
+    return rows
 
 
 def watched_movies(user):

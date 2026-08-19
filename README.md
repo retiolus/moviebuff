@@ -405,6 +405,12 @@ Beside the scores, a film's and a series' page carry a **details panel**: the fl
 
 Everything in it comes off the row the page already loaded, so it draws on the first paint — no fetch, no waiting. It fills in as pages are visited: the fields ride along with the refresh a page already makes, and no title costs an extra request. **A fact that is not known is not drawn**: a row with nothing to say is left out rather than shown empty, and a figure TMDB writes as zero is treated as unknown rather than published as "$0". Anime is read from TMDB's own keyword, the only place it distinguishes anime from animation. Country names come from TMDB and are in English whatever the reader's language.
 
+## What a member did to a movie
+
+The panel on a film's page says where the movie stands — seen, on the list, graded. Under it, **History** opens on how it got there: every action the reader took on that film, oldest first, one row per thing that happened rather than one per state. A film logged three times and then put on the watchlist is four rows, each carrying the day it happened, the grade and the review it was logged with, a link to the post it was published as, and the way to undo that one action alone.
+
+It is a disclosure — closed until it is asked for, and it opens without script. A row links to a post only when the action wrote one and the row kept its address: a viewing has kept it for as long as viewings have federated, a watchlist entry keeps it from now on, and an entry added before that offers nothing to open rather than a dead link. So does an action nothing was published for — a member with federation off, or a watchlist entry added again inside the window that coalesces the two.
+
 ## TV shows
 
 Alongside movies, MovieBuff tracks television. A show, its seasons and its episodes are separate pages, catalogued from TMDB the way movies are. **There is no separate TV section**: a series is not a place of its own — it is found through the one search and kept on a member's own page beside their films. A show opens at `/tv/show/<id>/`, a season at `/tv/show/<id>/season/<n>/`, and an episode at `/tv/episode/<id>/` (the old `/tv/` landing forwards to the member's page). The catalogue fills lazily and in bounded steps: opening a show reads it and its season list in one TMDB request, opening a season reads that season's episodes in one more, and nothing walks a whole series inside a request.

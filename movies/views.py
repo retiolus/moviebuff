@@ -25,6 +25,7 @@ from .selectors import (
     logged_entry,
     member_rating,
     movie_diary,
+    movie_history,
     movie_reviews,
 )
 from .services import (
@@ -52,6 +53,7 @@ def movie_details(request, movie_id):
     in_watchlist = False
     on_lists = []
     diary = []
+    history = []
     last_rating = None
     own_log = None
     if request.user.is_authenticated:
@@ -67,6 +69,7 @@ def movie_details(request, movie_id):
         ]
         # A rewatch logged without a rating does not undo the last one given.
         last_rating = next((row["rating"] for row in diary if row["rating"] is not None), None)
+        history = movie_history(movie, request.user)
 
     reviews = [
         _review_row(entry)
@@ -89,6 +92,7 @@ def movie_details(request, movie_id):
             "in_watchlist": in_watchlist,
             "on_lists": on_lists,
             "diary": diary,
+            "history": history,
             "last_watched": diary[0] if diary else None,
             "last_rating": last_rating,
             "form": WatchedForm(instance=own_log) if request.user.is_authenticated else None,
