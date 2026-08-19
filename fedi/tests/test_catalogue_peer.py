@@ -34,7 +34,9 @@ ACTOR_DOC = {
 }
 
 
-def mark(index: int, *, work_type: str = "Movie", href: str = WORK) -> dict:
+def mark(
+    index: int, *, work_type: str = "Movie", href: str = WORK, status: str = "complete"
+) -> dict:
     """Return a post as a catalogue publishes one: the note itself, tag first."""
     return {
         "id": f"https://catalogue.example/posts/{index}/",
@@ -47,7 +49,7 @@ def mark(index: int, *, work_type: str = "Movie", href: str = WORK) -> dict:
             {
                 "id": f"https://catalogue.example/p/{index}",
                 "type": "Status",
-                "status": "complete",
+                "status": status,
                 "withRegardTo": href,
                 "published": "2026-08-18T10:00:00+00:00",
             }
@@ -213,3 +215,36 @@ class CataloguePeerPageTests(TestCase):
         response = self.page()
 
         self.assertEqual(response.context["counts"]["watched"], 1)
+
+    def stored(self, index: int, movie: Movie, **kwargs) -> None:
+        """Store one of the peer's marks, filed against a film as ingestion files it."""
+        row = FediRemoteActivity.objects.create(
+            remote_actor=self.remote_actor,
+            ap_id=f"https://catalogue.example/posts/{index}/",
+            type="Create",
+            payload={"type": "Create", "object": mark(index, **kwargs)},
+        )
+        FediRemoteActivity.objects.filter(pk=row.pk).update(movie=movie)
+
+    def test_the_numbers_count_what_the_tabs_show(self):
+        """Each tab's number is the length of that tab, and nothing else.
+
+        A catalogue account's page is read against the account's own site, where
+        the same three numbers are far larger — the outbox holds the latest
+        posts and nothing under them. What this server may not do is disagree
+        with itself: a number that counts something the tab beside it does not
+        list is the one thing a reader can catch us at.
+        """
+        other = Movie.objects.create(tmdb_id=550, title="Fight Club", release_date="1999-10-15")
+        self.stored(1, self.movie)
+        self.stored(2, other, status="wishlist")
+
+        counts = self.page().context["counts"]
+
+        self.assertEqual(counts, {"activity": 2, "watched": 1, "watchlist": 1})
+        for tab in ("activity", "watched", "watchlist"):
+            with self.subTest(tab=tab):
+                url = reverse("remote_profile", args=["catalogue.example", "bob"])
+                with patch("fedi.views.sync_is_due", return_value=False):
+                    shown = self.client.get(url, {"tab": tab}).context["page_obj"].object_list
+                self.assertEqual(len(shown), counts[tab])
