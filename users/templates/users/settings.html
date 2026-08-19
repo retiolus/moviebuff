@@ -80,17 +80,20 @@
   submitted, and these are read back from what the form sends, so greying them
   out would be the same as clearing them.{% endcomment %}
   <fieldset class="border-top pt-3 mt-4">
+    {% comment %}One pair of switches for films and series alike — tv/signals.py
+    reads the same two — so the labels say what they cover rather than naming
+    one half of it.{% endcomment %}
     <legend class="h6">{% translate "What gets posted" %}</legend>
     {% if not profile.fedi_enabled %}
     <p class="text-body-secondary small">{% translate "Kept for when you switch posting back on." %}</p>
     {% endif %}
     <div class="form-check form-switch mb-3">
       <input class="form-check-input" type="checkbox" id="id_fedi_watchlist" name="fedi_watchlist" {% if profile.fedi_watchlist %}checked{% endif %}>
-      <label class="form-check-label" for="id_fedi_watchlist">{% translate "Movies I add to my watchlist" %}</label>
+      <label class="form-check-label" for="id_fedi_watchlist">{% translate "What I add to my watchlist" %}</label>
     </div>
     <div class="form-check form-switch mb-3">
       <input class="form-check-input" type="checkbox" id="id_fedi_watched" name="fedi_watched" {% if profile.fedi_watched %}checked{% endif %}>
-      <label class="form-check-label" for="id_fedi_watched">{% translate "Movies I log as watched" %}</label>
+      <label class="form-check-label" for="id_fedi_watched">{% translate "What I log as watched" %}</label>
     </div>
     <div class="form-check form-switch mb-3">
       <input class="form-check-input" type="checkbox" id="id_fedi_rating_review" name="fedi_rating_review" {% if profile.fedi_rating_review %}checked{% endif %}>

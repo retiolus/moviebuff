@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-19 06:48+0200\n"
+"POT-Creation-Date: 2026-08-19 06:52+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -2364,12 +2364,12 @@ msgid "Kept for when you switch posting back on."
 msgstr "Conservé pour le jour où vous réactiverez la publication."
 
 #: users/templates/users/settings.html
-msgid "Movies I add to my watchlist"
-msgstr "Les films que j’ajoute à ma liste à voir"
+msgid "What I add to my watchlist"
+msgstr "Ce que j’ajoute à ma liste à voir"
 
 #: users/templates/users/settings.html
-msgid "Movies I log as watched"
-msgstr "Les films que j’enregistre comme vus"
+msgid "What I log as watched"
+msgstr "Ce que j’enregistre comme vu"
 
 #: users/templates/users/settings.html
 msgid "My ratings and reviews"
