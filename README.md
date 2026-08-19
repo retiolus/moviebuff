@@ -295,9 +295,10 @@ account.
 ### Reviews from other servers
 
 A viewing delivered by an account somebody here follows is filed against the
-local movie as it arrives, and appears on that movie's page under the reviews
-written here, with the handle that wrote it and a link back to the note on its
-own server.
+local movie as it arrives, and a viewing with something written under it appears
+on that movie's page under the reviews written here, with the handle that wrote
+it and a link back to the note on its own server. A note carrying nothing but a
+grade is not listed there — it is a rating, and the page says it as one.
 
 Their grades are averaged apart from the members'. The two are not the same
 measurement: ActivityPub delivers only what the accounts this server follows

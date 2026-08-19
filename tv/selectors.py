@@ -453,13 +453,17 @@ WATCHLIST_SHELF_STATES = (TvShelf.WATCHLIST,)
 
 
 def remote_reviews(subject):
-    """Return the marks peers published about this subject, most recent first.
+    """Return the reviews peers published about this subject, most recent first.
 
-    The TV read of ``federated_reviews``: only what reached this server, from
-    accounts someone here follows, filed against the canonical subject.
+    The TV read of ``federated_reviews``, down to the same rule: only what
+    reached this server, from accounts someone here follows, filed against the
+    canonical subject — and only what was written. A mark carrying nothing but a
+    grade weighs on :func:`remote_rating`, which is where a page says grades.
     """
-    return FediRemoteTvReview.objects.filter(**{subject_field(subject): subject}).select_related(
-        "remote_actor"
+    return (
+        FediRemoteTvReview.objects.filter(**{subject_field(subject): subject})
+        .exclude(review="")
+        .select_related("remote_actor")
     )
 
 

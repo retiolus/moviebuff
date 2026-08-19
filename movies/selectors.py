@@ -114,14 +114,17 @@ def _latest_remote_per_actor(movie):
 
 
 def federated_reviews(movie):
-    """Return the viewings peers published about ``movie``, most recent first.
+    """Return the reviews peers published about ``movie``, most recent first.
 
-    A grade with nothing written under it still shows. Unlike a member here,
-    whose ratings are readable from their own diary, a peer's account leaves no
-    other trace on this server: counting it into an average without ever saying
-    who gave it would be the only thing this page said about them.
+    Held to the rule :func:`movie_reviews` holds members to: a review is
+    something written. A note carrying nothing but a grade is a rating, and the
+    page already says it where it says ratings — in the peers' average.
     """
-    return FediRemoteReview.objects.filter(movie=movie).select_related("remote_actor")
+    return (
+        FediRemoteReview.objects.filter(movie=movie)
+        .exclude(review="")
+        .select_related("remote_actor")
+    )
 
 
 def federated_rating(movie):
