@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-19 06:54+0200\n"
+"POT-Creation-Date: 2026-08-19 07:42+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1379,7 +1379,7 @@ msgstr ""
 msgid ""
 "Type a movie or series title. To look for people instead, begin with @ — "
 "<code>@alice</code> on this server, <code>@alice@example.social</code> "
-"anywhere else."
+"anywhere else. Paste a post's address to open the post."
 msgstr ""
 
 #: moviebuff/templates/moviebuff/search_results.html
@@ -1388,6 +1388,10 @@ msgid "%(counter)s result"
 msgid_plural "%(counter)s results"
 msgstr[0] ""
 msgstr[1] ""
+
+#: moviebuff/templates/moviebuff/search_results.html
+msgid "This server has not seen that post"
+msgstr ""
 
 #: moviebuff/templates/moviebuff/search_results.html
 #, python-format
@@ -1404,6 +1408,12 @@ msgstr ""
 
 #: moviebuff/templates/moviebuff/search_results.html
 msgid "Movies"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/search_results.html
+msgid ""
+"A post reaches this server when its author is followed from here, or when it "
+"is written here. Follow the account, and what it posts from then on arrives."
 msgstr ""
 
 #: moviebuff/templates/moviebuff/search_results.html
