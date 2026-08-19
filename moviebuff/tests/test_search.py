@@ -6,13 +6,17 @@ other titles it was sold under, fetched from TMDB for the shown page only; a
 show carries neither.
 """
 
+import uuid
 from unittest.mock import patch
 
 import requests
+from django.contrib.auth import get_user_model
 from django.core.cache import cache
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
+from fedi.models import FediActivity, FediRemoteActivity, FediRemoteActor
+from fedi.utils_actor import ensure_activitypub_identity
 from movies.services import MAX_ALTERNATIVE_TITLES
 
 # Shaped like a real TMDB multi-search response: two movies, one of them under a
@@ -242,3 +246,76 @@ class SearchUnavailableTests(TestCase):
             connector.return_value.search_multi.side_effect = requests.Timeout("slow")
             response = self.client.get(reverse("search"), {"q": "dune"})
         self.assertContains(response, "Nothing found")
+
+
+@override_settings(ACTIVITYPUB_DOMAIN="https://example.com", ACTIVITYPUB_ENABLED=True)
+class SearchByPostLinkTests(TestCase):
+    """A link in the search box is a post to open, not a title to look for."""
+
+    def setUp(self):
+        cache.clear()
+        self.url = reverse("search")
+        user = get_user_model().objects.create_user("alice", password="pass-for-tests")
+        ensure_activitypub_identity(user, expose=True)
+        self.actor = user.fediactor
+
+    def ask(self, query):
+        with patch("moviebuff.search.TMDbConnector") as connector:
+            response = self.client.get(self.url, {"q": query})
+        return response, connector
+
+    def our_note(self):
+        note_id = f"https://example.com/notes/{uuid.uuid4()}"
+        activity_id = f"https://example.com/activities/{uuid.uuid4()}"
+        FediActivity.objects.create(
+            actor=self.actor,
+            ap_id=activity_id,
+            type="Create",
+            payload={"id": activity_id, "type": "Create", "object": {"id": note_id}},
+        )
+        return note_id
+
+    def test_a_post_written_here_opens_from_its_link(self):
+        note_id = self.our_note()
+
+        response, connector = self.ask(note_id)
+
+        self.assertRedirects(
+            response, f"/notes/{note_id.rsplit('/', 1)[-1]}", fetch_redirect_response=False
+        )
+        connector.assert_not_called()
+
+    def test_a_peers_post_opens_at_the_page_this_server_gave_it(self):
+        peer = FediRemoteActor.objects.create(
+            id="https://peer.example/users/bob",
+            username="bob",
+            host="peer.example",
+            is_moviebuff=True,
+        )
+        note_id = f"https://peer.example/notes/{uuid.uuid4()}"
+        row = FediRemoteActivity.objects.create(
+            remote_actor=peer,
+            ap_id=f"https://peer.example/act/{uuid.uuid4()}",
+            type="Create",
+            payload={"type": "Create", "actor": peer.id, "object": {"id": note_id, "type": "Note"}},
+        )
+
+        response, _ = self.ask(note_id)
+
+        self.assertRedirects(
+            response, reverse("remote_note", args=[row.id]), fetch_redirect_response=False
+        )
+
+    def test_a_link_to_a_post_nobody_here_has_says_so_without_asking_tmdb(self):
+        response, connector = self.ask(f"https://peer.example/notes/{uuid.uuid4()}")
+
+        self.assertContains(response, "This server has not seen that post")
+        self.assertNotContains(response, "Check the spelling")
+        connector.assert_not_called()
+
+    def test_a_title_is_still_a_title(self):
+        with patch("moviebuff.search.TMDbConnector") as connector:
+            connector.return_value.search_multi.return_value = []
+            response = self.client.get(self.url, {"q": "https anniversary"})
+        self.assertContains(response, "Nothing found")
+        connector.return_value.search_multi.assert_called_once()

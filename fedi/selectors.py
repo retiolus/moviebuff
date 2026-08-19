@@ -3,20 +3,25 @@
 from __future__ import annotations
 
 import hashlib
+import re
 from datetime import timedelta
 from urllib.parse import urlparse
 
-from django.db.models import Count, F, Max, Window
+from django.conf import settings
+from django.db.models import Count, F, Max, Q, Window
 from django.db.models.functions import RowNumber
+from django.urls import reverse
 from django.utils import timezone
 
 from fedi.models import (
+    FediActivity,
     FediActor,
     FediBoost,
     FediFollower,
     FediFollowing,
     FediLike,
     FediMark,
+    FediRemoteActivity,
     FediRemoteActor,
     FediReply,
     FediShare,
@@ -34,6 +39,73 @@ FOLLOWERS = "followers"
 
 # Distinguishes "nobody looked it up yet" from "looked it up, there is none".
 _UNKNOWN = object()
+
+# The two shapes a post of ours is addressed by: the note itself, and the
+# activity that published it. Both are minted from a UUID (see ``fedi.urls``).
+_OUR_NOTE = re.compile(r"^/notes/([0-9a-fA-F-]{36})$")
+_OUR_ACTIVITY = re.compile(r"^/activities/([0-9a-fA-F-]{36})$")
+
+
+def _our_path(url: str) -> str:
+    """Return the path an address points at on this server, or "" for elsewhere."""
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https"):
+        return ""
+    here = urlparse(settings.ACTIVITYPUB_DOMAIN).netloc.lower()
+    return parsed.path.rstrip("/") if parsed.netloc.lower() == here else ""
+
+
+def _ours(url: str, path: str) -> str | None:
+    """Return the page one of our own addresses opens, if it still opens one."""
+    if _OUR_NOTE.match(path):
+        stored = FediActivity.objects.filter(object_id=url, deleted_at__isnull=True)
+        return path if stored.exists() else None
+    if not _OUR_ACTIVITY.match(path):
+        return None
+    published = FediActivity.objects.filter(ap_id=url, deleted_at__isnull=True).first()
+    if not published:
+        return None
+    note = urlparse(published.object_id).path.rstrip("/")
+    # An activity carrying no note of ours — a Like, a Follow — is not a post,
+    # whatever else it names.
+    return note if _OUR_NOTE.match(note) else None
+
+
+def post_page_for(url: str) -> str | None:
+    """Return the page here that opens the post at ``url``, if there is one.
+
+    A post has an address wherever it was written, and pasting that address is
+    how somebody asks to read it here. Ours answers at the address itself; a
+    peer's answers at the page this server minted for it when the post arrived,
+    with the origin one click from there.
+
+    A peer's post is looked for by the identifier it carries and by the address
+    it says a reader should open, because those differ on most servers and the
+    one in a reader's clipboard is the second. Nothing is dereferenced: a post
+    this server never received has no page here, and dialling a stranger's
+    server from a search box is not how it should get one.
+    """
+    # Both pages this could name are served only where federation is on, so a
+    # server with it off has no post to open rather than one that 404s.
+    if not settings.ACTIVITYPUB_ENABLED:
+        return None
+    url = (url or "").strip()
+    path = _our_path(url)
+    if path:
+        return _ours(url, path)
+    if not url.lower().startswith(("http://", "https://")):
+        return None
+    received = (
+        FediRemoteActivity.objects.filter(Q(object_id=url) | Q(ap_id=url))
+        .order_by("-created_at")
+        .first()
+        # Unindexed and asked last: what a note says to open is written inside
+        # the payload, and only a post neither identifier matched needs it.
+        or FediRemoteActivity.objects.filter(payload__object__url=url)
+        .order_by("-created_at")
+        .first()
+    )
+    return reverse("remote_note", args=[received.id]) if received else None
 
 
 def newest_per_note(qs):

@@ -375,6 +375,8 @@ All three answer only to an ActivityStreams `Accept`, and only for a note this s
 
 A post that came from another server is drawn on a page of this one, at `/posts/<id>`, which is what "open on this server" opens and what a reply or a like of ours hangs from. The page names the original as its `rel="canonical"` and says plainly that only the part of the conversation that reached this server is shown. Counts under such a post are what this server knows — its own members' marks, plus what peers delivered here — and not what the original server would show.
 
+**A link is a way in.** Pasting a post's address into the search field opens the post rather than looking for a film by that name: one of ours answers at its own address, and a peer's at the `/posts/<id>` page minted for it when it arrived. A peer's post is matched both by the identifier it carries and by the address it tells a reader to open, because most servers give a note one of each and it is the second that ends up in a clipboard. Nothing is dereferenced: a post that no account followed from here ever sent has no page here, and the search says so instead of dialling a stranger's server from a search box.
+
 ## Installable web app
 
 Every page advertises a web app manifest and registers a service worker, so MovieBuff installs from the browser and opens full screen from the home screen of a phone. It starts at `/`, which sends whoever is signed in to their own page and shows everyone else the landing page. Three endpoints serve it:
