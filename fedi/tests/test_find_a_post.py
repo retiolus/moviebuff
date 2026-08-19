@@ -4,18 +4,25 @@ Somebody holding a link asks to read it here by pasting it. Ours answers at the
 address itself; a peer's answers at the page minted for it when the post
 arrived. Nothing is dereferenced — a post that never reached this server has no
 page here.
+
+What is pasted is rarely what was minted, either: an address comes back from a
+browser's bar with a slash on the end, from a share sheet with words added to
+count the sharing, from a page with the fragment it was scrolled to. All of
+those name the same post, and all of them defeat an exact match, so the ones
+below are the spellings a reader actually arrives with.
 """
 
 import uuid
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
 from fedi.models import FediActivity, FediRemoteActivity, FediRemoteActor
 from fedi.selectors import post_page_for
 from fedi.utils_actor import ensure_activitypub_identity
+from fedi.utils_remote import address_spellings
 
 HERE = "https://example.com"
 PEER = "peer.example"
@@ -93,6 +100,33 @@ class FindAPostByItsLinkTests(TestCase):
             post_page_for(f"https://{PEER}/@bob/109"), reverse("remote_note", args=[row.id])
         )
 
+    def test_our_own_post_opens_however_its_address_was_copied(self):
+        note_id, _ = self.ours()
+        name = note_id.rsplit("/", 1)[-1]
+        page = f"/notes/{name}"
+        spellings = {
+            "a browser's bar": f"{note_id}/",
+            "a share sheet": f"{note_id}?utm_source=share",
+            "a place on a page": f"{note_id}#liked",
+            "typed by hand": note_id.removeprefix("https://"),
+            "a server linked under www": note_id.replace("https://", "https://www."),
+            "pasted with the spaces around it": f"  {note_id}  ",
+            "copied as the eye reads it": note_id.replace(name, name.upper()),
+        }
+        for whence, spelling in spellings.items():
+            self.assertEqual(post_page_for(spelling), page, whence)
+
+    def test_a_peers_post_opens_however_its_address_was_copied(self):
+        row = self.theirs(url=f"https://{PEER}/@bob/109")
+        page = reverse("remote_note", args=[row.id])
+        for spelling in (
+            f"{row.object_id}/",
+            f"{row.object_id}?ref=share",
+            f"https://{PEER}/@bob/109/",
+            f"https://{PEER}/@bob/109#comment",
+        ):
+            self.assertEqual(post_page_for(spelling), page, spelling)
+
     def test_a_post_that_never_reached_this_server_has_no_page(self):
         self.assertIsNone(post_page_for(f"https://{PEER}/notes/{uuid.uuid4()}"))
 
@@ -111,3 +145,29 @@ class FederationOffTests(TestCase):
         # send the reader to a 404 dressed as an answer.
         self.assertIsNone(post_page_for(f"{HERE}/notes/{uuid.uuid4()}"))
         self.assertIsNone(post_page_for(f"https://{PEER}/notes/{uuid.uuid4()}"))
+
+
+class HowAnAddressIsSpelledTests(SimpleTestCase):
+    """The spellings one pasted address is looked for under."""
+
+    def test_the_address_as_it_was_pasted_comes_first(self):
+        # Whatever else is tried, the exact thing somebody handed over is tried
+        # before anything tidied up on their behalf.
+        spellings = address_spellings("https://peer.example/notes/7?ref=share#top")
+
+        self.assertEqual(spellings[0], "https://peer.example/notes/7?ref=share")
+        self.assertIn("https://peer.example/notes/7", spellings)
+
+    def test_the_fragment_never_survives(self):
+        # It names a place inside a page, never a page.
+        for spelling in address_spellings("https://peer.example/notes/7#liked"):
+            self.assertNotIn("#", spelling)
+
+    def test_a_host_and_a_path_are_an_address_even_with_nothing_in_front(self):
+        self.assertEqual(
+            address_spellings("peer.example/notes/7")[0], "https://peer.example/notes/7"
+        )
+
+    def test_words_are_not_an_address(self):
+        for query in ("", "   ", "Fight Club", "@bob@peer.example", "ftp://peer.example/notes/7"):
+            self.assertEqual(address_spellings(query), [], query)

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urlunsplit
 
 from django.conf import settings
 from django.urls import reverse
@@ -18,6 +18,60 @@ from django.urls import reverse
 MOVIE_PATH = re.compile(r"^/movies/details/(?P<id>\d+)/?$")
 
 _HREF = re.compile(r'href="([^"]*)"')
+
+# A host and a path with nothing in front of them is still an address to whoever
+# pasted it. Nothing shorter counts: a title with a dot in it must stay a title.
+_LOOKS_LIKE_HOST = re.compile(r"^[\w-]+(?:\.[\w-]+)+(?::\d+)?(?:[/?#]|$)")
+
+
+def address_spellings(text: str | None, *, limit: int = 8) -> list[str]:
+    """Return the ways one pasted address may be spelled, as it was given first.
+
+    What a reader pastes is rarely character for character what a server minted.
+    An address copied out of a browser's bar comes back with a trailing slash,
+    one shared through an app comes back with words added to count the sharing,
+    one read off a page comes back with the fragment it was scrolled to, and one
+    typed by hand comes back with no scheme at all. None of that changes which
+    post or which film is meant, and every bit of it defeats an exact match —
+    which is why an address is looked for under each spelling that means the
+    same thing rather than under the one it happened to arrive in.
+
+    Nothing is invented: the scheme, the host and the path are the ones given,
+    written the several ways they are written. Anything this cannot read as an
+    address yields nothing, so a search for a title is never mistaken for one.
+    """
+    text = (text or "").strip()
+    if not text:
+        return []
+    if "://" not in text:
+        if not _LOOKS_LIKE_HOST.match(text):
+            return []
+        # The only scheme a server publishes an address under.
+        text = f"https://{text}"
+    parsed = urlparse(text)
+    host = (parsed.hostname or "").lower()
+    if parsed.scheme not in ("http", "https") or not host:
+        return []
+    hosts = [host]
+    # Both directions: a server may publish under ``www`` and be linked without
+    # it as readily as the other way round.
+    hosts.append(host[4:] if host.startswith("www.") else f"www.{host}")
+    port = f":{parsed.port}" if parsed.port else ""
+    paths = [parsed.path or "/"]
+    trimmed = parsed.path.rstrip("/")
+    if trimmed and trimmed != parsed.path:
+        paths.append(trimmed)
+    queries = [parsed.query, ""] if parsed.query else [""]
+    spellings: list[str] = []
+    # The fragment is dropped from all of them: it names a place inside a page,
+    # never a page of its own.
+    for name in hosts:
+        for path in paths:
+            for query in queries:
+                url = urlunsplit((parsed.scheme, name + port, path, query, ""))
+                if url not in spellings:
+                    spellings.append(url)
+    return spellings[:limit]
 
 
 def _local_host() -> str:

@@ -377,6 +377,8 @@ A post that came from another server is drawn on a page of this one, at `/posts/
 
 **A link is a way in.** Pasting a post's address into the search field opens the post rather than looking for a film by that name: one of ours answers at its own address, and a peer's at the `/posts/<id>` page minted for it when it arrived. A peer's post is matched both by the identifier it carries and by the address it tells a reader to open, because most servers give a note one of each and it is the second that ends up in a clipboard. Nothing is dereferenced: a post that no account followed from here ever sent has no page here, and the search says so instead of dialling a stranger's server from a search box.
 
+What somebody pastes is rarely what a server minted. An address comes back from a browser's bar with a slash on the end, from a share sheet with words added to count the sharing, from a page with the fragment it was scrolled to, and from a keyboard with no scheme at all. All of those name the same thing, and every one of them defeats an exact match — so an address is looked for under each spelling that means the same thing, the one that was pasted first. A few words that merely look like an address are checked the same way and then searched for as the title they probably are, because reading a query generously may gain a reader a post but must never cost them a search.
+
 ## Installable web app
 
 Every page advertises a web app manifest and registers a service worker, so MovieBuff installs from the browser and opens full screen from the home screen of a phone. It starts at `/`, which sends whoever is signed in to their own page and shows everyone else the landing page. Three endpoints serve it:
