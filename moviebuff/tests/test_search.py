@@ -17,6 +17,7 @@ from django.urls import reverse
 
 from fedi.models import FediActivity, FediRemoteActivity, FediRemoteActor
 from fedi.utils_actor import ensure_activitypub_identity
+from movies.models import Movie
 from movies.services import MAX_ALTERNATIVE_TITLES
 
 # Shaped like a real TMDB multi-search response: two movies, one of them under a
@@ -249,8 +250,8 @@ class SearchUnavailableTests(TestCase):
 
 
 @override_settings(ACTIVITYPUB_DOMAIN="https://example.com", ACTIVITYPUB_ENABLED=True)
-class SearchByPostLinkTests(TestCase):
-    """A link in the search box is a post to open, not a title to look for."""
+class SearchByLinkTests(TestCase):
+    """A link in the search box is something to open, not a title to look for."""
 
     def setUp(self):
         cache.clear()
@@ -306,10 +307,29 @@ class SearchByPostLinkTests(TestCase):
             response, reverse("remote_note", args=[row.id]), fetch_redirect_response=False
         )
 
-    def test_a_link_to_a_post_nobody_here_has_says_so_without_asking_tmdb(self):
-        response, connector = self.ask(f"https://peer.example/notes/{uuid.uuid4()}")
+    def test_a_catalogues_link_opens_the_film_it_names(self):
+        movie = Movie.objects.create(tmdb_id=22, title="Pirates", overview="")
+        work = "https://neodb.social/movie/0NWnd19YM31Ze9WBXt1m0i"
+        document = {
+            "id": work,
+            "type": "Movie",
+            "title": "Pirates",
+            "external_resources": [{"url": "https://www.themoviedb.org/movie/22"}],
+        }
 
-        self.assertContains(response, "This server has not seen that post")
+        with patch("fedi.services.links.fetch_ap_object", return_value=document):
+            response, connector = self.ask(work)
+
+        self.assertRedirects(
+            response, f"/movies/details/{movie.id}/", fetch_redirect_response=False
+        )
+        connector.assert_not_called()
+
+    def test_a_link_naming_nothing_here_says_so_without_asking_tmdb(self):
+        with patch("fedi.services.links.fetch_ap_object", return_value=None):
+            response, connector = self.ask(f"https://peer.example/notes/{uuid.uuid4()}")
+
+        self.assertContains(response, "Nothing here answers that link")
         self.assertNotContains(response, "Check the spelling")
         connector.assert_not_called()
 
@@ -319,3 +339,13 @@ class SearchByPostLinkTests(TestCase):
             response = self.client.get(self.url, {"q": "https anniversary"})
         self.assertContains(response, "Nothing found")
         connector.return_value.search_multi.assert_called_once()
+
+    def test_a_title_that_looks_like_an_address_is_still_searched_for(self):
+        # Reading a query generously may gain a reader a post; it may never cost
+        # them a search.
+        with patch("moviebuff.search.TMDbConnector") as connector:
+            connector.return_value.search_multi.return_value = []
+            response = self.client.get(self.url, {"q": "S.W.A.T."})
+
+        self.assertContains(response, "Nothing found")
+        connector.return_value.search_multi.assert_called_once_with("S.W.A.T.")

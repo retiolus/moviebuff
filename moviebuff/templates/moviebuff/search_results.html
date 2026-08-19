@@ -21,7 +21,7 @@ the heading here counts what came back rather than repeating them.
         <button class="btn btn-primary" type="submit">{% translate "Search" %}</button>
     </form>
     <p class="text-secondary small">
-        {% blocktranslate %}Type a movie or series title. To look for people instead, begin with @ — <code>@alice</code> on this server, <code>@alice@example.social</code> anywhere else. Paste a post's address to open the post.{% endblocktranslate %}
+        {% blocktranslate %}Type a movie or series title. To look for people instead, begin with @ — <code>@alice</code> on this server, <code>@alice@example.social</code> anywhere else. Paste a link to open the post, the film or the series it names.{% endblocktranslate %}
     </p>
 </section>
 
@@ -30,8 +30,8 @@ the heading here counts what came back rather than repeating them.
     <h1 class="h4 mb-0">
         {% if page_obj.paginator.count %}
             {% blocktranslate count counter=page_obj.paginator.count %}{{ counter }} result{% plural %}{{ counter }} results{% endblocktranslate %}
-        {% elif asked_for_a_post %}
-            {% translate "This server has not seen that post" %}
+        {% elif asked_for_a_link %}
+            {% translate "Nothing here answers that link" %}
         {% else %}
             {% blocktranslate %}Nothing found for “{{ query }}”{% endblocktranslate %}
         {% endif %}
@@ -39,8 +39,8 @@ the heading here counts what came back rather than repeating them.
     {% comment %}Unified by default; the reader may narrow it to one kind. The
     words are carried on every pill so switching kind keeps the same search.
     Narrowing an address to films or to series asks a question about it that has
-    no answer, so a post is not offered them at all.{% endcomment %}
-    {% if not asked_for_a_post %}
+    no answer, so a link is not offered them at all.{% endcomment %}
+    {% if not asked_for_a_link %}
     <div class="btn-group btn-group-sm ms-auto" role="group" aria-label="{% translate 'Filter by kind' %}">
         <a class="btn {% if active_type == 'all' %}btn-primary{% else %}btn-outline-secondary{% endif %}"
            href="{% url 'search' %}?q={{ query|urlencode }}">{% translate "All" %}</a>
@@ -55,9 +55,9 @@ the heading here counts what came back rather than repeating them.
 <ul id="search-grid" class="list-unstyled mb-0 border-top" data-infinite-list>
     {% include 'moviebuff/components/search_result_rows.html' %}
 </ul>
-{% elif asked_for_a_post %}
+{% elif asked_for_a_link %}
 <p class="text-secondary">
-    {% blocktranslate %}A post reaches this server when its author is followed from here, or when it is written here. Follow the account, and what it posts from then on arrives.{% endblocktranslate %}
+    {% blocktranslate %}A link opens a post this server has received — one written here, or one from an account somebody here follows — and it opens a film or a series that a catalogue's address names. This one is neither: follow the account whose posts you want, or look the title up by its name.{% endblocktranslate %}
 </p>
 {% else %}
 <p class="text-secondary">

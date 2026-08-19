@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+import uuid as uuid_module
 from datetime import timedelta
 from urllib.parse import urlparse
 
@@ -26,6 +27,8 @@ from fedi.models import (
     FediReply,
     FediShare,
 )
+from fedi.utils import absolute_url
+from fedi.utils_remote import address_spellings
 
 # How long a pending request keeps refreshing itself before the page gives up
 # and waits for the member to come back. An Accept normally lands in seconds;
@@ -55,14 +58,36 @@ def _our_path(url: str) -> str:
     return parsed.path.rstrip("/") if parsed.netloc.lower() == here else ""
 
 
-def _ours(url: str, path: str) -> str | None:
+def _minted(name: str, raw: str) -> str:
+    """Return the address this server would mint for that identifier, or "".
+
+    An address is looked up under the spelling this server wrote, never under
+    the one that was pasted: a note's identifier is minted from a UUID, and a
+    UUID has one canonical spelling however it was copied.
+    """
+    try:
+        canonical = uuid_module.UUID(raw)
+    except (AttributeError, TypeError, ValueError):
+        return ""
+    return absolute_url(reverse(name, args=[canonical]))
+
+
+def _ours(path: str) -> str | None:
     """Return the page one of our own addresses opens, if it still opens one."""
-    if _OUR_NOTE.match(path):
-        stored = FediActivity.objects.filter(object_id=url, deleted_at__isnull=True)
-        return path if stored.exists() else None
-    if not _OUR_ACTIVITY.match(path):
+    match = _OUR_NOTE.match(path)
+    if match:
+        note_id = _minted("note_object", match.group(1))
+        stored = FediActivity.objects.filter(object_id=note_id, deleted_at__isnull=True)
+        return urlparse(note_id).path if note_id and stored.exists() else None
+    match = _OUR_ACTIVITY.match(path)
+    if not match:
         return None
-    published = FediActivity.objects.filter(ap_id=url, deleted_at__isnull=True).first()
+    activity_id = _minted("activity", match.group(1))
+    published = (
+        FediActivity.objects.filter(ap_id=activity_id, deleted_at__isnull=True).first()
+        if activity_id
+        else None
+    )
     if not published:
         return None
     note = urlparse(published.object_id).path.rstrip("/")
@@ -81,27 +106,33 @@ def post_page_for(url: str) -> str | None:
 
     A peer's post is looked for by the identifier it carries and by the address
     it says a reader should open, because those differ on most servers and the
-    one in a reader's clipboard is the second. Nothing is dereferenced: a post
-    this server never received has no page here, and dialling a stranger's
-    server from a search box is not how it should get one.
+    one in a reader's clipboard is the second. Both are looked for under every
+    spelling of what was pasted (see :func:`fedi.utils_remote.address_spellings`),
+    so a link that came back from a browser's bar with a slash on the end, or
+    from a share sheet with words added to it, still names the post it names.
+
+    Nothing is dereferenced: a post this server never received has no page here,
+    and dialling a stranger's server from a search box is not how it should get
+    one.
     """
     # Both pages this could name are served only where federation is on, so a
     # server with it off has no post to open rather than one that 404s.
     if not settings.ACTIVITYPUB_ENABLED:
         return None
-    url = (url or "").strip()
-    path = _our_path(url)
-    if path:
-        return _ours(url, path)
-    if not url.lower().startswith(("http://", "https://")):
+    spellings = address_spellings(url)
+    if not spellings:
         return None
+    for spelling in spellings:
+        path = _our_path(spelling)
+        if path:
+            return _ours(path)
     received = (
-        FediRemoteActivity.objects.filter(Q(object_id=url) | Q(ap_id=url))
+        FediRemoteActivity.objects.filter(Q(object_id__in=spellings) | Q(ap_id__in=spellings))
         .order_by("-created_at")
         .first()
         # Unindexed and asked last: what a note says to open is written inside
         # the payload, and only a post neither identifier matched needs it.
-        or FediRemoteActivity.objects.filter(payload__object__url=url)
+        or FediRemoteActivity.objects.filter(payload__object__url__in=spellings)
         .order_by("-created_at")
         .first()
     )

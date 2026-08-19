@@ -364,10 +364,10 @@ def _subject_from_reference(href: str, *, allow_fetch: bool):
     if not isinstance(data, dict) or data.get("id") != href:
         # A document is only allowed to speak for the address it was fetched from.
         return None
-    return _subject_from_catalogue_object(data)
+    return subject_from_catalogue_object(data)
 
 
-def _subject_from_catalogue_object(data: dict):
+def subject_from_catalogue_object(data: dict):
     """Return the local subject a catalogue's own document describes.
 
     A catalogue publishes the series' TMDB address among the work's other

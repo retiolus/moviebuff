@@ -10,8 +10,8 @@ difference between agreeing and quietly disagreeing.
 from django.test import TestCase, override_settings
 
 from fedi.services.movies import (
-    _movie_from_catalogue_object,
     movie_ap_object,
+    movie_from_catalogue_object,
 )
 from fedi.services.tv import ensure_subject_from_note, tv_ap_object, tv_identity
 from movies.models import Movie, MovieAlias, MovieExternalId
@@ -75,24 +75,20 @@ class MovieReadsEveryIdTests(TestCase):
         )
         MovieExternalId.objects.create(movie=held, provider="mal", value="43")
 
-        found = _movie_from_catalogue_object(
-            catalogue_object(external_resources=[{"url": MAL_URL}])
-        )
+        found = movie_from_catalogue_object(catalogue_object(external_resources=[{"url": MAL_URL}]))
 
         self.assertEqual(found, held)
         self.assertEqual(Movie.objects.count(), 1)
 
     def test_the_ids_a_peer_publishes_are_filed_for_next_time(self):
-        _movie_from_catalogue_object(
+        movie_from_catalogue_object(
             catalogue_object(tmdb_id=9323, external_resources=[{"url": MAL_URL}])
         )
 
         self.assertEqual(resolve_movie("mal", "43").tmdb_id, 9323)
 
     def test_a_film_with_no_tmdb_number_is_catalogued_and_stays_findable(self):
-        found = _movie_from_catalogue_object(
-            catalogue_object(external_resources=[{"url": MAL_URL}])
-        )
+        found = movie_from_catalogue_object(catalogue_object(external_resources=[{"url": MAL_URL}]))
 
         self.assertIsNotNone(found)
         self.assertIsNone(found.tmdb_id)
@@ -100,7 +96,7 @@ class MovieReadsEveryIdTests(TestCase):
 
     def test_an_anchor_is_never_filed_on_the_secondary_table(self):
         # It belongs on the film's own row, and the database refuses it here.
-        _movie_from_catalogue_object(
+        movie_from_catalogue_object(
             catalogue_object(
                 tmdb_id=9323,
                 imdb="tt0113568",
@@ -112,7 +108,7 @@ class MovieReadsEveryIdTests(TestCase):
         self.assertEqual(Movie.objects.get().imdb_id, "tt0113568")
 
     def test_a_catalogue_address_is_not_remembered_as_a_peer_page(self):
-        _movie_from_catalogue_object(
+        movie_from_catalogue_object(
             catalogue_object(
                 external_resources=[{"url": TMDB_URL}, {"url": MAL_URL}, {"url": PEER_PAGE}]
             )
@@ -129,7 +125,7 @@ class MovieReadsEveryIdTests(TestCase):
         other = Movie.objects.create(title="Something else", overview="", tmdb_poster_path="")
         MovieExternalId.objects.create(movie=other, provider="mal", value="43")
 
-        found = _movie_from_catalogue_object(
+        found = movie_from_catalogue_object(
             catalogue_object(external_resources=[{"url": MAL_URL}, {"url": TMDB_URL}])
         )
 
