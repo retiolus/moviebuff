@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-19 07:47+0200\n"
+"POT-Creation-Date: 2026-08-19 07:56+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -1256,6 +1256,7 @@ msgstr "Supprimer cette activité pour tout le monde ?"
 #: moviebuff/templates/moviebuff/partials/reply_actions.html
 #: movies/templates/movies/components/log_history.html
 #: movies/templates/movies/components/review_row.html
+#: tv/templates/tv/components/log_history.html
 #: tv/templates/tv/components/watch_row.html
 msgid "Delete"
 msgstr "Supprimer"
@@ -1479,8 +1480,8 @@ msgid ""
 "A post reaches this server when its author is followed from here, or when it "
 "is written here. Follow the account, and what it posts from then on arrives."
 msgstr ""
-"Un message n’arrive ici que si quelqu’un d’ici suit son auteur, ou s’il a été "
-"écrit ici. Abonnez-vous au compte, et ce qu’il publiera ensuite arrivera."
+"Un message n’arrive ici que si quelqu’un d’ici suit son auteur, ou s’il a "
+"été écrit ici. Abonnez-vous au compte, et ce qu’il publiera ensuite arrivera."
 
 #: moviebuff/templates/moviebuff/search_results.html
 msgid ""
@@ -1617,10 +1618,12 @@ msgid "Save"
 msgstr "Enregistrer"
 
 #: movies/templates/movies/components/log_history.html
+#: tv/templates/tv/components/log_history.html
 msgid "History"
 msgstr "Historique"
 
 #: movies/templates/movies/components/log_history.html
+#: tv/templates/tv/components/log_history.html
 #, python-format
 msgid "%(counter)s action"
 msgid_plural "%(counter)s actions"
@@ -1628,11 +1631,13 @@ msgstr[0] "%(counter)s action"
 msgstr[1] "%(counter)s actions"
 
 #: movies/templates/movies/components/log_history.html
+#: tv/templates/tv/components/log_history.html
 msgid "Open the post"
 msgstr "Ouvrir le message"
 
 #: movies/templates/movies/components/log_history.html
 #: movies/templates/movies/components/review_row.html
+#: tv/templates/tv/components/log_history.html
 #: tv/templates/tv/components/watch_row.html
 msgid "Edit"
 msgstr "Modifier"
@@ -1932,7 +1937,8 @@ msgstr "Épisodes vus"
 msgid "%(counter)s new episode since you marked this watched"
 msgid_plural "%(counter)s new episodes since you marked this watched"
 msgstr[0] "%(counter)s nouvel épisode depuis que vous l’avez marquée comme vue"
-msgstr[1] "%(counter)s nouveaux épisodes depuis que vous l’avez marquée comme vue"
+msgstr[1] ""
+"%(counter)s nouveaux épisodes depuis que vous l’avez marquée comme vue"
 
 #: tv/templates/tv/components/log_card.html
 msgid "Catch up"

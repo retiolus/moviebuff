@@ -5,8 +5,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from statistics import fmean
 
-from django.db.models import Count, F, Max
+from django.db.models import Count, F, Max, Q
 from django.db.models.functions import Coalesce
+from django.utils import timezone
 
 from .models import (
     PROVIDER_TMDB,
@@ -144,6 +145,52 @@ def watch_diary(subject, user):
     """Return everything a member logged about subject, most recent first."""
     field = subject_field(subject)
     return TvWatch.objects.filter(user=user, **{field: subject})
+
+
+def subject_history(subject, user):
+    """Return everything ``user`` did about ``subject``, oldest first.
+
+    The TV read of :func:`movies.selectors.movie_history`, and the same rule:
+    the card above says where the subject stands, this says how it got there —
+    one row per thing that happened, each one something the member can open or
+    take back on its own.
+
+    Two tables answer it and no queryset spans both, so the rows are flattened
+    to what the page needs. A viewing is one row; the standing on the shelf is
+    another, and it carries the word it was last set to rather than every word
+    it has ever been — one row per member and subject is all the shelf keeps.
+    """
+    if not user.is_authenticated:
+        return []
+    field = subject_field(subject)
+    rows = [
+        {
+            "row": "watch",
+            "state": TvShelf.WATCHED,
+            "id": entry.id,
+            "when": entry.watched_date,
+            "rating": entry.rating,
+            "review": entry.review,
+            "note_url": entry.ap_object_id,
+        }
+        for entry in TvWatch.objects.filter(user=user, **{field: subject})
+    ]
+    rows += [
+        {
+            "row": "shelf",
+            "state": shelf.state,
+            "id": shelf.id,
+            "when": shelf.updated_at,
+            "rating": shelf.rating,
+            "review": shelf.review,
+            "note_url": shelf.ap_object_id,
+        }
+        for shelf in TvShelf.objects.filter(user=user, **{field: subject})
+    ]
+    # Two things can land on the same day; the rest of the key settles it, so the
+    # order is the same on every page load rather than whatever the merge did.
+    rows.sort(key=lambda row: (row["when"], row["row"], row["id"]))
+    return rows
 
 
 def subject_reviews(subject, *, exclude_user=None):
@@ -338,6 +385,123 @@ def _blend(*values):
 # --- Derived progression ----------------------------------------------------
 
 
+def marked_watched_on(user, subject):
+    """Return the day the member declared ``subject`` watched, or ``None``.
+
+    The viewing is the statement — it is what federates and what carries the day
+    — and the shelf stands in for one set without a viewing behind it, which is
+    what a shelf moved by hand leaves.
+    """
+    if not user.is_authenticated:
+        return None
+    field = subject_field(subject)
+    day = (
+        TvWatch.objects.filter(user=user, **{field: subject})
+        .order_by("-watched_date")
+        .values_list("watched_date", flat=True)
+        .first()
+    )
+    if day is not None:
+        return day
+    return (
+        TvShelf.objects.filter(user=user, state=TvShelf.WATCHED, **{field: subject})
+        .values_list("updated_at", flat=True)
+        .first()
+    )
+
+
+def _seasons_under(user, subject):
+    """Return the seasons a subject's progress is measured over, or ``None``.
+
+    An episode has nothing under it. A member who counts a show's specials out of
+    its progress is not behind because one aired, so they are dropped here too.
+    """
+    if isinstance(subject, TvSeason):
+        return TvSeason.objects.filter(pk=subject.pk)
+    if not isinstance(subject, TvShow):
+        return None
+    seasons = TvSeason.objects.filter(show=subject)
+    if not _progress_includes_specials(user):
+        seasons = seasons.exclude(season_number=0)
+    return seasons
+
+
+def _out_by(seasons, cutoff, *, count_undated):
+    """Count the episodes of ``seasons`` that had come out by ``cutoff``.
+
+    Read from the episode rows where there are any, and from the season's own
+    declared count where there are none — episodes ingest lazily, so a season
+    nobody has opened would otherwise read as empty rather than as unopened. A
+    row with no date is one the catalogue already lists, so it counts as out; a
+    whole season with no date is only counted when ``count_undated`` says the
+    cutoff is now, because a date nobody knows cannot be shown to have passed.
+    """
+    rows = TvEpisode.objects.filter(season__in=seasons)
+    ingested = dict(rows.values("season").annotate(n=Count("pk")).values_list("season", "n"))
+    out = dict(
+        rows.filter(Q(air_date__isnull=True) | Q(air_date__lte=cutoff))
+        .values("season")
+        .annotate(n=Count("pk"))
+        .values_list("season", "n")
+    )
+    counted = 0
+    for season_id, air_date, declared in seasons.values_list("id", "air_date", "episode_count"):
+        if ingested.get(season_id):
+            counted += out.get(season_id, 0)
+        elif air_date is not None and air_date <= cutoff:
+            counted += declared
+        elif air_date is None and count_undated:
+            counted += declared
+    return counted
+
+
+def _ticked(user, seasons):
+    """Count the episodes of these seasons the member has logged one by one."""
+    return (
+        TvWatch.objects.filter(user=user, episode__season__in=seasons)
+        .values("episode")
+        .distinct()
+        .count()
+    )
+
+
+def _progress_under(user, subject):
+    """Return how many episodes of ``subject`` count as watched.
+
+    Ticks are the ground truth, but a mark is a statement about the whole thing:
+    a series logged from a list that said nothing about its episodes ticks none
+    of them, and reading that as "none seen" contradicts the word on the shelf
+    right above it. A mark therefore claims everything that had come out on the
+    day it was made — never anything that had not, so a run still airing is not
+    counted as seen to its end.
+    """
+    seasons = _seasons_under(user, subject)
+    if not user.is_authenticated or seasons is None:
+        return 0
+    ticked = _ticked(user, seasons)
+    mark = marked_watched_on(user, subject)
+    if mark is None:
+        return ticked
+    return max(ticked, _out_by(seasons, timezone.localtime(mark).date(), count_undated=False))
+
+
+def new_episodes_for(user, subject):
+    """Count what has come out under ``subject`` since the member marked it watched.
+
+    The difference between what is out now and what the mark speaks for. An
+    episode still to come is not in it — nobody is behind on a thing that has
+    not happened — and a subject nobody marked has nothing to be late for.
+    """
+    seasons = _seasons_under(user, subject)
+    if seasons is None:
+        return 0
+    mark = marked_watched_on(user, subject)
+    if mark is None:
+        return 0
+    out_now = _out_by(seasons, timezone.localdate(), count_undated=True)
+    return max(0, out_now - _progress_under(user, subject))
+
+
 def season_progress(user, season):
     """Return how many of a season's episodes a member logged, and how many exist.
 
@@ -346,16 +510,7 @@ def season_progress(user, season):
     half-browsed season complete. It falls back to the row count only when TMDB
     gave no count.
     """
-    total = season.episode_count or season.episodes.count()
-    if not user.is_authenticated:
-        return 0, total
-    watched = (
-        TvWatch.objects.filter(user=user, episode__season=season)
-        .values("episode")
-        .distinct()
-        .count()
-    )
-    return watched, total
+    return _progress_under(user, season), season.episode_count or season.episodes.count()
 
 
 def show_progress(user, show):
@@ -369,12 +524,7 @@ def show_progress(user, show):
     """
     include_specials = _progress_includes_specials(user)
     total = show_episode_total(show, include_specials=include_specials)
-    if not user.is_authenticated:
-        return 0, total
-    watched = TvWatch.objects.filter(user=user, episode__season__show=show)
-    if not include_specials:
-        watched = watched.exclude(episode__season__season_number=0)
-    return watched.values("episode").distinct().count(), total
+    return _progress_under(user, show), total
 
 
 def show_episode_total(show, *, include_specials=True):
