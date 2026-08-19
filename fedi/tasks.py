@@ -800,6 +800,30 @@ def sync_remote_actor_task(self, actor_id, depth=0):
     return result
 
 
+# What one sweep may re-read. A page marks everything it draws as due, and the
+# sweep is the only thing that ever asks about any of it again, so the ceiling
+# belongs here rather than on the page: a note with hundreds of answers costs a
+# bounded amount of other servers' bandwidth however often it is opened.
+REFRESH_SWEEP_LIMIT = getattr(settings, "FEDI_REFRESH_SWEEP_LIMIT", 50)
+
+
+@shared_task(bind=True, max_retries=2, **KILLED_MEANS_UNDONE)
+def refresh_due_remotes(self, limit: int = REFRESH_SWEEP_LIMIT):
+    """Read again the remote things that have fallen due.
+
+    Every page showing somebody else's words marks them due as it draws them
+    (:mod:`fedi.swr`), which on its own only writes down that they are worth
+    asking about again. This is what asks. Without it a reply is fetched once
+    and never looked at afterwards, and a peer that says nothing has the last
+    word: an answer its author has taken down stays on the page for good,
+    because a ``Delete`` is a delivery like any other and a delivery that never
+    arrives is never missed.
+    """
+    from fedi.services.refresher import refresh_remote_batch
+
+    return refresh_remote_batch(limit=limit)
+
+
 def _queue(task, *args):
     """Run ``task`` through the broker, or inline when there is none."""
     try:
