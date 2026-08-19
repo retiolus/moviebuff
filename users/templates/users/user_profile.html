@@ -57,7 +57,7 @@ already said.
   {% if not activities %}
   <p class="text-secondary">
     {% if is_owner %}
-      {% translate "Nothing logged yet." %} <a href="{% url 'search' %}">{% translate "Find a movie to start with" %}</a>
+      {% translate "Nothing logged yet." %} <a href="{% url 'search' %}">{% translate "Find a movie or series to start with" %}</a>
     {% else %}
       {% blocktranslate with name=profile_user.username %}@{{ name }} has not logged anything yet.{% endblocktranslate %}
     {% endif %}

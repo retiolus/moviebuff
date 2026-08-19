@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-19 06:53+0200\n"
+"POT-Creation-Date: 2026-08-19 06:54+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -2398,8 +2398,8 @@ msgid "Nothing logged yet."
 msgstr "Rien d’enregistré pour l’instant."
 
 #: users/templates/users/user_profile.html
-msgid "Find a movie to start with"
-msgstr "Trouvez un film pour commencer"
+msgid "Find a movie or series to start with"
+msgstr "Trouvez un film ou une série pour commencer"
 
 #: users/templates/users/user_profile.html
 #, python-format

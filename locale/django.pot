@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-19 06:53+0200\n"
+"POT-Creation-Date: 2026-08-19 06:54+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2302,7 +2302,7 @@ msgid "Nothing logged yet."
 msgstr ""
 
 #: users/templates/users/user_profile.html
-msgid "Find a movie to start with"
+msgid "Find a movie or series to start with"
 msgstr ""
 
 #: users/templates/users/user_profile.html
