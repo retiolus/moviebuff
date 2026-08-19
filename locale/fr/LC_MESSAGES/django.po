@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-19 06:42+0200\n"
+"POT-Creation-Date: 2026-08-19 06:48+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -905,13 +905,13 @@ msgstr "Sortie numérique"
 msgid "Physical release"
 msgstr "Sortie physique"
 
-#: moviebuff/navigation.py moviebuff/templates/moviebuff/search_results.html
-msgid "Movies"
-msgstr "Films"
+#: moviebuff/navigation.py
+msgid "Library"
+msgstr "Bibliothèque"
 
 #: moviebuff/navigation.py
-msgid "My movies"
-msgstr "Mes films"
+msgid "My library"
+msgstr "Ma bibliothèque"
 
 #: moviebuff/navigation.py
 msgid "What people are watching"
@@ -1463,6 +1463,10 @@ msgstr "Filtrer par type"
 #: moviebuff/templates/moviebuff/search_results.html
 msgid "All"
 msgstr "Tous"
+
+#: moviebuff/templates/moviebuff/search_results.html
+msgid "Movies"
+msgstr "Films"
 
 #: moviebuff/templates/moviebuff/search_results.html
 msgid ""

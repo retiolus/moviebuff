@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-19 06:42+0200\n"
+"POT-Creation-Date: 2026-08-19 06:48+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -859,12 +859,12 @@ msgstr ""
 msgid "Physical release"
 msgstr ""
 
-#: moviebuff/navigation.py moviebuff/templates/moviebuff/search_results.html
-msgid "Movies"
+#: moviebuff/navigation.py
+msgid "Library"
 msgstr ""
 
 #: moviebuff/navigation.py
-msgid "My movies"
+msgid "My library"
 msgstr ""
 
 #: moviebuff/navigation.py
@@ -1400,6 +1400,10 @@ msgstr ""
 
 #: moviebuff/templates/moviebuff/search_results.html
 msgid "All"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/search_results.html
+msgid "Movies"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/search_results.html
