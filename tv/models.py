@@ -612,6 +612,17 @@ class TvWatch(SubjectMixin, models.Model):
     source_ref = models.CharField(max_length=255, blank=True, default="")
     # Which scheme the source numbered the viewing by, kept as provenance.
     source_numbering = models.CharField(max_length=20, blank=True, default="")
+    # The run this tick belongs to, when it was ticked off one at a time. A tick
+    # inside a run raises no note of its own — the run's note speaks for it — and
+    # a viewing that is graded or reviewed leaves the run to speak for itself.
+    session = models.ForeignKey(
+        "tv.TvWatchSession",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="ticks",
+        editable=False,
+    )
     # Federation linkage, mirroring movies.Watched (see TvWatchlist above).
     fedi_review_uuid = models.UUIDField(null=True, blank=True, editable=False)
     ap_object_id = models.URLField(blank=True, default="", editable=False)
@@ -642,6 +653,85 @@ class TvWatch(SubjectMixin, models.Model):
 
     def __str__(self):  # pragma: no cover - trivial
         return f"{self.user_id}:{self.level}@{self.watched_date:%Y-%m-%d}"
+
+    def clean(self):
+        self._validate_subject()
+
+
+class TvWatchSession(SubjectMixin, models.Model):
+    """A run of episodes a member ticked off in one sitting, and the note it raised.
+
+    Ticking episodes one at a time used to raise one note each, so an evening
+    spent on a season arrived at everybody else's server as ten posts. A film
+    watched the same evening is one. The difference was never anything anybody
+    meant; it fell out of each viewing carrying its own note.
+
+    A session is what a note is attached to instead. The first tick raises it; every
+    later tick inside a window rewrites the same note in place — the same address,
+    the same thread, whatever it has collected — until the window closes and the
+    next tick opens a session of its own. The post is published at once rather
+    than held back, because a journal that arrives three hours late is a worse
+    thing than a journal that grows.
+
+    Its subject is the nearest thing that holds everything ticked: one episode is
+    itself, several in a season are the season, several across seasons are the
+    series. That is always defined, and it is what the note's link opens — so a
+    reader who follows a post about finishing season one lands on season one.
+
+    Only bare ticks join. A member who grades or reviews an episode has said
+    something about that episode, and it leaves the run to carry its own note,
+    which can be answered on its own.
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="tv_watch_sessions"
+    )
+    # The series the window is scoped to, kept apart from the subject below: two
+    # series watched the same evening are two runs, and the subject moves as the
+    # run grows while this does not.
+    series = models.ForeignKey(TvShow, on_delete=models.CASCADE, related_name="watch_sessions")
+    # What the run is about now — the nearest thing holding all of it.
+    show = models.ForeignKey(
+        TvShow, null=True, blank=True, on_delete=models.CASCADE, related_name="+"
+    )
+    season = models.ForeignKey(
+        TvSeason, null=True, blank=True, on_delete=models.CASCADE, related_name="+"
+    )
+    episode = models.ForeignKey(
+        TvEpisode, null=True, blank=True, on_delete=models.CASCADE, related_name="+"
+    )
+    opened_at = models.DateTimeField(auto_now_add=True)
+    # What the window is measured from, and why it is stored rather than read off
+    # the newest tick: a tick can be deleted, and a run must not reopen because of
+    # it.
+    last_tick_at = models.DateTimeField()
+    # Federation linkage, as every other note-bearing row keeps it.
+    fedi_review_uuid = models.UUIDField(null=True, blank=True, editable=False)
+    ap_object_id = models.URLField(blank=True, default="", editable=False)
+    activity = models.ForeignKey(
+        "fedi.FediActivity",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+        editable=False,
+    )
+
+    class Meta:
+        ordering = ["-last_tick_at", "-pk"]
+        constraints = [
+            models.CheckConstraint(
+                condition=_exactly_one_subject(), name="tv_watch_session_one_subject"
+            ),
+        ]
+        indexes = [
+            # How a tick finds the run it belongs to: this member, this series,
+            # most recently touched first.
+            models.Index(fields=["user", "series", "-last_tick_at"]),
+        ]
+
+    def __str__(self):  # pragma: no cover - trivial
+        return f"{self.user_id}:{self.series_id}@{self.last_tick_at:%Y-%m-%d %H:%M}"
 
     def clean(self):
         self._validate_subject()

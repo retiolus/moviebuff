@@ -252,8 +252,9 @@ class WhatAViewingSaysOnTheWireTests(TestCase):
             for n in range(1, catalogued + 1)
         ]
 
-    def wire_state_of(self, watch):
-        return watch.activity.payload["object"]["watchState"]
+    def wire_state_of(self, row):
+        row.refresh_from_db()
+        return row.activity.payload["object"]["watchState"]
 
     def test_a_finished_season_travels_as_complete(self):
         season, episodes = self._season(1, 2, 2)
@@ -267,6 +268,9 @@ class WhatAViewingSaysOnTheWireTests(TestCase):
         self.assertEqual(self.wire_state_of(watch), "progress")
 
     def test_an_episode_is_atomic_and_always_travels_as_complete(self):
+        # Ticked one at a time, so the note is the run's rather than the
+        # viewing's — see tv.models.TvWatchSession. The state is the same either
+        # way: an episode is seen or it is not.
         _season, episodes = self._season(3, 9, 2)
         watch = quick_watch(self.user, episodes[0])
-        self.assertEqual(self.wire_state_of(watch), "complete")
+        self.assertEqual(self.wire_state_of(watch.session), "complete")

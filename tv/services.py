@@ -42,6 +42,7 @@ from .models import (
     TvShow,
     TvWatch,
     TvWatchlist,
+    TvWatchSession,
     container_field,
     subject_field,
 )
@@ -542,11 +543,95 @@ def quick_watch(user, subject):
     if entry is not None:
         return entry
     watched_date = timezone.now()
+    if isinstance(subject, TvEpisode):
+        # One at a time is a run, and a run raises one note between them all —
+        # see :class:`~tv.models.TvWatchSession`. The standing is counted before
+        # the run is settled, because the note the run raises reads it.
+        session = open_watch_session(user, subject, watched_date)
+        entry = TvWatch.objects.create(
+            user=user, episode=subject, watched_date=watched_date, session=session
+        )
+        recompute_progress(user, subject)
+        carry_completion_up(user, subject)
+        settle_watch_session(session, watched_date)
+        return entry
     _tick_episodes(user, released_episodes_under(subject), watched_date)
     entry = TvWatch.objects.create(user=user, watched_date=watched_date, **{field: subject})
     recompute_progress(user, subject)
     carry_completion_up(user, subject)
     return entry
+
+
+# --- A run of episodes ticked off in one sitting ----------------------------
+
+# How long a run stays open, measured from its last tick rather than its first,
+# so an evening is never cut in half however long it goes on. Three hours is
+# roughly "the same sitting" and comfortably longer than any episode.
+BINGE_WINDOW = datetime.timedelta(hours=3)
+
+
+def open_watch_session(user, episode, when):
+    """Return the run this tick belongs to, opening one if the last has closed.
+
+    Scoped to the series: two series watched the same evening are two runs, and
+    the note each raises is about its own.
+    """
+    series = episode.season.show
+    session = (
+        TvWatchSession.objects.filter(
+            user=user, series=series, last_tick_at__gte=when - BINGE_WINDOW
+        )
+        .order_by("-last_tick_at")
+        .first()
+    )
+    if session is not None:
+        return session
+    # Its subject stands at the episode until the first tick settles it; the row
+    # has to name something, and one episode is what a run of one is about.
+    return TvWatchSession.objects.create(
+        user=user, series=series, episode=episode, last_tick_at=when
+    )
+
+
+def settle_watch_session(session, when):
+    """Point a run at the nearest thing holding all of it, and let it speak.
+
+    One episode is itself, several within a season are the season, several across
+    seasons are the series. Saving is what raises or rewrites the note — see
+    :mod:`tv.signals` — so this is called once the ticks and the standing are both
+    in place.
+    """
+    episodes = list(session.ticks.values_list("episode_id", "episode__season_id"))
+    seasons = {season for _episode, season in episodes}
+    session.show = session.season = session.episode = None
+    if len(episodes) == 1:
+        session.episode_id = episodes[0][0]
+    elif len(seasons) == 1:
+        session.season_id = seasons.pop()
+    else:
+        session.show = session.series
+    session.last_tick_at = when
+    session.save()
+    return session
+
+
+def leave_watch_session(watch):
+    """Take a viewing out of its run, and settle what is left of the run.
+
+    A member who grades or reviews an episode has said something about that
+    episode. It leaves the run so it can carry a note of its own, answerable on
+    its own, and the run's note is rewritten without it. A run left with nothing
+    goes, taking nothing with it: the note it raised stays where it was published.
+    """
+    session = watch.session
+    if session is None:
+        return
+    watch.session = None
+    watch.save(update_fields=["session"])
+    if session.ticks.exists():
+        settle_watch_session(session, session.last_tick_at)
+    else:
+        TvWatchSession.objects.filter(pk=session.pk).delete()
 
 
 def released_episodes_under(subject):

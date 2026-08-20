@@ -50,6 +50,7 @@ from .services import (
     clear_watchlist,
     ensure_season,
     ensure_show,
+    leave_watch_session,
     quick_watch,
     recompute_progress,
     set_progress,
@@ -557,6 +558,10 @@ def _log_viewing(request, subject, entry):
         form = TvWatchForm(request.POST, instance=entry)
         if form.is_valid():
             form.save()
+            if entry.rating is not None or entry.review:
+                # Saying something about one episode takes it out of the run it
+                # was ticked in, so it can carry a note of its own.
+                leave_watch_session(entry)
             recompute_progress(request.user, subject)
             if isinstance(subject, TvEpisode):
                 # A date corrected on an episode moves the season it finished.

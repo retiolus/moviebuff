@@ -41,7 +41,7 @@ from fedi.services.tv import (
 )
 from fedi.utils import AP_CONTEXT, absolute_url, ap_actor, enqueue_fanout
 
-from .models import TvEpisode, TvProgress, TvSeason, TvWatch, TvWatchlist
+from .models import TvEpisode, TvProgress, TvSeason, TvWatch, TvWatchlist, TvWatchSession
 
 PUBLIC = "https://www.w3.org/ns/activitystreams#Public"
 
@@ -324,6 +324,12 @@ def _watch_logged(sender, instance, created, **kwargs):
     prev = getattr(instance, "_prev", (None, "", None))
     if not created and prev == (instance.rating, instance.review, instance.watched_date):
         return
+    # A bare tick inside a run says nothing on its own: the run's note speaks for
+    # every episode in it, which is the whole reason a run exists. Grading or
+    # reviewing one takes it out of the run — see
+    # :func:`tv.services.leave_watch_session` — and it speaks again.
+    if instance.session_id and instance.rating is None and not instance.review:
+        return
     profile = getattr(instance.user, "userprofile", None)
     _upsert_tv_note(
         instance.user,
@@ -333,6 +339,80 @@ def _watch_logged(sender, instance, created, **kwargs):
         watched_date=instance.watched_date,
         publish=_publish_watch(profile),
     )
+
+
+# --- A run of episodes, and the one note it raises ---------------------------
+
+
+@receiver(pre_save, sender=TvWatchSession)
+def _store_previous_session(sender, instance, **kwargs):
+    if not instance.pk:
+        instance._prev = None
+        return
+    try:
+        prior = TvWatchSession.objects.get(pk=instance.pk)
+        instance._prev = (prior.show_id, prior.season_id, prior.episode_id, prior.last_tick_at)
+    except TvWatchSession.DoesNotExist:
+        instance._prev = None
+
+
+@receiver(post_save, sender=TvWatchSession)
+def _session_settled(sender, instance, created, **kwargs):
+    """Raise or rewrite the one note a run of episodes carries.
+
+    Not on creation: a run is opened before its first tick exists, so there is
+    nothing to say yet. Every settle after that rewrites the same note — the same
+    address, the same thread, whatever it has collected — until the window closes
+    and the next tick opens a run of its own.
+    """
+    if created:
+        return
+    now = (instance.show_id, instance.season_id, instance.episode_id, instance.last_tick_at)
+    # Unchanged *and* already spoken for is the only reason to stay quiet. A run
+    # of one settles to exactly what it was opened as, so a note that does not
+    # exist yet has to be raised even though nothing moved.
+    if getattr(instance, "_prev", None) == now and instance.activity_id:
+        return
+    subject, level = instance.subject, instance.level
+    if subject is None:
+        return
+    ticks = instance.ticks.count()
+    if not ticks:
+        return
+    complete = level == "episode" or _is_watched(instance.user, subject)
+    profile = getattr(instance.user, "userprofile", None)
+    _upsert_tv_note(
+        instance.user,
+        instance,
+        wire_state=WIRE_COMPLETE if complete else WIRE_PROGRESS,
+        verb=_session_verb(level, ticks, complete),
+        watched_date=instance.last_tick_at,
+        publish=_publish_watch(profile),
+    )
+
+
+def _session_verb(level, ticks, complete) -> str:
+    """How a run opens its sentence: what it did, and to how much.
+
+    An episode is atomic and simply watched. A season or a series is either
+    finished or as many episodes in — which is the number a reader wants, and the
+    number that changes as the note is rewritten through the evening.
+    """
+    if level == "episode":
+        return "Watched"
+    if complete:
+        return "Finished"
+    if ticks == 1:
+        return "Watched 1 episode of"
+    return f"Watched {ticks} episodes of"
+
+
+def _is_watched(user, container) -> bool:
+    """Whether the member's standing on this container says they have finished it."""
+    field = "season" if isinstance(container, TvSeason) else "show"
+    return TvProgress.objects.filter(
+        user=user, state=TvProgress.WATCHED, **{field: container}
+    ).exists()
 
 
 def _watch_wire_state(watch):
@@ -346,13 +426,7 @@ def _watch_wire_state(watch):
     subject = watch.subject
     if subject is None or isinstance(subject, TvEpisode):
         return WIRE_COMPLETE
-    field = "season" if isinstance(subject, TvSeason) else "show"
-    state = (
-        TvProgress.objects.filter(user=watch.user, **{field: subject})
-        .values_list("state", flat=True)
-        .first()
-    )
-    return WIRE_COMPLETE if state == TvProgress.WATCHED else WIRE_PROGRESS
+    return WIRE_COMPLETE if _is_watched(watch.user, subject) else WIRE_PROGRESS
 
 
 @receiver(post_delete, sender=TvWatch)
