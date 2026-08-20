@@ -8,7 +8,7 @@ from django.utils import timezone
 
 from moviebuff.shelves import watched_cards, watchlist_cards
 from movies.models import Movie, Watched, Watchlist
-from tv.models import TvEpisode, TvSeason, TvShelf, TvShow, TvWatch
+from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch, TvWatchlist
 
 
 def _keys(cards):
@@ -36,9 +36,9 @@ class WatchedOrderTests(TestCase):
             [f"movie-{self.recent.id}", f"movie-{self.old.id}"],
         )
 
-    def test_a_show_with_no_viewing_is_dated_by_the_day_it_was_shelved(self):
+    def test_a_show_with_no_viewing_is_dated_by_the_day_it_was_marked(self):
         show = TvShow.objects.create(tmdb_id=1, title="Shelved", tmdb_poster_path="/s.jpg")
-        TvShelf.objects.create(user=self.user, show=show, state=TvShelf.WATCHED)
+        TvProgress.objects.create(user=self.user, show=show, state=TvProgress.WATCHED)
         Watched.objects.create(
             user=self.user, movie=self.old, watched_date=timezone.now() - timedelta(days=2)
         )
@@ -49,9 +49,11 @@ class WatchedOrderTests(TestCase):
         show = TvShow.objects.create(tmdb_id=2, title="Severance", tmdb_poster_path="/s.jpg")
         season = TvSeason.objects.create(show=show, season_number=1)
         episode = TvEpisode.objects.create(season=season, episode_number=1)
-        shelf = TvShelf.objects.create(user=self.user, show=show, state=TvShelf.WATCHED)
-        # The shelf was moved long ago, and nothing since has touched it.
-        TvShelf.objects.filter(pk=shelf.pk).update(updated_at=timezone.now() - timedelta(days=1000))
+        progress = TvProgress.objects.create(user=self.user, show=show, state=TvProgress.WATCHED)
+        # The mark was made long ago, and nothing since has touched it.
+        TvProgress.objects.filter(pk=progress.pk).update(
+            updated_at=timezone.now() - timedelta(days=1000)
+        )
         Watched.objects.create(
             user=self.user, movie=self.old, watched_date=timezone.now() - timedelta(days=2)
         )
@@ -63,8 +65,8 @@ class WatchedOrderTests(TestCase):
 
     def test_a_show_watched_years_ago_sinks_below_what_was_seen_since(self):
         show = TvShow.objects.create(tmdb_id=3, title="Older", tmdb_poster_path="/s.jpg")
-        TvShelf.objects.create(user=self.user, show=show, state=TvShelf.WATCHED)
-        # Shelved now, but said to have been seen in another decade.
+        TvProgress.objects.create(user=self.user, show=show, state=TvProgress.WATCHED)
+        # Marked now, but said to have been seen in another decade.
         TvWatch.objects.create(
             user=self.user, show=show, watched_date=timezone.now() - timedelta(days=1000)
         )
@@ -77,8 +79,10 @@ class WatchedOrderTests(TestCase):
     def test_a_viewing_logged_by_somebody_else_does_not_date_the_shelf(self):
         bob = get_user_model().objects.create_user(username="bob", password="pwd")
         show = TvShow.objects.create(tmdb_id=4, title="Shared", tmdb_poster_path="/s.jpg")
-        shelf = TvShelf.objects.create(user=self.user, show=show, state=TvShelf.WATCHED)
-        TvShelf.objects.filter(pk=shelf.pk).update(updated_at=timezone.now() - timedelta(days=1000))
+        progress = TvProgress.objects.create(user=self.user, show=show, state=TvProgress.WATCHED)
+        TvProgress.objects.filter(pk=progress.pk).update(
+            updated_at=timezone.now() - timedelta(days=1000)
+        )
         TvWatch.objects.create(user=bob, show=show, watched_date=timezone.now())
         Watched.objects.create(
             user=self.user, movie=self.old, watched_date=timezone.now() - timedelta(days=2)
@@ -101,8 +105,12 @@ class WatchlistOrderTests(TestCase):
         Watchlist.objects.filter(pk=row.pk).update(added_date=timezone.now() - timedelta(days=30))
         Watchlist.objects.create(user=self.user, movie=second)
         show = TvShow.objects.create(tmdb_id=5, title="Wished", tmdb_poster_path="/w.jpg")
-        shelf = TvShelf.objects.create(user=self.user, show=show, state=TvShelf.WATCHLIST)
-        TvShelf.objects.filter(pk=shelf.pk).update(updated_at=timezone.now() - timedelta(days=15))
+        # A series is meant to be watched on the intention axis, and that axis
+        # dates it by when it was added, the way a film's watchlist row does.
+        wished = TvWatchlist.objects.create(user=self.user, show=show)
+        TvWatchlist.objects.filter(pk=wished.pk).update(
+            added_date=timezone.now() - timedelta(days=15)
+        )
 
         self.assertEqual(
             _keys(watchlist_cards(self.user)),
@@ -126,7 +134,7 @@ class MarkedAtAnyLevelTests(TestCase):
         return _keys(watched_cards(self.user))
 
     def test_a_season_marked_watched_puts_its_series_on_the_watched_shelf(self):
-        TvShelf.objects.create(user=self.user, season=self.first, state=TvShelf.WATCHED)
+        TvProgress.objects.create(user=self.user, season=self.first, state=TvProgress.WATCHED)
 
         self.assertEqual(self.watched(), [f"tv-{self.show.id}"])
 
@@ -137,29 +145,33 @@ class MarkedAtAnyLevelTests(TestCase):
         self.assertEqual(self.watched(), [f"tv-{self.show.id}"])
 
     def test_a_series_marked_at_several_levels_stands_on_the_shelf_once(self):
-        TvShelf.objects.create(user=self.user, season=self.first, state=TvShelf.WATCHED)
-        TvShelf.objects.create(user=self.user, season=self.second, state=TvShelf.WATCHING)
+        TvProgress.objects.create(user=self.user, season=self.first, state=TvProgress.WATCHED)
+        TvProgress.objects.create(user=self.user, season=self.second, state=TvProgress.WATCHING)
         episode = TvEpisode.objects.create(season=self.second, episode_number=9)
         TvWatch.objects.create(user=self.user, episode=episode, watched_date=timezone.now())
 
         self.assertEqual(self.watched(), [f"tv-{self.show.id}"])
 
-    def test_what_the_member_said_about_the_series_outranks_what_is_under_it(self):
-        TvShelf.objects.create(user=self.user, show=self.show, state=TvShelf.DROPPED)
-        TvShelf.objects.create(user=self.user, season=self.first, state=TvShelf.WATCHED)
+    def test_giving_up_on_the_series_outranks_what_is_marked_under_it(self):
+        # Giving up is the one decision no count can notice, so it is the only
+        # thing left that holds a series off the watched shelf from above.
+        TvProgress.objects.create(user=self.user, show=self.show, state=TvProgress.DROPPED)
+        TvProgress.objects.create(user=self.user, season=self.first, state=TvProgress.WATCHED)
 
         self.assertEqual(self.watched(), [])
 
     def test_a_season_wished_for_puts_its_series_on_the_watchlist(self):
-        TvShelf.objects.create(user=self.user, season=self.second, state=TvShelf.WATCHLIST)
+        TvWatchlist.objects.create(user=self.user, season=self.second)
 
         self.assertEqual(_keys(watchlist_cards(self.user)), [f"tv-{self.show.id}"])
 
-    def test_a_series_started_is_no_longer_one_the_member_means_to_watch(self):
-        TvShelf.objects.create(user=self.user, show=self.show, state=TvShelf.WATCHLIST)
+    def test_a_series_on_the_list_and_under_way_stands_on_both_shelves(self):
+        # The intention and the fact were pulled into two tables: starting a
+        # series no longer takes it off the list, and being on the list no
+        # longer holds it off the watched shelf. Only the member takes it off.
+        TvWatchlist.objects.create(user=self.user, show=self.show)
         episode = TvEpisode.objects.create(season=self.first, episode_number=1)
         TvWatch.objects.create(user=self.user, episode=episode, watched_date=timezone.now())
 
-        # The mark on the series as a whole is what they said last about it.
-        self.assertEqual(self.watched(), [])
+        self.assertEqual(self.watched(), [f"tv-{self.show.id}"])
         self.assertEqual(_keys(watchlist_cards(self.user)), [f"tv-{self.show.id}"])

@@ -13,11 +13,13 @@ from tv.models import (
     FediRemoteTvReview,
     TvEpisode,
     TvExternalId,
+    TvProgress,
     TvSeason,
-    TvShelf,
     TvShow,
     TvSourceNumbering,
     TvWatch,
+    TvWatchlist,
+    container_field,
 )
 
 
@@ -136,47 +138,143 @@ class SourceNumberingTests(TestCase):
         self.assertEqual(self.episode.source_numberings.count(), 2)
 
 
-class ShelfTests(TestCase):
+class WatchlistTests(TestCase):
+    """The intention axis: one standing per member and subject, never a log."""
+
+    def setUp(self):
+        self.user = User.objects.create_user("member", password="pass-for-tests")
+        self.show = a_show()
+        self.season = TvSeason.objects.create(show=self.show, season_number=1)
+
+    def test_a_member_keeps_one_watchlist_row_per_show(self):
+        # An intention is a standing, not an event: setting the same series aside
+        # twice says one thing twice, and must never leave two rows to read back.
+        TvWatchlist.objects.create(user=self.user, show=self.show)
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            TvWatchlist.objects.create(user=self.user, show=self.show)
+
+    def test_a_member_keeps_one_watchlist_row_per_season(self):
+        TvWatchlist.objects.create(user=self.user, season=self.season)
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            TvWatchlist.objects.create(user=self.user, season=self.season)
+
+    def test_two_members_may_list_the_same_subject(self):
+        other = User.objects.create_user("other", password="pass-for-tests")
+        TvWatchlist.objects.create(user=self.user, show=self.show)
+        TvWatchlist.objects.create(user=other, show=self.show)
+        self.assertEqual(TvWatchlist.objects.filter(show=self.show).count(), 2)
+
+    def test_a_member_may_list_a_show_and_one_of_its_seasons_at_once(self):
+        TvWatchlist.objects.create(user=self.user, show=self.show)
+        entry = TvWatchlist.objects.create(user=self.user, season=self.season)
+        self.assertEqual(TvWatchlist.objects.filter(user=self.user).count(), 2)
+        self.assertEqual(entry.level, "season")
+        self.assertEqual(entry.subject, self.season)
+
+
+class ProgressTests(TestCase):
+    """The fact axis: how far one member got through one container, once."""
+
+    def setUp(self):
+        self.user = User.objects.create_user("member", password="pass-for-tests")
+        self.show = a_show()
+        self.season = TvSeason.objects.create(show=self.show, season_number=1)
+
+    def test_a_member_keeps_one_progress_row_per_show(self):
+        TvProgress.objects.create(user=self.user, show=self.show, state=TvProgress.WATCHING)
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            TvProgress.objects.create(user=self.user, show=self.show, state=TvProgress.WATCHED)
+
+    def test_a_member_keeps_one_progress_row_per_season(self):
+        TvProgress.objects.create(user=self.user, season=self.season, state=TvProgress.WATCHING)
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            TvProgress.objects.create(user=self.user, season=self.season, state=TvProgress.WATCHED)
+
+    def test_two_members_may_be_at_different_points_in_the_same_subject(self):
+        other = User.objects.create_user("other", password="pass-for-tests")
+        TvProgress.objects.create(user=self.user, show=self.show, state=TvProgress.WATCHING)
+        TvProgress.objects.create(user=other, show=self.show, state=TvProgress.DROPPED)
+        self.assertEqual(TvProgress.objects.filter(show=self.show).count(), 2)
+
+    def test_a_member_may_have_a_show_and_one_of_its_seasons_at_once(self):
+        TvProgress.objects.create(user=self.user, show=self.show, state=TvProgress.WATCHED)
+        entry = TvProgress.objects.create(
+            user=self.user, season=self.season, state=TvProgress.WATCHING
+        )
+        self.assertEqual(TvProgress.objects.filter(user=self.user).count(), 2)
+        self.assertEqual(entry.level, "season")
+        self.assertEqual(entry.subject, self.season)
+
+    def test_the_progress_states_no_longer_include_an_intention(self):
+        # ``watchlist`` was a state of this column, which is what made a wish and
+        # a fact mutually exclusive. It moved out to TvWatchlist; it must not
+        # come back here, or the two axes collapse into one again.
+        self.assertNotIn("watchlist", dict(TvProgress.STATE_CHOICES))
+        self.assertEqual(
+            sorted(state for state, _ in TvProgress.STATE_CHOICES),
+            ["dropped", "watched", "watching"],
+        )
+
+
+class TwoAxesTests(TestCase):
+    """An intention and a fact are independent: both may stand at the same time."""
+
     def setUp(self):
         self.user = User.objects.create_user("member", password="pass-for-tests")
         self.show = a_show()
 
-    def test_a_member_keeps_one_current_row_per_subject(self):
-        TvShelf.objects.create(user=self.user, show=self.show, state=TvShelf.WATCHING)
-        with self.assertRaises(IntegrityError), transaction.atomic():
-            TvShelf.objects.create(user=self.user, show=self.show, state=TvShelf.WATCHED)
+    def test_a_watched_series_may_also_sit_on_the_watchlist(self):
+        # The single shelf column could not hold both, so putting a finished
+        # series back on the list to rewatch it overwrote the fact that it had
+        # been watched. Two tables, two rows, and neither one erases the other.
+        TvProgress.objects.create(user=self.user, show=self.show, state=TvProgress.WATCHED)
+        TvWatchlist.objects.create(user=self.user, show=self.show)
+        self.assertEqual(TvProgress.objects.filter(user=self.user, show=self.show).count(), 1)
+        self.assertEqual(TvWatchlist.objects.filter(user=self.user, show=self.show).count(), 1)
 
-    def test_two_members_may_shelve_the_same_subject(self):
-        other = User.objects.create_user("other", password="pass-for-tests")
-        TvShelf.objects.create(user=self.user, show=self.show, state=TvShelf.WATCHING)
-        TvShelf.objects.create(user=other, show=self.show, state=TvShelf.WATCHLIST)
-        self.assertEqual(TvShelf.objects.filter(show=self.show).count(), 2)
 
-    def test_a_grade_outside_the_scale_is_refused(self):
+class ContainerOnlyTests(TestCase):
+    """Both axes name exactly one container — a show or a season, never an episode."""
+
+    def setUp(self):
+        self.user = User.objects.create_user("member", password="pass-for-tests")
+        self.show = a_show()
+        self.season = TvSeason.objects.create(show=self.show, season_number=1)
+
+    def test_the_database_refuses_a_watchlist_row_naming_no_container(self):
         with self.assertRaises(IntegrityError), transaction.atomic():
-            TvShelf.objects.create(
-                user=self.user, show=self.show, state=TvShelf.WATCHED, rating=6.0
+            TvWatchlist.objects.create(user=self.user)
+
+    def test_the_database_refuses_a_watchlist_row_naming_two_containers(self):
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            TvWatchlist.objects.create(user=self.user, show=self.show, season=self.season)
+
+    def test_the_database_refuses_a_progress_row_naming_no_container(self):
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            TvProgress.objects.create(user=self.user, state=TvProgress.WATCHING)
+
+    def test_the_database_refuses_a_progress_row_naming_two_containers(self):
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            TvProgress.objects.create(
+                user=self.user, show=self.show, season=self.season, state=TvProgress.WATCHING
             )
 
-    def test_one_current_row_holds_at_season_and_episode_level_too(self):
-        season = TvSeason.objects.create(show=self.show, season_number=1)
-        episode = TvEpisode.objects.create(season=season, episode_number=1)
-        TvShelf.objects.create(user=self.user, season=season, state=TvShelf.WATCHING)
-        with self.assertRaises(IntegrityError), transaction.atomic():
-            TvShelf.objects.create(user=self.user, season=season, state=TvShelf.WATCHED)
-        TvShelf.objects.create(user=self.user, episode=episode, state=TvShelf.WATCHED)
-        with self.assertRaises(IntegrityError), transaction.atomic():
-            TvShelf.objects.create(user=self.user, episode=episode, state=TvShelf.DROPPED)
+    def test_the_guard_reports_zero_or_two_before_the_database_does(self):
+        with self.assertRaises(ValidationError):
+            TvWatchlist(user=self.user).clean()
+        with self.assertRaises(ValidationError):
+            TvProgress(user=self.user, show=self.show, season=self.season).clean()
 
-    def test_a_member_may_shelve_a_show_a_season_and_an_episode_at_once(self):
-        season = TvSeason.objects.create(show=self.show, season_number=1)
-        episode = TvEpisode.objects.create(season=season, episode_number=1)
-        TvShelf.objects.create(user=self.user, show=self.show, state=TvShelf.WATCHED)
-        season_shelf = TvShelf.objects.create(user=self.user, season=season, state=TvShelf.WATCHING)
-        TvShelf.objects.create(user=self.user, episode=episode, state=TvShelf.WATCHED)
-        self.assertEqual(TvShelf.objects.filter(user=self.user).count(), 3)
-        self.assertEqual(season_shelf.level, "season")
-        self.assertEqual(season_shelf.subject, season)
+    def test_neither_axis_offers_an_episode_anywhere_to_sit(self):
+        # The one-table shelf let an episode be filed; nothing could read such a
+        # row back, and the viewing under it already said it had been seen. The
+        # column is gone, and ``container_field`` is where the rule is stated
+        # once for every writer and reader that goes looking for a column.
+        episode = TvEpisode.objects.create(season=self.season, episode_number=1)
+        for model in (TvWatchlist, TvProgress):
+            self.assertNotIn("episode", {field.name for field in model._meta.get_fields()})
+        with self.assertRaises(TypeError):
+            container_field(episode)
 
 
 class WatchIdempotencyTests(TestCase):
@@ -218,6 +316,22 @@ class WatchIdempotencyTests(TestCase):
                 source_ref="evt-1",
             )
         self.assertEqual(TvWatch.objects.count(), 2)
+
+
+class WatchGradeTests(TestCase):
+    """A grade is said about a viewing, and only within the published scale.
+
+    The range used to be pinned on the shelf, which carried a rating column no
+    code path ever wrote. The column is gone; the rule it stood for belongs where
+    a grade is actually said, which is the viewing.
+    """
+
+    def test_a_grade_outside_the_scale_is_refused(self):
+        user = User.objects.create_user("member", password="pass-for-tests")
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            TvWatch.objects.create(
+                user=user, episode=an_episode(), watched_date=timezone.now(), rating=6.0
+            )
 
 
 class RemoteReviewTests(TestCase):

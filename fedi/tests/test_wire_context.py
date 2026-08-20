@@ -17,7 +17,7 @@ from fedi.models import FediActivity
 from fedi.services.notes import note_document
 from fedi.utils import AP_CONTEXT
 from movies.models import Movie, Watched
-from tv.models import TvShelf, TvShow
+from tv.models import TvShow, TvWatchlist
 
 # The terms a note of ours uses that ActivityStreams 2.0 already defines, and
 # that the context it names first therefore covers. Everything else on a note is
@@ -91,13 +91,13 @@ class WireContextTests(TestCase):
     def test_a_show_mark_declares_every_term_it_uses(self):
         # ``tv`` and ``watchState`` were declared in no context at all: the note
         # said what it was about in words nothing on the wire defined.
-        TvShelf.objects.create(user=self.user, show=self.show, state=TvShelf.WATCHLIST)
+        TvWatchlist.objects.create(user=self.user, show=self.show)
         payload = self.last_activity()
 
         self.assertDeclaresWhatItUses(payload["object"], self.vocabulary(payload))
 
     def test_the_mark_itself_is_declared(self):
-        TvShelf.objects.create(user=self.user, show=self.show, state=TvShelf.WATCHLIST)
+        TvWatchlist.objects.create(user=self.user, show=self.show)
         context = self.vocabulary(self.last_activity())
 
         for term in ("relatedWith", "withRegardTo", "status", "value", "best", "worst"):

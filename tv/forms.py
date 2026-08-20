@@ -6,7 +6,7 @@ from django import forms
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
-from .models import TvShelf, TvWatch
+from .models import TvProgress, TvWatch
 
 # Half a star at a time, lowest first, so the widget reads left to right and the
 # arrow keys move through it the way it looks. The same scale the movie log uses.
@@ -115,7 +115,12 @@ class TvMarkWatchedForm(forms.Form):
         return cleaned
 
 
-class TvShelfForm(forms.Form):
-    """Validate the one thing a shelf control submits: which state."""
+class TvProgressForm(forms.Form):
+    """Validate the one thing a standing control submits: which state.
 
-    state = forms.ChoiceField(choices=TvShelf.STATE_CHOICES)
+    The intention axis has no form of its own — putting a series on the watchlist
+    or taking it off carries no field at all, so its two views read nothing but
+    the subject in the URL.
+    """
+
+    state = forms.ChoiceField(choices=TvProgress.STATE_CHOICES)

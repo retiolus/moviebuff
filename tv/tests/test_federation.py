@@ -4,8 +4,10 @@ Marking a show or a season watched raises a single note — the subject-level
 viewing, the analogue of a film's ``Watched`` — while the episodes under it are
 ticked off silently, so a binge travels as one activity, not one per episode.
 Taking that mark back deletes the note; clearing a child only drops a silent
-tick and leaves the parent's note alone. The watchlist / watching / dropped
-standings keep their own shelf note.
+tick and leaves the parent's note alone. The two standings a member holds — the
+watchlist they mean to get to and the progress they have made — are independent
+axes, each raising a note of its own; taking a series off the watchlist is the
+one retraction that says nothing at all on the wire.
 """
 
 from datetime import UTC, datetime
@@ -19,13 +21,14 @@ from fedi.cards import build_card
 from fedi.models import FediActivity, FediRemoteActor
 from fedi.services.remote_sync import _store
 from fedi.services.tv import forget_remote_tv_review, upsert_remote_tv_review
-from tv.models import FediRemoteTvReview, TvEpisode, TvSeason, TvShow, TvWatch
-from tv.selectors import shelf_state
+from tv.models import FediRemoteTvReview, TvEpisode, TvProgress, TvSeason, TvShow, TvWatch
+from tv.selectors import progress_state
 from tv.services import (
-    clear_shelf,
+    clear_watchlist,
     quick_watch,
-    set_shelf,
+    set_progress,
     set_watched,
+    set_watchlist,
     unmark_watched,
 )
 
@@ -74,10 +77,10 @@ class TvMarkFederationTests(TestCase):
         # But the episodes are logged, so progress reads them.
         self.assertEqual(TvWatch.objects.filter(user=self.user, episode__isnull=False).count(), 2)
 
-    def test_setting_the_watched_shelf_by_hand_stays_silent(self):
+    def test_setting_the_watched_progress_by_hand_stays_silent(self):
         # The invariant the whole design turns on: a watched standing rides with a
-        # viewing, which is the note; the shelf raises none of its own.
-        set_shelf(self.user, self.show, "watched")
+        # viewing, which is the note; the progress row raises none of its own.
+        set_progress(self.user, self.show, TvProgress.WATCHED)
         self.assertEqual(self.activities().count(), 0)
 
     def test_clearing_a_child_keeps_the_parent_note(self):
@@ -109,9 +112,9 @@ class TvMarkFederationTests(TestCase):
         self.assertEqual(activity.type, "Delete")
         self.assertEqual(activity.payload["object"], note_id)
         self.assertEqual(activity.visibility, "deleted")
-        # The mark is fully retracted: ticks and shelf standing go with it.
+        # The mark is fully retracted: ticks and progress standing go with it.
         self.assertFalse(TvWatch.objects.filter(user=self.user).exists())
-        self.assertIsNone(shelf_state(self.user, self.show))
+        self.assertIsNone(progress_state(self.user, self.show))
 
     def test_a_graded_episode_survives_unmarking_the_show(self):
         # A viewing a member graded on its own was a deliberate mark, not part of
@@ -124,31 +127,58 @@ class TvMarkFederationTests(TestCase):
         self.assertTrue(TvWatch.objects.filter(user=self.user, episode=self.e1).exists())
         self.assertFalse(TvWatch.objects.filter(user=self.user, episode=self.e2).exists())
 
-    def test_changing_a_non_watched_shelf_updates_the_same_note(self):
-        set_shelf(self.user, self.show, "watchlist")
-        first = self.object_of(self.activities().get())["id"]
-        set_shelf(self.user, self.show, "watching")
+    def test_changing_a_progress_standing_updates_the_same_note(self):
+        # One progress row per member and subject, so a standing revised is the
+        # same note said again — an Update of it, never a second note beside it.
+        set_progress(self.user, self.show, TvProgress.WATCHING)
+        note = self.object_of(self.activities().get())
+        self.assertEqual(note["watchState"], "progress")
+        first = note["id"]
+
+        set_progress(self.user, self.show, TvProgress.DROPPED)
 
         self.assertEqual(self.activities().count(), 1)
         activity = self.activities().get()
         self.assertEqual(activity.type, "Update")
         note = self.object_of(activity)
         self.assertEqual(note["id"], first)
-        self.assertEqual(note["watchState"], "progress")
+        self.assertEqual(note["watchState"], "dropped")
         self.assertIn("updated", note)
 
-    def test_clearing_a_watchlist_shelf_turns_the_note_into_a_delete(self):
-        set_shelf(self.user, self.show, "watchlist")
-        note_id = self.object_of(self.activities().get())["id"]
-        clear_shelf(self.user, self.show)
+    def test_the_two_axes_each_raise_a_note_of_their_own(self):
+        # What the split changed: an intention and a fact are two statements, so
+        # a series set aside and then started reads as two notes on the wire.
+        # While one column held both, the second overwrote the first.
+        set_watchlist(self.user, self.show)
+        set_progress(self.user, self.show, TvProgress.WATCHING)
 
+        self.assertEqual(self.activities().count(), 2)
+        self.assertEqual({a.type for a in self.activities()}, {"Create"})
+        self.assertEqual(
+            sorted(self.object_of(a)["watchState"] for a in self.activities()),
+            ["progress", "wishlist"],
+        )
+
+    def test_clearing_the_watchlist_leaves_its_note_where_it_was_published(self):
+        # This pinned the opposite before the axes were split: taking a series off
+        # the list rewrote its note into a Delete. TvWatchlist has no post_delete
+        # receiver at all now — what the member said was true when they said it,
+        # so the note stays put on every server holding it.
+        set_watchlist(self.user, self.show)
         activity = self.activities().get()
-        self.assertEqual(activity.type, "Delete")
-        self.assertEqual(activity.payload["object"], note_id)
-        self.assertEqual(activity.visibility, "deleted")
+        note_id = self.object_of(activity)["id"]
 
-    def test_a_watchlist_shelf_carries_the_wishlist_state_on_the_wire(self):
-        set_shelf(self.user, self.show, "watchlist")
+        clear_watchlist(self.user, self.show)
+
+        self.assertEqual(self.activities().count(), 1)
+        activity.refresh_from_db()
+        self.assertEqual(activity.type, "Create")
+        self.assertEqual(activity.visibility, "public")
+        self.assertIsNone(activity.deleted_at)
+        self.assertEqual(self.object_of(activity)["id"], note_id)
+
+    def test_a_watchlist_entry_carries_the_wishlist_state_on_the_wire(self):
+        set_watchlist(self.user, self.show)
         self.assertEqual(self.object_of(self.activities().get())["watchState"], "wishlist")
 
     def test_logging_an_episode_emits_a_completed_viewing(self):
@@ -248,19 +278,19 @@ class TvCardRenderingTests(TestCase):
         self.assertIn(self.show.get_absolute_url(), body)
 
     def test_the_members_own_activity_tab_shows_the_mark(self):
-        set_shelf(self.user, self.show, "watching")
+        set_progress(self.user, self.show, TvProgress.WATCHING)
         self.client.force_login(self.user)
         url = reverse("actor", args=["alice"]) + "?tab=activity"
         body = self.client.get(url).content.decode()
         self.assertIn("Breaking Bad", body)
 
     def test_a_watchlist_mark_carries_the_watchlist_badge_state(self):
-        set_shelf(self.user, self.show, "watchlist")
+        set_watchlist(self.user, self.show)
         card = build_card(FediActivity.objects.get(actor=self.user.fediactor).payload["object"])
         self.assertEqual(card["state"], "watchlist")
 
     def test_a_watchlist_mark_draws_the_watchlist_badge_in_the_feed(self):
-        set_shelf(self.user, self.show, "watchlist")
+        set_watchlist(self.user, self.show)
         body = self.client.get(reverse("local_timeline")).content.decode()
         self.assertIn("state-badge state-watchlist", body)
 

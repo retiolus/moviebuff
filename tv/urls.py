@@ -28,11 +28,27 @@ urlpatterns = [
     ),
     path("episode/<int:episode_id>/", views.tv_episode, name="tv_episode"),
     path("ratings/<str:level>/<int:subject_id>/", views.tv_ratings, name="tv_ratings"),
-    path("shelf/<str:level>/<int:subject_id>/set/", views.tv_set_shelf, name="tv_set_shelf"),
+    # The two axes a member's standing is read along, each with its own routes:
+    # what they mean to watch, and how far they have got. See tv.models.
     path(
-        "shelf/<str:level>/<int:subject_id>/clear/",
-        views.tv_clear_shelf,
-        name="tv_clear_shelf",
+        "watchlist/<str:level>/<int:subject_id>/add/",
+        views.tv_watchlist_add,
+        name="tv_watchlist_add",
+    ),
+    path(
+        "watchlist/<str:level>/<int:subject_id>/remove/",
+        views.tv_watchlist_remove,
+        name="tv_watchlist_remove",
+    ),
+    path(
+        "progress/<str:level>/<int:subject_id>/set/",
+        views.tv_set_progress,
+        name="tv_set_progress",
+    ),
+    path(
+        "progress/<str:level>/<int:subject_id>/clear/",
+        views.tv_clear_progress,
+        name="tv_clear_progress",
     ),
     path(
         "watched/<str:level>/<int:subject_id>/",

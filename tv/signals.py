@@ -1,10 +1,17 @@
 """Federate a member's TV marks, the way movies/signals.py federates a film's.
 
 The views write plain rows; these receivers turn a change into an ActivityPub
-note and hand it to the fanout. A :class:`TvShelf` carries a standing — the wire
-``watchState`` — and a :class:`TvWatch` carries a viewing; both reuse the one
-note builder, and both link the activity they emit so a later change is an
-``Update`` of the same note and a removal is a ``Delete`` of it.
+note and hand it to the fanout. Three tables reach the wire — a
+:class:`TvWatchlist` says what a member means to watch, a :class:`TvProgress`
+says they have given up on something, and a :class:`TvWatch` carries a viewing —
+and all three reuse the one note builder, each linking the activity it emitted so
+a later correction is an ``Update`` of the same note.
+
+Two silences are deliberate. Taking a series off the watchlist publishes nothing:
+what was said was true when it was said, and changing one's mind is not a reason
+to unsay it on everybody else's server — so no ``post_delete`` is registered for
+that table at all. And a watched standing publishes nothing either: the viewing
+that got there is the statement, and saying it twice would be one note too many.
 """
 
 import mimetypes
@@ -32,7 +39,7 @@ from fedi.services.tv import (
 )
 from fedi.utils import AP_CONTEXT, absolute_url, ap_actor, enqueue_fanout
 
-from .models import TvShelf, TvWatch
+from .models import TvProgress, TvWatch, TvWatchlist
 
 PUBLIC = "https://www.w3.org/ns/activitystreams#Public"
 
@@ -64,13 +71,16 @@ def _note_id(row):
     return note_id
 
 
-def _publish_shelf(profile, state) -> bool:
-    """Whether a shelf change of ``state`` may leave this server."""
+def _publish_standing(profile, *, is_watchlist) -> bool:
+    """Whether a change of standing may leave this server.
+
+    The two axes are gated by the two settings a member already has: what they
+    mean to watch by ``fedi_watchlist``, what they have watched or given up on by
+    ``fedi_watched``.
+    """
     if not (settings.ACTIVITYPUB_ENABLED and profile and profile.fedi_enabled):
         return False
-    if state == TvShelf.WATCHLIST:
-        return profile.fedi_watchlist
-    return profile.fedi_watched
+    return profile.fedi_watchlist if is_watchlist else profile.fedi_watched
 
 
 def _publish_watch(profile) -> bool:
@@ -96,12 +106,16 @@ def _upsert_tv_note(user, row, *, wire_state, verb, watched_date, publish):
     note_id = _note_id(row)
     subject_url = absolute_url(subject.get_absolute_url())
     now = timezone.now().isoformat()
+    # A grade and a review are said about a viewing, so only :class:`TvWatch`
+    # carries them; the two standings have no such columns to read.
+    rating = getattr(row, "rating", None)
+    review = getattr(row, "review", "")
     content = build_tv_activity_content(
         label=tv_subject_label(subject, level),
         url=subject_url,
         verb=verb,
-        rating=row.rating,
-        review=row.review,
+        rating=rating,
+        review=review,
         watched_date=watched_date.date() if watched_date else None,
     )
     note = {
@@ -120,16 +134,16 @@ def _upsert_tv_note(user, row, *, wire_state, verb, watched_date, publish):
         # note declares, not what its text happens to spell.
         "tag": [
             tv_tag(subject, level),
-            *hashtag_tags(hashtags_for("TV", watched_date=watched_date, rating=row.rating)),
+            *hashtag_tags(hashtags_for("TV", watched_date=watched_date, rating=rating)),
         ],
         WATCH_STATE_FIELD: wire_state,
     }
     if watched_date:
         note["startTime"] = watched_date.isoformat()  # AS2 §4.5
-    if row.rating is not None:
-        note["rating"] = row.rating
-    if row.review:
-        note["review"] = row.review
+    if rating is not None:
+        note["rating"] = rating
+    if review:
+        note["review"] = review
     poster = show_of(subject, level).poster_url_card
     if poster:
         note["attachment"] = _build_attachment(poster)
@@ -209,32 +223,55 @@ def _delete_tv_note(user, row):
         transaction.on_commit(lambda: enqueue_fanout(act))
 
 
-# --- Shelf: the standing (watchlist / watching / watched / dropped) ----------
+# --- Watchlist: the intention -----------------------------------------------
 
 
-@receiver(pre_save, sender=TvShelf)
-def _store_previous_shelf(sender, instance, **kwargs):
+@receiver(post_save, sender=TvWatchlist)
+def _watchlist_added(sender, instance, created, **kwargs):
+    """Say once that a member means to watch this, and never take it back here.
+
+    Only on creation: the row carries nothing that can change, so a second save
+    has nothing new to tell anybody. There is no ``post_delete`` twin on purpose —
+    see the module docstring.
+    """
+    if not created:
+        return
+    profile = getattr(instance.user, "userprofile", None)
+    _upsert_tv_note(
+        instance.user,
+        instance,
+        wire_state=SHELF_STATE_TO_WIRE["watchlist"],
+        verb=STATE_VERBS["watchlist"],
+        watched_date=None,
+        publish=_publish_standing(profile, is_watchlist=True),
+    )
+
+
+# --- Progress: the fact (watching / watched / dropped) ----------------------
+
+
+@receiver(pre_save, sender=TvProgress)
+def _store_previous_progress(sender, instance, **kwargs):
     if not instance.pk:
-        instance._prev = (None, None, "")
+        instance._prev = None
         return
     try:
-        prev = TvShelf.objects.get(pk=instance.pk)
-        instance._prev = (prev.state, prev.rating, prev.review)
-    except TvShelf.DoesNotExist:
-        instance._prev = (None, None, "")
+        instance._prev = TvProgress.objects.get(pk=instance.pk).state
+    except TvProgress.DoesNotExist:
+        instance._prev = None
 
 
-@receiver(post_save, sender=TvShelf)
-def _shelf_changed(sender, instance, created, **kwargs):
-    prev = getattr(instance, "_prev", (None, None, ""))
-    if not created and prev == (instance.state, instance.rating, instance.review):
+@receiver(post_save, sender=TvProgress)
+def _progress_changed(sender, instance, created, **kwargs):
+    prev = getattr(instance, "_prev", None)
+    if not created and prev == instance.state:
         return
     # A watched standing always rides with a viewing (:class:`TvWatch`), which is
     # the note that carries it — with its date, grade and review — the way a film's
-    # durable note is its ``Watched`` review, not a bare standing. Emitting a shelf
-    # note here as well would federate the same viewing twice, so a watched shelf
+    # durable note is its ``Watched`` review, not a bare standing. Emitting a
+    # standing note here as well would federate the same viewing twice, so it
     # stays silent and lets the viewing speak for it.
-    if instance.state == TvShelf.WATCHED:
+    if instance.state == TvProgress.WATCHED:
         return
     profile = getattr(instance.user, "userprofile", None)
     _upsert_tv_note(
@@ -243,12 +280,12 @@ def _shelf_changed(sender, instance, created, **kwargs):
         wire_state=SHELF_STATE_TO_WIRE.get(instance.state, ""),
         verb=STATE_VERBS.get(instance.state, "Marked"),
         watched_date=None,
-        publish=_publish_shelf(profile, instance.state),
+        publish=_publish_standing(profile, is_watchlist=False),
     )
 
 
-@receiver(post_delete, sender=TvShelf)
-def _shelf_deleted(sender, instance, **kwargs):
+@receiver(post_delete, sender=TvProgress)
+def _progress_deleted(sender, instance, **kwargs):
     _delete_tv_note(instance.user, instance)
 
 

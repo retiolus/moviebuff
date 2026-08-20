@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-19 08:23+0200\n"
+"POT-Creation-Date: 2026-08-20 22:03+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1703,6 +1703,7 @@ msgstr ""
 
 #: movies/templates/movies/movie_details.html
 #: tv/templates/tv/components/log_card.html
+#: tv/templates/tv/components/log_history.html
 msgid "Remove from watchlist"
 msgstr ""
 
@@ -1892,6 +1893,10 @@ msgid "Mark watched today"
 msgstr ""
 
 #: tv/templates/tv/components/log_card.html
+msgid "Watch it again"
+msgstr ""
+
+#: tv/templates/tv/components/log_card.html
 msgid "Remove from watched"
 msgstr ""
 
@@ -2032,7 +2037,7 @@ msgid "That show could not be found."
 msgstr ""
 
 #: tv/views.py
-msgid "That shelf change could not be applied."
+msgid "That change could not be applied."
 msgstr ""
 
 #: tv/views.py

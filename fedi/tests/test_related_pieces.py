@@ -28,7 +28,7 @@ from fedi.services.pieces import (
     related_pieces,
 )
 from movies.models import Movie, Watched, Watchlist
-from tv.models import TvEpisode, TvSeason, TvShelf, TvShow, TvWatch
+from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch, TvWatchlist
 
 
 def piece_types(note: dict) -> list[str]:
@@ -206,14 +206,19 @@ class TvMarkPiecesTests(PublishingTestCase):
         self.assertEqual(piece_types(self.last_note()), [STATUS_TYPE, RATING_TYPE, COMMENT_TYPE])
 
     def test_a_show_meant_to_be_watched_makes_one(self):
-        TvShelf.objects.create(user=self.user, show=self.show, state=TvShelf.WATCHLIST)
+        # An intention now has a table of its own, and the wire word did not move
+        # with it: what leaves this server for a show on the list is the same
+        # ``wishlist`` a film's watchlist entry has always sent.
+        TvWatchlist.objects.create(user=self.user, show=self.show)
         note = self.last_note()
 
         self.assertEqual(piece_types(note), [STATUS_TYPE])
         self.assertEqual(piece_of(note, STATUS_TYPE)["status"], WIRE_WISHLIST)
 
     def test_a_show_under_way_says_so(self):
-        TvShelf.objects.create(user=self.user, show=self.show, state=TvShelf.WATCHING)
+        # The fact axis, read off the other table; a standing a member sets by
+        # hand still says ``progress`` on the wire.
+        TvProgress.objects.create(user=self.user, show=self.show, state=TvProgress.WATCHING)
 
         self.assertEqual(piece_of(self.last_note(), STATUS_TYPE)["status"], "progress")
 
@@ -275,7 +280,7 @@ class OneWorkPerNoteTests(PublishingTestCase):
         self.assertNamesOneWork(self.last_note())
 
     def test_a_show_mark_names_the_show_and_nothing_under_it(self):
-        TvShelf.objects.create(user=self.user, show=self.show, state=TvShelf.WATCHLIST)
+        TvWatchlist.objects.create(user=self.user, show=self.show)
         self.assertNamesOneWork(self.last_note())
 
     def test_a_season_mark_names_the_season_and_not_its_show(self):

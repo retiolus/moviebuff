@@ -16,11 +16,12 @@ from .models import (
     FediRemoteTvReview,
     TvEpisode,
     TvExternalId,
+    TvProgress,
     TvSeason,
-    TvShelf,
     TvShow,
     TvSourceNumbering,
     TvWatch,
+    TvWatchlist,
     subject_field,
 )
 
@@ -117,16 +118,35 @@ def _from_positional(positional):
 # --- Member tracking reads --------------------------------------------------
 
 
-def shelf_state(user, subject):
-    """Return the member's current shelf state for a subject, or ``None``."""
-    if not user.is_authenticated:
+def progress_state(user, subject):
+    """Return how far the member has got through a show or a season, or ``None``.
+
+    One of the two axes a standing is read along; :func:`in_watchlist` is the
+    other. An episode has neither — it is seen or it is not — so it answers
+    ``None`` rather than raising, because a page renders all three levels through
+    the same card.
+    """
+    if not user.is_authenticated or isinstance(subject, TvEpisode):
         return None
     field = subject_field(subject)
     return (
-        TvShelf.objects.filter(user=user, **{field: subject})
+        TvProgress.objects.filter(user=user, **{field: subject})
         .values_list("state", flat=True)
         .first()
     )
+
+
+def in_watchlist(user, subject) -> bool:
+    """Whether the member means to watch this show or season.
+
+    Independent of :func:`progress_state`: a series watched to the end can sit on
+    the list again to be rewatched, which is the whole reason the two axes were
+    pulled apart. An episode is never on a list.
+    """
+    if not user.is_authenticated or isinstance(subject, TvEpisode):
+        return False
+    field = subject_field(subject)
+    return TvWatchlist.objects.filter(user=user, **{field: subject}).exists()
 
 
 def logged_watch(subject, user):
@@ -155,10 +175,10 @@ def subject_history(subject, user):
     one row per thing that happened, each one something the member can open or
     take back on its own.
 
-    Two tables answer it and no queryset spans both, so the rows are flattened
-    to what the page needs. A viewing is one row; the standing on the shelf is
-    another, and it carries the word it was last set to rather than every word
-    it has ever been — one row per member and subject is all the shelf keeps.
+    Three tables answer it and no queryset spans them, so the rows are flattened
+    to what the page needs. A viewing is one row; each of the two standings is
+    another, and each carries the word it is set to now rather than every word it
+    has ever been — one row per member and subject is all either axis keeps.
     """
     if not user.is_authenticated:
         return []
@@ -166,7 +186,7 @@ def subject_history(subject, user):
     rows = [
         {
             "row": "watch",
-            "state": TvShelf.WATCHED,
+            "state": TvProgress.WATCHED,
             "id": entry.id,
             "when": entry.watched_date,
             "rating": entry.rating,
@@ -175,18 +195,31 @@ def subject_history(subject, user):
         }
         for entry in TvWatch.objects.filter(user=user, **{field: subject})
     ]
-    rows += [
-        {
-            "row": "shelf",
-            "state": shelf.state,
-            "id": shelf.id,
-            "when": shelf.updated_at,
-            "rating": shelf.rating,
-            "review": shelf.review,
-            "note_url": shelf.ap_object_id,
-        }
-        for shelf in TvShelf.objects.filter(user=user, **{field: subject})
-    ]
+    if not isinstance(subject, TvEpisode):
+        rows += [
+            {
+                "row": "progress",
+                "state": entry.state,
+                "id": entry.id,
+                "when": entry.updated_at,
+                "rating": None,
+                "review": "",
+                "note_url": entry.ap_object_id,
+            }
+            for entry in TvProgress.objects.filter(user=user, **{field: subject})
+        ]
+        rows += [
+            {
+                "row": "watchlist",
+                "state": "watchlist",
+                "id": entry.id,
+                "when": entry.added_date,
+                "rating": None,
+                "review": "",
+                "note_url": entry.ap_object_id,
+            }
+            for entry in TvWatchlist.objects.filter(user=user, **{field: subject})
+        ]
     # Two things can land on the same day; the rest of the key settles it, so the
     # order is the same on every page load rather than whatever the merge did.
     rows.sort(key=lambda row: (row["when"], row["row"], row["id"]))
@@ -403,8 +436,10 @@ def marked_watched_on(user, subject):
     )
     if day is not None:
         return day
+    if isinstance(subject, TvEpisode):
+        return None
     return (
-        TvShelf.objects.filter(user=user, state=TvShelf.WATCHED, **{field: subject})
+        TvProgress.objects.filter(user=user, state=TvProgress.WATCHED, **{field: subject})
         .values_list("updated_at", flat=True)
         .first()
     )
@@ -562,44 +597,60 @@ def watched_episode_counts(user, show):
     return {row["episode__season"]: row["n"] for row in rows}
 
 
-def shelved_shows(user, states):
-    """Map each show a member has marked to when they last marked any part of it.
+def progressed_shows(user, states):
+    """Map each show a member stands somewhere on to when that standing last moved.
 
-    A member marks a series wherever they happen to be — the show as a whole, a
-    season of it, an episode of it — and all three say the same thing about the
-    series. Reading only the show's own mark missed a series whose seasons were
-    the thing marked, which is how most of them get marked.
+    A member's standing is recorded wherever they happen to be — the show as a
+    whole, or a season of it — and both say the same thing about the series.
+    Reading only the show's own row missed a series whose seasons were the thing
+    marked, which is how most of them get marked.
     """
     rows = (
-        TvShelf.objects.filter(user=user, state__in=states)
-        .annotate(owner=Coalesce("show_id", "season__show_id", "episode__season__show_id"))
+        TvProgress.objects.filter(user=user, state__in=states)
+        .annotate(owner=Coalesce("show_id", "season__show_id"))
         .values("owner")
         .annotate(latest=Max("updated_at"))
     )
     return {row["owner"]: row["latest"] for row in rows}
 
 
-def _held_off_watched(user):
-    """The shows a member's own mark keeps off the watched shelf.
+def watchlisted_shows(user):
+    """Map each show a member means to watch to when they said so.
 
-    Only a mark on the series as a whole does: saying "I mean to watch this" or
-    "I gave up on this" about the series outranks anything under it.
+    A season set aside stands for its series here: the profile lists series, and
+    someone who put season 2 on their list means to watch that series.
+    """
+    rows = (
+        TvWatchlist.objects.filter(user=user)
+        .annotate(owner=Coalesce("show_id", "season__show_id"))
+        .values("owner")
+        .annotate(latest=Max("added_date"))
+    )
+    return {row["owner"]: row["latest"] for row in rows}
+
+
+def _held_off_watched(user):
+    """The shows a member's own decision keeps off the watched shelf.
+
+    Only giving up on the series as a whole does, and only said about the series:
+    that is a decision no count can notice, so nothing under it may overrule it.
+    Meaning to watch something no longer belongs here — an intention and a fact
+    are two axes now, and a series can truthfully be on the list and under way at
+    once.
     """
     return set(
-        TvShelf.objects.filter(
+        TvProgress.objects.filter(
             user=user,
             show__isnull=False,
-            state__in=(TvShelf.WATCHLIST, TvShelf.DROPPED),
+            state=TvProgress.DROPPED,
         ).values_list("show_id", flat=True)
     )
 
 
-# The two standings a member's own page reads a show under, next to their films:
-# a show watched or under way sits with the films they have seen, a show wished
-# for with the films they mean to. A show's standing is what its shelf says —
-# the same manual mark the rest of the section keeps, never derived from logs.
-WATCHED_SHELF_STATES = (TvShelf.WATCHED, TvShelf.WATCHING)
-WATCHLIST_SHELF_STATES = (TvShelf.WATCHLIST,)
+# The standings a member's own page reads a show under, next to their films: a
+# show watched or under way sits with the films they have seen. What the list
+# holds is read from the other axis, by :func:`watchlisted_shows`.
+WATCHED_SHELF_STATES = (TvProgress.WATCHED, TvProgress.WATCHING)
 
 
 def remote_reviews(subject):
@@ -720,7 +771,7 @@ def watched_shows(user):
     said about the series as a whole still outranks it — a series they mean to
     watch, or gave up on, stays where they put it.
     """
-    marked = shelved_shows(user, WATCHED_SHELF_STATES)
+    marked = progressed_shows(user, WATCHED_SHELF_STATES)
     for show_id, seen in latest_watch_dates(user).items():
         marked.setdefault(show_id, seen)
     for show_id in _held_off_watched(user):
@@ -731,10 +782,9 @@ def watched_shows(user):
 def watchlist_shows(user):
     """Return the shows a member means to watch, and when they said so.
 
-    A series they have since started watching is no longer one they mean to
-    watch, wherever the mark that says so happens to sit.
+    Read straight off the intention axis, and no longer narrowed by what they
+    have since watched: the two are independent, so a series finished last year
+    and put back on the list to rewatch belongs on both. Taking it off the list
+    is the member's own gesture, which the interface offers rather than performs.
     """
-    marked = shelved_shows(user, WATCHLIST_SHELF_STATES)
-    for show, _when in watched_shows(user):
-        marked.pop(show.id, None)
-    return _dated(user, marked)
+    return _dated(user, watchlisted_shows(user))

@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-19 08:23+0200\n"
+"POT-Creation-Date: 2026-08-20 22:02+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -1773,6 +1773,7 @@ msgstr "Marquer simplement comme vu aujourd'hui"
 
 #: movies/templates/movies/movie_details.html
 #: tv/templates/tv/components/log_card.html
+#: tv/templates/tv/components/log_history.html
 msgid "Remove from watchlist"
 msgstr "Retirer de la liste à voir"
 
@@ -1963,6 +1964,10 @@ msgid "Mark watched today"
 msgstr "Marquer comme vu aujourd'hui"
 
 #: tv/templates/tv/components/log_card.html
+msgid "Watch it again"
+msgstr "Ajouter à revoir"
+
+#: tv/templates/tv/components/log_card.html
 msgid "Remove from watched"
 msgstr "Retirer des vus"
 
@@ -2103,8 +2108,8 @@ msgid "That show could not be found."
 msgstr "Cette série est introuvable."
 
 #: tv/views.py
-msgid "That shelf change could not be applied."
-msgstr "Ce changement d'étagère n'a pas pu être appliqué."
+msgid "That change could not be applied."
+msgstr "Ce changement n'a pas pu être appliqué."
 
 #: tv/views.py
 msgid "Viewing removed."

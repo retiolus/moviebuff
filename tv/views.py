@@ -26,18 +26,19 @@ from fedi.utils import wants_activitypub
 from moviebuff.facts import show_facts
 from movies.utils import tmdb_poster_url
 
-from .forms import TvMarkWatchedForm, TvShelfForm, TvWatchForm
-from .models import TvEpisode, TvSeason, TvShelf, TvShow, TvWatch, subject_field
+from .forms import TvMarkWatchedForm, TvProgressForm, TvWatchForm
+from .models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch, subject_field
 from .selectors import (
     episode_logs,
+    in_watchlist,
     logged_watch,
     member_rating,
     new_episodes_for,
+    progress_state,
     remote_rating,
     remote_reviews,
     season_progress,
     season_rating,
-    shelf_state,
     show_progress,
     show_rating,
     subject_history,
@@ -47,12 +48,14 @@ from .selectors import (
 )
 from .services import (
     carry_completion_up,
-    clear_shelf,
+    clear_progress,
+    clear_watchlist,
     ensure_season,
     ensure_show,
     quick_watch,
-    set_shelf,
+    set_progress,
     set_watched,
+    set_watchlist,
     show_more_at,
     tv_rating_strip,
     tv_ratings_fetch,
@@ -105,7 +108,7 @@ def tv_show(request, show_id):
         season.poster_url = tmdb_poster_url(season.tmdb_poster_path, size="w185")
 
     watched, total = show_progress(request.user, show)
-    state = shelf_state(request.user, show)
+    state = progress_state(request.user, show)
     direct_average, direct_count = member_rating(show)
     rolled, rolled_children = show_rating(show, direct=(direct_average, direct_count))
     return render(
@@ -117,6 +120,7 @@ def tv_show(request, show_id):
             "subject_id": show.id,
             "seasons": seasons,
             "state": state,
+            "in_watchlist": in_watchlist(request.user, show),
             "progress_watched": watched,
             "progress_total": total,
             "own_log": _own_log(request, show),
@@ -156,7 +160,7 @@ def tv_season(request, show_id, season_number):
         episode.still_url = tmdb_poster_url(episode.tmdb_still_path, size="w185")
 
     watched, total = season_progress(request.user, season)
-    state = shelf_state(request.user, season)
+    state = progress_state(request.user, season)
     direct_average, direct_count = member_rating(season)
     rolled, rolled_children = season_rating(season, direct=(direct_average, direct_count))
     return render(
@@ -170,6 +174,7 @@ def tv_season(request, show_id, season_number):
             "level": "season",
             "subject_id": season.id,
             "state": state,
+            "in_watchlist": in_watchlist(request.user, season),
             "progress_watched": watched,
             "progress_total": total,
             "own_log": _own_log(request, season),
@@ -196,7 +201,6 @@ def tv_episode(request, episode_id):
     if _wants_ap(request):
         return _ap_document(episode, "episode")
     episode.still_url = tmdb_poster_url(episode.tmdb_still_path, size="w300")
-    state = shelf_state(request.user, episode)
     direct_average, direct_count = member_rating(episode)
     return render(
         request,
@@ -208,7 +212,8 @@ def tv_episode(request, episode_id):
             "show": episode.season.show,
             "level": "episode",
             "subject_id": episode.id,
-            "state": state,
+            "state": None,
+            "in_watchlist": False,
             "own_log": _own_log(request, episode),
             "diary": list(_diary(request, episode)),
             "history": subject_history(episode, request.user),
@@ -220,7 +225,7 @@ def tv_episode(request, episode_id):
             "rating_rolled_children": False,
             "ratings_url": reverse("tv_ratings", args=["episode", episode.id]),
             **tv_rating_strip(episode, "episode"),
-            **_mark_context(request.user, episode, state, 0, 0),
+            **_mark_context(request.user, episode, None, 0, 0),
         },
     )
 
@@ -245,21 +250,40 @@ def tv_ratings(request, level, subject_id):
 
 @login_required
 @require_POST
-def tv_set_shelf(request, level, subject_id):
-    subject = _get_subject(level, subject_id)
-    form = TvShelfForm(request.POST)
+def tv_set_progress(request, level, subject_id):
+    """Set where the member stands on a show or a season, by hand."""
+    subject = _get_container(level, subject_id)
+    form = TvProgressForm(request.POST)
     if form.is_valid():
-        set_shelf(request.user, subject, form.cleaned_data["state"])
+        set_progress(request.user, subject, form.cleaned_data["state"])
     else:
-        messages.error(request, _("That shelf change could not be applied."))
+        messages.error(request, _("That change could not be applied."))
     return redirect(_subject_url(subject))
 
 
 @login_required
 @require_POST
-def tv_clear_shelf(request, level, subject_id):
-    subject = _get_subject(level, subject_id)
-    clear_shelf(request.user, subject)
+def tv_clear_progress(request, level, subject_id):
+    subject = _get_container(level, subject_id)
+    clear_progress(request.user, subject)
+    return redirect(_subject_url(subject))
+
+
+@login_required
+@require_POST
+def tv_watchlist_add(request, level, subject_id):
+    """Put a show or a season on the member's watchlist — the intention axis."""
+    subject = _get_container(level, subject_id)
+    set_watchlist(request.user, subject)
+    return redirect(_subject_url(subject))
+
+
+@login_required
+@require_POST
+def tv_watchlist_remove(request, level, subject_id):
+    """Take it back off, silently: what was published stays published."""
+    subject = _get_container(level, subject_id)
+    clear_watchlist(request.user, subject)
     return redirect(_subject_url(subject))
 
 
@@ -403,7 +427,7 @@ def _mark_context(user, subject, state, watched, total):
     # A season watched through the show carries no shelf of its own, so a complete
     # progress reads as watched too. A standing the member set by hand (watching,
     # dropped) is left to speak for itself rather than overridden by the count.
-    is_watched = state == TvShelf.WATCHED or (not state and bool(total) and watched >= total)
+    is_watched = state == TvProgress.WATCHED or (not state and bool(total) and watched >= total)
     return {
         "mark_form": TvMarkWatchedForm(initial=_mark_initial(user, subject))
         if user.is_authenticated
@@ -530,6 +554,18 @@ def _get_subject(level, subject_id):
     if model is None:
         raise Http404("Unknown subject level")
     return get_object_or_404(model, pk=subject_id)
+
+
+def _get_container(level, subject_id):
+    """Resolve a show or a season, refusing an episode outright.
+
+    The two standings are about containers, and no interface offers either on an
+    episode. A hand-made POST asking for one is answered with a 404 rather than
+    the ``TypeError`` :func:`~tv.models.container_field` would raise deeper in.
+    """
+    if level == "episode":
+        raise Http404("An episode holds no shelf of its own")
+    return _get_subject(level, subject_id)
 
 
 def _subject_url(subject):

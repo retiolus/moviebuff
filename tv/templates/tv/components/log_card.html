@@ -6,8 +6,8 @@ where there is script, its own page otherwise). "Watching" and "Dropped" are
 secondary and offered only once they mean something — never a bare "give up" on a
 show not started. A season watched through its show carries no shelf of its own,
 so `is_watched` reads a complete progress as watched too. Reads level, subject_id,
-state, is_watched, own_log, progress_watched, progress_total, new_episodes and
-history.
+state, in_watchlist, is_watched, own_log, progress_watched, progress_total,
+new_episodes and history.
 {% endcomment %}
 <section class="card" aria-labelledby="tv-log-title">
   <div class="card-body">
@@ -75,17 +75,19 @@ history.
           </form>
         {% endif %}
 
-        {% if level != 'episode' and not is_watched %}
-          {# The watchlist, only while unwatched — a show seen is not a plan. #}
-          {% if state == 'watchlist' %}
-            <form method="post" action="{% url 'tv_clear_shelf' level subject_id %}">{% csrf_token %}
+        {% if level != 'episode' %}
+          {% comment %}The watchlist is the other axis, not a stage of this one:
+          it says what the member means to watch, so a series they have already
+          seen can go back on it to be rewatched.{% endcomment %}
+          {% if in_watchlist %}
+            <form method="post" action="{% url 'tv_watchlist_remove' level subject_id %}">{% csrf_token %}
               <button class="btn btn-outline-secondary btn-sm w-100">{% translate "Remove from watchlist" %}</button>
             </form>
           {% else %}
-            <form method="post" action="{% url 'tv_set_shelf' level subject_id %}">{% csrf_token %}
-              <input type="hidden" name="state" value="watchlist">
+            <form method="post" action="{% url 'tv_watchlist_add' level subject_id %}">{% csrf_token %}
               <button class="btn btn-outline-secondary btn-sm w-100">
-                <i class="bi bi-bookmark me-1" aria-hidden="true"></i>{% translate "Add to watchlist" %}
+                <i class="bi bi-bookmark me-1" aria-hidden="true"></i>
+                {% if is_watched %}{% translate "Watch it again" %}{% else %}{% translate "Add to watchlist" %}{% endif %}
               </button>
             </form>
           {% endif %}
@@ -100,20 +102,20 @@ history.
             </form>
           {% else %}
             {% if state != 'watching' %}
-              <form method="post" action="{% url 'tv_set_shelf' level subject_id %}">{% csrf_token %}
+              <form method="post" action="{% url 'tv_set_progress' level subject_id %}">{% csrf_token %}
                 <input type="hidden" name="state" value="watching">
                 <button class="btn btn-link btn-sm p-0 text-secondary">
                   {% if state == 'dropped' %}{% translate "Resume watching" %}{% else %}{% translate "Start watching" %}{% endif %}
                 </button>
               </form>
             {% else %}
-              <form method="post" action="{% url 'tv_set_shelf' level subject_id %}">{% csrf_token %}
+              <form method="post" action="{% url 'tv_set_progress' level subject_id %}">{% csrf_token %}
                 <input type="hidden" name="state" value="dropped">
                 <button class="btn btn-link btn-sm p-0 text-secondary">{% translate "Give up on it" %}</button>
               </form>
             {% endif %}
             {% if state == 'watching' or state == 'dropped' %}
-              <form method="post" action="{% url 'tv_clear_shelf' level subject_id %}">{% csrf_token %}
+              <form method="post" action="{% url 'tv_clear_progress' level subject_id %}">{% csrf_token %}
                 <button class="btn btn-link btn-sm p-0 text-secondary">{% translate "Remove from shelf" %}</button>
               </form>
             {% endif %}

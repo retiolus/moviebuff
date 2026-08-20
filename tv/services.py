@@ -37,10 +37,12 @@ from .models import (
     CANONICAL_PROVIDERS,
     TvEpisode,
     TvExternalId,
+    TvProgress,
     TvSeason,
-    TvShelf,
     TvShow,
     TvWatch,
+    TvWatchlist,
+    container_field,
     subject_field,
 )
 from .selectors import logged_watch
@@ -343,24 +345,49 @@ def _remember_show_ids(show, external_ids):
 # --- Tracking writes --------------------------------------------------------
 
 
-def set_shelf(user, subject, state):
-    """Set ``user``'s manual shelf state for ``subject``.
+def set_watchlist(user, subject):
+    """Put a show or a season on ``user``'s watchlist — the intention axis.
 
-    State only, and never touched by anything else: logging a viewing does not
-    move a shelf a member set by hand. Progress is derived from viewings for
-    display; the shelf is theirs to advance.
+    Idempotent, and independent of how far they have got: a series watched to the
+    end can be set aside again to be rewatched, which is exactly what one column
+    holding both could never say. An episode is refused by
+    :func:`~tv.models.container_field` — one sets a series aside, not an S3E7.
     """
-    field = subject_field(subject)
-    shelf, _ = TvShelf.objects.update_or_create(
+    field = container_field(subject)
+    entry, _ = TvWatchlist.objects.get_or_create(user=user, **{field: subject})
+    return entry
+
+
+def clear_watchlist(user, subject):
+    """Take a show or a season off ``user``'s watchlist, without saying so.
+
+    Deliberately silent on the wire: no receiver turns this into a ``Delete``.
+    What the member said when they added it was true when they said it, and
+    changing their mind later is not a reason to reach into everybody else's
+    server and unsay it. The note stays where it was published; only this row,
+    and the list it drew, go away.
+    """
+    field = container_field(subject)
+    TvWatchlist.objects.filter(user=user, **{field: subject}).delete()
+
+
+def set_progress(user, subject, state):
+    """Set ``user``'s standing on a show or a season — the fact axis.
+
+    Set by hand today, at every level it applies to. An episode has none: it is
+    seen or it is not, and the viewing says so.
+    """
+    field = container_field(subject)
+    entry, _ = TvProgress.objects.update_or_create(
         user=user, defaults={"state": state}, **{field: subject}
     )
-    return shelf
+    return entry
 
 
-def clear_shelf(user, subject):
-    """Remove ``user``'s shelf entry for ``subject`` if there is one."""
-    field = subject_field(subject)
-    TvShelf.objects.filter(user=user, **{field: subject}).delete()
+def clear_progress(user, subject):
+    """Remove ``user``'s standing on ``subject`` if there is one."""
+    field = container_field(subject)
+    TvProgress.objects.filter(user=user, **{field: subject}).delete()
 
 
 def quick_watch(user, subject):
@@ -427,17 +454,17 @@ def set_watched(
     # An episode carries no shelf in the interface; its viewing is the mark. A
     # show or a season stands on its shelf, which the profile reads — unless the
     # member has already put it somewhere themselves and this is only filling in.
-    if not isinstance(subject, TvEpisode) and not (fill_only and _already_shelved(user, subject)):
-        set_shelf(user, subject, TvShelf.WATCHED)
+    if not isinstance(subject, TvEpisode) and not (fill_only and _already_tracked(user, subject)):
+        set_progress(user, subject, TvProgress.WATCHED)
     if not fill_only:
         # Not for an import: it promised the date already on a viewing stands.
         carry_completion_up(user, subject)
     return watch
 
 
-def _already_shelved(user, subject) -> bool:
-    """Whether the member has already put this subject somewhere themselves."""
-    return TvShelf.objects.filter(user=user, **{subject_field(subject): subject}).exists()
+def _already_tracked(user, subject) -> bool:
+    """Whether the member already holds a standing on this subject themselves."""
+    return TvProgress.objects.filter(user=user, **{container_field(subject): subject}).exists()
 
 
 def unmark_watched(user, subject):
@@ -456,7 +483,8 @@ def unmark_watched(user, subject):
         # tick has no note to delete, so a child sweep stays silent.
         watch.delete()
     _clear_bare_ticks_under(user, subject)
-    clear_shelf(user, subject)
+    if not isinstance(subject, TvEpisode):
+        clear_progress(user, subject)
 
 
 # --- A finished season is dated by the day it was finished -------------------
