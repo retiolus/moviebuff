@@ -456,7 +456,7 @@ def _seasons_under(user, subject):
     if not isinstance(subject, TvShow):
         return None
     seasons = TvSeason.objects.filter(show=subject)
-    if not _progress_includes_specials(user):
+    if not progress_includes_specials(user):
         seasons = seasons.exclude(season_number=0)
     return seasons
 
@@ -557,7 +557,7 @@ def show_progress(user, show):
     counted or not by the member's own setting, so a show watched but for its
     specials can read complete.
     """
-    include_specials = _progress_includes_specials(user)
+    include_specials = progress_includes_specials(user)
     total = show_episode_total(show, include_specials=include_specials)
     return _progress_under(user, show), total
 
@@ -575,8 +575,12 @@ def show_episode_total(show, *, include_specials=True):
     return sum(max(row["episode_count"], row["ingested"]) for row in rows)
 
 
-def _progress_includes_specials(user):
-    """Whether a member counts a show's specials in its progress (default no)."""
+def progress_includes_specials(user):
+    """Whether a member counts a show's specials in its progress (default no).
+
+    Read by the roll-up as well as by the bars, so that what a series has to hold
+    to count as finished is the same question the progress bar answers.
+    """
     profile = getattr(user, "userprofile", None) if user.is_authenticated else None
     return bool(getattr(profile, "progress_includes_specials", False))
 

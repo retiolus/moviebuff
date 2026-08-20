@@ -476,14 +476,20 @@ class TvWatchlist(SubjectMixin, models.Model):
 class TvProgress(SubjectMixin, models.Model):
     """How far a member has got through a show or a season — a fact, not a wish.
 
-    The other axis: where a member stands on a container, kept in one column so
-    every shelf, profile and card reads it rather than counting episodes for each
-    of two hundred series. ``watching`` and ``watched`` are meant to be worked out
-    from the viewings underneath and written here; today they are still set by
-    hand, and nothing derives them yet.
+    The other axis: where a member stands on a container, worked out from the
+    episode viewings underneath and kept in one column so every shelf, profile and
+    card reads it rather than counting episodes for each of two hundred series.
+    :func:`tv.services.recompute_progress` is the writer that derives it, after
+    every write that moves an episode; ``rebuild_tv_progress`` rebuilds the lot.
 
-    ``dropped`` is the one that will always be set by hand: giving up is a
-    decision, not something a count can notice.
+    ``derived`` is what tells the two apart, and it earns its column at the moment
+    a member unticks their last episode. Without it the row left behind cannot say
+    whether ``watching`` was a count nobody is left to support — and so should go —
+    or a sentence the member typed, which nothing under it may take back.
+
+    A count always outranks the word once there is something to count: watching an
+    episode of a series marked ``dropped`` says plainly enough that it was not
+    dropped after all.
 
     There is no ``watchlist`` here any more — that is an intention and lives in
     :class:`TvWatchlist` — and no rating or review either: those sat on this table
@@ -519,8 +525,11 @@ class TvProgress(SubjectMixin, models.Model):
         related_name="progress_entries",
     )
     state = models.CharField(max_length=10, choices=STATE_CHOICES)
-    # Federation linkage. A watched standing never publishes: reaching the end of
-    # a season is said by the viewing that got there, not by this row.
+    # Whether a count wrote this or a member did — see the class docstring. A row
+    # written by hand is left alone until an episode moves under it.
+    derived = models.BooleanField(default=False)
+    # Federation linkage. A derived standing never publishes: the viewing that got
+    # there is the statement, and saying it twice would be one note too many.
     fedi_review_uuid = models.UUIDField(null=True, blank=True, editable=False)
     ap_object_id = models.URLField(blank=True, default="", editable=False)
     activity = models.ForeignKey(

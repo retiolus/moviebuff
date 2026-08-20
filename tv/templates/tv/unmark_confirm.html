@@ -1,0 +1,55 @@
+{% extends 'moviebuff/base.html' %}
+{% load i18n static tv_tags %}
+
+{% block page_title %}{% blocktranslate with label=subject_label %}Remove {{ label }} from watched{% endblocktranslate %}{% endblock %}
+
+{% comment %}Asks before an unmark destroys something the member wrote.
+
+A bare tick comes off in one press from the season page; this page exists only
+for a viewing carrying a grade or a review, which the sweep would take with it
+along with the note that published it. A page rather than a scripted dialog,
+because a form is the one control that asks a question with scripting off.
+{% endcomment %}
+
+{% block breadcrumb %}
+{% translate "Remove from watched" as here %}
+{% include 'moviebuff/components/breadcrumb.html' with crumbs=trail current=here %}
+{% endblock %}
+
+{% block head_extra %}<link href="{% static 'tv/tv.css' %}" rel="stylesheet">{% endblock %}
+
+{% block content %}
+<div class="tv-page container-lg">
+  <div class="row justify-content-center">
+    <div class="col-12 col-md-8 col-lg-6">
+      <section aria-labelledby="tv-unmark-title">
+        <h1 id="tv-unmark-title" class="h4 mb-3">
+          {% blocktranslate with label=subject_label %}Remove {{ label }} from watched?{% endblocktranslate %}
+        </h1>
+
+        <p>{% blocktranslate count counter=viewings|length %}This deletes the viewing you logged, with what you wrote about it and the post that carried it.{% plural %}This deletes the {{ counter }} viewings you logged, with what you wrote about them and the posts that carried them.{% endblocktranslate %}</p>
+
+        <ul class="list-unstyled border rounded p-3 mb-4">
+          {% for viewing in viewings %}
+            <li class="{% if not forloop.last %}mb-3 pb-3 border-bottom{% endif %}">
+              <p class="mb-1 d-flex align-items-center gap-2 flex-wrap">
+                <time class="text-secondary" datetime="{{ viewing.watched_date|date:'c' }}">{{ viewing.watched_date|date:"DATE_FORMAT" }}</time>
+                {% if viewing.rating is not None %}{% stars viewing.rating %}{% endif %}
+              </p>
+              {% if viewing.review %}<p class="mb-0 text-secondary">{{ viewing.review }}</p>{% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+
+        <div class="d-flex gap-3 align-items-center">
+          <form method="post" action="{% url 'tv_unmark_watched' level subject_id %}">
+            {% csrf_token %}
+            <button class="btn btn-danger">{% translate "Remove from watched" %}</button>
+          </form>
+          <a class="btn btn-link" href="{{ back_url }}">{% translate "Keep it" %}</a>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+{% endblock %}

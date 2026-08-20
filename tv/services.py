@@ -15,7 +15,7 @@ import requests
 from django.conf import settings
 from django.core.cache import cache
 from django.db import IntegrityError, transaction
-from django.db.models import Max
+from django.db.models import Count, Max
 from django.utils import timezone
 
 from connectors.tmdb_connector import TMDbConnector
@@ -45,7 +45,7 @@ from .models import (
     container_field,
     subject_field,
 )
-from .selectors import logged_watch
+from .selectors import logged_watch, progress_includes_specials
 
 # A show already read from TMDB within this window is served from the database
 # rather than fetched again, the way the movie page treats its own freshness.
@@ -372,14 +372,16 @@ def clear_watchlist(user, subject):
 
 
 def set_progress(user, subject, state):
-    """Set ``user``'s standing on a show or a season — the fact axis.
+    """Set ``user``'s standing on a show or a season by hand — the fact axis.
 
-    Set by hand today, at every level it applies to. An episode has none: it is
+    What a member types, as opposed to what :func:`recompute_progress` counts.
+    It is recorded as theirs, so unticking the last episode under it later does
+    not sweep away a sentence nobody derived. An episode has no standing: it is
     seen or it is not, and the viewing says so.
     """
     field = container_field(subject)
     entry, _ = TvProgress.objects.update_or_create(
-        user=user, defaults={"state": state}, **{field: subject}
+        user=user, defaults={"state": state, "derived": False}, **{field: subject}
     )
     return entry
 
@@ -387,7 +389,135 @@ def set_progress(user, subject, state):
 def clear_progress(user, subject):
     """Remove ``user``'s standing on ``subject`` if there is one."""
     field = container_field(subject)
-    TvProgress.objects.filter(user=user, **{field: subject}).delete()
+    for entry in TvProgress.objects.filter(user=user, **{field: subject}):
+        entry.delete()
+
+
+# --- Where a member stands, counted from the episodes underneath -------------
+
+
+def recompute_progress(user, subject) -> None:
+    """Work the standing out again for every container ``subject`` sits in.
+
+    The roll-up. Ticking an episode is a fact about its season and about its
+    series too, and reading that back by counting episodes on every shelf page
+    would cost a query per series; so it is counted once, here, after each write
+    that moves an episode, and stored.
+
+    It runs upwards only. A season is answered by its own episodes and a show by
+    its seasons', so there is nothing below an episode to ask and nothing above a
+    show to tell — the carry *down* is a separate thing, done by whoever ticks the
+    episodes (:func:`set_watched`, :func:`quick_watch`).
+    """
+    for container in _containers_of(subject):
+        _store_derived_progress(user, container)
+
+
+def _containers_of(subject):
+    """Return the containers a subject's standing is a fact about, innermost first."""
+    if isinstance(subject, TvEpisode):
+        return [subject.season, subject.season.show]
+    if isinstance(subject, TvSeason):
+        return [subject, subject.show]
+    if isinstance(subject, TvShow):
+        return [subject]
+    return []
+
+
+def _store_derived_progress(user, container) -> None:
+    """Write what the episodes say about ``container``, or take back what they said."""
+    state = _counted_state(user, container)
+    field = container_field(container)
+    entry = TvProgress.objects.filter(user=user, **{field: container}).first()
+    if state is None:
+        # Nothing under it is ticked any more. A standing a count put there has
+        # nothing left to stand on and goes; one the member typed is a sentence
+        # only they may take back, so it stays exactly where they left it.
+        if entry is not None and entry.derived:
+            entry.delete()
+        return
+    if entry is not None and entry.state == state:
+        # Already saying the right thing. Left untouched rather than rewritten,
+        # so a member who declared a series watched keeps the declaration as
+        # theirs even when the count agrees with it — and unticking an episode
+        # later takes back a count, never their word.
+        return
+    if entry is not None and not entry.derived and not _may_replace(entry.state, state):
+        return
+    if entry is None:
+        entry = TvProgress(user=user, **{field: container})
+    entry.state = state
+    entry.derived = True
+    entry.save()
+
+
+def _may_replace(said, counted) -> bool:
+    """Whether a counted standing may take the place of one the member typed.
+
+    A count never lowers a declaration. Somebody who marked a series watched from
+    a list that named no episodes has said they finished it; ticking one episode
+    afterwards — a rewatch, a gap filled in — records one more episode seen, and
+    is no reason to tell them they are one in and counting.
+
+    It may raise one, and it may contradict one: watching an episode of a series
+    marked ``dropped`` says plainly enough that it was not dropped after all. What
+    lowers a standing is the member taking their own mark back, or the ticks that
+    held a *counted* standing up being removed — and a counted standing is not
+    what this guard is about.
+    """
+    return not (said == TvProgress.WATCHED and counted == TvProgress.WATCHING)
+
+
+def _counted_state(user, container):
+    """Return what the episodes under ``container`` say, or ``None`` if they say nothing.
+
+    ``watched`` only once every episode the catalogue *announces* has been seen —
+    not merely every episode aired so far. A season still coming out cannot be
+    finished, however up to date a member is, and a series with another episode
+    dated ahead of it cannot either. Being caught up is
+    :func:`~tv.selectors.new_episodes_for`'s business, and it says so without
+    claiming the thing is over.
+    """
+    seen, announced = _seen_and_announced(user, container)
+    if not seen:
+        return None
+    if announced and seen >= announced and not _more_to_come(container):
+        return TvProgress.WATCHED
+    return TvProgress.WATCHING
+
+
+def _seen_and_announced(user, container):
+    """Count the episodes ticked under a container, against the number it holds."""
+    if isinstance(container, TvSeason):
+        seasons = TvSeason.objects.filter(pk=container.pk)
+    else:
+        seasons = TvSeason.objects.filter(show=container)
+        if not progress_includes_specials(user):
+            # A member who counts the specials out of a series is not left short
+            # of finishing it because one aired.
+            seasons = seasons.exclude(season_number=0)
+    seen = (
+        TvWatch.objects.filter(user=user, episode__season__in=seasons)
+        .values("episode")
+        .distinct()
+        .count()
+    )
+    announced = sum(
+        max(row["episode_count"], row["ingested"])
+        for row in seasons.annotate(ingested=Count("episodes")).values("episode_count", "ingested")
+    )
+    return seen, announced
+
+
+def _more_to_come(container) -> bool:
+    """Whether the catalogue says another episode of this series is still due.
+
+    Read at the series, whatever level is asked: TMDB dates what is next for the
+    show, not for the season, and a season cannot be over while the run it belongs
+    to has another episode dated ahead of it.
+    """
+    show = container.show if isinstance(container, TvSeason) else container
+    return show.next_air_date is not None
 
 
 def quick_watch(user, subject):
@@ -396,6 +526,12 @@ def quick_watch(user, subject):
     The fast path for ticking off an episode. Like the movie page's one-tap mark,
     it does not stack a second row on a subject already logged — the log form is
     where a rewatch or an edit goes.
+
+    Aimed at a season or a series it carries down too, ticking every episode that
+    has come out, because saying "I watched this season" while leaving its
+    episodes unticked would leave the progress underneath contradicting the
+    standing above it. What has not aired is never ticked: an episode still to
+    come is not one anybody has seen.
     """
     field = subject_field(subject)
     entry = (
@@ -403,10 +539,31 @@ def quick_watch(user, subject):
         .order_by("-watched_date", "-pk")
         .first()
     )
-    if entry is None:
-        entry = TvWatch.objects.create(user=user, watched_date=timezone.now(), **{field: subject})
-        carry_completion_up(user, subject)
+    if entry is not None:
+        return entry
+    watched_date = timezone.now()
+    _tick_episodes(user, released_episodes_under(subject), watched_date)
+    entry = TvWatch.objects.create(user=user, watched_date=watched_date, **{field: subject})
+    recompute_progress(user, subject)
+    carry_completion_up(user, subject)
     return entry
+
+
+def released_episodes_under(subject):
+    """Every episode of a container that has come out, in airing order.
+
+    What a mark made at the season or the series level ticks off underneath it. An
+    episode with no air date counts as out — the catalogue lists it, so somebody
+    could have seen it — while one dated ahead of today never does.
+    """
+    today = timezone.localdate()
+    if isinstance(subject, TvSeason):
+        episodes = TvEpisode.objects.filter(season=subject)
+    elif isinstance(subject, TvShow):
+        episodes = TvEpisode.objects.filter(season__show=subject)
+    else:
+        return []
+    return list(episodes.exclude(air_date__gt=today))
 
 
 # --- Marking a subject watched, a binge at a time ---------------------------
@@ -450,12 +607,20 @@ def set_watched(
     watched_date = watched_date or timezone.now()
     _tick_episodes(user, episodes_watched, watched_date)
     _untick_episodes(user, episodes_unwatched)
-    watch = _upsert_subject_watch(user, subject, watched_date, rating, review, fill_only=fill_only)
-    # An episode carries no shelf in the interface; its viewing is the mark. A
-    # show or a season stands on its shelf, which the profile reads — unless the
-    # member has already put it somewhere themselves and this is only filling in.
+    # The standing is settled before the viewing is written, not after, because the
+    # note the viewing raises reads it: a season still coming out travels as "as
+    # far as I have got" rather than as "finished", and it can only say so if the
+    # count has already been taken. An episode carries no standing in the
+    # interface — its viewing is the mark — and a member who has already put this
+    # somewhere themselves is left there when this is only filling in.
     if not isinstance(subject, TvEpisode) and not (fill_only and _already_tracked(user, subject)):
-        set_progress(user, subject, TvProgress.WATCHED)
+        recompute_progress(user, subject)
+        if not _already_tracked(user, subject):
+            # Nothing under it to count: a list that named no episodes, or a
+            # season whose episodes the catalogue has never opened. Take the
+            # member at their word rather than leaving them on no shelf at all.
+            set_progress(user, subject, TvProgress.WATCHED)
+    watch = _upsert_subject_watch(user, subject, watched_date, rating, review, fill_only=fill_only)
     if not fill_only:
         # Not for an import: it promised the date already on a viewing stands.
         carry_completion_up(user, subject)
@@ -484,7 +649,12 @@ def unmark_watched(user, subject):
         watch.delete()
     _clear_bare_ticks_under(user, subject)
     if not isinstance(subject, TvEpisode):
+        # Their own word goes first, because they are the one taking it back;
+        # then what survived the sweep is counted again. A season whose episode
+        # three they graded on its own keeps that viewing, so it lands on
+        # "watching" with one seen rather than on nothing at all.
         clear_progress(user, subject)
+    recompute_progress(user, subject)
 
 
 # --- A finished season is dated by the day it was finished -------------------
@@ -575,9 +745,12 @@ def tick_episodes(user, episodes, watched_date=None):
     What :func:`set_watched` does to the leaves under a subject, on its own — for
     a member who stopped a series part-way and whose progress is worth keeping
     even though nothing about the series as a whole is being marked. Their
-    standing on the show is somebody else's business to set.
+    standing on the show follows from those ticks, so it is counted again here.
     """
+    episodes = list(episodes)
     _tick_episodes(user, episodes, watched_date or timezone.now())
+    if episodes:
+        recompute_progress(user, episodes[0])
 
 
 def _tick_episodes(user, episodes, watched_date):

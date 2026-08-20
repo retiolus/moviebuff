@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-20 22:02+0200\n"
+"POT-Creation-Date: 2026-08-20 22:29+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -1940,6 +1940,14 @@ msgid "Episodes watched"
 msgstr "Épisodes vus"
 
 #: tv/templates/tv/components/log_card.html
+msgid "You have started this, and it is still on your watchlist."
+msgstr "Vous avez commencé, et c'est toujours dans votre liste à voir."
+
+#: tv/templates/tv/components/log_card.html
+msgid "Take it off"
+msgstr "L'enlever"
+
+#: tv/templates/tv/components/log_card.html
 #, python-format
 msgid "%(counter)s new episode since you marked this watched"
 msgid_plural "%(counter)s new episodes since you marked this watched"
@@ -1967,7 +1975,7 @@ msgstr "Marquer comme vu aujourd'hui"
 msgid "Watch it again"
 msgstr "Ajouter à revoir"
 
-#: tv/templates/tv/components/log_card.html
+#: tv/templates/tv/components/log_card.html tv/templates/tv/unmark_confirm.html
 msgid "Remove from watched"
 msgstr "Retirer des vus"
 
@@ -2102,6 +2110,35 @@ msgstr "Aucune saison n'est encore cataloguée."
 #: tv/templates/tv/show_detail.html
 msgid "No one has reviewed this yet."
 msgstr "Personne ne l'a encore critiqué."
+
+#: tv/templates/tv/unmark_confirm.html
+#, python-format
+msgid "Remove %(label)s from watched"
+msgstr "Retirer %(label)s des vus"
+
+#: tv/templates/tv/unmark_confirm.html
+#, python-format
+msgid "Remove %(label)s from watched?"
+msgstr "Retirer %(label)s des vus ?"
+
+#: tv/templates/tv/unmark_confirm.html
+#, python-format
+msgid ""
+"This deletes the viewing you logged, with what you wrote about it and the "
+"post that carried it."
+msgid_plural ""
+"This deletes the %(counter)s viewings you logged, with what you wrote about "
+"them and the posts that carried them."
+msgstr[0] ""
+"Cela supprimera le visionnage que vous avez consigné, avec ce que vous en avez "
+"écrit et le post qui le portait."
+msgstr[1] ""
+"Cela supprimera les %(counter)s visionnages que vous avez consignés, avec ce "
+"que vous en avez écrit et les posts qui les portaient."
+
+#: tv/templates/tv/unmark_confirm.html
+msgid "Keep it"
+msgstr "Le garder"
 
 #: tv/views.py
 msgid "That show could not be found."

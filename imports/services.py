@@ -479,6 +479,11 @@ def _put_on_shelf(user, subject, shelf) -> bool:
     :class:`tv.models.TvProgress` — so a list saying "I mean to watch this" and a
     standing the member already reached are not in competition, and each is left
     alone only by a row of its own kind.
+
+    On the fact axis it is a standing the member *typed* that stops this, not a
+    counted one. A list saying "dropped at nineteen of twenty-six" states both
+    things at once, and ticking those nineteen leaves a counted "under way" behind
+    that would otherwise refuse the very word the same row came to record.
     """
     field = "show" if isinstance(subject, TvShow) else "season"
     if shelf == WATCHLIST:
@@ -486,7 +491,7 @@ def _put_on_shelf(user, subject, shelf) -> bool:
             return False
         set_watchlist(user, subject)
         return True
-    if TvProgress.objects.filter(user=user, **{field: subject}).exists():
+    if TvProgress.objects.filter(user=user, derived=False, **{field: subject}).exists():
         return False
     set_progress(user, subject, shelf)
     return True

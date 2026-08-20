@@ -39,6 +39,20 @@ new_episodes and history.
         </div>
       {% endif %}
 
+      {% if in_watchlist and state == 'watching' %}
+        {% comment %}Two axes means a series can sit on the list and be under way
+        at once, which is right for a rewatch and clutter for everything else. So
+        it is offered, never done: taking it off the list says nothing on the wire,
+        and leaving it there is a perfectly good answer.{% endcomment %}
+        <div class="alert alert-light border d-flex align-items-center gap-2 py-2 px-3 small mb-3" role="status">
+          <i class="bi bi-bookmark flex-shrink-0" aria-hidden="true"></i>
+          <span class="me-auto">{% translate "You have started this, and it is still on your watchlist." %}</span>
+          <form method="post" action="{% url 'tv_watchlist_remove' level subject_id %}">{% csrf_token %}
+            <button class="btn btn-link btn-sm p-0 fw-semibold text-nowrap">{% translate "Take it off" %}</button>
+          </form>
+        </div>
+      {% endif %}
+
       {% if new_episodes %}
         {# A finished show that has aired more since: nudge, never a silent lie. #}
         <div class="alert alert-info d-flex align-items-center gap-2 py-2 px-3 small mb-3" role="status">
@@ -97,9 +111,16 @@ new_episodes and history.
       {% if level != 'episode' %}
         <div class="d-flex flex-wrap gap-3 border-top pt-3 mt-3 small">
           {% if is_watched %}
-            <form method="post" action="{% url 'tv_unmark_watched' level subject_id %}">{% csrf_token %}
-              <button class="btn btn-link btn-sm p-0 text-secondary">{% translate "Remove from watched" %}</button>
-            </form>
+            {% comment %}A grade or a review would go with the sweep, so that
+            case asks first, on its own page. A bare mark comes off in one
+            press.{% endcomment %}
+            {% if own_log.rating is not None or own_log.review %}
+              <a class="btn btn-link btn-sm p-0 text-secondary" href="{% url 'tv_unmark_watched' level subject_id %}">{% translate "Remove from watched" %}…</a>
+            {% else %}
+              <form method="post" action="{% url 'tv_unmark_watched' level subject_id %}">{% csrf_token %}
+                <button class="btn btn-link btn-sm p-0 text-secondary">{% translate "Remove from watched" %}</button>
+              </form>
+            {% endif %}
           {% else %}
             {% if state != 'watching' %}
               <form method="post" action="{% url 'tv_set_progress' level subject_id %}">{% csrf_token %}

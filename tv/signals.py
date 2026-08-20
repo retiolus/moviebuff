@@ -10,7 +10,8 @@ a later correction is an ``Update`` of the same note.
 Two silences are deliberate. Taking a series off the watchlist publishes nothing:
 what was said was true when it was said, and changing one's mind is not a reason
 to unsay it on everybody else's server — so no ``post_delete`` is registered for
-that table at all. And a watched standing publishes nothing either: the viewing
+that table at all. And a standing counted from the episodes underneath publishes
+nothing either — neither when it is written nor when it is taken back: the viewing
 that got there is the statement, and saying it twice would be one note too many.
 """
 
@@ -32,6 +33,7 @@ from fedi.services.tv import (
     SHELF_STATE_TO_WIRE,
     WATCH_STATE_FIELD,
     WIRE_COMPLETE,
+    WIRE_PROGRESS,
     show_of,
     tv_identity,
     tv_subject_label,
@@ -39,7 +41,7 @@ from fedi.services.tv import (
 )
 from fedi.utils import AP_CONTEXT, absolute_url, ap_actor, enqueue_fanout
 
-from .models import TvProgress, TvWatch, TvWatchlist
+from .models import TvEpisode, TvProgress, TvSeason, TvWatch, TvWatchlist
 
 PUBLIC = "https://www.w3.org/ns/activitystreams#Public"
 
@@ -266,6 +268,11 @@ def _progress_changed(sender, instance, created, **kwargs):
     prev = getattr(instance, "_prev", None)
     if not created and prev == instance.state:
         return
+    # A standing the episodes decided is not a second statement: whoever ticked
+    # them has already said it, and this row exists so that shelves need not count
+    # episodes to find it out.
+    if instance.derived:
+        return
     # A watched standing always rides with a viewing (:class:`TvWatch`), which is
     # the note that carries it — with its date, grade and review — the way a film's
     # durable note is its ``Watched`` review, not a bare standing. Emitting a
@@ -286,6 +293,11 @@ def _progress_changed(sender, instance, created, **kwargs):
 
 @receiver(post_delete, sender=TvProgress)
 def _progress_deleted(sender, instance, **kwargs):
+    # A counted standing going away is not a retraction — nobody said it, so
+    # there is nothing to unsay. Only a member clearing a standing they set
+    # themselves takes the note down with it.
+    if instance.derived:
+        return
     _delete_tv_note(instance.user, instance)
 
 
@@ -316,11 +328,31 @@ def _watch_logged(sender, instance, created, **kwargs):
     _upsert_tv_note(
         instance.user,
         instance,
-        wire_state=WIRE_COMPLETE,
+        wire_state=_watch_wire_state(instance),
         verb="Watched",
         watched_date=instance.watched_date,
         publish=_publish_watch(profile),
     )
+
+
+def _watch_wire_state(watch):
+    """What a viewing says on the wire: finished, or as far as they have got.
+
+    An episode is atomic — seen or not — so it always travels as finished. A
+    season or a series travels as whatever the count underneath it says, so that
+    marking a run still coming out reads to a peer the way it reads here: up to
+    date, not over. The standing is written before the viewing for this reason.
+    """
+    subject = watch.subject
+    if subject is None or isinstance(subject, TvEpisode):
+        return WIRE_COMPLETE
+    field = "season" if isinstance(subject, TvSeason) else "show"
+    state = (
+        TvProgress.objects.filter(user=watch.user, **{field: subject})
+        .values_list("state", flat=True)
+        .first()
+    )
+    return WIRE_COMPLETE if state == TvProgress.WATCHED else WIRE_PROGRESS
 
 
 @receiver(post_delete, sender=TvWatch)

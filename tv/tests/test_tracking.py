@@ -21,8 +21,13 @@ class ProgressActionTests(TestCase):
         self.user = User.objects.create_user("member", password="pass-for-tests")
         self.client.force_login(self.user)
         self.show = TvShow.objects.create(tmdb_id=1, title="Show")
-        self.season = TvSeason.objects.create(show=self.show, season_number=1)
+        # Three episodes, so that ticking one is genuinely partway through. A
+        # one-episode season would finish on the first tick and hide every rule
+        # about a run under way.
+        self.season = TvSeason.objects.create(show=self.show, season_number=1, episode_count=3)
         self.episode = TvEpisode.objects.create(season=self.season, episode_number=1)
+        TvEpisode.objects.create(season=self.season, episode_number=2)
+        TvEpisode.objects.create(season=self.season, episode_number=3)
 
     def test_setting_a_progress_state_records_it(self):
         response = self.client.post(
@@ -53,13 +58,24 @@ class ProgressActionTests(TestCase):
         self.assertTrue(TvWatchlist.objects.filter(user=self.user, show=self.show).exists())
         self.assertEqual(TvProgress.objects.get(user=self.user, show=self.show).state, "watched")
 
-    def test_logging_a_viewing_never_moves_a_hand_set_progress(self):
-        # Nothing derives a standing yet: an episode ticked off leaves the state
-        # the member typed exactly where they put it.
+    def test_a_count_never_lowers_a_standing_the_member_declared(self):
+        # A series marked watched from a list that named no episodes is one the
+        # member says they finished. Ticking one episode afterwards — a rewatch,
+        # a gap filled in — must not answer "you are one in and counting".
         set_progress(self.user, self.show, TvProgress.WATCHED)
         quick_watch(self.user, self.episode)
-        self.assertEqual(TvProgress.objects.get(user=self.user, show=self.show).state, "watched")
-        self.assertEqual(TvProgress.objects.filter(user=self.user).count(), 1)
+        show_row = TvProgress.objects.get(user=self.user, show=self.show)
+        self.assertEqual(show_row.state, "watched")
+        self.assertFalse(show_row.derived)
+
+    def test_the_season_a_ticked_episode_belongs_to_is_counted(self):
+        # The other half of the same write: whatever the series says, the season
+        # holding the episode now has one seen, and that is a counted standing.
+        set_progress(self.user, self.show, TvProgress.WATCHED)
+        quick_watch(self.user, self.episode)
+        season_row = TvProgress.objects.get(user=self.user, season=self.episode.season)
+        self.assertEqual(season_row.state, "watching")
+        self.assertTrue(season_row.derived)
 
     def test_clearing_a_progress_state(self):
         set_progress(self.user, self.show, TvProgress.WATCHING)

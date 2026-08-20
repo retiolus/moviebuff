@@ -53,6 +53,7 @@ from .services import (
     ensure_season,
     ensure_show,
     quick_watch,
+    recompute_progress,
     set_progress,
     set_watched,
     set_watchlist,
@@ -318,6 +319,8 @@ def tv_delete_watch(request, watch_id):
     entry = get_object_or_404(TvWatch, id=watch_id, user=request.user)
     subject = entry.subject
     entry.delete()
+    # One fewer episode seen is a fact about the season and the series too.
+    recompute_progress(request.user, subject)
     messages.success(request, _("Viewing removed."))
     return redirect(_subject_url(subject))
 
@@ -378,13 +381,50 @@ def tv_mark_watched(request, level, subject_id):
 
 
 @login_required
-@require_POST
 def tv_unmark_watched(request, level, subject_id):
-    """Take a subject back out of watched, deleting the viewing that federated it."""
+    """Take a subject back out of watched, deleting the viewing that federated it.
+
+    A plain tick comes off in one press. A viewing the member graded or wrote
+    about does not: that was a deliberate mark, and the sweep would take the grade,
+    the words and the note that carried them with it. So a GET on a subject holding
+    one asks first, on a page of its own — which is also the only kind of asking
+    that works with scripting off.
+    """
     subject = _get_subject(level, subject_id)
+    if request.method != "POST":
+        deliberate = _deliberate_viewings(request.user, subject)
+        if not deliberate:
+            raise Http404("Nothing here needs confirming")
+        return render(
+            request,
+            "tv/unmark_confirm.html",
+            {
+                "level": level,
+                "subject_id": subject_id,
+                "subject_label": _subject_label(subject),
+                "trail": _subject_trail(subject),
+                "back_url": _subject_url(subject),
+                "viewings": deliberate,
+            },
+        )
     unmark_watched(request.user, subject)
     messages.success(request, _("Removed from watched."))
     return redirect(_subject_url(subject))
+
+
+def _deliberate_viewings(user, subject):
+    """The viewings on ``subject`` itself that carry a grade or a review.
+
+    What an unmark would destroy rather than merely untick. Only the subject's own
+    are counted: unmarking a season spares the graded episodes underneath it, so
+    those are not what the member is about to lose.
+    """
+    field = subject_field(subject)
+    return list(
+        TvWatch.objects.filter(user=user, **{field: subject}).exclude(
+            rating__isnull=True, review=""
+        )
+    )
 
 
 def _picked_episodes(request, subject):
@@ -524,6 +564,7 @@ def _log_viewing(request, subject, entry):
         form = TvWatchForm(request.POST, instance=entry)
         if form.is_valid():
             form.save()
+            recompute_progress(request.user, subject)
             if isinstance(subject, TvEpisode):
                 # A date corrected on an episode moves the season it finished.
                 # A date corrected on the season itself is the member telling us
