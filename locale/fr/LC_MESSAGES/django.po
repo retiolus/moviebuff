@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-20 22:29+0200\n"
+"POT-Creation-Date: 2026-08-20 22:43+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -2018,14 +2018,6 @@ msgid "Specials"
 msgstr "Épisodes spéciaux"
 
 #: tv/templates/tv/components/rating_summary.html
-msgid "Rated through its episodes"
-msgstr "Noté via ses épisodes"
-
-#: tv/templates/tv/components/rating_summary.html
-msgid "episodes included"
-msgstr "épisodes inclus"
-
-#: tv/templates/tv/components/rating_summary.html
 msgid "No member has rated this yet."
 msgstr "Aucun membre ne l'a encore noté."
 
@@ -2130,8 +2122,8 @@ msgid_plural ""
 "This deletes the %(counter)s viewings you logged, with what you wrote about "
 "them and the posts that carried them."
 msgstr[0] ""
-"Cela supprimera le visionnage que vous avez consigné, avec ce que vous en avez "
-"écrit et le post qui le portait."
+"Cela supprimera le visionnage que vous avez consigné, avec ce que vous en "
+"avez écrit et le post qui le portait."
 msgstr[1] ""
 "Cela supprimera les %(counter)s visionnages que vous avez consignés, avec ce "
 "que vous en avez écrit et les posts qui les portaient."

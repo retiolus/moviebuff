@@ -272,147 +272,190 @@ def _outranks(candidate, current):
     )
 
 
-# --- Ratings, member and rolled up ------------------------------------------
+# --- Ratings, folded up the tree -------------------------------------------
+#
+# Every rating figure a page shows is the same measurement of a population: each
+# grader's own grade for the subject, averaged over the graders who have one.
+# What makes a series unlike a film is that somebody may never have graded the
+# series itself and still have said plenty about it, so their grade for it has to
+# be worked out from what they said underneath.
+#
+# Two rules settle every case. What somebody said *at* a level is what they think
+# of it, so a direct grade is never averaged away by the grades below it. And a
+# level nobody graded is the mean of the levels **directly** under it — of the
+# seasons for a series, not of every episode pooled together, so that a
+# twenty-four-episode season does not outvote a six-episode one in what somebody
+# thinks of the show.
+#
+# The same three folds serve the four figures the interface shows: what members
+# here gave a subject, what accounts elsewhere gave it, and either read for a
+# whole shelf at once. They differ only in which table the grades come from and
+# in what counts as one grader.
 
 
-def member_rating(subject):
-    """Return the average grade members gave subject and how many gave one.
+def _graded_rows(queryset, *, grader, recency):
+    """One row per grader and per thing graded, the most recent, with its place.
 
-    One grade per member: someone who logged it more than once counts with the
-    grade they gave most recently. Leaf reading — the grade on the subject
-    itself, not on anything under it.
-    """
-    field = subject_field(subject)
-    grades = _latest_grades(TvWatch.objects.filter(**{field: subject}), ("user_id",))
-    if not grades:
-        return None, 0
-    return fmean(grades), len(grades)
-
-
-def season_rating(season, *, direct=None):
-    """Return a season's grade, folding its episodes' grades into its own.
-
-    A display figure: the average of what members gave the season as a whole and
-    what they gave its episodes, whichever of the two exist. Nothing about it is
-    stored or tracked. Returns ``(value, episodes_counted)``. A caller that has
-    already read the direct ``(average, count)`` passes it in rather than paying
-    for :func:`member_rating` twice.
-    """
-    direct_average = (direct if direct is not None else member_rating(season))[0]
-    episodes = _average_latest_grades(
-        TvWatch.objects.filter(episode__season=season), ("user_id", "episode_id")
-    )
-    return _blend(direct_average, episodes), episodes is not None
-
-
-def show_rating(show, *, direct=None):
-    """Return a show's grade, folding its seasons' and episodes' grades in.
-
-    Returns ``(value, children_counted)``. Bounded to three aggregates however
-    many seasons the show has, rather than recursing season by season. Takes the
-    direct ``(average, count)`` when the caller already has it.
-    """
-    direct_average = (direct if direct is not None else member_rating(show))[0]
-    seasons = _average_latest_grades(
-        TvWatch.objects.filter(season__show=show), ("user_id", "season_id")
-    )
-    episodes = _average_latest_grades(
-        TvWatch.objects.filter(episode__season__show=show), ("user_id", "episode_id")
-    )
-    value = _blend(direct_average, seasons, episodes)
-    return value, (seasons is not None or episodes is not None)
-
-
-def remote_rating(subject):
-    """Return the average grade peers gave this subject and how many gave one.
-
-    The TV read of :func:`movies.selectors.federated_rating`, folded the way a
-    member's figure is folded: what accounts elsewhere gave the subject itself
-    and what they gave the levels under it, so the two lines a page shows are
-    the same measurement taken of two populations. One grade per account, the
-    most recently published — an account that marked something twice counts
-    once. It covers only what reached this server.
-    """
-    groups = [_remote_grades(_remote_marks(subject), ("remote_actor_id",))]
-    if isinstance(subject, TvShow):
-        groups.append(
-            _remote_grades(
-                FediRemoteTvReview.objects.filter(season__show=subject),
-                ("remote_actor_id", "season_id"),
-            )
-        )
-        groups.append(
-            _remote_grades(
-                FediRemoteTvReview.objects.filter(episode__season__show=subject),
-                ("remote_actor_id", "episode_id"),
-            )
-        )
-    elif isinstance(subject, TvSeason):
-        groups.append(
-            _remote_grades(
-                FediRemoteTvReview.objects.filter(episode__season=subject),
-                ("remote_actor_id", "episode_id"),
-            )
-        )
-    averages = [fmean([grade for _actor, grade in group]) for group in groups if group]
-    accounts = {actor for group in groups for actor, _grade in group}
-    return (fmean(averages) if averages else None), len(accounts)
-
-
-def _remote_marks(subject):
-    """Return the marks peers filed against this subject and nothing under it."""
-    return FediRemoteTvReview.objects.filter(**{subject_field(subject): subject})
-
-
-def _remote_grades(queryset, keys):
-    """Return ``(account, grade)`` once per group, the most recently published.
-
-    Ordered by what the mark says rather than by when it reached us, and a mark
-    that says nothing sorts last instead of winning by default — which is what a
-    NULL does in a plain descending order.
+    Deduplicating in Python rather than in SQL is what keeps a whole series to one
+    query: the alternative is a window function per level, and the rows are few —
+    one per grader per thing they graded. ``recency`` names the columns that decide
+    which of a grader's rows is the one that counts, newest first, and a row saying
+    nothing about when sorts last rather than winning by default.
     """
     rows = (
         queryset.filter(rating__isnull=False)
-        .values(*keys, "remote_actor_id", "rating", "published", "pk")
-        .order_by(F("published").desc(nulls_last=True), "-pk")
+        .annotate(
+            show_of=Coalesce("show_id", "season__show_id", "episode__season__show_id"),
+            season_of=Coalesce("season_id", "episode__season_id"),
+        )
+        .values(grader, "show_of", "season_of", "episode_id", "rating", *recency)
+        .order_by(*(F(field).desc(nulls_last=True) for field in recency))
     )
-    seen = set()
-    picked = []
+    seen, picked = set(), []
     for row in rows:
-        group = tuple(row[key] for key in keys)
-        if group in seen:
+        key = (row[grader], row["show_of"], row["season_of"], row["episode_id"])
+        if key in seen:
             continue
-        seen.add(group)
-        picked.append((row["remote_actor_id"], row["rating"]))
+        seen.add(key)
+        picked.append(row)
     return picked
 
 
-def _latest_grades(queryset, keys):
-    """Return one grade per group named by ``keys``, its most recent."""
-    rows = (
-        queryset.filter(rating__isnull=False)
-        .values(*keys, "rating", "watched_date", "pk")
-        .order_by("-watched_date", "-pk")
-    )
-    seen = set()
-    grades = []
+def _episode_values(rows, grader):
+    """``{grader: value}`` for an episode — the leaf, so nothing to fold."""
+    return {row[grader]: row["rating"] for row in rows}
+
+
+def _season_values(rows, grader):
+    """``{grader: value}`` for one season: their grade for it, else its episodes'."""
+    direct, episodes = {}, {}
     for row in rows:
-        group = tuple(row[key] for key in keys)
-        if group in seen:
-            continue
-        seen.add(group)
-        grades.append(row["rating"])
+        if row["episode_id"] is None:
+            direct[row[grader]] = row["rating"]
+        else:
+            episodes.setdefault(row[grader], []).append(row["rating"])
+    return {
+        who: direct[who] if who in direct else fmean(episodes[who])
+        for who in set(direct) | set(episodes)
+    }
+
+
+def _show_values(rows, grader):
+    """``{grader: value}`` for one series: their grade for it, else its seasons'.
+
+    The seasons weigh alike, and each is itself their grade for that season or the
+    mean of the episodes they graded in it. This is the whole difference between
+    "the mean of the seasons" and "the mean of every episode".
+    """
+    direct, said_of_season, episodes = {}, {}, {}
+    for row in rows:
+        if row["episode_id"] is not None:
+            episodes.setdefault((row[grader], row["season_of"]), []).append(row["rating"])
+        elif row["season_of"] is not None:
+            said_of_season[(row[grader], row["season_of"])] = row["rating"]
+        else:
+            direct[row[grader]] = row["rating"]
+
+    seasons = {}
+    for (who, season), grades in episodes.items():
+        seasons.setdefault(who, {})[season] = fmean(grades)
+    # Applied second, so a season somebody graded outright keeps their word over
+    # whatever its episodes came to.
+    for (who, season), grade in said_of_season.items():
+        seasons.setdefault(who, {})[season] = grade
+
+    return {
+        who: direct[who] if who in direct else fmean(seasons[who].values())
+        for who in set(direct) | set(seasons)
+    }
+
+
+def _values_per_grader(queryset, subject, *, grader, recency):
+    """``{grader: value}`` for one subject, each folded up that grader's own tree."""
+    if isinstance(subject, TvEpisode):
+        rows = _graded_rows(queryset.filter(episode=subject), grader=grader, recency=recency)
+        return _episode_values(rows, grader)
+    if isinstance(subject, TvSeason):
+        rows = _graded_rows(
+            queryset.filter(Q(season=subject) | Q(episode__season=subject)),
+            grader=grader,
+            recency=recency,
+        )
+        return _season_values(rows, grader)
+    rows = _graded_rows(
+        queryset.filter(
+            Q(show=subject) | Q(season__show=subject) | Q(episode__season__show=subject)
+        ),
+        grader=grader,
+        recency=recency,
+    )
+    return _show_values(rows, grader)
+
+
+def _average(values):
+    """The figure a page shows, and how many graders stand behind it."""
+    values = [value for value in values if value is not None]
+    return (fmean(values) if values else None), len(values)
+
+
+def member_rating(subject):
+    """Return what members here gave ``subject``, and how many gave a grade.
+
+    One value per member, folded up their own tree, then averaged. Somebody who
+    graded only episodes counts once, with what those episodes say about the thing
+    being read — not once per episode.
+    """
+    return _average(
+        _values_per_grader(
+            TvWatch.objects.all(), subject, grader="user_id", recency=("watched_date", "pk")
+        ).values()
+    )
+
+
+def remote_rating(subject):
+    """Return what accounts elsewhere gave ``subject``, and how many gave a grade.
+
+    The same measurement of another population, folded by the same two rules, so
+    that the two lines a page shows can be read against each other rather than
+    being two different statistics wearing the same widget. It covers only what
+    reached this server.
+    """
+    return _average(
+        _values_per_grader(
+            FediRemoteTvReview.objects.all(),
+            subject,
+            grader="remote_actor_id",
+            recency=("published", "pk"),
+        ).values()
+    )
+
+
+def member_ratings(user, show_ids):
+    """Map each show to the grade one member gave it, folded up their own tree.
+
+    :func:`member_rating` for a whole shelf at once and for one member rather than
+    all of them — the same two rules, in one query instead of one per row.
+    """
+    if not show_ids:
+        return {}
+    rows = _graded_rows(
+        TvWatch.objects.filter(user=user).filter(
+            Q(show_id__in=show_ids)
+            | Q(season__show_id__in=show_ids)
+            | Q(episode__season__show_id__in=show_ids)
+        ),
+        grader="user_id",
+        recency=("watched_date", "pk"),
+    )
+    per_show = {}
+    for row in rows:
+        per_show.setdefault(row["show_of"], []).append(row)
+    grades = {}
+    for show_id, show_rows in per_show.items():
+        value = _show_values(show_rows, "user_id").get(user.pk)
+        if value is not None:
+            grades[show_id] = value
     return grades
-
-
-def _average_latest_grades(queryset, keys):
-    grades = _latest_grades(queryset, keys)
-    return fmean(grades) if grades else None
-
-
-def _blend(*values):
-    present = [value for value in values if value is not None]
-    return fmean(present) if present else None
 
 
 # --- Derived progression ----------------------------------------------------
@@ -670,40 +713,6 @@ def remote_reviews(subject):
         .exclude(review="")
         .select_related("remote_actor")
     )
-
-
-def member_ratings(user, show_ids):
-    """Map each show to the grade a member gave it, its parts folded in.
-
-    :func:`show_rating` for a whole shelf at once: the same blend of what was
-    given the show, its seasons and its episodes, read in one query instead of
-    three per row. One grade per thing graded — the most recent — which is the
-    rule :func:`member_rating` reads a single subject by.
-    """
-    if not show_ids:
-        return {}
-    rows = (
-        TvWatch.objects.filter(user=user, rating__isnull=False)
-        .annotate(owner=Coalesce("show_id", "season__show_id", "episode__season__show_id"))
-        .filter(owner__in=show_ids)
-        .values("owner", "season_id", "episode_id", "rating", "watched_date", "pk")
-        .order_by("-watched_date", "-pk")
-    )
-
-    latest = {}
-    for row in rows:
-        level = "episode" if row["episode_id"] else "season" if row["season_id"] else "show"
-        graded = row["episode_id"] or row["season_id"] or row["owner"]
-        latest.setdefault((row["owner"], level, graded), row["rating"])
-
-    per_level = {}
-    for (owner, level, _graded), rating in latest.items():
-        per_level.setdefault((owner, level), []).append(rating)
-
-    per_show = {}
-    for (owner, _level), grades in per_level.items():
-        per_show.setdefault(owner, []).append(fmean(grades))
-    return {owner: fmean(averages) for owner, averages in per_show.items()}
 
 
 def episode_totals(show_ids):

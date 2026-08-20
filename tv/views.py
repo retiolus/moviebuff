@@ -38,9 +38,7 @@ from .selectors import (
     remote_rating,
     remote_reviews,
     season_progress,
-    season_rating,
     show_progress,
-    show_rating,
     subject_history,
     subject_reviews,
     watch_diary,
@@ -110,8 +108,7 @@ def tv_show(request, show_id):
 
     watched, total = show_progress(request.user, show)
     state = progress_state(request.user, show)
-    direct_average, direct_count = member_rating(show)
-    rolled, rolled_children = show_rating(show, direct=(direct_average, direct_count))
+    rating_average, rating_graders = member_rating(show)
     return render(
         request,
         "tv/show_detail.html",
@@ -130,9 +127,8 @@ def tv_show(request, show_id):
             "reviews": _reviews(request, show),
             "remote_reviews": _remote_reviews(show),
             **_remote_rating(show),
-            "rating_direct_count": direct_count,
-            "rating_shown": rolled if rolled is not None else direct_average,
-            "rating_rolled_children": rolled_children,
+            "rating_shown": rating_average,
+            "rating_graders": rating_graders,
             "ratings_url": reverse("tv_ratings", args=["show", show.id]),
             "more_at": show_more_at(show),
             "facts": show_facts(show),
@@ -162,8 +158,7 @@ def tv_season(request, show_id, season_number):
 
     watched, total = season_progress(request.user, season)
     state = progress_state(request.user, season)
-    direct_average, direct_count = member_rating(season)
-    rolled, rolled_children = season_rating(season, direct=(direct_average, direct_count))
+    rating_average, rating_graders = member_rating(season)
     return render(
         request,
         "tv/season_detail.html",
@@ -184,9 +179,8 @@ def tv_season(request, show_id, season_number):
             "reviews": _reviews(request, season),
             "remote_reviews": _remote_reviews(season),
             **_remote_rating(season),
-            "rating_direct_count": direct_count,
-            "rating_shown": rolled if rolled is not None else direct_average,
-            "rating_rolled_children": rolled_children,
+            "rating_shown": rating_average,
+            "rating_graders": rating_graders,
             "ratings_url": reverse("tv_ratings", args=["season", season.id]),
             **tv_rating_strip(season, "season"),
             **_mark_context(request.user, season, state, watched, total),
@@ -202,7 +196,7 @@ def tv_episode(request, episode_id):
     if _wants_ap(request):
         return _ap_document(episode, "episode")
     episode.still_url = tmdb_poster_url(episode.tmdb_still_path, size="w300")
-    direct_average, direct_count = member_rating(episode)
+    rating_average, rating_graders = member_rating(episode)
     return render(
         request,
         "tv/episode_detail.html",
@@ -221,9 +215,8 @@ def tv_episode(request, episode_id):
             "reviews": _reviews(request, episode),
             "remote_reviews": _remote_reviews(episode),
             **_remote_rating(episode),
-            "rating_direct_count": direct_count,
-            "rating_shown": direct_average,
-            "rating_rolled_children": False,
+            "rating_shown": rating_average,
+            "rating_graders": rating_graders,
             "ratings_url": reverse("tv_ratings", args=["episode", episode.id]),
             **tv_rating_strip(episode, "episode"),
             **_mark_context(request.user, episode, None, 0, 0),

@@ -1,0 +1,202 @@
+"""A grade for a series is the mean of its seasons, not of all its episodes.
+
+Every figure a page shows is one measurement of a population: each grader's own
+grade for the subject, averaged over the graders who have one. What makes a series
+unlike a film is that somebody may never have graded the series itself and still
+have said plenty about it, so their grade for it is worked out from what they said
+underneath — and the shape of that working is what this module pins.
+
+Two rules do all the work. A direct grade is never averaged away by the grades
+below it. And a level nobody graded is the mean of the levels **directly** under
+it, so a twenty-four-episode season does not outvote a six-episode one in what
+somebody thinks of the show.
+"""
+
+from datetime import timedelta
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+from django.utils import timezone
+
+from fedi.models import FediRemoteActor
+from tv.models import FediRemoteTvReview, TvEpisode, TvSeason, TvShow, TvWatch
+from tv.selectors import member_rating, member_ratings, remote_rating
+
+NOW = timezone.now()
+EARLIER = NOW - timedelta(days=30)
+
+
+class TreeShapeTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user("alice", password="pwd")
+        self.show = TvShow.objects.create(tmdb_id=1, title="Show")
+        self.short = self._season(1, 1)
+        self.long = self._season(2, 9)
+
+    def _season(self, number, held):
+        season = TvSeason.objects.create(show=self.show, season_number=number)
+        for n in range(1, held + 1):
+            TvEpisode.objects.create(season=season, episode_number=n)
+        return season
+
+    def grade(self, subject, rating, *, user=None, when=NOW):
+        field = (
+            "episode"
+            if isinstance(subject, TvEpisode)
+            else "season"
+            if isinstance(subject, TvSeason)
+            else "show"
+        )
+        return TvWatch.objects.create(
+            user=user or self.user, watched_date=when, rating=rating, **{field: subject}
+        )
+
+    def test_a_series_is_the_mean_of_its_seasons_not_of_its_episodes(self):
+        # One episode at 5 in a one-episode season, nine at 1 in a nine-episode
+        # one. Pooling every episode gives 1.4 and lets the long season shout the
+        # short one down; the seasons weigh alike, so it is 3.0.
+        self.grade(self.short.episodes.get(), 5.0)
+        for episode in self.long.episodes.all():
+            self.grade(episode, 1.0)
+        value, graders = member_rating(self.show)
+        self.assertEqual(graders, 1)
+        self.assertAlmostEqual(value, 3.0)
+
+    def test_a_season_is_the_mean_of_its_episodes(self):
+        episodes = list(self.long.episodes.order_by("episode_number"))
+        self.grade(episodes[0], 5.0)
+        self.grade(episodes[1], 2.0)
+        value, _ = member_rating(self.long)
+        self.assertAlmostEqual(value, 3.5)
+
+    def test_a_grade_on_the_series_settles_it(self):
+        self.grade(self.show, 2.0)
+        for episode in self.long.episodes.all():
+            self.grade(episode, 5.0)
+        value, _ = member_rating(self.show)
+        self.assertAlmostEqual(value, 2.0)
+
+    def test_a_grade_on_a_season_settles_that_season_within_the_series(self):
+        # The series was never graded, so it is the mean of its two seasons: the
+        # short one through its only episode, the long one through what was said
+        # of the season itself, whatever its episodes came to.
+        self.grade(self.short.episodes.get(), 4.0)
+        self.grade(self.long, 2.0)
+        for episode in self.long.episodes.all():
+            self.grade(episode, 5.0)
+        value, _ = member_rating(self.show)
+        self.assertAlmostEqual(value, 3.0)
+
+    def test_a_season_nobody_touched_is_not_counted_as_a_zero(self):
+        self.grade(self.short.episodes.get(), 4.0)
+        value, _ = member_rating(self.show)
+        self.assertAlmostEqual(value, 4.0)
+
+    def test_an_episode_is_the_leaf_and_folds_nothing(self):
+        episode = self.long.episodes.order_by("episode_number").first()
+        self.grade(episode, 4.5)
+        self.assertEqual(member_rating(episode), (4.5, 1))
+
+
+class OneGraderOneVoteTests(TestCase):
+    """Somebody who graded forty episodes counts once, not forty times."""
+
+    def setUp(self):
+        User = get_user_model()
+        self.a = User.objects.create_user("a", password="pwd")
+        self.b = User.objects.create_user("b", password="pwd")
+        self.show = TvShow.objects.create(tmdb_id=2, title="Show")
+        self.season = TvSeason.objects.create(show=self.show, season_number=1)
+        self.episodes = [
+            TvEpisode.objects.create(season=self.season, episode_number=n) for n in range(1, 5)
+        ]
+
+    def watch(self, user, subject, rating, when=NOW):
+        field = "episode" if isinstance(subject, TvEpisode) else "season"
+        TvWatch.objects.create(user=user, watched_date=when, rating=rating, **{field: subject})
+
+    def test_a_member_who_graded_every_episode_counts_once(self):
+        for episode in self.episodes:
+            self.watch(self.a, episode, 1.0)
+        self.watch(self.b, self.season, 5.0)
+        value, graders = member_rating(self.season)
+        self.assertEqual(graders, 2)
+        self.assertAlmostEqual(value, 3.0)
+
+    def test_only_a_member_s_most_recent_grade_of_a_thing_counts(self):
+        self.watch(self.a, self.season, 1.0, when=EARLIER)
+        self.watch(self.a, self.season, 5.0, when=NOW)
+        value, graders = member_rating(self.season)
+        self.assertEqual(graders, 1)
+        self.assertAlmostEqual(value, 5.0)
+
+
+class PeersAreFoldedTheSameWayTests(TestCase):
+    """The Fediverse line is the same statistic taken of another population."""
+
+    def setUp(self):
+        self.show = TvShow.objects.create(tmdb_id=3, title="Show")
+        self.short = TvSeason.objects.create(show=self.show, season_number=1)
+        self.long = TvSeason.objects.create(show=self.show, season_number=2)
+        self.one = TvEpisode.objects.create(season=self.short, episode_number=1)
+        self.many = [
+            TvEpisode.objects.create(season=self.long, episode_number=n) for n in range(1, 10)
+        ]
+        self.actor = FediRemoteActor.objects.create(
+            id="https://eggplant.place/users/jonas", username="jonas", host="eggplant.place"
+        )
+
+    def mark(self, subject, rating, ap_id, *, published=NOW):
+        field = "episode" if isinstance(subject, TvEpisode) else "season"
+        FediRemoteTvReview.objects.create(
+            ap_id=ap_id,
+            remote_actor=self.actor,
+            rating=rating,
+            published=published,
+            **{field: subject},
+        )
+
+    def test_a_peer_s_grade_for_a_series_is_the_mean_of_their_seasons(self):
+        self.mark(self.one, 5.0, "https://eggplant.place/n/1")
+        for i, episode in enumerate(self.many):
+            self.mark(episode, 1.0, f"https://eggplant.place/n/long-{i}")
+        value, accounts = remote_rating(self.show)
+        self.assertEqual(accounts, 1)
+        self.assertAlmostEqual(value, 3.0)
+
+    def test_what_a_peer_said_of_a_season_outranks_its_episodes(self):
+        self.mark(self.long, 2.0, "https://eggplant.place/n/season")
+        for i, episode in enumerate(self.many):
+            self.mark(episode, 5.0, f"https://eggplant.place/n/ep-{i}")
+        value, _ = remote_rating(self.long)
+        self.assertAlmostEqual(value, 2.0)
+
+
+class ShelfGridReadsTheSameTreeTests(TestCase):
+    """A shelf card and a series page must not disagree about the same grade."""
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_user("alice", password="pwd")
+        self.show = TvShow.objects.create(tmdb_id=4, title="Show")
+        self.short = TvSeason.objects.create(show=self.show, season_number=1)
+        self.long = TvSeason.objects.create(show=self.show, season_number=2)
+        TvEpisode.objects.create(season=self.short, episode_number=1)
+        for n in range(1, 10):
+            TvEpisode.objects.create(season=self.long, episode_number=n)
+
+    def test_the_card_and_the_page_agree(self):
+        TvWatch.objects.create(
+            user=self.user,
+            episode=self.short.episodes.get(),
+            watched_date=NOW,
+            rating=5.0,
+        )
+        for episode in self.long.episodes.all():
+            TvWatch.objects.create(user=self.user, episode=episode, watched_date=NOW, rating=1.0)
+        on_the_page, _ = member_rating(self.show)
+        on_the_card = member_ratings(self.user, [self.show.id])[self.show.id]
+        self.assertAlmostEqual(on_the_card, on_the_page)
+        self.assertAlmostEqual(on_the_card, 3.0)
+
+    def test_a_show_nobody_graded_is_absent_rather_than_zero(self):
+        self.assertEqual(member_ratings(self.user, [self.show.id]), {})

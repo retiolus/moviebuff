@@ -1,10 +1,11 @@
 {% load i18n tv_tags %}
 {% comment %}
-Members' grade for a subject, folding in what they gave the finer levels under it
-(a season shows its episodes' grades, a show its seasons' and episodes'). A
-display figure: rating_shown carries the value, rating_direct_count how many
-members graded the subject directly, rating_rolled_children whether anything
-under it was folded in. Read from context.
+Members' grade for a subject: each member's own grade for it, averaged over the
+members who have one. A member who never graded the thing itself still counts,
+with what they said underneath folded up their own tree — a season is their grade
+for it or the mean of its episodes, a series their grade for it or the mean of its
+seasons. So `rating_graders` is a count of people, not of grades, and it means the
+same thing on the members' line and on the Fediverse one. Read from context.
 {% endcomment %}
 <section class="card mt-3" aria-labelledby="tv-ratings-title">
   <div class="card-body">
@@ -16,12 +17,7 @@ under it was folded in. Read from context.
         {% stars rating_shown %}
       </p>
       <p class="small text-secondary mb-0">
-        {% if rating_direct_count %}
-          {% blocktranslate count counter=rating_direct_count %}{{ counter }} member rated it{% plural %}{{ counter }} members rated it{% endblocktranslate %}
-        {% else %}
-          {% translate "Rated through its episodes" %}
-        {% endif %}
-        {% if rating_rolled_children and rating_direct_count %} · {% translate "episodes included" %}{% endif %}
+        {% blocktranslate count counter=rating_graders %}{{ counter }} member rated it{% plural %}{{ counter }} members rated it{% endblocktranslate %}
       </p>
     {% else %}
       <p class="small text-secondary mb-0">{% translate "No member has rated this yet." %}</p>
