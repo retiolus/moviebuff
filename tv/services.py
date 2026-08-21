@@ -706,6 +706,24 @@ def leave_watch_session(watch):
         TvWatchSession.objects.filter(pk=session.pk).delete()
 
 
+def has_aired(subject) -> bool:
+    """Whether the catalogue says this has come out yet.
+
+    A date ahead of today means it has not: nobody has seen next month's episode,
+    so no page may offer to mark it, and no POST from a page left open overnight
+    may log it either. A missing date counts as out — the catalogue lists the
+    thing without saying when, and refusing on an absence would lock members out
+    of everything TMDB happens to date badly.
+
+    Read on all three levels, because the sentence is the same one: a season or a
+    series that has not started is no more watchable than an episode still to air.
+    Only the subject's own date is read, never its children's — a series that
+    premiered years ago is out, whatever it has coming next month.
+    """
+    aired_on = subject.first_air_date if isinstance(subject, TvShow) else subject.air_date
+    return aired_on is None or aired_on <= timezone.localdate()
+
+
 def released_episodes_under(subject):
     """Every episode of a container that has come out, in airing order.
 

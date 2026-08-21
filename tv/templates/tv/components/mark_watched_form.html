@@ -20,13 +20,21 @@ level, subject_id, children, back_url and in_dialog.
       <ul class="tv-mark-list list-unstyled mb-0">
         {% for child in children %}
           <li>
-            <label class="tv-mark-row d-flex align-items-center gap-2 py-1">
+            {% comment %}A row for something still to come is drawn and disabled
+            rather than dropped: a season list that silently skipped the one
+            coming in October would read as though it did not exist. Disabled
+            posts nothing, which is the same answer the view gives a box checked
+            on a page left open past an air date.{% endcomment %}
+            <label class="tv-mark-row d-flex align-items-center gap-2 py-1{% if not child.aired %} text-secondary{% endif %}">
               <input type="checkbox" class="form-check-input m-0 flex-shrink-0"
-                     name="{{ child.field }}" value="{{ child.value }}"{% if child.checked %} checked{% endif %}>
+                     name="{{ child.field }}" value="{{ child.value }}"
+                     {% if child.checked %}checked{% endif %}{% if not child.aired %} disabled{% endif %}>
               <span class="me-auto">{{ child.label }}{% if child.is_special %}
                 <span class="badge text-bg-secondary-subtle text-secondary-emphasis align-middle">{% translate "Specials" %}</span>
               {% endif %}</span>
-              {% if child.total %}
+              {% if not child.aired %}
+                <span class="small text-secondary">{% translate "Not out yet" %}</span>
+              {% elif child.total %}
                 <span class="small text-secondary">{{ child.watched }}/{{ child.total }}</span>
               {% elif child.watched %}
                 <i class="bi bi-check-circle-fill state-ink-watched" aria-hidden="true"></i>

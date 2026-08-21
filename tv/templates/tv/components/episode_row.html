@@ -52,6 +52,11 @@ reader. Takes `episode` (with own_log set) from context.{% endcomment %}
             </button>
           </form>
         {% endif %}
+      {% elif not episode.aired %}
+        {% comment %}Nothing to offer on an episode that has not been broadcast:
+        no tick, no log. The date already sits beside the title on this line, so
+        the row says why it is quiet without repeating it.{% endcomment %}
+        <span class="small text-secondary text-nowrap">{% translate "Not out yet" %}</span>
       {% else %}
         {% blocktranslate asvar watch_label with number=episode.episode_number %}Mark episode {{ number }} watched{% endblocktranslate %}
         <form method="post" action="{% url 'tv_quick_watch' 'episode' episode.id %}">

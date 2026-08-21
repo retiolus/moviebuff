@@ -51,6 +51,7 @@ from .services import (
     clear_watchlist,
     ensure_season,
     ensure_show,
+    has_aired,
     leave_watch_session,
     quick_watch,
     recompute_progress,
@@ -64,6 +65,24 @@ from .services import (
 )
 
 _LEVELS = {"show": TvShow, "season": TvSeason, "episode": TvEpisode}
+
+
+def _not_out_yet(request, subject):
+    """Turn away a mark on something the catalogue has not released yet.
+
+    The pages already hide every way in, so reaching this means a form left open
+    past an air date, a stale cache or a hand-made POST. Refusing here is what
+    makes the rule a rule rather than a decoration: the picker learned the same
+    lesson one level down, where a box checked on a stale season page could log a
+    viewing of an episode that had not been broadcast.
+
+    Returns the redirect to send back, or ``None`` when there is nothing to
+    refuse — so a caller reads ``if response := _not_out_yet(...)``.
+    """
+    if has_aired(subject):
+        return None
+    messages.error(request, _("This is not out yet."))
+    return redirect(_subject_url(subject))
 
 
 def _wants_ap(request):
@@ -157,6 +176,7 @@ def tv_season(request, show_id, season_number):
     logs = episode_logs(request.user, season)
     for episode in episodes:
         episode.own_log = logs.get(episode.id)
+        episode.aired = has_aired(episode)
         episode.still_url = tmdb_poster_url(episode.tmdb_still_path, size="w185")
 
     watched, total = season_progress(request.user, season)
@@ -213,6 +233,7 @@ def tv_episode(request, episode_id):
             "subject_id": episode.id,
             "state": None,
             "in_watchlist": False,
+            "not_out": not has_aired(episode),
             "own_log": _own_log(request, episode),
             "own_rating": own_rating(request.user, episode),
             "diary": list(_diary(request, episode)),
@@ -252,6 +273,11 @@ def tv_ratings(request, level, subject_id):
 def tv_set_progress(request, level, subject_id):
     """Set where the member stands on a show or a season, by hand."""
     subject = _get_container(level, subject_id)
+    # "Watching" and "Dropped" both describe a run under way, which is not
+    # something a series nobody could have started yet can be in. Clearing a
+    # standing stays open either way: taking something back is never a claim.
+    if refusal := _not_out_yet(request, subject):
+        return refusal
     form = TvProgressForm(request.POST)
     if form.is_valid():
         set_progress(request.user, subject, form.cleaned_data["state"])
@@ -291,6 +317,8 @@ def tv_watchlist_remove(request, level, subject_id):
 def tv_quick_watch(request, level, subject_id):
     """Log a viewing dated today, the one-tap way to tick off an episode."""
     subject = _get_subject(level, subject_id)
+    if refusal := _not_out_yet(request, subject):
+        return refusal
     quick_watch(request.user, subject)
     return redirect(_subject_url(subject))
 
@@ -299,9 +327,14 @@ def tv_quick_watch(request, level, subject_id):
 def tv_log(request, level, subject_id):
     """Log, rate or review a subject, reopening the member's entry if it has one."""
     subject = _get_subject(level, subject_id)
-    entry = logged_watch(subject, request.user) or TvWatch(
-        user=request.user, **{subject_field(subject): subject}
-    )
+    entry = logged_watch(subject, request.user)
+    # An entry already on the books is always reachable: the rule is about making
+    # a claim on something unreleased, not about trapping one already made — a
+    # date pushed back by the broadcaster must not lock a member out of their own
+    # log.
+    if entry is None and (refusal := _not_out_yet(request, subject)):
+        return refusal
+    entry = entry or TvWatch(user=request.user, **{subject_field(subject): subject})
     return _log_viewing(request, subject, entry)
 
 
@@ -334,6 +367,8 @@ def tv_mark_watched(request, level, subject_id):
     Served as a full page as well, so the mark works with no script.
     """
     subject = _get_subject(level, subject_id)
+    if logged_watch(subject, request.user) is None and (refusal := _not_out_yet(request, subject)):
+        return refusal
     if request.method == "POST":
         form = TvMarkWatchedForm(request.POST)
         if form.is_valid():
@@ -446,6 +481,8 @@ def _picked_episodes(request, subject):
                 ensure_season(subject, season.season_number)
                 # Never tick an episode that has not aired, even in a season ticked
                 # whole: an episode still to come is not one the member has seen.
+                # Left out of both lists rather than cleared, so a viewing already
+                # on the books survives a date the broadcaster moved.
                 watched.extend(season.episodes.exclude(air_date__gt=today))
             else:
                 unwatched.extend(season.episodes.all())
@@ -453,15 +490,19 @@ def _picked_episodes(request, subject):
     if isinstance(subject, TvSeason):
         ensure_season(subject.show, subject.season_number)
         chosen = set(request.POST.getlist("episode"))
-        today = timezone.localdate()
+        # A viewing already on the books keeps its box, aired or not. Without this,
+        # a broadcaster pushing a date back would make the picker refuse an episode
+        # the member had already logged — and refusing it here means dropping it in
+        # the cleared pile, which would delete their viewing on the next save.
+        logged = set(episode_logs(request.user, subject))
         watched, unwatched = [], []
         for episode in subject.episodes.all():
             # An episode still to come is not one anybody has seen, whichever
             # picker the box was ticked in. The show's list already refused them;
             # the season's took whatever was posted, so a box left checked from a
             # stale page could log a viewing of something not yet broadcast.
-            aired = episode.air_date is None or episode.air_date <= today
-            (watched if aired and str(episode.pk) in chosen else unwatched).append(episode)
+            pickable = has_aired(episode) or episode.id in logged
+            (watched if pickable and str(episode.pk) in chosen else unwatched).append(episode)
         return watched, unwatched
     return [], []  # an episode is its own viewing; there is nothing under it to pick
 
@@ -484,6 +525,7 @@ def _mark_context(user, subject, state, watched, total):
         else None,
         "mark_children": mark_children(user, subject),
         "is_watched": is_watched,
+        "not_out": not has_aired(subject),
         "new_episodes": new_episodes_for(user, subject) if is_watched else 0,
     }
 
@@ -520,6 +562,7 @@ def _season_children(user, show):
                 "is_special": is_special,
                 "watched": watched,
                 "total": total,
+                "aired": has_aired(season),
                 "checked": fully_watched or first_mark,
             }
         )
@@ -529,19 +572,21 @@ def _season_children(user, show):
 def _episode_children(user, season):
     logs = episode_logs(user, season)
     watched_anything = bool(logs)
-    today = timezone.localdate()
     rows = []
     for episode in season.episodes.order_by("episode_number"):
         seen = episode.id in logs
         # An episode still to air is never checked by default — it is not one the
-        # member could have seen. One with no air date is treated as out.
-        aired = episode.air_date is None or episode.air_date <= today
+        # member could have seen.
+        aired = has_aired(episode)
         rows.append(
             {
                 "field": "episode",
                 "value": episode.pk,
                 "label": _episode_label(episode),
                 "watched": seen,
+                # Already logged means already reachable, whatever the catalogue
+                # now says the date is — see :func:`_picked_episodes`.
+                "aired": aired or seen,
                 "checked": seen or (not watched_anything and aired),
             }
         )
@@ -645,7 +690,13 @@ def _subject_label(subject):
     return subject.title
 
 
-def _episode_label(episode):
+def _episode_code(episode):
+    """The short form a breadcrumb wants, as against the picker's fuller label.
+
+    Named apart because it used to be called ``_episode_label`` too, and being the
+    later of the two definitions it won: every checkbox on a season's picker read
+    "S2E42" where it meant to read the episode's title.
+    """
     return f"S{episode.season.season_number}E{episode.episode_number}"
 
 
@@ -666,7 +717,7 @@ def _subject_trail(subject):
         trail += [
             _crumb(season.show, season.show.title),
             _crumb(season, _season_label(season)),
-            _crumb(subject, _episode_label(subject)),
+            _crumb(subject, _episode_code(subject)),
         ]
     elif isinstance(subject, TvSeason):
         trail += [
