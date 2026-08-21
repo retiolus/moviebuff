@@ -35,12 +35,14 @@ class ProfileHoldsBothKindsTests(TestCase):
         self.assertContains(response, reverse("movie_details", args=[self.movie.id]))
         self.assertContains(response, self.show.get_absolute_url())
 
-    def test_a_show_under_way_counts_as_watched(self):
+    def test_a_show_under_way_has_a_shelf_of_its_own(self):
+        # It used to sit with the things they had seen. Now that a series is only
+        # watched once every announced episode has been, that would have put
+        # almost every series still coming out among the finished ones.
         TvProgress.objects.create(user=self.user, show=self.show, state=TvProgress.WATCHING)
 
-        response = self.client.get(self.url("watched"))
-
-        self.assertContains(response, self.show.get_absolute_url())
+        self.assertContains(self.client.get(self.url("watching")), self.show.get_absolute_url())
+        self.assertNotContains(self.client.get(self.url("watched")), self.show.get_absolute_url())
 
     def test_a_wished_show_sits_on_the_watchlist_and_not_the_watched_tab(self):
         # Meaning to watch is written on the intention axis alone: it puts the

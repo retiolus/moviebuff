@@ -90,6 +90,8 @@ business.{% endcomment %}
     <a href="?tab={{ active_tab }}">{% translate "Show the whole shelf" %}</a>
   {% elif never_synced %}
     {% translate "Fetching this account's posts from its server. Reload in a moment." %}
+  {% elif active_tab == 'watching' %}
+    {% translate "This account has no series under way that we can see." %}
   {% elif active_tab == 'watched' %}
     {% translate "This account has not logged a movie we can see." %}
   {% else %}

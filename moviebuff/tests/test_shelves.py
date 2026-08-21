@@ -6,9 +6,10 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.utils import timezone
 
-from moviebuff.shelves import watched_cards, watchlist_cards
+from moviebuff.shelves import watched_cards, watching_cards, watchlist_cards
 from movies.models import Movie, Watched, Watchlist
 from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch, TvWatchlist
+from tv.services import quick_watch
 
 
 def _keys(cards):
@@ -127,30 +128,42 @@ class MarkedAtAnyLevelTests(TestCase):
         cls.show = TvShow.objects.create(
             tmdb_id=100, title="Grand Blue Dreaming", tmdb_poster_path="/g.jpg"
         )
-        cls.first = TvSeason.objects.create(show=cls.show, season_number=1)
-        cls.second = TvSeason.objects.create(show=cls.show, season_number=2)
+        # Ten episodes each, so that ticking one is genuinely part way through.
+        # A season the catalogue says holds one is finished by its first tick,
+        # which would hide every rule about a run under way.
+        cls.first = TvSeason.objects.create(show=cls.show, season_number=1, episode_count=10)
+        cls.second = TvSeason.objects.create(show=cls.show, season_number=2, episode_count=10)
 
     def watched(self):
         return _keys(watched_cards(self.user))
+
+    def watching(self):
+        return _keys(watching_cards(self.user))
 
     def test_a_season_marked_watched_puts_its_series_on_the_watched_shelf(self):
         TvProgress.objects.create(user=self.user, season=self.first, state=TvProgress.WATCHED)
 
         self.assertEqual(self.watched(), [f"tv-{self.show.id}"])
 
-    def test_an_episode_ticked_off_puts_its_series_on_the_watched_shelf(self):
+    def test_an_episode_ticked_off_puts_its_series_on_the_watching_shelf(self):
+        # Through the service, because the standing is counted rather than read
+        # back from the viewings: a row written straight into the table is a row
+        # nothing has counted, which is what `rebuild_tv_progress` is for.
         episode = TvEpisode.objects.create(season=self.second, episode_number=9)
-        TvWatch.objects.create(user=self.user, episode=episode, watched_date=timezone.now())
+        quick_watch(self.user, episode)
 
-        self.assertEqual(self.watched(), [f"tv-{self.show.id}"])
+        # One episode of a series is a series under way, not a series seen.
+        self.assertEqual(self.watching(), [f"tv-{self.show.id}"])
+        self.assertEqual(self.watched(), [])
 
     def test_a_series_marked_at_several_levels_stands_on_the_shelf_once(self):
         TvProgress.objects.create(user=self.user, season=self.first, state=TvProgress.WATCHED)
         TvProgress.objects.create(user=self.user, season=self.second, state=TvProgress.WATCHING)
-        episode = TvEpisode.objects.create(season=self.second, episode_number=9)
-        TvWatch.objects.create(user=self.user, episode=episode, watched_date=timezone.now())
 
+        # Two standings, one series, one card — and it appears on each shelf its
+        # seasons put it on, because both are true of it.
         self.assertEqual(self.watched(), [f"tv-{self.show.id}"])
+        self.assertEqual(self.watching(), [f"tv-{self.show.id}"])
 
     def test_giving_up_on_the_series_outranks_what_is_marked_under_it(self):
         # Giving up is the one decision no count can notice, so it is the only
@@ -168,10 +181,11 @@ class MarkedAtAnyLevelTests(TestCase):
     def test_a_series_on_the_list_and_under_way_stands_on_both_shelves(self):
         # The intention and the fact were pulled into two tables: starting a
         # series no longer takes it off the list, and being on the list no
-        # longer holds it off the watched shelf. Only the member takes it off.
+        # longer holds it off the shelves of what has been seen. Only the member
+        # takes it off.
         TvWatchlist.objects.create(user=self.user, show=self.show)
         episode = TvEpisode.objects.create(season=self.first, episode_number=1)
-        TvWatch.objects.create(user=self.user, episode=episode, watched_date=timezone.now())
+        quick_watch(self.user, episode)
 
-        self.assertEqual(self.watched(), [f"tv-{self.show.id}"])
+        self.assertEqual(self.watching(), [f"tv-{self.show.id}"])
         self.assertEqual(_keys(watchlist_cards(self.user)), [f"tv-{self.show.id}"])

@@ -795,28 +795,28 @@ def watchlisted_shows(user):
     return {row["owner"]: row["latest"] for row in rows}
 
 
-def _held_off_watched(user):
-    """The shows a member's own decision keeps off the watched shelf.
+def _given_up_on(user):
+    """The shows a member's own decision keeps off both shelves of seen things.
 
-    Only giving up on the series as a whole does, and only said about the series:
-    that is a decision no count can notice, so nothing under it may overrule it.
-    Meaning to watch something no longer belongs here — an intention and a fact
-    are two axes now, and a series can truthfully be on the list and under way at
-    once.
+    Giving up is the one thing no count can notice, and it is said about the
+    series as a whole — so it outranks a season of it they did finish. A series
+    they gave up on is on neither shelf: neither is a list anybody browses for
+    something to watch tonight.
     """
     return set(
         TvProgress.objects.filter(
-            user=user,
-            show__isnull=False,
-            state=TvProgress.DROPPED,
+            user=user, show__isnull=False, state=TvProgress.DROPPED
         ).values_list("show_id", flat=True)
     )
 
 
-# The standings a member's own page reads a show under, next to their films: a
-# show watched or under way sits with the films they have seen. What the list
-# holds is read from the other axis, by :func:`watchlisted_shows`.
-WATCHED_SHELF_STATES = (TvProgress.WATCHED, TvProgress.WATCHING)
+# The standings a member's own page reads a show under. Once a run is only
+# *watched* when every announced episode has been seen, folding "under way" in
+# with "seen" would put almost every series still coming out on the watched
+# shelf and leave the word meaning nothing — so they are two shelves. What the
+# list holds is the other axis, read by :func:`watchlisted_shows`.
+WATCHED_SHELF_STATES = (TvProgress.WATCHED,)
+WATCHING_SHELF_STATES = (TvProgress.WATCHING,)
 
 
 def remote_reviews(subject):
@@ -879,6 +879,13 @@ def latest_watch_dates(user, show_ids=None):
     return {row["owner"]: row["latest"] for row in rows}
 
 
+def _not_given_up(user, marked):
+    """Drop the series the member said, of the series itself, that they gave up on."""
+    for show_id in _given_up_on(user):
+        marked.pop(show_id, None)
+    return marked
+
+
 def _dated(user, marked):
     """Pair each show with the day the member last said they saw any of it.
 
@@ -896,19 +903,23 @@ def _dated(user, marked):
 
 
 def watched_shows(user):
-    """Return the shows a member counts as watched or under way, and when.
+    """Return the shows a member has finished, and when they last saw any of one.
 
-    Marked at any level, and a viewing counts as a mark: ticking an episode says
-    the series is under way as plainly as moving its shelf does. What the member
-    said about the series as a whole still outranks it — a series they mean to
-    watch, or gave up on, stays where they put it.
+    Read straight off the standing, which is counted from the episodes for them —
+    so a series finished one episode at a time is here without anybody having to
+    say so, and one still coming out is not, however up to date they are.
     """
-    marked = progressed_shows(user, WATCHED_SHELF_STATES)
-    for show_id, seen in latest_watch_dates(user).items():
-        marked.setdefault(show_id, seen)
-    for show_id in _held_off_watched(user):
-        marked.pop(show_id, None)
-    return _dated(user, marked)
+    return _dated(user, _not_given_up(user, progressed_shows(user, WATCHED_SHELF_STATES)))
+
+
+def watching_shows(user):
+    """Return the shows a member is part way through, and when they last saw one.
+
+    The shelf the split of "seen" into "seen" and "under way" exists for. A series
+    they gave up on is on neither: giving up is a decision, and it is not a shelf
+    anybody browses for something to watch tonight.
+    """
+    return _dated(user, _not_given_up(user, progressed_shows(user, WATCHING_SHELF_STATES)))
 
 
 def watchlist_shows(user):

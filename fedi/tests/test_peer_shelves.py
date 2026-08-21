@@ -8,7 +8,7 @@ from django.utils import timezone
 
 from fedi.models import FediRemoteActivity, FediRemoteActor
 from fedi.shelves import peer_shelves
-from moviebuff.shelves import WATCHED, WATCHLIST
+from moviebuff.shelves import WATCHED, WATCHING, WATCHLIST
 from movies.models import Movie
 from tv.models import TvShow
 
@@ -181,11 +181,23 @@ class PeerTvShelfTests(PeerShelfTests):
         self.episode_mark(show, "progress", episode=1)
         self.episode_mark(show, "progress", episode=2)
 
-        watched = peer_shelves(self.peer)[WATCHED]
+        shelves = peer_shelves(self.peer)
 
-        self.assertEqual([card["title"] for card in watched], ["Shogun"])
+        # Two marks, one series, one card — and on the shelf the word they carry
+        # names. "Progress" is a run under way, which is a shelf of its own now.
+        self.assertEqual([card["title"] for card in shelves[WATCHING]], ["Shogun"])
+        self.assertEqual(shelves[WATCHED], [])
 
-    def test_a_show_watched_long_ago_rises_on_a_newly_marked_episode(self):
+    def test_a_show_a_peer_finished_stands_among_what_they_have_seen(self):
+        show = self.series(104, "Chernobyl")
+        self.episode_mark(show, "complete", episode=1)
+
+        shelves = peer_shelves(self.peer)
+
+        self.assertEqual([card["title"] for card in shelves[WATCHED]], ["Chernobyl"])
+        self.assertEqual(shelves[WATCHING], [])
+
+    def test_a_show_marked_long_ago_rises_on_a_newly_marked_episode(self):
         show = self.series(102, "Older")
         recent = self.film(9, "Recent film")
         self.episode_mark(show, "complete", episode=1, day="2005-04-01T00:00:00+00:00")
@@ -195,12 +207,25 @@ class PeerTvShelfTests(PeerShelfTests):
             ["Recent film", "Older"],
         )
 
-        self.episode_mark(show, "progress", episode=2, day=timezone.now().isoformat())
+        self.episode_mark(show, "complete", episode=2, day=timezone.now().isoformat())
 
         self.assertEqual(
             [card["title"] for card in peer_shelves(self.peer)[WATCHED]],
             ["Older", "Recent film"],
         )
+
+    def test_the_last_word_a_peer_said_is_the_shelf_it_stands_on(self):
+        # Finished in 2005, an episode marked as a run today: their latest word
+        # is what stands, and it says under way. Only their words reach us, so
+        # taking them at the most recent one is all this server can honestly do.
+        show = self.series(105, "Rewatched")
+        self.episode_mark(show, "complete", episode=1, day="2005-04-01T00:00:00+00:00")
+
+        self.episode_mark(show, "progress", episode=2, day=timezone.now().isoformat())
+
+        shelves = peer_shelves(self.peer)
+        self.assertEqual([card["title"] for card in shelves[WATCHING]], ["Rewatched"])
+        self.assertEqual(shelves[WATCHED], [])
 
     def test_a_show_a_peer_dropped_stands_on_neither_shelf(self):
         show = self.series(103, "Dropped")

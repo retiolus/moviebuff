@@ -3,8 +3,12 @@
 What a page of somebody's movies is read by. One strip, included by every page
 that shows an account — your own, another member's, an account on another
 server — because when the local page and the remote page each wrote their own,
-they ended up naming the same four things in two different orders, with the
-counts on only one of them.
+they ended up naming the same things in two different orders, with the counts on
+only one of them.
+
+"Watching" sits before "Watched" because it is the shelf somebody opens to pick
+up where they left off, and because a series only reaches "Watched" once every
+announced episode has been seen. Films never appear on it.
 
 Activity comes first: it is the one tab that says what the person has been
 doing lately, and it is the only one a server that is not MovieBuff can fill.
@@ -18,6 +22,12 @@ doing lately, and it is the only one a server that is not MovieBuff can fill.
         <a class="nav-link{% if active_tab == 'activity' %} active{% endif %}" href="?tab=activity"{% if active_tab == 'activity' %} aria-current="page"{% endif %}>
             <i class="bi bi-activity me-1" aria-hidden="true"></i>{% translate "Activity" %}
             {% if counts.activity %}<span class="badge text-bg-light">{{ counts.activity }}</span>{% endif %}
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link{% if active_tab == 'watching' %} active{% endif %}" href="?tab=watching"{% if active_tab == 'watching' %} aria-current="page"{% endif %}>
+            <i class="bi bi-play-circle-fill state-ink-watching me-1" aria-hidden="true"></i>{% translate "Watching" %}
+            {% if counts.watching %}<span class="badge text-bg-light">{{ counts.watching }}</span>{% endif %}
         </a>
     </li>
     <li class="nav-item">

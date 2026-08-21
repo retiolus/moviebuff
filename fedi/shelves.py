@@ -21,7 +21,14 @@ from operator import itemgetter
 from django.db.models import F
 from django.db.models.functions import Coalesce
 
-from moviebuff.shelves import WATCHED, WATCHLIST, movie_card, show_card, show_length
+from moviebuff.shelves import (
+    WATCHED,
+    WATCHING,
+    WATCHLIST,
+    movie_card,
+    show_card,
+    show_length,
+)
 from movies.models import Movie
 from tv.models import TvShow
 from tv.selectors import episode_totals
@@ -53,7 +60,7 @@ def title_named_by(obj):
 
 
 def peer_shelves(remote_actor):
-    """Return a peer's two shelves, read in one pass over what they marked.
+    """Return a peer's three shelves, read in one pass over what they marked.
 
     Only the notes that put a title on a shelf are read — a reply, or anything
     this server could not classify, is not a shelf entry — and which shelf that
@@ -82,7 +89,7 @@ def _marks(remote_actor):
             remote_actor=remote_actor,
             type__in=["Create", "Update"],
             payload__object__type="Note",
-            action__in=[WATCHED, WATCHLIST],
+            action__in=[WATCHED, WATCHING, WATCHLIST],
         )
     ).exclude(movie__isnull=True, show__isnull=True)
     return (
@@ -102,7 +109,7 @@ def _cards(standing):
     shows = TvShow.objects.in_bulk([show for _movie, show in standing if show])
     lengths = episode_totals(list(shows))
 
-    shelves = {WATCHED: [], WATCHLIST: []}
+    shelves = {WATCHING: [], WATCHED: [], WATCHLIST: []}
     for (movie_id, show_id), current in standing.items():
         if show_id:
             show = shows[show_id]

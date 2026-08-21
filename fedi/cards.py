@@ -29,6 +29,7 @@ from .services.movies import (
     KNOWN_ACTIONS,
     MOVIE_TYPE,
     WATCHED,
+    WATCHING,
     WATCHLIST,
     rating_of,
     release_date_of,
@@ -74,7 +75,10 @@ def _first_line(content: str | None) -> str:
 # a catalogue peer says where a film stands in the same four words.
 _SHELF_ACTIONS = {
     WIRE_WISHLIST: WATCHLIST,
-    WIRE_PROGRESS: WATCHED,
+    # A run under way is its own shelf, here as at home: a series is only watched
+    # once every announced episode has been, so filing "progress" with "complete"
+    # would put almost every series still coming out among the finished ones.
+    WIRE_PROGRESS: WATCHING,
     WIRE_COMPLETE: WATCHED,
 }
 
@@ -186,12 +190,13 @@ def note_movie(obj: dict) -> tuple[str, str]:
 def card_state(action: str) -> str:
     """Return what the card says the movie is to whoever posted it.
 
-    Two states, because a movie is one of two things to somebody: seen, or on the
-    list. A grade is not a third — it is a value the viewing carries, and the
-    stars beside the badge already say it. A note we cannot classify claims
-    nothing about the movie at all.
+    Three states, because a series is one of three things to somebody: seen, under
+    way, or on the list. A film only ever reaches two of them — it has no middle.
+    A grade is not a fourth: it is a value the viewing carries, and the stars
+    beside the badge already say it. A note we cannot classify claims nothing
+    about the title at all.
     """
-    return action if action in (WATCHED, WATCHLIST) else ""
+    return action if action in (WATCHED, WATCHING, WATCHLIST) else ""
 
 
 # What kind of thing a card is about. A film, or one of the three levels a

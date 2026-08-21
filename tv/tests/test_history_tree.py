@@ -176,7 +176,9 @@ class TheFoldSurvivesARedatingTests(TestCase):
 
     def test_the_swept_episodes_stay_folded_after_the_mark_moves(self):
         started = timezone.now() - timezone.timedelta(days=10)
-        set_watched(self.user, self.season, episodes_watched=self.episodes[:2], watched_date=started)
+        set_watched(
+            self.user, self.season, episodes_watched=self.episodes[:2], watched_date=started
+        )
         marks = [row for row in subject_history(self.show, self.user) if row["kind"] == "watch"]
         self.assertEqual(len(marks[0]["children"]), 2)
 

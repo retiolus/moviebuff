@@ -45,8 +45,12 @@ AS2 = "https://www.w3.org/ns/activitystreams"
 # and a peer should not have to parse prose to know what it is looking at.
 ACTION_FIELD = "movieAction"
 WATCHED = "watched"
+# A run under way. A film never reaches it — it has no middle — but a series does,
+# and it is a shelf of its own here as at home: a series is only watched once
+# every episode the catalogue announces has been seen.
+WATCHING = "watching"
 WATCHLIST = "watchlist"
-KNOWN_ACTIONS = frozenset({WATCHED, WATCHLIST})
+KNOWN_ACTIONS = frozenset({WATCHED, WATCHING, WATCHLIST})
 
 # The same standing in the two vocabularies this server speaks at once: its own,
 # which every MovieBuff peer already reads, and the shelf words a catalogue

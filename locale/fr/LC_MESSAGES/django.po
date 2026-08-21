@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-21 06:56+0200\n"
+"POT-Creation-Date: 2026-08-21 07:14+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -252,6 +252,10 @@ msgstr ""
 "dans un instant."
 
 #: fedi/templates/fedi/remote_profile.html
+msgid "This account has no series under way that we can see."
+msgstr "Ce compte n'a aucune série en cours visible d'ici."
+
+#: fedi/templates/fedi/remote_profile.html
 msgid "This account has not logged a movie we can see."
 msgstr "Ce compte n'a aucun visionnage visible d'ici."
 
@@ -494,6 +498,7 @@ msgid "Watchlist"
 msgstr "À voir"
 
 #: imports/templates/imports/components/item_row.html
+#: moviebuff/templates/moviebuff/components/profile_tabs.html
 msgid "Watching"
 msgstr "En cours"
 
@@ -2488,6 +2493,19 @@ msgstr "Aucune liste pour l’instant."
 #: users/templates/users/user_profile.html
 msgid "Open a movie and add it to a new list."
 msgstr "Ouvrez un film et ajoutez-le à une nouvelle liste."
+
+#: users/templates/users/user_profile.html
+msgid "No series under way."
+msgstr "Aucune série en cours."
+
+#: users/templates/users/user_profile.html
+msgid "Find a series to start"
+msgstr "Trouvez une série à commencer"
+
+#: users/templates/users/user_profile.html
+#, python-format
+msgid "@%(name)s is not part way through anything."
+msgstr "@%(name)s n’a aucune série en cours."
 
 #: users/templates/users/user_profile.html
 msgid "Nothing watched yet."

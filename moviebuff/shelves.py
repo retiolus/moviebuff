@@ -25,11 +25,17 @@ from tv.selectors import (
     episode_totals,
     member_ratings,
     watched_shows,
+    watching_shows,
     watchlist_shows,
 )
 
-# The two shelves a page shows, spelled the way the address spells them.
+# The shelves a page shows, spelled the way the address spells them. "Watching"
+# is a shelf of its own because a series is only *watched* once every announced
+# episode has been seen: folding the two together would put almost every series
+# still coming out among the finished ones. Films never reach it — a film is seen
+# or it is not.
 WATCHED = "watched"
+WATCHING = "watching"
 WATCHLIST = "watchlist"
 
 # How many posters a screenful of shelf is, wherever the shelf is drawn.
@@ -84,6 +90,7 @@ _LABELS = {
     LENGTH: _("Length"),
 }
 _SHELF_ORDER_LABELS = {
+    WATCHING: _("Recently watched"),
     WATCHED: _("Recently watched"),
     WATCHLIST: _("Recently added"),
 }
@@ -298,6 +305,29 @@ def watched_cards(user):
         for show, when in marks
     ]
     return _newest_first(cards)
+
+
+def watching_cards(user):
+    """A member's series part way through, most recently watched first.
+
+    Shows only: a film has no middle. Ordered by the day each was last seen, the
+    way the watched grid is, so tonight's series is at the top.
+    """
+    marks = watching_shows(user)
+    show_ids = [show.id for show, _when in marks]
+    grades = member_ratings(user, show_ids)
+    episodes = episode_totals(show_ids)
+    return _newest_first(
+        [
+            show_card(
+                show,
+                when,
+                rating=grades.get(show.id),
+                minutes=show_length(show, episodes.get(show.id)),
+            )
+            for show, when in marks
+        ]
+    )
 
 
 def watchlist_cards(user):

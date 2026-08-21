@@ -61,7 +61,7 @@ from movies.models import Movie
 from users.models import get_or_create_profile
 
 from .actors.document import actor_document
-from .cards import WATCHED, WATCHLIST, build_card, local_author, remote_author
+from .cards import WATCHED, WATCHING, WATCHLIST, build_card, local_author, remote_author
 from .forms import ReplyDeleteForm, ReplyForm
 from .models import (
     FediActivity,
@@ -424,7 +424,7 @@ def remote_profile(request, actor_host, username):
         _queue(sync_remote_actor_task, remote_actor.id)
 
     tab = request.GET.get("tab", "activity")
-    desired_action = {"watched": WATCHED, "watchlist": WATCHLIST}.get(tab)
+    desired_action = {"watching": WATCHING, "watched": WATCHED, "watchlist": WATCHLIST}.get(tab)
 
     notes = newest_per_note(
         FediRemoteActivity.objects.filter(
@@ -433,13 +433,13 @@ def remote_profile(request, actor_host, username):
             payload__object__type="Note",
         )
     )
-    # A peer's shelves are what their marks came to, so the two tabs count the
-    # titles on them rather than the notes about them — the same number the grid
+    # A peer's shelves are what their marks came to, so each tab counts the
+    # titles on it rather than the notes about them — the same number the grid
     # below draws, and the same thing a member's own page counts.
     shelves = peer_shelves(remote_actor) if remote_actor.publishes_marks else {}
     counts = notes.aggregate(activity=Count("id"))
-    counts[WATCHED] = len(shelves.get(WATCHED, ()))
-    counts[WATCHLIST] = len(shelves.get(WATCHLIST, ()))
+    for shelf_name in (WATCHING, WATCHED, WATCHLIST):
+        counts[shelf_name] = len(shelves.get(shelf_name, ()))
 
     on_shelf = desired_action and remote_actor.publishes_marks
     shelf = shelf_view(request, tab) if on_shelf else None

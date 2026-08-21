@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-21 06:56+0200\n"
+"POT-Creation-Date: 2026-08-21 07:14+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -235,6 +235,10 @@ msgstr ""
 
 #: fedi/templates/fedi/remote_profile.html
 msgid "Fetching this account's posts from its server. Reload in a moment."
+msgstr ""
+
+#: fedi/templates/fedi/remote_profile.html
+msgid "This account has no series under way that we can see."
 msgstr ""
 
 #: fedi/templates/fedi/remote_profile.html
@@ -472,6 +476,7 @@ msgid "Watchlist"
 msgstr ""
 
 #: imports/templates/imports/components/item_row.html
+#: moviebuff/templates/moviebuff/components/profile_tabs.html
 msgid "Watching"
 msgstr ""
 
@@ -2382,6 +2387,19 @@ msgstr ""
 
 #: users/templates/users/user_profile.html
 msgid "Open a movie and add it to a new list."
+msgstr ""
+
+#: users/templates/users/user_profile.html
+msgid "No series under way."
+msgstr ""
+
+#: users/templates/users/user_profile.html
+msgid "Find a series to start"
+msgstr ""
+
+#: users/templates/users/user_profile.html
+#, python-format
+msgid "@%(name)s is not part way through anything."
 msgstr ""
 
 #: users/templates/users/user_profile.html
