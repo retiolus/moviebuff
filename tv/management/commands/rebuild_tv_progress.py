@@ -62,6 +62,12 @@ class Command(BaseCommand):
         """Every member and series with an episode viewing between them."""
         rows = (
             TvWatch.objects.filter(episode__isnull=False)
+            # The ordering has to go before the distinct, not after: Django adds
+            # the ordered columns to the select, and a viewing ordered by its own
+            # date and id is distinct from every other one — so every viewing came
+            # back as its own pair and the same series was recounted once per
+            # episode somebody had seen of it.
+            .order_by()
             .values_list("user_id", "episode__season__show_id")
             .distinct()
         )
