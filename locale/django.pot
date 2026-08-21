@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-21 07:28+0200\n"
+"POT-Creation-Date: 2026-08-21 08:23+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1931,6 +1931,10 @@ msgstr ""
 msgid "Log in to track this, rate it and write a review."
 msgstr ""
 
+#: tv/templates/tv/components/log_history_actions.html
+msgid "See what was watched"
+msgstr ""
+
 #: tv/templates/tv/components/mark_watched_dialog.html
 #: tv/templates/tv/mark_watched.html
 msgid "Mark as watched"
@@ -2074,6 +2078,10 @@ msgstr ""
 
 #: tv/views.py
 msgid "Marked as watched."
+msgstr ""
+
+#: tv/views.py
+msgid "Your viewing has been saved."
 msgstr ""
 
 #: tv/views.py

@@ -34,6 +34,7 @@ from .selectors import (
     logged_watch,
     member_rating,
     new_episodes_for,
+    own_rating,
     progress_state,
     remote_rating,
     remote_reviews,
@@ -123,6 +124,7 @@ def tv_show(request, show_id):
             "progress_watched": watched,
             "progress_total": total,
             "own_log": _own_log(request, show),
+            "own_rating": own_rating(request.user, show),
             "diary": _diary(request, show),
             "history": subject_history(show, request.user),
             "reviews": _reviews(request, show),
@@ -175,6 +177,7 @@ def tv_season(request, show_id, season_number):
             "progress_watched": watched,
             "progress_total": total,
             "own_log": _own_log(request, season),
+            "own_rating": own_rating(request.user, season),
             "diary": _diary(request, season),
             "history": subject_history(season, request.user),
             "reviews": _reviews(request, season),
@@ -211,6 +214,7 @@ def tv_episode(request, episode_id):
             "state": None,
             "in_watchlist": False,
             "own_log": _own_log(request, episode),
+            "own_rating": own_rating(request.user, episode),
             "diary": list(_diary(request, episode)),
             "history": subject_history(episode, request.user),
             "reviews": _reviews(request, episode),
@@ -343,7 +347,13 @@ def tv_mark_watched(request, level, subject_id):
                 rating=form.cleaned_data["rating"],
                 review=form.cleaned_data["review"],
             )
-            messages.success(request, _("Marked as watched."))
+            # What the standing came to, not what the button was called: a
+            # member who cleared most of the boxes was told "Marked as watched"
+            # over a season the count had left part way through.
+            if progress_state(request.user, subject) == TvProgress.WATCHED:
+                messages.success(request, _("Marked as watched."))
+            else:
+                messages.success(request, _("Your viewing has been saved."))
             return redirect(_subject_url(subject))
         messages.error(request, _("Your mark could not be saved, please check the form."))
     else:
@@ -443,9 +453,15 @@ def _picked_episodes(request, subject):
     if isinstance(subject, TvSeason):
         ensure_season(subject.show, subject.season_number)
         chosen = set(request.POST.getlist("episode"))
+        today = timezone.localdate()
         watched, unwatched = [], []
         for episode in subject.episodes.all():
-            (watched if str(episode.pk) in chosen else unwatched).append(episode)
+            # An episode still to come is not one anybody has seen, whichever
+            # picker the box was ticked in. The show's list already refused them;
+            # the season's took whatever was posted, so a box left checked from a
+            # stale page could log a viewing of something not yet broadcast.
+            aired = episode.air_date is None or episode.air_date <= today
+            (watched if aired and str(episode.pk) in chosen else unwatched).append(episode)
         return watched, unwatched
     return [], []  # an episode is its own viewing; there is nothing under it to pick
 

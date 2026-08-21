@@ -200,3 +200,89 @@ class ShelfGridReadsTheSameTreeTests(TestCase):
 
     def test_a_show_nobody_graded_is_absent_rather_than_zero(self):
         self.assertEqual(member_ratings(self.user, [self.show.id]), {})
+
+
+class YourRatingIsTheSameFoldTests(TestCase):
+    """The three places a grade is shown must agree about the same member.
+
+    The card's "Your rating" read the viewing on the subject itself, so somebody
+    who had graded every episode of a series was told they had not rated it —
+    while the poster card on their own shelf, and the public figure in the panel
+    beside it, both said 4.0.
+    """
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_user("alice", password="pwd")
+        self.show = TvShow.objects.create(tmdb_id=7, title="Show")
+        self.season = TvSeason.objects.create(show=self.show, season_number=1, episode_count=3)
+        for n in (1, 2, 3):
+            episode = TvEpisode.objects.create(season=self.season, episode_number=n)
+            TvWatch.objects.create(user=self.user, episode=episode, watched_date=NOW, rating=4.0)
+
+    def test_the_card_the_shelf_and_the_panel_agree(self):
+        from tv.selectors import own_rating
+
+        mine = own_rating(self.user, self.show)
+        self.assertAlmostEqual(mine, 4.0)
+        self.assertAlmostEqual(member_ratings(self.user, [self.show.id])[self.show.id], mine)
+        self.assertAlmostEqual(member_rating(self.show)[0], mine)
+
+    def test_a_season_reads_its_own_episodes(self):
+        from tv.selectors import own_rating
+
+        self.assertAlmostEqual(own_rating(self.user, self.season), 4.0)
+
+    def test_somebody_who_graded_nothing_has_no_grade(self):
+        from tv.selectors import own_rating
+
+        other = get_user_model().objects.create_user("bob", password="pwd")
+        self.assertIsNone(own_rating(other, self.show))
+
+
+class APeersCardAndPageAgreeTests(TestCase):
+    """A peer's shelf card is the same fold as the series page beside it.
+
+    The shelf read whichever grade had arrived last, and every TV note names its
+    show whatever level it is about — so a peer who graded a series 2 and then one
+    of its episodes 5 had a card reading 5 next to a page reading 2.
+    """
+
+    def setUp(self):
+        self.show = TvShow.objects.create(tmdb_id=8, title="Show")
+        self.season = TvSeason.objects.create(show=self.show, season_number=1)
+        self.episode = TvEpisode.objects.create(season=self.season, episode_number=1)
+        self.actor = FediRemoteActor.objects.create(
+            id="https://eggplant.place/users/jonas", username="jonas", host="eggplant.place"
+        )
+
+    def mark(self, subject, rating, ap_id, *, published=NOW):
+        field = (
+            "episode"
+            if isinstance(subject, TvEpisode)
+            else "season"
+            if isinstance(subject, TvSeason)
+            else "show"
+        )
+        FediRemoteTvReview.objects.create(
+            ap_id=ap_id,
+            remote_actor=self.actor,
+            rating=rating,
+            published=published,
+            **{field: subject},
+        )
+
+    def test_what_they_said_of_the_series_settles_their_card(self):
+        from tv.selectors import remote_ratings
+
+        self.mark(self.show, 2.0, "https://eggplant.place/n/show", published=EARLIER)
+        self.mark(self.episode, 5.0, "https://eggplant.place/n/ep")
+
+        folded = remote_ratings(self.actor, [self.show.id])
+        self.assertAlmostEqual(folded[self.show.id], 2.0)
+        self.assertAlmostEqual(remote_rating(self.show)[0], folded[self.show.id])
+
+    def test_a_series_they_only_graded_through_episodes(self):
+        from tv.selectors import remote_ratings
+
+        self.mark(self.episode, 4.0, "https://eggplant.place/n/ep")
+        self.assertAlmostEqual(remote_ratings(self.actor, [self.show.id])[self.show.id], 4.0)

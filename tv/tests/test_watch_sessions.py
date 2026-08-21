@@ -185,3 +185,107 @@ class WatchSessionTests(TestCase):
         self.assertFalse(TvWatchSession.objects.filter(user=self.user).exists())
         self.assertEqual(self.notes().count(), 1)
         self.assertEqual(self.note()["tv"]["type"], "season")
+
+
+@override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
+class TakingAnEpisodeBackReachesThePostTests(TestCase):
+    """A run that said "Finished" has to be able to stop saying it.
+
+    The shelf drops back the moment an episode is taken back, but the note is on
+    everybody else's server and only an Update reaches it. Left alone, the two
+    disagreed for good — the page said a season was under way while every peer
+    holding the post read that it was over.
+    """
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_user("alice", password="pwd")
+        self.show = TvShow.objects.create(tmdb_id=1, title="Show")
+        self.season = TvSeason.objects.create(show=self.show, season_number=1, episode_count=3)
+        self.episodes = [
+            TvEpisode.objects.create(
+                season=self.season,
+                episode_number=n,
+                air_date=timezone.localdate() - timedelta(days=30),
+            )
+            for n in (1, 2, 3)
+        ]
+
+    def note(self, run):
+        run.refresh_from_db()
+        return run.activity.payload["object"]
+
+    def test_the_note_stops_saying_finished(self):
+        for episode in self.episodes:
+            quick_watch(self.user, episode)
+        run = TvWatchSession.objects.get(user=self.user)
+        self.assertEqual(self.note(run)["watchState"], "complete")
+
+        with self.captureOnCommitCallbacks(execute=True):
+            TvWatch.objects.filter(user=self.user, episode=self.episodes[2]).delete()
+
+        said = self.note(run)
+        self.assertEqual(said["watchState"], "progress")
+        self.assertIn("Watched 2 episodes of", said["content"])
+
+    def test_a_run_emptied_by_deletion_goes_without_unsaying_itself(self):
+        quick_watch(self.user, self.episodes[0])
+        published = FediActivity.objects.filter(payload__object__watchState__isnull=False).count()
+
+        with self.captureOnCommitCallbacks(execute=True):
+            TvWatch.objects.filter(user=self.user, episode=self.episodes[0]).delete()
+
+        self.assertFalse(TvWatchSession.objects.filter(user=self.user).exists())
+        self.assertEqual(
+            FediActivity.objects.filter(payload__object__watchState__isnull=False).count(),
+            published,
+        )
+
+
+@override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
+class GradingAnEpisodeTakesItOutOfTheRunTests(TestCase):
+    """Every path that grades an episode, not only the one nothing links to.
+
+    `leave_watch_session` was called from the log form alone, and no control in
+    the interface leads there: the pencil on an episode row goes through
+    `set_watched`. So a graded episode stayed in the run, the run went on counting
+    it, and the same episode was announced twice — once by the run and once on its
+    own.
+    """
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_user("alice", password="pwd")
+        self.client.force_login(self.user)
+        self.show = TvShow.objects.create(tmdb_id=2, title="Show")
+        self.season = TvSeason.objects.create(show=self.show, season_number=1, episode_count=4)
+        self.episodes = [
+            TvEpisode.objects.create(
+                season=self.season,
+                episode_number=n,
+                air_date=timezone.localdate() - timedelta(days=30),
+            )
+            for n in (1, 2, 3, 4)
+        ]
+
+    def test_the_pencil_on_an_episode_row_takes_it_out_of_the_run(self):
+        for episode in self.episodes[:3]:
+            quick_watch(self.user, episode)
+        run = TvWatchSession.objects.get(user=self.user)
+
+        set_watched(self.user, self.episodes[1], rating=5.0, review="the finest hour")
+
+        watch = TvWatch.objects.get(user=self.user, episode=self.episodes[1])
+        self.assertIsNone(watch.session_id)
+        self.assertIsNotNone(watch.activity_id)
+        run.refresh_from_db()
+        self.assertEqual(run.ticks.count(), 2)
+        self.assertIn("Watched 2 episodes of", run.activity.payload["object"]["content"])
+
+    def test_the_same_episode_is_never_announced_twice(self):
+        for episode in self.episodes[:3]:
+            quick_watch(self.user, episode)
+
+        set_watched(self.user, self.episodes[1], rating=5.0)
+
+        run = TvWatchSession.objects.get(user=self.user)
+        counted = run.ticks.values_list("episode_id", flat=True)
+        self.assertNotIn(self.episodes[1].pk, counted)

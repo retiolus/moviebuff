@@ -189,3 +189,58 @@ class TheFoldSurvivesARedatingTests(TestCase):
         self.assertEqual(len(marks), 1)
         self.assertEqual(len(marks[0]["children"]), 2)
         self.assertGreater(marks[0]["when"], started)
+
+
+class TheHistoryNeverReadsUpwardTests(TestCase):
+    """A page answers for what is under it, and never points at what is above.
+
+    Two ways it did. A run that reached a second season is *about* the series, so
+    a season page drew it labelled with the series and linked to the series' page.
+    And an episode swept in by a season's mark was folded into that mark — which
+    an episode page cannot draw — so the episode's own history came out empty.
+    """
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_user("alice", password="pwd")
+        self.show = TvShow.objects.create(tmdb_id=6, title="Show")
+        self.s1, self.e1 = self._season(1, 2)
+        self.s2, self.e2 = self._season(2, 2)
+
+    def _season(self, number, held):
+        season = TvSeason.objects.create(show=self.show, season_number=number, episode_count=held)
+        return season, [
+            TvEpisode.objects.create(season=season, episode_number=n) for n in range(1, held + 1)
+        ]
+
+    def test_a_run_that_grew_past_the_page_is_drawn_as_what_it_did_here(self):
+        quick_watch(self.user, self.e1[0])
+        quick_watch(self.user, self.e2[0])
+        # The run is about the series now. On season one's page it must still be
+        # about season one.
+        row = [r for r in subject_history(self.s1, self.user) if r["kind"] == "session"][0]
+        self.assertEqual(row["level"], "season")
+        self.assertEqual(row["url"], self.s1.get_absolute_url())
+        # And on the series' own page it is what it really is.
+        row = [r for r in subject_history(self.show, self.user) if r["kind"] == "session"][0]
+        self.assertEqual(row["level"], "show")
+
+    def test_an_episode_swept_in_by_a_season_mark_still_has_a_history(self):
+        set_watched(self.user, self.s1, episodes_watched=self.e1)
+        rows = subject_history(self.e1[0], self.user)
+        self.assertEqual([row["label"] for row in rows], ["S1E1"])
+
+    def test_a_run_wears_the_badge_it_actually_reached(self):
+        # Two episodes of a three-episode season is a run under way, not a season
+        # finished; every run row used to wear the same green "watched".
+        TvEpisode.objects.create(season=self.s1, episode_number=3)
+        TvSeason.objects.filter(pk=self.s1.pk).update(episode_count=3)
+        quick_watch(self.user, self.e1[0])
+        quick_watch(self.user, self.e1[1])
+        row = [r for r in subject_history(self.s1, self.user) if r["kind"] == "session"][0]
+        self.assertEqual(row["state"], TvProgress.WATCHING)
+
+    def test_a_run_of_one_episode_is_that_episode_seen(self):
+        quick_watch(self.user, self.e1[0])
+        row = [r for r in subject_history(self.e1[0], self.user) if r["kind"] == "session"][0]
+        self.assertEqual(row["level"], "episode")
+        self.assertEqual(row["state"], TvProgress.WATCHED)

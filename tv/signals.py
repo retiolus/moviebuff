@@ -197,6 +197,21 @@ def _upsert_tv_note(user, row, *, wire_state, verb, watched_date, publish):
     return act
 
 
+def _forget_the_note(row):
+    """Let go of the note a row published, so the next thing it says is new.
+
+    The note itself is untouched — it stays online, carrying what was true when
+    it was said. The row simply stops claiming it, so :func:`_upsert_tv_note`
+    mints a fresh identity rather than rewriting somebody else's sentence.
+    """
+    row.fedi_review_uuid = None
+    row.ap_object_id = ""
+    row.activity = None
+    type(row).objects.filter(pk=row.pk).update(
+        fedi_review_uuid=None, ap_object_id="", activity=None
+    )
+
+
 def _delete_tv_note(user, row):
     """Rewrite ``row``'s activity into a Delete and fan it out (ActivityPub §6.4)."""
     note_id = getattr(row, "ap_object_id", None)
@@ -268,6 +283,15 @@ def _progress_changed(sender, instance, created, **kwargs):
     prev = getattr(instance, "_prev", None)
     if not created and prev == instance.state:
         return
+    # A different standing is a different sentence, so it gets a post of its own
+    # and the old one stays where it was published. Rewriting would have left
+    # every reply and boost collected under "Watching" hanging off a post that
+    # now read "Dropped" — and it is the same row only because this table keeps
+    # one row per member and subject, which is a storage fact, not something
+    # anybody said. Films never had the problem: their two standings are two
+    # tables, so they were always two notes.
+    if prev is not None and prev != instance.state:
+        _forget_the_note(instance)
     # A standing the episodes decided is not a second statement: whoever ticked
     # them has already said it, and this row exists so that shelves need not count
     # episodes to find it out.
@@ -344,18 +368,6 @@ def _watch_logged(sender, instance, created, **kwargs):
 # --- A run of episodes, and the one note it raises ---------------------------
 
 
-@receiver(pre_save, sender=TvWatchSession)
-def _store_previous_session(sender, instance, **kwargs):
-    if not instance.pk:
-        instance._prev = None
-        return
-    try:
-        prior = TvWatchSession.objects.get(pk=instance.pk)
-        instance._prev = (prior.show_id, prior.season_id, prior.episode_id, prior.last_tick_at)
-    except TvWatchSession.DoesNotExist:
-        instance._prev = None
-
-
 @receiver(post_save, sender=TvWatchSession)
 def _session_settled(sender, instance, created, **kwargs):
     """Raise or rewrite the one note a run of episodes carries.
@@ -364,14 +376,16 @@ def _session_settled(sender, instance, created, **kwargs):
     nothing to say yet. Every settle after that rewrites the same note — the same
     address, the same thread, whatever it has collected — until the window closes
     and the next tick opens a run of its own.
+
+    There is no "has anything changed" guard, and there was one, and it was wrong:
+    it compared the row against itself as the database already held it, so a run
+    that had just lost an episode read the same count on both sides and the
+    rewrite was skipped. A note saying "Finished Season 1" then outlived the shelf
+    it came from, on every server holding it. Every caller of
+    :func:`~tv.services.settle_watch_session` is a deliberate moment — a tick
+    added, taken back, or leaving the run — so settling is reason enough to speak.
     """
     if created:
-        return
-    now = (instance.show_id, instance.season_id, instance.episode_id, instance.last_tick_at)
-    # Unchanged *and* already spoken for is the only reason to stay quiet. A run
-    # of one settles to exactly what it was opened as, so a note that does not
-    # exist yet has to be raised even though nothing moved.
-    if getattr(instance, "_prev", None) == now and instance.activity_id:
         return
     subject, level = instance.subject, instance.level
     if subject is None:
@@ -432,3 +446,11 @@ def _watch_wire_state(watch):
 @receiver(post_delete, sender=TvWatch)
 def _watch_deleted(sender, instance, **kwargs):
     _delete_tv_note(instance.user, instance)
+    if instance.session_id:
+        # The run said "Finished Season 1" to everybody holding it. Taking one of
+        # its episodes back has to reach that sentence, or the note and the shelf
+        # it came from disagree for good.
+        from .services import resettle_after_a_tick_went
+
+        session_id, episode_id = instance.session_id, instance.episode_id
+        transaction.on_commit(lambda: resettle_after_a_tick_went(session_id, episode_id))

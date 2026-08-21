@@ -83,6 +83,13 @@ _SHELF_ACTIONS = {
 }
 
 
+# A film has no middle: it is seen or it is not. A catalogue peer may still say
+# "progress" about one — NeoDB lets them — and that is filed the way it always
+# was, with what has been watched, rather than raising a shelf a film can never
+# honestly stand on.
+_MOVIE_SHELF_ACTIONS = {**_SHELF_ACTIONS, WIRE_PROGRESS: WATCHED}
+
+
 def note_action(obj: dict) -> str:
     """Return what the note records: a viewing, a watchlist entry, or neither.
 
@@ -98,7 +105,7 @@ def note_action(obj: dict) -> str:
         return declared.lower()
     # A catalogue peer files a film on a shelf without a word of ours for it,
     # and its sentence is written in whatever language its author speaks.
-    filed = _SHELF_ACTIONS.get(mark_in(obj).status)
+    filed = _MOVIE_SHELF_ACTIONS.get(mark_in(obj).status)
     if filed:
         return filed
     opening = _first_line(obj.get("content")).lower()

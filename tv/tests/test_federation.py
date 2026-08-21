@@ -8,6 +8,11 @@ tick and leaves the parent's note alone. The two standings a member holds — th
 watchlist they mean to get to and the progress they have made — are independent
 axes, each raising a note of its own; taking a series off the watchlist is the
 one retraction that says nothing at all on the wire.
+
+A note is one sentence, said once. It is rewritten only to correct itself — a
+grade changed, a date put right, a run of episodes growing — and a different
+standing is a different sentence, so it gets a note of its own and leaves the
+first where it was published, with whatever has collected under it.
 """
 
 from datetime import UTC, datetime
@@ -127,23 +132,23 @@ class TvMarkFederationTests(TestCase):
         self.assertTrue(TvWatch.objects.filter(user=self.user, episode=self.e1).exists())
         self.assertFalse(TvWatch.objects.filter(user=self.user, episode=self.e2).exists())
 
-    def test_changing_a_progress_standing_updates_the_same_note(self):
-        # One progress row per member and subject, so a standing revised is the
-        # same note said again — an Update of it, never a second note beside it.
+    def test_changing_a_progress_standing_says_it_in_a_new_note(self):
+        # It used to rewrite the same note, because the two standings share a row
+        # — a storage fact, not something anybody said. So every reply and boost
+        # collected under "Watching" ended up hanging off a post that read
+        # "Dropped". A different standing is a different sentence: it gets a post
+        # of its own, and the first one stays where it was published.
         set_progress(self.user, self.show, TvProgress.WATCHING)
-        note = self.object_of(self.activities().get())
-        self.assertEqual(note["watchState"], "progress")
-        first = note["id"]
+        first = self.object_of(self.activities().get())
+        self.assertEqual(first["watchState"], "progress")
 
         set_progress(self.user, self.show, TvProgress.DROPPED)
 
-        self.assertEqual(self.activities().count(), 1)
-        activity = self.activities().get()
-        self.assertEqual(activity.type, "Update")
-        note = self.object_of(activity)
-        self.assertEqual(note["id"], first)
-        self.assertEqual(note["watchState"], "dropped")
-        self.assertIn("updated", note)
+        self.assertEqual(self.activities().count(), 2)
+        self.assertEqual({a.type for a in self.activities()}, {"Create"})
+        said = {self.object_of(a)["id"]: self.object_of(a)["watchState"] for a in self.activities()}
+        self.assertEqual(said[first["id"]], "progress")
+        self.assertEqual(sorted(said.values()), ["dropped", "progress"])
 
     def test_the_two_axes_each_raise_a_note_of_their_own(self):
         # What the split changed: an intention and a fact are two statements, so

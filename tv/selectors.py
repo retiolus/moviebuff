@@ -242,7 +242,8 @@ def subject_history(subject, user):
     if not user.is_authenticated:
         return []
     rows = []
-    folded_into, run_ticks, mark_ticks = _folded_ticks(subject, user)
+    in_scope = {entry.pk for entry in TvWatch.objects.filter(_under(subject), user=user)}
+    folded_into, run_ticks, mark_ticks = _folded_ticks(subject, user, in_scope)
 
     for entry in TvWatch.objects.filter(_under(subject), user=user).select_related(
         "show", "season", "season__show", "episode", "episode__season"
@@ -267,14 +268,19 @@ def subject_history(subject, user):
         .distinct()
         .select_related("show", "season", "episode", "episode__season")
     ):
+        here = run_ticks.get(run.pk, [])
         rows.append(
             _row(
                 "session",
                 run,
-                run.subject,
+                # What the run did *on this page*. A run that reached a second
+                # season is about the series, and drawing it that way on a season
+                # page made the history read upward — the one thing it must not
+                # do. Below its own subject it is named by the page it is on.
+                _within(subject, run.subject),
                 run.last_tick_at,
-                state=TvProgress.WATCHED,
-                children=_tick_rows(run_ticks.get(run.pk, [])),
+                state=_run_state(user, run),
+                children=_tick_rows(here),
             )
         )
 
@@ -297,7 +303,7 @@ def subject_history(subject, user):
     return rows
 
 
-def _folded_ticks(subject, user):
+def _folded_ticks(subject, user, in_scope):
     """Work out which episode viewings belong to a row above them, and to which.
 
     Two kinds fold, and each is folded by a column rather than by a resemblance. A
@@ -323,12 +329,44 @@ def _folded_ticks(subject, user):
             continue
         if tick.session_id:
             run_ticks.setdefault(tick.session_id, []).append(tick)
-        elif tick.swept_by_id:
+        elif tick.swept_by_id and tick.swept_by_id in in_scope:
             mark_ticks.setdefault(tick.swept_by_id, []).append(tick)
         else:
+            # Folded into a gesture this page cannot draw — a season's mark, read
+            # from the episode's own page — so it stands for itself here. It used
+            # to be folded away regardless, which left an episode swept in by a
+            # season mark with no history at all.
             continue
         folded_into.add(tick.pk)
     return folded_into, run_ticks, mark_ticks
+
+
+def _within(page, subject):
+    """Return whichever of the two is the narrower — what the row is about here.
+
+    A gesture reaching wider than the page is drawn as what it did on the page,
+    so that a history never points a reader upward at something they did not open.
+    """
+    depth = {TvShow: 0, TvSeason: 1, TvEpisode: 2}
+    return subject if depth[type(subject)] >= depth[type(page)] else page
+
+
+def _run_state(user, run):
+    """The badge a run wears: what it actually reached, not a flat "watched".
+
+    Every run row wore the same green "Watched" badge, so an evening one episode
+    into a ten-episode season read as a season finished.
+    """
+    subject = run.subject
+    if isinstance(subject, TvEpisode):
+        return TvProgress.WATCHED
+    field = subject_field(subject)
+    return (
+        TvProgress.objects.filter(user=user, **{field: subject})
+        .values_list("state", flat=True)
+        .first()
+        or TvProgress.WATCHING
+    )
 
 
 def _tick_rows(ticks):
@@ -504,6 +542,11 @@ def _values_per_grader(queryset, subject, *, grader, recency):
     rows = _graded_rows(
         queryset.filter(
             Q(show=subject) | Q(season__show=subject) | Q(episode__season__show=subject)
+        ).exclude(
+            # A special is not one of the seasons a series is made of, and the
+            # fold weighs seasons alike — so one special graded 5 sat level with a
+            # nine-episode season graded 1 and pulled the series to 3.
+            Q(season__season_number=0) | Q(episode__season__season_number=0)
         ),
         grader=grader,
         recency=recency,
@@ -547,6 +590,25 @@ def remote_rating(subject):
             recency=("published", "pk"),
         ).values()
     )
+
+
+def own_rating(user, subject):
+    """Return one member's own grade for a subject, folded up their own tree.
+
+    What the card means by "Your rating". It used to read the viewing on the
+    subject itself, so somebody who had graded every episode of a series was told
+    they had not rated it — while their own poster card for the same series, and
+    the public figure beside it, both said 4.0. One fold, read three times, has to
+    give one answer.
+    """
+    if not user.is_authenticated:
+        return None
+    return _values_per_grader(
+        TvWatch.objects.filter(user=user),
+        subject,
+        grader="user_id",
+        recency=("watched_date", "pk"),
+    ).get(user.pk)
 
 
 def member_ratings(user, show_ids):
@@ -832,6 +894,37 @@ def remote_reviews(subject):
         .exclude(review="")
         .select_related("remote_actor")
     )
+
+
+def remote_ratings(actor, show_ids):
+    """Map each show to the grade one account elsewhere gave it, folded up its tree.
+
+    :func:`member_ratings` for a peer, and it exists for the same reason: the card
+    on their shelf and the figure on the series page have to be the same
+    measurement. The shelf read whichever grade had arrived last, and every TV
+    note names its show whatever level it is about — so a peer who graded a series
+    2 and then one episode 5 had a card reading 5 beside a page reading 2.
+    """
+    if not show_ids:
+        return {}
+    rows = _graded_rows(
+        FediRemoteTvReview.objects.filter(remote_actor=actor).filter(
+            Q(show_id__in=show_ids)
+            | Q(season__show_id__in=show_ids)
+            | Q(episode__season__show_id__in=show_ids)
+        ),
+        grader="remote_actor_id",
+        recency=("published", "pk"),
+    )
+    per_show = {}
+    for row in rows:
+        per_show.setdefault(row["show_of"], []).append(row)
+    grades = {}
+    for show_id, show_rows in per_show.items():
+        value = _show_values(show_rows, "remote_actor_id").get(actor.pk)
+        if value is not None:
+            grades[show_id] = value
+    return grades
 
 
 def episode_totals(show_ids):

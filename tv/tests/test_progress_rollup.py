@@ -99,10 +99,13 @@ class RollUpTests(TestCase):
         self.assertEqual(self.state(season), TvProgress.WATCHING)
 
     def test_a_series_with_another_episode_dated_ahead_is_never_finished(self):
+        # The series only. The season is answered by its own episodes — judging it
+        # by the series' next episode kept every completed season of every
+        # returning show on "watching" for ever.
         self.show.next_air_date = timezone.localdate() + timedelta(days=7)
         self.show.save()
         self.tick(*self.episodes)
-        self.assertEqual(self.state(self.season), TvProgress.WATCHING)
+        self.assertEqual(self.state(self.season), TvProgress.WATCHED)
         self.assertEqual(self.state(self.show), TvProgress.WATCHING)
 
     def test_the_specials_are_not_what_a_series_is_finished_by(self):
@@ -274,3 +277,55 @@ class WhatAViewingSaysOnTheWireTests(TestCase):
         _season, episodes = self._season(3, 9, 2)
         watch = quick_watch(self.user, episodes[0])
         self.assertEqual(self.wire_state_of(watch.session), "complete")
+
+
+class ASeasonIsAnsweredByItsOwnEpisodesTests(TestCase):
+    """A season entirely aired and entirely seen is finished, whatever the series does.
+
+    It used to be judged by the series' own next episode, so any show that was
+    coming back kept every one of its completed seasons on "watching" for ever —
+    which is most shows, and the seasons a member is proudest of finishing.
+    """
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_user("alice", password="pwd")
+        self.show = TvShow.objects.create(
+            tmdb_id=9,
+            title="Severance",
+            next_air_date=timezone.localdate() + timedelta(days=90),
+        )
+        self.season = TvSeason.objects.create(show=self.show, season_number=1, episode_count=2)
+        self.episodes = [
+            TvEpisode.objects.create(
+                season=self.season,
+                episode_number=n,
+                air_date=timezone.localdate() - timedelta(days=200),
+            )
+            for n in (1, 2)
+        ]
+
+    def state(self, container):
+        field = "season" if isinstance(container, TvSeason) else "show"
+        row = TvProgress.objects.filter(user=self.user, **{field: container}).first()
+        return row.state if row else None
+
+    def test_the_finished_season_reads_watched(self):
+        for episode in self.episodes:
+            quick_watch(self.user, episode)
+        self.assertEqual(self.state(self.season), TvProgress.WATCHED)
+
+    def test_the_series_still_reads_under_way(self):
+        for episode in self.episodes:
+            quick_watch(self.user, episode)
+        self.assertEqual(self.state(self.show), TvProgress.WATCHING)
+
+    def test_a_season_with_an_episode_still_to_come_is_not_finished(self):
+        later = TvSeason.objects.create(show=self.show, season_number=2, episode_count=2)
+        aired = TvEpisode.objects.create(
+            season=later, episode_number=1, air_date=timezone.localdate() - timedelta(days=7)
+        )
+        TvEpisode.objects.create(
+            season=later, episode_number=2, air_date=timezone.localdate() + timedelta(days=7)
+        )
+        quick_watch(self.user, aired)
+        self.assertEqual(self.state(later), TvProgress.WATCHING)

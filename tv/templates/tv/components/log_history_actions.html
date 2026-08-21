@@ -17,6 +17,12 @@ but one. Takes `row`.{% endcomment %}
   <form method="post" action="{% url 'tv_watchlist_remove' row.action_level row.action_id %}">{% csrf_token %}
     <button class="btn btn-link btn-sm p-0 align-baseline link-danger">{% translate "Remove from watchlist" %}</button>
   </form>
+{% elif row.kind == 'session' %}
+  {% comment %}A run is what happened, not a row anybody put there: the episodes
+  in it are taken back one at a time, on their own pages, and the post it raised
+  is rewritten when they are. So it offers the way in, and nothing to delete.
+  {% endcomment %}
+  <a href="{{ row.url }}">{% translate "See what was watched" %}</a>
 {% elif row.kind == 'progress' %}
   <form method="post" action="{% url 'tv_clear_progress' row.action_level row.action_id %}">{% csrf_token %}
     <button class="btn btn-link btn-sm p-0 align-baseline link-danger">{% translate "Delete" %}</button>

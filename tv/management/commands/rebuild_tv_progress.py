@@ -13,6 +13,7 @@ unless the episodes underneath now say something a count is allowed to say.
 
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
+from django.db import transaction
 
 from tv.models import TvProgress, TvShow, TvWatch
 from tv.services import recompute_progress
@@ -35,17 +36,27 @@ class Command(BaseCommand):
         changed = 0
         for user, show in pairs:
             before = self._standings(user, show)
-            if dry_run:
+            with transaction.atomic():
+                recompute_progress(user, show)
+                after = self._standings(user, show)
+                if dry_run:
+                    # Counted for real, then rolled back — the only way to say
+                    # what would change is to work it out, and saying nothing at
+                    # all is what the flag used to do.
+                    transaction.set_rollback(True)
+            if after == before:
                 continue
-            for season in show.seasons.all():
-                recompute_progress(user, season)
-            recompute_progress(user, show)
-            if self._standings(user, show) != before:
-                changed += 1
-        if dry_run:
-            self.stdout.write("dry run: nothing written")
-            return
-        self.stdout.write(self.style.SUCCESS(f"{changed} pair(s) changed"))
+            changed += 1
+            self.stdout.write(f"  {user.username} · {show.title}: {self._said(before, after)}")
+        done = "would change" if dry_run else "changed"
+        self.stdout.write(self.style.SUCCESS(f"{changed} pair(s) {done}"))
+
+    def _said(self, before, after):
+        """The standings this pair goes from and to, in a line."""
+        return f"{self._words(before) or '—'} -> {self._words(after) or '—'}"
+
+    def _words(self, standings):
+        return ", ".join(sorted(state for _pk, state in standings))
 
     def _pairs(self):
         """Every member and series with an episode viewing between them."""

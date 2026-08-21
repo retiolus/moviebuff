@@ -6,8 +6,8 @@ where there is script, its own page otherwise). "Watching" and "Dropped" are
 secondary and offered only once they mean something — never a bare "give up" on a
 show not started. A season watched through its show carries no shelf of its own,
 so `is_watched` reads a complete progress as watched too. Reads level, subject_id,
-state, in_watchlist, is_watched, own_log, progress_watched, progress_total,
-new_episodes and history.
+state, in_watchlist, is_watched, own_log, own_rating, progress_watched,
+progress_total, new_episodes and history.
 {% endcomment %}
 <section class="card" aria-labelledby="tv-log-title">
   <div class="card-body">
@@ -65,8 +65,11 @@ new_episodes and history.
 
       <div class="d-flex align-items-center justify-content-between border-top pt-3 mt-3 mb-3">
         <span class="small text-secondary">{% translate "Your rating" %}</span>
-        {% if own_log and own_log.rating is not None %}
-          <span>{% stars own_log.rating %} <span class="fw-semibold">{{ own_log.rating|floatformat:"-1" }}</span></span>
+        {% comment %}Their own grade folded up their own tree, not the one viewing
+        on this subject: somebody who graded every episode of a series had rated
+        it, and was told otherwise here while their poster card said 4.0.{% endcomment %}
+        {% if own_rating is not None %}
+          <span>{% stars own_rating %} <span class="fw-semibold">{{ own_rating|floatformat:"-1" }}</span></span>
         {% else %}
           <span class="small text-secondary">{% translate "Not rated" %}</span>
         {% endif %}

@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-21 07:28+0200\n"
+"POT-Creation-Date: 2026-08-21 08:23+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -2002,6 +2002,10 @@ msgstr "Retirer de l'étagère"
 msgid "Log in to track this, rate it and write a review."
 msgstr "Connectez-vous pour le suivre, le noter et écrire une critique."
 
+#: tv/templates/tv/components/log_history_actions.html
+msgid "See what was watched"
+msgstr "Voir ce qui a été regardé"
+
 #: tv/templates/tv/components/mark_watched_dialog.html
 #: tv/templates/tv/mark_watched.html
 msgid "Mark as watched"
@@ -2150,6 +2154,10 @@ msgstr "Visionnage supprimé."
 #: tv/views.py
 msgid "Marked as watched."
 msgstr "Marqué comme vu."
+
+#: tv/views.py
+msgid "Your viewing has been saved."
+msgstr "Votre visionnage a été enregistré."
 
 #: tv/views.py
 msgid "Your mark could not be saved, please check the form."
