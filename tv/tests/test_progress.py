@@ -10,7 +10,6 @@ from tv.models import TvEpisode, TvSeason, TvShow, TvWatch
 from tv.selectors import (
     member_rating,
     season_progress,
-    season_rating,
     show_progress,
     watched_episode_counts,
 )
@@ -99,12 +98,15 @@ class RatingTests(TestCase):
         self.assertEqual(count, 2)
         self.assertAlmostEqual(average, 4.5)
 
-    def test_season_rating_folds_in_its_episodes(self):
+    def test_what_a_member_said_of_a_season_outranks_its_episodes(self):
+        # This used to average the two into 4.0, which was nobody's opinion. What
+        # somebody said *of the season* is what they think of the season; its
+        # episodes only stand in when they never said.
         TvWatch.objects.create(user=self.a, season=self.season, watched_date=NOW, rating=3.0)
         TvWatch.objects.create(user=self.a, episode=self.episode, watched_date=NOW, rating=5.0)
-        value, episodes_counted = season_rating(self.season)
-        self.assertTrue(episodes_counted)
-        self.assertAlmostEqual(value, 4.0)
+        value, graders = member_rating(self.season)
+        self.assertEqual(graders, 1)
+        self.assertAlmostEqual(value, 3.0)
 
     def test_a_subject_no_one_rated_has_no_grade(self):
         self.assertEqual(member_rating(self.episode), (None, 0))

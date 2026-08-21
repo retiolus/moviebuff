@@ -5,7 +5,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from tv.models import TvEpisode, TvSeason, TvShow, TvWatch
-from tv.selectors import shelf_state
+from tv.selectors import progress_state
 from tv.services import set_watched
 
 
@@ -35,7 +35,7 @@ class MarkWatchedViewTests(TestCase):
         response = self._mark_season([self.e1, self.e2])
         self.assertRedirects(response, self.season.get_absolute_url())
         self.assertEqual(self._watched_episode_ids(), {self.e1.id, self.e2.id})
-        self.assertEqual(shelf_state(self.user, self.season), "watched")
+        self.assertEqual(progress_state(self.user, self.season), "watched")
 
     def test_clearing_an_episode_on_re_open_drops_its_tick(self):
         self._mark_season([self.e1, self.e2])
@@ -52,14 +52,14 @@ class MarkWatchedViewTests(TestCase):
         self.assertRedirects(response, self.show.get_absolute_url())
         self.assertEqual(self._watched_episode_ids(), {self.e1.id, self.e2.id})
         self.assertFalse(TvWatch.objects.filter(user=self.user, episode=special_episode).exists())
-        self.assertEqual(shelf_state(self.user, self.show), "watched")
+        self.assertEqual(progress_state(self.user, self.show), "watched")
 
     def test_unmarking_removes_the_mark_and_its_ticks(self):
         self._mark_season([self.e1, self.e2])
         response = self.client.post(reverse("tv_unmark_watched", args=["season", self.season.id]))
         self.assertRedirects(response, self.season.get_absolute_url())
         self.assertFalse(TvWatch.objects.filter(user=self.user).exists())
-        self.assertIsNone(shelf_state(self.user, self.season))
+        self.assertIsNone(progress_state(self.user, self.season))
 
     def test_unmarking_a_single_episode_leaves_the_others(self):
         self._mark_season([self.e1, self.e2])
@@ -116,13 +116,16 @@ class DetailPageControlsTests(TestCase):
         response = self.client.get(self.show.get_absolute_url())
         self.assertContains(response, "new episode")
 
-    def test_a_fully_watched_season_reads_as_watched_without_a_shelf(self):
-        # Marking the whole show ticks the episodes but sets no season shelf; the
-        # season page still reads as watched and offers to take it back.
+    def test_a_fully_watched_season_reads_as_watched_and_offers_a_rewatch(self):
+        # Marking the whole show ticks the episodes but writes no progress row for
+        # the season; the season page still reads as watched and offers to take it
+        # back. The list is the other axis now, so it stays on offer — worded as a
+        # rewatch, never as a plan to see it for the first time.
         episode = self.season.episodes.get()
         set_watched(self.user, self.show, episodes_watched=[episode])
         response = self.client.get(self.season.get_absolute_url())
         self.assertContains(response, "Remove from watched")
+        self.assertContains(response, "Watch it again")
         self.assertNotContains(response, "Add to watchlist")
 
     def test_editing_an_episode_from_a_row_returns_a_dialog_fragment(self):

@@ -16,11 +16,13 @@ from .models import (
     FediRemoteTvReview,
     TvEpisode,
     TvExternalId,
+    TvProgress,
     TvSeason,
-    TvShelf,
     TvShow,
     TvSourceNumbering,
     TvWatch,
+    TvWatchlist,
+    TvWatchSession,
     subject_field,
 )
 
@@ -117,16 +119,35 @@ def _from_positional(positional):
 # --- Member tracking reads --------------------------------------------------
 
 
-def shelf_state(user, subject):
-    """Return the member's current shelf state for a subject, or ``None``."""
-    if not user.is_authenticated:
+def progress_state(user, subject):
+    """Return how far the member has got through a show or a season, or ``None``.
+
+    One of the two axes a standing is read along; :func:`in_watchlist` is the
+    other. An episode has neither — it is seen or it is not — so it answers
+    ``None`` rather than raising, because a page renders all three levels through
+    the same card.
+    """
+    if not user.is_authenticated or isinstance(subject, TvEpisode):
         return None
     field = subject_field(subject)
     return (
-        TvShelf.objects.filter(user=user, **{field: subject})
+        TvProgress.objects.filter(user=user, **{field: subject})
         .values_list("state", flat=True)
         .first()
     )
+
+
+def in_watchlist(user, subject) -> bool:
+    """Whether the member means to watch this show or season.
+
+    Independent of :func:`progress_state`: a series watched to the end can sit on
+    the list again to be rewatched, which is the whole reason the two axes were
+    pulled apart. An episode is never on a list.
+    """
+    if not user.is_authenticated or isinstance(subject, TvEpisode):
+        return False
+    field = subject_field(subject)
+    return TvWatchlist.objects.filter(user=user, **{field: subject}).exists()
 
 
 def logged_watch(subject, user):
@@ -147,50 +168,219 @@ def watch_diary(subject, user):
     return TvWatch.objects.filter(user=user, **{field: subject})
 
 
+def _under(subject, *, on="", episodes=True):
+    """The filter reaching a subject and everything below it, on a given column path.
+
+    ``on`` is the prefix a table names its subject through — empty for the tracking
+    tables, ``"ticks__"`` for a run, which is filed under the episodes it holds
+    rather than under the thing it turned out to be about. ``episodes`` is off for
+    the two tables that hold no episode column.
+    """
+    if isinstance(subject, TvEpisode):
+        return Q(**{f"{on}episode": subject}) if episodes else None
+    if isinstance(subject, TvSeason):
+        under = Q(**{f"{on}season": subject})
+        return under | Q(**{f"{on}episode__season": subject}) if episodes else under
+    under = Q(**{f"{on}show": subject}) | Q(**{f"{on}season__show": subject})
+    return under | Q(**{f"{on}episode__season__show": subject}) if episodes else under
+
+
+def _entry_label(subject):
+    """How a row names the thing it is about, read from a page one level up."""
+    if isinstance(subject, TvEpisode):
+        return f"S{subject.season.season_number}E{subject.episode_number}"
+    if isinstance(subject, TvSeason):
+        return subject.name or f"Season {subject.season_number}"
+    return subject.title
+
+
+def _row(kind, entry, subject, when, **extra):
+    """One thing that happened, said in the terms a page can draw and act on.
+
+    Every row carries what it is about — its level, its name and its address —
+    because a hierarchical history draws rows from below the page it is on, and
+    a control that assumed the page's own subject would take back the wrong
+    thing. ``action_level`` and ``action_id`` are what a Delete aims at.
+    """
+    level = subject.__class__.__name__.removeprefix("Tv").lower()
+    row = {
+        "kind": kind,
+        "id": entry.pk,
+        "level": level,
+        "label": _entry_label(subject),
+        "url": subject.get_absolute_url(),
+        # What a control on this row aims at, which is the row's own subject and
+        # never the page's — the two differ on every row drawn from below.
+        "action_level": level,
+        "action_id": subject.pk,
+        "when": when,
+        "rating": None,
+        "review": "",
+        "note_url": getattr(entry, "ap_object_id", ""),
+        "children": [],
+    }
+    row.update(extra)
+    return row
+
+
 def subject_history(subject, user):
-    """Return everything ``user`` did about ``subject``, oldest first.
+    """Return everything ``user`` did about ``subject`` or anything under it.
 
-    The TV read of :func:`movies.selectors.movie_history`, and the same rule:
-    the card above says where the subject stands, this says how it got there —
-    one row per thing that happened, each one something the member can open or
-    take back on its own.
+    The card above says where the subject stands; this says how it got there. It
+    reads downwards, so a series answers for its seasons and their episodes, a
+    season for its episodes, and an episode only for itself — which is what makes
+    the same block worth drawing on all three pages instead of two nearly empty
+    lines on the one that matters most.
 
-    Two tables answer it and no queryset spans both, so the rows are flattened
-    to what the page needs. A viewing is one row; the standing on the shelf is
-    another, and it carries the word it was last set to rather than every word
-    it has ever been — one row per member and subject is all the shelf keeps.
+    What it lists is **gestures**, not writes. Ticking an episode inside a run is
+    not a gesture of its own — the run is — and the episodes swept in by a mark on
+    a season are that mark, not ten more things that happened. Both are folded into
+    the row that caused them, where they can be opened but do not drown the page:
+    a series marked whole would otherwise draw two hundred lines and bury the two
+    that mean anything.
     """
     if not user.is_authenticated:
         return []
-    field = subject_field(subject)
-    rows = [
-        {
-            "row": "watch",
-            "state": TvShelf.WATCHED,
-            "id": entry.id,
-            "when": entry.watched_date,
-            "rating": entry.rating,
-            "review": entry.review,
-            "note_url": entry.ap_object_id,
-        }
-        for entry in TvWatch.objects.filter(user=user, **{field: subject})
-    ]
-    rows += [
-        {
-            "row": "shelf",
-            "state": shelf.state,
-            "id": shelf.id,
-            "when": shelf.updated_at,
-            "rating": shelf.rating,
-            "review": shelf.review,
-            "note_url": shelf.ap_object_id,
-        }
-        for shelf in TvShelf.objects.filter(user=user, **{field: subject})
-    ]
-    # Two things can land on the same day; the rest of the key settles it, so the
-    # order is the same on every page load rather than whatever the merge did.
-    rows.sort(key=lambda row: (row["when"], row["row"], row["id"]))
+    rows = []
+    in_scope = {entry.pk for entry in TvWatch.objects.filter(_under(subject), user=user)}
+    folded_into, run_ticks, mark_ticks = _folded_ticks(subject, user, in_scope)
+
+    for entry in TvWatch.objects.filter(_under(subject), user=user).select_related(
+        "show", "season", "season__show", "episode", "episode__season"
+    ):
+        if entry.pk in folded_into:
+            continue
+        rows.append(
+            _row(
+                "watch",
+                entry,
+                entry.subject,
+                entry.watched_date,
+                state=TvProgress.WATCHED,
+                rating=entry.rating,
+                review=entry.review,
+                children=_tick_rows(mark_ticks.get(entry.pk, [])),
+            )
+        )
+
+    for run in (
+        TvWatchSession.objects.filter(_under(subject, on="ticks__"), user=user)
+        .distinct()
+        .select_related("show", "season", "episode", "episode__season")
+    ):
+        here = run_ticks.get(run.pk, [])
+        rows.append(
+            _row(
+                "session",
+                run,
+                # What the run did *on this page*. A run that reached a second
+                # season is about the series, and drawing it that way on a season
+                # page made the history read upward — the one thing it must not
+                # do. Below its own subject it is named by the page it is on.
+                _within(subject, run.subject),
+                run.last_tick_at,
+                state=_run_state(user, run),
+                children=_tick_rows(here),
+            )
+        )
+
+    containers = _under(subject, episodes=False)
+    if containers is not None:
+        for entry in TvProgress.objects.filter(containers, user=user).select_related(
+            "show", "season", "season__show"
+        ):
+            rows.append(_row("progress", entry, entry.subject, entry.updated_at, state=entry.state))
+        for entry in TvWatchlist.objects.filter(containers, user=user).select_related(
+            "show", "season", "season__show"
+        ):
+            rows.append(
+                _row("watchlist", entry, entry.subject, entry.added_date, state="watchlist")
+            )
+
+    # Two things can land on the same moment; the rest of the key settles it, so
+    # the order is the same on every page load rather than whatever the merge did.
+    rows.sort(key=lambda row: (row["when"], row["kind"], row["id"]))
     return rows
+
+
+def _folded_ticks(subject, user, in_scope):
+    """Work out which episode viewings belong to a row above them, and to which.
+
+    Two kinds fold, and each is folded by a column rather than by a resemblance. A
+    tick inside a run belongs to the run. A tick swept in by a mark on the season
+    or the series above it belongs to that mark. A tick answering to neither — an
+    imported one, say — is somebody's own record of one episode and keeps its row,
+    and so does any tick they graded or reviewed, whatever wrote it.
+
+    Returns the tick ids that are spoken for, the ticks each run holds, and the
+    ticks each mark swept.
+    """
+    ticks = (
+        TvWatch.objects.filter(_under(subject), user=user, episode__isnull=False)
+        .select_related("episode", "episode__season")
+        .order_by("watched_date", "pk")
+    )
+    run_ticks, mark_ticks, folded_into = {}, {}, set()
+    for tick in ticks:
+        # Grading or reviewing an episode is a gesture about that episode, so it
+        # keeps its row whatever swept it in or ran it off. Stated once here
+        # rather than in each of the two columns above.
+        if tick.rating is not None or tick.review:
+            continue
+        if tick.session_id:
+            run_ticks.setdefault(tick.session_id, []).append(tick)
+        elif tick.swept_by_id and tick.swept_by_id in in_scope:
+            mark_ticks.setdefault(tick.swept_by_id, []).append(tick)
+        else:
+            # Folded into a gesture this page cannot draw — a season's mark, read
+            # from the episode's own page — so it stands for itself here. It used
+            # to be folded away regardless, which left an episode swept in by a
+            # season mark with no history at all.
+            continue
+        folded_into.add(tick.pk)
+    return folded_into, run_ticks, mark_ticks
+
+
+def _within(page, subject):
+    """Return whichever of the two is the narrower — what the row is about here.
+
+    A gesture reaching wider than the page is drawn as what it did on the page,
+    so that a history never points a reader upward at something they did not open.
+    """
+    depth = {TvShow: 0, TvSeason: 1, TvEpisode: 2}
+    return subject if depth[type(subject)] >= depth[type(page)] else page
+
+
+def _run_state(user, run):
+    """The badge a run wears: what it actually reached, not a flat "watched".
+
+    Every run row wore the same green "Watched" badge, so an evening one episode
+    into a ten-episode season read as a season finished.
+    """
+    subject = run.subject
+    if isinstance(subject, TvEpisode):
+        return TvProgress.WATCHED
+    field = subject_field(subject)
+    return (
+        TvProgress.objects.filter(user=user, **{field: subject})
+        .values_list("state", flat=True)
+        .first()
+        or TvProgress.WATCHING
+    )
+
+
+def _tick_rows(ticks):
+    """The episodes folded under a row, as the little the disclosure draws."""
+    return [
+        {
+            "label": _entry_label(tick.episode),
+            "name": tick.episode.name,
+            "url": tick.episode.get_absolute_url(),
+            "id": tick.pk,
+            "when": tick.watched_date,
+        }
+        for tick in ticks
+    ]
 
 
 def subject_reviews(subject, *, exclude_user=None):
@@ -239,147 +429,214 @@ def _outranks(candidate, current):
     )
 
 
-# --- Ratings, member and rolled up ------------------------------------------
+# --- Ratings, folded up the tree -------------------------------------------
+#
+# Every rating figure a page shows is the same measurement of a population: each
+# grader's own grade for the subject, averaged over the graders who have one.
+# What makes a series unlike a film is that somebody may never have graded the
+# series itself and still have said plenty about it, so their grade for it has to
+# be worked out from what they said underneath.
+#
+# Two rules settle every case. What somebody said *at* a level is what they think
+# of it, so a direct grade is never averaged away by the grades below it. And a
+# level nobody graded is the mean of the levels **directly** under it — of the
+# seasons for a series, not of every episode pooled together, so that a
+# twenty-four-episode season does not outvote a six-episode one in what somebody
+# thinks of the show.
+#
+# The same three folds serve the four figures the interface shows: what members
+# here gave a subject, what accounts elsewhere gave it, and either read for a
+# whole shelf at once. They differ only in which table the grades come from and
+# in what counts as one grader.
 
 
-def member_rating(subject):
-    """Return the average grade members gave subject and how many gave one.
+def _graded_rows(queryset, *, grader, recency):
+    """One row per grader and per thing graded, the most recent, with its place.
 
-    One grade per member: someone who logged it more than once counts with the
-    grade they gave most recently. Leaf reading — the grade on the subject
-    itself, not on anything under it.
-    """
-    field = subject_field(subject)
-    grades = _latest_grades(TvWatch.objects.filter(**{field: subject}), ("user_id",))
-    if not grades:
-        return None, 0
-    return fmean(grades), len(grades)
-
-
-def season_rating(season, *, direct=None):
-    """Return a season's grade, folding its episodes' grades into its own.
-
-    A display figure: the average of what members gave the season as a whole and
-    what they gave its episodes, whichever of the two exist. Nothing about it is
-    stored or tracked. Returns ``(value, episodes_counted)``. A caller that has
-    already read the direct ``(average, count)`` passes it in rather than paying
-    for :func:`member_rating` twice.
-    """
-    direct_average = (direct if direct is not None else member_rating(season))[0]
-    episodes = _average_latest_grades(
-        TvWatch.objects.filter(episode__season=season), ("user_id", "episode_id")
-    )
-    return _blend(direct_average, episodes), episodes is not None
-
-
-def show_rating(show, *, direct=None):
-    """Return a show's grade, folding its seasons' and episodes' grades in.
-
-    Returns ``(value, children_counted)``. Bounded to three aggregates however
-    many seasons the show has, rather than recursing season by season. Takes the
-    direct ``(average, count)`` when the caller already has it.
-    """
-    direct_average = (direct if direct is not None else member_rating(show))[0]
-    seasons = _average_latest_grades(
-        TvWatch.objects.filter(season__show=show), ("user_id", "season_id")
-    )
-    episodes = _average_latest_grades(
-        TvWatch.objects.filter(episode__season__show=show), ("user_id", "episode_id")
-    )
-    value = _blend(direct_average, seasons, episodes)
-    return value, (seasons is not None or episodes is not None)
-
-
-def remote_rating(subject):
-    """Return the average grade peers gave this subject and how many gave one.
-
-    The TV read of :func:`movies.selectors.federated_rating`, folded the way a
-    member's figure is folded: what accounts elsewhere gave the subject itself
-    and what they gave the levels under it, so the two lines a page shows are
-    the same measurement taken of two populations. One grade per account, the
-    most recently published — an account that marked something twice counts
-    once. It covers only what reached this server.
-    """
-    groups = [_remote_grades(_remote_marks(subject), ("remote_actor_id",))]
-    if isinstance(subject, TvShow):
-        groups.append(
-            _remote_grades(
-                FediRemoteTvReview.objects.filter(season__show=subject),
-                ("remote_actor_id", "season_id"),
-            )
-        )
-        groups.append(
-            _remote_grades(
-                FediRemoteTvReview.objects.filter(episode__season__show=subject),
-                ("remote_actor_id", "episode_id"),
-            )
-        )
-    elif isinstance(subject, TvSeason):
-        groups.append(
-            _remote_grades(
-                FediRemoteTvReview.objects.filter(episode__season=subject),
-                ("remote_actor_id", "episode_id"),
-            )
-        )
-    averages = [fmean([grade for _actor, grade in group]) for group in groups if group]
-    accounts = {actor for group in groups for actor, _grade in group}
-    return (fmean(averages) if averages else None), len(accounts)
-
-
-def _remote_marks(subject):
-    """Return the marks peers filed against this subject and nothing under it."""
-    return FediRemoteTvReview.objects.filter(**{subject_field(subject): subject})
-
-
-def _remote_grades(queryset, keys):
-    """Return ``(account, grade)`` once per group, the most recently published.
-
-    Ordered by what the mark says rather than by when it reached us, and a mark
-    that says nothing sorts last instead of winning by default — which is what a
-    NULL does in a plain descending order.
+    Deduplicating in Python rather than in SQL is what keeps a whole series to one
+    query: the alternative is a window function per level, and the rows are few —
+    one per grader per thing they graded. ``recency`` names the columns that decide
+    which of a grader's rows is the one that counts, newest first, and a row saying
+    nothing about when sorts last rather than winning by default.
     """
     rows = (
         queryset.filter(rating__isnull=False)
-        .values(*keys, "remote_actor_id", "rating", "published", "pk")
-        .order_by(F("published").desc(nulls_last=True), "-pk")
+        .annotate(
+            show_of=Coalesce("show_id", "season__show_id", "episode__season__show_id"),
+            season_of=Coalesce("season_id", "episode__season_id"),
+        )
+        .values(grader, "show_of", "season_of", "episode_id", "rating", *recency)
+        .order_by(*(F(field).desc(nulls_last=True) for field in recency))
     )
-    seen = set()
-    picked = []
+    seen, picked = set(), []
     for row in rows:
-        group = tuple(row[key] for key in keys)
-        if group in seen:
+        key = (row[grader], row["show_of"], row["season_of"], row["episode_id"])
+        if key in seen:
             continue
-        seen.add(group)
-        picked.append((row["remote_actor_id"], row["rating"]))
+        seen.add(key)
+        picked.append(row)
     return picked
 
 
-def _latest_grades(queryset, keys):
-    """Return one grade per group named by ``keys``, its most recent."""
-    rows = (
-        queryset.filter(rating__isnull=False)
-        .values(*keys, "rating", "watched_date", "pk")
-        .order_by("-watched_date", "-pk")
-    )
-    seen = set()
-    grades = []
+def _episode_values(rows, grader):
+    """``{grader: value}`` for an episode — the leaf, so nothing to fold."""
+    return {row[grader]: row["rating"] for row in rows}
+
+
+def _season_values(rows, grader):
+    """``{grader: value}`` for one season: their grade for it, else its episodes'."""
+    direct, episodes = {}, {}
     for row in rows:
-        group = tuple(row[key] for key in keys)
-        if group in seen:
-            continue
-        seen.add(group)
-        grades.append(row["rating"])
+        if row["episode_id"] is None:
+            direct[row[grader]] = row["rating"]
+        else:
+            episodes.setdefault(row[grader], []).append(row["rating"])
+    return {
+        who: direct[who] if who in direct else fmean(episodes[who])
+        for who in set(direct) | set(episodes)
+    }
+
+
+def _show_values(rows, grader):
+    """``{grader: value}`` for one series: their grade for it, else its seasons'.
+
+    The seasons weigh alike, and each is itself their grade for that season or the
+    mean of the episodes they graded in it. This is the whole difference between
+    "the mean of the seasons" and "the mean of every episode".
+    """
+    direct, said_of_season, episodes = {}, {}, {}
+    for row in rows:
+        if row["episode_id"] is not None:
+            episodes.setdefault((row[grader], row["season_of"]), []).append(row["rating"])
+        elif row["season_of"] is not None:
+            said_of_season[(row[grader], row["season_of"])] = row["rating"]
+        else:
+            direct[row[grader]] = row["rating"]
+
+    seasons = {}
+    for (who, season), grades in episodes.items():
+        seasons.setdefault(who, {})[season] = fmean(grades)
+    # Applied second, so a season somebody graded outright keeps their word over
+    # whatever its episodes came to.
+    for (who, season), grade in said_of_season.items():
+        seasons.setdefault(who, {})[season] = grade
+
+    return {
+        who: direct[who] if who in direct else fmean(seasons[who].values())
+        for who in set(direct) | set(seasons)
+    }
+
+
+def _values_per_grader(queryset, subject, *, grader, recency):
+    """``{grader: value}`` for one subject, each folded up that grader's own tree."""
+    if isinstance(subject, TvEpisode):
+        rows = _graded_rows(queryset.filter(episode=subject), grader=grader, recency=recency)
+        return _episode_values(rows, grader)
+    if isinstance(subject, TvSeason):
+        rows = _graded_rows(
+            queryset.filter(Q(season=subject) | Q(episode__season=subject)),
+            grader=grader,
+            recency=recency,
+        )
+        return _season_values(rows, grader)
+    rows = _graded_rows(
+        queryset.filter(
+            Q(show=subject) | Q(season__show=subject) | Q(episode__season__show=subject)
+        ).exclude(
+            # A special is not one of the seasons a series is made of, and the
+            # fold weighs seasons alike — so one special graded 5 sat level with a
+            # nine-episode season graded 1 and pulled the series to 3.
+            Q(season__season_number=0) | Q(episode__season__season_number=0)
+        ),
+        grader=grader,
+        recency=recency,
+    )
+    return _show_values(rows, grader)
+
+
+def _average(values):
+    """The figure a page shows, and how many graders stand behind it."""
+    values = [value for value in values if value is not None]
+    return (fmean(values) if values else None), len(values)
+
+
+def member_rating(subject):
+    """Return what members here gave ``subject``, and how many gave a grade.
+
+    One value per member, folded up their own tree, then averaged. Somebody who
+    graded only episodes counts once, with what those episodes say about the thing
+    being read — not once per episode.
+    """
+    return _average(
+        _values_per_grader(
+            TvWatch.objects.all(), subject, grader="user_id", recency=("watched_date", "pk")
+        ).values()
+    )
+
+
+def remote_rating(subject):
+    """Return what accounts elsewhere gave ``subject``, and how many gave a grade.
+
+    The same measurement of another population, folded by the same two rules, so
+    that the two lines a page shows can be read against each other rather than
+    being two different statistics wearing the same widget. It covers only what
+    reached this server.
+    """
+    return _average(
+        _values_per_grader(
+            FediRemoteTvReview.objects.all(),
+            subject,
+            grader="remote_actor_id",
+            recency=("published", "pk"),
+        ).values()
+    )
+
+
+def own_rating(user, subject):
+    """Return one member's own grade for a subject, folded up their own tree.
+
+    What the card means by "Your rating". It used to read the viewing on the
+    subject itself, so somebody who had graded every episode of a series was told
+    they had not rated it — while their own poster card for the same series, and
+    the public figure beside it, both said 4.0. One fold, read three times, has to
+    give one answer.
+    """
+    if not user.is_authenticated:
+        return None
+    return _values_per_grader(
+        TvWatch.objects.filter(user=user),
+        subject,
+        grader="user_id",
+        recency=("watched_date", "pk"),
+    ).get(user.pk)
+
+
+def member_ratings(user, show_ids):
+    """Map each show to the grade one member gave it, folded up their own tree.
+
+    :func:`member_rating` for a whole shelf at once and for one member rather than
+    all of them — the same two rules, in one query instead of one per row.
+    """
+    if not show_ids:
+        return {}
+    rows = _graded_rows(
+        TvWatch.objects.filter(user=user).filter(
+            Q(show_id__in=show_ids)
+            | Q(season__show_id__in=show_ids)
+            | Q(episode__season__show_id__in=show_ids)
+        ),
+        grader="user_id",
+        recency=("watched_date", "pk"),
+    )
+    per_show = {}
+    for row in rows:
+        per_show.setdefault(row["show_of"], []).append(row)
+    grades = {}
+    for show_id, show_rows in per_show.items():
+        value = _show_values(show_rows, "user_id").get(user.pk)
+        if value is not None:
+            grades[show_id] = value
     return grades
-
-
-def _average_latest_grades(queryset, keys):
-    grades = _latest_grades(queryset, keys)
-    return fmean(grades) if grades else None
-
-
-def _blend(*values):
-    present = [value for value in values if value is not None]
-    return fmean(present) if present else None
 
 
 # --- Derived progression ----------------------------------------------------
@@ -403,8 +660,10 @@ def marked_watched_on(user, subject):
     )
     if day is not None:
         return day
+    if isinstance(subject, TvEpisode):
+        return None
     return (
-        TvShelf.objects.filter(user=user, state=TvShelf.WATCHED, **{field: subject})
+        TvProgress.objects.filter(user=user, state=TvProgress.WATCHED, **{field: subject})
         .values_list("updated_at", flat=True)
         .first()
     )
@@ -421,7 +680,7 @@ def _seasons_under(user, subject):
     if not isinstance(subject, TvShow):
         return None
     seasons = TvSeason.objects.filter(show=subject)
-    if not _progress_includes_specials(user):
+    if not progress_includes_specials(user):
         seasons = seasons.exclude(season_number=0)
     return seasons
 
@@ -522,7 +781,7 @@ def show_progress(user, show):
     counted or not by the member's own setting, so a show watched but for its
     specials can read complete.
     """
-    include_specials = _progress_includes_specials(user)
+    include_specials = progress_includes_specials(user)
     total = show_episode_total(show, include_specials=include_specials)
     return _progress_under(user, show), total
 
@@ -540,8 +799,12 @@ def show_episode_total(show, *, include_specials=True):
     return sum(max(row["episode_count"], row["ingested"]) for row in rows)
 
 
-def _progress_includes_specials(user):
-    """Whether a member counts a show's specials in its progress (default no)."""
+def progress_includes_specials(user):
+    """Whether a member counts a show's specials in its progress (default no).
+
+    Read by the roll-up as well as by the bars, so that what a series has to hold
+    to count as finished is the same question the progress bar answers.
+    """
     profile = getattr(user, "userprofile", None) if user.is_authenticated else None
     return bool(getattr(profile, "progress_includes_specials", False))
 
@@ -562,44 +825,60 @@ def watched_episode_counts(user, show):
     return {row["episode__season"]: row["n"] for row in rows}
 
 
-def shelved_shows(user, states):
-    """Map each show a member has marked to when they last marked any part of it.
+def progressed_shows(user, states):
+    """Map each show a member stands somewhere on to when that standing last moved.
 
-    A member marks a series wherever they happen to be — the show as a whole, a
-    season of it, an episode of it — and all three say the same thing about the
-    series. Reading only the show's own mark missed a series whose seasons were
-    the thing marked, which is how most of them get marked.
+    A member's standing is recorded wherever they happen to be — the show as a
+    whole, or a season of it — and both say the same thing about the series.
+    Reading only the show's own row missed a series whose seasons were the thing
+    marked, which is how most of them get marked.
     """
     rows = (
-        TvShelf.objects.filter(user=user, state__in=states)
-        .annotate(owner=Coalesce("show_id", "season__show_id", "episode__season__show_id"))
+        TvProgress.objects.filter(user=user, state__in=states)
+        .annotate(owner=Coalesce("show_id", "season__show_id"))
         .values("owner")
         .annotate(latest=Max("updated_at"))
     )
     return {row["owner"]: row["latest"] for row in rows}
 
 
-def _held_off_watched(user):
-    """The shows a member's own mark keeps off the watched shelf.
+def watchlisted_shows(user):
+    """Map each show a member means to watch to when they said so.
 
-    Only a mark on the series as a whole does: saying "I mean to watch this" or
-    "I gave up on this" about the series outranks anything under it.
+    A season set aside stands for its series here: the profile lists series, and
+    someone who put season 2 on their list means to watch that series.
+    """
+    rows = (
+        TvWatchlist.objects.filter(user=user)
+        .annotate(owner=Coalesce("show_id", "season__show_id"))
+        .values("owner")
+        .annotate(latest=Max("added_date"))
+    )
+    return {row["owner"]: row["latest"] for row in rows}
+
+
+def _given_up_on(user):
+    """The shows a member's own decision keeps off both shelves of seen things.
+
+    Giving up is the one thing no count can notice, and it is said about the
+    series as a whole — so it outranks a season of it they did finish. A series
+    they gave up on is on neither shelf: neither is a list anybody browses for
+    something to watch tonight.
     """
     return set(
-        TvShelf.objects.filter(
-            user=user,
-            show__isnull=False,
-            state__in=(TvShelf.WATCHLIST, TvShelf.DROPPED),
+        TvProgress.objects.filter(
+            user=user, show__isnull=False, state=TvProgress.DROPPED
         ).values_list("show_id", flat=True)
     )
 
 
-# The two standings a member's own page reads a show under, next to their films:
-# a show watched or under way sits with the films they have seen, a show wished
-# for with the films they mean to. A show's standing is what its shelf says —
-# the same manual mark the rest of the section keeps, never derived from logs.
-WATCHED_SHELF_STATES = (TvShelf.WATCHED, TvShelf.WATCHING)
-WATCHLIST_SHELF_STATES = (TvShelf.WATCHLIST,)
+# The standings a member's own page reads a show under. Once a run is only
+# *watched* when every announced episode has been seen, folding "under way" in
+# with "seen" would put almost every series still coming out on the watched
+# shelf and leave the word meaning nothing — so they are two shelves. What the
+# list holds is the other axis, read by :func:`watchlisted_shows`.
+WATCHED_SHELF_STATES = (TvProgress.WATCHED,)
+WATCHING_SHELF_STATES = (TvProgress.WATCHING,)
 
 
 def remote_reviews(subject):
@@ -617,38 +896,35 @@ def remote_reviews(subject):
     )
 
 
-def member_ratings(user, show_ids):
-    """Map each show to the grade a member gave it, its parts folded in.
+def remote_ratings(actor, show_ids):
+    """Map each show to the grade one account elsewhere gave it, folded up its tree.
 
-    :func:`show_rating` for a whole shelf at once: the same blend of what was
-    given the show, its seasons and its episodes, read in one query instead of
-    three per row. One grade per thing graded — the most recent — which is the
-    rule :func:`member_rating` reads a single subject by.
+    :func:`member_ratings` for a peer, and it exists for the same reason: the card
+    on their shelf and the figure on the series page have to be the same
+    measurement. The shelf read whichever grade had arrived last, and every TV
+    note names its show whatever level it is about — so a peer who graded a series
+    2 and then one episode 5 had a card reading 5 beside a page reading 2.
     """
     if not show_ids:
         return {}
-    rows = (
-        TvWatch.objects.filter(user=user, rating__isnull=False)
-        .annotate(owner=Coalesce("show_id", "season__show_id", "episode__season__show_id"))
-        .filter(owner__in=show_ids)
-        .values("owner", "season_id", "episode_id", "rating", "watched_date", "pk")
-        .order_by("-watched_date", "-pk")
+    rows = _graded_rows(
+        FediRemoteTvReview.objects.filter(remote_actor=actor).filter(
+            Q(show_id__in=show_ids)
+            | Q(season__show_id__in=show_ids)
+            | Q(episode__season__show_id__in=show_ids)
+        ),
+        grader="remote_actor_id",
+        recency=("published", "pk"),
     )
-
-    latest = {}
-    for row in rows:
-        level = "episode" if row["episode_id"] else "season" if row["season_id"] else "show"
-        graded = row["episode_id"] or row["season_id"] or row["owner"]
-        latest.setdefault((row["owner"], level, graded), row["rating"])
-
-    per_level = {}
-    for (owner, level, _graded), rating in latest.items():
-        per_level.setdefault((owner, level), []).append(rating)
-
     per_show = {}
-    for (owner, _level), grades in per_level.items():
-        per_show.setdefault(owner, []).append(fmean(grades))
-    return {owner: fmean(averages) for owner, averages in per_show.items()}
+    for row in rows:
+        per_show.setdefault(row["show_of"], []).append(row)
+    grades = {}
+    for show_id, show_rows in per_show.items():
+        value = _show_values(show_rows, "remote_actor_id").get(actor.pk)
+        if value is not None:
+            grades[show_id] = value
+    return grades
 
 
 def episode_totals(show_ids):
@@ -696,6 +972,13 @@ def latest_watch_dates(user, show_ids=None):
     return {row["owner"]: row["latest"] for row in rows}
 
 
+def _not_given_up(user, marked):
+    """Drop the series the member said, of the series itself, that they gave up on."""
+    for show_id in _given_up_on(user):
+        marked.pop(show_id, None)
+    return marked
+
+
 def _dated(user, marked):
     """Pair each show with the day the member last said they saw any of it.
 
@@ -713,28 +996,31 @@ def _dated(user, marked):
 
 
 def watched_shows(user):
-    """Return the shows a member counts as watched or under way, and when.
+    """Return the shows a member has finished, and when they last saw any of one.
 
-    Marked at any level, and a viewing counts as a mark: ticking an episode says
-    the series is under way as plainly as moving its shelf does. What the member
-    said about the series as a whole still outranks it — a series they mean to
-    watch, or gave up on, stays where they put it.
+    Read straight off the standing, which is counted from the episodes for them —
+    so a series finished one episode at a time is here without anybody having to
+    say so, and one still coming out is not, however up to date they are.
     """
-    marked = shelved_shows(user, WATCHED_SHELF_STATES)
-    for show_id, seen in latest_watch_dates(user).items():
-        marked.setdefault(show_id, seen)
-    for show_id in _held_off_watched(user):
-        marked.pop(show_id, None)
-    return _dated(user, marked)
+    return _dated(user, _not_given_up(user, progressed_shows(user, WATCHED_SHELF_STATES)))
+
+
+def watching_shows(user):
+    """Return the shows a member is part way through, and when they last saw one.
+
+    The shelf the split of "seen" into "seen" and "under way" exists for. A series
+    they gave up on is on neither: giving up is a decision, and it is not a shelf
+    anybody browses for something to watch tonight.
+    """
+    return _dated(user, _not_given_up(user, progressed_shows(user, WATCHING_SHELF_STATES)))
 
 
 def watchlist_shows(user):
     """Return the shows a member means to watch, and when they said so.
 
-    A series they have since started watching is no longer one they mean to
-    watch, wherever the mark that says so happens to sit.
+    Read straight off the intention axis, and no longer narrowed by what they
+    have since watched: the two are independent, so a series finished last year
+    and put back on the list to rewatch belongs on both. Taking it off the list
+    is the member's own gesture, which the interface offers rather than performs.
     """
-    marked = shelved_shows(user, WATCHLIST_SHELF_STATES)
-    for show, _when in watched_shows(user):
-        marked.pop(show.id, None)
-    return _dated(user, marked)
+    return _dated(user, watchlisted_shows(user))

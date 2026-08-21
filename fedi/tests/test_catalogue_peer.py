@@ -230,7 +230,7 @@ class CataloguePeerPageTests(TestCase):
         """Each tab's number is the length of that tab, and nothing else.
 
         A catalogue account's page is read against the account's own site, where
-        the same three numbers are far larger — the outbox holds the latest
+        the same numbers are far larger — the outbox holds the latest
         posts and nothing under them. What this server may not do is disagree
         with itself: a number that counts something the tab beside it does not
         list is the one thing a reader can catch us at.
@@ -241,8 +241,8 @@ class CataloguePeerPageTests(TestCase):
 
         counts = self.page().context["counts"]
 
-        self.assertEqual(counts, {"activity": 2, "watched": 1, "watchlist": 1})
-        for tab in ("activity", "watched", "watchlist"):
+        self.assertEqual(counts, {"activity": 2, "watching": 0, "watched": 1, "watchlist": 1})
+        for tab in ("activity", "watching", "watched", "watchlist"):
             with self.subTest(tab=tab):
                 url = reverse("remote_profile", args=["catalogue.example", "bob"])
                 with patch("fedi.views.sync_is_due", return_value=False):

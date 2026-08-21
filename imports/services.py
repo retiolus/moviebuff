@@ -40,12 +40,13 @@ from movies.models import Watched, Watchlist
 from movies.selectors import logged_entry
 from movies.services import catalogue_movie
 from movies.utils import tmdb_poster_url
-from tv.models import TvEpisode, TvSeason, TvShelf, TvShow, subject_field
+from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatchlist
 from tv.services import (
     ensure_season,
     ensure_show,
-    set_shelf,
+    set_progress,
     set_watched,
+    set_watchlist,
     tick_episodes,
 )
 
@@ -464,11 +465,36 @@ def _write_tv(user, item, subject):
             tick_episodes(user, seen, _moment(item.watched_date))
             done.append(_("Ticked off %(count)s episodes.") % {"count": len(seen)})
     # A standing the member set by hand is theirs. A list saying "dropped" about
-    # a series they have since marked watched does not get to move it.
-    if not TvShelf.objects.filter(user=user, **{subject_field(subject): subject}).exists():
-        set_shelf(user, subject, item.shelf)
+    # a series they have since marked watched does not get to move it. An episode
+    # holds neither standing, so a row naming one leaves only its tick behind.
+    if not isinstance(subject, TvEpisode) and _put_on_shelf(user, subject, item.shelf):
         done.insert(0, _("Put on your shelf."))
     return " ".join(str(line) for line in done)
+
+
+def _put_on_shelf(user, subject, shelf) -> bool:
+    """File the list's standing on whichever axis it belongs to, if that axis is free.
+
+    The two are independent — see :class:`tv.models.TvWatchlist` against
+    :class:`tv.models.TvProgress` — so a list saying "I mean to watch this" and a
+    standing the member already reached are not in competition, and each is left
+    alone only by a row of its own kind.
+
+    On the fact axis it is a standing the member *typed* that stops this, not a
+    counted one. A list saying "dropped at nineteen of twenty-six" states both
+    things at once, and ticking those nineteen leaves a counted "under way" behind
+    that would otherwise refuse the very word the same row came to record.
+    """
+    field = "show" if isinstance(subject, TvShow) else "season"
+    if shelf == WATCHLIST:
+        if TvWatchlist.objects.filter(user=user, **{field: subject}).exists():
+            return False
+        set_watchlist(user, subject)
+        return True
+    if TvProgress.objects.filter(user=user, derived=False, **{field: subject}).exists():
+        return False
+    set_progress(user, subject, shelf)
+    return True
 
 
 def _episodes_under(subject, count, offset=0):

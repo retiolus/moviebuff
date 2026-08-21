@@ -7,12 +7,13 @@ from .models import (
     TvEpisode,
     TvExternalId,
     TvInboxEvent,
+    TvProgress,
     TvSeason,
-    TvShelf,
     TvShow,
     TvSourceNumbering,
     TvSyncJob,
     TvWatch,
+    TvWatchlist,
 )
 
 
@@ -35,9 +36,14 @@ class TvEpisodeAdmin(admin.ModelAdmin):
     search_fields = ("name", "tmdb_episode_id")
 
 
-@admin.register(TvShelf)
-class TvShelfAdmin(admin.ModelAdmin):
-    list_display = ("user", "level", "state", "rating", "updated_at")
+@admin.register(TvWatchlist)
+class TvWatchlistAdmin(admin.ModelAdmin):
+    list_display = ("user", "level", "added_date")
+
+
+@admin.register(TvProgress)
+class TvProgressAdmin(admin.ModelAdmin):
+    list_display = ("user", "level", "state", "updated_at")
     list_filter = ("state",)
 
 

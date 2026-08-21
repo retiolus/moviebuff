@@ -4,7 +4,7 @@ from django.test import TestCase
 
 from fedi.cards import NOTE, note_action
 from fedi.models import FediRemoteActivity, FediRemoteActor
-from fedi.services.movies import WATCHED, WATCHLIST
+from fedi.services.movies import WATCHED, WATCHING, WATCHLIST
 
 SHOW_TAG = {
     "type": "TVShow",
@@ -32,8 +32,11 @@ class TvNoteActionTests(TestCase):
     def test_a_show_watched_through_is_a_viewing(self):
         self.assertEqual(note_action(mark("complete", verb="Watched")), WATCHED)
 
-    def test_a_show_under_way_sits_with_what_has_been_watched(self):
-        self.assertEqual(note_action(mark("progress", verb="Watching")), WATCHED)
+    def test_a_show_under_way_has_a_shelf_of_its_own(self):
+        # It used to be filed with the things they had finished. A series is only
+        # watched once every announced episode has been seen, so folding the two
+        # together put almost every series still coming out among the finished.
+        self.assertEqual(note_action(mark("progress", verb="Watching")), WATCHING)
 
     def test_a_show_that_was_dropped_sits_on_neither_shelf(self):
         self.assertEqual(note_action(mark("dropped", verb="Dropped")), NOTE)

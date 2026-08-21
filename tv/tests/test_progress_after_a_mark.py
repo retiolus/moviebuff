@@ -13,7 +13,7 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from tv.models import TvEpisode, TvSeason, TvShow
+from tv.models import TvEpisode, TvSeason, TvShow, TvWatch
 from tv.selectors import new_episodes_for, show_progress
 from tv.services import set_watched
 
@@ -102,10 +102,14 @@ class ProgressAfterAMarkTests(TestCase):
         self.mark()
         self.assertEqual(show_progress(AnonymousUser(), self.show), (0, 4))
 
-    def test_the_history_lists_the_mark_and_offers_it_back(self):
+    def test_the_history_lists_the_mark_and_offers_the_standing_back(self):
+        # The mark files a viewing and, with it, a progress standing. The history
+        # offers each back on its own: the viewing through its own delete, the
+        # standing through the progress route the shelf column was split into.
         self.mark()
 
         response = self.client.get(self.show.get_absolute_url())
 
         self.assertContains(response, "History")
-        self.assertContains(response, reverse("tv_clear_shelf", args=["show", self.show.id]))
+        self.assertContains(response, reverse("tv_delete_watch", args=[TvWatch.objects.get().id]))
+        self.assertContains(response, reverse("tv_clear_progress", args=["show", self.show.id]))

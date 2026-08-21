@@ -16,7 +16,7 @@ from moviebuff.shelves import (
     watched_cards,
 )
 from movies.models import Movie, Watched
-from tv.models import TvEpisode, TvSeason, TvShelf, TvShow, TvWatch
+from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch
 
 
 def _titles(cards):
@@ -133,7 +133,7 @@ class ShelfValuesTests(TestCase):
         )
         TvSeason.objects.create(show=show, season_number=1, episode_count=9)
         TvSeason.objects.create(show=show, season_number=2, episode_count=10)
-        TvShelf.objects.create(user=self.user, show=show, state=TvShelf.WATCHED)
+        TvProgress.objects.create(user=self.user, show=show, state=TvProgress.WATCHED)
 
         self.assertEqual(watched_cards(self.user)[0]["minutes"], 19 * 45)
 
@@ -145,7 +145,7 @@ class ShelfValuesTests(TestCase):
         season = TvSeason.objects.create(show=show, season_number=1, episode_count=0)
         TvEpisode.objects.create(season=season, episode_number=1)
         TvEpisode.objects.create(season=season, episode_number=2)
-        TvShelf.objects.create(user=self.user, show=show, state=TvShelf.WATCHED)
+        TvProgress.objects.create(user=self.user, show=show, state=TvProgress.WATCHED)
 
         self.assertEqual(watched_cards(self.user)[0]["minutes"], 60)
 
@@ -154,7 +154,7 @@ class ShelfValuesTests(TestCase):
         season = TvSeason.objects.create(show=show, season_number=1)
         first = TvEpisode.objects.create(season=season, episode_number=1)
         second = TvEpisode.objects.create(season=season, episode_number=2)
-        TvShelf.objects.create(user=self.user, show=show, state=TvShelf.WATCHED)
+        TvProgress.objects.create(user=self.user, show=show, state=TvProgress.WATCHED)
         now = timezone.now()
         TvWatch.objects.create(user=self.user, episode=first, watched_date=now, rating=5.0)
         TvWatch.objects.create(user=self.user, episode=second, watched_date=now, rating=3.0)
@@ -163,7 +163,7 @@ class ShelfValuesTests(TestCase):
 
     def test_a_series_is_graded_by_the_most_recent_grade_of_each_part(self):
         show = TvShow.objects.create(tmdb_id=4, title="Regraded", tmdb_poster_path="/r.jpg")
-        TvShelf.objects.create(user=self.user, show=show, state=TvShelf.WATCHED)
+        TvProgress.objects.create(user=self.user, show=show, state=TvProgress.WATCHED)
         now = timezone.now()
         TvWatch.objects.create(
             user=self.user, show=show, watched_date=now - timedelta(days=2), rating=1.0
@@ -175,7 +175,7 @@ class ShelfValuesTests(TestCase):
     def test_a_grade_somebody_else_gave_is_not_this_member_s(self):
         bob = get_user_model().objects.create_user(username="bob", password="pwd")
         show = TvShow.objects.create(tmdb_id=5, title="Shared", tmdb_poster_path="/s.jpg")
-        TvShelf.objects.create(user=self.user, show=show, state=TvShelf.WATCHED)
+        TvProgress.objects.create(user=self.user, show=show, state=TvProgress.WATCHED)
         TvWatch.objects.create(user=bob, show=show, watched_date=timezone.now(), rating=5.0)
 
         self.assertIsNone(watched_cards(self.user)[0]["rating"])

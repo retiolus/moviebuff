@@ -48,15 +48,17 @@ from moviebuff.shelves import (
     ACTIVITY,
     POSTERS_PER_PAGE,
     WATCHED,
+    WATCHING,
     WATCHLIST,
     read_shelf,
     shelf_view,
     watched_cards,
+    watching_cards,
     watchlist_cards,
 )
 from movies.models import CustomWatchlist, CustomWatchlistItem, Movie, Watchlist
 from movies.selectors import watched_movies
-from tv.selectors import watched_shows, watchlist_shows
+from tv.selectors import watched_shows, watching_shows, watchlist_shows
 
 from .forms import ProfileForm, RegisterForm
 from .models import UserProfile, get_or_create_profile
@@ -313,7 +315,17 @@ def my_movies(request):
 # What a page of somebody's movies is read by, in the order it is read. The same
 # four everywhere: on your own page, on another member's, and — for the three
 # a remote server can tell us about — on an account from anywhere else.
-PROFILE_TABS = ("activity", "watched", "watchlist", "lists")
+PROFILE_TABS = ("activity", "watching", "watched", "watchlist", "lists")
+
+# The tabs that draw a shelf rather than a feed, and what fills each. Kept as a
+# map so that adding a fourth shelf is a line here rather than a branch in the
+# view.
+_SHELF_READERS = {
+    WATCHING: watching_cards,
+    WATCHED: watched_cards,
+    WATCHLIST: watchlist_cards,
+}
+SHELF_TABS = tuple(_SHELF_READERS)
 
 
 def _profile_activities(actor, *, include_followers: bool):
@@ -358,7 +370,9 @@ def _profile_counts(user, actor, *, include_followers: bool, known=None) -> dict
         ).count()
     for key, query in (
         # Watched and watchlist each count a member's films and their shows
-        # together — one page holds both, so one number does.
+        # together — one page holds both, so one number does. Watching holds only
+        # series: a film has no middle to be in.
+        ("watching", lambda: len(watching_shows(user))),
         ("watched", lambda: watched_movies(user).count() + len(watched_shows(user))),
         (
             "watchlist",
@@ -456,14 +470,14 @@ def user_profile(request, username):
     # it does not go and ask the database the same question over again.
     known_counts = {}
 
-    if tab in (WATCHED, WATCHLIST) and shelf_view(request, tab)["view"] == ACTIVITY:
+    if tab in SHELF_TABS and shelf_view(request, tab)["view"] == ACTIVITY:
         shelf = shelf_view(request, tab)
         fragment = "moviebuff/partials/activity_feed.html"
         page_obj, next_page_url, activities = _activity_page(
             request, actor, include_followers=is_owner, shelf=tab
         )
-    elif tab in (WATCHED, WATCHLIST):
-        read = watched_cards if tab == WATCHED else watchlist_cards
+    elif tab in SHELF_TABS:
+        read = _SHELF_READERS[tab]
         cards, shelf = read_shelf(request, tab, read(user))
         # The tab above names the shelf, so it counts the shelf — not the part
         # of it left by whatever the reader narrowed it to.

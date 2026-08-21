@@ -18,18 +18,27 @@
     color: var(--movie-star-empty);
 }
 
-/* What a movie is to somebody, said the same way everywhere it is said: green for
-   seen, blue for on the list. The movie page chose those two first, in the colours
-   of its own icons; naming them here is what stops the next page from picking its
-   own and meaning something else by them.
+/* What a title is to somebody, said the same way everywhere it is said: green for
+   seen, blue for on the list, amber for a run under way. The movie page chose the
+   first two, in the colours of its own icons; naming them here is what stops the
+   next page from picking its own and meaning something else by them.
 
-   Gold is not a third state — it belongs to the grade, and lives on .movie-stars
-   above, which every page can already reach. */
+   Amber joined them when series stopped folding "under way" in with "seen": a
+   series is only watched once every announced episode has been, so the middle
+   became a shelf of its own and needed a colour that is neither of the others.
+
+   Gold is not a state — it belongs to the grade, and lives on .movie-stars above,
+   which every page can already reach. */
 :root {
     --state-watched: var(--bs-success);
     --state-watched-tint: var(--bs-success-bg-subtle);
     --state-watched-edge: var(--bs-success-border-subtle);
     --state-watched-ink: var(--bs-success-text-emphasis);
+
+    --state-watching: var(--bs-warning);
+    --state-watching-tint: var(--bs-warning-bg-subtle);
+    --state-watching-edge: var(--bs-warning-border-subtle);
+    --state-watching-ink: var(--bs-warning-text-emphasis);
 
     --state-watchlist: var(--bs-primary);
     --state-watchlist-tint: var(--bs-primary-bg-subtle);
@@ -64,6 +73,15 @@
     --state-ink: var(--state-watched-ink);
 }
 
+/* Drawn all along by the badge, which named a class nothing defined: an
+   activity saying "is watching a season" wore the shape and none of the colour. */
+.state-watching {
+    --state-icon: var(--state-watching);
+    --state-tint: var(--state-watching-tint);
+    --state-edge: var(--state-watching-edge);
+    --state-ink: var(--state-watching-ink);
+}
+
 .state-watchlist {
     --state-icon: var(--state-watchlist);
     --state-tint: var(--state-watchlist-tint);
@@ -71,9 +89,10 @@
     --state-ink: var(--state-watchlist-ink);
 }
 
-/* The same two colours where there is no room for a badge — a tab label, a line
-   in a panel — so an icon on its own still says which state it names. */
+/* The same colours where there is no room for a badge — a tab label, a line in a
+   panel — so an icon on its own still says which state it names. */
 .state-ink-watched { color: var(--state-watched); }
+.state-ink-watching { color: var(--state-watching); }
 .state-ink-watchlist { color: var(--state-watchlist); }
 
 /* One activity, as a card. The border is faint and the corners are wide,
@@ -1235,4 +1254,21 @@ a.rating-badge:focus-visible {
 .media-facts-flag {
     font-size: 0.95em;
     line-height: 1;
+}
+
+/* The history a film page and a series page both draw — one component, so one
+   rule, in the stylesheet both of them already load. It lived twice, once under
+   each app's own class name, saying exactly the same thing. */
+.log-history-toggle {
+    cursor: pointer;
+    color: var(--bs-secondary-color);
+}
+
+.log-history-toggle:hover,
+.log-history[open] > .log-history-toggle {
+    color: var(--bs-body-color);
+}
+
+.log-history-row + .log-history-row {
+    border-top: 1px solid var(--bs-border-color);
 }

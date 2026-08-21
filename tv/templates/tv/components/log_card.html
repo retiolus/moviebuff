@@ -6,8 +6,8 @@ where there is script, its own page otherwise). "Watching" and "Dropped" are
 secondary and offered only once they mean something — never a bare "give up" on a
 show not started. A season watched through its show carries no shelf of its own,
 so `is_watched` reads a complete progress as watched too. Reads level, subject_id,
-state, is_watched, own_log, progress_watched, progress_total, new_episodes and
-history.
+state, in_watchlist, is_watched, own_log, own_rating, progress_watched,
+progress_total, new_episodes and history.
 {% endcomment %}
 <section class="card" aria-labelledby="tv-log-title">
   <div class="card-body">
@@ -39,6 +39,20 @@ history.
         </div>
       {% endif %}
 
+      {% if in_watchlist and state == 'watching' %}
+        {% comment %}Two axes means a series can sit on the list and be under way
+        at once, which is right for a rewatch and clutter for everything else. So
+        it is offered, never done: taking it off the list says nothing on the wire,
+        and leaving it there is a perfectly good answer.{% endcomment %}
+        <div class="alert alert-light border d-flex align-items-center gap-2 py-2 px-3 small mb-3" role="status">
+          <i class="bi bi-bookmark flex-shrink-0" aria-hidden="true"></i>
+          <span class="me-auto">{% translate "You have started this, and it is still on your watchlist." %}</span>
+          <form method="post" action="{% url 'tv_watchlist_remove' level subject_id %}">{% csrf_token %}
+            <button class="btn btn-link btn-sm p-0 fw-semibold text-nowrap">{% translate "Take it off" %}</button>
+          </form>
+        </div>
+      {% endif %}
+
       {% if new_episodes %}
         {# A finished show that has aired more since: nudge, never a silent lie. #}
         <div class="alert alert-info d-flex align-items-center gap-2 py-2 px-3 small mb-3" role="status">
@@ -51,8 +65,11 @@ history.
 
       <div class="d-flex align-items-center justify-content-between border-top pt-3 mt-3 mb-3">
         <span class="small text-secondary">{% translate "Your rating" %}</span>
-        {% if own_log and own_log.rating is not None %}
-          <span>{% stars own_log.rating %} <span class="fw-semibold">{{ own_log.rating|floatformat:"-1" }}</span></span>
+        {% comment %}Their own grade folded up their own tree, not the one viewing
+        on this subject: somebody who graded every episode of a series had rated
+        it, and was told otherwise here while their poster card said 4.0.{% endcomment %}
+        {% if own_rating is not None %}
+          <span>{% stars own_rating %} <span class="fw-semibold">{{ own_rating|floatformat:"-1" }}</span></span>
         {% else %}
           <span class="small text-secondary">{% translate "Not rated" %}</span>
         {% endif %}
@@ -75,17 +92,19 @@ history.
           </form>
         {% endif %}
 
-        {% if level != 'episode' and not is_watched %}
-          {# The watchlist, only while unwatched — a show seen is not a plan. #}
-          {% if state == 'watchlist' %}
-            <form method="post" action="{% url 'tv_clear_shelf' level subject_id %}">{% csrf_token %}
+        {% if level != 'episode' %}
+          {% comment %}The watchlist is the other axis, not a stage of this one:
+          it says what the member means to watch, so a series they have already
+          seen can go back on it to be rewatched.{% endcomment %}
+          {% if in_watchlist %}
+            <form method="post" action="{% url 'tv_watchlist_remove' level subject_id %}">{% csrf_token %}
               <button class="btn btn-outline-secondary btn-sm w-100">{% translate "Remove from watchlist" %}</button>
             </form>
           {% else %}
-            <form method="post" action="{% url 'tv_set_shelf' level subject_id %}">{% csrf_token %}
-              <input type="hidden" name="state" value="watchlist">
+            <form method="post" action="{% url 'tv_watchlist_add' level subject_id %}">{% csrf_token %}
               <button class="btn btn-outline-secondary btn-sm w-100">
-                <i class="bi bi-bookmark me-1" aria-hidden="true"></i>{% translate "Add to watchlist" %}
+                <i class="bi bi-bookmark me-1" aria-hidden="true"></i>
+                {% if is_watched %}{% translate "Watch it again" %}{% else %}{% translate "Add to watchlist" %}{% endif %}
               </button>
             </form>
           {% endif %}
@@ -95,25 +114,32 @@ history.
       {% if level != 'episode' %}
         <div class="d-flex flex-wrap gap-3 border-top pt-3 mt-3 small">
           {% if is_watched %}
-            <form method="post" action="{% url 'tv_unmark_watched' level subject_id %}">{% csrf_token %}
-              <button class="btn btn-link btn-sm p-0 text-secondary">{% translate "Remove from watched" %}</button>
-            </form>
+            {% comment %}A grade or a review would go with the sweep, so that
+            case asks first, on its own page. A bare mark comes off in one
+            press.{% endcomment %}
+            {% if own_log.rating is not None or own_log.review %}
+              <a class="btn btn-link btn-sm p-0 text-secondary" href="{% url 'tv_unmark_watched' level subject_id %}">{% translate "Remove from watched" %}…</a>
+            {% else %}
+              <form method="post" action="{% url 'tv_unmark_watched' level subject_id %}">{% csrf_token %}
+                <button class="btn btn-link btn-sm p-0 text-secondary">{% translate "Remove from watched" %}</button>
+              </form>
+            {% endif %}
           {% else %}
             {% if state != 'watching' %}
-              <form method="post" action="{% url 'tv_set_shelf' level subject_id %}">{% csrf_token %}
+              <form method="post" action="{% url 'tv_set_progress' level subject_id %}">{% csrf_token %}
                 <input type="hidden" name="state" value="watching">
                 <button class="btn btn-link btn-sm p-0 text-secondary">
                   {% if state == 'dropped' %}{% translate "Resume watching" %}{% else %}{% translate "Start watching" %}{% endif %}
                 </button>
               </form>
             {% else %}
-              <form method="post" action="{% url 'tv_set_shelf' level subject_id %}">{% csrf_token %}
+              <form method="post" action="{% url 'tv_set_progress' level subject_id %}">{% csrf_token %}
                 <input type="hidden" name="state" value="dropped">
                 <button class="btn btn-link btn-sm p-0 text-secondary">{% translate "Give up on it" %}</button>
               </form>
             {% endif %}
             {% if state == 'watching' or state == 'dropped' %}
-              <form method="post" action="{% url 'tv_clear_shelf' level subject_id %}">{% csrf_token %}
+              <form method="post" action="{% url 'tv_clear_progress' level subject_id %}">{% csrf_token %}
                 <button class="btn btn-link btn-sm p-0 text-secondary">{% translate "Remove from shelf" %}</button>
               </form>
             {% endif %}
@@ -121,7 +147,7 @@ history.
         </div>
       {% endif %}
 
-      {% include 'tv/components/log_history.html' %}
+      {% include 'moviebuff/components/log_history.html' with actions='tv/components/log_history_actions.html' %}
     {% else %}
       <p class="small text-secondary">{% translate "Log in to track this, rate it and write a review." %}</p>
       <div class="d-grid gap-2">

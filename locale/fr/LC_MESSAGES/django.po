@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-19 08:23+0200\n"
+"POT-Creation-Date: 2026-08-21 08:23+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -252,6 +252,10 @@ msgstr ""
 "dans un instant."
 
 #: fedi/templates/fedi/remote_profile.html
+msgid "This account has no series under way that we can see."
+msgstr "Ce compte n'a aucune série en cours visible d'ici."
+
+#: fedi/templates/fedi/remote_profile.html
 msgid "This account has not logged a movie we can see."
 msgstr "Ce compte n'a aucun visionnage visible d'ici."
 
@@ -494,6 +498,7 @@ msgid "Watchlist"
 msgstr "À voir"
 
 #: imports/templates/imports/components/item_row.html
+#: moviebuff/templates/moviebuff/components/profile_tabs.html
 msgid "Watching"
 msgstr "En cours"
 
@@ -507,6 +512,7 @@ msgid "%(watched)s of %(total)s episodes"
 msgstr "%(watched)s épisodes sur %(total)s"
 
 #: imports/templates/imports/components/item_row.html
+#: moviebuff/templates/moviebuff/components/log_history.html
 #: moviebuff/templates/moviebuff/partials/activity_details.html
 #: tv/templates/tv/components/season_row.html
 #: tv/templates/tv/season_detail.html tv/templates/tv/show_detail.html
@@ -1026,6 +1032,21 @@ msgstr "Langue"
 msgid "Change"
 msgstr "Changer"
 
+#: moviebuff/templates/moviebuff/components/log_history.html
+msgid "History"
+msgstr "Historique"
+
+#: moviebuff/templates/moviebuff/components/log_history.html
+#, python-format
+msgid "%(counter)s action"
+msgid_plural "%(counter)s actions"
+msgstr[0] "%(counter)s action"
+msgstr[1] "%(counter)s actions"
+
+#: moviebuff/templates/moviebuff/components/log_history.html
+msgid "Open the post"
+msgstr "Ouvrir le message"
+
 #: moviebuff/templates/moviebuff/components/media_facts.html
 msgid "Details"
 msgstr "Fiche technique"
@@ -1254,9 +1275,9 @@ msgstr "Supprimer cette activité pour tout le monde ?"
 
 #: moviebuff/templates/moviebuff/partials/activity_menu.html
 #: moviebuff/templates/moviebuff/partials/reply_actions.html
-#: movies/templates/movies/components/log_history.html
+#: movies/templates/movies/components/log_history_actions.html
 #: movies/templates/movies/components/review_row.html
-#: tv/templates/tv/components/log_history.html
+#: tv/templates/tv/components/log_history_actions.html
 #: tv/templates/tv/components/watch_row.html
 msgid "Delete"
 msgstr "Supprimer"
@@ -1623,27 +1644,9 @@ msgstr "Annuler"
 msgid "Save"
 msgstr "Enregistrer"
 
-#: movies/templates/movies/components/log_history.html
-#: tv/templates/tv/components/log_history.html
-msgid "History"
-msgstr "Historique"
-
-#: movies/templates/movies/components/log_history.html
-#: tv/templates/tv/components/log_history.html
-#, python-format
-msgid "%(counter)s action"
-msgid_plural "%(counter)s actions"
-msgstr[0] "%(counter)s action"
-msgstr[1] "%(counter)s actions"
-
-#: movies/templates/movies/components/log_history.html
-#: tv/templates/tv/components/log_history.html
-msgid "Open the post"
-msgstr "Ouvrir le message"
-
-#: movies/templates/movies/components/log_history.html
+#: movies/templates/movies/components/log_history_actions.html
 #: movies/templates/movies/components/review_row.html
-#: tv/templates/tv/components/log_history.html
+#: tv/templates/tv/components/log_history_actions.html
 #: tv/templates/tv/components/watch_row.html
 msgid "Edit"
 msgstr "Modifier"
@@ -1773,6 +1776,7 @@ msgstr "Marquer simplement comme vu aujourd'hui"
 
 #: movies/templates/movies/movie_details.html
 #: tv/templates/tv/components/log_card.html
+#: tv/templates/tv/components/log_history_actions.html
 msgid "Remove from watchlist"
 msgstr "Retirer de la liste à voir"
 
@@ -1939,6 +1943,14 @@ msgid "Episodes watched"
 msgstr "Épisodes vus"
 
 #: tv/templates/tv/components/log_card.html
+msgid "You have started this, and it is still on your watchlist."
+msgstr "Vous avez commencé, et c'est toujours dans votre liste à voir."
+
+#: tv/templates/tv/components/log_card.html
+msgid "Take it off"
+msgstr "L'enlever"
+
+#: tv/templates/tv/components/log_card.html
 #, python-format
 msgid "%(counter)s new episode since you marked this watched"
 msgid_plural "%(counter)s new episodes since you marked this watched"
@@ -1963,6 +1975,10 @@ msgid "Mark watched today"
 msgstr "Marquer comme vu aujourd'hui"
 
 #: tv/templates/tv/components/log_card.html
+msgid "Watch it again"
+msgstr "Ajouter à revoir"
+
+#: tv/templates/tv/components/log_card.html tv/templates/tv/unmark_confirm.html
 msgid "Remove from watched"
 msgstr "Retirer des vus"
 
@@ -1986,6 +2002,10 @@ msgstr "Retirer de l'étagère"
 msgid "Log in to track this, rate it and write a review."
 msgstr "Connectez-vous pour le suivre, le noter et écrire une critique."
 
+#: tv/templates/tv/components/log_history_actions.html
+msgid "See what was watched"
+msgstr "Voir ce qui a été regardé"
+
 #: tv/templates/tv/components/mark_watched_dialog.html
 #: tv/templates/tv/mark_watched.html
 msgid "Mark as watched"
@@ -2003,14 +2023,6 @@ msgstr "Quels épisodes avez-vous vus ?"
 #: tv/templates/tv/components/season_row.html tv/views.py
 msgid "Specials"
 msgstr "Épisodes spéciaux"
-
-#: tv/templates/tv/components/rating_summary.html
-msgid "Rated through its episodes"
-msgstr "Noté via ses épisodes"
-
-#: tv/templates/tv/components/rating_summary.html
-msgid "episodes included"
-msgstr "épisodes inclus"
 
 #: tv/templates/tv/components/rating_summary.html
 msgid "No member has rated this yet."
@@ -2098,13 +2110,42 @@ msgstr "Aucune saison n'est encore cataloguée."
 msgid "No one has reviewed this yet."
 msgstr "Personne ne l'a encore critiqué."
 
+#: tv/templates/tv/unmark_confirm.html
+#, python-format
+msgid "Remove %(label)s from watched"
+msgstr "Retirer %(label)s des vus"
+
+#: tv/templates/tv/unmark_confirm.html
+#, python-format
+msgid "Remove %(label)s from watched?"
+msgstr "Retirer %(label)s des vus ?"
+
+#: tv/templates/tv/unmark_confirm.html
+#, python-format
+msgid ""
+"This deletes the viewing you logged, with what you wrote about it and the "
+"post that carried it."
+msgid_plural ""
+"This deletes the %(counter)s viewings you logged, with what you wrote about "
+"them and the posts that carried them."
+msgstr[0] ""
+"Cela supprimera le visionnage que vous avez consigné, avec ce que vous en "
+"avez écrit et le post qui le portait."
+msgstr[1] ""
+"Cela supprimera les %(counter)s visionnages que vous avez consignés, avec ce "
+"que vous en avez écrit et les posts qui les portaient."
+
+#: tv/templates/tv/unmark_confirm.html
+msgid "Keep it"
+msgstr "Le garder"
+
 #: tv/views.py
 msgid "That show could not be found."
 msgstr "Cette série est introuvable."
 
 #: tv/views.py
-msgid "That shelf change could not be applied."
-msgstr "Ce changement d'étagère n'a pas pu être appliqué."
+msgid "That change could not be applied."
+msgstr "Ce changement n'a pas pu être appliqué."
 
 #: tv/views.py
 msgid "Viewing removed."
@@ -2113,6 +2154,10 @@ msgstr "Visionnage supprimé."
 #: tv/views.py
 msgid "Marked as watched."
 msgstr "Marqué comme vu."
+
+#: tv/views.py
+msgid "Your viewing has been saved."
+msgstr "Votre visionnage a été enregistré."
 
 #: tv/views.py
 msgid "Your mark could not be saved, please check the form."
@@ -2453,6 +2498,19 @@ msgstr "Aucune liste pour l’instant."
 #: users/templates/users/user_profile.html
 msgid "Open a movie and add it to a new list."
 msgstr "Ouvrez un film et ajoutez-le à une nouvelle liste."
+
+#: users/templates/users/user_profile.html
+msgid "No series under way."
+msgstr "Aucune série en cours."
+
+#: users/templates/users/user_profile.html
+msgid "Find a series to start"
+msgstr "Trouvez une série à commencer"
+
+#: users/templates/users/user_profile.html
+#, python-format
+msgid "@%(name)s is not part way through anything."
+msgstr "@%(name)s n’a aucune série en cours."
 
 #: users/templates/users/user_profile.html
 msgid "Nothing watched yet."

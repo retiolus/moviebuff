@@ -168,21 +168,3 @@
     height: 2.5rem;
     object-fit: cover;
 }
-
-/* The whole of what the reader did to this movie, behind the short answer the
-   panel above gives. A disclosure, so it opens with scripting off; the triangle
-   is kept rather than hidden, because here it is the only thing saying there is
-   more under the summary than the summary. */
-.movie-log-history-toggle {
-    cursor: pointer;
-    color: var(--bs-secondary-color);
-}
-
-.movie-log-history-toggle:hover,
-.movie-log-history[open] > .movie-log-history-toggle {
-    color: var(--bs-body-color);
-}
-
-.movie-log-history-row + .movie-log-history-row {
-    border-top: 1px solid var(--bs-border-color);
-}

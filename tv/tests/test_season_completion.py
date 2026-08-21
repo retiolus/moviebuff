@@ -8,9 +8,14 @@ from django.urls import reverse
 from django.utils import timezone
 
 from fedi.models import FediActivity
-from tv.models import TvEpisode, TvSeason, TvShow, TvWatch
+from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch
 from tv.selectors import logged_watch
-from tv.services import carry_completion_up, quick_watch, set_watched
+from tv.services import (
+    carry_completion_up,
+    quick_watch,
+    recompute_progress,
+    set_watched,
+)
 
 
 class SeasonFollowsItsEpisodesTests(TestCase):
@@ -36,6 +41,7 @@ class SeasonFollowsItsEpisodesTests(TestCase):
 
     def watch(self, episode, when):
         TvWatch.objects.create(user=self.user, episode=episode, watched_date=when)
+        recompute_progress(self.user, episode)
         carry_completion_up(self.user, episode)
 
     def season_date(self):
@@ -62,12 +68,19 @@ class SeasonFollowsItsEpisodesTests(TestCase):
 
         self.assertEqual(self.season_date(), self.finished)
 
-    def test_a_season_nobody_marked_is_not_marked_by_finishing_it(self):
+    def test_finishing_a_season_moves_its_standing_but_writes_no_viewing(self):
         for episode in self.episodes:
             self.watch(episode, self.finished)
 
-        # Ticking episodes is progress, not a claim on the season.
+        # Finishing every episode does say the season is watched — that is the
+        # roll-up, and it writes a standing. What it must not do is invent a
+        # viewing of the season: a viewing carries a day, a grade and a review
+        # nobody gave, and it is the thing that federates.
         self.assertIsNone(logged_watch(self.season, self.user))
+        self.assertEqual(
+            TvProgress.objects.get(user=self.user, season=self.season).state,
+            TvProgress.WATCHED,
+        )
 
     def test_re_opening_the_picker_no_longer_re_saves_the_stale_date(self):
         self.mark_season(self.episodes[:2], self.started)

@@ -19,7 +19,7 @@ from imports import services
 from imports.matching import Match, Matcher
 from imports.models import ImportItem, ImportJob
 from movies.models import Movie, Watched, Watchlist
-from tv.models import TvEpisode, TvSeason, TvShelf, TvShow, TvWatch
+from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch, TvWatchlist
 
 WATCHED_CSV = (
     "Date,Name,Year,Letterboxd URI,Rating,Rewatch,Tags,Watched Date\n"
@@ -414,8 +414,11 @@ class SeriesWriteTests(TestCase):
         self.assertEqual(TvWatch.objects.filter(user=self.user, episode__isnull=False).count(), 24)
         watch = TvWatch.objects.get(user=self.user, season=self.season)
         self.assertEqual(watch.rating, 4.5)
+        # Progress is the derived axis: the season-level viewing above is what
+        # federates "watched", and this row is what every shelf and profile reads.
         self.assertEqual(
-            TvShelf.objects.get(user=self.user, season=self.season).state, TvShelf.WATCHED
+            TvProgress.objects.get(user=self.user, season=self.season).state,
+            TvProgress.WATCHED,
         )
 
     def test_a_season_stopped_part_way_ticks_only_what_was_seen(self):
@@ -444,13 +447,32 @@ class SeriesWriteTests(TestCase):
         )
 
     def test_a_standing_the_member_set_by_hand_is_left_where_they_put_it(self):
-        TvShelf.objects.create(user=self.user, show=self.show, state=TvShelf.WATCHING)
+        TvProgress.objects.create(user=self.user, show=self.show, state=TvProgress.WATCHING)
         self.item(shelf="dropped", season=None, show=self.show)
 
         services.apply(self.job)
 
+        # Both words name the progress axis, so the file is refused there: a list
+        # saying "dropped" does not get to move a standing they reached here.
         self.assertEqual(
-            TvShelf.objects.get(user=self.user, show=self.show).state, TvShelf.WATCHING
+            TvProgress.objects.get(user=self.user, show=self.show).state,
+            TvProgress.WATCHING,
+        )
+
+    def test_a_list_saying_wishlist_reaches_past_a_standing_they_already_hold(self):
+        # Since the shelf was split the two axes are independent, and each is left
+        # alone only by a row of its own kind. An intention and a progress are not
+        # in competition, so a hand-set "watching" no longer swallows the list's
+        # "I mean to watch this" the way one shared state column did.
+        TvProgress.objects.create(user=self.user, show=self.show, state=TvProgress.WATCHING)
+        self.item(shelf="watchlist", season=None, show=self.show)
+
+        services.apply(self.job)
+
+        self.assertTrue(TvWatchlist.objects.filter(user=self.user, show=self.show).exists())
+        self.assertEqual(
+            TvProgress.objects.get(user=self.user, show=self.show).state,
+            TvProgress.WATCHING,
         )
 
     def test_a_grade_the_member_already_gave_a_season_is_not_overwritten(self):
@@ -466,14 +488,16 @@ class SeriesWriteTests(TestCase):
         # The review was a gap, so it is filled.
         self.assertEqual(watch.review, "Theirs.")
 
-    def test_a_shelf_the_member_never_set_is_set(self):
+    def test_a_list_saying_wishlist_lands_on_the_watchlist_and_not_on_progress(self):
         self.item(shelf="watchlist", season=None, show=self.show)
 
         services.apply(self.job)
 
-        self.assertEqual(
-            TvShelf.objects.get(user=self.user, show=self.show).state, TvShelf.WATCHLIST
-        )
+        # "I mean to watch this" is an intention and has a table of its own now.
+        # There is no watchlist state left on the progress axis for it to fall
+        # through to, so writing it as a standing would be writing nothing.
+        self.assertTrue(TvWatchlist.objects.filter(user=self.user, show=self.show).exists())
+        self.assertFalse(TvProgress.objects.filter(user=self.user, show=self.show).exists())
 
     def test_a_series_dropped_part_way_keeps_how_far_they_got(self):
         self.item(shelf="dropped", episodes_watched=19, episodes_total=24)
@@ -484,7 +508,8 @@ class SeriesWriteTests(TestCase):
         # shelf alone would throw it away.
         self.assertEqual(TvWatch.objects.filter(user=self.user, episode__isnull=False).count(), 19)
         self.assertEqual(
-            TvShelf.objects.get(user=self.user, season=self.season).state, TvShelf.DROPPED
+            TvProgress.objects.get(user=self.user, season=self.season).state,
+            TvProgress.DROPPED,
         )
         # Nothing about the season as a whole: they did not finish it.
         self.assertFalse(TvWatch.objects.filter(user=self.user, season=self.season).exists())

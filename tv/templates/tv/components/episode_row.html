@@ -34,13 +34,24 @@ reader. Takes `episode` (with own_log set) from context.{% endcomment %}
           <i class="bi bi-pencil" aria-hidden="true"></i>
         </button>
         {% blocktranslate asvar unwatch_label with number=episode.episode_number %}Remove episode {{ number }} from watched{% endblocktranslate %}
-        <form method="post" action="{% url 'tv_unmark_watched' 'episode' episode.id %}">
-          {% csrf_token %}
-          <button class="btn btn-link btn-sm tv-episode-action tv-episode-action-undo"
-                  title="{{ unwatch_label }}" aria-label="{{ unwatch_label }}">
+        {% comment %}A grade or a review is a deliberate mark, and the undo would
+        take it away along with the note that published it — so that case asks
+        first, on its own page, instead of going in one press.{% endcomment %}
+        {% if episode.own_log.rating is not None or episode.own_log.review %}
+          <a class="btn btn-link btn-sm tv-episode-action tv-episode-action-undo"
+             href="{% url 'tv_unmark_watched' 'episode' episode.id %}"
+             title="{{ unwatch_label }}" aria-label="{{ unwatch_label }}">
             <i class="bi bi-eye-slash" aria-hidden="true"></i>
-          </button>
-        </form>
+          </a>
+        {% else %}
+          <form method="post" action="{% url 'tv_unmark_watched' 'episode' episode.id %}">
+            {% csrf_token %}
+            <button class="btn btn-link btn-sm tv-episode-action tv-episode-action-undo"
+                    title="{{ unwatch_label }}" aria-label="{{ unwatch_label }}">
+              <i class="bi bi-eye-slash" aria-hidden="true"></i>
+            </button>
+          </form>
+        {% endif %}
       {% else %}
         {% blocktranslate asvar watch_label with number=episode.episode_number %}Mark episode {{ number }} watched{% endblocktranslate %}
         <form method="post" action="{% url 'tv_quick_watch' 'episode' episode.id %}">

@@ -91,6 +91,21 @@ def _exactly_one_subject():
     )
 
 
+def _exactly_one_container():
+    """Return the check that exactly one of show/season is set.
+
+    The two tables that stand for a *container* — what a member set aside to
+    watch, and how far they have got through it — name a show or a season and
+    never an episode. An episode is atomic: it is seen or it is not, and neither
+    an intention nor a progress has anything to say about one. Keeping the rule
+    in the database rather than in the templates is what stops a stray POST from
+    filing a standing nobody can read back.
+    """
+    return models.Q(show__isnull=False, season__isnull=True) | models.Q(
+        show__isnull=True, season__isnull=False
+    )
+
+
 def _rating_range():
     """Return the check that a rating, when given, sits within 0–5."""
     return models.Q(rating__isnull=True) | models.Q(rating__gte=0.0, rating__lte=5.0)
@@ -102,17 +117,21 @@ class SubjectMixin:
     The database enforces the rule with a CheckConstraint; this adds the reverse
     reading — which level a row is about — and a guard that fails early with a
     readable message rather than a raw constraint violation.
+
+    Two of the tables that use it name a container only, and carry no episode
+    column at all; the reads below reach for one through :func:`getattr` so the
+    same mixin serves both shapes rather than being copied for the second.
     """
 
     @property
     def subject(self):
         """Return the show, season or episode this row is about, or ``None``."""
-        return self.episode or self.season or self.show
+        return getattr(self, "episode", None) or self.season or self.show
 
     @property
     def level(self):
         """Return ``"show"``, ``"season"``, ``"episode"`` or ``None``."""
-        if self.episode_id is not None:
+        if getattr(self, "episode_id", None) is not None:
             return "episode"
         if self.season_id is not None:
             return "season"
@@ -121,7 +140,7 @@ class SubjectMixin:
         return None
 
     def _validate_subject(self):
-        chosen = [self.show_id, self.season_id, self.episode_id]
+        chosen = [self.show_id, self.season_id, getattr(self, "episode_id", None)]
         if sum(fk is not None for fk in chosen) != 1:
             raise ValidationError("Exactly one of show, season or episode must be set.")
 
@@ -246,7 +265,7 @@ class TvEpisode(models.Model):
 def subject_field(subject):
     """Return the trio-of-FK field naming a catalogue object's level.
 
-    The tracking tables (:class:`TvShelf`, :class:`TvWatch`) reach a show,
+    The tracking tables (:class:`TvWatch` and the catalogue's own) reach a show,
     season or episode through one of three nullable columns; a write or a read
     keyed on a catalogue object needs to know which. ``"show"``, ``"season"``
     or ``"episode"`` — the same words :attr:`SubjectMixin.level` reports.
@@ -258,6 +277,20 @@ def subject_field(subject):
     if isinstance(subject, TvShow):
         return "show"
     raise TypeError(f"{subject!r} is not a TV subject")
+
+
+def container_field(subject):
+    """Return the field naming a container's level — ``"show"`` or ``"season"``.
+
+    What :func:`subject_field` is to the three-level tables, for the two that
+    refuse an episode. Raising here rather than quietly filtering on a column
+    that does not exist is what keeps "an episode has no intention and no
+    progress of its own" a rule stated once, in the place every writer and
+    reader of those tables already goes through.
+    """
+    if isinstance(subject, TvEpisode):
+        raise TypeError(f"{subject!r} is an episode: it holds no shelf of its own")
+    return subject_field(subject)
 
 
 class TvExternalId(SubjectMixin, models.Model):
@@ -363,65 +396,140 @@ class TvSourceNumbering(models.Model):
         return f"{self.episode_id}:{self.ordering_scheme}"
 
 
-class TvShelf(SubjectMixin, models.Model):
-    """A member's current standing on a show, season or episode.
+class TvWatchlist(SubjectMixin, models.Model):
+    """A show or a season a member means to watch — an intention, nothing more.
 
-    The lasting opinion — where it sits and the grade for the thing as a whole —
-    as opposed to :class:`TvWatch`, which records one viewing. One current row
-    per member and subject. Mirrors ``Watchlist`` against ``Watched`` for movies;
-    a season's progress is derived from the episode viewings, never counted here.
+    One of the two axes a member's standing on a series is read along, and the
+    only one they write by hand. It says what they mean to do, never what they
+    have done: :class:`TvProgress` answers that, and the two are independent on
+    purpose — a series watched to the end can be set aside again to be rewatched,
+    which one column holding both could not express.
+
+    This is the shape :class:`~movies.models.Watchlist` already has for films,
+    brought back to the series after they were folded into a single ``state``
+    column. An episode is refused: one sets a series or a season aside, never a
+    single S3E7.
+
+    The note this addition was published as is remembered here so a member's own
+    history can open what the action produced. Removing the row is deliberately
+    silent — see :func:`tv.services.clear_watchlist`. What was said was true when
+    it was said, and taking a series off a list is not a reason to reach into
+    everybody else's server and unsay it.
     """
 
-    # The standing a member sets by hand, spelled the way a movie spells it:
-    # "watchlist", not NeoDB's "wishlist". The wire word stays NeoDB's — the
-    # translation lives at the federation boundary (``SHELF_STATE_TO_WIRE``), not
-    # in the catalogue — so what a member stores reads the same for a film and a
-    # show.
-    WATCHLIST = "watchlist"
-    WATCHING = "watching"
-    WATCHED = "watched"
-    DROPPED = "dropped"
-    STATE_CHOICES = [
-        (WATCHLIST, "Watchlist"),
-        (WATCHING, "Watching"),
-        (WATCHED, "Watched"),
-        (DROPPED, "Dropped"),
-    ]
-
     user = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="tv_shelves"
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="tv_watchlist"
     )
     show = models.ForeignKey(
         TvShow,
         null=True,
         blank=True,
         on_delete=models.CASCADE,
-        related_name="shelf_entries",
+        related_name="watchlist_entries",
     )
     season = models.ForeignKey(
         TvSeason,
         null=True,
         blank=True,
         on_delete=models.CASCADE,
-        related_name="shelf_entries",
+        related_name="watchlist_entries",
     )
-    episode = models.ForeignKey(
-        TvEpisode,
+    added_date = models.DateTimeField(auto_now_add=True)
+    # Federation linkage, mirroring movies.Watchlist and TvWatch: the stable note
+    # a peer dereferences and the activity that carries it.
+    fedi_review_uuid = models.UUIDField(null=True, blank=True, editable=False)
+    ap_object_id = models.URLField(blank=True, default="", editable=False)
+    activity = models.ForeignKey(
+        "fedi.FediActivity",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+        editable=False,
+    )
+
+    class Meta:
+        ordering = ["-added_date", "-pk"]
+        constraints = [
+            models.CheckConstraint(
+                condition=_exactly_one_container(), name="tv_watchlist_one_container"
+            ),
+            models.UniqueConstraint(
+                fields=["user", "show"],
+                condition=models.Q(show__isnull=False),
+                name="uniq_tv_watchlist_show",
+            ),
+            models.UniqueConstraint(
+                fields=["user", "season"],
+                condition=models.Q(season__isnull=False),
+                name="uniq_tv_watchlist_season",
+            ),
+        ]
+
+    def __str__(self):  # pragma: no cover - trivial
+        return f"{self.user_id}:{self.level}:watchlist"
+
+    def clean(self):
+        self._validate_subject()
+
+
+class TvProgress(SubjectMixin, models.Model):
+    """How far a member has got through a show or a season — a fact, not a wish.
+
+    The other axis: where a member stands on a container, worked out from the
+    episode viewings underneath and kept in one column so every shelf, profile and
+    card reads it rather than counting episodes for each of two hundred series.
+    :func:`tv.services.recompute_progress` is the writer that derives it, after
+    every write that moves an episode; ``rebuild_tv_progress`` rebuilds the lot.
+
+    ``derived`` is what tells the two apart, and it earns its column at the moment
+    a member unticks their last episode. Without it the row left behind cannot say
+    whether ``watching`` was a count nobody is left to support — and so should go —
+    or a sentence the member typed, which nothing under it may take back.
+
+    A count always outranks the word once there is something to count: watching an
+    episode of a series marked ``dropped`` says plainly enough that it was not
+    dropped after all.
+
+    There is no ``watchlist`` here any more — that is an intention and lives in
+    :class:`TvWatchlist` — and no rating or review either: those sat on this table
+    unwritten by any code path while the federation read them onto the wire. A
+    grade is a thing said about a viewing, and :class:`TvWatch` is where a viewing
+    lives.
+    """
+
+    WATCHING = "watching"
+    WATCHED = "watched"
+    DROPPED = "dropped"
+    STATE_CHOICES = [
+        (WATCHING, "Watching"),
+        (WATCHED, "Watched"),
+        (DROPPED, "Dropped"),
+    ]
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="tv_progress"
+    )
+    show = models.ForeignKey(
+        TvShow,
         null=True,
         blank=True,
         on_delete=models.CASCADE,
-        related_name="shelf_entries",
+        related_name="progress_entries",
     )
-    state = models.CharField(max_length=10, choices=STATE_CHOICES)
-    rating = models.FloatField(
+    season = models.ForeignKey(
+        TvSeason,
         null=True,
         blank=True,
-        validators=[MinValueValidator(0.0), MaxValueValidator(5.0)],
+        on_delete=models.CASCADE,
+        related_name="progress_entries",
     )
-    review = models.TextField(blank=True, default="", max_length=2000)
-    # Federation linkage, mirroring movies.Watched: the stable note a peer
-    # dereferences and the activity that carries it, so a change is an Update of
-    # the same note and a removal is a Delete of it.
+    state = models.CharField(max_length=10, choices=STATE_CHOICES)
+    # Whether a count wrote this or a member did — see the class docstring. A row
+    # written by hand is left alone until an episode moves under it.
+    derived = models.BooleanField(default=False)
+    # Federation linkage. A derived standing never publishes: the viewing that got
+    # there is the statement, and saying it twice would be one note too many.
     fedi_review_uuid = models.UUIDField(null=True, blank=True, editable=False)
     ap_object_id = models.URLField(blank=True, default="", editable=False)
     activity = models.ForeignKey(
@@ -438,22 +546,18 @@ class TvShelf(SubjectMixin, models.Model):
     class Meta:
         ordering = ["-updated_at", "-pk"]
         constraints = [
-            models.CheckConstraint(condition=_exactly_one_subject(), name="tv_shelf_one_subject"),
-            models.CheckConstraint(condition=_rating_range(), name="tv_shelf_rating_range"),
+            models.CheckConstraint(
+                condition=_exactly_one_container(), name="tv_progress_one_container"
+            ),
             models.UniqueConstraint(
                 fields=["user", "show"],
                 condition=models.Q(show__isnull=False),
-                name="uniq_tv_shelf_show",
+                name="uniq_tv_progress_show",
             ),
             models.UniqueConstraint(
                 fields=["user", "season"],
                 condition=models.Q(season__isnull=False),
-                name="uniq_tv_shelf_season",
-            ),
-            models.UniqueConstraint(
-                fields=["user", "episode"],
-                condition=models.Q(episode__isnull=False),
-                name="uniq_tv_shelf_episode",
+                name="uniq_tv_progress_season",
             ),
         ]
 
@@ -508,7 +612,31 @@ class TvWatch(SubjectMixin, models.Model):
     source_ref = models.CharField(max_length=255, blank=True, default="")
     # Which scheme the source numbered the viewing by, kept as provenance.
     source_numbering = models.CharField(max_length=20, blank=True, default="")
-    # Federation linkage, mirroring movies.Watched (see TvShelf above).
+    # The run this tick belongs to, when it was ticked off one at a time. A tick
+    # inside a run raises no note of its own — the run's note speaks for it — and
+    # a viewing that is graded or reviewed leaves the run to speak for itself.
+    session = models.ForeignKey(
+        "tv.TvWatchSession",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="ticks",
+        editable=False,
+    )
+    # The mark that swept this tick in, when it was written by marking the season
+    # or the series above it rather than by anybody ticking it. Recorded rather
+    # than inferred from a shared date: a season finished weeks later is redated
+    # to the day it was finished, and a history that matched on the date would
+    # unfold every tick the moment that happened.
+    swept_by = models.ForeignKey(
+        "self",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="swept",
+        editable=False,
+    )
+    # Federation linkage, mirroring movies.Watched (see TvWatchlist above).
     fedi_review_uuid = models.UUIDField(null=True, blank=True, editable=False)
     ap_object_id = models.URLField(blank=True, default="", editable=False)
     activity = models.ForeignKey(
@@ -538,6 +666,85 @@ class TvWatch(SubjectMixin, models.Model):
 
     def __str__(self):  # pragma: no cover - trivial
         return f"{self.user_id}:{self.level}@{self.watched_date:%Y-%m-%d}"
+
+    def clean(self):
+        self._validate_subject()
+
+
+class TvWatchSession(SubjectMixin, models.Model):
+    """A run of episodes a member ticked off in one sitting, and the note it raised.
+
+    Ticking episodes one at a time used to raise one note each, so an evening
+    spent on a season arrived at everybody else's server as ten posts. A film
+    watched the same evening is one. The difference was never anything anybody
+    meant; it fell out of each viewing carrying its own note.
+
+    A session is what a note is attached to instead. The first tick raises it; every
+    later tick inside a window rewrites the same note in place — the same address,
+    the same thread, whatever it has collected — until the window closes and the
+    next tick opens a session of its own. The post is published at once rather
+    than held back, because a journal that arrives three hours late is a worse
+    thing than a journal that grows.
+
+    Its subject is the nearest thing that holds everything ticked: one episode is
+    itself, several in a season are the season, several across seasons are the
+    series. That is always defined, and it is what the note's link opens — so a
+    reader who follows a post about finishing season one lands on season one.
+
+    Only bare ticks join. A member who grades or reviews an episode has said
+    something about that episode, and it leaves the run to carry its own note,
+    which can be answered on its own.
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="tv_watch_sessions"
+    )
+    # The series the window is scoped to, kept apart from the subject below: two
+    # series watched the same evening are two runs, and the subject moves as the
+    # run grows while this does not.
+    series = models.ForeignKey(TvShow, on_delete=models.CASCADE, related_name="watch_sessions")
+    # What the run is about now — the nearest thing holding all of it.
+    show = models.ForeignKey(
+        TvShow, null=True, blank=True, on_delete=models.CASCADE, related_name="+"
+    )
+    season = models.ForeignKey(
+        TvSeason, null=True, blank=True, on_delete=models.CASCADE, related_name="+"
+    )
+    episode = models.ForeignKey(
+        TvEpisode, null=True, blank=True, on_delete=models.CASCADE, related_name="+"
+    )
+    opened_at = models.DateTimeField(auto_now_add=True)
+    # What the window is measured from, and why it is stored rather than read off
+    # the newest tick: a tick can be deleted, and a run must not reopen because of
+    # it.
+    last_tick_at = models.DateTimeField()
+    # Federation linkage, as every other note-bearing row keeps it.
+    fedi_review_uuid = models.UUIDField(null=True, blank=True, editable=False)
+    ap_object_id = models.URLField(blank=True, default="", editable=False)
+    activity = models.ForeignKey(
+        "fedi.FediActivity",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+        editable=False,
+    )
+
+    class Meta:
+        ordering = ["-last_tick_at", "-pk"]
+        constraints = [
+            models.CheckConstraint(
+                condition=_exactly_one_subject(), name="tv_watch_session_one_subject"
+            ),
+        ]
+        indexes = [
+            # How a tick finds the run it belongs to: this member, this series,
+            # most recently touched first.
+            models.Index(fields=["user", "series", "-last_tick_at"]),
+        ]
+
+    def __str__(self):  # pragma: no cover - trivial
+        return f"{self.user_id}:{self.series_id}@{self.last_tick_at:%Y-%m-%d %H:%M}"
 
     def clean(self):
         self._validate_subject()

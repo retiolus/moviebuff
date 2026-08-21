@@ -9,7 +9,7 @@ from django.utils import timezone
 
 from moviebuff.shelves import WATCHED, read_shelf, watched_cards
 from movies.models import Movie, Watched
-from tv.models import TvShelf, TvShow
+from tv.models import TvProgress, TvShow
 
 
 def _titles(cards):
@@ -111,7 +111,9 @@ class NarrowingTests(TestCase):
             first_air_date=date(2022, 2, 18),
             genres=["Mystery"],
         )
-        TvShelf.objects.create(user=self.user, show=show, state=TvShelf.WATCHED)
+        # The watched shelf reads the fact axis, not the intention one: since the
+        # shelf split in two, a series counts here through TvProgress alone.
+        TvProgress.objects.create(user=self.user, show=show, state=TvProgress.WATCHED)
 
         cards, how = self.read("decade=2020&genre=Mystery")
 

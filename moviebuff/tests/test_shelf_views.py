@@ -7,7 +7,7 @@ from django.utils import timezone
 
 from fedi.models import FediActivity
 from movies.models import Movie, Watched
-from tv.models import TvShelf, TvShow
+from tv.models import TvProgress, TvShow
 
 
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
@@ -102,7 +102,10 @@ class ShelfActivityTests(TestCase):
 
     def test_a_shelf_nobody_has_said_anything_about_says_so(self):
         show = TvShow.objects.create(tmdb_id=1, title="Quiet", tmdb_poster_path="/q.jpg")
-        TvShelf.objects.create(user=self.user, show=show, state=TvShelf.WATCHED)
+        # The shelf axis a show sits on is the progress one now, not a single
+        # ``TvShelf`` state column: the shelf holding a title is what makes this
+        # about a shelf with nothing said, rather than an empty shelf.
+        TvProgress.objects.create(user=self.user, show=show, state=TvProgress.WATCHED)
         FediActivity.objects.all().delete()
 
         self.assertIn("Nothing said about this shelf yet.", self.marks_on("watched"))
