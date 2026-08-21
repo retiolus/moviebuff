@@ -22,11 +22,19 @@ from fedi.services.pieces import (
     WIRE_STATES,
     WIRE_WISHLIST,
     catalogue_href,
+    labelled,
     mark_in,
     tags_in,
 )
 from fedi.utils import absolute_url, fetch_ap_object
-from moviebuff.catalogues import CATALOGUES, TV, catalogue_urls, ids_in
+from moviebuff.catalogues import (
+    CATALOGUES,
+    TV,
+    catalogue_urls,
+    ids_in,
+    tmdb_episode_url,
+    tmdb_season_url,
+)
 
 AS2 = "https://www.w3.org/ns/activitystreams"
 
@@ -113,6 +121,23 @@ def tv_subject_label(subject, level) -> str:
     return f"{label} — {subject.name}" if subject.name else label
 
 
+def tv_subject_title(subject, level) -> str:
+    """The subject's own title, as against the one-line name a reader is shown.
+
+    A catalogue stores a title and composes the rest itself — it writes a season
+    as "{show} Season {n}" and an episode as "{season} E{n}" from the numbers
+    travelling beside the title. Handed the composite label instead, it composes
+    on top of it: an episode already spelling out "One Piece S23E1156 — …" comes
+    out with another "E1156" hung off the end. So the label goes on speaking for
+    itself in ``name``, and this is what a catalogue is given to file.
+    """
+    if level == "show":
+        return show_of(subject, level).title
+    if level == "season":
+        return subject.name or f"Season {subject.season_number}"
+    return subject.name or f"Episode {subject.episode_number}"
+
+
 def tv_tag(subject, level) -> dict:
     """Return the ``tag`` that points a note at the subject it is about.
 
@@ -147,12 +172,24 @@ def tv_ap_object(subject, level) -> dict:
 
     The TV analogue of :func:`fedi.services.movies.movie_ap_object`. A season or
     an episode names the show it is ``partOf`` and the numbers it sits at, so a
-    peer can resolve it against its own catalogue; identity is the show's TMDB id,
-    spelled the way NeoDB spells a movie's so the other catalogue can read it.
+    peer can resolve it against its own catalogue.
+
+    Below the series, identity is the subject's own address at the catalogue, not
+    the series' — a reader keeps an address only when it names the same kind of
+    thing as the document carrying it, so a season offering the series' addresses
+    alone offered nothing it could use. Several fields are written twice, once in
+    this server's spelling and once in a catalogue's, because a catalogue copies
+    what it recognises key by key and translates between no conventions: a name
+    it does not know is a field it does not have.
     """
     show = show_of(subject, level)
     subject_url = absolute_url(subject.get_absolute_url())
-    external = [{"url": url} for url in catalogue_urls(TV, show_ids(show))]
+    # The subject's own address first, then the series'. A catalogue peer keeps
+    # whichever of them names the same kind of thing as this document and drops
+    # the rest, so a season or an episode that carried only the series' addresses
+    # had nothing left to be matched on — see :func:`~moviebuff.catalogues.tmdb_season_url`.
+    external = [{"url": url} for url in _own_catalogue_urls(subject, level, show)]
+    external += [{"url": url} for url in catalogue_urls(TV, _series_ids_legible_at(level, show))]
 
     obj = {
         "@context": [
@@ -164,6 +201,13 @@ def tv_ap_object(subject, level) -> dict:
                 "episodeNumber": "moviebuff:episodeNumber",
                 "external_resources": "moviebuff:external_resources",
                 "cover_image_url": "moviebuff:cover_image_url",
+                "season_number": "moviebuff:season_number",
+                "episode_number": "moviebuff:episode_number",
+                "episode_count": "moviebuff:episode_count",
+                "localized_title": "moviebuff:localized_title",
+                "localized_description": "moviebuff:localized_description",
+                "title": "moviebuff:title",
+                "brief": "moviebuff:brief",
             },
         ],
         "id": subject_url,
@@ -172,9 +216,22 @@ def tv_ap_object(subject, level) -> dict:
         "name": tv_subject_label(subject, level),
         "external_resources": external,
     }
+    # The subject's own title, labelled with the language it is in — see
+    # :func:`tv_subject_title` for why it is not the whole label. A catalogue
+    # keeps no bare title, the field it copies being the labelled list and the
+    # plain one left out of its copy list on purpose, so a subject it cannot
+    # match against something it already holds was stored with no title at all.
+    obj["localized_title"] = labelled(tv_subject_title(subject, level))
+    # And once more unlabelled, because an episode is the one level whose reader
+    # does not take the labelled list: it replaces its parent's list of fields to
+    # copy rather than extending it, and asks for a plain ``title`` and ``brief``.
+    # Harmless above — a series, a season and a film all ignore these two.
+    obj["title"] = obj["localized_title"][0]["text"]
     summary = getattr(subject, "overview", "") or (show.overview if level == "show" else "")
     if summary:
         obj["summary"] = summary
+        obj["localized_description"] = labelled(summary)
+        obj["brief"] = summary
     if show.tmdb_id is not None:
         obj["tmdb_id"] = show.tmdb_id
     poster = show.poster_url_card
@@ -186,11 +243,60 @@ def tv_ap_object(subject, level) -> dict:
     if level == "season":
         obj["seasonNumber"] = subject.season_number
         obj["partOf"] = absolute_url(show.get_absolute_url())
+        if subject.episode_count:
+            obj["episode_count"] = subject.episode_count
     elif level == "episode":
         obj["seasonNumber"] = subject.season.season_number
         obj["episodeNumber"] = subject.episode_number
         obj["partOf"] = absolute_url(subject.season.get_absolute_url())
+    # The same numbers again, spelled the way a catalogue spells them. A peer
+    # copies what it recognises key by key, without translating between the two
+    # conventions, so a name it does not know is a field it does not have: a
+    # season arriving with ``seasonNumber`` alone was stored with no number at
+    # all. Both spellings, rather than theirs alone, because ours is what every
+    # server already running this code reads.
+    if "seasonNumber" in obj:
+        obj["season_number"] = obj["seasonNumber"]
+    if "episodeNumber" in obj:
+        obj["episode_number"] = obj["episodeNumber"]
     return obj
+
+
+def _series_ids_legible_at(level, show) -> dict:
+    """The series' catalogue ids, less any a reader would take for the subject's own.
+
+    IMDb numbers a series and an episode in one sequence and its addresses look
+    the same either way, so nothing in one says which it is. A catalogue that
+    accepts an IMDb address on an episode's document — and one does — files that
+    episode under the series' number. Every episode of the series carries the
+    same number, so they collapse onto whichever arrived first; and IMDb outranks
+    the episode's own address when that catalogue picks which id speaks for a
+    thing, so the mistake wins instead of being corrected by the right one
+    travelling beside it.
+
+    A season is left alone: no catalogue mistakes an IMDb address for a season,
+    and the series' ids are exactly what tells a peer which series it belongs to.
+    """
+    ids = show_ids(show)
+    if level != "episode":
+        return ids
+    return {provider: value for provider, value in ids.items() if provider != "imdb"}
+
+
+def _own_catalogue_urls(subject, level, show) -> list[str]:
+    """The addresses naming this very subject, as against the series it sits in.
+
+    Only TMDB answers below the series, and only when the show is catalogued
+    there. A show has no address of its own to add here: the series' addresses
+    already name it, which is why one has always been matched and a season never.
+    """
+    if level == "season":
+        url = tmdb_season_url(show.tmdb_id, subject.season_number)
+    elif level == "episode":
+        url = tmdb_episode_url(show.tmdb_id, subject.season.season_number, subject.episode_number)
+    else:
+        return []
+    return [url] if url else []
 
 
 # --- Reading a note back -----------------------------------------------------
@@ -310,11 +416,24 @@ def _show_named_by(ids: dict, *, allow_fetch: bool):
 
 
 def _under(show, level, season_number, episode_number, *, allow_fetch):
-    """Return the subject sitting at those numbers under ``show``."""
+    """Return the subject sitting at those numbers under ``show``.
+
+    ``None`` when the numbers do not say which subject that is. A document naming
+    a season without saying which one names no season at all — and the series is
+    not a fair answer, since filing a season's mark against the whole series says
+    something the member did not. Guarded here rather than at each caller because
+    the fetching branch does not merely fail on a missing number: it goes on to
+    create the row, where the column refuses it and the request dies with an
+    IntegrityError. Reachable from outside — a link pasted into the search box is
+    resolved through this — so it was a 500 on any season page served by a peer
+    that spells the number some other way, or does not carry it at all.
+    """
     from tv.models import TvEpisode, TvSeason
 
     if level == "show":
         return show
+    if season_number is None or (level == "episode" and episode_number is None):
+        return None
     if allow_fetch:
         from tv.services import ensure_episode, ensure_season
 

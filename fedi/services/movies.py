@@ -22,6 +22,7 @@ from fedi.services.pieces import (
     WIRE_COMPLETE,
     WIRE_WISHLIST,
     catalogue_href,
+    labelled,
     mark_in,
     tags_in,
 )
@@ -414,6 +415,8 @@ def movie_ap_object(movie: Movie) -> dict:
                 "release_date": "moviebuff:release_date",
                 "external_resources": "moviebuff:external_resources",
                 "cover_image_url": "moviebuff:cover_image_url",
+                "localized_title": "moviebuff:localized_title",
+                "localized_description": "moviebuff:localized_description",
             },
         ],
         "id": movie_url,
@@ -422,9 +425,17 @@ def movie_ap_object(movie: Movie) -> dict:
         "name": movie.title,
         "external_resources": external,
     }
+    # The title again, labelled with its language, as the series' document does.
+    # A catalogue keeps no bare title — the plain one is left out of its copy
+    # list on purpose — so a film it cannot match against something it already
+    # holds is stored with none. Rare for a film, since almost every one carries
+    # an address the other catalogue recognises, and exactly the case that has
+    # nowhere else to turn when it happens.
+    obj["localized_title"] = labelled(movie.title)
     release_date = release_date_of(movie)
     if movie.overview:
         obj["summary"] = movie.overview
+        obj["localized_description"] = labelled(movie.overview)
     if release_date:
         obj["release_date"] = release_date.isoformat()
     if movie.imdb_id:
