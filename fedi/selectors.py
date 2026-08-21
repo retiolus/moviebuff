@@ -332,10 +332,17 @@ def _describe_one(row, local_actor, remote_actor) -> dict:
 
 
 def _handle_of(actor_id: str) -> tuple[str, str]:
-    """Return the handle an actor IRI implies, for an account never cached here."""
+    """Return the handle an actor IRI implies, for an account never cached here.
+
+    The host comes off the name as well as the front of it: Takahē, and so every
+    NeoDB instance, writes an actor's address as ``/@alice@their.host/``, and the
+    whole of that last segment read as a name gives ``alice@their.host``. No
+    fediverse name may hold an ``@``, so what follows the first one is the host
+    saying itself twice.
+    """
     parsed = urlparse(actor_id)
     username = parsed.path.rstrip("/").rsplit("/", 1)[-1].lstrip("@")
-    return username, parsed.hostname or ""
+    return username.split("@", 1)[0], parsed.hostname or ""
 
 
 # How many answers a card shows before it gives up and points at the thread.

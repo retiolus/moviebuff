@@ -82,7 +82,7 @@ def _parse_actor_handle(iri: str, username: str | None = None) -> tuple[str, str
     host = url.hostname or ""
     if not username:
         path = url.path.strip("/")
-        if path.startswith("@"):  # e.g. /@alice
+        if path.startswith("@"):  # e.g. /@alice, and /@alice@host on Takahē
             username = path[1:].split("/", 1)[0]
         elif "/" in path:
             username = path.split("/")[-1]
@@ -90,7 +90,20 @@ def _parse_actor_handle(iri: str, username: str | None = None) -> tuple[str, str
             username = path
         if "users" in path:
             username = path.split("users/")[-1].split("/", 1)[0]
-    return username or "", host
+    return _bare(username), host
+
+
+def _bare(username: str | None) -> str:
+    """A name with no host on the end of it.
+
+    Some servers — Takahē, and so every NeoDB instance — write an actor's
+    address as ``/@alice@their.host/``, the whole handle in one path segment.
+    Read as a name, that gives ``alice@their.host``, and a link built from it
+    asks this server for ``/remote/their.host/alice@their.host``, which is
+    nobody. No fediverse name may hold an ``@``, so anything from the first one
+    onwards belongs to the host and not to the person.
+    """
+    return (username or "").split("@", 1)[0]
 
 
 def search_profiles(request, query=None):
