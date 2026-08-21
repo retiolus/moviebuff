@@ -105,6 +105,35 @@ CATALOGUES = {
 }
 
 
+# TMDB is the one catalogue that gives a season and an episode an address of
+# their own rather than routing both through the series. That matters on the
+# wire: a catalogue peer matches a season on exactly this form and refuses the
+# series' address for it, since that address names a different kind of thing than
+# the document it sits in — so a season published with the series' addresses
+# alone arrives with nothing to be matched on at all. Spelled here beside the
+# series' own addresses rather than improvised where they are built.
+_TMDB_SEASON = "https://www.themoviedb.org/tv/{}/season/{}"
+_TMDB_EPISODE = "https://www.themoviedb.org/tv/{}/season/{}/episode/{}"
+
+
+def tmdb_season_url(show_id, season_number):
+    """The address TMDB serves one season at, or ``None`` short of both numbers.
+
+    ``None`` rather than a guess, for the same reason :func:`catalogue_url` gives
+    one: an address that resolves to nothing is worse on the wire than silence.
+    """
+    if show_id in (None, "") or season_number is None:
+        return None
+    return _TMDB_SEASON.format(show_id, season_number)
+
+
+def tmdb_episode_url(show_id, season_number, episode_number):
+    """The address TMDB serves one episode at, or ``None`` short of all three."""
+    if show_id in (None, "") or season_number is None or episode_number is None:
+        return None
+    return _TMDB_EPISODE.format(show_id, season_number, episode_number)
+
+
 def catalogue_url(kind, provider, value):
     """Return the address ``provider`` serves this title at, or ``None``.
 

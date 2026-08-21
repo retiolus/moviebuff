@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-21 08:23+0200\n"
+"POT-Creation-Date: 2026-08-21 08:41+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -1916,6 +1916,11 @@ msgid "Remove episode %(number)s from watched"
 msgstr "Retirer l'épisode %(number)s des vus"
 
 #: tv/templates/tv/components/episode_row.html
+#: tv/templates/tv/components/mark_watched_form.html
+msgid "Not out yet"
+msgstr "Pas encore sorti"
+
+#: tv/templates/tv/components/episode_row.html
 #, python-format
 msgid "Mark episode %(number)s watched"
 msgstr "Marquer l'épisode %(number)s comme vu"
@@ -1961,6 +1966,10 @@ msgstr[1] ""
 #: tv/templates/tv/components/log_card.html
 msgid "Catch up"
 msgstr "Rattraper"
+
+#: tv/templates/tv/components/log_card.html
+msgid "This is not out yet, so there is nothing to mark watched."
+msgstr "Ce n'est pas encore sorti, il n'y a donc rien à marquer comme vu."
 
 #: tv/templates/tv/components/log_card.html
 msgid "Edit what you watched"
@@ -2138,6 +2147,10 @@ msgstr[1] ""
 #: tv/templates/tv/unmark_confirm.html
 msgid "Keep it"
 msgstr "Le garder"
+
+#: tv/views.py
+msgid "This is not out yet."
+msgstr "Ce n'est pas encore sorti."
 
 #: tv/views.py
 msgid "That show could not be found."

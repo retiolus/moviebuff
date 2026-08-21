@@ -5,9 +5,10 @@ log card. Front and centre are the watchlist and the watched picker (a dialog
 where there is script, its own page otherwise). "Watching" and "Dropped" are
 secondary and offered only once they mean something — never a bare "give up" on a
 show not started. A season watched through its show carries no shelf of its own,
-so `is_watched` reads a complete progress as watched too. Reads level, subject_id,
-state, in_watchlist, is_watched, own_log, own_rating, progress_watched,
-progress_total, new_episodes and history.
+so `is_watched` reads a complete progress as watched too. `not_out` withdraws
+every way of claiming to have seen something the catalogue has not released.
+Reads level, subject_id, state, in_watchlist, is_watched, not_out, own_log,
+own_rating, progress_watched, progress_total, new_episodes and history.
 {% endcomment %}
 <section class="card" aria-labelledby="tv-log-title">
   <div class="card-body">
@@ -76,20 +77,34 @@ progress_total, new_episodes and history.
       </div>
 
       <div class="d-grid gap-2">
-        {% comment %}The watched picker: a dialog with script, the picker page
-        without. Once watched, the same dialog is where a member edits or reviews
-        it.{% endcomment %}
-        <a class="btn btn-primary" href="{% url 'tv_mark_watched' level subject_id %}"
-           data-bs-toggle="modal" data-bs-target="#tv-mark-dialog">
-          <i class="bi bi-check2-circle me-1" aria-hidden="true"></i>
-          {% if is_watched or own_log %}{% translate "Edit what you watched" %}{% else %}{% translate "Mark as watched…" %}{% endif %}
-        </a>
+        {% comment %}Nothing the catalogue has not released yet can be marked
+        watched — an air date in the future says plainly that nobody has seen it.
+        A member who logged one before the broadcaster moved the date keeps every
+        way back to their own entry, so the ways in are withdrawn only where there
+        is no entry to reach. The watchlist below stays either way: meaning to
+        watch something is exactly what one does with an episode still to
+        come.{% endcomment %}
+        {% if not_out and not own_log %}
+          <div class="alert alert-light border d-flex align-items-center gap-2 py-2 px-3 small mb-0" role="status">
+            <i class="bi bi-clock flex-shrink-0" aria-hidden="true"></i>
+            <span>{% translate "This is not out yet, so there is nothing to mark watched." %}</span>
+          </div>
+        {% else %}
+          {% comment %}The watched picker: a dialog with script, the picker page
+          without. Once watched, the same dialog is where a member edits or
+          reviews it.{% endcomment %}
+          <a class="btn btn-primary" href="{% url 'tv_mark_watched' level subject_id %}"
+             data-bs-toggle="modal" data-bs-target="#tv-mark-dialog">
+            <i class="bi bi-check2-circle me-1" aria-hidden="true"></i>
+            {% if is_watched or own_log %}{% translate "Edit what you watched" %}{% else %}{% translate "Mark as watched…" %}{% endif %}
+          </a>
 
-        {% if level == 'episode' and not own_log %}
-          <form method="post" action="{% url 'tv_quick_watch' level subject_id %}">
-            {% csrf_token %}
-            <button class="btn btn-outline-secondary btn-sm w-100">{% translate "Mark watched today" %}</button>
-          </form>
+          {% if level == 'episode' and not own_log %}
+            <form method="post" action="{% url 'tv_quick_watch' level subject_id %}">
+              {% csrf_token %}
+              <button class="btn btn-outline-secondary btn-sm w-100">{% translate "Mark watched today" %}</button>
+            </form>
+          {% endif %}
         {% endif %}
 
         {% if level != 'episode' %}
@@ -111,7 +126,10 @@ progress_total, new_episodes and history.
         {% endif %}
       </div>
 
-      {% if level != 'episode' %}
+      {% comment %}"Start watching" and "Give up on it" are standings about a run
+      that is under way, which a series nobody can have started yet has no
+      business offering.{% endcomment %}
+      {% if level != 'episode' and not not_out %}
         <div class="d-flex flex-wrap gap-3 border-top pt-3 mt-3 small">
           {% if is_watched %}
             {% comment %}A grade or a review would go with the sweep, so that

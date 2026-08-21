@@ -1,0 +1,285 @@
+"""Nothing the catalogue has not released can be marked watched.
+
+An air date in the future is the catalogue saying plainly that nobody has seen
+this yet, so every way of claiming to have is withdrawn: no tick on a season's
+episode list, no picker box, no button on the subject's own page. The picker
+already refused an unaired episode swept in under a season; what this module
+pins is the direct gesture, which had no guard at all — a season page listing an
+episode dated two months out still drew a one-tap tick beside it.
+
+Withdrawing the buttons is not on its own a rule. A page left open past an air
+date, a cached form or a hand-made POST all reach the view with the buttons long
+gone, so the view refuses too, and these tests go through the URLs rather than
+the templates for exactly that reason.
+
+Two edges are deliberate and are pinned here as well. A missing air date counts
+as out, because refusing on an absence would lock members out of everything TMDB
+happens to date badly. And a member who already logged something before the
+broadcaster pushed its date back keeps every way back to their own entry: the
+rule is about making a claim, not about trapping one already made.
+"""
+
+from datetime import timedelta
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+from django.urls import reverse
+from django.utils import timezone
+
+from tv.models import TvEpisode, TvSeason, TvShow, TvWatch
+from tv.services import has_aired
+
+
+class HasAiredTests(TestCase):
+    """The one predicate the pages and the views both read."""
+
+    def setUp(self):
+        self.today = timezone.localdate()
+        self.show = TvShow.objects.create(tmdb_id=1, title="Severance")
+        self.season = TvSeason.objects.create(show=self.show, season_number=1)
+
+    def _episode(self, air_date):
+        return TvEpisode.objects.create(
+            season=self.season, episode_number=1, tmdb_episode_id=10, air_date=air_date
+        )
+
+    def test_an_episode_dated_ahead_of_today_has_not_aired(self):
+        self.assertFalse(has_aired(self._episode(self.today + timedelta(days=42))))
+
+    def test_an_episode_dated_today_has_aired(self):
+        # The day it goes out, it has gone out. Anything else would refuse a mark
+        # for the whole of the evening somebody actually watched it.
+        self.assertTrue(has_aired(self._episode(self.today)))
+
+    def test_an_episode_with_no_air_date_counts_as_out(self):
+        self.assertTrue(has_aired(self._episode(None)))
+
+    def test_a_season_and_a_show_are_read_on_their_own_dates(self):
+        ahead = self.today + timedelta(days=10)
+        behind = self.today - timedelta(days=10)
+        self.assertFalse(has_aired(TvSeason(show=self.show, season_number=2, air_date=ahead)))
+        self.assertTrue(has_aired(TvSeason(show=self.show, season_number=3, air_date=behind)))
+        self.assertFalse(has_aired(TvShow(tmdb_id=2, first_air_date=ahead)))
+        self.assertTrue(has_aired(TvShow(tmdb_id=3, first_air_date=behind)))
+
+    def test_a_series_that_premiered_is_out_whatever_it_has_coming(self):
+        # Only the subject's own date is read. A series running since 2010 is out,
+        # and the episode it airs next month is the thing that is not — refusing
+        # the series because of it would put every returning show out of reach.
+        show = TvShow.objects.create(
+            tmdb_id=4,
+            title="Doctor Who",
+            first_air_date=self.today - timedelta(days=5000),
+            next_air_date=self.today + timedelta(days=30),
+        )
+        self.assertTrue(has_aired(show))
+
+
+class TheViewsRefuseTests(TestCase):
+    """A POST that arrives anyway is turned away, and nothing is written."""
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_user("alice", password="pwd")
+        self.client.force_login(self.user)
+        today = timezone.localdate()
+        self.show = TvShow.objects.create(
+            tmdb_id=1, title="Severance", first_air_date=today - timedelta(days=900)
+        )
+        self.season = TvSeason.objects.create(
+            show=self.show, season_number=1, air_date=today - timedelta(days=900)
+        )
+        self.aired = TvEpisode.objects.create(
+            season=self.season,
+            episode_number=1,
+            tmdb_episode_id=10,
+            air_date=today - timedelta(days=800),
+        )
+        self.unaired = TvEpisode.objects.create(
+            season=self.season,
+            episode_number=49,
+            tmdb_episode_id=49,
+            air_date=today + timedelta(days=42),
+        )
+
+    def test_a_one_tap_tick_on_an_unaired_episode_writes_nothing(self):
+        response = self.client.post(
+            reverse("tv_quick_watch", args=["episode", self.unaired.id]), follow=True
+        )
+
+        self.assertFalse(TvWatch.objects.filter(episode=self.unaired).exists())
+        self.assertContains(response, "not out yet")
+
+    def test_the_same_tick_on_an_aired_episode_still_works(self):
+        self.client.post(reverse("tv_quick_watch", args=["episode", self.aired.id]))
+
+        self.assertTrue(TvWatch.objects.filter(episode=self.aired).exists())
+
+    def test_the_log_form_is_refused_on_an_unaired_episode(self):
+        response = self.client.get(reverse("tv_log", args=["episode", self.unaired.id]))
+
+        self.assertRedirects(response, self.unaired.get_absolute_url())
+
+    def test_the_picker_is_refused_on_an_unaired_episode(self):
+        response = self.client.post(
+            reverse("tv_mark_watched", args=["episode", self.unaired.id]),
+            {"watched_date": timezone.localdate().isoformat(), "rating": "", "review": ""},
+        )
+
+        self.assertRedirects(response, self.unaired.get_absolute_url())
+        self.assertFalse(TvWatch.objects.filter(episode=self.unaired).exists())
+
+    def test_a_season_that_has_not_started_is_refused_whole(self):
+        # The sentence is the same one a level up: a season announced for October
+        # is no more watchable in August than the episodes inside it.
+        coming = TvSeason.objects.create(
+            show=self.show, season_number=2, air_date=timezone.localdate() + timedelta(days=60)
+        )
+
+        response = self.client.post(
+            reverse("tv_quick_watch", args=["season", coming.id]), follow=True
+        )
+
+        self.assertFalse(TvWatch.objects.filter(season=coming).exists())
+        self.assertContains(response, "not out yet")
+
+    def test_a_member_who_already_logged_one_keeps_their_way_back_to_it(self):
+        # The broadcaster moved the date; the viewing is already on the books. The
+        # picker must still open, or the log could never be corrected or removed.
+        TvWatch.objects.create(user=self.user, episode=self.unaired, watched_date=timezone.now())
+
+        response = self.client.get(reverse("tv_mark_watched", args=["episode", self.unaired.id]))
+
+        self.assertEqual(response.status_code, 200)
+
+
+class ThePagesOfferNothingTests(TestCase):
+    """The buttons are gone before anybody has to be refused."""
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_user("bob", password="pwd")
+        self.client.force_login(self.user)
+        today = timezone.localdate()
+        self.show = TvShow.objects.create(
+            tmdb_id=1396, title="Severance", first_air_date=today - timedelta(days=900)
+        )
+        self.season = TvSeason.objects.create(
+            show=self.show, season_number=1, air_date=today - timedelta(days=900), episode_count=2
+        )
+        self.aired = TvEpisode.objects.create(
+            season=self.season,
+            episode_number=1,
+            tmdb_episode_id=10,
+            air_date=today - timedelta(days=800),
+        )
+        self.unaired = TvEpisode.objects.create(
+            season=self.season,
+            episode_number=49,
+            tmdb_episode_id=49,
+            air_date=today + timedelta(days=42),
+        )
+
+    def test_a_season_page_draws_no_tick_beside_an_episode_still_to_come(self):
+        body = self.client.get(self.season.get_absolute_url()).content.decode()
+
+        offered = reverse("tv_quick_watch", args=["episode", self.aired.id])
+        withheld = reverse("tv_quick_watch", args=["episode", self.unaired.id])
+        self.assertIn(offered, body)
+        self.assertNotIn(withheld, body)
+
+    def test_an_unaired_episodes_own_page_offers_no_way_to_mark_it(self):
+        body = self.client.get(self.unaired.get_absolute_url()).content.decode()
+
+        self.assertNotIn(reverse("tv_quick_watch", args=["episode", self.unaired.id]), body)
+        self.assertIn("not out yet", body)
+
+    def test_the_picker_draws_the_unaired_episode_disabled_rather_than_dropping_it(self):
+        # Dropped, it would read as though the episode did not exist. Disabled, it
+        # is listed, plainly out of reach, and posts nothing.
+        body = self.client.get(
+            reverse("tv_mark_watched", args=["season", self.season.id])
+        ).content.decode()
+
+        self.assertIn(f'value="{self.unaired.pk}"', body)
+        row = body.split(f'value="{self.unaired.pk}"', 1)[1].split("</label>", 1)[0]
+        self.assertIn("disabled", row)
+        self.assertNotIn("checked", row)
+
+
+class ADateMovedBackTests(TestCase):
+    """The broadcaster pushes an episode back after somebody has logged it.
+
+    Rare, and the only case where the rule could destroy something instead of
+    merely refusing: an episode dropped from the picker's reach falls into the
+    cleared pile, and saving the season would take the member's viewing with it.
+    """
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_user("carol", password="pwd")
+        self.client.force_login(self.user)
+        today = timezone.localdate()
+        self.show = TvShow.objects.create(
+            tmdb_id=1, title="Andor", first_air_date=today - timedelta(days=900)
+        )
+        self.season = TvSeason.objects.create(
+            show=self.show, season_number=1, air_date=today - timedelta(days=900)
+        )
+        self.slipped = TvEpisode.objects.create(
+            season=self.season,
+            episode_number=1,
+            tmdb_episode_id=10,
+            air_date=today + timedelta(days=7),
+        )
+        TvWatch.objects.create(user=self.user, episode=self.slipped, watched_date=timezone.now())
+
+    def test_saving_the_season_picker_does_not_delete_the_viewing(self):
+        self.client.post(
+            reverse("tv_mark_watched", args=["season", self.season.id]),
+            {
+                "episode": [str(self.slipped.pk)],
+                "watched_date": timezone.localdate().isoformat(),
+                "rating": "",
+                "review": "",
+            },
+        )
+
+        self.assertTrue(TvWatch.objects.filter(episode=self.slipped).exists())
+
+    def test_the_picker_leaves_that_box_reachable_and_ticked(self):
+        body = self.client.get(
+            reverse("tv_mark_watched", args=["season", self.season.id])
+        ).content.decode()
+
+        row = body.split(f'value="{self.slipped.pk}"', 1)[1].split("</label>", 1)[0]
+        self.assertNotIn("disabled", row)
+        self.assertIn("checked", row)
+
+
+class StandingsNeedARunUnderWayTests(TestCase):
+    """ "Watching" and "Dropped" both describe a run, which needs something out."""
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_user("dave", password="pwd")
+        self.client.force_login(self.user)
+        self.coming = TvShow.objects.create(
+            tmdb_id=7,
+            title="The Hunger Games: Sunrise on the Reaping",
+            first_air_date=timezone.localdate() + timedelta(days=120),
+        )
+
+    def test_starting_a_series_that_has_not_premiered_is_refused(self):
+        from tv.models import TvProgress
+
+        response = self.client.post(
+            reverse("tv_set_progress", args=["show", self.coming.id]),
+            {"state": TvProgress.WATCHING},
+            follow=True,
+        )
+
+        self.assertFalse(TvProgress.objects.filter(show=self.coming).exists())
+        self.assertContains(response, "not out yet")
+
+    def test_its_page_offers_the_watchlist_and_nothing_else(self):
+        body = self.client.get(self.coming.get_absolute_url()).content.decode()
+
+        self.assertIn(reverse("tv_watchlist_add", args=["show", self.coming.id]), body)
+        self.assertNotIn(reverse("tv_set_progress", args=["show", self.coming.id]), body)

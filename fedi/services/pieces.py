@@ -36,6 +36,23 @@ TVSEASON_TYPE = "TVSeason"
 TVEPISODE_TYPE = "TVEpisode"
 CATALOGUE_TYPES = frozenset({MOVIE_TYPE, TVSHOW_TYPE, TVSEASON_TYPE, TVEPISODE_TYPE})
 
+# What language the titles this server holds are in. The catalogue is asked
+# without a language, which is to say in English, so that is what a peer is told
+# rather than left to guess.
+CATALOGUE_LOCALE = "en"
+
+
+def labelled(text: str) -> list[dict]:
+    """Wrap a string as the labelled list a catalogue reads a title or a blurb from.
+
+    A catalogue keeps no bare title: the field it copies onto the thing it stores
+    is this list, and the plain one is left out of its copy list on purpose. So a
+    work it cannot match against something it already holds — a season, before
+    its own address travelled with it — was stored with no title whatsoever.
+    """
+    return [{"lang": CATALOGUE_LOCALE, "text": text}]
+
+
 # Where a work stands on somebody's shelves, in the four words NeoDB's
 # ``ShelfType`` uses. The TV side has always spoken them; the movie side says
 # ``watched``/``watchlist`` in its own ``movieAction`` and translates here.

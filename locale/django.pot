@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-21 08:23+0200\n"
+"POT-Creation-Date: 2026-08-21 08:45+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1846,6 +1846,11 @@ msgid "Remove episode %(number)s from watched"
 msgstr ""
 
 #: tv/templates/tv/components/episode_row.html
+#: tv/templates/tv/components/mark_watched_form.html
+msgid "Not out yet"
+msgstr ""
+
+#: tv/templates/tv/components/episode_row.html
 #, python-format
 msgid "Mark episode %(number)s watched"
 msgstr ""
@@ -1889,6 +1894,10 @@ msgstr[1] ""
 
 #: tv/templates/tv/components/log_card.html
 msgid "Catch up"
+msgstr ""
+
+#: tv/templates/tv/components/log_card.html
+msgid "This is not out yet, so there is nothing to mark watched."
 msgstr ""
 
 #: tv/templates/tv/components/log_card.html
@@ -2062,6 +2071,10 @@ msgstr[1] ""
 
 #: tv/templates/tv/unmark_confirm.html
 msgid "Keep it"
+msgstr ""
+
+#: tv/views.py
+msgid "This is not out yet."
 msgstr ""
 
 #: tv/views.py
