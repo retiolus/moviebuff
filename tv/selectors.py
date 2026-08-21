@@ -22,6 +22,7 @@ from .models import (
     TvSourceNumbering,
     TvWatch,
     TvWatchlist,
+    TvWatchSession,
     subject_field,
 )
 
@@ -167,63 +168,181 @@ def watch_diary(subject, user):
     return TvWatch.objects.filter(user=user, **{field: subject})
 
 
+def _under(subject, *, on="", episodes=True):
+    """The filter reaching a subject and everything below it, on a given column path.
+
+    ``on`` is the prefix a table names its subject through — empty for the tracking
+    tables, ``"ticks__"`` for a run, which is filed under the episodes it holds
+    rather than under the thing it turned out to be about. ``episodes`` is off for
+    the two tables that hold no episode column.
+    """
+    if isinstance(subject, TvEpisode):
+        return Q(**{f"{on}episode": subject}) if episodes else None
+    if isinstance(subject, TvSeason):
+        under = Q(**{f"{on}season": subject})
+        return under | Q(**{f"{on}episode__season": subject}) if episodes else under
+    under = Q(**{f"{on}show": subject}) | Q(**{f"{on}season__show": subject})
+    return under | Q(**{f"{on}episode__season__show": subject}) if episodes else under
+
+
+def _entry_label(subject):
+    """How a row names the thing it is about, read from a page one level up."""
+    if isinstance(subject, TvEpisode):
+        return f"S{subject.season.season_number}E{subject.episode_number}"
+    if isinstance(subject, TvSeason):
+        return subject.name or f"Season {subject.season_number}"
+    return subject.title
+
+
+def _row(kind, entry, subject, when, **extra):
+    """One thing that happened, said in the terms a page can draw and act on.
+
+    Every row carries what it is about — its level, its name and its address —
+    because a hierarchical history draws rows from below the page it is on, and
+    a control that assumed the page's own subject would take back the wrong
+    thing. ``action_level`` and ``action_id`` are what a Delete aims at.
+    """
+    level = subject.__class__.__name__.removeprefix("Tv").lower()
+    row = {
+        "kind": kind,
+        "id": entry.pk,
+        "level": level,
+        "label": _entry_label(subject),
+        "url": subject.get_absolute_url(),
+        # What a control on this row aims at, which is the row's own subject and
+        # never the page's — the two differ on every row drawn from below.
+        "action_level": level,
+        "action_id": subject.pk,
+        "when": when,
+        "rating": None,
+        "review": "",
+        "note_url": getattr(entry, "ap_object_id", ""),
+        "children": [],
+    }
+    row.update(extra)
+    return row
+
+
 def subject_history(subject, user):
-    """Return everything ``user`` did about ``subject``, oldest first.
+    """Return everything ``user`` did about ``subject`` or anything under it.
 
-    The TV read of :func:`movies.selectors.movie_history`, and the same rule:
-    the card above says where the subject stands, this says how it got there —
-    one row per thing that happened, each one something the member can open or
-    take back on its own.
+    The card above says where the subject stands; this says how it got there. It
+    reads downwards, so a series answers for its seasons and their episodes, a
+    season for its episodes, and an episode only for itself — which is what makes
+    the same block worth drawing on all three pages instead of two nearly empty
+    lines on the one that matters most.
 
-    Three tables answer it and no queryset spans them, so the rows are flattened
-    to what the page needs. A viewing is one row; each of the two standings is
-    another, and each carries the word it is set to now rather than every word it
-    has ever been — one row per member and subject is all either axis keeps.
+    What it lists is **gestures**, not writes. Ticking an episode inside a run is
+    not a gesture of its own — the run is — and the episodes swept in by a mark on
+    a season are that mark, not ten more things that happened. Both are folded into
+    the row that caused them, where they can be opened but do not drown the page:
+    a series marked whole would otherwise draw two hundred lines and bury the two
+    that mean anything.
     """
     if not user.is_authenticated:
         return []
-    field = subject_field(subject)
-    rows = [
-        {
-            "row": "watch",
-            "state": TvProgress.WATCHED,
-            "id": entry.id,
-            "when": entry.watched_date,
-            "rating": entry.rating,
-            "review": entry.review,
-            "note_url": entry.ap_object_id,
-        }
-        for entry in TvWatch.objects.filter(user=user, **{field: subject})
-    ]
-    if not isinstance(subject, TvEpisode):
-        rows += [
-            {
-                "row": "progress",
-                "state": entry.state,
-                "id": entry.id,
-                "when": entry.updated_at,
-                "rating": None,
-                "review": "",
-                "note_url": entry.ap_object_id,
-            }
-            for entry in TvProgress.objects.filter(user=user, **{field: subject})
-        ]
-        rows += [
-            {
-                "row": "watchlist",
-                "state": "watchlist",
-                "id": entry.id,
-                "when": entry.added_date,
-                "rating": None,
-                "review": "",
-                "note_url": entry.ap_object_id,
-            }
-            for entry in TvWatchlist.objects.filter(user=user, **{field: subject})
-        ]
-    # Two things can land on the same day; the rest of the key settles it, so the
-    # order is the same on every page load rather than whatever the merge did.
-    rows.sort(key=lambda row: (row["when"], row["row"], row["id"]))
+    rows = []
+    folded_into, run_ticks, mark_ticks = _folded_ticks(subject, user)
+
+    for entry in TvWatch.objects.filter(_under(subject), user=user).select_related(
+        "show", "season", "season__show", "episode", "episode__season"
+    ):
+        if entry.pk in folded_into:
+            continue
+        rows.append(
+            _row(
+                "watch",
+                entry,
+                entry.subject,
+                entry.watched_date,
+                state=TvProgress.WATCHED,
+                rating=entry.rating,
+                review=entry.review,
+                children=_tick_rows(mark_ticks.get(entry.pk, [])),
+            )
+        )
+
+    for run in (
+        TvWatchSession.objects.filter(_under(subject, on="ticks__"), user=user)
+        .distinct()
+        .select_related("show", "season", "episode", "episode__season")
+    ):
+        rows.append(
+            _row(
+                "session",
+                run,
+                run.subject,
+                run.last_tick_at,
+                state=TvProgress.WATCHED,
+                children=_tick_rows(run_ticks.get(run.pk, [])),
+            )
+        )
+
+    containers = _under(subject, episodes=False)
+    if containers is not None:
+        for entry in TvProgress.objects.filter(containers, user=user).select_related(
+            "show", "season", "season__show"
+        ):
+            rows.append(_row("progress", entry, entry.subject, entry.updated_at, state=entry.state))
+        for entry in TvWatchlist.objects.filter(containers, user=user).select_related(
+            "show", "season", "season__show"
+        ):
+            rows.append(
+                _row("watchlist", entry, entry.subject, entry.added_date, state="watchlist")
+            )
+
+    # Two things can land on the same moment; the rest of the key settles it, so
+    # the order is the same on every page load rather than whatever the merge did.
+    rows.sort(key=lambda row: (row["when"], row["kind"], row["id"]))
     return rows
+
+
+def _folded_ticks(subject, user):
+    """Work out which episode viewings belong to a row above them, and to which.
+
+    Two kinds fold, and each is folded by a column rather than by a resemblance. A
+    tick inside a run belongs to the run. A tick swept in by a mark on the season
+    or the series above it belongs to that mark. A tick answering to neither — an
+    imported one, say — is somebody's own record of one episode and keeps its row,
+    and so does any tick they graded or reviewed, whatever wrote it.
+
+    Returns the tick ids that are spoken for, the ticks each run holds, and the
+    ticks each mark swept.
+    """
+    ticks = (
+        TvWatch.objects.filter(_under(subject), user=user, episode__isnull=False)
+        .select_related("episode", "episode__season")
+        .order_by("watched_date", "pk")
+    )
+    run_ticks, mark_ticks, folded_into = {}, {}, set()
+    for tick in ticks:
+        # Grading or reviewing an episode is a gesture about that episode, so it
+        # keeps its row whatever swept it in or ran it off. Stated once here
+        # rather than in each of the two columns above.
+        if tick.rating is not None or tick.review:
+            continue
+        if tick.session_id:
+            run_ticks.setdefault(tick.session_id, []).append(tick)
+        elif tick.swept_by_id:
+            mark_ticks.setdefault(tick.swept_by_id, []).append(tick)
+        else:
+            continue
+        folded_into.add(tick.pk)
+    return folded_into, run_ticks, mark_ticks
+
+
+def _tick_rows(ticks):
+    """The episodes folded under a row, as the little the disclosure draws."""
+    return [
+        {
+            "label": _entry_label(tick.episode),
+            "name": tick.episode.name,
+            "url": tick.episode.get_absolute_url(),
+            "id": tick.pk,
+            "when": tick.watched_date,
+        }
+        for tick in ticks
+    ]
 
 
 def subject_reviews(subject, *, exclude_user=None):

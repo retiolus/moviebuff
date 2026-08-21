@@ -623,6 +623,19 @@ class TvWatch(SubjectMixin, models.Model):
         related_name="ticks",
         editable=False,
     )
+    # The mark that swept this tick in, when it was written by marking the season
+    # or the series above it rather than by anybody ticking it. Recorded rather
+    # than inferred from a shared date: a season finished weeks later is redated
+    # to the day it was finished, and a history that matched on the date would
+    # unfold every tick the moment that happened.
+    swept_by = models.ForeignKey(
+        "self",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="swept",
+        editable=False,
+    )
     # Federation linkage, mirroring movies.Watched (see TvWatchlist above).
     fedi_review_uuid = models.UUIDField(null=True, blank=True, editable=False)
     ap_object_id = models.URLField(blank=True, default="", editable=False)

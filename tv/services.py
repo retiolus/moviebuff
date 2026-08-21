@@ -706,10 +706,33 @@ def set_watched(
             # member at their word rather than leaving them on no shelf at all.
             set_progress(user, subject, TvProgress.WATCHED)
     watch = _upsert_subject_watch(user, subject, watched_date, rating, review, fill_only=fill_only)
+    _record_the_sweep(user, watch, episodes_watched)
     if not fill_only:
         # Not for an import: it promised the date already on a viewing stands.
         carry_completion_up(user, subject)
     return watch
+
+
+def _record_the_sweep(user, mark, episodes) -> None:
+    """Point every episode this mark swept in back at the mark that wrote it.
+
+    What lets a history draw one line for a season marked whole rather than
+    eleven. Only the bare ones: a viewing somebody graded or reviewed, or one
+    already ticked off in a run of its own, was a gesture of theirs and answers to
+    nobody. Updated through the queryset, so a hundred episodes raise no hundred
+    activities — the same reason the sweep wrote them that way.
+    """
+    episodes = list(episodes)
+    if not episodes or mark is None or mark.episode_id is not None:
+        return
+    TvWatch.objects.filter(
+        user=user,
+        episode__in=episodes,
+        session__isnull=True,
+        swept_by__isnull=True,
+        rating__isnull=True,
+        review="",
+    ).update(swept_by=mark)
 
 
 def _already_tracked(user, subject) -> bool:
