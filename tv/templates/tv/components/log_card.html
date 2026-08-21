@@ -144,7 +144,7 @@ new_episodes and history.
         </div>
       {% endif %}
 
-      {% include 'tv/components/log_history.html' %}
+      {% include 'moviebuff/components/log_history.html' with actions='tv/components/log_history_actions.html' %}
     {% else %}
       <p class="small text-secondary">{% translate "Log in to track this, rate it and write a review." %}</p>
       <div class="d-grid gap-2">

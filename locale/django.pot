@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-21 07:14+0200\n"
+"POT-Creation-Date: 2026-08-21 07:28+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -490,8 +490,8 @@ msgid "%(watched)s of %(total)s episodes"
 msgstr ""
 
 #: imports/templates/imports/components/item_row.html
+#: moviebuff/templates/moviebuff/components/log_history.html
 #: moviebuff/templates/moviebuff/partials/activity_details.html
-#: tv/templates/tv/components/log_history.html
 #: tv/templates/tv/components/season_row.html
 #: tv/templates/tv/season_detail.html tv/templates/tv/show_detail.html
 #, python-format
@@ -980,6 +980,21 @@ msgstr ""
 msgid "Change"
 msgstr ""
 
+#: moviebuff/templates/moviebuff/components/log_history.html
+msgid "History"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/log_history.html
+#, python-format
+msgid "%(counter)s action"
+msgid_plural "%(counter)s actions"
+msgstr[0] ""
+msgstr[1] ""
+
+#: moviebuff/templates/moviebuff/components/log_history.html
+msgid "Open the post"
+msgstr ""
+
 #: moviebuff/templates/moviebuff/components/media_facts.html
 msgid "Details"
 msgstr ""
@@ -1206,9 +1221,9 @@ msgstr ""
 
 #: moviebuff/templates/moviebuff/partials/activity_menu.html
 #: moviebuff/templates/moviebuff/partials/reply_actions.html
-#: movies/templates/movies/components/log_history.html
+#: movies/templates/movies/components/log_history_actions.html
 #: movies/templates/movies/components/review_row.html
-#: tv/templates/tv/components/log_history.html
+#: tv/templates/tv/components/log_history_actions.html
 #: tv/templates/tv/components/watch_row.html
 msgid "Delete"
 msgstr ""
@@ -1559,27 +1574,9 @@ msgstr ""
 msgid "Save"
 msgstr ""
 
-#: movies/templates/movies/components/log_history.html
-#: tv/templates/tv/components/log_history.html
-msgid "History"
-msgstr ""
-
-#: movies/templates/movies/components/log_history.html
-#: tv/templates/tv/components/log_history.html
-#, python-format
-msgid "%(counter)s action"
-msgid_plural "%(counter)s actions"
-msgstr[0] ""
-msgstr[1] ""
-
-#: movies/templates/movies/components/log_history.html
-#: tv/templates/tv/components/log_history.html
-msgid "Open the post"
-msgstr ""
-
-#: movies/templates/movies/components/log_history.html
+#: movies/templates/movies/components/log_history_actions.html
 #: movies/templates/movies/components/review_row.html
-#: tv/templates/tv/components/log_history.html
+#: tv/templates/tv/components/log_history_actions.html
 #: tv/templates/tv/components/watch_row.html
 msgid "Edit"
 msgstr ""
@@ -1709,7 +1706,7 @@ msgstr ""
 
 #: movies/templates/movies/movie_details.html
 #: tv/templates/tv/components/log_card.html
-#: tv/templates/tv/components/log_history.html
+#: tv/templates/tv/components/log_history_actions.html
 msgid "Remove from watchlist"
 msgstr ""
 

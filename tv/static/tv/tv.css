@@ -245,18 +245,3 @@
     background: var(--bs-secondary-bg);
 }
 
-/* The whole of what the reader did to this subject, behind the short answer the
-   card above gives. The film page's history, carried up the tree. */
-.tv-log-history-toggle {
-    cursor: pointer;
-    color: var(--bs-secondary-color);
-}
-
-.tv-log-history-toggle:hover,
-.tv-log-history[open] > .tv-log-history-toggle {
-    color: var(--bs-body-color);
-}
-
-.tv-log-history-row + .tv-log-history-row {
-    border-top: 1px solid var(--bs-border-color);
-}

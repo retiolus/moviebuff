@@ -152,10 +152,16 @@ def movie_history(movie, user):
     flattened to what the page needs rather than handed over as models. A row
     without ``note_url`` is one whose action was never published, or was
     published before this server kept the address.
+
+    ``kind`` says which table the row came from and so which controls it offers;
+    ``state`` says what it claims about the film, and the two happen to coincide
+    here. They do not for a series — see :func:`tv.selectors.subject_history` —
+    and the component both pages draw reads the second.
     """
     rows = [
         {
             "kind": "watched",
+            "state": "watched",
             "id": entry.id,
             "when": entry.watched_date,
             "rating": entry.rating,
@@ -167,6 +173,7 @@ def movie_history(movie, user):
     rows += [
         {
             "kind": "watchlist",
+            "state": "watchlist",
             "id": entry.id,
             "when": entry.added_date,
             "rating": None,

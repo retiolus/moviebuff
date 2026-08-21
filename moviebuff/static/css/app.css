@@ -1255,3 +1255,20 @@ a.rating-badge:focus-visible {
     font-size: 0.95em;
     line-height: 1;
 }
+
+/* The history a film page and a series page both draw — one component, so one
+   rule, in the stylesheet both of them already load. It lived twice, once under
+   each app's own class name, saying exactly the same thing. */
+.log-history-toggle {
+    cursor: pointer;
+    color: var(--bs-secondary-color);
+}
+
+.log-history-toggle:hover,
+.log-history[open] > .log-history-toggle {
+    color: var(--bs-body-color);
+}
+
+.log-history-row + .log-history-row {
+    border-top: 1px solid var(--bs-border-color);
+}

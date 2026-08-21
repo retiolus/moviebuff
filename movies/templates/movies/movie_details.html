@@ -158,7 +158,7 @@
                   </a>
                 </div>
 
-                {% include 'movies/components/log_history.html' %}
+                {% include 'moviebuff/components/log_history.html' with actions='movies/components/log_history_actions.html' %}
 
                 {% if on_lists %}
                 <ul class="list-unstyled small border-top mt-3 pt-3 mb-0">

@@ -1,0 +1,15 @@
+{% load i18n %}
+{% comment %}What one row of a film's history offers. A viewing is edited or
+deleted on its own; a watchlist entry belongs to the film, so it names the film.
+Takes `row` and `movie`.{% endcomment %}
+{% if row.kind == 'watched' %}
+  <a href="{% url 'edit_watched' row.id %}">{% translate "Edit" %}</a>
+  <span class="text-secondary" aria-hidden="true">&middot;</span>
+  <form method="post" action="{% url 'remove_watched' row.id %}">{% csrf_token %}
+    <button class="btn btn-link btn-sm p-0 align-baseline link-danger">{% translate "Delete" %}</button>
+  </form>
+{% else %}
+  <form method="post" action="{% url 'remove_watchlist' movie.id %}">{% csrf_token %}
+    <button class="btn btn-link btn-sm p-0 align-baseline link-danger">{% translate "Delete" %}</button>
+  </form>
+{% endif %}

@@ -1,0 +1,66 @@
+{% load i18n movie_tags %}
+{% comment %}Every gesture the reader made about a title, oldest first, each with
+what it published and the way to take it back.
+
+One component for films and for series, which used to be two copies of the same
+thing that had drifted apart. What differs between them is only the controls a
+row offers, so those come in by name:
+
+    history — the rows, oldest first
+    actions — the partial drawing one row's controls, given `row`
+
+A row says what it is about (`label`, `url`) only where that is not the page
+itself: a film's history is all about the film, while a series page draws rows
+from its seasons and their episodes and would otherwise be unreadable. Likewise
+`children` — the episodes a gesture swept in or ticked off — folds into the row
+that caused them, because a series marked whole would draw two hundred lines and
+bury the two that mean anything.
+
+A disclosure and not a scripted panel: this is the long answer to a question the
+card above already answers shortly, so it starts closed — and `<details>` is the
+one control that still opens with scripting off.
+{% endcomment %}
+{% if history %}
+<details class="log-history border-top mt-3 pt-3">
+  <summary class="log-history-toggle small">
+    {% translate "History" %}
+    <span class="text-secondary">{% blocktranslate count counter=history|length %}{{ counter }} action{% plural %}{{ counter }} actions{% endblocktranslate %}</span>
+  </summary>
+  <ol class="list-unstyled small mt-2 mb-0">
+    {% for row in history %}
+      <li class="log-history-row py-2">
+        <p class="mb-1 d-flex align-items-center gap-2 flex-wrap">
+          {% include 'moviebuff/partials/state_badge.html' with state=row.state %}
+          {% if row.label %}<a href="{{ row.url }}" class="fw-semibold">{{ row.label }}</a>{% endif %}
+          <time class="text-secondary" datetime="{{ row.when|date:'c' }}">{{ row.when|date:"DATE_FORMAT" }}</time>
+          {% if row.rating is not None %}{% stars row.rating %}{% endif %}
+        </p>
+        {% if row.review %}
+          <p class="mb-1 text-secondary">{{ row.review|truncatechars:120 }}</p>
+        {% endif %}
+
+        {% if row.children %}
+          <details class="mb-1">
+            <summary class="text-secondary">{% blocktranslate count counter=row.children|length %}{{ counter }} episode{% plural %}{{ counter }} episodes{% endblocktranslate %}</summary>
+            <ul class="list-unstyled ms-3 mt-1 mb-0">
+              {% for child in row.children %}
+                <li><a href="{{ child.url }}">{{ child.label }}</a>{% if child.name %} <span class="text-secondary">{{ child.name }}</span>{% endif %}</li>
+              {% endfor %}
+            </ul>
+          </details>
+        {% endif %}
+
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          {% comment %}An action federation never carried has nothing to open,
+          and says so by offering nothing rather than a dead link.{% endcomment %}
+          {% if row.note_url %}
+            <a href="{{ row.note_url }}">{% translate "Open the post" %}</a>
+            <span class="text-secondary" aria-hidden="true">&middot;</span>
+          {% endif %}
+          {% include actions %}
+        </div>
+      </li>
+    {% endfor %}
+  </ol>
+</details>
+{% endif %}
