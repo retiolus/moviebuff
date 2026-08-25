@@ -134,7 +134,7 @@ def read(body) -> Watch | None:
         episode_number=_number(item.get("IndexNumber")) if kind == EPISODE_ITEM else None,
         played=_flag(user_data.get("Played")),
         favourite=_flag(user_data.get("IsFavorite")),
-        played_at=_moment(user_data.get("LastPlayedDate")),
+        played_at=moment(user_data.get("LastPlayedDate")),
         rating=_rating(user_data.get("Rating")),
     )
 
@@ -150,6 +150,33 @@ def normalise_id(value) -> str:
     if value is None:
         return ""
     return "".join(str(value).split()).replace("-", "").lower()
+
+
+def moment(value) -> datetime.datetime | None:
+    """Read when the item was last played, always as an instant in UTC.
+
+    Jellyfin writes .NET's own ISO 8601: seven digits after the second where the
+    standard library writes six, and a trailing ``Z`` where it writes an offset.
+    Python has read both since 3.11, dropping the precision it has no room for,
+    so the only work left here is to insist on the timezone — a stamp that
+    carries no offset at all is stating UTC, because that is what Jellyfin
+    stores, and a naive datetime downstream is a bug waiting for a member in
+    another timezone.
+
+    Named rather than kept private because the same stamp reaches this server by
+    two roads: live, through the payload above, and later, in a library dump the
+    member uploads. The two have to agree on which day a play happened, and they
+    only do if they read the field the same way.
+    """
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        stamp = datetime.datetime.fromisoformat(value.strip())
+    except ValueError:
+        return None
+    if stamp.tzinfo is None:
+        stamp = stamp.replace(tzinfo=datetime.UTC)
+    return stamp.astimezone(datetime.UTC)
 
 
 def _payload(body):
@@ -211,28 +238,6 @@ def _ids(node) -> dict:
         if catalogue and number:
             found[catalogue] = number
     return found
-
-
-def _moment(value) -> datetime.datetime | None:
-    """Read when the item was last played, always as an instant in UTC.
-
-    Jellyfin writes .NET's own ISO 8601: seven digits after the second where the
-    standard library writes six, and a trailing ``Z`` where it writes an offset.
-    Python has read both since 3.11, dropping the precision it has no room for,
-    so the only work left here is to insist on the timezone — a stamp that
-    carries no offset at all is stating UTC, because that is what Jellyfin
-    stores, and a naive datetime downstream is a bug waiting for a member in
-    another timezone.
-    """
-    if not isinstance(value, str) or not value.strip():
-        return None
-    try:
-        moment = datetime.datetime.fromisoformat(value.strip())
-    except ValueError:
-        return None
-    if moment.tzinfo is None:
-        moment = moment.replace(tzinfo=datetime.UTC)
-    return moment.astimezone(datetime.UTC)
 
 
 def _rating(value) -> float | None:

@@ -28,7 +28,7 @@ import json
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from connections import ingest, services
@@ -55,9 +55,11 @@ FIRST_EPISODE_FILE = "99998888777766665555444433332221"
 SECOND_EPISODE_FILE = "99998888777766665555444433332222"
 A_SERIES_FILE = "5555666677778888aaaabbbbccccdddd"
 
-# Middle of the evening, and deliberately not near midnight: the day a viewing is
-# filed under is the member's own, so a stamp read in another timezone must not
-# be able to slide into the day before or after.
+# The day a viewing is filed under is the member's own, worked out from an instant
+# a media server states in UTC. Which day that is therefore depends on where this
+# server thinks it is, so the zone is pinned below rather than left to whatever
+# the environment says: an evening stamp is the previous day in Denver and the
+# next one in Kiritimati, and a constant written here can only mean one of them.
 AN_EVENING = "2026-08-20T20:30:00.0000000Z"
 THE_NIGHT_AFTER = "2026-08-21T20:30:00.0000000Z"
 THAT_DAY = "2026-08-20"
@@ -134,6 +136,7 @@ def an_episode(item_id, *, number=1, season=1, title="Winter Is Coming", seen=AN
     }
 
 
+@override_settings(TIME_ZONE="Europe/Paris")
 class IngestTestCase(TestCase):
     """A member whose connection has already paired, and the film it knows about."""
 

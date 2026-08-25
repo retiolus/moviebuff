@@ -17,8 +17,10 @@ twenty-six is filed as finished.
 import io
 import json
 
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, override_settings
+from django.utils import timezone
 
+from connectors.jellyfin_payload import read
 from imports.sources import MOVIE, SOURCE_CHOICES, TV, WATCHED, WATCHLIST, source
 
 
@@ -139,10 +141,45 @@ class MovieTests(SimpleTestCase):
         self.assertEqual(found[0].rating, 3.5)
         self.assertEqual(found[0].shelf, "")
 
+    @override_settings(TIME_ZONE="Europe/Paris")
     def test_the_day_it_was_last_played_is_the_day_it_was_watched(self):
         found = entries(
             movie_row("7" * 32, "Heat", Played=True, LastPlayedDate="2026-08-21T20:14:07.1234567Z")
         )
+
+        self.assertEqual(found[0].watched_date.isoformat(), "2026-08-21")
+
+    @override_settings(TIME_ZONE="Europe/Paris")
+    def test_a_film_finished_after_midnight_is_dated_the_day_the_member_saw_it(self):
+        # 22:14 UTC is a quarter past midnight the next day in Paris, which is
+        # the day the member would name — and not the one the stamp spells out.
+        found = entries(
+            movie_row("7" * 32, "Heat", Played=True, LastPlayedDate="2026-08-21T22:14:07.1234567Z")
+        )
+
+        self.assertEqual(found[0].watched_date.isoformat(), "2026-08-22")
+
+    @override_settings(TIME_ZONE="Europe/Paris")
+    def test_a_dump_dates_a_play_the_day_the_live_connection_does(self):
+        """One play reaches this server by two roads, and both must call it one day.
+
+        A member walks both: the hook arrives the evening it happens, the dump is
+        uploaded weeks later and names the same play again. Reading the one stamp
+        two ways would file that play under two days, so the day is spelled out on
+        each road rather than one road being asked to agree with the other.
+        """
+        stamp = "2026-08-21T22:14:07.1234567Z"
+        row = movie_row("7" * 32, "Heat", Played=True, LastPlayedDate=stamp)
+        live = read(json.dumps({"Event": "MarkPlayed", "Item": row}))
+
+        self.assertEqual(entries(row)[0].watched_date.isoformat(), "2026-08-22")
+        self.assertEqual(timezone.localdate(live.played_at).isoformat(), "2026-08-22")
+
+    @override_settings(TIME_ZONE="America/Denver")
+    def test_a_day_stated_without_an_hour_is_taken_at_its_word(self):
+        # A hand-edited cell carrying no hour states no timezone either, and
+        # reading one as midnight in UTC would walk it back a day west of London.
+        found = entries(movie_row("8" * 32, "Heat", Played=True, LastPlayedDate="2026-08-21"))
 
         self.assertEqual(found[0].watched_date.isoformat(), "2026-08-21")
 
@@ -258,6 +295,7 @@ class SeasonTests(SimpleTestCase):
         self.assertEqual(found[0].year, 2008)
         self.assertEqual(found[0].ids, {"tmdb": "1396", "tvdb": "81189"})
 
+    @override_settings(TIME_ZONE="Europe/Paris")
     def test_the_season_is_dated_by_its_last_episode_and_not_its_first(self):
         found = entries(
             series_row("0" * 32, "Breaking Bad"),
@@ -282,6 +320,23 @@ class SeasonTests(SimpleTestCase):
         )
 
         self.assertEqual(found[0].watched_date.isoformat(), "2026-03-04")
+
+    @override_settings(TIME_ZONE="Europe/Paris")
+    def test_a_season_finished_after_midnight_is_dated_the_day_the_member_saw_it(self):
+        found = entries(
+            series_row("0" * 32, "Breaking Bad"),
+            episode_row(
+                "a" * 32,
+                "0" * 32,
+                "Felina",
+                season=5,
+                number=16,
+                Played=True,
+                LastPlayedDate="2026-03-04T23:00:00.0000000Z",
+            ),
+        )
+
+        self.assertEqual(found[0].watched_date.isoformat(), "2026-03-05")
 
     def test_two_shows_do_not_fold_into_one_another(self):
         found = entries(
