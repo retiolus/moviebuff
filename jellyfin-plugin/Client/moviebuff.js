@@ -132,6 +132,13 @@
             'Open MovieBuff, go to Settings and then Connections, and ask it to connect a '
             + 'media server. It shows you a short code. Type that code here.');
 
+        // Where the code came from, asked before the code itself: a member who has
+        // an account on another server has to say so first, or the code they are
+        // about to type will be offered to a server that never minted it. That was
+        // the one failure this panel could not explain, so it is now a field.
+        var server = where(state);
+        if (server.field) { block.appendChild(server.field); }
+
         var field = el('div', 'inputContainer');
         var input = el('input', 'emby-input');
         input.setAttribute('is', 'emby-input');
@@ -155,7 +162,7 @@
             }
             go.disabled = true;
             said.textContent = '';
-            api('bind', 'POST', { code: code })
+            api('bind', 'POST', { code: code, server: server.value() })
                 .then(draw)
                 .catch(function (failure) {
                     go.disabled = false;
@@ -166,22 +173,57 @@
         input.addEventListener('keydown', function (e) { if (e.key === 'Enter') { go.click(); } });
         block.appendChild(go);
 
-        var where = el('div', 'fieldDescription');
-        where.style.marginTop = '1em';
-        var link = el('a', null, state.server_url);
-        link.href = state.server_url;
-        link.target = '_blank';
-        link.rel = 'noopener';
-        where.appendChild(document.createTextNode('This server reports to '));
-        where.appendChild(link);
-        where.appendChild(document.createTextNode(
-            '. Your code has to come from that one — an administrator sets the address.'));
-        block.appendChild(where);
         return block;
     }
 
+    /**
+     * Ask which MovieBuff the code came from, in whatever way this server allows.
+     *
+     * Three shapes, and the panel picks the honest one rather than always drawing
+     * a field: a member free to name any server gets a box, one held to a list of
+     * several gets that list, and one held to a single address is told what it is
+     * instead of being asked a question with one answer.
+     */
+    function where(state) {
+        var offered = state.servers || [];
+        if (state.may_choose_server) {
+            var box = el('div', 'inputContainer');
+            var label = el('label', 'inputLabel inputLabelUnfocused', 'Your MovieBuff server');
+            label.htmlFor = 'movieBuffServer';
+            var typed = el('input', 'emby-input');
+            typed.setAttribute('is', 'emby-input');
+            typed.id = 'movieBuffServer';
+            typed.type = 'url';
+            typed.value = state.server_url || '';
+            box.appendChild(label);
+            box.appendChild(typed);
+            return { field: box, value: function () { return typed.value.trim(); } };
+        }
+        if (offered.length > 1) {
+            var picking = el('div', 'selectContainer');
+            var select = el('select', 'emby-select');
+            select.setAttribute('is', 'emby-select');
+            offered.forEach(function (one) {
+                var choice = el('option', null, one);
+                choice.value = one;
+                select.appendChild(choice);
+            });
+            picking.appendChild(select);
+            return { field: picking, value: function () { return select.value; } };
+        }
+        var only = offered[0] || state.server_url || '';
+        var said = el('div', 'fieldDescription');
+        said.style.marginBottom = '.75em';
+        said.appendChild(document.createTextNode('This server reports to ' + only
+            + '. Your code has to come from that one.'));
+        return { field: said, value: function () { return only; } };
+    }
+
     function bound(state) {
-        var block = section('Connected', 'This server reports to ' + (state.account || 'your account') + '.');
+        var block = section(
+            'Connected',
+            'This server reports to ' + (state.account || 'your account')
+            + ' on ' + (state.bound_to || state.server_url) + '.');
         var off = button('Disconnect');
         off.addEventListener('click', function () {
             off.disabled = true;
@@ -197,27 +239,62 @@
         return block;
     }
 
-    function live(state) {
-        var block = section(
-            'As you watch',
-            'What you play, mark, rate or star here is sent to MovieBuff at the moment it '
-            + 'happens. Turning this off stops that and changes nothing else.');
-
+    /** One switch, which saves itself and puts itself back if the server refuses. */
+    function toggle(field, text, on, kept) {
         var label = el('label', 'emby-checkbox-label');
+        label.style.display = 'block';
         var box = el('input');
         box.setAttribute('is', 'emby-checkbox');
         box.type = 'checkbox';
-        box.checked = state.live;
+        box.checked = on;
         label.appendChild(box);
-        label.appendChild(el('span', null, 'Report what I watch here'));
-        block.appendChild(label);
+        label.appendChild(el('span', null, text));
 
         box.addEventListener('change', function () {
             box.disabled = true;
-            api('live', 'POST', { enabled: box.checked })
-                .then(function (fresh) { box.disabled = false; box.checked = fresh.live; })
+            var asked = {};
+            asked[field] = box.checked;
+            api('live', 'POST', asked)
+                .then(function (fresh) {
+                    box.disabled = false;
+                    box.checked = fresh[field];
+                    if (kept) { kept(fresh); }
+                })
                 .catch(function () { box.disabled = false; box.checked = !box.checked; });
         });
+        return { label: label, box: box };
+    }
+
+    function live(state) {
+        var block = section(
+            'As you watch',
+            'What happens here is sent to MovieBuff at the moment it happens. These say what '
+            + 'leaves this media server at all — MovieBuff has its own switches for what it '
+            + 'then records, and they are a different question.');
+
+        var kinds = el('div');
+        kinds.style.margin = '.75em 0 0 1.5em';
+
+        function drawKinds(fresh) {
+            kinds.textContent = '';
+            [
+                ['send_plays', 'What I play to the end'],
+                ['send_marks', 'What I mark watched or unwatched by hand'],
+                ['send_ratings', 'The ratings I give here'],
+                ['send_favourites', 'What I star here']
+            ].forEach(function (one) {
+                kinds.appendChild(toggle(one[0], one[1], fresh[one[0]]).label);
+            });
+            kinds.style.display = fresh.live ? '' : 'none';
+        }
+
+        // The master switch hides the four rather than disabling them, because a
+        // greyed-out row still reads as a setting that applies. Nothing is sent at
+        // all when it is off, so there is nothing for them to say.
+        var master = toggle('enabled', 'Report what I watch here', state.live, drawKinds);
+        block.appendChild(master.label);
+        block.appendChild(kinds);
+        drawKinds(state);
         return block;
     }
 

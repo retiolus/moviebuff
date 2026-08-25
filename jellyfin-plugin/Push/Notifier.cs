@@ -85,6 +85,18 @@ public class Notifier : IHostedService, IDisposable
         }
     }
 
+    private static bool Wanted(string verb, Binding binding) => verb switch
+    {
+        "watched" => binding.SendPlays,
+        "marked_watched" or "marked_unwatched" => binding.SendMarks,
+        "rated" => binding.SendRatings,
+        "marked" => binding.SendFavourites,
+        // A verb this version does not know about is sent, because the member
+        // cannot have switched off something that did not exist when they last
+        // looked, and the far side reads its own switches anyway.
+        _ => true,
+    };
+
     private static string? Verb(UserDataSaveReason reason, UserItemData data) => reason switch
     {
         // Playback that ran to the end is the one event a member means by "I
@@ -138,7 +150,7 @@ public class Notifier : IHostedService, IDisposable
         }
 
         var verb = Verb(e.SaveReason, e.UserData);
-        if (verb is null)
+        if (verb is null || !Wanted(verb, binding))
         {
             return;
         }

@@ -31,6 +31,32 @@
                     Turning this off does not unbind anyone; it refuses new bindings and
                     stops the pushing.
                 </div>
+                <br />
+                <label class="emby-checkbox-label">
+                    <input id="MembersMayChooseServer" name="MembersMayChooseServer" type="checkbox"
+                           is="emby-checkbox" />
+                    <span>Let members report to a MovieBuff of their own choosing</span>
+                </label>
+                <div class="fieldDescription checkboxFieldDescription">
+                    MovieBuff is federated, so two people in one household are as likely to
+                    hold accounts on two servers as on one. Leaving this on means you are
+                    never asked for anything again. Turning it off is a real choice: what a
+                    member gains here is the power to make this server post to an address
+                    they name, which on a machine they do not administer is a small probe.
+                    The request is a fixed path with a JSON body, follows no redirect and is
+                    discarded unless the answer is JSON — but it does reach the address.
+                </div>
+                <div class="inputContainer" style="margin-top:1.5em">
+                    <label class="inputLabel inputLabelUnfocused" for="AllowedServers">
+                        Servers members may pick from
+                    </label>
+                    <textarea id="AllowedServers" name="AllowedServers" is="emby-textarea"
+                              rows="3" class="emby-textarea"></textarea>
+                    <div class="fieldDescription">
+                        One address per line, only read when the switch above is off. Leave it
+                        empty to allow the address at the top and nothing else.
+                    </div>
+                </div>
                 <div>
                     <button is="emby-button" type="submit" class="raised button-submit block emby-button">
                         <span>Save</span>
@@ -49,6 +75,13 @@
                 ApiClient.getPluginConfiguration(MovieBuffConfig.pluginUniqueId).then(function (config) {
                     document.querySelector('#ServerUrl').value = config.ServerUrl;
                     document.querySelector('#MembersMayBind').checked = config.MembersMayBind;
+                    // Absent from a settings file written by an older version, and
+                    // the default is what that version behaved as, so an upgrade
+                    // changes nothing for a server already running.
+                    document.querySelector('#MembersMayChooseServer').checked =
+                        config.MembersMayChooseServer !== false;
+                    document.querySelector('#AllowedServers').value =
+                        (config.AllowedServers || []).join('\n');
                     Dashboard.hideLoadingMsg();
                 });
             });
@@ -63,6 +96,12 @@
                     // a document built from scratch here would erase every one of them.
                     config.ServerUrl = document.querySelector('#ServerUrl').value;
                     config.MembersMayBind = document.querySelector('#MembersMayBind').checked;
+                    config.MembersMayChooseServer =
+                        document.querySelector('#MembersMayChooseServer').checked;
+                    config.AllowedServers = document.querySelector('#AllowedServers').value
+                        .split('\n')
+                        .map(function (one) { return one.trim(); })
+                        .filter(function (one) { return one.length > 0; });
                     ApiClient.updatePluginConfiguration(MovieBuffConfig.pluginUniqueId, config)
                         .then(Dashboard.processPluginConfigurationUpdateResult);
                 });

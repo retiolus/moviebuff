@@ -13,9 +13,9 @@
          version, the server files the plugin under it, and the script tag in the
          web client carries it so an upgrade does not serve yesterday's cached
          copy. Raised by hand, since a release is a deliberate act. -->
-    <Version>1.0.1.0</Version>
-    <AssemblyVersion>1.0.1.0</AssemblyVersion>
-    <FileVersion>1.0.1.0</FileVersion>
+    <Version>1.1.0.0</Version>
+    <AssemblyVersion>1.1.0.0</AssemblyVersion>
+    <FileVersion>1.1.0.0</FileVersion>
     <!-- This assembly runs inside somebody else's media server, on a machine
          neither the member nor this project administers. A warning left standing
          there is a fault nobody will ever read a log to find. -->

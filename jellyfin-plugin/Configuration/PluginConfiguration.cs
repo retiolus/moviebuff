@@ -22,14 +22,45 @@ namespace MovieBuff.Jellyfin.Configuration;
 public class PluginConfiguration : BasePluginConfiguration
 {
     /// <summary>
-    /// Gets or sets the MovieBuff server offered to members who bind here.
+    /// Gets or sets the MovieBuff server offered to members by default.
     /// </summary>
     /// <remarks>
     /// Filled in once by the administrator so that nobody else has to type it, and
     /// so that a household all lands on the same server rather than on four
-    /// spellings of it.
+    /// spellings of it. An offer rather than a rule: a member may report to
+    /// another one unless <see cref="MembersMayChooseServer"/> says otherwise.
     /// </remarks>
     public string ServerUrl { get; set; } = "https://moviebuff.social";
+
+    /// <summary>
+    /// Gets or sets a value indicating whether members may name their own server.
+    /// </summary>
+    /// <remarks>
+    /// On by default, because MovieBuff is federated: two people watching in one
+    /// household are as likely to hold accounts on two servers as on one, and an
+    /// administrator who had to collect everybody's address by hand would be back
+    /// to being asked for something every time somebody joined.
+    ///
+    /// Turning it off is a real choice and not a formality. What a member gains
+    /// here is the power to make this media server post to an address of their
+    /// choosing, which on a machine they do not administer is a small probe
+    /// primitive: the request is a fixed path with a JSON body, it follows no
+    /// redirect and it is discarded unless the answer is JSON, but it does reach
+    /// the address. An administrator who minds that turns this off and lists the
+    /// servers themselves.
+    /// </remarks>
+    public bool MembersMayChooseServer { get; set; } = true;
+
+    /// <summary>
+    /// Gets or sets the servers members may pick from when they cannot type one.
+    /// </summary>
+    /// <remarks>
+    /// Only read when <see cref="MembersMayChooseServer"/> is off, and empty means
+    /// <see cref="ServerUrl"/> alone. A list rather than a single address because
+    /// the case this exists for is a household spread across two or three servers
+    /// whose administrator wants to say which, not to say one.
+    /// </remarks>
+    public string[] AllowedServers { get; set; } = Array.Empty<string>();
 
     /// <summary>
     /// Gets or sets a value indicating whether members may bind their own account.
@@ -87,6 +118,43 @@ public class Binding
     /// decisions and a member who wants one without the other is not confused.
     /// </remarks>
     public bool Live { get; set; } = true;
+
+    /// <summary>Gets or sets whether what the member plays through is sent.</summary>
+    /// <remarks>
+    /// These four are not a copy of the switches MovieBuff already offers, and it
+    /// matters that they are not. Those say what MovieBuff will <em>record</em>;
+    /// these say what leaves this machine at all. A member who does not want their
+    /// ratings travelling has been asking the wrong side until now — turning the
+    /// far one off still sent them, and still trusted somebody else's server to
+    /// throw them away.
+    ///
+    /// All four default to on, so an upgrade changes nothing for anybody already
+    /// bound: a row written before these existed deserialises with every one of
+    /// them true, which is exactly what that member had.
+    /// </remarks>
+    public bool SendPlays { get; set; } = true;
+
+    /// <summary>Gets or sets whether marks made by hand here are sent.</summary>
+    public bool SendMarks { get; set; } = true;
+
+    /// <summary>Gets or sets whether ratings given here are sent.</summary>
+    public bool SendRatings { get; set; } = true;
+
+    /// <summary>Gets or sets whether stars given here are sent.</summary>
+    public bool SendFavourites { get; set; } = true;
+
+    /// <summary>
+    /// Gets or sets the MovieBuff this member reports to.
+    /// </summary>
+    /// <remarks>
+    /// Empty on any row written before this field existed, and read as "whatever
+    /// the plugin's own default is" when it is. That is the whole of what makes an
+    /// upgrade harmless: a member bound under an older version goes on reporting
+    /// without rebinding, because the address that actually matters is the one
+    /// inside <see cref="HookUrl"/> and it was absolute from the first release.
+    /// This is what the panel shows them, not what anything is sent to.
+    /// </remarks>
+    public string ServerUrl { get; set; } = string.Empty;
 
     /// <summary>
     /// Gets or sets where this member's events are posted.

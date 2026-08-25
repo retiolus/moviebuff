@@ -104,10 +104,20 @@ public class MovieBuffController : ControllerBase
         return new PanelState
         {
             MayBind = configuration.MembersMayBind,
-            ServerUrl = configuration.ServerUrl,
+            MayChooseServer = configuration.MembersMayChooseServer,
+            ServerUrl = Tidy(configuration.ServerUrl),
+            Servers = Offered(configuration),
             Connected = mine is not null,
             Account = mine?.Account ?? string.Empty,
+            // Empty on a row written before the field existed, and the plugin's
+            // own default is the honest thing to show for it: that is where the
+            // code was spent, because there was nowhere else it could have been.
+            BoundTo = Tidy(mine?.ServerUrl is { Length: > 0 } said ? said : configuration.ServerUrl),
             Live = mine?.Live ?? true,
+            SendPlays = mine?.SendPlays ?? true,
+            SendMarks = mine?.SendMarks ?? true,
+            SendRatings = mine?.SendRatings ?? true,
+            SendFavourites = mine?.SendFavourites ?? true,
         };
     }
 
@@ -152,10 +162,22 @@ public class MovieBuffController : ControllerBase
             return Unauthorized();
         }
 
+        var server = Permitted(configuration, asked?.Server);
+        if (server.Length == 0)
+        {
+            return BadRequest(new Refusal
+            {
+                Reason = configuration.MembersMayChooseServer
+                    ? "That is not an address this can report to. It has to start with https://."
+                    : "The administrator of this server has said which MovieBuff servers may be "
+                        + "used, and that is not one of them.",
+            });
+        }
+
         Claimed? claimed;
         try
         {
-            claimed = await Claim(configuration.ServerUrl, code, user).ConfigureAwait(false);
+            claimed = await Claim(server, code, user).ConfigureAwait(false);
         }
         catch (NotMovieBuff)
         {
@@ -176,7 +198,7 @@ public class MovieBuffController : ControllerBase
             _logger.LogWarning("MovieBuff could not be reached to spend a code: {Reason}.", error.Message);
             return StatusCode(502, new Refusal
             {
-                Reason = $"{configuration.ServerUrl} could not be reached from this server. "
+                Reason = $"{server} could not be reached from this server. "
                     + "Check the address, or try again in a moment.",
             });
         }
@@ -199,6 +221,7 @@ public class MovieBuffController : ControllerBase
                     UserId = user,
                     HookUrl = claimed.HookUrl,
                     Account = claimed.Account ?? string.Empty,
+                    ServerUrl = server,
                     Live = true,
                 })
                 .ToArray();
@@ -256,9 +279,9 @@ public class MovieBuffController : ControllerBase
     }
 
     /// <summary>
-    /// Turns the live half on or off for the calling member.
+    /// Says what the calling member wants sent as they watch.
     /// </summary>
-    /// <param name="asked">Whether events should leave as they happen.</param>
+    /// <param name="asked">Which of the switches to change, and to what.</param>
     /// <returns>What the panel needs to redraw itself.</returns>
     [HttpPost("live")]
     [Authorize]
@@ -285,7 +308,11 @@ public class MovieBuffController : ControllerBase
                 return NotFound();
             }
 
-            mine.Live = asked?.Enabled ?? false;
+            mine.Live = asked?.Enabled ?? mine.Live;
+            mine.SendPlays = asked?.SendPlays ?? mine.SendPlays;
+            mine.SendMarks = asked?.SendMarks ?? mine.SendMarks;
+            mine.SendRatings = asked?.SendRatings ?? mine.SendRatings;
+            mine.SendFavourites = asked?.SendFavourites ?? mine.SendFavourites;
             Plugin.Instance!.UpdateConfiguration(configuration);
         }
         finally
@@ -298,6 +325,68 @@ public class MovieBuffController : ControllerBase
 
     private static bool Same(string one, string other) =>
         string.Equals(one, other, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The servers this plugin will let a member report to, in order.</summary>
+    /// <remarks>
+    /// The default first, always, so a panel offering a list offers the
+    /// administrator's own answer at the top. Duplicates are dropped rather than
+    /// shown twice, since an administrator listing the default again is stating a
+    /// preference, not asking for two identical entries.
+    /// </remarks>
+    internal static string[] Offered(PluginConfiguration configuration)
+    {
+        var said = new[] { configuration.ServerUrl }
+            .Concat(configuration.AllowedServers ?? Array.Empty<string>())
+            .Select(Tidy)
+            .Where(one => one.Length > 0);
+        return said.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+    }
+
+    private static string Tidy(string? said) => (said ?? string.Empty).Trim().TrimEnd('/');
+
+    /// <summary>Return the address to use, or empty when it may not be used.</summary>
+    /// <remarks>
+    /// Checked here rather than only drawn in the panel, because a panel is a
+    /// suggestion and this is the rule. Anything that reaches this method arrived
+    /// in a request body, and a member who can press a button can send one by
+    /// hand — so an allow-list that lived in the page would be no list at all.
+    ///
+    /// Plain http is refused except against this machine itself. What comes back
+    /// from the exchange is an address carrying a secret that writes to the
+    /// member's account, and there is no version of that worth sending in the
+    /// clear across somebody's network.
+    /// </remarks>
+    internal static string Permitted(PluginConfiguration configuration, string? asked)
+    {
+        var wanted = Tidy(asked);
+        if (wanted.Length == 0)
+        {
+            wanted = Tidy(configuration.ServerUrl);
+        }
+
+        if (!Uri.TryCreate(wanted, UriKind.Absolute, out var address))
+        {
+            return string.Empty;
+        }
+
+        var local = address.IsLoopback;
+        if (address.Scheme == Uri.UriSchemeHttp && !local)
+        {
+            return string.Empty;
+        }
+
+        if (address.Scheme != Uri.UriSchemeHttps && !local)
+        {
+            return string.Empty;
+        }
+
+        if (configuration.MembersMayChooseServer)
+        {
+            return wanted;
+        }
+
+        return Offered(configuration).Any(one => Same(one, wanted)) ? wanted : string.Empty;
+    }
 
     private Binding? Mine(PluginConfiguration configuration)
     {
@@ -382,9 +471,21 @@ public class PanelState
     [JsonPropertyName("may_bind")]
     public bool MayBind { get; set; }
 
-    /// <summary>Gets or sets the MovieBuff this server points at.</summary>
+    /// <summary>Gets or sets the MovieBuff offered by default.</summary>
     [JsonPropertyName("server_url")]
     public string ServerUrl { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets a value indicating whether a member may type their own.</summary>
+    [JsonPropertyName("may_choose_server")]
+    public bool MayChooseServer { get; set; }
+
+    /// <summary>Gets or sets the servers to pick from when they may not type one.</summary>
+    [JsonPropertyName("servers")]
+    public string[] Servers { get; set; } = Array.Empty<string>();
+
+    /// <summary>Gets or sets the server this member is already reporting to.</summary>
+    [JsonPropertyName("bound_to")]
+    public string BoundTo { get; set; } = string.Empty;
 
     /// <summary>Gets or sets a value indicating whether the caller is bound.</summary>
     [JsonPropertyName("connected")]
@@ -397,6 +498,22 @@ public class PanelState
     /// <summary>Gets or sets a value indicating whether the live half is on.</summary>
     [JsonPropertyName("live")]
     public bool Live { get; set; }
+
+    /// <summary>Gets or sets whether what the member plays through is sent.</summary>
+    [JsonPropertyName("send_plays")]
+    public bool SendPlays { get; set; }
+
+    /// <summary>Gets or sets whether marks made by hand are sent.</summary>
+    [JsonPropertyName("send_marks")]
+    public bool SendMarks { get; set; }
+
+    /// <summary>Gets or sets whether ratings are sent.</summary>
+    [JsonPropertyName("send_ratings")]
+    public bool SendRatings { get; set; }
+
+    /// <summary>Gets or sets whether stars are sent.</summary>
+    [JsonPropertyName("send_favourites")]
+    public bool SendFavourites { get; set; }
 }
 
 /// <summary>Why something was refused, in a sentence a member can act on.</summary>
@@ -407,20 +524,49 @@ public class Refusal
     public string Reason { get; set; } = string.Empty;
 }
 
-/// <summary>The code a member read on MovieBuff.</summary>
+/// <summary>The code a member read on MovieBuff, and where they read it.</summary>
 public class BindRequest
 {
     /// <summary>Gets or sets the code.</summary>
     [JsonPropertyName("code")]
     public string Code { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets the server it came from.</summary>
+    /// <remarks>
+    /// Empty means the one the administrator set, which is what an older panel
+    /// sends and what most members will never change.
+    /// </remarks>
+    [JsonPropertyName("server")]
+    public string Server { get; set; } = string.Empty;
 }
 
-/// <summary>Whether the live half should run.</summary>
+/// <summary>What a member wants sent, and whether anything is.</summary>
+/// <remarks>
+/// Every field is nullable so that a panel may say one thing without restating
+/// the rest, and so that an older panel — which sends only ``enabled`` — leaves
+/// the four below exactly as the member set them.
+/// </remarks>
 public class LiveRequest
 {
-    /// <summary>Gets or sets a value indicating whether it should.</summary>
+    /// <summary>Gets or sets whether anything leaves this server at all.</summary>
     [JsonPropertyName("enabled")]
-    public bool Enabled { get; set; }
+    public bool? Enabled { get; set; }
+
+    /// <summary>Gets or sets whether what is played through is sent.</summary>
+    [JsonPropertyName("send_plays")]
+    public bool? SendPlays { get; set; }
+
+    /// <summary>Gets or sets whether marks made by hand are sent.</summary>
+    [JsonPropertyName("send_marks")]
+    public bool? SendMarks { get; set; }
+
+    /// <summary>Gets or sets whether ratings are sent.</summary>
+    [JsonPropertyName("send_ratings")]
+    public bool? SendRatings { get; set; }
+
+    /// <summary>Gets or sets whether stars are sent.</summary>
+    [JsonPropertyName("send_favourites")]
+    public bool? SendFavourites { get; set; }
 }
 
 /// <summary>What MovieBuff hands back when a code is spent.</summary>
