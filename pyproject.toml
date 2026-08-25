@@ -11,9 +11,9 @@ target-version = "py313"
 # Migrations are generated, and section 4 forbids editing one that has been
 # merged. Linting them reports 135 findings that nobody is allowed to fix.
 #
-# docs/ is prose: vendored RFC copies, and snippets written to be read rather
-# than run — the formatter unwraps the wrapping that makes them legible. The
-# Makefile leaves it alone for the same reason.
+# docs/ is prose: snippets written to be read rather than run — the formatter
+# unwraps the wrapping that makes them legible. The Makefile leaves it alone for
+# the same reason.
 extend-exclude = ["*/migrations/*", "docs"]
 
 [tool.ruff.lint]
