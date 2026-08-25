@@ -151,7 +151,36 @@ sudo systemctl restart moviebuff moviebuff-worker
 There is **no automatic database backup**. Add one before you rely on the
 instance.
 
-## 7. Maintenance
+## 7. The Jellyfin plugin repository
+
+MovieBuff serves its own Jellyfin plugin at `/jellyfin/manifest.json`, which is
+the address an administrator adds to their media server. What it serves is a
+build artefact: `jellyfin-plugin/dist/` is not in the repository — a compiled
+assembly does not belong in git — so **a `git pull` never brings it and the
+address answers `404` until the archives are put there**, while the Connections
+panel goes on inviting people to add it.
+
+Build once, publish everywhere. The manifest's download addresses are rewritten
+to whichever host answered, so the same archive serves a staging server and
+production without being rebuilt:
+
+```bash
+python3 jellyfin-plugin/package.py --base https://<host>/jellyfin --notes "…"
+tar cz -C jellyfin-plugin/dist . | ssh <server> \
+    'tar xz -C /home/moviebuff/moviebuff/jellyfin-plugin/dist'
+```
+
+Copy the whole directory, not only the newest zip: a manifest holds every
+version so that a server too old for the current ABI still finds one it can
+load. Then check that the sum a Jellyfin will verify matches the file it will
+download:
+
+```bash
+curl -s https://<host>/jellyfin/manifest.json | head -c 400
+curl -s https://<host>/jellyfin/MovieBuff_<version>.zip | md5sum
+```
+
+## 8. Maintenance
 
 Nothing is scheduled out of the box — there is no beat schedule in the project.
 Remote profiles and posts are refreshed when someone opens the page, and a
@@ -164,7 +193,7 @@ your own:
 venv/bin/python manage.py refresh_remote_batch --limit 100 --hard-ttl-days 30
 ```
 
-## 8. Migrating an existing SQLite database to PostgreSQL
+## 9. Migrating an existing SQLite database to PostgreSQL
 
 Only for an installation that already ran on SQLite. Point `DATABASE_URL` at
 PostgreSQL, apply the migrations there, then transfer:
