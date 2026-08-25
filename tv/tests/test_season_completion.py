@@ -224,3 +224,65 @@ class TheCorrectionTravelsTests(TestCase):
             timezone.localtime(finished).isoformat(),
         )
         self.assertEqual(FediActivity.objects.filter(object_id=entry.ap_object_id).count(), 1)
+
+
+@override_settings(TIME_ZONE="Europe/Paris")
+class MovingAMarkBackTests(TestCase):
+    """A member who marked a season today, and meant a day a year ago."""
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_user("carol", password="pwd")
+        self.show = TvShow.objects.create(tmdb_id=123249, title="My Dress-Up Darling")
+        self.season = TvSeason.objects.create(show=self.show, season_number=1, episode_count=3)
+        self.episodes = [
+            TvEpisode.objects.create(season=self.season, episode_number=n) for n in (1, 2, 3)
+        ]
+        self.today = timezone.now()
+        self.really = datetime(2025, 9, 21, tzinfo=UTC)
+
+    def mark(self, when):
+        return set_watched(
+            self.user, self.season, episodes_watched=self.episodes, watched_date=when
+        )
+
+    def test_an_earlier_day_set_on_the_season_is_the_one_that_stays(self):
+        self.mark(self.today)
+
+        self.mark(self.really)
+
+        self.assertEqual(logged_watch(self.season, self.user).watched_date, self.really)
+
+    def test_the_episodes_it_swept_in_go_back_with_it(self):
+        self.mark(self.today)
+
+        self.mark(self.really)
+
+        days = set(
+            TvWatch.objects.filter(user=self.user, episode__in=self.episodes).values_list(
+                "watched_date", flat=True
+            )
+        )
+        self.assertEqual(days, {self.really})
+
+    def test_an_episode_watched_in_its_own_right_is_left_where_it_is(self):
+        """The one case the correction must not touch, and the one that must still carry."""
+        self.mark(self.today)
+        alone = TvWatch.objects.get(user=self.user, episode=self.episodes[2])
+        alone.rating = 5.0
+        alone.save()
+
+        self.mark(self.really)
+
+        alone.refresh_from_db()
+        self.assertEqual(alone.watched_date, self.today)
+
+    def test_a_season_finished_episode_by_episode_still_moves_forward(self):
+        """What carry_completion_up is for, and what this must not have broken."""
+        started = self.today - timedelta(days=30)
+        set_watched(
+            self.user, self.season, episodes_watched=self.episodes[:1], watched_date=started
+        )
+        for episode in self.episodes[1:]:
+            quick_watch(self.user, episode)
+
+        self.assertGreater(logged_watch(self.season, self.user).watched_date, started)
