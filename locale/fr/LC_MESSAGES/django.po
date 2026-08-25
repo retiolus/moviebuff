@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-25 20:07+0200\n"
+"POT-Creation-Date: 2026-08-25 21:44+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -254,6 +254,38 @@ msgid "Something this server could not read"
 msgstr "Quelque chose que ce serveur n'a pas pu lire"
 
 #: connections/templates/connections/components/connection.html
+msgid "Type this into your media server, under Settings and then MovieBuff:"
+msgstr ""
+"Tapez ceci dans votre serveur multimédia, sous Réglages puis MovieBuff :"
+
+#: connections/templates/connections/components/connection.html
+msgid "It stops working in fifteen minutes, and once it has been used."
+msgstr ""
+"Il cesse de fonctionner au bout de quinze minutes, et une fois utilisé."
+
+#: connections/templates/connections/components/connection.html
+msgid "Forget this code"
+msgstr "Oublier ce code"
+
+#: connections/templates/connections/components/connection.html
+msgid ""
+"Install the MovieBuff plugin on your media server, then ask for a code and "
+"type it there. Nothing else to fill in, and you do not have to administer "
+"that server."
+msgstr ""
+"Installez le plugin MovieBuff sur votre serveur multimédia, puis demandez un "
+"code et tapez-le là-bas. Rien d'autre à remplir, et vous n'avez pas besoin "
+"d'administrer ce serveur."
+
+#: connections/templates/connections/components/connection.html
+msgid "Give me a code"
+msgstr "Donnez-moi un code"
+
+#: connections/templates/connections/components/connection.html
+msgid "Or wire it up by hand"
+msgstr "Ou le brancher à la main"
+
+#: connections/templates/connections/components/connection.html
 msgid "The address your server calls"
 msgstr "L'adresse qu'appelle votre serveur"
 
@@ -450,10 +482,6 @@ msgid "This server does not know how to talk to any media server yet."
 msgstr "Ce serveur ne sait encore parler à aucun serveur multimédia."
 
 #: connections/templates/connections/components/setup/jellyfin.html
-msgid "Setting your server up"
-msgstr "Configurer votre serveur"
-
-#: connections/templates/connections/components/setup/jellyfin.html
 msgid ""
 "Only an administrator of that Jellyfin can do this: the plugin and the hook "
 "live in a dashboard a plain account cannot open."
@@ -562,6 +590,17 @@ msgstr ""
 "Votre bibliothèque est en train d'être récupérée. Une fois arrivée, elle "
 "attend dans l'onglet Importer, où vous la regardez avant que quoi que ce "
 "soit ne soit écrit sur votre compte."
+
+#: connections/views.py
+msgid "A code could not be made just now, so try again in a moment."
+msgstr ""
+"Un code n'a pas pu être fabriqué à l'instant, réessayez dans un moment."
+
+#: connections/views.py
+msgid ""
+"Type this code into your media server, under Settings and then MovieBuff."
+msgstr ""
+"Tapez ce code dans votre serveur multimédia, sous Réglages puis MovieBuff."
 
 #: connections/views.py
 msgid "Your library is already being fetched."

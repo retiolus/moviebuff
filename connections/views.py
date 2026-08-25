@@ -21,9 +21,11 @@ wrong happens afterwards in a task, where nobody is sitting in front of it.
 
 from __future__ import annotations
 
+import json
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.http import Http404, HttpResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.translation import gettext as _
@@ -46,6 +48,17 @@ PANEL = "connections"
 # back with a complaint on it has to be redrawn where it was typed, and the only
 # thing that draws it is the settings page next door.
 SETTINGS_TEMPLATE = "users/settings.html"
+
+# How many codes one address may spend in a minute. Small on purpose and for a
+# different reason from every other budget here: a code is eight characters, and
+# what this bounds is somebody trying them. Eight hundred billion of them against
+# a window of fifteen minutes is already far out of reach, and this is what stops
+# that arithmetic being done a thousand times a second anyway.
+#
+# Counted per client address, which is all an anonymous caller is. A member's own
+# server spends exactly one code, once, so nobody legitimate ever comes near it.
+BIND_BUDGET = "connections:bind"
+BIND_RATELIMIT = 10
 
 # How many events one connection may send in a minute. It has to clear a burst:
 # a member who marks a whole season played sends one event per episode within
@@ -338,6 +351,101 @@ def connection_pull(request, pk):
         ),
     )
     return _panel()
+
+
+@login_required
+@require_POST
+def connection_bind(request, pk):
+    """Mint the code a member types into their own media server, and show it.
+
+    The road that needs nothing of their server at all — not an address, not a
+    key, not for it to be reachable from here. Their server runs a plugin of
+    ours; what it is missing is only where to post, and this code is how it comes
+    to be told without anybody typing a secret.
+
+    Which makes it the one road that works for a media server on a home network.
+    Every other way in this file ends with this server dialling theirs, and a
+    machine behind a domestic router cannot be dialled — it can only ever call
+    out.
+    """
+    connection = _own(request, pk)
+    if not within_budget(PULL_BUDGET, request.user.pk, PULL_RATELIMIT):
+        messages.error(
+            request,
+            _("That has been asked for several times already. Give it a minute and try again."),
+        )
+        return _panel()
+    if not services.open_binding(connection):
+        messages.error(request, _("A code could not be made just now, so try again in a moment."))
+        return _panel()
+    messages.success(
+        request, _("Type this code into your media server, under Settings and then MovieBuff.")
+    )
+    return _panel()
+
+
+@login_required
+@require_POST
+def connection_drop_code(request, pk):
+    """Forget a code the member has decided not to use."""
+    connection = _own(request, pk)
+    services.drop_binding(connection)
+    return _panel()
+
+
+@csrf_exempt
+@require_POST
+def plugin_claim(request):
+    """Trade a code for the address a member's media server should post to.
+
+    The only address in this project a member's *server* calls without a secret
+    already in hand, and the code is what stands in for one. It is short because
+    somebody types it, single-use because spending it is a conditional update,
+    and short-lived because it is carried across a room rather than kept.
+
+    No session, no CSRF, and deliberately: what calls this is a plugin on a
+    machine somewhere on the internet, which has no cookie of ours and never
+    will. What it does have is the code, and the code is the whole of the
+    authentication — which is why the budget above is tight and why a refusal
+    says nothing about whether a code merely lapsed or never existed.
+
+    The account on the far side is written from what the plugin says, and that is
+    not a hole: the plugin reads it off the claim its own server put on the
+    request, so it is the member's own account by construction. What it protects
+    against is afterwards — every event arriving later that names a different
+    account is refused.
+    """
+    ip = request.META.get("REMOTE_ADDR", "")
+    if not within_budget(BIND_BUDGET, ip, BIND_RATELIMIT):
+        return JsonResponse({"reason": "Too many attempts. Try again in a minute."}, status=429)
+    if len(request.body) > ingest.MAX_BODY_BYTES:
+        return HttpResponse(status=413)
+    try:
+        asked = json.loads(request.body or b"{}")
+    except ValueError:
+        asked = None
+    if not isinstance(asked, dict):
+        return JsonResponse({"reason": "That was not a claim."}, status=400)
+
+    connection = services.spend_binding(
+        asked.get("code"),
+        remote_user_id=asked.get("user_id", ""),
+        remote_user_name=asked.get("user_name", ""),
+    )
+    if connection is None:
+        # One answer for a code that never existed, one that lapsed, and one
+        # already spent. Telling them apart would turn this into an oracle for
+        # somebody working through the alphabet.
+        return JsonResponse({"reason": "That code is not one this server is holding."}, status=404)
+
+    return JsonResponse(
+        {
+            "hook_url": request.build_absolute_uri(
+                reverse("connection_hook", args=[connection.secret])
+            ),
+            "account": connection.user.get_username(),
+        }
+    )
 
 
 @login_required

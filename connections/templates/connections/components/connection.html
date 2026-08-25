@@ -21,8 +21,40 @@ from `row.service.setup_template`.
 <section class="border-top pt-3 mt-4">
 <h2 class="h5">{{ row.service.name }}</h2>
 
+{% comment %}The code road first, because it is the only one that asks nothing of
+the member's server: no address, no key, and — the part that matters most — no
+way in from here. A media server on a home network can post outward all day and
+cannot be dialled at all, so for a great many members this is not the easiest
+road, it is the only one.
+
+The hand-wiring below it is folded, not dropped. Somebody already running the
+other plugin is connected and working, and nothing here should make them redo a
+setup that works.{% endcomment %}
+{% if row.connection.is_binding %}
 <div class="mb-3">
-  <label for="id_hook_url_{{ row.connection.pk }}" class="form-label">{% translate "The address your server calls" %}</label>
+  <p class="mb-1">{% translate "Type this into your media server, under Settings and then MovieBuff:" %}</p>
+  <p class="font-monospace fs-3 mb-1">{{ row.connection.bind_code }}</p>
+  <p class="form-text mb-2">{% translate "It stops working in fifteen minutes, and once it has been used." %}</p>
+  <form method="post" action="{% url 'connection_drop_code' row.connection.pk %}">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-outline-secondary btn-sm">{% translate "Forget this code" %}</button>
+  </form>
+</div>
+{% else %}
+<div class="mb-3">
+  <p class="mb-2">
+    {% translate "Install the MovieBuff plugin on your media server, then ask for a code and type it there. Nothing else to fill in, and you do not have to administer that server." %}
+  </p>
+  <form method="post" action="{% url 'connection_bind' row.connection.pk %}">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-primary">{% translate "Give me a code" %}</button>
+  </form>
+</div>
+{% endif %}
+
+<details class="small mb-3">
+  <summary>{% translate "Or wire it up by hand" %}</summary>
+  <label for="id_hook_url_{{ row.connection.pk }}" class="form-label mt-2">{% translate "The address your server calls" %}</label>
   {% comment %}Shown whole, in something a member can put a cursor into and
   select: this is the one string they have to carry to another machine, and a
   panel where copying it was the only way to read it would be unusable to
@@ -33,7 +65,8 @@ from `row.service.setup_template`.
   <div class="form-text" id="hook_url_help_{{ row.connection.pk }}">
     {% translate "Anyone holding it can write to your account. Treat it like a password." %}
   </div>
-</div>
+  {% if row.service.setup_template %}{% include row.service.setup_template %}{% endif %}
+</details>
 
 <p class="small text-body-secondary">
   {% if row.connection.remote_user_name %}
@@ -64,8 +97,6 @@ from `row.service.setup_template`.
   <button type="submit" class="btn btn-primary btn-sm mt-3">{% translate "Save" %}</button>
 </form>
 {% endif %}
-
-{% if row.service.setup_template %}{% include row.service.setup_template %}{% endif %}
 
 {% if row.pull_form or row.pair_form %}
 <h3 class="h6 border-top pt-3 mt-4">{% translate "What you watched before today" %}</h3>

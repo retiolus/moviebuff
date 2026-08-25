@@ -18,6 +18,15 @@ urlpatterns = [
     path("<int:pk>/pair/", views.connection_pair, name="connection_pair"),
     path("<int:pk>/pair/claim/", views.connection_claim, name="connection_claim"),
     path("<int:pk>/pair/drop/", views.connection_unpair, name="connection_unpair"),
+    # The other direction: a code this server mints, which a member types into a
+    # plugin of ours running on their own machine. Two addresses because asking
+    # for one and giving up on it are two things a member does.
+    path("<int:pk>/bind/", views.connection_bind, name="connection_bind"),
+    path("<int:pk>/bind/drop/", views.connection_drop_code, name="connection_drop_code"),
+    # What a member's own media server calls to spend that code. Anonymous like
+    # the hook below and for the same reason — a plugin on somebody's machine has
+    # no session here — and its whole authentication is the code in the body.
+    path("plugin/claim/", views.plugin_claim, name="plugin_claim"),
     # The one address here a member's own machine calls, and the only one under
     # this prefix that nobody signs in to reach. The secret is in the address
     # because a media server plugin is handed a URL and nothing else — no header,

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-25 21:03+0200\n"
+"POT-Creation-Date: 2026-08-25 21:44+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -241,6 +241,33 @@ msgid "Something this server could not read"
 msgstr ""
 
 #: connections/templates/connections/components/connection.html
+msgid "Type this into your media server, under Settings and then MovieBuff:"
+msgstr ""
+
+#: connections/templates/connections/components/connection.html
+msgid "It stops working in fifteen minutes, and once it has been used."
+msgstr ""
+
+#: connections/templates/connections/components/connection.html
+msgid "Forget this code"
+msgstr ""
+
+#: connections/templates/connections/components/connection.html
+msgid ""
+"Install the MovieBuff plugin on your media server, then ask for a code and "
+"type it there. Nothing else to fill in, and you do not have to administer "
+"that server."
+msgstr ""
+
+#: connections/templates/connections/components/connection.html
+msgid "Give me a code"
+msgstr ""
+
+#: connections/templates/connections/components/connection.html
+msgid "Or wire it up by hand"
+msgstr ""
+
+#: connections/templates/connections/components/connection.html
 msgid "The address your server calls"
 msgstr ""
 
@@ -413,10 +440,6 @@ msgid "This server does not know how to talk to any media server yet."
 msgstr ""
 
 #: connections/templates/connections/components/setup/jellyfin.html
-msgid "Setting your server up"
-msgstr ""
-
-#: connections/templates/connections/components/setup/jellyfin.html
 msgid ""
 "Only an administrator of that Jellyfin can do this: the plugin and the hook "
 "live in a dashboard a plain account cannot open."
@@ -495,6 +518,15 @@ msgstr ""
 msgid ""
 "Your library is being fetched. When it has arrived it waits on the Import "
 "tab, where you look at it before anything is written to your account."
+msgstr ""
+
+#: connections/views.py
+msgid "A code could not be made just now, so try again in a moment."
+msgstr ""
+
+#: connections/views.py
+msgid ""
+"Type this code into your media server, under Settings and then MovieBuff."
 msgstr ""
 
 #: connections/views.py

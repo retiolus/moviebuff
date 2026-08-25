@@ -47,7 +47,7 @@ from connectors.jellyfin_connector import (
 from imports.models import ImportJob
 from imports.services import start
 
-from .models import JELLYFIN, MediaServerConnection, new_secret
+from .models import BIND_DEADLINE, JELLYFIN, MediaServerConnection, new_bind_code, new_secret
 
 # What the two Quick Connect calls made inside a member's own request are given,
 # rather than the minute a library fetch is allowed. Everything else that leaves
@@ -364,6 +364,80 @@ def spend_pairing(connection) -> tuple[str, str]:
     armed = (connection.pull_url, connection.pull_secret)
     connection.pull_secret = ""
     return armed
+
+
+def open_binding(connection) -> str:
+    """Mint the code a member carries to their own media server, and return it.
+
+    Minted fresh every time rather than reissued, so that a code read off a page
+    left open yesterday cannot still be spent. Retried on collision because the
+    column is unique among live codes: two members holding the same string would
+    be one code opening the wrong account, which is worth three attempts to avoid
+    even at odds nobody will ever meet.
+
+    An empty string comes back when even that failed, which is not a race and not
+    a member's doing — it is eight hundred billion codes having collided three
+    times running, or the column having stopped being what it says it is. The
+    caller says so plainly rather than raising, because there is nothing here for
+    anybody to fix and trying again is the whole of the advice.
+    """
+    for _attempt in range(3):
+        code = new_bind_code()
+        taken = MediaServerConnection.objects.filter(bind_code=code).exists()
+        if taken:
+            continue
+        MediaServerConnection.objects.filter(pk=connection.pk).update(
+            bind_code=code, bind_code_at=timezone.now(), updated_at=timezone.now()
+        )
+        connection.bind_code = code
+        connection.bind_code_at = timezone.now()
+        return code
+    return ""
+
+
+def drop_binding(connection) -> None:
+    """Forget a code the member is no longer going to type."""
+    MediaServerConnection.objects.filter(pk=connection.pk).update(
+        bind_code="", bind_code_at=None, updated_at=timezone.now()
+    )
+    connection.bind_code = ""
+    connection.bind_code_at = None
+
+
+def spend_binding(code, *, remote_user_id="", remote_user_name=""):
+    """Trade a code for the connection it belongs to, once and never twice.
+
+    The burning is a conditional update rather than a read and a save, and that
+    is the whole of what makes a code single-use. Two servers spending the same
+    string at the same moment both find the row; only one of them changes it, and
+    the other is told the code is unknown — which by then it is.
+
+    The account on the far side is written here as well, because binding is what
+    pairing means on this road: the member has just said, from inside their own
+    media server, that this account is theirs. Every event arriving afterwards
+    that names a different one is refused, which is what stops a flatmate's
+    evening landing on these shelves.
+    """
+    code = (code or "").strip().upper()
+    if not code:
+        return None
+    fresh = timezone.now() - BIND_DEADLINE
+    connection = MediaServerConnection.objects.filter(
+        bind_code=code, bind_code_at__gte=fresh
+    ).first()
+    if connection is None:
+        return None
+    burned = MediaServerConnection.objects.filter(pk=connection.pk, bind_code=code).update(
+        bind_code="",
+        bind_code_at=None,
+        remote_user_id=str(remote_user_id or "")[:64],
+        remote_user_name=str(remote_user_name or "")[:120],
+        updated_at=timezone.now(),
+    )
+    if not burned:
+        return None
+    connection.refresh_from_db()
+    return connection
 
 
 def arm_fetch(connection) -> None:

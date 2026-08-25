@@ -60,6 +60,31 @@ PULL_DEADLINE = timedelta(minutes=15)
 # off this is a minute taken off them.
 CODE_DEADLINE = timedelta(minutes=10)
 
+# How long a member has to carry a binding code from this page to their media
+# server. Longer than the Quick Connect deadline above, and for a different
+# journey: that one is approved from a session already open, this one is typed
+# into a settings page on another machine that may have to be woken up and signed
+# in to first. Fifteen minutes is unhurried without leaving anything standing.
+BIND_DEADLINE = timedelta(minutes=15)
+
+# What a binding code is spelled with. Nothing in it can be misread aloud or
+# retyped wrong: no zero beside an O, no one beside an I or an l. That costs five
+# characters out of thirty-six and buys back every support conversation about a
+# code that "does not work".
+CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
+
+# Eight of those is about eight hundred billion codes, against a window of
+# fifteen minutes and a budget on how often the address that spends them may be
+# called. Six would have been the familiar length and is what a media server uses
+# for its own — but its own is only ever offered to a machine on the same
+# network, and this one is offered to the open internet.
+CODE_LENGTH = 8
+
+
+def new_bind_code() -> str:
+    """Return a fresh code for a member to carry to their media server."""
+    return "".join(secrets.choice(CODE_ALPHABET) for _ in range(CODE_LENGTH))
+
 
 def new_secret() -> str:
     """Return a fresh webhook secret.
@@ -148,6 +173,24 @@ class MediaServerConnection(models.Model):
     # there is still any point showing it. Cleared when the code is spent, given
     # up on, or found to have lapsed.
     pull_code_at = models.DateTimeField(null=True, blank=True)
+    # --- A code that travels the other way ----------------------------------
+    #
+    # Everything above is this server asking a member's server for a way in. This
+    # is the opposite exchange and the one that needs nothing of the sort: their
+    # media server is running a plugin of ours, and what it wants is to be told
+    # where to post. So this side mints a short code, the member types it into
+    # their own server's settings, and that server spends it here for the address
+    # it should call.
+    #
+    # Which means nothing secret is ever typed by a member and nothing about
+    # their server is ever typed either — and, unlike every road above, their
+    # server never has to be reachable from here. That is the whole reason this
+    # exists: a media server on a home network can post outward all day and
+    # cannot be dialled at all.
+    bind_code = models.CharField(max_length=16, blank=True, default="")
+    # When it was minted, which is what says whether it is still worth typing.
+    # Cleared when it is spent or when it lapses.
+    bind_code_at = models.DateTimeField(null=True, blank=True)
     # What the panel reads to say a fetch is on its way. Cleared by the worker's
     # ``finally`` however the fetch went, and read against a deadline for the case
     # a ``finally`` cannot cover: a worker killed outright runs nothing at all,
@@ -173,6 +216,17 @@ class MediaServerConnection(models.Model):
             # remote account and write every viewing twice.
             models.UniqueConstraint(
                 fields=["user", "service"], name="uniq_server_connection_per_service"
+            ),
+            # Two live codes that are the same string would be one code opening
+            # two accounts, and the wrong one of the two at that. Vanishingly
+            # unlikely and enforced anyway, because the failure is silent and
+            # lands on a member who did nothing wrong. Conditional so that the
+            # empty default — which is most rows, most of the time — does not
+            # collide with itself.
+            models.UniqueConstraint(
+                fields=["bind_code"],
+                condition=~models.Q(bind_code=""),
+                name="uniq_live_bind_code",
             ),
         ]
 
@@ -213,6 +267,19 @@ class MediaServerConnection(models.Model):
         if self.pull_code_at is None:
             return False
         return timezone.now() - self.pull_code_at < CODE_DEADLINE
+
+    @property
+    def is_binding(self) -> bool:
+        """Whether a binding code is out and still worth typing.
+
+        Read against the deadline rather than cleared by a sweep, for the reason
+        every other stamp here is: nothing in this project runs on a schedule, so
+        a code nobody came back for would otherwise be displayed for the life of
+        the account.
+        """
+        if self.bind_code_at is None:
+            return False
+        return timezone.now() - self.bind_code_at < BIND_DEADLINE
 
     @property
     def pull_went_quiet(self) -> bool:
