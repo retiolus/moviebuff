@@ -50,7 +50,15 @@ from tv.services import (
 )
 
 
-@override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
+# The zone is pinned because these assertions name a day. A note states the day
+# the member says they watched, so the instants below are read where this server
+# thinks it is — and a stamp of an evening is already the next day fourteen hours
+# east of here.
+@override_settings(
+    ACTIVITYPUB_ENABLED=True,
+    ACTIVITYPUB_DOMAIN="https://example.com",
+    TIME_ZONE="Europe/Paris",
+)
 class TvMarkFederationTests(TestCase):
     def setUp(self):
         self.user = get_user_model().objects.create_user("alice", password="pwd")

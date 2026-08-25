@@ -98,7 +98,15 @@ def _upsert_review_note(user, movie, watched):
     note[ACTION_FIELD] = WATCHED
     if watched.watched_date:
         # ActivityStreams 2.0 §4.5: when the viewing being described happened.
-        note["startTime"] = watched.watched_date.isoformat()
+        #
+        # Localised first, because the offset it is written with is what tells a
+        # reader which day this was. The same instant reads as two different days
+        # depending on where it came from: a viewing just logged still carries the
+        # member's own zone, while the same row read back from the database wears
+        # UTC — so a viewing logged at half past midnight was published as that
+        # day and silently republished as the one before it the moment an import
+        # came along and filled in its grade.
+        note["startTime"] = timezone.localtime(watched.watched_date).isoformat()
     if watched.rating is not None:
         # ActivityStreams 2.0 §5 allows custom extension properties
         note["rating"] = watched.rating

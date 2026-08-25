@@ -11,10 +11,14 @@ from fedi.utils import ensure_note_collections
 from movies.models import Movie, Watched, Watchlist
 
 
+# The zone is pinned because these assertions name a day. A note says the day the
+# member watched, so the instants below are read where this server thinks it is —
+# and midnight UTC is already the day before seven hours west of here.
 @override_settings(
     ACTIVITYPUB_ENABLED=True,
     ACTIVITYPUB_DOMAIN="https://example.com",
     ROOT_URLCONF="moviebuff.urls",
+    TIME_ZONE="Europe/Paris",
 )
 class MovieActivityTests(TestCase):
     def setUp(self):

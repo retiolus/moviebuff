@@ -1,6 +1,6 @@
 """A season still airing is finished on the day its last episode is watched."""
 
-from datetime import timedelta
+from datetime import UTC, date, datetime, timedelta
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
@@ -133,7 +133,23 @@ class SeasonFollowsItsEpisodesTests(TestCase):
         self.assertEqual(self.season_date(), self.started)
 
 
+@override_settings(TIME_ZONE="Europe/Paris")
 class CorrectingAnEpisodeDateTests(TestCase):
+    """A date the member fixes on an episode is the date the season carries.
+
+    Both values below are fixed rather than counted off the clock, and they sit
+    on either side of midnight UTC on purpose. The log form keeps the time of day
+    an entry was stored with, so a viewing first logged at half past midnight in
+    Paris is stored at half past ten the evening before in UTC, and stays there
+    when the member moves it to another day. Asking such a value which day it is
+    only gives the day the member named if it is asked in their timezone; the
+    UTC day is the one before, whatever hour the suite happens to run at.
+    """
+
+    # 22:30 UTC is half past midnight the next day in Paris.
+    watched_at = datetime(2026, 8, 1, 22, 30, tzinfo=UTC)
+    corrected_to = date(2026, 8, 20)
+
     def setUp(self):
         self.user = get_user_model().objects.create_user("bob", password="pwd")
         self.client.force_login(self.user)
@@ -141,24 +157,32 @@ class CorrectingAnEpisodeDateTests(TestCase):
         self.season = TvSeason.objects.create(show=self.show, season_number=1, episode_count=1)
         self.episode = TvEpisode.objects.create(season=self.season, episode_number=1)
 
-    def test_correcting_an_episode_moves_the_season_it_finished(self):
+    def correct_the_episode(self):
         set_watched(
             self.user,
             self.season,
             episodes_watched=[self.episode],
-            watched_date=timezone.now() - timedelta(days=9),
+            watched_date=self.watched_at,
         )
         watch = TvWatch.objects.get(user=self.user, episode=self.episode)
-
         self.client.post(
             reverse("tv_edit_watch", args=[watch.id]),
-            {"watched_date": timezone.localdate().isoformat(), "rating": "", "review": ""},
+            {"watched_date": self.corrected_to.isoformat(), "rating": "", "review": ""},
         )
 
+    def test_correcting_an_episode_moves_the_season_it_finished(self):
+        self.correct_the_episode()
+
         self.assertEqual(
-            logged_watch(self.season, self.user).watched_date.date(),
-            timezone.localdate(),
+            timezone.localdate(logged_watch(self.season, self.user).watched_date),
+            self.corrected_to,
         )
+
+    def test_the_corrected_episode_keeps_the_day_the_member_named(self):
+        self.correct_the_episode()
+
+        watch = TvWatch.objects.get(user=self.user, episode=self.episode)
+        self.assertEqual(timezone.localdate(watch.watched_date), self.corrected_to)
 
 
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
@@ -192,5 +216,11 @@ class TheCorrectionTravelsTests(TestCase):
         # One note, rewritten in place — the same object a peer already holds,
         # so the correction reaches them as an Update rather than as a second
         # viewing of the same season.
-        self.assertEqual(latest.payload["object"]["startTime"], finished.isoformat())
+        # Localised, which is the whole point of the field: the offset is what
+        # tells a peer which day this was, and the row was read back from the
+        # database on the way here, so it wears UTC by then.
+        self.assertEqual(
+            latest.payload["object"]["startTime"],
+            timezone.localtime(finished).isoformat(),
+        )
         self.assertEqual(FediActivity.objects.filter(object_id=entry.ap_object_id).count(), 1)
