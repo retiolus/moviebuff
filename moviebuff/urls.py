@@ -29,5 +29,10 @@ urlpatterns = [
     # Bringing a history in from another service. It starts in Settings, which
     # is where a member looks for it, and the pages it opens are its own.
     path("imports/", include("imports.urls")),
+    # A member's own media server, and the one address on this site it calls.
+    # Mounted at the root rather than under Settings because that address is
+    # typed into another machine and then left there for years: the shorter it
+    # is, the fewer ways it is mistyped, and it must never move again.
+    path("connections/", include("connections.urls")),
 ]
 urlpatterns.append(path("", include("fedi.urls")))

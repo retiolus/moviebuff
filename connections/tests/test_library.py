@@ -1,0 +1,138 @@
+"""What it costs this server to read a library at an address a member chose.
+
+The address is theirs, so everything on the far side of it is a stranger's
+choice: how large the answer is, how fast it arrives, how many pages there turn
+out to be, and whether any of it is a library at all. A timeout bounds one read
+off a socket and nothing else, so each case below is a way of spending this
+server without ever tripping one — a page of nothing readable that never ends, a
+body that arrives a byte at a time, an answer that is small on the wire and
+enormous once expanded.
+
+Nothing here reaches the network. The address guard is stubbed out because it is
+pinned next door, and what stands in for the server is a response object shaped
+the way :mod:`requests` hands one over when the body is streamed.
+"""
+
+import json
+from unittest.mock import patch
+
+from django.test import SimpleTestCase
+
+from connectors import jellyfin_connector
+from connectors.jellyfin_connector import (
+    MAX_PAGE_BYTES,
+    JellyfinConnector,
+    UnreachableServer,
+)
+
+AN_ADDRESS = "https://jellyfin.example.org"
+
+
+class _Raw:
+    """The streaming half of a response, which is what the connector reads from."""
+
+    def __init__(self, chunks):
+        self._chunks = chunks
+
+    def stream(self, size, decode_content=False):
+        yield from self._chunks
+
+
+class _Response:
+    def __init__(self, chunks, *, status=200, headers=None):
+        self.status_code = status
+        self.headers = headers or {}
+        self.raw = _Raw(chunks)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        return False
+
+
+def answering(*responses):
+    """Patch the request so each call gets the next of these, the last repeating."""
+    given = list(responses)
+
+    def get(url, **kwargs):
+        get.calls.append((url, kwargs))
+        return given[min(len(get.calls) - 1, len(given) - 1)]
+
+    get.calls = []
+    return patch.object(jellyfin_connector.requests, "get", side_effect=get), get
+
+
+def a_page(*items):
+    body = {"Items": list(items), "TotalRecordCount": len(items)}
+    return [json.dumps(body).encode()]
+
+
+def a_connector():
+    # The guard is pinned in test_address; what is under test here is what
+    # happens after an address has already been allowed through.
+    with patch.object(jellyfin_connector, "safe_base_url", return_value=AN_ADDRESS):
+        return JellyfinConnector(AN_ADDRESS, "a-key")
+
+
+class PagingTests(SimpleTestCase):
+    def test_a_full_page_of_nothing_readable_still_ends_the_run(self):
+        # The cap counts what the far side sent, not what was worth keeping. A
+        # server answering every page with two hundred things that are not
+        # library rows leaves nothing kept, and a cap counting kept rows would
+        # ask it again for ever — at an address the member chose.
+        patcher, sent = answering(_Response(a_page(*([None] * 5))))
+        with patcher:
+            items = a_connector().library("someone", page=5, cap=20)
+
+        self.assertEqual(items, [])
+        self.assertEqual(len(sent.calls), 4)
+
+    def test_a_short_page_is_the_end_of_the_library(self):
+        patcher, sent = answering(_Response(a_page({"Id": "a", "Type": "Movie"})))
+        with patcher:
+            items = a_connector().library("someone", page=5, cap=20)
+
+        self.assertEqual(len(items), 1)
+        self.assertEqual(len(sent.calls), 1)
+
+    def test_an_answer_that_is_not_a_library_says_which_of_the_two_things_is_wrong(self):
+        patcher, _sent = answering(_Response([b'{"Nothing": true}']))
+        with patcher, self.assertRaises(UnreachableServer) as refused:
+            a_connector().library("someone")
+
+        self.assertIn("Jellyfin", str(refused.exception))
+
+
+class BodyTests(SimpleTestCase):
+    def test_a_body_past_the_cap_is_refused_before_it_has_all_been_taken_in(self):
+        # Measured as it arrives. A size asked about afterwards is a size already
+        # held, which is the whole of what the cap was for.
+        oversized = [b"x" * (MAX_PAGE_BYTES // 2)] * 4
+        patcher, _sent = answering(_Response(oversized))
+        with patcher, self.assertRaises(UnreachableServer) as refused:
+            a_connector().whoami()
+
+        self.assertIn("more at once", str(refused.exception))
+
+    def test_the_answer_is_asked_for_uncompressed(self):
+        # A compressed answer would have to be expanded before it could be
+        # measured, and expanding is where the cap stops meaning anything: four
+        # megabytes of one repeated byte are several gigabytes by the time
+        # anything here could count them.
+        patcher, sent = answering(_Response([b"{}"]))
+        with patcher:
+            a_connector().whoami()
+
+        self.assertEqual(sent.calls[0][1]["headers"]["Accept-Encoding"], "identity")
+
+    def test_a_body_that_never_finishes_arriving_is_given_up_on(self):
+        # One byte every nine seconds trips no read timeout and holds a worker
+        # for as long as the far side likes. The clock below is read once for the
+        # deadline and once per piece that arrives.
+        patcher, _sent = answering(_Response([b"x"] * 10))
+        clock = patch.object(jellyfin_connector.time, "monotonic", side_effect=[0.0, 1000.0])
+        with patcher, clock, self.assertRaises(UnreachableServer) as refused:
+            a_connector().whoami()
+
+        self.assertIn("too long", str(refused.exception))
