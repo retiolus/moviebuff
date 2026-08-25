@@ -9,6 +9,8 @@ from django.db.models import Count, F, Max, Q
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
+from moviebuff.shelf_rows import asks_before_retracting
+
 from .models import (
     PROVIDER_TMDB,
     PROVIDER_TMDB_EPISODE,
@@ -131,7 +133,8 @@ def progress_state(user, subject):
         return None
     field = subject_field(subject)
     return (
-        TvProgress.objects.filter(user=user, **{field: subject})
+        TvProgress.objects.live()
+        .filter(user=user, **{field: subject})
         .values_list("state", flat=True)
         .first()
     )
@@ -147,7 +150,38 @@ def in_watchlist(user, subject) -> bool:
     if not user.is_authenticated or isinstance(subject, TvEpisode):
         return False
     field = subject_field(subject)
-    return TvWatchlist.objects.filter(user=user, **{field: subject}).exists()
+    return TvWatchlist.objects.live().filter(user=user, **{field: subject}).exists()
+
+
+def watchlist_entry(user, subject):
+    """Return the live list entry, or ``None`` — the row :func:`in_watchlist` counts."""
+    if not user.is_authenticated or isinstance(subject, TvEpisode):
+        return None
+    field = subject_field(subject)
+    return TvWatchlist.objects.live().filter(user=user, **{field: subject}).first()
+
+
+def progress_entry(user, subject):
+    """Return the live standing row, or ``None`` — what :func:`progress_state` reads."""
+    if not user.is_authenticated or isinstance(subject, TvEpisode):
+        return None
+    field = subject_field(subject)
+    return TvProgress.objects.live().filter(user=user, **{field: subject}).first()
+
+
+def shelf_subjects(user, shelf_state):
+    """The subjects currently on one of a member's shelves, innermost first.
+
+    What a peer dereferencing the shelf collection is answered with: where the
+    member stands **now**, never how they got there. The history is the note
+    stream's business, and the two are deliberately different documents.
+    """
+    if shelf_state == "watchlist":
+        rows = TvWatchlist.objects.live().filter(user=user)
+    else:
+        rows = TvProgress.objects.live().filter(user=user, state=shelf_state)
+    rows = rows.select_related("show", "season", "season__show")
+    return [row.subject for row in rows if row.subject is not None]
 
 
 def logged_watch(subject, user):
@@ -217,6 +251,14 @@ def _row(kind, entry, subject, when, **extra):
         "rating": None,
         "review": "",
         "note_url": getattr(entry, "ap_object_id", ""),
+        # When the member took this back, if they did. The shelf stopped counting
+        # it the moment they did; the history is the one page that still shows it,
+        # because the post it published is still out there being read.
+        "removed": getattr(entry, "removed_at", None),
+        # Whether taking this back is a question rather than a press: an old
+        # gesture whose post is still being read is not the interface's to
+        # destroy without asking.
+        "asks": asks_before_retracting(entry),
         "children": [],
     }
     row.update(extra)
@@ -242,10 +284,12 @@ def subject_history(subject, user):
     if not user.is_authenticated:
         return []
     rows = []
-    in_scope = {entry.pk for entry in TvWatch.objects.filter(_under(subject), user=user)}
+    # The history is the one reader that wants a viewing the member took back:
+    # everywhere else forgetting it is the point. See moviebuff.shelf_rows.
+    in_scope = {entry.pk for entry in TvWatch.all_viewings.filter(_under(subject), user=user)}
     folded_into, run_ticks, mark_ticks = _folded_ticks(subject, user, in_scope)
 
-    for entry in TvWatch.objects.filter(_under(subject), user=user).select_related(
+    for entry in TvWatch.all_viewings.filter(_under(subject), user=user).select_related(
         "show", "season", "season__show", "episode", "episode__season"
     ):
         if entry.pk in folded_into:
@@ -362,7 +406,8 @@ def _run_state(user, run):
         return TvProgress.WATCHED
     field = subject_field(subject)
     return (
-        TvProgress.objects.filter(user=user, **{field: subject})
+        TvProgress.objects.live()
+        .filter(user=user, **{field: subject})
         .values_list("state", flat=True)
         .first()
         or TvProgress.WATCHING
@@ -663,7 +708,8 @@ def marked_watched_on(user, subject):
     if isinstance(subject, TvEpisode):
         return None
     return (
-        TvProgress.objects.filter(user=user, state=TvProgress.WATCHED, **{field: subject})
+        TvProgress.objects.live()
+        .filter(user=user, state=TvProgress.WATCHED, **{field: subject})
         .values_list("updated_at", flat=True)
         .first()
     )
@@ -834,7 +880,8 @@ def progressed_shows(user, states):
     marked, which is how most of them get marked.
     """
     rows = (
-        TvProgress.objects.filter(user=user, state__in=states)
+        TvProgress.objects.live()
+        .filter(user=user, state__in=states)
         .annotate(owner=Coalesce("show_id", "season__show_id"))
         .values("owner")
         .annotate(latest=Max("updated_at"))
@@ -849,7 +896,8 @@ def watchlisted_shows(user):
     someone who put season 2 on their list means to watch that series.
     """
     rows = (
-        TvWatchlist.objects.filter(user=user)
+        TvWatchlist.objects.live()
+        .filter(user=user)
         .annotate(owner=Coalesce("show_id", "season__show_id"))
         .values("owner")
         .annotate(latest=Max("added_date"))
@@ -866,9 +914,9 @@ def _given_up_on(user):
     something to watch tonight.
     """
     return set(
-        TvProgress.objects.filter(
-            user=user, show__isnull=False, state=TvProgress.DROPPED
-        ).values_list("show_id", flat=True)
+        TvProgress.objects.live()
+        .filter(user=user, show__isnull=False, state=TvProgress.DROPPED)
+        .values_list("show_id", flat=True)
     )
 
 

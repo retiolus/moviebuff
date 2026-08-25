@@ -4,7 +4,7 @@ from django.contrib.auth.decorators import login_required
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from django.utils import timezone
+from django.utils import formats, timezone
 from django.utils.html import format_html
 from django.utils.timesince import timesince
 from django.utils.translation import gettext as _
@@ -16,6 +16,7 @@ from fedi.services.movies import movie_ap_object
 from fedi.utils import wants_activitypub
 from moviebuff.facts import movie_facts
 from moviebuff.pagination import page_of, paged_render
+from moviebuff.shelf_rows import asks_before_retracting, retract, stated_at
 
 from .forms import WatchedForm, WatchlistForm
 from .models import CustomWatchlist, CustomWatchlistItem, Movie, Watched, Watchlist
@@ -34,6 +35,8 @@ from .services import (
     movie_rating_strip,
     movie_ratings_fetch,
     refresh_movie,
+    shelve_movie,
+    unshelve_movie,
 )
 
 
@@ -51,13 +54,16 @@ def movie_details(request, movie_id):
     refresh_movie(movie)
 
     in_watchlist = False
+    watchlist_asks = False
     on_lists = []
     diary = []
     history = []
     last_rating = None
     own_log = None
     if request.user.is_authenticated:
-        in_watchlist = Watchlist.objects.filter(user=request.user, movie=movie).exists()
+        watchlist_entry = Watchlist.objects.live().filter(user=request.user, movie=movie).first()
+        in_watchlist = watchlist_entry is not None
+        watchlist_asks = asks_before_retracting(watchlist_entry)
         # Which of the reader's own lists already hold this movie. Naming them
         # here is what makes a list a place a movie can be taken off again: the
         # only page that could say so never asked.
@@ -90,6 +96,7 @@ def movie_details(request, movie_id):
         {
             "movie": movie,
             "in_watchlist": in_watchlist,
+            "watchlist_asks": watchlist_asks,
             "on_lists": on_lists,
             "diary": diary,
             "history": history,
@@ -186,15 +193,56 @@ def _federation_meta(watched):
 @require_POST
 def add_watchlist(request, movie_id):
     movie = get_object_or_404(Movie, id=movie_id)
-    Watchlist.objects.get_or_create(user=request.user, movie=movie)
+    shelve_movie(request.user, movie)
     return redirect("movie_details", movie_id=movie_id)
 
 
 @login_required
 @require_POST
 def remove_watchlist(request, movie_id):
-    Watchlist.objects.filter(user=request.user, movie_id=movie_id).delete()
+    unshelve_movie(request.user, get_object_or_404(Movie, id=movie_id))
     return redirect("movie_details", movie_id=movie_id)
+
+
+@login_required
+def retract_watchlist(request, movie_id):
+    """Ask what becomes of the post before an old list entry comes off.
+
+    The film comes off either way — that is what the member pressed. The only
+    answer this collects is whether the note it published months ago goes with
+    it. A slip of the last hour never gets here: it comes off in one press and
+    takes its post with it. The series' shelves ask the same question, on the
+    same page.
+    """
+    movie = get_object_or_404(Movie, id=movie_id)
+    entry = Watchlist.objects.live().filter(user=request.user, movie=movie).first()
+    if not asks_before_retracting(entry):
+        raise Http404("Nothing here needs confirming")
+    if request.method != "POST":
+        return render(
+            request,
+            "moviebuff/retract_confirm.html",
+            {
+                "action": reverse("retract_watchlist", args=[movie.id]),
+                "stylesheet": "movies/movie_details.css",
+                "title": _("Take it off your watchlist"),
+                "question": _("Take %(label)s off your watchlist?") % {"label": movie.title},
+                "published_on": formats.date_format(
+                    timezone.localtime(stated_at(entry)), "DATE_FORMAT"
+                ),
+                "back_url": reverse("movie_details", args=[movie.id]),
+                "trail": [],
+            },
+        )
+    forget = bool(request.POST.get("forget"))
+    unshelve_movie(request.user, movie, forget=forget)
+    messages.success(
+        request,
+        _("Taken off, and the post deleted.")
+        if forget
+        else _("Taken off. Your post stays where it was published."),
+    )
+    return redirect("movie_details", movie_id=movie.id)
 
 
 @login_required
@@ -210,11 +258,50 @@ def add_watched(request, movie_id):
 @login_required
 @require_POST
 def remove_watched(request, entry_id):
-    """Delete one viewing from the member's diary."""
+    """Take one viewing out of the member's diary, by the shelf rule.
+
+    A viewing of the last hour is a slip and takes its note down with it; an older
+    one stops counting anywhere and keeps its note published, unless the member
+    asked otherwise on the page that offers the choice.
+    """
     entry = get_object_or_404(Watched, id=entry_id, user=request.user)
     movie_id = entry.movie_id
-    entry.delete()
+    retract(entry, forget=bool(request.POST.get("forget")))
     return redirect("movie_details", movie_id=movie_id)
+
+
+@login_required
+def retract_watched(request, entry_id):
+    """Ask what becomes of the post before an old viewing leaves the diary."""
+    entry = get_object_or_404(Watched, id=entry_id, user=request.user)
+    if not asks_before_retracting(entry):
+        raise Http404("Nothing here needs confirming")
+    if request.method != "POST":
+        return render(
+            request,
+            "moviebuff/retract_confirm.html",
+            {
+                "action": reverse("retract_watched", args=[entry.id]),
+                "stylesheet": "movies/movie_details.css",
+                "title": _("Remove from watched"),
+                "question": _("Take %(label)s out of your viewings?")
+                % {"label": entry.movie.title},
+                "published_on": formats.date_format(
+                    timezone.localtime(stated_at(entry)), "DATE_FORMAT"
+                ),
+                "back_url": reverse("movie_details", args=[entry.movie_id]),
+                "trail": [],
+            },
+        )
+    forget = bool(request.POST.get("forget"))
+    retract(entry, forget=forget)
+    messages.success(
+        request,
+        _("Taken off, and the post deleted.")
+        if forget
+        else _("Taken off. Your post stays where it was published."),
+    )
+    return redirect("movie_details", movie_id=entry.movie_id)
 
 
 @login_required
@@ -268,7 +355,7 @@ def add_to_watchlist(request, movie_id):
         if form.is_valid():
             watchlist_choice = form.cleaned_data["watchlist"]
             if watchlist_choice == "default":
-                Watchlist.objects.get_or_create(user=request.user, movie=movie)
+                shelve_movie(request.user, movie)
                 messages.success(request, _("Added to your watchlist."))
             elif watchlist_choice == "new":
                 new_watchlist = CustomWatchlist.objects.create(

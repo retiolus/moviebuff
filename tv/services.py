@@ -32,6 +32,14 @@ from moviebuff.ratings import (
     tmdb_show_url,
     tv_cache_key,
 )
+from moviebuff.shelf_rows import (
+    CORRECTION_WINDOW,  # noqa: F401  — re-exported: tv.services is where callers look
+    asks_before_retracting,  # noqa: F401
+    retract,
+    stated_at,  # noqa: F401
+    within_correction_window,  # noqa: F401
+)
+from moviebuff.viewings import SOURCE_MANUAL
 
 from .models import (
     CANONICAL_PROVIDERS,
@@ -355,21 +363,28 @@ def set_watchlist(user, subject):
     :func:`~tv.models.container_field` — one sets a series aside, not an S3E7.
     """
     field = container_field(subject)
-    entry, _ = TvWatchlist.objects.get_or_create(user=user, **{field: subject})
+    entry = TvWatchlist.objects.live().filter(user=user, **{field: subject}).first()
+    if entry is None:
+        # Putting it back after taking it off is a second gesture, so it is a
+        # second row: the first one stays where it is, marked and dated, because
+        # it is what the member's history and everybody's timeline still show.
+        entry = TvWatchlist.objects.create(user=user, **{field: subject})
     return entry
 
 
-def clear_watchlist(user, subject):
-    """Take a show or a season off ``user``'s watchlist, without saying so.
+def clear_watchlist(user, subject, *, forget=False):
+    """Take a show or a season off ``user``'s watchlist.
 
-    Deliberately silent on the wire: no receiver turns this into a ``Delete``.
-    What the member said when they added it was true when they said it, and
-    changing their mind later is not a reason to reach into everybody else's
-    server and unsay it. The note stays where it was published; only this row,
-    and the list it drew, go away.
+    Two ways off, and the difference is whether anything was really said. A slip
+    caught inside the correction window takes its note down with it. Past that,
+    changing one's mind is not a reason to reach into everybody else's server and
+    unsay something that was true when it was said — so the row is marked, kept,
+    and goes on being the member's history. ``forget`` is the member asking for
+    the note to go anyway, which is theirs to ask.
     """
     field = container_field(subject)
-    TvWatchlist.objects.filter(user=user, **{field: subject}).delete()
+    for entry in TvWatchlist.objects.live().filter(user=user, **{field: subject}):
+        retract(entry, forget=forget)
 
 
 def set_progress(user, subject, state):
@@ -381,17 +396,31 @@ def set_progress(user, subject, state):
     seen or it is not, and the viewing says so.
     """
     field = container_field(subject)
-    entry, _ = TvProgress.objects.update_or_create(
-        user=user, defaults={"state": state, "derived": False}, **{field: subject}
-    )
+    entry = TvProgress.objects.live().filter(user=user, **{field: subject}).first()
+    if entry is None:
+        entry = TvProgress(user=user, **{field: subject})
+    entry.state = state
+    entry.derived = False
+    entry.save()
     return entry
 
 
-def clear_progress(user, subject):
-    """Remove ``user``'s standing on ``subject`` if there is one."""
+def clear_progress(user, subject, *, forget=False):
+    """Take back the standing ``user`` typed, leaving what their ticks still say.
+
+    Clearing takes down the sentence and the note that published it, and then the
+    count is asked again — because the episodes ticked underneath are still ticked,
+    and a card that answered "not started" over a bar reading two of four was
+    contradicting itself in the space of one line. That is what ``derived`` is for:
+    what is left after a member unsays their own words is whatever their viewings
+    say without them.
+    """
     field = container_field(subject)
-    for entry in TvProgress.objects.filter(user=user, **{field: subject}):
-        entry.delete()
+    for entry in TvProgress.objects.live().filter(user=user, **{field: subject}):
+        # A counted standing is nobody's gesture — the viewings underneath are the
+        # statement — so it has no history to leave behind and simply goes.
+        retract(entry, forget=forget or entry.derived)
+    recompute_progress(user, subject)
 
 
 # --- Where a member stands, counted from the episodes underneath -------------
@@ -442,7 +471,7 @@ def _take_back_giving_up(user, subject) -> None:
     deliberately given up on.
     """
     for container in _containers_of(subject):
-        TvProgress.objects.filter(
+        TvProgress.objects.live().filter(
             user=user,
             derived=False,
             state=TvProgress.DROPPED,
@@ -454,7 +483,7 @@ def _store_derived_progress(user, container) -> None:
     """Write what the episodes say about ``container``, or take back what they said."""
     state = _counted_state(user, container)
     field = container_field(container)
-    entry = TvProgress.objects.filter(user=user, **{field: container}).first()
+    entry = TvProgress.objects.live().filter(user=user, **{field: container}).first()
     if state is None:
         # Nothing under it is ticked any more. A standing a count put there has
         # nothing left to stand on and goes; one the member typed is a sentence
@@ -563,7 +592,7 @@ def _more_to_come(container) -> bool:
     )
 
 
-def quick_watch(user, subject):
+def quick_watch(user, subject, *, source=SOURCE_MANUAL, source_ref=""):
     """Log a viewing of ``subject`` dated now, unless the member has one already.
 
     The fast path for ticking off an episode. Like the movie page's one-tap mark,
@@ -575,6 +604,14 @@ def quick_watch(user, subject):
     episodes unticked would leave the progress underneath contradicting the
     standing above it. What has not aired is never ticked: an episode still to
     come is not one anybody has seen.
+
+    Where the viewing came from is stamped on whatever this creates, so that a
+    media server sending the same event twice — and they all do, whenever a
+    delivery looks to them like it failed — lands on the row it already wrote
+    instead of beside it. A viewing made here by hand carries no reference at
+    all, which is what leaves a rewatch free to repeat. Nothing is stamped on a
+    viewing that was already there: that one was somebody's own gesture, and an
+    event arriving afterwards does not get to claim it.
     """
     field = subject_field(subject)
     entry = (
@@ -591,15 +628,26 @@ def quick_watch(user, subject):
         # the run is settled, because the note the run raises reads it.
         session = open_watch_session(user, subject, watched_date)
         entry = TvWatch.objects.create(
-            user=user, episode=subject, watched_date=watched_date, session=session
+            user=user,
+            episode=subject,
+            watched_date=watched_date,
+            session=session,
+            source=source,
+            source_ref=source_ref,
         )
         _take_back_giving_up(user, subject)
         recompute_progress(user, subject)
         carry_completion_up(user, subject)
         settle_watch_session(session, watched_date)
         return entry
-    _tick_episodes(user, released_episodes_under(subject), watched_date)
-    entry = TvWatch.objects.create(user=user, watched_date=watched_date, **{field: subject})
+    _tick_episodes(user, released_episodes_under(subject), watched_date, source=source)
+    entry = TvWatch.objects.create(
+        user=user,
+        watched_date=watched_date,
+        source=source,
+        source_ref=source_ref,
+        **{field: subject},
+    )
     _take_back_giving_up(user, subject)
     recompute_progress(user, subject)
     carry_completion_up(user, subject)
@@ -840,24 +888,30 @@ def _record_the_sweep(user, mark, episodes) -> None:
 
 def _already_tracked(user, subject) -> bool:
     """Whether the member already holds a standing on this subject themselves."""
-    return TvProgress.objects.filter(user=user, **{container_field(subject): subject}).exists()
+    return (
+        TvProgress.objects.live().filter(user=user, **{container_field(subject): subject}).exists()
+    )
 
 
-def unmark_watched(user, subject):
-    """Retract ``subject`` from watched: drop the viewing that federated it.
+def unmark_watched(user, subject, *, forget=False):
+    """Retract ``subject`` from watched, by the rule every shelf here obeys.
 
-    The one deletion the owner asked for: taking back "watched" at the level that
-    published it deletes that note (a ``Delete`` goes out through the signal), and
-    the plain episode ticks under it go too — except a viewing a member graded or
-    reviewed on its own, which was a deliberate mark, not part of the sweep. The
-    shelf standing is cleared with it. Clearing a child instead never lands here:
-    that only drops a silent tick, so the parent's note is left untouched.
+    Taking back "watched" at the level that published it stops the viewing
+    counting anywhere — the progress bar, the roll-up, the averages — and the
+    plain episode ticks under it go too, except a viewing a member graded or
+    reviewed on its own, which was a deliberate mark and not part of the sweep.
+    The shelf standing is cleared with it. Clearing a child instead never lands
+    here: that only drops a silent tick, so the parent's note is left untouched.
+
+    What becomes of the note is :func:`moviebuff.shelf_rows.retract`'s to decide,
+    as it is for the two shelves: a viewing of the last hour is a slip and takes
+    its note down with it, an older one is marked, keeps its note published and
+    tells the peers the subject has left the watched shelf. ``forget`` is the
+    member asking for the note to go anyway.
     """
     field = subject_field(subject)
     for watch in TvWatch.objects.filter(user=user, **{field: subject}):
-        # Deleting the subject-level viewing turns its note into a Delete; a bare
-        # tick has no note to delete, so a child sweep stays silent.
-        watch.delete()
+        retract(watch, forget=forget)
     _clear_bare_ticks_under(user, subject)
     if not isinstance(subject, TvEpisode):
         # Their own word goes first, because they are the one taking it back;
@@ -970,12 +1024,19 @@ def tick_episodes(user, episodes, watched_date=None):
             recompute_progress(user, season)
 
 
-def _tick_episodes(user, episodes, watched_date):
+def _tick_episodes(user, episodes, watched_date, *, source=SOURCE_MANUAL):
     """Ensure a plain viewing exists for each episode, without a note each.
 
     ``bulk_create`` is the whole point: it sends no ``post_save``, so a hundred
     episodes ticked at once raise no hundred activities. An episode already logged
     is left alone rather than stacked, the way :func:`quick_watch` treats one.
+
+    Where the mark above came from is carried down, so that a member's history
+    says a media server wrote these rather than claiming they typed them, and so
+    that whatever wrote them can find them again to take them back. The reference
+    is not carried with it: that names one item on the far side, one viewing of
+    it, and it is unique per member — twenty episodes cannot share the string
+    that makes a replayed event land on the row it already wrote.
     """
     episodes = list(episodes)
     if not episodes:
@@ -984,7 +1045,7 @@ def _tick_episodes(user, episodes, watched_date):
         TvWatch.objects.filter(user=user, episode__in=episodes).values_list("episode_id", flat=True)
     )
     missing = [
-        TvWatch(user=user, episode=episode, watched_date=watched_date)
+        TvWatch(user=user, episode=episode, watched_date=watched_date, source=source)
         for episode in episodes
         if episode.pk not in already
     ]
@@ -1000,22 +1061,47 @@ def _untick_episodes(user, episodes):
     TvWatch.objects.filter(user=user, episode__in=episodes, rating__isnull=True, review="").delete()
 
 
-def _clear_bare_ticks_under(user, subject):
-    """Drop the plain episode ticks below a show or a season, keeping deliberate ones.
+def _bare_ticks_under(user, subject):
+    """The plain episode ticks below a show or a season, and none of the deliberate ones.
 
-    A tick that published a note of its own is not part of the sweep, whatever it
+    A tick that published a note of its own is not part of any sweep, whatever it
     carries: somebody logged that episode and it said so on every server holding
-    it. Dropping it here fired a ``Delete`` for a post the member made themselves
-    — and taking a season out of "watched" is not them unsaying that they watched
+    it. Dropping one fires a ``Delete`` for a post the member made themselves —
+    and taking a season out of "watched" is not them unsaying that they watched
     episode one.
     """
     watches = TvWatch.objects.filter(
         user=user, rating__isnull=True, review="", activity__isnull=True
     )
     if isinstance(subject, TvShow):
-        watches.filter(episode__season__show=subject).delete()
-    elif isinstance(subject, TvSeason):
-        watches.filter(episode__season=subject).delete()
+        return watches.filter(episode__season__show=subject)
+    if isinstance(subject, TvSeason):
+        return watches.filter(episode__season=subject)
+    return TvWatch.objects.none()
+
+
+def _clear_bare_ticks_under(user, subject):
+    """Drop every plain episode tick below a show or a season."""
+    _bare_ticks_under(user, subject).delete()
+
+
+def clear_ticks_from(user, subject, source):
+    """Drop only the plain ticks one source swept in below a show or a season.
+
+    What a connection takes back is what it wrote, and never what the member did.
+    A mark arriving from their media server carries its own name down onto every
+    episode it ticks off, so the rows it is answerable for can be told from the
+    ones somebody sat and ticked here — which is the difference between undoing
+    an unwatch on the far side and quietly erasing an evening of theirs.
+
+    A tick with a reference on it is not part of any sweep either, whoever wrote
+    it. A sweep names the mark above and leaves the episodes below it unnamed —
+    one reference names one item on the far side, and twenty of them cannot share
+    it — so an episode carrying one of its own is an episode that was watched and
+    reported in its own right. Somebody unmarking a series months later is not
+    unsaying every episode of it they scrobbled along the way.
+    """
+    _bare_ticks_under(user, subject).filter(source=source, source_ref="").delete()
 
 
 def _upsert_subject_watch(user, subject, watched_date, rating, review, *, fill_only=False):

@@ -3,6 +3,7 @@
 from django.db.models import Avg, Count, F, OuterRef, Subquery
 
 from fedi.models import FediRemoteReview
+from moviebuff.shelf_rows import asks_before_retracting
 
 from .models import (
     PROVIDER_IMDB,
@@ -167,8 +168,12 @@ def movie_history(movie, user):
             "rating": entry.rating,
             "review": entry.review,
             "note_url": entry.ap_object_id,
+            "removed": entry.removed_at,
+            "asks": asks_before_retracting(entry),
         }
-        for entry in movie_diary(movie, user)
+        for entry in Watched.all_viewings.filter(movie=movie, user=user).order_by(
+            "-watched_date", "-pk"
+        )
     ]
     rows += [
         {
@@ -179,6 +184,8 @@ def movie_history(movie, user):
             "rating": None,
             "review": "",
             "note_url": entry.ap_object_id,
+            "removed": entry.removed_at,
+            "asks": asks_before_retracting(entry),
         }
         for entry in Watchlist.objects.filter(movie=movie, user=user)
     ]

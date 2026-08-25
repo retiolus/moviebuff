@@ -1,0 +1,180 @@
+"""What the tracking card offers, and where on the card it offers it.
+
+The two axes each have one control now — a chip that opens the states a member
+can move to, and a chip that toggles the watchlist — and the bare links that used
+to hang under the buttons are gone. These tests hold that shape: a state change is
+reachable in every standing, taking one back is kept apart from moving to another,
+and nothing that has not aired is offered a standing at all.
+"""
+
+from datetime import timedelta
+
+from django.contrib.auth.models import User
+from django.test import TestCase
+from django.urls import reverse
+from django.utils import timezone
+
+from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatchlist
+from tv.selectors import in_watchlist
+from tv.services import CORRECTION_WINDOW, set_progress, set_watched, set_watchlist
+
+
+class TrackingCardTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user("member", password="pass-for-tests")
+        self.client.force_login(self.user)
+        self.show = TvShow.objects.create(
+            tmdb_id=1, title="Show", first_air_date=timezone.localdate()
+        )
+        self.season = TvSeason.objects.create(show=self.show, season_number=1, episode_count=3)
+        for number in (1, 2, 3):
+            TvEpisode.objects.create(
+                season=self.season, episode_number=number, air_date=timezone.localdate()
+            )
+
+    def card(self):
+        return self.client.get(self.show.get_absolute_url()).content.decode()
+
+    def test_a_standing_is_named_even_when_there_is_none(self):
+        # The control says where a member stands, so it has to say something in
+        # the one state where it would otherwise vanish.
+        body = self.card()
+        self.assertIn("state-untracked", body)
+        self.assertIn("Not started", body)
+
+    def test_the_ways_to_change_a_standing_live_in_the_menu(self):
+        # They used to sit at the foot of the card as bare links, at the weight of
+        # nothing at all beside the buttons above them.
+        body = self.card()
+        self.assertIn("menu-disclosure", body)
+        self.assertIn("Start watching", body)
+
+    def test_nothing_unstarted_is_offered_a_way_to_give_up_on_it(self):
+        # Moving the standings into a menu is no licence to offer one nobody
+        # holds: there is no run to abandon before there is a run.
+        self.assertNotIn("Give up on it", self.card())
+
+    def test_a_run_under_way_is_offered_the_way_out_and_the_way_back(self):
+        set_progress(self.user, self.show, "watching")
+        body = self.card()
+        self.assertIn("state-watching", body)
+        self.assertIn("Give up on it", body)
+        # Saying something else and saying nothing at all are different things,
+        # and the second is the one that needs a divider in front of it.
+        self.assertIn("Clear your tracking", body)
+        self.assertIn("dropdown-divider", body)
+        self.assertNotIn("Start watching", body)
+
+    def test_a_series_given_up_on_is_offered_the_way_back(self):
+        set_progress(self.user, self.show, "dropped")
+        body = self.card()
+        self.assertIn("state-dropped", body)
+        self.assertIn("Resume watching", body)
+        self.assertNotIn("Give up on it", body)
+
+    def test_a_watched_series_is_offered_no_run_to_be_in(self):
+        # Watched is not a stage of a run; the only move left is to take it back.
+        set_watched(self.user, self.show, episodes_watched=list(self.season.episodes.all()))
+        body = self.card()
+        self.assertIn("Remove from watched", body)
+        self.assertNotIn("Give up on it", body)
+        self.assertNotIn("Clear your tracking", body)
+
+    def test_the_two_axes_are_two_chips_and_not_a_paragraph(self):
+        # A series can be under way and still on the list — right for a rewatch —
+        # and the two chips say so where an alert used to explain it in a sentence.
+        set_progress(self.user, self.show, "watching")
+        set_watchlist(self.user, self.show)
+        body = self.card()
+        self.assertIn("state-watching", body)
+        self.assertIn("state-watchlist", body)
+        self.assertIn("Take it off your watchlist", body)
+        self.assertNotIn("still on your watchlist", body)
+
+    def test_nothing_unaired_is_offered_a_standing_to_be_in(self):
+        later = timezone.localdate() + timedelta(days=30)
+        unaired = TvShow.objects.create(tmdb_id=2, title="Later", first_air_date=later)
+        TvSeason.objects.create(show=unaired, season_number=1, episode_count=1)
+        body = self.client.get(unaired.get_absolute_url()).content.decode()
+        self.assertIn("state-untracked", body)
+        self.assertNotIn("Start watching", body)
+        self.assertNotIn("Give up on it", body)
+        # Meaning to watch it is exactly what one does with something still to come.
+        self.assertIn("Add to watchlist", body)
+
+
+class RetractionTests(TestCase):
+    """What a shelf asks before it lets go of something that was published."""
+
+    def setUp(self):
+        self.user = User.objects.create_user("member", password="pass-for-tests")
+        self.client.force_login(self.user)
+        self.show = TvShow.objects.create(
+            tmdb_id=1, title="Show", first_air_date=timezone.localdate()
+        )
+        TvSeason.objects.create(show=self.show, season_number=1, episode_count=2)
+
+    def age_out(self, entry, note="https://example.com/notes/1"):
+        """Make a row old enough, and published enough, to be worth asking about."""
+        column = "added_date" if hasattr(entry, "added_date") else "updated_at"
+        long_ago = timezone.now() - CORRECTION_WINDOW - timedelta(minutes=1)
+        type(entry).objects.filter(pk=entry.pk).update(**{column: long_ago, "ap_object_id": note})
+        entry.refresh_from_db()
+        return entry
+
+    def confirm_url(self, axis):
+        return reverse("tv_retract", args=[axis, "show", self.show.id])
+
+    def test_a_fresh_gesture_is_never_worth_a_question(self):
+        set_watchlist(self.user, self.show)
+        self.assertEqual(self.client.get(self.confirm_url("watchlist")).status_code, 404)
+
+    def test_a_gesture_that_carries_no_note_is_never_worth_a_question(self):
+        # A row an import wrote, or one older than federation itself: there is no
+        # post to decide about, so the question would be a page about nothing.
+        entry = set_watchlist(self.user, self.show)
+        TvWatchlist.objects.filter(pk=entry.pk).update(
+            added_date=timezone.now() - CORRECTION_WINDOW - timedelta(minutes=1),
+            ap_object_id="",
+        )
+        self.assertEqual(self.client.get(self.confirm_url("watchlist")).status_code, 404)
+
+    def test_an_old_published_gesture_asks_about_its_post(self):
+        self.age_out(set_watchlist(self.user, self.show))
+        response = self.client.get(self.confirm_url("watchlist"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "keep the post")
+        self.assertContains(response, "delete the post")
+
+    def test_keeping_the_post_moves_the_shelf_and_leaves_the_row_as_history(self):
+        entry = self.age_out(set_watchlist(self.user, self.show))
+        self.client.post(self.confirm_url("watchlist"), {"keep": "1"})
+        entry.refresh_from_db()
+        self.assertIsNotNone(entry.removed_at)
+        self.assertFalse(in_watchlist(self.user, self.show))
+
+    def test_asking_for_the_post_to_go_destroys_the_row_with_it(self):
+        entry = self.age_out(set_watchlist(self.user, self.show))
+        self.client.post(self.confirm_url("watchlist"), {"forget": "1"})
+        self.assertFalse(TvWatchlist.objects.filter(pk=entry.pk).exists())
+
+    def test_the_standing_asks_on_its_own_axis(self):
+        self.age_out(set_progress(self.user, self.show, "watching"))
+        response = self.client.get(self.confirm_url("progress"))
+        self.assertEqual(response.status_code, 200)
+        self.client.post(self.confirm_url("progress"), {"keep": "1"})
+        row = TvProgress.objects.get(user=self.user, show=self.show, removed_at__isnull=False)
+        self.assertEqual(row.state, "watching")
+
+    def test_the_card_sends_an_old_gesture_to_the_question(self):
+        self.age_out(set_watchlist(self.user, self.show))
+        body = self.client.get(self.show.get_absolute_url()).content.decode()
+        self.assertIn(self.confirm_url("watchlist"), body)
+
+    def test_an_unknown_shelf_is_not_a_shelf(self):
+        self.assertEqual(
+            self.client.get(
+                reverse("tv_retract", args=["bogus", "show", self.show.id])
+            ).status_code,
+            404,
+        )

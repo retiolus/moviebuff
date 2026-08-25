@@ -10,7 +10,6 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
-from django.core.cache import cache
 from django.db.models import Count, F
 from django.db.models.functions import Coalesce
 from django.http import Http404, HttpResponse, JsonResponse, StreamingHttpResponse
@@ -57,6 +56,7 @@ from moviebuff.shelves import (
     read_shelf,
     shelf_view,
 )
+from moviebuff.throttle import within_budget
 from movies.models import Movie
 from users.models import get_or_create_profile
 
@@ -81,6 +81,8 @@ from .services.notes import note_document
 from .services.reactions import put_mark, take_mark
 from .services.remote_sync import actor_defaults, sync_is_due
 from .services.replies import local_note_activity, post_reply, withdraw_reply
+from .services.standings import shelf_items
+from .services.tv import WIRE_TO_SHELF_STATE
 from .shelves import peer_shelves
 from .tasks import (
     _queue,
@@ -1185,6 +1187,42 @@ def _follow_collection_page(request, username, *, kind):
     )
 
 
+def shelf(request, username, shelf):
+    """Serve one member's shelf as the collection of what is on it right now.
+
+    The other half of a mark's federation, and the half a note stream cannot
+    carry: a note says what somebody said on a day, this says where they stand
+    today. A peer that has missed activities, or has never seen any, reads the
+    whole standing here in one fetch instead of replaying a timeline and hoping.
+
+    Unpaginated on purpose: a shelf is a standing, and a standing that needs
+    paging through is one nobody can act on. It is the smallest document that
+    answers the question, so it stays cheap enough to refetch.
+    """
+    if not settings.ACTIVITYPUB_ENABLED:
+        raise Http404
+    shelf_state = WIRE_TO_SHELF_STATE.get(shelf)
+    if shelf_state is None:
+        raise Http404("No such shelf")
+    user = get_object_or_404(get_user_model(), username=username)
+    profile = getattr(user, "userprofile", None)
+    # A member who publishes nothing has no public standing either: the shelf is
+    # served empty rather than made a way around their own setting.
+    items = shelf_items(user, shelf_state) if profile and profile.fedi_enabled else []
+    url = absolute_url(reverse("shelf", args=[username, shelf]))
+    data = {
+        "@context": ["https://www.w3.org/ns/activitystreams"],
+        "id": url,
+        "type": "OrderedCollection",
+        "attributedTo": absolute_url(reverse("actor", args=[username])),
+        "totalItems": len(items),
+        "orderedItems": items,
+    }
+    response = JsonResponse(data, content_type="application/activity+json")
+    response["Vary"] = "Accept"
+    return response
+
+
 def followers(request, username):
     """Return a paginated followers collection for a local user."""
     if not settings.ACTIVITYPUB_ENABLED:
@@ -1776,12 +1814,8 @@ def _inbox_refusal(request):
     if len(request.body) > settings.FEDI_INBOX_MAX_BODY:
         return HttpResponse(status=413)
     ip = request.META.get("REMOTE_ADDR", "")
-    if ip:
-        key = f"fedi:inbox:{ip}"
-        count = cache.get(key, 0)
-        if count >= settings.FEDI_INBOX_RATELIMIT:
-            return HttpResponse(status=429)
-        cache.set(key, count + 1, 60)
+    if not within_budget("fedi:inbox", ip, settings.FEDI_INBOX_RATELIMIT):
+        return HttpResponse(status=429)
     if "Signature" not in request.headers:
         return HttpResponse(status=401)
     try:

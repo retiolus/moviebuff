@@ -11,9 +11,11 @@ but one. Takes `row`.{% endcomment %}
   <form method="post" action="{% url 'tv_delete_watch' row.id %}">{% csrf_token %}
     <button class="btn btn-link btn-sm p-0 align-baseline link-danger">{% translate "Delete" %}</button>
   </form>
-{% elif row.kind == 'watchlist' %}
-  {% comment %}Taking it off the list is silent: the post stays where it was
-  published, which is why the link beside this outlives the row.{% endcomment %}
+{% elif row.kind == 'watchlist' and not row.removed %}
+  {% comment %}Taking it off the list leaves the post where it was published,
+  which is why the link beside this outlives the row — and why a row already
+  taken back offers nothing: it has left the shelf, and the post is not this
+  control's to touch.{% endcomment %}
   <form method="post" action="{% url 'tv_watchlist_remove' row.action_level row.action_id %}">{% csrf_token %}
     <button class="btn btn-link btn-sm p-0 align-baseline link-danger">{% translate "Remove from watchlist" %}</button>
   </form>
@@ -23,7 +25,7 @@ but one. Takes `row`.{% endcomment %}
   is rewritten when they are. So it offers the way in, and nothing to delete.
   {% endcomment %}
   <a href="{{ row.url }}">{% translate "See what was watched" %}</a>
-{% elif row.kind == 'progress' %}
+{% elif row.kind == 'progress' and not row.removed %}
   <form method="post" action="{% url 'tv_clear_progress' row.action_level row.action_id %}">{% csrf_token %}
     <button class="btn btn-link btn-sm p-0 align-baseline link-danger">{% translate "Delete" %}</button>
   </form>

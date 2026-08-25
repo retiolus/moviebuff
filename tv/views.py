@@ -16,7 +16,7 @@ from django.db.models import Count
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from django.utils import timezone
+from django.utils import formats, timezone
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 from django.views.decorators.vary import vary_on_headers
@@ -35,6 +35,7 @@ from .selectors import (
     member_rating,
     new_episodes_for,
     own_rating,
+    progress_entry,
     progress_state,
     remote_rating,
     remote_reviews,
@@ -44,8 +45,10 @@ from .selectors import (
     subject_reviews,
     watch_diary,
     watched_episode_counts,
+    watchlist_entry,
 )
 from .services import (
+    asks_before_retracting,
     carry_completion_up,
     clear_progress,
     clear_watchlist,
@@ -55,10 +58,12 @@ from .services import (
     leave_watch_session,
     quick_watch,
     recompute_progress,
+    retract,
     set_progress,
     set_watched,
     set_watchlist,
     show_more_at,
+    stated_at,
     tv_rating_strip,
     tv_ratings_fetch,
     unmark_watched,
@@ -140,6 +145,7 @@ def tv_show(request, show_id):
             "seasons": seasons,
             "state": state,
             "in_watchlist": in_watchlist(request.user, show),
+            **_retract_flags(request.user, show),
             "progress_watched": watched,
             "progress_total": total,
             "own_log": _own_log(request, show),
@@ -194,6 +200,7 @@ def tv_season(request, show_id, season_number):
             "subject_id": season.id,
             "state": state,
             "in_watchlist": in_watchlist(request.user, season),
+            **_retract_flags(request.user, season),
             "progress_watched": watched,
             "progress_total": total,
             "own_log": _own_log(request, season),
@@ -233,6 +240,7 @@ def tv_episode(request, episode_id):
             "subject_id": episode.id,
             "state": None,
             "in_watchlist": False,
+            **_retract_flags(request.user, episode),
             "not_out": not has_aired(episode),
             "own_log": _own_log(request, episode),
             "own_rating": own_rating(request.user, episode),
@@ -295,6 +303,82 @@ def tv_clear_progress(request, level, subject_id):
 
 
 @login_required
+def tv_retract(request, axis, level, subject_id):
+    """Ask what becomes of the post before an old gesture comes off a shelf.
+
+    The shelf moves either way — that is what the member pressed — so the only
+    answer this collects is whether the note it published goes with it. A gesture
+    young enough to still be a slip never gets here: the card sends those straight
+    to the endpoints below, which take the post down without asking.
+    """
+    subject = _get_container(level, subject_id)
+    entry, clear = _AXES.get(axis, (None, None))
+    if entry is None:
+        raise Http404("No such shelf")
+    row = entry(request.user, subject)
+    if not asks_before_retracting(row):
+        raise Http404("Nothing here needs confirming")
+    if request.method != "POST":
+        return render(
+            request,
+            "moviebuff/retract_confirm.html",
+            _retract_context(axis, level, subject_id, subject, row),
+        )
+    clear(request.user, subject, forget=bool(request.POST.get("forget")))
+    messages.success(
+        request,
+        _("Taken off, and the post deleted.")
+        if request.POST.get("forget")
+        else _("Taken off. Your post stays where it was published."),
+    )
+    return redirect(_subject_url(subject))
+
+
+def _retract_flags(user, subject):
+    """Whether each axis asks before it lets go, for the card to draw the right control.
+
+    Read here rather than in the template, because the answer is about the row's
+    age and the note it published — neither of which a template has any business
+    working out.
+    """
+    if not user.is_authenticated:
+        return {"watchlist_asks": False, "progress_asks": False, "watched_asks": False}
+    if not user.is_authenticated:
+        return {"watchlist_asks": False, "progress_asks": False, "watched_asks": False}
+    return {
+        "watchlist_asks": asks_before_retracting(watchlist_entry(user, subject)),
+        "progress_asks": asks_before_retracting(progress_entry(user, subject)),
+        "watched_asks": asks_before_retracting(logged_watch(subject, user)),
+    }
+
+
+# Which row a shelf's name reaches, and what takes it back. Two axes, one page.
+_AXES = {
+    "watchlist": (watchlist_entry, clear_watchlist),
+    "progress": (progress_entry, clear_progress),
+}
+
+
+def _retract_context(axis, level, subject_id, subject, row):
+    label = _subject_label(subject)
+    if axis == "watchlist":
+        title = _("Take it off your watchlist")
+        question = _("Take %(label)s off your watchlist?") % {"label": label}
+    else:
+        title = _("Clear your tracking")
+        question = _("Clear your tracking of %(label)s?") % {"label": label}
+    return {
+        "action": reverse("tv_retract", args=[axis, level, subject_id]),
+        "stylesheet": "tv/tv.css",
+        "title": title,
+        "question": question,
+        "published_on": formats.date_format(timezone.localtime(stated_at(row)), "DATE_FORMAT"),
+        "back_url": _subject_url(subject),
+        "trail": _subject_trail(subject),
+    }
+
+
+@login_required
 @require_POST
 def tv_watchlist_add(request, level, subject_id):
     """Put a show or a season on the member's watchlist — the intention axis."""
@@ -349,7 +433,7 @@ def tv_edit_watch(request, watch_id):
 def tv_delete_watch(request, watch_id):
     entry = get_object_or_404(TvWatch, id=watch_id, user=request.user)
     subject = entry.subject
-    entry.delete()
+    retract(entry, forget=bool(request.POST.get("forget")))
     # One fewer episode seen is a fact about the season and the series too.
     recompute_progress(request.user, subject)
     messages.success(request, _("Viewing removed."))
@@ -430,9 +514,13 @@ def tv_unmark_watched(request, level, subject_id):
     that works with scripting off.
     """
     subject = _get_subject(level, subject_id)
+    # Two different things can be at stake, and either is worth asking about: what
+    # the member wrote, which the sweep would take with it, and the post their
+    # mark published, which is out there being read.
+    asks_about_the_post = asks_before_retracting(logged_watch(subject, request.user))
     if request.method != "POST":
         deliberate = _deliberate_viewings(request.user, subject)
-        if not deliberate:
+        if not deliberate and not asks_about_the_post:
             raise Http404("Nothing here needs confirming")
         return render(
             request,
@@ -444,10 +532,17 @@ def tv_unmark_watched(request, level, subject_id):
                 "trail": _subject_trail(subject),
                 "back_url": _subject_url(subject),
                 "viewings": deliberate,
+                "asks_about_the_post": asks_about_the_post,
             },
         )
-    unmark_watched(request.user, subject)
-    messages.success(request, _("Removed from watched."))
+    forget = bool(request.POST.get("forget"))
+    unmark_watched(request.user, subject, forget=forget)
+    messages.success(
+        request,
+        _("Taken off, and the post deleted.")
+        if forget
+        else _("Taken off. Your post stays where it was published."),
+    )
     return redirect(_subject_url(subject))
 
 

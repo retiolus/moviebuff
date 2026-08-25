@@ -82,6 +82,18 @@ class ProgressActionTests(TestCase):
         self.client.post(reverse("tv_clear_progress", args=["show", self.show.id]))
         self.assertFalse(TvProgress.objects.filter(user=self.user, show=self.show).exists())
 
+    def test_clearing_leaves_behind_what_the_ticked_episodes_still_say(self):
+        # Unsaying one's own words is not unticking one's own episodes. The card
+        # read "not started" over a bar reading one of three, because clearing
+        # took the row away and nothing asked the count what was left.
+        quick_watch(self.user, self.episode)
+        set_progress(self.user, self.show, TvProgress.DROPPED)
+        self.client.post(reverse("tv_clear_progress", args=["show", self.show.id]))
+        row = TvProgress.objects.get(user=self.user, show=self.show)
+        self.assertEqual(row.state, TvProgress.WATCHING)
+        # Counted, not declared: nothing was published, and the next tick may move it.
+        self.assertTrue(row.derived)
+
     def test_an_unknown_state_is_refused(self):
         self.client.post(
             reverse("tv_set_progress", args=["show", self.show.id]), {"state": "bogus"}

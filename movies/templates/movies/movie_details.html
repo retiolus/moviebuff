@@ -142,9 +142,16 @@
                   {% endif %}
 
                   {% if in_watchlist %}
-                    <form method="post" action="{% url 'remove_watchlist' movie.id %}">{% csrf_token %}
-                      <button class="btn btn-outline-secondary btn-sm w-100">{% translate "Remove from watchlist" %}</button>
-                    </form>
+                    {% comment %}A list entry old enough to have been read asks
+                    what becomes of its post before it goes; a slip of the last
+                    hour takes its post with it in one press.{% endcomment %}
+                    {% if watchlist_asks %}
+                      <a class="btn btn-outline-secondary btn-sm w-100" href="{% url 'retract_watchlist' movie.id %}">{% translate "Remove from watchlist" %}…</a>
+                    {% else %}
+                      <form method="post" action="{% url 'remove_watchlist' movie.id %}">{% csrf_token %}
+                        <button class="btn btn-outline-secondary btn-sm w-100">{% translate "Remove from watchlist" %}</button>
+                      </form>
+                    {% endif %}
                   {% else %}
                     <form method="post" action="{% url 'add_watchlist' movie.id %}">{% csrf_token %}
                       <button class="btn btn-outline-secondary btn-sm w-100">{% translate "Add to watchlist" %}</button>

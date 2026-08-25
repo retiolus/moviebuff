@@ -31,6 +31,7 @@ from moviebuff.ratings import (
     tmdb_badge,
     tmdb_movie_url,
 )
+from moviebuff.shelf_rows import retract
 
 from .models import (
     CANONICAL_PROVIDERS,
@@ -546,3 +547,42 @@ def warm_movie_ratings(movie):
     external = any(b["source"] != "tmdb" for b in badges)
     cache.set(key, badges, CACHE_TTL if external else MISS_TTL)
     return badges
+
+
+# --- The watchlist: one intention, and the rule for taking it back ----------
+
+
+def shelve_movie(user, movie):
+    """Put a film on ``user``'s watchlist, idempotently.
+
+    A row the member took back is not in the way: putting it back is a second
+    gesture and gets a second row, so the first stays where it is, marked and
+    dated, as the history and as whatever its note is still doing on other
+    servers.
+    """
+    entry = Watchlist.objects.live().filter(user=user, movie=movie).first()
+    if entry is None:
+        entry = Watchlist.objects.create(user=user, movie=movie)
+    return entry
+
+
+def unshelve_movie(user, movie, *, forget=False):
+    """Take a film off ``user``'s watchlist, by the shelf rule every shelf obeys.
+
+    A slip caught inside the correction window takes its note down with it; past
+    that the row is marked and the note stays published, and the peers are told
+    the film has left the shelf. See :mod:`moviebuff.shelf_rows`.
+    """
+    for entry in Watchlist.objects.live().filter(user=user, movie=movie):
+        retract(entry, forget=forget)
+
+
+def unlog_movie(user, movie, *, forget=False):
+    """Take a film back out of watched, by the rule every shelf here obeys.
+
+    A viewing of the last hour is a slip and takes its note down with it; an older
+    one stops counting anywhere, keeps its note published, and tells the peers the
+    film has left the watched shelf. See :mod:`moviebuff.shelf_rows`.
+    """
+    for entry in Watched.objects.filter(user=user, movie=movie):
+        retract(entry, forget=forget)

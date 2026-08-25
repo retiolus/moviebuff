@@ -1,12 +1,27 @@
 {% load i18n tv_tags %}
 {% comment %}
 A member's standing on a subject and the ways to change it, shaped like the film
-log card. Front and centre are the watchlist and the watched picker (a dialog
-where there is script, its own page otherwise). "Watching" and "Dropped" are
-secondary and offered only once they mean something — never a bare "give up" on a
-show not started. A season watched through its show carries no shelf of its own,
-so `is_watched` reads a complete progress as watched too. `not_out` withdraws
-every way of claiming to have seen something the catalogue has not released.
+log card.
+
+Two axes, and one control each, side by side on a single line so that the card
+says what it is about before it says what can be done: where the member stands
+(a chip that opens the states it can move to) and whether they mean to watch it
+(a chip that toggles the watchlist). Under them, the run so far, the grade, and
+the one action worth a button of its own — the watched picker, a dialog where
+there is script and its own page otherwise.
+
+The states that are not a shelf live in the chip's menu, not under the card.
+Giving up on a series and wiping a standing off used to sit at the foot as two
+bare links, at the same weight as each other and at no weight at all next to the
+buttons above them: one is a statement about the watching, the other takes the
+statement back, and neither is something a reader looks for often enough to
+spend a row of the card on. A menu on the thing they change is where they belong,
+which is also where the post card already keeps everything it does not show.
+
+`not_out` withdraws every way of claiming to have seen something the catalogue
+has not released. A season watched through its show carries no shelf of its own,
+so `is_watched` reads a complete progress as watched too.
+
 Reads level, subject_id, state, in_watchlist, is_watched, not_out, own_log,
 own_rating, progress_watched, progress_total, new_episodes and history.
 {% endcomment %}
@@ -15,12 +30,140 @@ own_rating, progress_watched, progress_total, new_episodes and history.
     <h2 id="tv-log-title" class="tv-section-title mb-3">{% translate "Your tracking" %}</h2>
 
     {% if user.is_authenticated %}
+      {% comment %}An episode has neither axis: it is watched or it is not, which
+      the button below says on its own.{% endcomment %}
       {% if level != 'episode' %}
-        {% if is_watched %}
-          <div class="mb-3">{% include 'moviebuff/partials/state_badge.html' with state='watched' %}</div>
-        {% elif state %}
-          <div class="mb-3">{% include 'moviebuff/partials/state_badge.html' with state=state %}</div>
-        {% endif %}
+        <div class="tv-standing mb-3">
+          {% if is_watched %}{% translate "Watched" context "activity badge" as standing_label %}
+          {% elif state == 'watching' %}{% translate "Watching" context "activity badge" as standing_label %}
+          {% elif state == 'dropped' %}{% translate "Dropped" context "activity badge" as standing_label %}
+          {% else %}{% translate "Not started" context "activity badge" as standing_label %}{% endif %}
+
+          {% comment %}Nothing that has not come out can be under way, given up on
+          or seen, so there is no state to move to and the chip is the badge
+          alone. It still says where the member stands, which is the half of the
+          control that is never wrong.{% endcomment %}
+          {% if not_out %}
+            <span class="tv-standing-chip">
+              {% if is_watched %}{% include 'moviebuff/partials/state_badge.html' with state='watched' %}
+              {% else %}{% include 'moviebuff/partials/state_badge.html' with state='untracked' %}{% endif %}
+            </span>
+          {% else %}
+            <details class="menu-disclosure tv-standing-menu">
+              <summary class="tv-standing-chip" title="{% translate 'Change where you stand' %}">
+                {% if is_watched %}{% include 'moviebuff/partials/state_badge.html' with state='watched' %}
+                {% elif state == 'watching' %}{% include 'moviebuff/partials/state_badge.html' with state='watching' %}
+                {% elif state == 'dropped' %}{% include 'moviebuff/partials/state_badge.html' with state='dropped' %}
+                {% else %}{% include 'moviebuff/partials/state_badge.html' with state='untracked' %}{% endif %}
+                <i class="bi bi-chevron-down tv-standing-caret" aria-hidden="true"></i>
+                <span class="visually-hidden">{% blocktranslate %}Where you stand: {{ standing_label }}. Change it{% endblocktranslate %}</span>
+              </summary>
+              <div class="dropdown-menu">
+                {% if not is_watched %}
+                  {% if state != 'watching' %}
+                    <form method="post" action="{% url 'tv_set_progress' level subject_id %}">{% csrf_token %}
+                      <input type="hidden" name="state" value="watching">
+                      <button class="dropdown-item">
+                        <i class="bi bi-play-circle state-ink-watching" aria-hidden="true"></i>
+                        {% if state == 'dropped' %}{% translate "Resume watching" %}{% else %}{% translate "Start watching" %}{% endif %}
+                      </button>
+                    </form>
+                  {% endif %}
+                  {% comment %}Only a run under way can be given up on. A bare
+                  "give up" on a series nobody has started is not a standing
+                  anybody holds, and the card refused to offer it long before the
+                  menu was where it lived.{% endcomment %}
+                  {% if state == 'watching' %}
+                    <form method="post" action="{% url 'tv_set_progress' level subject_id %}">{% csrf_token %}
+                      <input type="hidden" name="state" value="dropped">
+                      <button class="dropdown-item">
+                        <i class="bi bi-x-circle state-ink-dropped" aria-hidden="true"></i>
+                        {% translate "Give up on it" %}
+                      </button>
+                    </form>
+                  {% endif %}
+                {% endif %}
+
+                {% comment %}Taking a standing back, kept apart from moving to one:
+                a divider is the whole difference between saying something else and
+                saying nothing at all.{% endcomment %}
+                {% if is_watched or state %}
+                  <div class="dropdown-divider"></div>
+                {% endif %}
+                {% if is_watched %}
+                  {% comment %}A grade or a review would go with the sweep, so that
+                  case asks first, on its own page. A bare mark comes off in one
+                  press.{% endcomment %}
+                  {% if own_log.rating is not None or own_log.review or watched_asks %}
+                    <a class="dropdown-item text-danger" href="{% url 'tv_unmark_watched' level subject_id %}">
+                      <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>{% translate "Remove from watched" %}…
+                    </a>
+                  {% else %}
+                    <form method="post" action="{% url 'tv_unmark_watched' level subject_id %}">{% csrf_token %}
+                      <button class="dropdown-item text-danger">
+                        <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>{% translate "Remove from watched" %}
+                      </button>
+                    </form>
+                  {% endif %}
+                {% elif state %}
+                  {% comment %}A standing old enough to have been read by somebody
+                  asks what becomes of its post before it goes; a slip of the last
+                  hour takes its post with it in one press.{% endcomment %}
+                  {% if progress_asks %}
+                    <a class="dropdown-item text-danger" href="{% url 'tv_retract' 'progress' level subject_id %}">
+                      <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>{% translate "Clear your tracking" %}…
+                    </a>
+                  {% else %}
+                    <form method="post" action="{% url 'tv_clear_progress' level subject_id %}">{% csrf_token %}
+                      <button class="dropdown-item text-danger">
+                        <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>{% translate "Clear your tracking" %}
+                      </button>
+                    </form>
+                  {% endif %}
+                {% endif %}
+              </div>
+            </details>
+          {% endif %}
+
+          {% comment%}The other axis, and the reason it is a chip beside the first
+          rather than a button under it: a series can sit on the list and be under
+          way at once — right for a rewatch, baffling as a sentence — and two
+          chips side by side say so without a paragraph explaining it.{% endcomment %}
+          {% if in_watchlist %}
+            {% translate "Take it off your watchlist" as watchlist_label %}
+            {% if watchlist_asks %}
+              <a class="tv-standing-chip" href="{% url 'tv_retract' 'watchlist' level subject_id %}" title="{{ watchlist_label }}">
+                <span class="state-badge state-watchlist">
+                  <i class="bi bi-bookmark-fill" aria-hidden="true"></i>
+                  <span class="state-badge-label">{% translate "Watchlist" context "activity badge" %}</span>
+                </span>
+                <span class="visually-hidden">{{ watchlist_label }}</span>
+              </a>
+            {% else %}
+              <form method="post" action="{% url 'tv_watchlist_remove' level subject_id %}">{% csrf_token %}
+                <button class="tv-standing-chip" aria-pressed="true" title="{{ watchlist_label }}">
+                  <span class="state-badge state-watchlist">
+                    <i class="bi bi-bookmark-fill" aria-hidden="true"></i>
+                    <span class="state-badge-label">{% translate "Watchlist" context "activity badge" %}</span>
+                  </span>
+                  <span class="visually-hidden">{{ watchlist_label }}</span>
+                </button>
+              </form>
+            {% endif %}
+          {% else %}
+            {% if is_watched %}{% translate "Watch it again" as watchlist_label %}
+            {% else %}{% translate "Add to watchlist" as watchlist_label %}{% endif %}
+            <form method="post" action="{% url 'tv_watchlist_add' level subject_id %}">{% csrf_token %}
+              <button class="tv-standing-chip" aria-pressed="false" title="{{ watchlist_label }}">
+                <span class="state-badge state-untracked">
+                  <i class="bi bi-bookmark" aria-hidden="true"></i>
+                  <span class="state-badge-label">{% translate "Watchlist" context "activity badge" %}</span>
+                </span>
+                <span class="visually-hidden">{{ watchlist_label }}</span>
+              </button>
+            </form>
+          {% endif %}
+        </div>
       {% endif %}
 
       {% comment %}A bar is for a run under way. A subject the member marked
@@ -40,20 +183,6 @@ own_rating, progress_watched, progress_total, new_episodes and history.
         </div>
       {% endif %}
 
-      {% if in_watchlist and state == 'watching' %}
-        {% comment %}Two axes means a series can sit on the list and be under way
-        at once, which is right for a rewatch and clutter for everything else. So
-        it is offered, never done: taking it off the list says nothing on the wire,
-        and leaving it there is a perfectly good answer.{% endcomment %}
-        <div class="alert alert-light border d-flex align-items-center gap-2 py-2 px-3 small mb-3" role="status">
-          <i class="bi bi-bookmark flex-shrink-0" aria-hidden="true"></i>
-          <span class="me-auto">{% translate "You have started this, and it is still on your watchlist." %}</span>
-          <form method="post" action="{% url 'tv_watchlist_remove' level subject_id %}">{% csrf_token %}
-            <button class="btn btn-link btn-sm p-0 fw-semibold text-nowrap">{% translate "Take it off" %}</button>
-          </form>
-        </div>
-      {% endif %}
-
       {% if new_episodes %}
         {# A finished show that has aired more since: nudge, never a silent lie. #}
         <div class="alert alert-info d-flex align-items-center gap-2 py-2 px-3 small mb-3" role="status">
@@ -65,10 +194,10 @@ own_rating, progress_watched, progress_total, new_episodes and history.
       {% endif %}
 
       <div class="d-flex align-items-center justify-content-between border-top pt-3 mt-3 mb-3">
-        <span class="small text-secondary">{% translate "Your rating" %}</span>
         {% comment %}Their own grade folded up their own tree, not the one viewing
         on this subject: somebody who graded every episode of a series had rated
         it, and was told otherwise here while their poster card said 4.0.{% endcomment %}
+        <span class="small text-secondary">{% translate "Your rating" %}</span>
         {% if own_rating is not None %}
           <span>{% stars own_rating %} <span class="fw-semibold">{{ own_rating|floatformat:"-1" }}</span></span>
         {% else %}
@@ -81,7 +210,7 @@ own_rating, progress_watched, progress_total, new_episodes and history.
         watched — an air date in the future says plainly that nobody has seen it.
         A member who logged one before the broadcaster moved the date keeps every
         way back to their own entry, so the ways in are withdrawn only where there
-        is no entry to reach. The watchlist below stays either way: meaning to
+        is no entry to reach. The watchlist chip above stays either way: meaning to
         watch something is exactly what one does with an episode still to
         come.{% endcomment %}
         {% if not_out and not own_log %}
@@ -90,9 +219,6 @@ own_rating, progress_watched, progress_total, new_episodes and history.
             <span>{% translate "This is not out yet, so there is nothing to mark watched." %}</span>
           </div>
         {% else %}
-          {% comment %}The watched picker: a dialog with script, the picker page
-          without. Once watched, the same dialog is where a member edits or
-          reviews it.{% endcomment %}
           <a class="btn btn-primary" href="{% url 'tv_mark_watched' level subject_id %}"
              data-bs-toggle="modal" data-bs-target="#tv-mark-dialog">
             <i class="bi bi-check2-circle me-1" aria-hidden="true"></i>
@@ -106,64 +232,7 @@ own_rating, progress_watched, progress_total, new_episodes and history.
             </form>
           {% endif %}
         {% endif %}
-
-        {% if level != 'episode' %}
-          {% comment %}The watchlist is the other axis, not a stage of this one:
-          it says what the member means to watch, so a series they have already
-          seen can go back on it to be rewatched.{% endcomment %}
-          {% if in_watchlist %}
-            <form method="post" action="{% url 'tv_watchlist_remove' level subject_id %}">{% csrf_token %}
-              <button class="btn btn-outline-secondary btn-sm w-100">{% translate "Remove from watchlist" %}</button>
-            </form>
-          {% else %}
-            <form method="post" action="{% url 'tv_watchlist_add' level subject_id %}">{% csrf_token %}
-              <button class="btn btn-outline-secondary btn-sm w-100">
-                <i class="bi bi-bookmark me-1" aria-hidden="true"></i>
-                {% if is_watched %}{% translate "Watch it again" %}{% else %}{% translate "Add to watchlist" %}{% endif %}
-              </button>
-            </form>
-          {% endif %}
-        {% endif %}
       </div>
-
-      {% comment %}"Start watching" and "Give up on it" are standings about a run
-      that is under way, which a series nobody can have started yet has no
-      business offering.{% endcomment %}
-      {% if level != 'episode' and not not_out %}
-        <div class="d-flex flex-wrap gap-3 border-top pt-3 mt-3 small">
-          {% if is_watched %}
-            {% comment %}A grade or a review would go with the sweep, so that
-            case asks first, on its own page. A bare mark comes off in one
-            press.{% endcomment %}
-            {% if own_log.rating is not None or own_log.review %}
-              <a class="btn btn-link btn-sm p-0 text-secondary" href="{% url 'tv_unmark_watched' level subject_id %}">{% translate "Remove from watched" %}…</a>
-            {% else %}
-              <form method="post" action="{% url 'tv_unmark_watched' level subject_id %}">{% csrf_token %}
-                <button class="btn btn-link btn-sm p-0 text-secondary">{% translate "Remove from watched" %}</button>
-              </form>
-            {% endif %}
-          {% else %}
-            {% if state != 'watching' %}
-              <form method="post" action="{% url 'tv_set_progress' level subject_id %}">{% csrf_token %}
-                <input type="hidden" name="state" value="watching">
-                <button class="btn btn-link btn-sm p-0 text-secondary">
-                  {% if state == 'dropped' %}{% translate "Resume watching" %}{% else %}{% translate "Start watching" %}{% endif %}
-                </button>
-              </form>
-            {% else %}
-              <form method="post" action="{% url 'tv_set_progress' level subject_id %}">{% csrf_token %}
-                <input type="hidden" name="state" value="dropped">
-                <button class="btn btn-link btn-sm p-0 text-secondary">{% translate "Give up on it" %}</button>
-              </form>
-            {% endif %}
-            {% if state == 'watching' or state == 'dropped' %}
-              <form method="post" action="{% url 'tv_clear_progress' level subject_id %}">{% csrf_token %}
-                <button class="btn btn-link btn-sm p-0 text-secondary">{% translate "Remove from shelf" %}</button>
-              </form>
-            {% endif %}
-          {% endif %}
-        </div>
-      {% endif %}
 
       {% include 'moviebuff/components/log_history.html' with actions='tv/components/log_history_actions.html' %}
     {% else %}
