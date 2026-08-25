@@ -15,6 +15,7 @@ the way :mod:`requests` hands one over when the body is streamed.
 
 import json
 from unittest.mock import patch
+from urllib.parse import parse_qsl, urlparse
 
 from django.test import SimpleTestCase
 
@@ -93,13 +94,47 @@ class PagingTests(SimpleTestCase):
         self.assertEqual(items, [])
         self.assertEqual(len(sent.calls), 4)
 
-    def test_a_short_page_is_the_end_of_the_library(self):
+    def test_a_short_page_ends_the_question_it_answers_and_no_other(self):
+        # A library is asked for in several narrow questions rather than one wide
+        # one, so a short page is the end of that question. The stub answers all
+        # of them with the same film, which is also how the far side answers when
+        # something is both played and starred — and one film is what comes back.
         patcher, sent = answering(_Response(a_page({"Id": "a", "Type": "Movie"})))
         with patcher:
             items = a_connector().library("someone", page=5, cap=20)
 
         self.assertEqual(len(items), 1)
-        self.assertEqual(len(sent.calls), 1)
+        self.assertEqual(len(sent.calls), len(jellyfin_connector.LIBRARY_PASSES))
+
+    def test_what_is_asked_for_is_what_a_member_touched_rather_than_their_library(self):
+        # The whole of the fix: asking for everything meant tens of thousands of
+        # episode rows down a home uplink, nearly all of them thrown away here —
+        # and a cap that fell in an arbitrary place once a library was large.
+        patcher, sent = answering(_Response(a_page()))
+        with patcher:
+            a_connector().library("account-1")
+
+        asked = [dict(parse_qsl(urlparse(url).query)) for url, _kwargs in sent.calls]
+        self.assertTrue(all(urlparse(url).path.endswith("/Items") for url, _k in sent.calls))
+        self.assertTrue(all(one["userId"] == "account-1" for one in asked))
+        # Films are asked for twice, once each way a member can have touched one.
+        narrowed = [
+            (one["includeItemTypes"], one.get("isPlayed"), one.get("isFavorite")) for one in asked
+        ]
+        self.assertEqual(
+            narrowed,
+            [
+                ("Movie", "true", None),
+                ("Movie", None, "true"),
+                ("Series", None, None),
+                ("Season", None, None),
+                ("Episode", "true", None),
+            ],
+        )
+        # Seasons come down whole because a season's own row is the only thing
+        # that states how many episodes it holds — and without that, a run of
+        # played episodes would be a season that always looked finished.
+        self.assertIn("ChildCount", asked[3]["fields"])
 
     def test_an_answer_that_is_not_a_library_says_which_of_the_two_things_is_wrong(self):
         patcher, _sent = answering(_Response([b'{"Nothing": true}']))

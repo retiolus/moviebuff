@@ -72,7 +72,7 @@ import re
 import socket
 import threading
 import time
-from urllib.parse import quote, urlencode, urlparse
+from urllib.parse import urlencode, urlparse
 
 import requests
 
@@ -114,11 +114,44 @@ READ_CHUNK = 64 * 1024
 # well short of what a resolver left to itself would spend.
 RESOLVE_SECONDS = 5
 
-# Films, series and episodes are the three things this project has shelves for;
-# the fields are the ones matching needs and nothing else, because everything
+# The fields are the ones matching needs and nothing else, because everything
 # asked for here is paid for in bytes on somebody's home connection.
-ITEM_TYPES = "Movie,Series,Episode"
-ITEM_FIELDS = "ProviderIds,ParentIndexNumber,IndexNumber,ProductionYear"
+# ``ChildCount`` is the one that is not about matching: on a season row it is how
+# many episodes that season holds, which is the figure a run of played episodes
+# has to be counted against and which nothing else in the answer states.
+ITEM_FIELDS = "ProviderIds,ParentIndexNumber,IndexNumber,ProductionYear,ChildCount"
+
+# What is asked for, in the order it is asked for, and it is five narrow
+# questions rather than one wide one.
+#
+# The wide one used to be "everything in the library", which is mostly things
+# nobody has touched: a member with four hundred series has tens of thousands of
+# episode rows, of which the interesting ones are the ones they played. All of it
+# came down somebody's home uplink to be thrown away here, and — worse — the cap
+# that bounds this fell in whatever order the server happened to list things, so
+# a large library was truncated somewhere arbitrary and the viewings past that
+# point were silently missing.
+#
+# Narrowing has one trap, and the last two entries are the answer to it. A season
+# is watched when *every* episode of it has been played, so asking only for
+# played episodes would make every started season look finished — the count and
+# the total would be the same number. So the seasons are asked for in their own
+# right, where ``ChildCount`` states the total outright, and the played episodes
+# are counted against that. The series come down whole for a related reason: a
+# series only half watched is not itself played or starred, so no narrowed
+# question would return it, and without its row a season has no catalogue number
+# to be matched by. Both are the library's skeleton and are small beside its
+# episodes.
+#
+# The order is what the shared budget is spent in. If a library is large enough
+# to run out, what should survive is what a member is most likely to miss.
+LIBRARY_PASSES = (
+    {"includeItemTypes": "Movie", "isPlayed": "true"},
+    {"includeItemTypes": "Movie", "isFavorite": "true"},
+    {"includeItemTypes": "Series"},
+    {"includeItemTypes": "Season"},
+    {"includeItemTypes": "Episode", "isPlayed": "true"},
+)
 
 # Who this server says it is, sent with every call rather than only where it is
 # demanded. Jellyfin keeps these against the session a token belongs to and shows
@@ -509,47 +542,92 @@ class JellyfinConnector:
         return data if isinstance(data, dict) else None
 
     def library(self, user_id: str, *, page: int = PAGE_SIZE, cap: int = ITEM_CAP) -> list[dict]:
-        """Return every item in a member's library, as Jellyfin describes them.
+        """Return what a member has touched in their library, as Jellyfin describes it.
+
+        Not the library. What used to come back was every row a member could see,
+        of which the great majority is things they own and have never opened, and
+        the reading afterwards threw nearly all of it away. :data:`LIBRARY_PASSES`
+        says which five questions replace that one and why the last two are asked
+        without a narrowing.
 
         Paged, and stopping on the first page that comes back shorter than what
         was asked for, which is Jellyfin's way of saying there is no more. The
         cap is the real end of it: it bounds both the number of requests made to
         somebody's home server and the amount held here at once, and it is
-        applied by asking for less rather than by fetching and discarding.
+        applied by asking for less rather than by fetching and discarding. It is
+        shared across the five, because it is a bound on what this fetch costs
+        and not on what any one question does.
 
         What the cap counts is what the far side sent, not what was worth
         keeping, and the difference is the whole of why it is a bound at all. A
         server answering every page with two hundred things that are not library
         rows leaves nothing kept, and a cap counting kept rows would ask it again
         for ever.
+
+        Rows are deduplicated by the server's own id, since a film both played
+        and starred answers two of the questions and is one film either way. A
+        row that arrives without an id is kept as it is: it is not something this
+        has ever seen from a real server, and dropping it here would be a second
+        opinion about a judgement the reader downstream already makes.
         """
         page = max(1, min(page, cap))
         deadline = time.monotonic() + TOTAL_SECONDS
-        items: list[dict] = []
-        # Counted from what the server sent rather than from what was kept: an
-        # entry dropped just below still took up a place in Jellyfin's numbering,
-        # and asking from the wrong index would skip the item that followed it.
+        kept: list[dict] = []
+        seen: set[str] = set()
+        room = cap
+        for narrowing in LIBRARY_PASSES:
+            if room <= 0:
+                break
+            room -= self._gather(
+                user_id, narrowing, kept, seen, page=page, cap=room, deadline=deadline
+            )
+        return kept
+
+    def _gather(self, user_id, narrowing, kept, seen, *, page, cap, deadline) -> int:
+        """Read one of the five questions to its end, and say what it cost.
+
+        What it cost is what the server sent, not what was worth keeping — the
+        same figure the paging walks by, and the same reason: an entry passed
+        over still took up a place in Jellyfin's numbering, and asking from the
+        wrong index would skip the row that followed it.
+        """
         start = 0
         while start < cap:
             wanted = min(page, cap - start)
-            sent = self._page(user_id, start, wanted, deadline)
+            sent = self._page(user_id, narrowing, start, wanted, deadline)
             start += len(sent)
-            items.extend(entry for entry in sent if isinstance(entry, dict))
+            for entry in sent:
+                if not isinstance(entry, dict):
+                    continue
+                key = str(entry.get("Id") or "")
+                if key:
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                kept.append(entry)
             if len(sent) < wanted:
                 break
-        return items
+        return start
 
-    def _page(self, user_id: str, start: int, limit: int, deadline: float) -> list:
-        """Return one page as the server sent it, refusing anything that is not a library."""
+    def _page(self, user_id: str, narrowing: dict, start: int, limit: int, deadline: float) -> list:
+        """Return one page as the server sent it, refusing anything that is not a library.
+
+        Asked at ``/Items`` with the account named beside the rest. The address
+        this used to use, ``/Users/{id}/Items``, still answers but is marked
+        obsolete in Jellyfin and has been dropped from the published schema; the
+        account travelling as an ordinary parameter also takes it out of the path,
+        where it had to be escaped by hand.
+        """
         data = self._get(
-            f"/Users/{quote(str(user_id), safe='')}/Items",
+            "/Items",
             {
-                "Recursive": "true",
-                "IncludeItemTypes": ITEM_TYPES,
-                "Fields": ITEM_FIELDS,
+                "userId": user_id,
+                "recursive": "true",
+                "fields": ITEM_FIELDS,
                 "enableUserData": "true",
-                "StartIndex": start,
-                "Limit": limit,
+                "startIndex": start,
+                "limit": limit,
+                **narrowing,
             },
             deadline=deadline,
         )

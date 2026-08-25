@@ -68,6 +68,22 @@ def episode_row(
     }
 
 
+def season_row(series_id, *, number=1, episodes=None, **changes) -> dict:
+    """A season's own row, which is where the count of its episodes is stated."""
+    row = {
+        "Id": f"season{series_id[:8]}{number}",
+        "Name": f"Season {number}",
+        "Type": "Season",
+        "SeriesId": series_id,
+        "SeriesName": "Breaking Bad",
+        "IndexNumber": number,
+        "UserData": user_data(**changes),
+    }
+    if episodes is not None:
+        row["ChildCount"] = episodes
+    return row
+
+
 def dump(*items) -> io.BytesIO:
     """The answer as the server wraps it, count and all."""
     body = {"Items": list(items), "TotalRecordCount": len(items), "StartIndex": 0}
@@ -274,6 +290,90 @@ class SeasonTests(SimpleTestCase):
         )
 
         self.assertEqual(found[0].shelf, WATCHED)
+
+    def test_a_starred_episode_is_not_a_season_somebody_means_to_watch(self):
+        # Starring one episode says something about that episode. Read as an
+        # intention it put a whole season the member had never started onto their
+        # watchlist — which is what a library full of stars looked like on the
+        # import page: rows and rows of things they had never seen.
+        found = entries(
+            series_row("0" * 32, "Breaking Bad"),
+            episode_row("a" * 32, "0" * 32, "Ozymandias", season=5, number=14, IsFavorite=True),
+            episode_row("b" * 32, "0" * 32, "Granite State", season=5, number=15),
+        )
+
+        self.assertEqual(found, [])
+
+    def test_a_star_on_an_episode_of_a_season_in_progress_changes_nothing_either(self):
+        found = entries(
+            series_row("0" * 32, "Breaking Bad"),
+            episode_row("a" * 32, "0" * 32, "Ozymandias", season=5, number=14, Played=True),
+            episode_row("b" * 32, "0" * 32, "Granite State", season=5, number=15, IsFavorite=True),
+        )
+
+        self.assertEqual(found[0].shelf, "")
+        self.assertEqual((found[0].episodes_watched, found[0].episodes_total), (1, 2))
+
+    def test_a_show_is_still_something_a_star_says_you_mean_to_watch(self):
+        # The intention has not been taken away, it has been put where a member
+        # expresses one: on the show.
+        found = entries(series_row("0" * 32, "Breaking Bad", IsFavorite=True))
+
+        self.assertEqual(found[0].shelf, WATCHLIST)
+
+    def test_the_season_says_how_many_episodes_it_holds_and_the_count_is_read_off_it(self):
+        # What arrives from a fetch is the episodes the member *played*, so a
+        # season counted by its rows would be one that always looked finished.
+        found = entries(
+            series_row("0" * 32, "Breaking Bad"),
+            season_row("0" * 32, number=5, episodes=16),
+            episode_row("a" * 32, "0" * 32, "Ozymandias", season=5, number=14, Played=True),
+        )
+
+        self.assertEqual((found[0].episodes_watched, found[0].episodes_total), (1, 16))
+        self.assertEqual(found[0].shelf, "")
+
+    def test_a_season_whose_own_row_agrees_it_is_finished_says_so(self):
+        found = entries(
+            series_row("0" * 32, "Breaking Bad"),
+            season_row("0" * 32, number=5, episodes=2),
+            episode_row("a" * 32, "0" * 32, "Ozymandias", season=5, number=14, Played=True),
+            episode_row("b" * 32, "0" * 32, "Felina", season=5, number=16, Played=True),
+        )
+
+        self.assertEqual(found[0].shelf, WATCHED)
+        self.assertEqual(found[0].episode_numbers, (14, 16))
+
+    def test_a_season_stating_fewer_episodes_than_were_played_is_not_believed(self):
+        # A count above its own total is a season more than finished, which is
+        # not a thing. Whatever the row says, what was seen was seen.
+        found = entries(
+            series_row("0" * 32, "Breaking Bad"),
+            season_row("0" * 32, number=5, episodes=1),
+            episode_row("a" * 32, "0" * 32, "Ozymandias", season=5, number=14, Played=True),
+            episode_row("b" * 32, "0" * 32, "Felina", season=5, number=16, Played=True),
+        )
+
+        self.assertEqual((found[0].episodes_watched, found[0].episodes_total), (2, 2))
+
+    def test_a_dump_with_no_season_rows_still_counts_its_episodes(self):
+        # The other road to this reader: a file a member saved out of their own
+        # browser, which carries every episode and no season rows at all.
+        found = entries(
+            series_row("0" * 32, "Breaking Bad"),
+            episode_row("a" * 32, "0" * 32, "Ozymandias", season=5, number=14, Played=True),
+            episode_row("b" * 32, "0" * 32, "Granite State", season=5, number=15),
+        )
+
+        self.assertEqual((found[0].episodes_watched, found[0].episodes_total), (1, 2))
+
+    def test_a_season_row_is_never_an_entry_of_its_own(self):
+        found = entries(
+            series_row("0" * 32, "Breaking Bad"),
+            season_row("0" * 32, number=5, episodes=16, IsFavorite=True, Played=True),
+        )
+
+        self.assertEqual(found, [])
 
     def test_a_season_nobody_has_started_is_left_out(self):
         found = entries(

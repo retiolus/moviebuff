@@ -16,10 +16,15 @@ library of a thousand episodes arrives here as a few dozen entries.
 
 There is no watchlist in a media server, which holds what a member already has
 rather than what they mean to find. The nearest thing to an intention it records
-is a favourite, and that is what a favourite is read as here. It is also the only
-place one can be read at all: Jellyfin announces a great many things as they
-happen and starring something is not among them, so a favourite is visible in a
-dump and nowhere else.
+is a favourite, and that is what a favourite is read as here — on a film or on a
+series, which are the things somebody means to watch. Not on a season, and not
+from an episode: starring one episode says something about that episode, and
+reading it as an intention put a whole season a member had never started onto
+their watchlist. An intention about a show is recorded on the show, which is
+where a member expresses one. It is also the only place a favourite can be read
+at all: Jellyfin announces a great many things as they happen and starring
+something is not among them, so a favourite is visible in a dump and nowhere
+else.
 """
 
 from __future__ import annotations
@@ -46,10 +51,13 @@ MAX_BYTES = 64 * 1024 * 1024
 RATING_SCALE = 2.0
 MAX_RATING = 10.0
 
-# What a row of the library says it is. A season row is passed over rather than
-# read: its episodes say everything it would, and they say it about the member.
+# What a row of the library says it is. A season row is never an entry of its own
+# — its episodes say what the member did — but it is read for one figure nothing
+# else states: how many episodes the season holds, against which the played ones
+# are counted.
 MOVIE_TYPE = "Movie"
 SERIES_TYPE = "Series"
+SEASON_TYPE = "Season"
 EPISODE_TYPE = "Episode"
 
 
@@ -134,17 +142,23 @@ def _title_entry(item, kind) -> Entry | None:
 
 
 def _seasons(items) -> list[Entry]:
-    """Return one entry per season the dump holds episodes of."""
+    """Return one entry per season the dump holds played episodes of."""
     series = {
         normalise_id(item.get("Id")): item for item in items if item.get("Type") == SERIES_TYPE
     }
+    seasons: dict[tuple[str, int], dict] = {}
     folded: dict[tuple[str, int], dict] = {}
     for item in items:
-        if item.get("Type") == EPISODE_TYPE:
+        kind = item.get("Type")
+        if kind == EPISODE_TYPE:
             _fold(folded, item)
+        elif kind == SEASON_TYPE:
+            number = _number(item.get("IndexNumber"))
+            if number is not None:
+                seasons[(_series_key(item), number)] = item
     entries = []
-    for (series_key, season_number), found in folded.items():
-        entry = _season_entry(series_key, season_number, found, series.get(series_key))
+    for key, found in folded.items():
+        entry = _season_entry(*key, found, series.get(key[0]), seasons.get(key))
         if entry is not None:
             entries.append(entry)
     return entries
@@ -173,14 +187,12 @@ def _fold(folded, item):
             "title": "",
             "watched": 0,
             "total": 0,
-            "favourite": False,
             "watched_date": None,
             "numbers": [],
         },
     )
     found["total"] += 1
     found["title"] = found["title"] or (item.get("SeriesName") or "").strip()
-    found["favourite"] = found["favourite"] or bool(data.get("IsFavorite"))
     if data.get("Played"):
         found["watched"] += 1
         number = _number(item.get("IndexNumber"))
@@ -202,14 +214,25 @@ def _series_key(item) -> str:
     return normalise_id(item.get("SeriesId")) or (item.get("SeriesName") or "").strip().casefold()
 
 
-def _season_entry(series_key, season_number, found, series) -> Entry | None:
+def _season_entry(series_key, season_number, found, series, season) -> Entry | None:
     """Return the season a run of episodes amounts to, or ``None`` if it is silent.
 
-    A season is watched when every episode of it the dump carries has been
-    played; short of that it claims no shelf, and says how far the member got
-    instead. That is worth an entry on its own — a series abandoned at nineteen
-    of twenty-six is a real thing to have recorded — which is why the count, and
-    not the shelf, is what decides whether the season is spoken about at all.
+    A season is watched when every episode of it has been played; short of that
+    it claims no shelf, and says how far the member got instead. That is worth an
+    entry on its own — a series abandoned at nineteen of twenty-six is a real
+    thing to have recorded — which is why the count, and not the shelf, is what
+    decides whether the season is spoken about at all. Nothing here reads a
+    favourite: an intention about a show is recorded on the show, and one starred
+    episode is not somebody saying they mean to watch the season it sits in.
+
+    How many episodes the season holds is the season's own row when the dump
+    carries one, and the number of episode rows otherwise. The difference matters
+    the moment the dump is a fetch rather than a file: this server asks a member's
+    Jellyfin for the episodes they *played*, so counting rows would make every
+    season they had started look finished — a count equal to its own total. A
+    dump saved out of a browser carries every episode instead, and there counting
+    is the honest answer. The stated figure wins where there is one, and is
+    raised to what was actually seen where a server states less than it sent.
 
     What names the series is the series' own row when the dump carries one, since
     that is where the catalogue numbers are. Without it there is only the name
@@ -228,10 +251,13 @@ def _season_entry(series_key, season_number, found, series) -> Entry | None:
     played; short of that the count is the honest answer again.
     """
     series = series or {}
-    watched, total = found["watched"], found["total"]
-    shelf = _shelf(bool(watched) and watched >= total, found["favourite"])
-    if not shelf and not watched:
+    watched = found["watched"]
+    if not watched:
+        # Nothing was played, and a season is not a thing a member can mean to
+        # watch — only a show is. So there is nothing here to say.
         return None
+    total = max(_number((season or {}).get("ChildCount")) or found["total"], watched)
+    shelf = _shelf(watched >= total, False)
     numbers = sorted(found["numbers"])
     return Entry(
         # The season has no identifier of its own in a dump of episodes, so it is

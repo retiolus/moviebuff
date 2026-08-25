@@ -131,13 +131,18 @@ def _jellyfin() -> Source:
     return Source(
         key="jellyfin",
         label=_("Jellyfin"),
+        # The easy road first, and the long one after it. Making a key means
+        # opening a dashboard only an administrator of that server can reach, so
+        # a hint that led with the URL was addressed to a minority of members
+        # without saying so.
         hint=_(
-            "Jellyfin has no export, so you ask it for your library yourself. In a "
-            "browser on your own network, open your server's address followed by "
-            "/Users/YOUR-USER-ID/Items?Recursive=true&IncludeItemTypes=Movie,Series,"
-            "Episode&Fields=ProviderIds,ParentIndexNumber,IndexNumber,ProductionYear"
-            "&enableUserData=true&api_key=YOUR-API-KEY, then save what it answers and "
-            "upload that JSON file."
+            "Jellyfin has no export. Simplest: pair with a code on the Connections "
+            "tab and this server fetches your library for you. By hand instead — open "
+            "your server's address followed by this in a browser on your own network, "
+            "and upload what it answers, with your key or access token in the last "
+            "field: /Items?userId=YOUR-USER-ID&recursive=true&includeItemTypes=Movie,"
+            "Series,Season,Episode&fields=ProviderIds,ParentIndexNumber,IndexNumber,"
+            "ProductionYear,ChildCount&enableUserData=true&api_key=YOUR-KEY"
         ),
         accepts=".json",
         read=read,
