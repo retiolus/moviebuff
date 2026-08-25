@@ -183,3 +183,4 @@ cython_debug/
 # Jellyfin plugin build output (jellyfin-plugin/)
 bin/
 obj/
+dist/
