@@ -389,7 +389,7 @@ def _profile_counts(user, actor, *, include_followers: bool, known=None) -> dict
         ("watched", lambda: watched_movies(user).count() + len(watched_shows(user))),
         (
             "watchlist",
-            lambda: Watchlist.objects.filter(user=user).count() + len(watchlist_shows(user)),
+            lambda: Watchlist.objects.live().filter(user=user).count() + len(watchlist_shows(user)),
         ),
         ("lists", lambda: CustomWatchlist.objects.filter(users=user).count()),
     ):
@@ -601,7 +601,7 @@ def delete_activity(request, username):
     return HttpResponseRedirect(request.META.get("HTTP_REFERER", "/"))
 
 
-SETTINGS_TABS = ("account", "federation", "import", "privacy")
+SETTINGS_TABS = ("account", "federation", "import", "connections", "privacy")
 
 
 def set_language_cookie(response, language):
@@ -731,6 +731,8 @@ def settings_view(request):
     context = {"profile": profile, "tab": tab, "profile_form": profile_form}
     if tab == "import":
         context.update(_import_panel(request.user))
+    elif tab == "connections":
+        context.update(_connections_panel(request.user))
     return render(request, "users/settings.html", context)
 
 
@@ -748,6 +750,22 @@ def _import_panel(user) -> dict:
         "import_job": unfinished_job(user),
         "past_jobs": jobs_of(user)[:5],
     }
+
+
+def _connections_panel(user) -> dict:
+    """What the Connections panel needs, which that app is the one to say.
+
+    Read only when that panel is the one being drawn, for the same reason the
+    import one is: the lists of events are queries that every other panel would
+    otherwise pay for and then not show. What is in them is asked of
+    :func:`connections.views.panel`, because the same context is drawn a second
+    time from over there — a pull form that came back with a complaint on it is
+    rendered rather than redirected, and two callers assembling the same page
+    from two lists of keys is how one of them ends up missing something.
+    """
+    from connections.views import panel
+
+    return panel(user)
 
 
 @require_POST

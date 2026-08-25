@@ -18,11 +18,11 @@ from concurrent.futures import ThreadPoolExecutor
 
 import requests
 from django.conf import settings
-from django.core.cache import cache
 
 from connectors.radarr_ratings_connector import RadarrRatingsConnector
 from connectors.rottentomatoes_connector import RottenTomatoesConnector
 from connectors.tmdb_connector import TMDbConnector
+from moviebuff.throttle import within_budget
 
 # A fetched strip is kept a fortnight; a miss — nothing matched, or a source was
 # down — is kept a day: long enough to spare the next reader the wait, short
@@ -157,15 +157,14 @@ FETCH_RATELIMIT = 30
 
 
 def may_fetch(ip):
-    """Whether this client may set off another cold rating fetch this minute."""
-    if not ip:
-        return True
-    key = f"ratings:fetch:{ip}"
-    count = cache.get(key, 0)
-    if count >= FETCH_RATELIMIT:
-        return False
-    cache.set(key, count + 1, 60)
-    return True
+    """Whether this client may set off another cold rating fetch this minute.
+
+    The window, and the rule that a request carrying no address is let through
+    rather than refused, are :func:`moviebuff.throttle.within_budget`'s and are
+    stated once there. What is left here is what a rating fetch is counted per
+    and how much of it a client gets.
+    """
+    return within_budget("ratings:fetch", ip, FETCH_RATELIMIT)
 
 
 def tmdb_badge(vote_average, vote_count=None, url=None):

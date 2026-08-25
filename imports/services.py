@@ -110,6 +110,8 @@ def _items(job, entries):
             rewatch=entry.rewatch,
             episodes_watched=entry.episodes_watched,
             episodes_total=entry.episodes_total,
+            season_number=entry.season_number,
+            episode_numbers=list(entry.episode_numbers),
             state=ImportItem.UNMATCHED,
         )
 
@@ -221,6 +223,8 @@ def _entry_of(item):
         rewatch=item.rewatch,
         episodes_watched=item.episodes_watched,
         episodes_total=item.episodes_total,
+        season_number=item.season_number,
+        episode_numbers=tuple(item.episode_numbers or ()),
     )
 
 
@@ -384,7 +388,9 @@ def _write_movie(user, item, movie, source_key):
     if item.shelf == WATCHLIST:
         # Indexed rather than unpacked: ``_`` is gettext in this module, and
         # binding it here would make it a local for the whole function.
-        created = Watchlist.objects.get_or_create(user=user, movie=movie)[1]
+        created = not Watchlist.objects.live().filter(user=user, movie=movie).exists()
+        if created:
+            Watchlist.objects.create(user=user, movie=movie)
         return _("Added to your watchlist.") if created else ""
     if item.shelf != WATCHED:
         # A film has no "watching" and no "dropped" here. Leaving it alone is
@@ -445,7 +451,7 @@ def _write_tv(user, item, subject):
         set_watched(
             user,
             subject,
-            episodes_watched=_episodes_under(subject, item.episodes_watched, item.episode_offset),
+            episodes_watched=_watched_under(subject, item),
             watched_date=_moment(item.watched_date),
             rating=item.rating,
             review=(item.review or "")[:TV_REVIEW_LIMIT],
@@ -460,7 +466,7 @@ def _write_tv(user, item, subject):
         # How far they got is real, and the list is the only place it is written
         # down. A series dropped at nineteen of twenty-six keeps those nineteen,
         # so the progress reads what happened rather than nothing at all.
-        seen = _episodes_under(subject, item.episodes_watched, item.episode_offset)
+        seen = _watched_under(subject, item)
         if seen:
             tick_episodes(user, seen, _moment(item.watched_date))
             done.append(_("Ticked off %(count)s episodes.") % {"count": len(seen)})
@@ -487,14 +493,28 @@ def _put_on_shelf(user, subject, shelf) -> bool:
     """
     field = "show" if isinstance(subject, TvShow) else "season"
     if shelf == WATCHLIST:
-        if TvWatchlist.objects.filter(user=user, **{field: subject}).exists():
+        if TvWatchlist.objects.live().filter(user=user, **{field: subject}).exists():
             return False
         set_watchlist(user, subject)
         return True
-    if TvProgress.objects.filter(user=user, derived=False, **{field: subject}).exists():
+    if TvProgress.objects.live().filter(user=user, derived=False, **{field: subject}).exists():
         return False
     set_progress(user, subject, shelf)
     return True
+
+
+def _watched_under(subject, item):
+    """Return the episodes of ``subject`` this row says were seen.
+
+    Named ones where the source named them, and the first so many otherwise. Only
+    a season can be answered by name — the numbers a source hands over are the
+    season's own, and the same figures under a series would name one episode in
+    every season of it.
+    """
+    if item.episode_numbers and isinstance(subject, TvSeason):
+        window = subject.episodes.filter(episode_number__in=item.episode_numbers)
+        return list(window.order_by("episode_number"))
+    return _episodes_under(subject, item.episodes_watched, item.episode_offset)
 
 
 def _episodes_under(subject, count, offset=0):

@@ -39,9 +39,10 @@ class RegistryTests(SimpleTestCase):
     def test_every_offered_source_can_be_built(self):
         # Two lists that happened to agree is how a source ends up offered in the
         # picker and unreadable by the pipeline.
-        self.assertEqual(len(sources()), 2)
+        self.assertEqual(len(sources()), 3)
         self.assertIsNotNone(source("letterboxd"))
         self.assertIsNotNone(source("mal"))
+        self.assertIsNotNone(source("jellyfin"))
 
     def test_a_source_nobody_offers_is_not_built(self):
         self.assertIsNone(source("trakt"))

@@ -48,6 +48,15 @@ if DJANGO_ENV == "production":
         "default": {
             "BACKEND": "django.core.cache.backends.filebased.FileBasedCache",
             "LOCATION": BASE_DIR / "cache",
+            # Said out loud because the default is three hundred entries, and a
+            # file-backed cache past its limit throws a third of itself away on
+            # every write, picked by the hash of the filename. What lives here is
+            # not only cached answers: the rate-limit counters do too, and a
+            # counter evicted at random is a budget quietly refilled. One rating
+            # fragment per title anybody opens is enough to run past three
+            # hundred in an afternoon, so the ceiling is set where the counters
+            # are not competing with them.
+            "OPTIONS": {"MAX_ENTRIES": 20000},
         }
     }
 else:
@@ -69,6 +78,7 @@ INSTALLED_APPS = [
     "fedi",
     "tv",
     "imports",
+    "connections",
     "moviebuff",
     "django.contrib.admin",
     "django.contrib.auth",

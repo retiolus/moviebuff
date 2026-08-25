@@ -1,9 +1,12 @@
 """Finding the title an imported entry names, and knowing when we are guessing.
 
-The three ways in are tried in order of how much each proves, and the order is
-the point: a number already paired here is free and certain, a correspondence
-table turns a number no search could recover into an anchor, and a title is the
-last resort — good enough to offer, never good enough to act on unasked.
+The four ways in are tried in order of how much each proves, and the order is
+the point: a number already paired here is free and certain, TMDB's own number
+names a title rather than suggesting one, a correspondence table turns a number
+no search could recover into an anchor, and a title is the last resort — good
+enough to offer, never good enough to act on unasked. Whichever answered, a row
+that named a season of a series is then narrowed onto that season, because the
+numbers a source carries name the series and never the part of it.
 """
 
 from unittest.mock import Mock
@@ -109,6 +112,46 @@ class KnownIdTests(TestCase):
         # group seasons under their series without opening each row.
         self.assertEqual(match.show, show)
         self.assertTrue(match.certain)
+
+    def test_a_series_number_is_never_read_off_the_film_shelf(self):
+        # TMDB keeps two catalogues and numbers each from one, so 1396 is a
+        # series there and also an unrelated film. A media server is the first
+        # source to hand those numbers over for series as well as films, and
+        # reading one on whichever shelf answered first files somebody's evening
+        # under a title they have never seen — ticked, and called certain.
+        Movie.objects.create(tmdb_id=1396, title="Some unrelated film", overview="")
+        show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
+
+        match = Matcher(connector=a_connector()).match(
+            series_entry("Breaking Bad", ids={"tmdb": "1396"})
+        )
+
+        self.assertIsNone(match.movie)
+        self.assertEqual(match.show, show)
+
+    def test_a_films_number_is_never_read_off_the_series_shelf(self):
+        TvShow.objects.create(tmdb_id=603, title="Some unrelated series")
+        movie = Movie.objects.create(tmdb_id=603, title="The Matrix", overview="")
+
+        match = Matcher(connector=a_connector()).match(
+            movie_entry("The Matrix", ids={"tmdb": "603"})
+        )
+
+        self.assertIsNone(match.show)
+        self.assertEqual(match.movie, movie)
+
+    def test_a_number_meaning_one_thing_on_both_shelves_is_asked_of_both(self):
+        # An IMDb number is one space for films and series alike, so a source
+        # that called a series a film — which the list-keeping ones do — is not
+        # made to lose the pairing it already has here.
+        show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
+        TvExternalId.objects.create(show=show, provider="imdb", value="tt0903747")
+
+        match = Matcher(connector=a_connector()).match(
+            movie_entry("Breaking Bad", ids={"imdb": "tt0903747"})
+        )
+
+        self.assertEqual(match.show, show)
 
 
 class MappingTests(TestCase):
@@ -390,3 +433,57 @@ class CrossKindTests(TestCase):
         self.assertEqual(match.movie.tmdb_id, 601234)
         self.assertFalse(match.certain)
         self.assertIn("2025", str(match.note))
+
+
+class SeasonOfASeriesTests(TestCase):
+    """A row that is about one season of a series, named by the series' numbers.
+
+    The shape a media server's library arrives in: it catalogues every episode,
+    so it knows exactly which season each sits in, and it keeps no catalogue
+    number for a season to be named by. Landing such a row on the series would
+    take "three episodes of season five" and tick off the first three episodes of
+    season one — wrong in a way nobody would ever notice.
+    """
+
+    def test_a_seasons_row_lands_on_the_season_its_numbers_and_figure_name(self):
+        connector = a_connector()
+
+        match = Matcher(connector=connector).match(
+            series_entry(
+                "Jujutsu Kaisen",
+                ids={"tmdb": "95479"},
+                season_number=2,
+                episodes_watched=3,
+                episodes_total=23,
+            )
+        )
+
+        self.assertEqual(match.show.tmdb_id, 95479)
+        self.assertEqual(match.season.season_number, 2)
+        self.assertTrue(match.certain)
+        # Where the entry starts inside the season is a thing only the anime
+        # table knows; a media server counts each season from its own first.
+        self.assertEqual(match.episode_offset, 0)
+
+    def test_a_season_tmdb_does_not_hold_is_left_for_the_member_to_settle(self):
+        connector = a_connector(get_tv_season_details=None)
+
+        match = Matcher(connector=connector).match(
+            series_entry("Jujutsu Kaisen", ids={"tmdb": "95479"}, season_number=7)
+        )
+
+        self.assertEqual(match.show.tmdb_id, 95479)
+        self.assertIsNone(match.season)
+        # Found, and not acted on: the count beside it belongs to a season this
+        # catalogue cannot open, so ticking it would tick the wrong episodes.
+        self.assertFalse(match.certain)
+        self.assertIn("season", str(match.note))
+
+    def test_a_series_row_naming_no_season_is_left_on_the_series(self):
+        match = Matcher(connector=a_connector()).match(
+            series_entry("Jujutsu Kaisen", ids={"tmdb": "95479"})
+        )
+
+        self.assertEqual(match.show.tmdb_id, 95479)
+        self.assertIsNone(match.season)
+        self.assertTrue(match.certain)

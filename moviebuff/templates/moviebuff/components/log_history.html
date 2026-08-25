@@ -34,6 +34,16 @@ one control that still opens with scripting off.
           {% if row.label %}<a href="{{ row.url }}" class="fw-semibold">{{ row.label }}</a>{% endif %}
           <time class="text-secondary" datetime="{{ row.when|date:'c' }}">{{ row.when|date:"DATE_FORMAT" }}</time>
           {% if row.rating is not None %}{% stars row.rating %}{% endif %}
+          {% comment %}A gesture the member has since taken back. It stays here
+          and nowhere else: the shelf above stopped counting it, and the post it
+          published is still where it was, which is exactly why the one page that
+          is theirs has to go on showing it.{% endcomment %}
+          {% if row.removed %}
+            <span class="log-history-undone">
+              <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+              <time datetime="{{ row.removed|date:'c' }}">{% blocktranslate with when=row.removed|date:"DATE_FORMAT" %}taken back {{ when }}{% endblocktranslate %}</time>
+            </span>
+          {% endif %}
         </p>
         {% if row.review %}
           <p class="mb-1 text-secondary">{{ row.review|truncatechars:120 }}</p>

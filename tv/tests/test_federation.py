@@ -15,20 +15,32 @@ standing is a different sentence, so it gets a note of its own and leaves the
 first where it was published, with whatever has collected under it.
 """
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from fedi.cards import build_card
 from fedi.models import FediActivity, FediRemoteActor
 from fedi.services.remote_sync import _store
+from fedi.services.standings import absorb_removal
 from fedi.services.tv import forget_remote_tv_review, upsert_remote_tv_review
-from tv.models import FediRemoteTvReview, TvEpisode, TvProgress, TvSeason, TvShow, TvWatch
-from tv.selectors import progress_state
+from tv.models import (
+    FediRemoteTvReview,
+    TvEpisode,
+    TvProgress,
+    TvSeason,
+    TvShow,
+    TvWatch,
+    TvWatchlist,
+)
+from tv.selectors import in_watchlist, progress_state
 from tv.services import (
+    CORRECTION_WINDOW,
+    clear_progress,
     clear_watchlist,
     quick_watch,
     set_progress,
@@ -53,6 +65,17 @@ class TvMarkFederationTests(TestCase):
 
     def activities(self):
         return FediActivity.objects.filter(actor=self.user.fediactor)
+
+    def age_out(self, entry):
+        """Push a row's timestamp back past the correction window.
+
+        Through the queryset, because both columns are written by the field
+        itself on save and would put the row straight back in the present.
+        """
+        column = "added_date" if hasattr(entry, "added_date") else "updated_at"
+        long_ago = timezone.now() - CORRECTION_WINDOW - timedelta(minutes=1)
+        type(entry).objects.filter(pk=entry.pk).update(**{column: long_ago})
+        entry.refresh_from_db()
 
     def object_of(self, activity):
         return activity.payload["object"]
@@ -166,21 +189,98 @@ class TvMarkFederationTests(TestCase):
 
     def test_clearing_the_watchlist_leaves_its_note_where_it_was_published(self):
         # This pinned the opposite before the axes were split: taking a series off
-        # the list rewrote its note into a Delete. TvWatchlist has no post_delete
-        # receiver at all now — what the member said was true when they said it,
-        # so the note stays put on every server holding it.
+        # the list rewrote its note into a Delete. What the member said was true
+        # when they said it, so past the correction window the note stays put on
+        # every server holding it, and only the shelf moves.
         set_watchlist(self.user, self.show)
         activity = self.activities().get()
         note_id = self.object_of(activity)["id"]
+        self.age_out(TvWatchlist.objects.get(user=self.user, show=self.show))
 
         clear_watchlist(self.user, self.show)
 
-        self.assertEqual(self.activities().count(), 1)
         activity.refresh_from_db()
         self.assertEqual(activity.type, "Create")
         self.assertEqual(activity.visibility, "public")
         self.assertIsNone(activity.deleted_at)
         self.assertEqual(self.object_of(activity)["id"], note_id)
+
+    def test_taking_it_off_the_list_tells_the_peers_without_touching_the_note(self):
+        # The half a note stream cannot express. The sentence stands; what has
+        # changed is where the member stands, and that travels as a Remove
+        # pointing at the item and at the shelf it left.
+        set_watchlist(self.user, self.show)
+        self.age_out(TvWatchlist.objects.get(user=self.user, show=self.show))
+
+        clear_watchlist(self.user, self.show)
+
+        removal = self.activities().get(type="Remove")
+        self.assertEqual(
+            removal.payload["object"], "https://example.com" + self.show.get_absolute_url()
+        )
+        self.assertTrue(removal.payload["target"].endswith("/shelf/wishlist"))
+        # Two activities and one note: nothing was unsaid to say this.
+        self.assertEqual(self.activities().filter(type="Create").count(), 1)
+
+    def test_a_slip_takes_its_note_down_and_says_nothing_else(self):
+        # Inside the window there is no shelf anybody knew about to remove from:
+        # the note goes, and a Remove pointing at a deleted sentence would be
+        # one activity saying what another already said.
+        set_watchlist(self.user, self.show)
+
+        clear_watchlist(self.user, self.show)
+
+        self.assertFalse(self.activities().filter(type="Remove").exists())
+        self.assertEqual(self.activities().get().type, "Delete")
+
+    def test_a_counted_standing_going_away_tells_nobody(self):
+        # Nobody said it, so there is nothing to unsay and no shelf they were
+        # told about — the viewings underneath are the only statement.
+        quick_watch(self.user, self.e1)
+        row = TvProgress.objects.get(user=self.user, show=self.show)
+        self.assertTrue(row.derived)
+        self.age_out(row)
+
+        clear_progress(self.user, self.show)
+
+        self.assertFalse(self.activities().filter(type="Remove").exists())
+
+    def test_a_watchlist_entry_taken_back_at_once_takes_its_note_with_it(self):
+        # The other half of the same rule: a series put on the list and taken off
+        # a minute later is a slip, not a sentence anybody meant to publish, so
+        # the note goes rather than standing as somebody's history.
+        set_watchlist(self.user, self.show)
+        activity = self.activities().get()
+
+        clear_watchlist(self.user, self.show)
+
+        activity.refresh_from_db()
+        self.assertEqual(activity.type, "Delete")
+        self.assertIsNotNone(activity.deleted_at)
+        # Nothing is left on the shelf, and nothing is left in the history either.
+        self.assertFalse(TvWatchlist.objects.filter(user=self.user, show=self.show).exists())
+
+    def test_a_list_entry_taken_back_late_is_kept_as_history(self):
+        set_watchlist(self.user, self.show)
+        entry = TvWatchlist.objects.get(user=self.user, show=self.show)
+        self.age_out(entry)
+
+        clear_watchlist(self.user, self.show)
+
+        entry.refresh_from_db()
+        self.assertIsNotNone(entry.removed_at)
+        self.assertFalse(in_watchlist(self.user, self.show))
+
+    def test_asking_for_the_note_to_go_takes_it_down_however_old_it_is(self):
+        set_watchlist(self.user, self.show)
+        activity = self.activities().get()
+        self.age_out(TvWatchlist.objects.get(user=self.user, show=self.show))
+
+        clear_watchlist(self.user, self.show, forget=True)
+
+        activity.refresh_from_db()
+        self.assertEqual(activity.type, "Delete")
+        self.assertFalse(TvWatchlist.objects.filter(user=self.user, show=self.show).exists())
 
     def test_a_watchlist_entry_carries_the_wishlist_state_on_the_wire(self):
         set_watchlist(self.user, self.show)
@@ -440,3 +540,108 @@ class TvRemoteIngestionTests(TestCase):
         body = self.client.get(self.show.get_absolute_url()).content.decode()
         self.assertNotIn("From other servers", body)
         self.assertNotIn("@bob@peer.example", body)
+
+
+@override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
+class ShelfCollectionTests(TestCase):
+    """The other half of a mark's federation: where somebody stands, in one fetch."""
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_user("alice", password="pwd")
+        self.show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
+        self.other = TvShow.objects.create(tmdb_id=1399, title="Game of Thrones")
+
+    def shelf(self, name):
+        response = self.client.get(
+            reverse("shelf", args=["alice", name]), HTTP_ACCEPT="application/activity+json"
+        )
+        return response
+
+    def test_a_shelf_lists_what_is_on_it_now(self):
+        set_watchlist(self.user, self.show)
+        body = self.shelf("wishlist").json()
+        self.assertEqual(body["type"], "OrderedCollection")
+        self.assertEqual(body["totalItems"], 1)
+        self.assertEqual(
+            body["orderedItems"], ["https://example.com" + self.show.get_absolute_url()]
+        )
+
+    def test_a_shelf_forgets_what_has_been_taken_off_it(self):
+        # The whole point: the note stays published, the standing does not.
+        set_watchlist(self.user, self.show)
+        entry = TvWatchlist.objects.get(user=self.user, show=self.show)
+        column, long_ago = "added_date", timezone.now() - CORRECTION_WINDOW - timedelta(minutes=1)
+        TvWatchlist.objects.filter(pk=entry.pk).update(**{column: long_ago})
+        clear_watchlist(self.user, self.show)
+        self.assertEqual(self.shelf("wishlist").json()["totalItems"], 0)
+
+    def test_each_standing_has_its_own_shelf(self):
+        set_progress(self.user, self.show, "watching")
+        set_progress(self.user, self.other, "dropped")
+        self.assertEqual(self.shelf("progress").json()["totalItems"], 1)
+        self.assertEqual(self.shelf("dropped").json()["totalItems"], 1)
+        self.assertEqual(self.shelf("complete").json()["totalItems"], 0)
+
+    def test_a_word_that_names_no_shelf_is_not_a_shelf(self):
+        self.assertEqual(self.shelf("bogus").status_code, 404)
+
+
+@override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
+class ShelfRemovalIngestionTests(TestCase):
+    """What a peer's Remove does here: moves their standing, keeps their words."""
+
+    def setUp(self):
+        self.show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
+        self.actor = FediRemoteActor.objects.create(
+            id="https://peer.example/actors/bob", username="bob", host="peer.example"
+        )
+
+    def mark(self, **over):
+        fields = {
+            "ap_id": "https://peer.example/notes/1",
+            "remote_actor": self.actor,
+            "show": self.show,
+            "watch_state": "wishlist",
+            "rating": None,
+            "review": "",
+        }
+        fields.update(over)
+        return FediRemoteTvReview.objects.create(**fields)
+
+    def removal(self, shelf="wishlist", item=None):
+        return {
+            "type": "Remove",
+            "actor": self.actor.id,
+            "object": item or ("https://example.com" + self.show.get_absolute_url()),
+            "target": f"https://peer.example/users/bob/shelf/{shelf}",
+        }
+
+    def test_a_mark_that_was_only_a_standing_goes(self):
+        self.mark()
+        self.assertEqual(absorb_removal(self.actor.id, self.removal()), 1)
+        self.assertFalse(FediRemoteTvReview.objects.exists())
+
+    def test_words_and_a_grade_survive_the_shelf_they_were_on(self):
+        # They took it off the list; they did not unwrite what they thought of it.
+        self.mark(rating=4.5, review="Great")
+        absorb_removal(self.actor.id, self.removal())
+        mark = FediRemoteTvReview.objects.get()
+        self.assertEqual(mark.watch_state, "")
+        self.assertEqual(mark.rating, 4.5)
+        self.assertEqual(mark.review, "Great")
+
+    def test_a_removal_from_another_shelf_leaves_this_one_alone(self):
+        self.mark()
+        self.assertEqual(absorb_removal(self.actor.id, self.removal(shelf="complete")), 0)
+        self.assertTrue(FediRemoteTvReview.objects.exists())
+
+    def test_an_item_this_server_does_not_know_costs_nothing(self):
+        self.mark()
+        self.assertEqual(
+            absorb_removal(self.actor.id, self.removal(item="https://example.com/books/17/")), 0
+        )
+
+    def test_only_the_actor_that_stands_there_may_step_off(self):
+        self.mark()
+        self.assertEqual(absorb_removal("https://peer.example/actors/eve", self.removal()), 0)
+        self.assertTrue(FediRemoteTvReview.objects.exists())

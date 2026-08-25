@@ -14,6 +14,8 @@ from fedi.models import FediActivity
 from fedi.services.movies import ACTION_FIELD, ACTION_TO_WIRE, WATCHED, WATCHLIST, movie_tag
 from fedi.services.notes import hashtag_tags, note_collections
 from fedi.services.pieces import attach_pieces
+from fedi.services.standings import publish_removal
+from fedi.services.tv import WIRE_COMPLETE, WIRE_WISHLIST
 from fedi.utils import (
     AP_CONTEXT,
     absolute_url,
@@ -245,7 +247,22 @@ def _create_note(user, content, attachment_url=None, kind=None, movie=None, acti
 
 @receiver(post_save, sender=Watchlist)
 def watchlist_added(sender, instance, created, **kwargs):
+    """Say once that a member means to watch this, and once when it leaves the list.
+
+    Taking a film off the list is a change of shelf and not of sentence, so it
+    travels as a ``Remove`` naming the film and the shelf it left, and the note
+    stays exactly where it was published. A slip caught inside the correction
+    window never reaches here at all: that destroys the row, and the ``Delete``
+    goes out through the receiver below. See :mod:`moviebuff.shelf_rows`.
+    """
     if not created:
+        update_fields = kwargs.get("update_fields")
+        if instance.removed_at and update_fields and set(update_fields) == {"removed_at"}:
+            publish_removal(
+                instance.user,
+                item_url=absolute_url(f"/movies/details/{instance.movie_id}/"),
+                wire_state=WIRE_WISHLIST,
+            )
         return
     movie = instance.movie
     url = absolute_url(f"/movies/details/{movie.id}/")
@@ -265,6 +282,25 @@ def watchlist_added(sender, instance, created, **kwargs):
         # row, and saving it again from here would call this back.
         Watchlist.objects.filter(pk=instance.pk).update(ap_object_id=note_id)
         instance.ap_object_id = note_id
+
+
+@receiver(post_delete, sender=Watchlist)
+def watchlist_destroyed(sender, instance, **kwargs):
+    """Take the note down with a list entry that was a slip.
+
+    Only a destroyed row reaches here — the member changed their mind within the
+    hour, or asked outright for the post to go. A film taken off a list they had
+    really kept marks the row instead, and fires nothing.
+    """
+    note_id = getattr(instance, "ap_object_id", "")
+    if not note_id:
+        return
+    activity = FediActivity.objects.filter(
+        actor=getattr(instance.user, "fediactor", None), payload__object__id=note_id
+    ).first()
+    if activity is None:
+        return
+    _delete_note(instance.user, activity, note_id)
 
 
 @receiver(pre_save, sender=Watched)
@@ -287,6 +323,16 @@ def store_previous_watched(sender, instance, **kwargs):
 
 @receiver(post_save, sender=Watched)
 def watched_events(sender, instance, created, **kwargs):
+    update_fields = kwargs.get("update_fields")
+    if instance.removed_at and update_fields and set(update_fields) == {"removed_at"}:
+        # Taken back, not rewritten: the note stays where it was published and the
+        # peers are told the film has left the watched shelf.
+        publish_removal(
+            instance.user,
+            item_url=absolute_url(f"/movies/details/{instance.movie_id}/"),
+            wire_state=WIRE_COMPLETE,
+        )
+        return
     movie = instance.movie
     rating_changed = instance.rating != getattr(instance, "_prev_rating", None)
     review_changed = instance.review != getattr(instance, "_prev_review", "")
@@ -300,34 +346,40 @@ def watched_events(sender, instance, created, **kwargs):
 
 @receiver(post_delete, sender=Watched)
 def watched_deleted(sender, instance, **kwargs):
-    note_id = getattr(instance, "ap_object_id", None)
-    act = getattr(instance, "activity", None)
+    _delete_note(instance.user, getattr(instance, "activity", None), instance.ap_object_id)
+
+
+def _delete_note(user, act, note_id):
+    """Rewrite a row's activity into a Delete and fan it out (ActivityPub §6.4).
+
+    Both shelves reach here now — a viewing taken back, and a list entry that was
+    a slip — so the payload is written once rather than twice with a chance to
+    drift.
+    """
     if not note_id or not act:
         return
-
-    publish = False
-    profile = getattr(instance.user, "userprofile", None)
-    actor = getattr(instance.user, "fediactor", None)
-    if settings.ACTIVITYPUB_ENABLED and profile and actor:
-        if profile.fedi_enabled and profile.fedi_rating_review:
-            publish = True
-
-    delete_payload = {
+    profile = getattr(user, "userprofile", None)
+    actor = getattr(user, "fediactor", None)
+    publish = bool(
+        settings.ACTIVITYPUB_ENABLED
+        and profile
+        and actor
+        and profile.fedi_enabled
+        and profile.fedi_rating_review
+    )
+    act.type = "Delete"
+    act.ap_id = absolute_url(reverse("activity", args=[uuid4()]))
+    act.payload = {
         "@context": AP_CONTEXT,
-        "id": absolute_url(reverse("activity", args=[uuid4()])),
+        "id": act.ap_id,
         "type": "Delete",
         "actor": ap_actor(actor) if actor else "",
         "object": note_id,
         "to": [PUBLIC],
         "cc": [actor.followers_url] if actor else [],
     }
-
-    act.type = "Delete"
-    act.ap_id = delete_payload["id"]
-    act.payload = delete_payload
     act.deleted_at = timezone.now()
     act.visibility = "deleted"
     act.save(update_fields=["type", "ap_id", "payload", "deleted_at", "visibility", "updated_at"])
-
     if publish:
         transaction.on_commit(lambda: enqueue_fanout(act))

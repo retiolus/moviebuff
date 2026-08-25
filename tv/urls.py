@@ -46,6 +46,11 @@ urlpatterns = [
         name="tv_set_progress",
     ),
     path(
+        "retract/<str:axis>/<str:level>/<int:subject_id>/",
+        views.tv_retract,
+        name="tv_retract",
+    ),
+    path(
         "progress/<str:level>/<int:subject_id>/clear/",
         views.tv_clear_progress,
         name="tv_clear_progress",

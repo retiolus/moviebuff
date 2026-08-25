@@ -18,8 +18,9 @@ from django.utils.translation import gettext_lazy as _
 # Logged by hand, here. The default, and the only one that carries no reference
 # back to something outside this server.
 SOURCE_MANUAL = "manual"
-# Media servers and trackers, wired to nothing yet — the seam TvInboxEvent and
-# TvSyncJob were declared for.
+# Media servers and trackers. Jellyfin is wired — a member connects their own
+# server in Settings and it posts what they watch to :mod:`connections` — and the
+# rest are the names the next one would take.
 SOURCE_TRAKT = "trakt"
 SOURCE_PLEX = "plex"
 SOURCE_JELLYFIN = "jellyfin"

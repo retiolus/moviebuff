@@ -44,6 +44,20 @@
     --state-watchlist-tint: var(--bs-primary-bg-subtle);
     --state-watchlist-edge: var(--bs-primary-border-subtle);
     --state-watchlist-ink: var(--bs-primary-text-emphasis);
+
+    /* Grey, and not red: giving up on a series is a verdict on the series, not a
+       mistake to warn about. The two greys are told apart by their fill — one
+       shelf a member is on, one they are not — because a second shade of the
+       same colour is not a distinction anybody reads. */
+    --state-dropped: var(--bs-secondary-color);
+    --state-dropped-tint: var(--bs-secondary-bg-subtle);
+    --state-dropped-edge: var(--bs-secondary-border-subtle);
+    --state-dropped-ink: var(--bs-secondary-text-emphasis);
+
+    --state-untracked: var(--bs-secondary-color);
+    --state-untracked-tint: transparent;
+    --state-untracked-edge: var(--bs-border-color);
+    --state-untracked-ink: var(--bs-secondary-color);
 }
 
 .state-badge {
@@ -89,11 +103,29 @@
     --state-ink: var(--state-watchlist-ink);
 }
 
+.state-dropped {
+    --state-icon: var(--state-dropped);
+    --state-tint: var(--state-dropped-tint);
+    --state-edge: var(--state-dropped-edge);
+    --state-ink: var(--state-dropped-ink);
+}
+
+/* Not a shelf but the absence of one, which the tracking card still has to name
+   so that the control saying where a member stands says something in every
+   state instead of disappearing in one of them. */
+.state-untracked {
+    --state-icon: var(--state-untracked);
+    --state-tint: var(--state-untracked-tint);
+    --state-edge: var(--state-untracked-edge);
+    --state-ink: var(--state-untracked-ink);
+}
+
 /* The same colours where there is no room for a badge — a tab label, a line in a
    panel — so an icon on its own still says which state it names. */
 .state-ink-watched { color: var(--state-watched); }
 .state-ink-watching { color: var(--state-watching); }
 .state-ink-watchlist { color: var(--state-watchlist); }
+.state-ink-dropped { color: var(--state-dropped); }
 
 /* One activity, as a card. The border is faint and the corners are wide,
    because a feed is twenty of these in a column and a hard frame around each
@@ -520,13 +552,51 @@
     background-color: var(--bs-body-bg);
 }
 
-/* Everything that can be done to a post but is not a reaction to it. A
-   disclosure rather than a scripted dropdown, so it opens with scripting off;
-   Bootstrap's menu classes are worn for their look, and these few rules are
-   what stand in for the script that usually shows and places them. */
-.activity-menu { position: relative; }
+/* A menu that is a disclosure rather than a scripted dropdown, so it opens with
+   scripting off; Bootstrap's menu classes are worn for their look, and these few
+   rules are what stand in for the script that usually shows and places them.
 
-.activity-menu > summary {
+   Two of them exist — everything that can be done to a post, and where a member
+   stands on a series — and they were one shape drawn twice before this became a
+   name of its own. What differs is only the control they hang from and the
+   direction they open in, so that is all a caller adds. */
+.menu-disclosure { position: relative; }
+
+.menu-disclosure > summary {
+    cursor: pointer;
+    /* Both spellings: one browser draws the triangle through the list marker,
+       the other through a pseudo-element of its own. */
+    list-style: none;
+}
+
+.menu-disclosure > summary::-webkit-details-marker { display: none; }
+
+.menu-disclosure[open] > .dropdown-menu {
+    display: block;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    z-index: 5;
+    min-width: max(100%, 12rem);
+}
+
+/* Upwards and right-aligned, for a control that is the last thing on a card:
+   opening downwards would put the menu over the card below, or off the bottom of
+   the screen on the last one. */
+.menu-disclosure-up[open] > .dropdown-menu {
+    top: auto;
+    bottom: 100%;
+    left: auto;
+    right: 0;
+}
+
+/* A submit inside the menu is one of its entries, not a button sitting in it. */
+.menu-disclosure .dropdown-item { cursor: pointer; }
+
+.menu-disclosure .dropdown-item .bi { margin-right: 0.35em; }
+
+/* The three dots a post's menu hangs from. */
+.menu-toggle-dots {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -534,37 +604,13 @@
     height: 2rem;
     border-radius: 50%;
     color: var(--bs-secondary-color);
-    cursor: pointer;
-    /* Both spellings: one browser draws the triangle through the list marker,
-       the other through a pseudo-element of its own. */
-    list-style: none;
 }
 
-.activity-menu > summary::-webkit-details-marker { display: none; }
-
-.activity-menu > summary:hover,
-.activity-menu[open] > summary {
+.menu-toggle-dots:hover,
+[open] > .menu-toggle-dots {
     background-color: var(--bs-secondary-bg);
     color: var(--bs-emphasis-color);
 }
-
-/* Upwards, because the control it hangs from is now the last thing on the card:
-   opening downwards would put the menu over the card below, or off the bottom of
-   the screen on the last one. */
-.activity-menu[open] > .dropdown-menu {
-    display: block;
-    position: absolute;
-    bottom: 100%;
-    top: auto;
-    right: 0;
-    left: auto;
-    z-index: 5;
-}
-
-/* A submit inside the menu is one of its entries, not a button sitting in it. */
-.activity-menu .dropdown-item { cursor: pointer; }
-
-.activity-menu .dropdown-item .bi { margin-right: 0.35em; }
 
 /* The clipboard is reachable from script and from nowhere else, so without it
    this entry is never drawn rather than drawn and dead. */
@@ -1271,4 +1317,15 @@ a.rating-badge:focus-visible {
 
 .log-history-row + .log-history-row {
     border-top: 1px solid var(--bs-border-color);
+}
+
+/* A gesture the member has taken back, in the one place that still shows it.
+   Quiet on purpose: the history is read for what happened, and a line saying
+   something stopped being true should not be louder than the lines that are. */
+.log-history-undone {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25em;
+    font-size: 0.8125rem;
+    color: var(--bs-secondary-color);
 }

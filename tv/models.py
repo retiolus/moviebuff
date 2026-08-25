@@ -19,11 +19,13 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.urls import reverse
 
+from moviebuff.catalogues import SOURCE_CHOICES as ID_SOURCE_CHOICES
+from moviebuff.catalogues import SOURCE_PEER as ID_SOURCE_PEER
+
 # Aliased: this module already has a ``SOURCE_CHOICES``, for where a *viewing*
 # came from. Where the pairing of an *id* came from is a different question with
 # a different set of answers, and the two must not be spelled alike here.
-from moviebuff.catalogues import SOURCE_CHOICES as ID_SOURCE_CHOICES
-from moviebuff.catalogues import SOURCE_PEER as ID_SOURCE_PEER
+from moviebuff.shelf_rows import ShelfQuerySet, ViewingManager
 from moviebuff.viewings import SOURCE_CHOICES, SOURCE_MANUAL, SOURCE_MAX_LENGTH
 from movies.utils import tmdb_poster_url
 
@@ -411,10 +413,16 @@ class TvWatchlist(SubjectMixin, models.Model):
     single S3E7.
 
     The note this addition was published as is remembered here so a member's own
-    history can open what the action produced. Removing the row is deliberately
-    silent — see :func:`tv.services.clear_watchlist`. What was said was true when
-    it was said, and taking a series off a list is not a reason to reach into
-    everybody else's server and unsay it.
+    history can open what the action produced. What was said was true when it was
+    said, and taking a series off a list is not a reason to reach into everybody
+    else's server and unsay it — so a row taken off the list is marked
+    ``removed_at`` and kept, rather than destroyed. The shelf reads the rows still
+    standing; the history reads them all, which is the only way a member's own page
+    can still show a gesture whose note is out there being read.
+
+    Taking it off and putting it back is therefore two gestures and two rows, not
+    one row resurrected: the uniqueness that matters is one *live* entry per member
+    and subject, which is what the constraints say.
     """
 
     user = models.ForeignKey(
@@ -435,6 +443,8 @@ class TvWatchlist(SubjectMixin, models.Model):
         related_name="watchlist_entries",
     )
     added_date = models.DateTimeField(auto_now_add=True)
+    # When the member took it back off, or null while it is still on the list.
+    removed_at = models.DateTimeField(null=True, blank=True)
     # Federation linkage, mirroring movies.Watchlist and TvWatch: the stable note
     # a peer dereferences and the activity that carries it.
     fedi_review_uuid = models.UUIDField(null=True, blank=True, editable=False)
@@ -448,6 +458,8 @@ class TvWatchlist(SubjectMixin, models.Model):
         editable=False,
     )
 
+    objects = ShelfQuerySet.as_manager()
+
     class Meta:
         ordering = ["-added_date", "-pk"]
         constraints = [
@@ -456,12 +468,12 @@ class TvWatchlist(SubjectMixin, models.Model):
             ),
             models.UniqueConstraint(
                 fields=["user", "show"],
-                condition=models.Q(show__isnull=False),
+                condition=models.Q(show__isnull=False, removed_at__isnull=True),
                 name="uniq_tv_watchlist_show",
             ),
             models.UniqueConstraint(
                 fields=["user", "season"],
-                condition=models.Q(season__isnull=False),
+                condition=models.Q(season__isnull=False, removed_at__isnull=True),
                 name="uniq_tv_watchlist_season",
             ),
         ]
@@ -528,6 +540,10 @@ class TvProgress(SubjectMixin, models.Model):
     # Whether a count wrote this or a member did — see the class docstring. A row
     # written by hand is left alone until an episode moves under it.
     derived = models.BooleanField(default=False)
+    # When the member took their own standing back, or null while it stands. Only
+    # ever set on a row they typed: a counted one is nobody's gesture, so it has
+    # no history to leave behind and goes when the count stops supporting it.
+    removed_at = models.DateTimeField(null=True, blank=True)
     # Federation linkage. A derived standing never publishes: the viewing that got
     # there is the statement, and saying it twice would be one note too many.
     fedi_review_uuid = models.UUIDField(null=True, blank=True, editable=False)
@@ -543,6 +559,8 @@ class TvProgress(SubjectMixin, models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    objects = ShelfQuerySet.as_manager()
+
     class Meta:
         ordering = ["-updated_at", "-pk"]
         constraints = [
@@ -551,12 +569,12 @@ class TvProgress(SubjectMixin, models.Model):
             ),
             models.UniqueConstraint(
                 fields=["user", "show"],
-                condition=models.Q(show__isnull=False),
+                condition=models.Q(show__isnull=False, removed_at__isnull=True),
                 name="uniq_tv_progress_show",
             ),
             models.UniqueConstraint(
                 fields=["user", "season"],
-                condition=models.Q(season__isnull=False),
+                condition=models.Q(season__isnull=False, removed_at__isnull=True),
                 name="uniq_tv_progress_season",
             ),
         ]
@@ -648,6 +666,15 @@ class TvWatch(SubjectMixin, models.Model):
         editable=False,
     )
     created_at = models.DateTimeField(auto_now_add=True)
+    # When the member took this viewing back, or null while it counts. A viewing
+    # is kept rather than destroyed for the same reason a shelf entry is: the note
+    # it published is still being read, and their own history is the one page that
+    # has to go on showing it.
+    removed_at = models.DateTimeField(null=True, blank=True)
+
+    # Forgetting is the default here — see ViewingManager for why.
+    objects = ViewingManager()
+    all_viewings = ShelfQuerySet.as_manager()
 
     class Meta:
         ordering = ["-watched_date", "-pk"]

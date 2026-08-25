@@ -1,4 +1,5 @@
-/* The menu on a post: closing it, and the one entry that needs script to exist.
+/* The menus that are disclosures: closing them, and the one entry that needs
+ * script to exist.
  *
  * The menu itself is a <details>, so it opens, closes and reaches the keyboard
  * without any of this. What a disclosure does not do is close when the reader's
@@ -12,7 +13,7 @@
 (function () {
     'use strict';
 
-    var OPEN = 'details.activity-menu[open]';
+    var OPEN = 'details.menu-disclosure[open]';
 
     function closeAll(except) {
         document.querySelectorAll(OPEN).forEach(function (menu) {
@@ -25,7 +26,7 @@
     /* Capturing, so a menu opening closes the others before the click that
        opened it has finished being handled. */
     document.addEventListener('click', function (event) {
-        var menu = event.target.closest ? event.target.closest('details.activity-menu') : null;
+        var menu = event.target.closest ? event.target.closest('details.menu-disclosure') : null;
         closeAll(menu);
     });
 

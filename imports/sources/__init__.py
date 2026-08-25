@@ -56,6 +56,20 @@ class Entry:
     # source numbered without saying how long it runs.
     episodes_watched: int = 0
     episodes_total: int = 0
+    # Which season of the series this row is about, when the source counts by
+    # season rather than by title. A media server does, since it catalogues every
+    # episode and knows exactly which season each sits in; a list-keeping site
+    # does not, and leaves this empty. Said here rather than left to the ids,
+    # because a season carries the series' numbers and its own place in it is the
+    # one thing those numbers cannot say.
+    season_number: int | None = None
+    # Which episodes of that season were seen, when the source names them one by
+    # one rather than counting them. A media server does — it catalogues every
+    # episode and records what was played off each — and it is the only kind of
+    # source that can, which is why the count beside this stays: read as a count,
+    # three episodes are the first three of the season, and a member who watched
+    # the last three would have three they never saw ticked off instead.
+    episode_numbers: tuple[int, ...] = ()
 
     @property
     def is_movie(self) -> bool:
@@ -111,15 +125,35 @@ def _myanimelist() -> Source:
     )
 
 
+def _jellyfin() -> Source:
+    from .jellyfin import read
+
+    return Source(
+        key="jellyfin",
+        label=_("Jellyfin"),
+        hint=_(
+            "Jellyfin has no export, so you ask it for your library yourself. In a "
+            "browser on your own network, open your server's address followed by "
+            "/Users/YOUR-USER-ID/Items?Recursive=true&IncludeItemTypes=Movie,Series,"
+            "Episode&Fields=ProviderIds,ParentIndexNumber,IndexNumber,ProductionYear"
+            "&enableUserData=true&api_key=YOUR-API-KEY, then save what it answers and "
+            "upload that JSON file."
+        ),
+        accepts=".json",
+        read=read,
+    )
+
+
 # Built on demand so that importing this module — which the models do, for the
 # field's choices — does not drag in every reader on the way.
-_BUILDERS = {"letterboxd": _letterboxd, "mal": _myanimelist}
+_BUILDERS = {"letterboxd": _letterboxd, "mal": _myanimelist, "jellyfin": _jellyfin}
 
 # Both the picker and the pipeline read this list. Two lists that happened to
 # agree is how a source ends up offered and unreadable.
 SOURCE_CHOICES = [
     ("letterboxd", _("Letterboxd")),
     ("mal", _("MyAnimeList")),
+    ("jellyfin", _("Jellyfin")),
 ]
 
 

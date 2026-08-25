@@ -79,8 +79,8 @@ class Command(BaseCommand):
 
     def _standings(self, user, show):
         return set(
-            TvProgress.objects.filter(user=user)
-            .filter(show=show)
-            .union(TvProgress.objects.filter(user=user, season__show=show))
+            TvProgress.objects.live()
+            .filter(user=user, show=show)
+            .union(TvProgress.objects.live().filter(user=user, season__show=show))
             .values_list("pk", "state")
         )

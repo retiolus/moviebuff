@@ -1,0 +1,188 @@
+{% load i18n %}
+{% comment %}The Connections panel of the settings page. Takes `connection` — the
+member's media server, if they have wired one up — `pull_form`, and the events
+that arrived and could not be placed.{% endcomment %}
+
+<p class="text-body-secondary">
+  {% translate "Wire up the media server you watch on and it will tell this account what you watched, as you watch it. Nothing travels the other way: this server never reads your library and never writes to it." %}
+</p>
+
+{% if not connection %}
+<form method="post" action="{% url 'connection_start' %}" class="mb-4">
+  {% csrf_token %}
+  <button type="submit" class="btn btn-primary">{% translate "Connect a media server" %}</button>
+</form>
+
+{% else %}
+<div class="mb-4">
+  <label for="id_hook_url" class="form-label h6">{% translate "The address your server calls" %}</label>
+  {% comment %}Shown whole, in something a member can put a cursor into and
+  select. Nothing here hides half of it behind a button: this is the one string
+  they have to carry over to another machine, and a panel where copying it was
+  the only way to read it would be unusable to anybody the button fails for.
+  {% endcomment %}
+  <input type="text" class="form-control font-monospace" id="id_hook_url" readonly
+         value="{{ request.scheme }}://{{ request.get_host }}{% url 'connection_hook' connection.secret %}"
+         aria-describedby="hook_url_help">
+  <div class="form-text" id="hook_url_help">
+    {% translate "Anyone holding this address can write to your account. Treat it the way you treat a password, and change it below if it gets out." %}
+  </div>
+</div>
+
+<p class="small text-body-secondary">
+  {% if connection.remote_user_name %}
+    {% blocktranslate with name=connection.remote_user_name %}Paired with {{ name }} on your server. Anything arriving for another account there is refused.{% endblocktranslate %}
+  {% else %}
+    {% translate "Nothing has arrived yet. The first event that does settles which account on your server this is paired with, and everything after it has to come from the same one." %}
+  {% endif %}
+  {% if connection.last_event_at %}
+    {% blocktranslate with when=connection.last_event_at|date:"DATETIME_FORMAT" %}Last heard from on {{ when }}.{% endblocktranslate %}
+  {% endif %}
+</p>
+
+<form method="post" action="{% url 'connection_save' connection.pk %}" class="mb-4">
+  {% csrf_token %}
+  <fieldset class="border-top pt-3 mt-4">
+    <legend class="h6">{% translate "What it may write here" %}</legend>
+    <div class="form-check form-switch mb-3">
+      <input class="form-check-input" type="checkbox" id="id_record_plays" name="record_plays" {% if connection.record_plays %}checked{% endif %}>
+      <label class="form-check-label" for="id_record_plays">{% translate "What I watch to the end" %}</label>
+      <div class="form-text">{% translate "A film or an episode is logged once your server has played nine tenths of it." %}</div>
+    </div>
+    <div class="form-check form-switch mb-3">
+      <input class="form-check-input" type="checkbox" id="id_record_marks" name="record_marks" {% if connection.record_marks %}checked{% endif %}>
+      <label class="form-check-label" for="id_record_marks">{% translate "What I mark as watched or unwatched there" %}</label>
+    </div>
+    <div class="form-check form-switch mb-3">
+      <input class="form-check-input" type="checkbox" id="id_record_ratings" name="record_ratings" {% if connection.record_ratings %}checked{% endif %}>
+      <label class="form-check-label" for="id_record_ratings">{% translate "The ratings I give there" %}</label>
+      <div class="form-text">{% translate "Your server rates out of ten and this one out of five, so the number is converted on the way in." %}</div>
+    </div>
+    <div class="form-check form-switch mb-3">
+      <input class="form-check-input" type="checkbox" id="id_record_favourites" name="record_favourites" {% if connection.record_favourites %}checked{% endif %}>
+      <label class="form-check-label" for="id_record_favourites">{% translate "What I have marked as a favourite" %}</label>
+      <div class="form-text">{% translate "Your server says nothing at all when a favourite is switched on or off, so there is nothing here to hear as it happens. This decides only whether a one-off import brings your favourites across, where they land on your watchlist." %}</div>
+    </div>
+  </fieldset>
+  <button type="submit" class="btn btn-primary">{% translate "Save" %}</button>
+</form>
+
+<h2 class="h6 border-top pt-3 mt-4">{% translate "Setting your server up" %}</h2>
+<p class="small text-body-secondary">
+  {% translate "This needs a plugin, and installing one is something whoever administers that Jellyfin has to do. If that is not you, this is the part to ask them for." %}
+</p>
+<ol class="small">
+  <li>{% blocktranslate %}In Jellyfin, open Dashboard, then Plugins, then Repositories, and add <code>https://github.com/shemanaev/jellyfin-plugin-repo</code>.{% endblocktranslate %}</li>
+  <li>{% blocktranslate %}Install <strong>Webhooks</strong> from the catalogue, then restart Jellyfin.{% endblocktranslate %}</li>
+  <li>{% blocktranslate %}Open the plugin and add a hook carrying the address above, leaving the format on <strong>Default</strong>.{% endblocktranslate %}</li>
+  <li>{% translate "Select your own user there, and nobody else's." %}</li>
+  <li>{% blocktranslate %}Tick only <strong>Scrobble</strong>, <strong>MarkPlayed</strong>, <strong>MarkUnplayed</strong> and <strong>Rate</strong>.{% endblocktranslate %}</li>
+</ol>
+<p class="small text-body-secondary">
+  {% blocktranslate %}Leave <strong>Progress</strong> unticked. It would have your server call this one every few seconds for as long as anything is playing, and nothing here is written from it.{% endblocktranslate %}
+</p>
+
+<h2 class="h6 border-top pt-3 mt-4">{% translate "What you watched before today" %}</h2>
+{% url 'settings' as settings_url %}
+<p class="small text-body-secondary">
+  {% blocktranslate %}A connection only ever hears what happens from now on. To bring across what is already in your library, run an import: if you have an export file, the <a href="{{ settings_url }}?tab=import">Import tab</a> reads it.{% endblocktranslate %}
+</p>
+{% if connection.is_pulling %}
+{% comment %}The form is not offered again while one is on its way, and pressing
+it anyway is refused: a second key armed over the first leaves two runs racing
+for one credential. What answers a fetch that is genuinely stuck is time — the
+stamp expires, and the form comes back here on its own.{% endcomment %}
+<p class="small" role="status">
+  {% blocktranslate %}Your library is being fetched from your server now. When it has arrived it waits on the <a href="{{ settings_url }}?tab=import">Import tab</a>, where you look at it before anything is written to your account.{% endblocktranslate %}
+</p>
+<p class="small text-body-secondary">
+  {% blocktranslate with when=connection.pull_started_at|date:"DATETIME_FORMAT" %}Asked for on {{ when }}. Your key is wiped from this server the moment a worker takes the job, before your server is called. If nothing has arrived in a quarter of an hour, this page will offer to ask again.{% endblocktranslate %}
+</p>
+
+{% else %}
+{% if connection.pull_went_quiet %}
+{% comment %}Said out loud rather than left to a form that looks exactly like the
+one they already used: a fetch that never reported back is not the same thing as
+never having asked, and only the panel is in a position to tell them.{% endcomment %}
+<div class="alert alert-warning small" role="alert">
+  <strong>{% translate "The last attempt never finished." %}</strong>
+  {% blocktranslate with when=connection.pull_started_at|date:"DATETIME_FORMAT" %}It was asked for on {{ when }} and this server never heard back about it. Nothing was written to your account. Asking again below replaces whatever that attempt left here.{% endblocktranslate %}
+</div>
+{% endif %}
+{% if connection.pull_error %}
+<div class="alert alert-warning small" role="alert">
+  <strong>{% translate "The last attempt stopped." %}</strong>
+  {{ connection.pull_error }}
+</div>
+{% endif %}
+<form method="post" action="{% url 'connection_pull' connection.pk %}" class="mb-4">
+  {% csrf_token %}
+  <p class="small text-body-secondary">
+    {% translate "Or let this server ask yours directly, once. That only works if your Jellyfin can be reached from the internet. Your key is not kept: it waits here for the seconds it takes to hand the job over, and is wiped before your server is called." %}
+  </p>
+  {% for field in pull_form %}
+  <div class="mb-3">
+    <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>
+    {{ field }}
+    {% comment %}Beside the field rather than in a banner at the top of the page:
+    which of the two things they typed was refused is the whole of what a refusal
+    here has to say.{% endcomment %}
+    {% for error in field.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+    {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+  </div>
+  {% endfor %}
+  <button type="submit" class="btn btn-outline-primary">{% translate "Fetch my library" %}</button>
+  <p class="form-text">{% translate "This runs in the background. What comes back waits on the Import tab, and nothing is written to your account until you have looked at it." %}</p>
+</form>
+{% endif %}
+
+{% translate "Something this server could not read" as unnamed_event %}
+{% if unresolved_events %}
+<h2 class="h6 border-top pt-3 mt-4">{% translate "Arrived, and nowhere here to put it" %}</h2>
+<p class="small text-body-secondary">
+  {% translate "This server understood these and found nothing in its catalogue to attach them to. A file your media server holds under an unusual name is the usual reason." %}
+</p>
+<ul class="list-unstyled small">
+  {% for event in unresolved_events %}
+  <li class="border-bottom py-2">
+    <span class="d-block">{{ event.summary|default:unnamed_event }}</span>
+    <span class="text-body-secondary">{% if event.outcome %}{{ event.outcome }} · {% endif %}{{ event.created_at|date:"DATETIME_FORMAT" }}</span>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+
+{% if recent_events %}
+<h2 class="h6 border-top pt-3 mt-4">{% translate "Lately" %}</h2>
+{% comment %}The successes included, and the ignored and the failed with them.
+What this answers is not "what was written" but "is any of this working at all",
+which is a question a member with a mistyped address cannot answer from their
+own shelves.{% endcomment %}
+<ul class="list-unstyled small">
+  {% for event in recent_events %}
+  <li class="d-flex justify-content-between border-bottom py-2 gap-2">
+    <span>
+      {{ event.summary|default:unnamed_event }}
+      <span class="text-body-secondary d-block">{{ event.created_at|date:"DATETIME_FORMAT" }}</span>
+    </span>
+    <span class="text-body-secondary text-end">{{ event.get_status_display }}</span>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+
+<div class="d-flex flex-wrap gap-2 border-top pt-3 mt-4">
+  {% translate "Change the address? Your server stops being heard until you have given it the new one." as confirm_regenerate %}
+  <form method="post" action="{% url 'connection_regenerate' connection.pk %}"
+        onsubmit="return confirm('{{ confirm_regenerate|escapejs }}');">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-outline-secondary">{% translate "Change the address" %}</button>
+  </form>
+  {% translate "Disconnect this media server? What it already wrote here stays." as confirm_delete %}
+  <form method="post" action="{% url 'connection_delete' connection.pk %}"
+        onsubmit="return confirm('{{ confirm_delete|escapejs }}');">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-outline-danger">{% translate "Disconnect" %}</button>
+  </form>
+</div>
+{% endif %}

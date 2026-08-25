@@ -7,12 +7,19 @@ says they have given up on something, and a :class:`TvWatch` carries a viewing �
 and all three reuse the one note builder, each linking the activity it emitted so
 a later correction is an ``Update`` of the same note.
 
-Two silences are deliberate. Taking a series off the watchlist publishes nothing:
-what was said was true when it was said, and changing one's mind is not a reason
-to unsay it on everybody else's server — so no ``post_delete`` is registered for
-that table at all. And a standing counted from the episodes underneath publishes
-nothing either — neither when it is written nor when it is taken back: the viewing
-that got there is the statement, and saying it twice would be one note too many.
+What a row's disappearance means is decided before it gets here, by
+:func:`tv.services.retract`: a row **destroyed** is a gesture that never really
+happened — a slip caught inside the correction window, or a member asking for
+their note to go — and its ``post_delete`` publishes the ``Delete``. A row
+**marked removed** is a gesture that did happen and is over, so it is still there,
+no receiver fires, and the note stays where it was published. Changing one's mind
+months later is not a reason to reach into everybody else's server and unsay
+something that was true when it was said.
+
+One silence is deliberate on top of that: a standing counted from the episodes
+underneath publishes nothing — neither when it is written nor when it is taken
+back. The viewing that got there is the statement, and saying it twice would be
+one note too many.
 """
 
 import mimetypes
@@ -29,6 +36,7 @@ from activities.utils import build_tv_activity_content, hashtags_for
 from fedi.models import FediActivity
 from fedi.services.notes import hashtag_tags, note_collections
 from fedi.services.pieces import attach_pieces
+from fedi.services.standings import publish_removal
 from fedi.services.tv import (
     SHELF_STATE_TO_WIRE,
     WATCH_STATE_FIELD,
@@ -212,6 +220,22 @@ def _forget_the_note(row):
     )
 
 
+def _was_just_removed(update_fields, row) -> bool:
+    """Whether this save is the one that took ``row`` off its shelf.
+
+    Keyed on the columns written, because :func:`tv.services.retract` is the only
+    writer of ``removed_at`` and writes nothing else — so a later save on an
+    already-removed row cannot say it a second time.
+    """
+    return bool(row.removed_at and update_fields and set(update_fields) == {"removed_at"})
+
+
+def _item_url(row) -> str:
+    """The catalogue address of what a row is about — what a ``Remove`` points at."""
+    subject = row.subject
+    return absolute_url(subject.get_absolute_url()) if subject is not None else ""
+
+
 def _delete_tv_note(user, row):
     """Rewrite ``row``'s activity into a Delete and fan it out (ActivityPub §6.4)."""
     note_id = getattr(row, "ap_object_id", None)
@@ -247,11 +271,18 @@ def _delete_tv_note(user, row):
 def _watchlist_added(sender, instance, created, **kwargs):
     """Say once that a member means to watch this, and never take it back here.
 
-    Only on creation: the row carries nothing that can change, so a second save
-    has nothing new to tell anybody. There is no ``post_delete`` twin on purpose —
-    see the module docstring.
+    Only on creation: the row carries nothing else anybody else needs told. The
+    one later save that is anybody's business is the member taking it off the
+    list, which is a change of shelf and not of sentence — so it travels as a
+    ``Remove`` and leaves this note exactly where it was published.
     """
     if not created:
+        if _was_just_removed(kwargs.get("update_fields"), instance):
+            publish_removal(
+                instance.user,
+                item_url=_item_url(instance),
+                wire_state=SHELF_STATE_TO_WIRE["watchlist"],
+            )
         return
     profile = getattr(instance.user, "userprofile", None)
     _upsert_tv_note(
@@ -280,6 +311,16 @@ def _store_previous_progress(sender, instance, **kwargs):
 
 @receiver(post_save, sender=TvProgress)
 def _progress_changed(sender, instance, created, **kwargs):
+    # Taking a standing back is a shelf moving, not a sentence changing: the note
+    # stays, and the peers are told the subject has left the shelf it named.
+    if _was_just_removed(kwargs.get("update_fields"), instance):
+        if not instance.derived:
+            publish_removal(
+                instance.user,
+                item_url=_item_url(instance),
+                wire_state=SHELF_STATE_TO_WIRE.get(instance.state, ""),
+            )
+        return
     prev = getattr(instance, "_prev", None)
     if not created and prev == instance.state:
         return
@@ -315,6 +356,17 @@ def _progress_changed(sender, instance, created, **kwargs):
     )
 
 
+@receiver(post_delete, sender=TvWatchlist)
+def _watchlist_destroyed(sender, instance, **kwargs):
+    """Take the note down with a list entry that was a slip.
+
+    Only a destroyed row reaches here. Taking a series off a list one has really
+    kept marks the row instead, which fires no receiver at all — see
+    :func:`tv.services.retract`.
+    """
+    _delete_tv_note(instance.user, instance)
+
+
 @receiver(post_delete, sender=TvProgress)
 def _progress_deleted(sender, instance, **kwargs):
     # A counted standing going away is not a retraction — nobody said it, so
@@ -345,6 +397,17 @@ def _store_previous_watch(sender, instance, **kwargs):
 
 @receiver(post_save, sender=TvWatch)
 def _watch_logged(sender, instance, created, **kwargs):
+    # A viewing taken back is a shelf moving, not a sentence changing: the note
+    # stays published, and the peers are told the subject has left the shelf it
+    # named. A viewing of the last hour never reaches here — that destroys the
+    # row, and the Delete goes out through the receiver below.
+    if _was_just_removed(kwargs.get("update_fields"), instance):
+        publish_removal(
+            instance.user,
+            item_url=_item_url(instance),
+            wire_state=_watch_wire_state(instance),
+        )
+        return
     prev = getattr(instance, "_prev", (None, "", None))
     if not created and prev == (instance.rating, instance.review, instance.watched_date):
         return
@@ -424,9 +487,11 @@ def _session_verb(level, ticks, complete) -> str:
 def _is_watched(user, container) -> bool:
     """Whether the member's standing on this container says they have finished it."""
     field = "season" if isinstance(container, TvSeason) else "show"
-    return TvProgress.objects.filter(
-        user=user, state=TvProgress.WATCHED, **{field: container}
-    ).exists()
+    return (
+        TvProgress.objects.live()
+        .filter(user=user, state=TvProgress.WATCHED, **{field: container})
+        .exists()
+    )
 
 
 def _watch_wire_state(watch):

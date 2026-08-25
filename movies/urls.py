@@ -15,8 +15,18 @@ urlpatterns = [
     path("watched/add/<int:movie_id>/", views.add_to_watched, name="add_to_watched"),
     path("watched/entry/<int:entry_id>/", views.edit_watched, name="edit_watched"),
     path("watched/entry/<int:entry_id>/delete/", views.remove_watched, name="remove_watched"),
+    path(
+        "watched/entry/<int:entry_id>/retract/",
+        views.retract_watched,
+        name="retract_watched",
+    ),
     path("watchlist/add/<int:movie_id>/", views.add_to_watchlist, name="add_to_watchlist"),
     path("watchlist/simple/add/<int:movie_id>/", views.add_watchlist, name="add_watchlist"),
+    path(
+        "watchlist/simple/retract/<int:movie_id>/",
+        views.retract_watchlist,
+        name="retract_watchlist",
+    ),
     path(
         "watchlist/simple/remove/<int:movie_id>/",
         views.remove_watchlist,

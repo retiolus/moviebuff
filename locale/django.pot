@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-21 08:45+0200\n"
+"POT-Creation-Date: 2026-08-25 01:00+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -17,6 +17,462 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
+
+#: connections/forms.py
+msgid "The address of your server"
+msgstr ""
+
+#: connections/forms.py
+msgid "An API key"
+msgstr ""
+
+#: connections/forms.py
+msgid "Made in Jellyfin under Dashboard, then API Keys."
+msgstr ""
+
+#: connections/forms.py
+msgid "The account whose library to read"
+msgstr ""
+
+#: connections/forms.py
+msgid ""
+"Leave this empty unless the key belongs to the server rather than to you."
+msgstr ""
+
+#: connections/ingest.py
+msgid ""
+"This was not a media server webhook: nothing in it said what had happened."
+msgstr ""
+
+#: connections/ingest.py
+msgid "Something with no title on it"
+msgstr ""
+
+#: connections/ingest.py imports/templates/imports/components/item_row.html
+#: moviebuff/templates/moviebuff/partials/activity_details.html
+#: tv/templates/tv/components/season_row.html tv/views.py
+#, python-format
+msgid "Season %(number)s"
+msgstr ""
+
+#: connections/ingest.py
+msgid "This event named no account on your media server, so it was left alone."
+msgstr ""
+
+#: connections/ingest.py
+#, python-format
+msgid ""
+"This came from %(name)s, which is not the account this connection is paired "
+"with."
+msgstr ""
+
+#: connections/ingest.py
+msgid "Viewings from this server are switched off for this connection."
+msgstr ""
+
+#: connections/ingest.py
+msgid "Playback stopped without the item having been played through."
+msgstr ""
+
+#: connections/ingest.py
+msgid "Marks made on this server are switched off for this connection."
+msgstr ""
+
+#: connections/ingest.py
+msgid "Ratings from this server are switched off for this connection."
+msgstr ""
+
+#: connections/ingest.py
+msgid "No rating came with that, so nothing here was changed."
+msgstr ""
+
+#: connections/ingest.py
+#, python-format
+msgid "Nothing is recorded here for a %(event)s event."
+msgstr ""
+
+#: connections/ingest.py
+msgid "This server does not act on that kind of event."
+msgstr ""
+
+#: connections/ingest.py
+msgid "Nothing in this catalogue answers to that film."
+msgstr ""
+
+#: connections/ingest.py
+msgid "Nothing in this catalogue answers to that episode."
+msgstr ""
+
+#: connections/ingest.py
+msgid "Nothing in this catalogue answers to that series."
+msgstr ""
+
+#: connections/ingest.py
+msgid "A season on its own does not say which series it belongs to."
+msgstr ""
+
+#: connections/ingest.py
+msgid "This server has no shelf for that kind of item."
+msgstr ""
+
+#: connections/ingest.py imports/services.py
+msgid "Logged as watched."
+msgstr ""
+
+#: connections/ingest.py
+msgid "This was already logged on your account."
+msgstr ""
+
+#: connections/ingest.py
+msgid "You took that viewing back here, so it was left where you put it."
+msgstr ""
+
+#: connections/ingest.py
+msgid "This viewing was already recorded from your media server."
+msgstr ""
+
+#: connections/ingest.py
+msgid "Nothing this connection logged for that film is on record."
+msgstr ""
+
+#: connections/ingest.py
+msgid "Taken back off your watched films."
+msgstr ""
+
+#: connections/ingest.py
+msgid "Nothing this connection logged for that is on record."
+msgstr ""
+
+#: connections/ingest.py
+msgid "Taken back off your watched list."
+msgstr ""
+
+#: connections/ingest.py
+msgid "There is nothing logged here to put that rating on."
+msgstr ""
+
+#: connections/ingest.py
+msgid "You had already graded that here, so your grade stands."
+msgstr ""
+
+#: connections/ingest.py imports/services.py
+msgid "Added the rating you had not recorded."
+msgstr ""
+
+#: connections/models.py
+msgid "Received"
+msgstr ""
+
+#: connections/models.py
+msgid "Processed"
+msgstr ""
+
+#: connections/models.py
+msgid "Ignored"
+msgstr ""
+
+#: connections/models.py
+msgid "Unresolved"
+msgstr ""
+
+#: connections/models.py
+msgid "Failed"
+msgstr ""
+
+#: connections/tasks.py
+msgid "Something went wrong here while reading that event."
+msgstr ""
+
+#: connections/tasks.py
+msgid "This server could not read it just now, so it is kept to be read again."
+msgstr ""
+
+#: connections/tasks.py
+msgid ""
+"This server could not start that just now, so nothing was kept. Try again."
+msgstr ""
+
+#: connections/tasks.py
+#, python-format
+msgid "Your media server could not be read. %(reason)s"
+msgstr ""
+
+#: connections/tasks.py
+msgid "Something went wrong here while reading your library."
+msgstr ""
+
+#: connections/templates/connections/components/settings_panel.html
+msgid ""
+"Wire up the media server you watch on and it will tell this account what you "
+"watched, as you watch it. Nothing travels the other way: this server never "
+"reads your library and never writes to it."
+msgstr ""
+
+#: connections/templates/connections/components/settings_panel.html
+msgid "Connect a media server"
+msgstr ""
+
+#: connections/templates/connections/components/settings_panel.html
+msgid "The address your server calls"
+msgstr ""
+
+#: connections/templates/connections/components/settings_panel.html
+msgid ""
+"Anyone holding this address can write to your account. Treat it the way you "
+"treat a password, and change it below if it gets out."
+msgstr ""
+
+#: connections/templates/connections/components/settings_panel.html
+#, python-format
+msgid ""
+"Paired with %(name)s on your server. Anything arriving for another account "
+"there is refused."
+msgstr ""
+
+#: connections/templates/connections/components/settings_panel.html
+msgid ""
+"Nothing has arrived yet. The first event that does settles which account on "
+"your server this is paired with, and everything after it has to come from "
+"the same one."
+msgstr ""
+
+#: connections/templates/connections/components/settings_panel.html
+#, python-format
+msgid "Last heard from on %(when)s."
+msgstr ""
+
+#: connections/templates/connections/components/settings_panel.html
+msgid "What it may write here"
+msgstr ""
+
+#: connections/templates/connections/components/settings_panel.html
+msgid "What I watch to the end"
+msgstr ""
+
+#: connections/templates/connections/components/settings_panel.html
+msgid ""
+"A film or an episode is logged once your server has played nine tenths of it."
+msgstr ""
+
+#: connections/templates/connections/components/settings_panel.html
+msgid "What I mark as watched or unwatched there"
+msgstr ""
+
+#: connections/templates/connections/components/settings_panel.html
+msgid "The ratings I give there"
+msgstr ""
+
+#: connections/templates/connections/components/settings_panel.html
+msgid ""
+"Your server rates out of ten and this one out of five, so the number is "
+"converted on the way in."
+msgstr ""
+
+#: connections/templates/connections/components/settings_panel.html
+msgid "What I have marked as a favourite"
+msgstr ""
+
+#: connections/templates/connections/components/settings_panel.html
+msgid ""
+"Your server says nothing at all when a favourite is switched on or off, so "
+"there is nothing here to hear as it happens. This decides only whether a one-"
+"off import brings your favourites across, where they land on your watchlist."
+msgstr ""
+
+#: connections/templates/connections/components/settings_panel.html
+#: movies/templates/movies/components/log_form.html
+#: tv/templates/tv/components/log_form.html
+#: tv/templates/tv/components/mark_watched_form.html
+#: users/templates/users/settings.html
+msgid "Save"
+msgstr ""
+
+#: connections/templates/connections/components/settings_panel.html
+msgid "Setting your server up"
+msgstr ""
+
+#: connections/templates/connections/components/settings_panel.html
+msgid ""
+"This needs a plugin, and installing one is something whoever administers "
+"that Jellyfin has to do. If that is not you, this is the part to ask them "
+"for."
+msgstr ""
+
+#: connections/templates/connections/components/settings_panel.html
+msgid ""
+"In Jellyfin, open Dashboard, then Plugins, then Repositories, and add "
+"<code>https://github.com/shemanaev/jellyfin-plugin-repo</code>."
+msgstr ""
+
+#: connections/templates/connections/components/settings_panel.html
+msgid ""
+"Install <strong>Webhooks</strong> from the catalogue, then restart Jellyfin."
+msgstr ""
+
+#: connections/templates/connections/components/settings_panel.html
+msgid ""
+"Open the plugin and add a hook carrying the address above, leaving the "
+"format on <strong>Default</strong>."
+msgstr ""
+
+#: connections/templates/connections/components/settings_panel.html
+msgid "Select your own user there, and nobody else's."
+msgstr ""
+
+#: connections/templates/connections/components/settings_panel.html
+msgid ""
+"Tick only <strong>Scrobble</strong>, <strong>MarkPlayed</strong>, "
+"<strong>MarkUnplayed</strong> and <strong>Rate</strong>."
+msgstr ""
+
+#: connections/templates/connections/components/settings_panel.html
+msgid ""
+"Leave <strong>Progress</strong> unticked. It would have your server call "
+"this one every few seconds for as long as anything is playing, and nothing "
+"here is written from it."
+msgstr ""
+
+#: connections/templates/connections/components/settings_panel.html
+msgid "What you watched before today"
+msgstr ""
+
+#: connections/templates/connections/components/settings_panel.html
+#, python-format
+msgid ""
+"A connection only ever hears what happens from now on. To bring across what "
+"is already in your library, run an import: if you have an export file, the "
+"<a href=\"%(settings_url)s?tab=import\">Import tab</a> reads it."
+msgstr ""
+
+#: connections/templates/connections/components/settings_panel.html
+#, python-format
+msgid ""
+"Your library is being fetched from your server now. When it has arrived it "
+"waits on the <a href=\"%(settings_url)s?tab=import\">Import tab</a>, where "
+"you look at it before anything is written to your account."
+msgstr ""
+
+#: connections/templates/connections/components/settings_panel.html
+#, python-format
+msgid ""
+"Asked for on %(when)s. Your key is wiped from this server the moment a "
+"worker takes the job, before your server is called. If nothing has arrived "
+"in a quarter of an hour, this page will offer to ask again."
+msgstr ""
+
+#: connections/templates/connections/components/settings_panel.html
+msgid "The last attempt never finished."
+msgstr ""
+
+#: connections/templates/connections/components/settings_panel.html
+#, python-format
+msgid ""
+"It was asked for on %(when)s and this server never heard back about it. "
+"Nothing was written to your account. Asking again below replaces whatever "
+"that attempt left here."
+msgstr ""
+
+#: connections/templates/connections/components/settings_panel.html
+msgid "The last attempt stopped."
+msgstr ""
+
+#: connections/templates/connections/components/settings_panel.html
+msgid ""
+"Or let this server ask yours directly, once. That only works if your "
+"Jellyfin can be reached from the internet. Your key is not kept: it waits "
+"here for the seconds it takes to hand the job over, and is wiped before your "
+"server is called."
+msgstr ""
+
+#: connections/templates/connections/components/settings_panel.html
+msgid "Fetch my library"
+msgstr ""
+
+#: connections/templates/connections/components/settings_panel.html
+msgid ""
+"This runs in the background. What comes back waits on the Import tab, and "
+"nothing is written to your account until you have looked at it."
+msgstr ""
+
+#: connections/templates/connections/components/settings_panel.html
+msgid "Something this server could not read"
+msgstr ""
+
+#: connections/templates/connections/components/settings_panel.html
+msgid "Arrived, and nowhere here to put it"
+msgstr ""
+
+#: connections/templates/connections/components/settings_panel.html
+msgid ""
+"This server understood these and found nothing in its catalogue to attach "
+"them to. A file your media server holds under an unusual name is the usual "
+"reason."
+msgstr ""
+
+#: connections/templates/connections/components/settings_panel.html
+msgid "Lately"
+msgstr ""
+
+#: connections/templates/connections/components/settings_panel.html
+msgid ""
+"Change the address? Your server stops being heard until you have given it "
+"the new one."
+msgstr ""
+
+#: connections/templates/connections/components/settings_panel.html
+msgid "Change the address"
+msgstr ""
+
+#: connections/templates/connections/components/settings_panel.html
+msgid "Disconnect this media server? What it already wrote here stays."
+msgstr ""
+
+#: connections/templates/connections/components/settings_panel.html
+msgid "Disconnect"
+msgstr ""
+
+#: connections/views.py users/views.py
+msgid "Settings saved."
+msgstr ""
+
+#: connections/views.py
+msgid ""
+"The address changed. Give the new one to your media server, or it stops "
+"being heard."
+msgstr ""
+
+#: connections/views.py
+msgid ""
+"Your media server is disconnected. Nothing it already wrote here was removed."
+msgstr ""
+
+#: connections/views.py
+msgid ""
+"That has been asked for several times already. Give it a minute and try "
+"again."
+msgstr ""
+
+#: connections/views.py
+msgid ""
+"Your library is already being fetched. If nothing has arrived in a quarter "
+"of an hour, this page will offer to ask again."
+msgstr ""
+
+#: connections/views.py imports/views.py
+msgid "Finish or discard the import you already have before starting another."
+msgstr ""
+
+#: connections/views.py
+msgid ""
+"This server could not start that just now. Nothing was kept — try again "
+"shortly."
+msgstr ""
+
+#: connections/views.py
+msgid ""
+"Your library is being fetched. When it has arrived it waits on the Import "
+"tab, where you look at it before anything is written to your account."
+msgstr ""
 
 #: fedi/forms.py
 msgid "Your reply"
@@ -309,13 +765,13 @@ msgid "That file is larger than %(limit)s, which no export should be."
 msgstr ""
 
 #: imports/matching.py
-msgid ""
-"Your list calls this a film and the correspondence table places it under a "
-"series, or the other way round. Check it is the right title."
+msgid "The season this entry covers could not be read from TMDB."
 msgstr ""
 
 #: imports/matching.py
-msgid "The season this entry covers could not be read from TMDB."
+msgid ""
+"Your list calls this a film and the correspondence table places it under a "
+"series, or the other way round. Check it is the right title."
 msgstr ""
 
 #: imports/matching.py
@@ -379,15 +835,7 @@ msgid "Added to your watchlist."
 msgstr ""
 
 #: imports/services.py
-msgid "Logged as watched."
-msgstr ""
-
-#: imports/services.py
 msgid "Added the rating and the review you had not recorded."
-msgstr ""
-
-#: imports/services.py
-msgid "Added the rating you had not recorded."
 msgstr ""
 
 #: imports/services.py
@@ -423,6 +871,19 @@ msgid ""
 "upload the file it downloads."
 msgstr ""
 
+#: imports/sources/__init__.py
+msgid "Jellyfin"
+msgstr ""
+
+#: imports/sources/__init__.py
+msgid ""
+"Jellyfin has no export, so you ask it for your library yourself. In a "
+"browser on your own network, open your server's address followed by /Users/"
+"YOUR-USER-ID/Items?"
+"Recursive=true&IncludeItemTypes=Movie,Series,Episode&Fields=ProviderIds,ParentIndexNumber,IndexNumber,ProductionYear&enableUserData=true&api_key=YOUR-"
+"API-KEY, then save what it answers and upload that JSON file."
+msgstr ""
+
 #: imports/tasks.py
 msgid "This server could not start the job. Try again in a moment."
 msgstr ""
@@ -452,13 +913,6 @@ msgstr ""
 #: imports/templates/imports/components/item_row.html
 #, python-format
 msgid "Matched to %(show)s"
-msgstr ""
-
-#: imports/templates/imports/components/item_row.html
-#: moviebuff/templates/moviebuff/partials/activity_details.html
-#: tv/templates/tv/components/season_row.html tv/views.py
-#, python-format
-msgid "Season %(number)s"
 msgstr ""
 
 #: imports/templates/imports/components/item_row.html
@@ -715,10 +1169,6 @@ msgstr ""
 #: imports/templates/imports/review.html
 #: moviebuff/templates/moviebuff/pwa/prompts.html
 msgid "Not now"
-msgstr ""
-
-#: imports/views.py
-msgid "Finish or discard the import you already have before starting another."
 msgstr ""
 
 #: imports/views.py
@@ -990,6 +1440,11 @@ msgid "%(counter)s action"
 msgid_plural "%(counter)s actions"
 msgstr[0] ""
 msgstr[1] ""
+
+#: moviebuff/templates/moviebuff/components/log_history.html
+#, python-format
+msgid "taken back %(when)s"
+msgstr ""
 
 #: moviebuff/templates/moviebuff/components/log_history.html
 msgid "Open the post"
@@ -1321,23 +1776,33 @@ msgid "Delete this reply for everyone?"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/partials/state_badge.html
+#: tv/templates/tv/components/log_card.html
 msgctxt "activity badge"
 msgid "Watchlist"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/partials/state_badge.html
+#: tv/templates/tv/components/log_card.html
 msgctxt "activity badge"
 msgid "Watched"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/partials/state_badge.html
+#: tv/templates/tv/components/log_card.html
 msgctxt "activity badge"
 msgid "Watching"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/partials/state_badge.html
+#: tv/templates/tv/components/log_card.html
 msgctxt "activity badge"
 msgid "Dropped"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/partials/state_badge.html
+#: tv/templates/tv/components/log_card.html
+msgctxt "activity badge"
+msgid "Not started"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/pwa/offline.html
@@ -1396,6 +1861,34 @@ msgstr ""
 
 #: moviebuff/templates/moviebuff/pwa/prompts.html
 msgid "Reload"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/retract_confirm.html
+#, python-format
+msgid ""
+"You posted this on %(published)s. It has been in your timeline since, and on "
+"every server that received it, where people may have replied to it or shared "
+"it."
+msgstr ""
+
+#: moviebuff/templates/moviebuff/retract_confirm.html
+#: tv/templates/tv/unmark_confirm.html
+msgid "Either way this comes off your shelf. The only question is the post."
+msgstr ""
+
+#: moviebuff/templates/moviebuff/retract_confirm.html
+#: tv/templates/tv/unmark_confirm.html
+msgid "Take it off, keep the post"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/retract_confirm.html
+#: tv/templates/tv/unmark_confirm.html
+msgid "Take it off and delete the post"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/retract_confirm.html
+#: tv/templates/tv/unmark_confirm.html
+msgid "Leave it as it is"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/search_results.html
@@ -1567,13 +2060,6 @@ msgstr ""
 msgid "Cancel"
 msgstr ""
 
-#: movies/templates/movies/components/log_form.html
-#: tv/templates/tv/components/log_form.html
-#: tv/templates/tv/components/mark_watched_form.html
-#: users/templates/users/settings.html
-msgid "Save"
-msgstr ""
-
 #: movies/templates/movies/components/log_history_actions.html
 #: movies/templates/movies/components/review_row.html
 #: tv/templates/tv/components/log_history_actions.html
@@ -1705,7 +2191,6 @@ msgid "Just mark as watched today"
 msgstr ""
 
 #: movies/templates/movies/movie_details.html
-#: tv/templates/tv/components/log_card.html
 #: tv/templates/tv/components/log_history_actions.html
 msgid "Remove from watchlist"
 msgstr ""
@@ -1793,6 +2278,33 @@ msgstr ""
 msgid "Permalink"
 msgstr ""
 
+#: movies/views.py tv/templates/tv/components/log_card.html tv/views.py
+msgid "Take it off your watchlist"
+msgstr ""
+
+#: movies/views.py tv/views.py
+#, python-format
+msgid "Take %(label)s off your watchlist?"
+msgstr ""
+
+#: movies/views.py tv/views.py
+msgid "Taken off, and the post deleted."
+msgstr ""
+
+#: movies/views.py tv/views.py
+msgid "Taken off. Your post stays where it was published."
+msgstr ""
+
+#: movies/views.py tv/templates/tv/components/log_card.html
+#: tv/templates/tv/unmark_confirm.html
+msgid "Remove from watched"
+msgstr ""
+
+#: movies/views.py
+#, python-format
+msgid "Take %(label)s out of your viewings?"
+msgstr ""
+
 #: movies/views.py tv/views.py
 msgid "Your log has been saved."
 msgstr ""
@@ -1865,6 +2377,35 @@ msgid "Your tracking"
 msgstr ""
 
 #: tv/templates/tv/components/log_card.html
+msgid "Change where you stand"
+msgstr ""
+
+#: tv/templates/tv/components/log_card.html
+#, python-format
+msgid "Where you stand: %(standing_label)s. Change it"
+msgstr ""
+
+#: tv/templates/tv/components/log_card.html
+msgid "Resume watching"
+msgstr ""
+
+#: tv/templates/tv/components/log_card.html
+msgid "Start watching"
+msgstr ""
+
+#: tv/templates/tv/components/log_card.html
+msgid "Give up on it"
+msgstr ""
+
+#: tv/templates/tv/components/log_card.html tv/views.py
+msgid "Clear your tracking"
+msgstr ""
+
+#: tv/templates/tv/components/log_card.html
+msgid "Watch it again"
+msgstr ""
+
+#: tv/templates/tv/components/log_card.html
 msgid "Progress"
 msgstr ""
 
@@ -1875,14 +2416,6 @@ msgstr ""
 
 #: tv/templates/tv/components/log_card.html
 msgid "Episodes watched"
-msgstr ""
-
-#: tv/templates/tv/components/log_card.html
-msgid "You have started this, and it is still on your watchlist."
-msgstr ""
-
-#: tv/templates/tv/components/log_card.html
-msgid "Take it off"
 msgstr ""
 
 #: tv/templates/tv/components/log_card.html
@@ -1910,30 +2443,6 @@ msgstr ""
 
 #: tv/templates/tv/components/log_card.html
 msgid "Mark watched today"
-msgstr ""
-
-#: tv/templates/tv/components/log_card.html
-msgid "Watch it again"
-msgstr ""
-
-#: tv/templates/tv/components/log_card.html tv/templates/tv/unmark_confirm.html
-msgid "Remove from watched"
-msgstr ""
-
-#: tv/templates/tv/components/log_card.html
-msgid "Resume watching"
-msgstr ""
-
-#: tv/templates/tv/components/log_card.html
-msgid "Start watching"
-msgstr ""
-
-#: tv/templates/tv/components/log_card.html
-msgid "Give up on it"
-msgstr ""
-
-#: tv/templates/tv/components/log_card.html
-msgid "Remove from shelf"
 msgstr ""
 
 #: tv/templates/tv/components/log_card.html
@@ -2069,10 +2578,6 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: tv/templates/tv/unmark_confirm.html
-msgid "Keep it"
-msgstr ""
-
 #: tv/views.py
 msgid "This is not out yet."
 msgstr ""
@@ -2083,6 +2588,11 @@ msgstr ""
 
 #: tv/views.py
 msgid "That change could not be applied."
+msgstr ""
+
+#: tv/views.py
+#, python-format
+msgid "Clear your tracking of %(label)s?"
 msgstr ""
 
 #: tv/views.py
@@ -2099,10 +2609,6 @@ msgstr ""
 
 #: tv/views.py
 msgid "Your mark could not be saved, please check the form."
-msgstr ""
-
-#: tv/views.py
-msgid "Removed from watched."
 msgstr ""
 
 #: users/forms.py
@@ -2311,6 +2817,10 @@ msgid "Import"
 msgstr ""
 
 #: users/templates/users/settings.html
+msgid "Connections"
+msgstr ""
+
+#: users/templates/users/settings.html
 msgid "Privacy"
 msgstr ""
 
@@ -2460,8 +2970,4 @@ msgstr ""
 
 #: users/views.py
 msgid "That Gravatar profile could not be read."
-msgstr ""
-
-#: users/views.py
-msgid "Settings saved."
 msgstr ""

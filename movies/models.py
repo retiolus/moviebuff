@@ -13,6 +13,7 @@ from fedi.models import FediActivity
 from moviebuff.catalogues import SOURCE_CHOICES as ID_SOURCE_CHOICES
 from moviebuff.catalogues import SOURCE_PEER as ID_SOURCE_PEER
 from moviebuff.facts import language_name
+from moviebuff.shelf_rows import ShelfQuerySet, ViewingManager
 from moviebuff.viewings import SOURCE_CHOICES, SOURCE_MANUAL, SOURCE_MAX_LENGTH
 
 from .utils import tmdb_poster_url
@@ -217,6 +218,19 @@ class Watched(models.Model):
         related_name="watched_entries",
         editable=False,
     )
+    # When the row was written, which is when its statement was made — as opposed
+    # to watched_date, which is when the film was seen and may be years earlier.
+    # The correction window runs from this one. Null on rows written before the
+    # column existed, which fall back to the day watched and so read as history.
+    created_at = models.DateTimeField(auto_now_add=True, null=True)
+    # When the member took this viewing back, or null while it counts. Kept rather
+    # than destroyed for the reason every shelf row is: the note it published is
+    # still being read. See :mod:`moviebuff.shelf_rows`.
+    removed_at = models.DateTimeField(null=True, blank=True)
+
+    # Forgetting is the default here — see ViewingManager for why.
+    objects = ViewingManager()
+    all_viewings = ShelfQuerySet.as_manager()
 
     class Meta:
         # Two viewings can share a day, so the id breaks the tie.
@@ -234,15 +248,26 @@ class Watched(models.Model):
 
 
 class Watchlist(models.Model):
+    """A film a member means to watch — the intention axis, as a series has one.
+
+    A row taken back is marked and kept rather than destroyed; the rule and the
+    reason are :class:`moviebuff.shelf_rows.ShelfQuerySet`'s, and the series'
+    shelves obey the same one.
+    """
+
     user = models.ForeignKey(User, on_delete=models.CASCADE)
     movie = models.ForeignKey(Movie, on_delete=models.CASCADE)
     added_date = models.DateTimeField(auto_now_add=True)
+    # When the member took it back off, or null while it is still on the list.
+    removed_at = models.DateTimeField(null=True, blank=True)
     # The note this addition was published as, remembered the way
     # :class:`~tv.models.TvShelf` already remembers a shelf entry's. A member's
     # own history can open what an action produced only if the row kept the
     # address; rows written before it did carry none, and the history says so by
     # offering nothing to open.
     ap_object_id = models.URLField(blank=True, default="", editable=False)
+
+    objects = ShelfQuerySet.as_manager()
 
     def __str__(self):
         return f"{self.user} · {self.movie}"

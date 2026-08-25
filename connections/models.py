@@ -1,0 +1,245 @@
+"""A media server a member has connected, and the raw events it sends here.
+
+The server is theirs. This one never reads a library the maintainer happens to
+run: a connection is made by the member who watches on it, for their own
+account, and it carries their viewings and nobody else's. That premise is why
+there is one connection per member per service rather than one per server, and
+why nothing here is shared between accounts.
+
+What a connection holds is a secret, a handful of preferences, and — for a few
+seconds at a time — one credential. The live half needs none of the last: it is
+push, their server calls a URL that carries the secret, and this one never calls
+back. The other half, the one-shot backfill, does call out, and it has to do so
+from a worker rather than from the request a member pressed the button in.
+
+That is the whole of what the ``pull_`` columns are for. The task is handed a
+primary key and nothing else; the address and the key wait here for the seconds
+between the button and a worker picking the job up, and the key is wiped before
+a single byte leaves this server. The alternative is passing it as a task
+argument, where it would be written to the broker, to whatever the broker
+persists to, and to whatever backs that up — none of which a member can reach or
+delete. A row they own, cleared in seconds, is the smaller of the two evils, and
+it is the one taken deliberately. Nothing here is a place to keep a credential,
+and a future reader tidying these columns into a task argument would be undoing
+the reason they exist.
+"""
+
+from __future__ import annotations
+
+import secrets
+from datetime import timedelta
+
+from django.conf import settings
+from django.db import models
+from django.utils import timezone
+from django.utils.translation import gettext_lazy as _
+
+JELLYFIN = "jellyfin"
+
+# How long a fetch is believed to still be going. The work itself is bounded far
+# below this — one library is a minute at the outside — so what the rest of it
+# covers is the wait in front of the worker. Past that, a stamp that is still
+# standing means the run that set it never reported back, which happens for real:
+# a worker killed outright never reaches the ``finally`` that clears it. The
+# member is the one who pays for guessing this wrong in either direction. Too
+# short and a panel offers a button beside a fetch that is genuinely running; too
+# long and somebody whose worker died is told to wait for something that is never
+# coming, with the form hidden and nothing on the page to press.
+PULL_DEADLINE = timedelta(minutes=15)
+
+# One entry today, and the list exists anyway: the second server this learns to
+# speak to should be a row here and a reader in ``connectors``, not a second
+# model that means the same thing under another name.
+SERVICE_CHOICES = [(JELLYFIN, "Jellyfin")]
+
+
+def new_secret() -> str:
+    """Return a fresh webhook secret.
+
+    Nobody types this by hand, so it is made long enough that guessing it is not
+    a strategy. The URL carrying it is the only proof an inbound request has
+    that it comes from the server a member connected, which makes its length the
+    whole of that authentication.
+    """
+    return secrets.token_urlsafe(32)
+
+
+class MediaServerConnection(models.Model):
+    """One member's own media server, and what they let it write here.
+
+    ``remote_user_id`` is a pairing, not a filter for show. It is empty while the
+    connection is new, because nothing on this side yet knows which account on
+    their server the member watches under; the first event to arrive stamps it,
+    and from then on every event naming a different remote user is refused
+    instead of written. A household shares one media server, and the admin of
+    one is free to forget the plugin's own per-user filter — when that happens,
+    this is what stops a flatmate's evening landing on this member's account.
+    Clearing it is therefore how a member re-pairs, and never something to do
+    quietly on their behalf.
+
+    ``record_favourites`` is the odd switch, and deliberately so: it can only
+    ever apply to a backfill. The plugin throws away every reason a media server
+    saves user data for except a played toggle and a rating change, so marking
+    something a favourite emits no webhook at all — there is nothing to honour
+    live, and a future reader must not "fix" the live path to honour it. Reading
+    favourites means going and asking, which only the one-shot pull does.
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="server_connections"
+    )
+    service = models.CharField(max_length=20, choices=SERVICE_CHOICES, default=JELLYFIN)
+    # What the member calls the machine. Only ever shown back to them, so that a
+    # panel listing a connection names something they recognise.
+    label = models.CharField(max_length=60, blank=True, default="")
+    # The whole of the hook's authentication, which is why it is unique and why
+    # a member can only replace it, never edit it into something memorable.
+    secret = models.CharField(max_length=64, unique=True, default=new_secret, editable=False)
+    # Stamped by the first event that arrives, never by the member.
+    remote_user_id = models.CharField(max_length=64, blank=True, default="")
+    # Kept beside the id purely so the panel can say who this paired with in
+    # words: an account named by 32 hex characters tells a member nothing.
+    remote_user_name = models.CharField(max_length=120, blank=True, default="")
+    record_plays = models.BooleanField(default=True)
+    record_marks = models.BooleanField(default=True)
+    record_ratings = models.BooleanField(default=True)
+    record_favourites = models.BooleanField(default=True)
+    # --- A backfill, between the button and the worker that runs it ----------
+    #
+    # Where the member said their server is. Written by
+    # :func:`connections.services.arm_backfill`, and cleared by
+    # :func:`connections.services.finish_backfill` however the fetch went.
+    pull_url = models.URLField(max_length=200, blank=True, default="")
+    # The one credential this model ever holds, and the reason the class
+    # docstring above says what it says. Cleared by
+    # :func:`connections.services.spend_credentials` before the connector is
+    # even built, so its life on disk is the queue's latency and no longer.
+    pull_token = models.CharField(max_length=200, blank=True, default="")
+    # Only ever filled when the member gave one, which is the case where the key
+    # belongs to the whole server and so names no account by itself. Empty means
+    # the token will be asked whose it is.
+    pull_user_id = models.CharField(max_length=64, blank=True, default="")
+    # What the panel reads to say a fetch is on its way. Cleared by the worker's
+    # ``finally`` however the fetch went, and read against a deadline for the case
+    # a ``finally`` cannot cover: a worker killed outright runs nothing at all,
+    # and a stamp nobody clears is a member watching a panel that says "fetching"
+    # for ever with no button to press.
+    pull_started_at = models.DateTimeField(null=True, blank=True)
+    # Why the last fetch stopped, in the member's language, kept until the next
+    # one is armed. The only thing they have to go on: the failure happens in a
+    # worker, minutes after the page they pressed the button on was closed.
+    pull_error = models.TextField(blank=True, default="")
+    # When anything last arrived, whatever came of it. A connection that has gone
+    # quiet looks exactly like one that was never wired up, and this is the only
+    # thing that tells the two apart.
+    last_event_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        constraints = [
+            # One per service per member, enforced here rather than in a view:
+            # two connections to the same server would each pair with the same
+            # remote account and write every viewing twice.
+            models.UniqueConstraint(
+                fields=["user", "service"], name="uniq_server_connection_per_service"
+            ),
+        ]
+
+    def __str__(self):  # pragma: no cover - trivial
+        return f"MediaServerConnection<{self.service}:{self.user_id}>"
+
+    @property
+    def is_pulling(self) -> bool:
+        """Whether a backfill is on its way to a worker or running in one.
+
+        Read off the stamp rather than off a state column of its own, because
+        there are only two states to be in and the stamp is the one that also
+        says since when. A member looking at a panel that has claimed to be
+        fetching for a while wants that second answer as much as the first.
+
+        Which is why the stamp expires. Nothing in this project sweeps a table on
+        a schedule, so an armed row that nobody comes back to would say "fetching"
+        for the rest of the account's life — and a worker killed by a deploy or a
+        memory limit never runs the ``finally`` that would have cleared it. Read
+        against :data:`PULL_DEADLINE`, the same row answers the question a member
+        is actually asking: not whether anything was ever started, but whether
+        waiting is still the reasonable thing to do.
+        """
+        if self.pull_started_at is None:
+            return False
+        return timezone.now() - self.pull_started_at < PULL_DEADLINE
+
+    @property
+    def pull_went_quiet(self) -> bool:
+        """Whether a fetch was asked for and then never said anything at all.
+
+        Its own question because the panel owes two different sentences. A member
+        who has never asked for anything is shown a form; one whose fetch died
+        without leaving a reason has to be told that it did, or the form they are
+        being handed back looks exactly like the one they already used.
+        """
+        return self.pull_started_at is not None and not self.is_pulling
+
+
+class InboxEvent(models.Model):
+    """A webhook as it arrived, written down before anybody has read it.
+
+    The inbox pattern of :class:`~fedi.models.FediInboxActivity`: the view's only
+    job is to store the body and answer, and everything that could be slow or
+    wrong — parsing it, finding the title in this catalogue, writing the mark —
+    happens afterwards in a task. A member's server retries a hook that failed
+    and gives up on one that hung, so the request has to end well before this
+    server has decided anything.
+
+    ``summary`` and ``outcome`` are what the settings panel reads: what the event
+    was about, and what was done with it or why it was passed over. They are
+    sentences on the row rather than something derived from the body on the way
+    to the page, because the case a member most needs explained is exactly the
+    one where the body could not be understood.
+    """
+
+    RECEIVED = "received"
+    PROCESSED = "processed"
+    # Understood, and deliberately not written: an event this server does not act
+    # on, or one a member switched off. Not a failure, and not worth a retry.
+    IGNORED = "ignored"
+    # Understood, and nothing here to attach it to — a title this catalogue does
+    # not hold, or one whose numbers named nothing. The member can act on these,
+    # which is why they are their own state rather than a kind of failure.
+    UNRESOLVED = "unresolved"
+    FAILED = "failed"
+    # Translated, unlike the service names above: these are drawn on the panel
+    # beside sentences the member reads in their own language, and a row saying
+    # "Ignored" in the middle of French is a row that reads as a fault.
+    STATUS_CHOICES = [
+        (RECEIVED, _("Received")),
+        (PROCESSED, _("Processed")),
+        (IGNORED, _("Ignored")),
+        (UNRESOLVED, _("Unresolved")),
+        (FAILED, _("Failed")),
+    ]
+
+    connection = models.ForeignKey(
+        MediaServerConnection, on_delete=models.CASCADE, related_name="events"
+    )
+    body = models.TextField()
+    headers = models.JSONField(default=dict, blank=True)
+    status = models.CharField(max_length=12, choices=STATUS_CHOICES, default=RECEIVED)
+    summary = models.CharField(max_length=255, blank=True, default="")
+    outcome = models.CharField(max_length=255, blank=True, default="")
+    retry_count = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        indexes = [
+            # How the panel reads this table: one connection's rows, narrowed to
+            # the ones still waiting on somebody.
+            models.Index(fields=["connection", "status"]),
+        ]
+
+    def __str__(self):  # pragma: no cover - trivial
+        return f"InboxEvent<{self.connection_id}:{self.status}>"

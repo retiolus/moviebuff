@@ -431,6 +431,19 @@ class SeriesWriteTests(TestCase):
         # The first eleven, in the order they aired — not eleven arbitrary ones.
         self.assertEqual(sorted(w.episode.episode_number for w in watched), list(range(1, 12)))
 
+    def test_a_row_naming_its_episodes_ticks_those_and_not_the_first_so_many(self):
+        # What a media server knows and a list-keeping site does not. Read as a
+        # count, three episodes are the first three of the season; read as the
+        # numbers they are, they are the three the member actually watched.
+        self.item(episodes_watched=3, episodes_total=3, episode_numbers=[14, 15, 16])
+
+        services.apply(self.job)
+
+        ticked = TvWatch.objects.filter(user=self.user, episode__isnull=False)
+        self.assertEqual(
+            sorted(ticked.values_list("episode__episode_number", flat=True)), [14, 15, 16]
+        )
+
     def test_two_cours_of_one_season_tick_their_own_episodes(self):
         # A list numbers each cour from one and TMDB numbers the season straight
         # through, so both rows point here. Without the offset both would tick

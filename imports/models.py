@@ -124,11 +124,22 @@ class ImportItem(models.Model):
     rewatch = models.BooleanField(default=False)
     episodes_watched = models.PositiveIntegerField(default=0)
     episodes_total = models.PositiveIntegerField(default=0)
+    # Which season of the series the source was counting, when it counts by
+    # season. Kept as the source's own figure rather than resolved on the way in,
+    # because the row is written before anything is looked up and the lookup runs
+    # later, on a worker, from what is stored here.
+    season_number = models.PositiveSmallIntegerField(null=True, blank=True)
     # Where this entry starts inside the season it matched. A source that numbers
     # each cour of an anime from one, laid over a season TMDB numbers straight
     # through, is two rows pointing at one season: without this both of them tick
     # its first episodes and the second cour is never recorded at all.
     episode_offset = models.PositiveIntegerField(default=0)
+    # Which episodes of the season were seen, where the source said so one by one
+    # instead of counting. Empty for a source that only counts, and read that way
+    # downstream: a count is the first so many of the season, which is the right
+    # reading of a list saying how far somebody got and the wrong one of a library
+    # that knows exactly which files were played.
+    episode_numbers = models.JSONField(default=list, blank=True)
 
     # --- What this catalogue made of it --------------------------------------
     state = models.CharField(max_length=10, choices=STATE_CHOICES, default=UNMATCHED)

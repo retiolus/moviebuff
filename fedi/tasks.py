@@ -33,6 +33,7 @@ from .services.profiles import (
 )
 from .services.remote_sync import forget_remote_object, record_remote_activity
 from .services.replies import forget_reply, ingest_reply
+from .services.standings import absorb_removal
 from .utils import (
     AP_CONTEXT,
     HttpSignatureError,
@@ -414,6 +415,22 @@ def process_inbox_activity(self, inbox_activity_id):
                 "inbox.profile.deleted",
                 inbox_activity_id=rec.id,
                 remote_actor_id=remote_actor_id,
+            )
+            return True
+
+        # A peer saying something has left one of their shelves. It touches no
+        # note — theirs stay published, ours were never involved — so it is taken
+        # before the post branch below rather than through it.
+        if activity_type == "Remove":
+            cleared = absorb_removal(remote_actor_id or "", activity)
+            rec.status = FediInboxActivity.PROCESSED
+            rec.last_error = ""
+            rec.save(update_fields=["status", "last_error"])
+            log_evt(
+                "inbox.shelf.removed",
+                inbox_activity_id=rec.id,
+                remote_actor_id=remote_actor_id,
+                cleared=cleared,
             )
             return True
 

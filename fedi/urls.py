@@ -34,6 +34,7 @@ urlpatterns = [
         name="follow_state_user",
     ),
     path("users/<str:username>/outbox", views.outbox, name="outbox"),
+    path("users/<str:username>/shelf/<str:shelf>", views.shelf, name="shelf"),
     path("users/<str:username>/followers", views.followers, name="followers"),
     path("users/<str:username>/following", views.following, name="following"),
     path("inbox", views.shared_inbox, name="shared_inbox"),

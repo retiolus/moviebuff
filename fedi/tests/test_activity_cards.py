@@ -254,7 +254,7 @@ class RenderedCardTests(TestCase):
     def test_the_menu_offers_a_post_of_ours_no_second_place_to_read_it(self):
         Watchlist.objects.create(user=self.user, movie=self.movie)
         response = self.client.get(f"/users/{self.user.username}?tab=activity")
-        self.assertContains(response, "activity-menu")
+        self.assertContains(response, "menu-disclosure")
         self.assertContains(response, "Copy link")
         # We are the source; the entry above already opens it.
         self.assertNotContains(response, "Open the original post")
@@ -293,7 +293,7 @@ class RenderedCardTests(TestCase):
         # the card where the eye lands first.
         Watchlist.objects.create(user=self.user, movie=self.movie)
         body = self.client.get(f"/users/{self.user.username}?tab=activity").content.decode()
-        self.assertLess(body.index('class="activity-bar"'), body.index("activity-menu"))
+        self.assertLess(body.index('class="activity-bar"'), body.index("menu-disclosure"))
 
     def test_a_card_says_when_in_the_room_the_line_has(self):
         Watchlist.objects.create(user=self.user, movie=self.movie)

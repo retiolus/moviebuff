@@ -1,0 +1,67 @@
+{% extends 'moviebuff/base.html' %}
+{% load i18n static %}
+
+{% block page_title %}{{ title }}{% endblock %}
+
+{% comment %}Asks what to do with a post before an old gesture comes off a shelf.
+
+Two different things are being asked about, and the page exists because they used
+to be one. Coming off the shelf is not in question — that is what the member
+pressed. What is in question is the post it published months ago, which is out
+there being read, may have been answered or boosted, and is the member's own
+history. So the shelf moves either way, and the only choice is whether the post
+goes with it.
+
+A gesture young enough to be a slip never reaches this page: it comes off in one
+press and takes its post with it, because nothing an hour old is anybody's
+history. A page rather than a scripted dialog, because a form is the one control
+that asks a question with scripting off.
+
+One page for both catalogues: a film's list and a series' two shelves ask the
+same question about the same kind of thing. `action` is where the answer goes,
+`stylesheet` the page's own, so neither app needs a copy of this.
+
+Reads action, stylesheet, title, question, published_on, back_url and trail.
+{% endcomment %}
+
+{% block breadcrumb %}
+{% include 'moviebuff/components/breadcrumb.html' with crumbs=trail current=title %}
+{% endblock %}
+
+{% block head_extra %}<link href="{% static stylesheet %}" rel="stylesheet">{% endblock %}
+
+{% block content %}
+<div class="container-lg">
+  <div class="row justify-content-center">
+    <div class="col-12 col-md-8 col-lg-6">
+      <section aria-labelledby="tv-retract-title">
+        <h1 id="tv-retract-title" class="h4 mb-3">{{ question }}</h1>
+
+        <p>
+          {% blocktranslate with published=published_on %}You posted this on {{ published }}. It has been in your timeline since, and on every server that received it, where people may have replied to it or shared it.{% endblocktranslate %}
+        </p>
+        <p class="text-secondary">
+          {% translate "Either way this comes off your shelf. The only question is the post." %}
+        </p>
+
+        <form method="post" action="{{ action }}">
+          {% csrf_token %}
+          <div class="d-grid gap-2 mb-3">
+            {% comment %}The keeping answer is the button, because it is the one
+            that loses nothing and the one a member who has not thought about it
+            should land on.{% endcomment %}
+            <button class="btn btn-primary" name="keep" value="1">
+              <i class="bi bi-archive me-1" aria-hidden="true"></i>{% translate "Take it off, keep the post" %}
+            </button>
+            <button class="btn btn-outline-danger" name="forget" value="1">
+              <i class="bi bi-trash me-1" aria-hidden="true"></i>{% translate "Take it off and delete the post" %}
+            </button>
+          </div>
+        </form>
+
+        <a class="btn btn-link p-0" href="{{ back_url }}">{% translate "Leave it as it is" %}</a>
+      </section>
+    </div>
+  </div>
+</div>
+{% endblock %}
