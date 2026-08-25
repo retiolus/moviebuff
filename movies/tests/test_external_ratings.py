@@ -1,17 +1,23 @@
-"""External rating badges: parsing, matching, formatting and caching.
+"""External rating badges: fetching, parsing, matching, formatting and caching.
 
-No test reaches the network — the HTTP layer (``connectors._http.request_json``)
-and the connectors are mocked, so what is exercised is the real matching,
-scaling and cache logic around them.
+No test reaches the network. The connectors run against a mocked
+``connectors._http.request_json``, so what is exercised around them is the real
+matching, scaling and cache logic; the fetch underneath them is exercised too,
+against a response object shaped the way :mod:`requests` hands one over when the
+body is streamed, because what that fetch refuses is as much its behaviour as
+what it returns.
 """
 
+import gzip
 from unittest.mock import patch
 from urllib.parse import unquote
 
 from django.core.cache import cache
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 
+from connectors import _http
+from connectors._http import MAX_BYTES, request_json
 from connectors.radarr_ratings_connector import RadarrRatingsConnector
 from connectors.rottentomatoes_connector import RottenTomatoesConnector
 from moviebuff.ratings import (
@@ -273,3 +279,109 @@ class RatingFetchThrottleTests(TestCase):
 
     def test_a_client_without_an_address_is_never_throttled(self):
         self.assertTrue(may_fetch(""))
+
+
+A_FEED = "https://api.radarr.video/v1/movie/imdb/tt0133093"
+
+
+class _Raw:
+    """The streaming half of a response, which is what the fetch reads from."""
+
+    def __init__(self, chunks):
+        self._chunks = chunks
+        self.decoded = None
+        self.served = 0
+
+    def stream(self, size, decode_content=False):
+        self.decoded = decode_content
+        for chunk in self._chunks:
+            self.served += 1
+            yield chunk
+
+
+class _Response:
+    def __init__(self, chunks, *, status=200, headers=None):
+        self.status_code = status
+        self.headers = headers or {}
+        self.raw = _Raw(chunks)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        return False
+
+
+def answering(response):
+    """Patch the shared fetch so every call gets this response, and keep the call."""
+
+    def request(method, url, **kwargs):
+        request.calls.append((method, url, kwargs))
+        return response
+
+    request.calls = []
+    return patch.object(_http.requests, "request", side_effect=request), request
+
+
+class SharedJsonFetchTests(SimpleTestCase):
+    def test_an_ordinary_answer_is_read_across_its_pieces_and_parsed(self):
+        patcher, sent = answering(_Response([b'{"ok": ', b"true}"]))
+        with patcher:
+            self.assertEqual(request_json("GET", A_FEED), {"ok": True})
+
+        self.assertEqual(sent.calls[0][2]["headers"]["Accept-Encoding"], "identity")
+
+    def test_the_answer_is_asked_for_uncompressed_whatever_the_caller_asked_for(self):
+        # The encoding is not the caller's to pick: it is what makes the cap
+        # below a bound at all, so it is set last and their own headers ride
+        # along beside it. Theirs is copied rather than written into, since a
+        # connector holds one dictionary and makes every request from it.
+        wanted = {"Content-Type": "application/json", "Accept-Encoding": "gzip"}
+        patcher, sent = answering(_Response([b"{}"]))
+        with patcher:
+            request_json("POST", A_FEED, headers=wanted, json={"q": "dune"})
+
+        headers = sent.calls[0][2]["headers"]
+        self.assertEqual(headers["Accept-Encoding"], "identity")
+        self.assertEqual(headers["Content-Type"], "application/json")
+        self.assertEqual(wanted["Accept-Encoding"], "gzip")
+
+    def test_a_compressed_answer_past_the_cap_is_refused_without_being_expanded(self):
+        # Thirty-two mebibytes of one repeated byte, which gzip carries in about
+        # thirty kilobytes. Reading it decoded to find out how large it is spends
+        # a thousandfold of this server's memory on a rating badge, so what is
+        # counted is what arrived: eight times the cap, and refused on the wire.
+        bomb = gzip.compress(b"\0" * 32 * 1024 * 1024)
+        response = _Response([bomb])
+        patcher, _sent = answering(response)
+        with patcher:
+            self.assertIsNone(request_json("GET", A_FEED, max_bytes=4096))
+
+        self.assertIs(response.raw.decoded, False)
+
+    def test_a_body_past_the_cap_stops_arriving_rather_than_being_measured_after(self):
+        # A size asked about afterwards is a size already held. Four pieces are
+        # offered and the third is the one that passes the cap, so the fourth is
+        # never taken in.
+        response = _Response([b"x" * 512] * 4)
+        patcher, _sent = answering(response)
+        with patcher:
+            self.assertIsNone(request_json("GET", A_FEED, max_bytes=1024))
+
+        self.assertEqual(response.raw.served, 3)
+
+    def test_an_announced_length_past_the_cap_is_refused_before_the_body_is_touched(self):
+        response = _Response([b"{}"], headers={"Content-Length": str(2 * MAX_BYTES)})
+        patcher, _sent = answering(response)
+        with patcher:
+            self.assertIsNone(request_json("GET", A_FEED))
+
+        self.assertIsNone(response.raw.decoded)
+
+    def test_a_host_that_compresses_anyway_has_answered_something_unreadable(self):
+        # Nothing here can be made to decompress it, and nothing needs to: an
+        # answer that will not parse is the failure this fetch was written for,
+        # and a badge that does not show is the whole of the cost.
+        patcher, _sent = answering(_Response([gzip.compress(b'{"ok": true}')]))
+        with patcher:
+            self.assertIsNone(request_json("GET", A_FEED))
