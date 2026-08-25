@@ -18,14 +18,16 @@ import json
 
 from django.test import SimpleTestCase
 
-from connectors.jellyfin_payload import (
+from connectors.plugin_payload import (
     EPISODE_ITEM,
+    MARK_PLAYED,
     MARK_UNPLAYED,
     MOVIE_ITEM,
     RATE,
     SCROBBLE,
+    VERSION,
+    read,
 )
-from connectors.plugin_payload import VERSION, read
 
 MEMBER = "3f2a1c9d4b5e6f708192a3b4c5d6e7f8"
 
@@ -41,7 +43,7 @@ def an_event(**named):
     """One event as the plugin serialises it, with the parts a test cares about."""
     body = {
         "version": VERSION,
-        "event": "played",
+        "event": "watched",
         "user_id": MEMBER,
         "item": {
             "type": "Movie",
@@ -99,8 +101,18 @@ class WhatArrivesTests(SimpleTestCase):
         self.assertEqual(watch.event, RATE)
         self.assertEqual(watch.rating, 4.5)
 
-    def test_unplayed_is_its_own_verb(self):
-        watch = read(an_event(event="unplayed", state={"played": False}))
+    def test_marking_by_hand_is_a_different_verb_from_playing_through(self):
+        # Two switches govern these separately on the settings page, so a plugin
+        # that sent one verb for both would make one switch govern the other's
+        # events — and a member who wanted marks without playback could not say so.
+        played = read(an_event(event="watched"))
+        ticked = read(an_event(event="marked_watched"))
+
+        self.assertEqual(played.event, SCROBBLE)
+        self.assertEqual(ticked.event, MARK_PLAYED)
+
+    def test_unmarking_is_its_own_verb(self):
+        watch = read(an_event(event="marked_unwatched", state={"played": False}))
 
         self.assertEqual(watch.event, MARK_UNPLAYED)
         self.assertIs(watch.played, False)
@@ -164,9 +176,11 @@ class RefusalTests(SimpleTestCase):
         # of its meaning acted on and somebody's shelves written from the rest.
         self.assertIsNone(read(an_event(version=VERSION + 1)))
 
-    def test_the_other_plugins_payload_is_not_mistaken_for_this_one(self):
-        # Both readers are tried in turn on every body, so each has to refuse
-        # what belongs to the other cleanly or the wrong one would swallow it.
+    def test_the_plugin_this_replaced_is_no_longer_understood(self):
+        # Its payload was nobody's specification and it is gone. What matters is
+        # that a body in that shape is refused outright rather than half-read:
+        # anything still posting it is misconfigured, and a member has to be able
+        # to see that on their panel instead of watching events vanish.
         theirs = json.dumps({"NotificationType": "Scrobble", "Item": {"Name": "Solaris"}}).encode()
 
         self.assertIsNone(read(theirs))

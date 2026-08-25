@@ -20,7 +20,7 @@ import json
 from django.test import SimpleTestCase, override_settings
 from django.utils import timezone
 
-from connectors.jellyfin_payload import read
+from connectors.plugin_payload import read
 from imports.sources import MOVIE, SOURCE_CHOICES, TV, WATCHED, WATCHLIST, source
 
 
@@ -186,7 +186,16 @@ class MovieTests(SimpleTestCase):
         """
         stamp = "2026-08-21T22:14:07.1234567Z"
         row = movie_row("7" * 32, "Heat", Played=True, LastPlayedDate=stamp)
-        live = read(json.dumps({"Event": "MarkPlayed", "Item": row}))
+        live = read(
+            json.dumps(
+                {
+                    "version": 1,
+                    "event": "marked_watched",
+                    "item": {"type": "Movie", "name": "Heat", "provider_ids": {"Tmdb": "949"}},
+                    "state": {"played": True, "played_at": stamp},
+                }
+            )
+        )
 
         self.assertEqual(entries(row)[0].watched_date.isoformat(), "2026-08-22")
         self.assertEqual(timezone.localdate(live.played_at).isoformat(), "2026-08-22")

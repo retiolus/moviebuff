@@ -90,11 +90,20 @@ public class Notifier : IHostedService, IDisposable
         // Playback that ran to the end is the one event a member means by "I
         // watched this". A start is not one, and is deliberately dropped: the far
         // side logs a viewing, not an attempt.
-        UserDataSaveReason.PlaybackFinished => data.Played ? "played" : null,
-        UserDataSaveReason.TogglePlayed => data.Played ? "played" : "unplayed",
+        UserDataSaveReason.PlaybackFinished => data.Played ? "watched" : null,
+
+        // Kept apart from the one above, and it matters: the far side offers two
+        // separate switches, one for what a member actually played here and one
+        // for what they ticked by hand. Collapsing both into a single verb would
+        // make one of those switches govern the other's events, so somebody who
+        // asked for their marks and not their playback would get both.
+        UserDataSaveReason.TogglePlayed => data.Played ? "marked_watched" : "marked_unwatched",
+
         UserDataSaveReason.UpdateUserRating => "rated",
+
         // Starring, unstarring, and every other edit of a member's own data. The
-        // far side is sent the whole state, so it does not matter which it was.
+        // whole state travels with it, so the far side does not have to be told
+        // which of them it was.
         UserDataSaveReason.UpdateUserData => "marked",
         _ => null,
     };

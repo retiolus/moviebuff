@@ -18,7 +18,13 @@ public class WatchEvent
     [JsonPropertyName("version")]
     public int Version { get; set; } = 1;
 
-    /// <summary>Gets or sets what happened: played, unplayed, rated, starred.</summary>
+    /// <summary>Gets or sets what happened.</summary>
+    /// <remarks>
+    /// Watched through, marked watched, marked unwatched, rated, or edited some
+    /// other way. Playing something to the end and ticking it by hand are two
+    /// verbs rather than one because the far side lets a member accept either
+    /// without the other.
+    /// </remarks>
     [JsonPropertyName("event")]
     public string Event { get; set; } = string.Empty;
 

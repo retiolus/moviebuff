@@ -110,12 +110,13 @@ class MediaServerConnection(models.Model):
     Clearing it is therefore how a member re-pairs, and never something to do
     quietly on their behalf.
 
-    ``record_favourites`` is the odd switch, and deliberately so: it can only
-    ever apply to a backfill. The plugin throws away every reason a media server
-    saves user data for except a played toggle and a rating change, so marking
-    something a favourite emits no webhook at all — there is nothing to honour
-    live, and a future reader must not "fix" the live path to honour it. Reading
-    favourites means going and asking, which only the one-shot pull does.
+    ``record_favourites`` is the odd switch: today it can only apply to a
+    backfill. That used to be a limit of the plugin on the other side, which
+    threw away every reason a media server saves user data for except a played
+    toggle and a rating change. MovieBuff's own plugin sends them, so the limit
+    is now on this side alone — writing an intention onto a shelf from a star is
+    the piece not yet built, and until it is, a starred film reaches the inbox
+    and is passed over with a sentence saying so.
     """
 
     user = models.ForeignKey(

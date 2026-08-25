@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-25 21:44+0200\n"
+"POT-Creation-Date: 2026-08-25 22:10+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -67,10 +67,6 @@ msgstr ""
 
 #: connections/ingest.py
 msgid "Viewings from this server are switched off for this connection."
-msgstr ""
-
-#: connections/ingest.py
-msgid "Playback stopped without the item having been played through."
 msgstr ""
 
 #: connections/ingest.py
@@ -187,7 +183,7 @@ msgid "What I star there"
 msgstr ""
 
 #: connections/known_services.py
-msgid "imports only: your server never announces a star"
+msgid "imports only, for the moment"
 msgstr ""
 
 #: connections/known_services.py

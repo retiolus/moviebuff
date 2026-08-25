@@ -100,7 +100,7 @@ JELLYFIN_SERVICE = Service(
         Switch(
             "record_favourites",
             _("What I star there"),
-            _("imports only: your server never announces a star"),
+            _("imports only, for the moment"),
         ),
     ),
 )

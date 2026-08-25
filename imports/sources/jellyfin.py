@@ -34,7 +34,7 @@ import json
 
 from django.utils import timezone
 
-from connectors.jellyfin_payload import moment, normalise_id
+from connectors.plugin_payload import moment, normalise_id
 from moviebuff.catalogues import MOVIE, TV
 
 from . import WATCHED as SHELF_WATCHED

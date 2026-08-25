@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-25 21:44+0200\n"
+"POT-Creation-Date: 2026-08-25 22:10+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -74,10 +74,6 @@ msgstr ""
 msgid "Viewings from this server are switched off for this connection."
 msgstr ""
 "Les visionnages venant de ce serveur sont désactivés pour cette connexion."
-
-#: connections/ingest.py
-msgid "Playback stopped without the item having been played through."
-msgstr "La lecture s'est arrêtée sans que le titre soit allé jusqu'au bout."
 
 #: connections/ingest.py
 msgid "Marks made on this server are switched off for this connection."
@@ -196,8 +192,8 @@ msgid "What I star there"
 msgstr "Ce que j'y mets en favori"
 
 #: connections/known_services.py
-msgid "imports only: your server never announces a star"
-msgstr "imports seulement : votre serveur n'annonce jamais un favori"
+msgid "imports only, for the moment"
+msgstr "imports seulement, pour le moment"
 
 #: connections/known_services.py
 msgid "Unknown"
