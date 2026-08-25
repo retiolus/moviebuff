@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <title>MovieBuff</title>
+</head>
+<body>
+<!-- The administrator's page, and the whole of what it holds is about the machine.
+     No member is named here and no binding is listed: a member binds their own
+     account from their own page, and showing their link on a page they cannot open
+     would put it in front of the one person who never needed to see it. -->
+<div id="MovieBuffConfigPage" data-role="page" class="page type-interior pluginConfigurationPage"
+     data-controller="__plugin/MovieBuffConfigPage">
+    <div data-role="content">
+        <div class="content-primary">
+            <form id="MovieBuffConfigForm">
+                <div class="inputContainer">
+                    <label class="inputLabel inputLabelUnfocused" for="ServerUrl">MovieBuff address</label>
+                    <input id="ServerUrl" name="ServerUrl" type="url" is="emby-input" required />
+                    <div class="fieldDescription">
+                        Where members of this server report to. Filled in once so that nobody
+                        else has to type it.
+                    </div>
+                </div>
+                <label class="emby-checkbox-label">
+                    <input id="MembersMayBind" name="MembersMayBind" type="checkbox" is="emby-checkbox" />
+                    <span>Let members of this server connect a MovieBuff account</span>
+                </label>
+                <div class="fieldDescription checkboxFieldDescription">
+                    It is your machine, so whether viewing habits may leave it is your call.
+                    Turning this off does not unbind anyone; it refuses new bindings and
+                    stops the pushing.
+                </div>
+                <div>
+                    <button is="emby-button" type="submit" class="raised button-submit block emby-button">
+                        <span>Save</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script type="text/javascript">
+        var MovieBuffConfig = { pluginUniqueId: '49fa2047-d3d7-4882-a397-8d415329a9ed' };
+
+        document.querySelector('#MovieBuffConfigPage')
+            .addEventListener('pageshow', function () {
+                Dashboard.showLoadingMsg();
+                ApiClient.getPluginConfiguration(MovieBuffConfig.pluginUniqueId).then(function (config) {
+                    document.querySelector('#ServerUrl').value = config.ServerUrl;
+                    document.querySelector('#MembersMayBind').checked = config.MembersMayBind;
+                    Dashboard.hideLoadingMsg();
+                });
+            });
+
+        document.querySelector('#MovieBuffConfigForm')
+            .addEventListener('submit', function (e) {
+                e.preventDefault();
+                Dashboard.showLoadingMsg();
+                ApiClient.getPluginConfiguration(MovieBuffConfig.pluginUniqueId).then(function (config) {
+                    // Read back and write the whole document rather than the two fields
+                    // this page knows: the bindings live in the same object, and posting
+                    // a document built from scratch here would erase every one of them.
+                    config.ServerUrl = document.querySelector('#ServerUrl').value;
+                    config.MembersMayBind = document.querySelector('#MembersMayBind').checked;
+                    ApiClient.updatePluginConfiguration(MovieBuffConfig.pluginUniqueId, config)
+                        .then(Dashboard.processPluginConfigurationUpdateResult);
+                });
+                return false;
+            });
+    </script>
+</div>
+</body>
+</html>

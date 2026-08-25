@@ -1,0 +1,383 @@
+using System;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Net.Http;
+using System.Net.Http.Json;
+using System.Reflection;
+using System.Security.Claims;
+using System.Text.Json.Serialization;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging;
+using MovieBuff.Jellyfin.Configuration;
+
+namespace MovieBuff.Jellyfin.Api;
+
+/// <summary>
+/// What the member's own panel talks to, and the script that draws it.
+/// </summary>
+/// <remarks>
+/// Every action below except the script itself is <see cref="AuthorizeAttribute"/>
+/// with the server's default policy, which on Jellyfin means any signed-in
+/// account and not only an administrator. That single word is the whole of why
+/// this plugin exists: a member binds themselves, from their own session, and
+/// nobody has to be asked for anything.
+///
+/// The account is never taken from the request body. It is read off the claim the
+/// server itself put there, so there is nowhere for a member to type somebody
+/// else's id, and no version of these calls that could bind an account that is not
+/// the caller's own.
+/// </remarks>
+[ApiController]
+[Route("MovieBuff")]
+public class MovieBuffController : ControllerBase
+{
+    // Two members pressing Connect in the same second would otherwise read the
+    // same array, each add their own row to their own copy, and the second save
+    // would drop the first. A lock is enough: the whole critical section is a
+    // handful of array operations against a file.
+    private static readonly SemaphoreSlim Writing = new SemaphoreSlim(1, 1);
+
+    private readonly ILogger<MovieBuffController> _logger;
+    private readonly IHttpClientFactory _clients;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="MovieBuffController"/> class.
+    /// </summary>
+    /// <param name="logger">Where a refused binding is explained.</param>
+    /// <param name="clients">Makes the one call this ever sends outward.</param>
+    public MovieBuffController(ILogger<MovieBuffController> logger, IHttpClientFactory clients)
+    {
+        _logger = logger;
+        _clients = clients;
+    }
+
+    /// <summary>
+    /// Serves the script the web client loads.
+    /// </summary>
+    /// <returns>The script, as JavaScript.</returns>
+    /// <remarks>
+    /// Anonymous of necessity: a browser fetching a script tag sends no
+    /// authorization, so demanding one here would mean the panel never loads for
+    /// anybody. Nothing in the file is secret — it draws a panel and calls the
+    /// actions below, every one of which checks who is calling.
+    /// </remarks>
+    [HttpGet("script")]
+    [AllowAnonymous]
+    [Produces("application/javascript")]
+    public ActionResult Script()
+    {
+        // Looked up by what it ends with rather than by a name assembled here.
+        // The full name is decided by the build out of a namespace and a folder,
+        // and a rename of either would otherwise turn this into a silent 404 that
+        // looks exactly like a member whose menu entry does nothing.
+        var assembly = Assembly.GetExecutingAssembly();
+        var name = assembly.GetManifestResourceNames()
+            .FirstOrDefault(one => one.EndsWith(".moviebuff.js", StringComparison.Ordinal));
+        var stream = name is null ? null : assembly.GetManifestResourceStream(name);
+        if (stream is null)
+        {
+            return NotFound();
+        }
+
+        return File(stream, "application/javascript");
+    }
+
+    /// <summary>
+    /// Says where the calling member stands.
+    /// </summary>
+    /// <returns>What the panel needs to draw itself.</returns>
+    [HttpGet("state")]
+    [Authorize]
+    public ActionResult<PanelState> State()
+    {
+        var configuration = Plugin.Instance?.Configuration;
+        if (configuration is null)
+        {
+            return NotFound();
+        }
+
+        var mine = Mine(configuration);
+        return new PanelState
+        {
+            MayBind = configuration.MembersMayBind,
+            ServerUrl = configuration.ServerUrl,
+            Connected = mine is not null,
+            Account = mine?.Account ?? string.Empty,
+            Live = mine?.Live ?? true,
+        };
+    }
+
+    /// <summary>
+    /// Binds the calling member to a MovieBuff account, using a code from it.
+    /// </summary>
+    /// <param name="asked">The code the member read on MovieBuff.</param>
+    /// <returns>What the panel needs to redraw itself.</returns>
+    /// <remarks>
+    /// The code is short and is worth nothing on its own: it opens no account and
+    /// authorises nothing until it is spent, and it is spent by this server asking
+    /// MovieBuff about it. What comes back is a link that carries a secret, and
+    /// that link is the only thing kept.
+    /// </remarks>
+    [HttpPost("bind")]
+    [Authorize]
+    public async Task<ActionResult<PanelState>> Bind([FromBody] BindRequest asked)
+    {
+        var configuration = Plugin.Instance?.Configuration;
+        if (configuration is null)
+        {
+            return NotFound();
+        }
+
+        if (!configuration.MembersMayBind)
+        {
+            return StatusCode(403, new Refusal
+            {
+                Reason = "The administrator of this server has turned MovieBuff connections off.",
+            });
+        }
+
+        var code = (asked?.Code ?? string.Empty).Trim();
+        if (code.Length == 0)
+        {
+            return BadRequest(new Refusal { Reason = "Enter the code MovieBuff showed you." });
+        }
+
+        var user = CallerId();
+        if (user.Length == 0)
+        {
+            return Unauthorized();
+        }
+
+        Claimed? claimed;
+        try
+        {
+            claimed = await Claim(configuration.ServerUrl, code, user).ConfigureAwait(false);
+        }
+        catch (Exception error) when (error is HttpRequestException or TaskCanceledException)
+        {
+            _logger.LogWarning("MovieBuff could not be reached to spend a code: {Reason}.", error.Message);
+            return StatusCode(502, new Refusal
+            {
+                Reason = "MovieBuff could not be reached from this server. Try again in a moment.",
+            });
+        }
+
+        if (claimed is null || string.IsNullOrEmpty(claimed.HookUrl))
+        {
+            return BadRequest(new Refusal
+            {
+                Reason = "MovieBuff did not know that code. It may have run out — ask for another.",
+            });
+        }
+
+        await Writing.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            var kept = configuration.Subscriptions
+                .Where(one => !Same(one.UserId, user))
+                .Append(new Binding
+                {
+                    UserId = user,
+                    HookUrl = claimed.HookUrl,
+                    Account = claimed.Account ?? string.Empty,
+                    Live = true,
+                })
+                .ToArray();
+            configuration.Subscriptions = kept;
+            Plugin.Instance!.UpdateConfiguration(configuration);
+        }
+        finally
+        {
+            Writing.Release();
+        }
+
+        return State();
+    }
+
+    /// <summary>
+    /// Unbinds the calling member.
+    /// </summary>
+    /// <returns>What the panel needs to redraw itself.</returns>
+    /// <remarks>
+    /// Deliberately unilateral and deliberately complete: the row goes, so nothing
+    /// is left on this machine that could push anywhere. The account on the far
+    /// side is untouched — disconnecting a media server is not deleting a history,
+    /// and a member who wanted the second thing did not ask for it here.
+    /// </remarks>
+    [HttpPost("unbind")]
+    [Authorize]
+    public async Task<ActionResult<PanelState>> Unbind()
+    {
+        var configuration = Plugin.Instance?.Configuration;
+        if (configuration is null)
+        {
+            return NotFound();
+        }
+
+        var user = CallerId();
+        if (user.Length == 0)
+        {
+            return Unauthorized();
+        }
+
+        await Writing.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            configuration.Subscriptions = configuration.Subscriptions
+                .Where(one => !Same(one.UserId, user))
+                .ToArray();
+            Plugin.Instance!.UpdateConfiguration(configuration);
+        }
+        finally
+        {
+            Writing.Release();
+        }
+
+        return State();
+    }
+
+    /// <summary>
+    /// Turns the live half on or off for the calling member.
+    /// </summary>
+    /// <param name="asked">Whether events should leave as they happen.</param>
+    /// <returns>What the panel needs to redraw itself.</returns>
+    [HttpPost("live")]
+    [Authorize]
+    public async Task<ActionResult<PanelState>> Live([FromBody] LiveRequest asked)
+    {
+        var configuration = Plugin.Instance?.Configuration;
+        if (configuration is null)
+        {
+            return NotFound();
+        }
+
+        var user = CallerId();
+        if (user.Length == 0)
+        {
+            return Unauthorized();
+        }
+
+        await Writing.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            var mine = Mine(configuration);
+            if (mine is null)
+            {
+                return NotFound();
+            }
+
+            mine.Live = asked?.Enabled ?? false;
+            Plugin.Instance!.UpdateConfiguration(configuration);
+        }
+        finally
+        {
+            Writing.Release();
+        }
+
+        return State();
+    }
+
+    private static bool Same(string one, string other) =>
+        string.Equals(one, other, StringComparison.OrdinalIgnoreCase);
+
+    private Binding? Mine(PluginConfiguration configuration)
+    {
+        var user = CallerId();
+        return user.Length == 0
+            ? null
+            : configuration.Subscriptions.FirstOrDefault(one => Same(one.UserId, user));
+    }
+
+    private string CallerId()
+    {
+        // Read off the claim the server itself wrote, never off the request. This
+        // is the whole of the guarantee that a member can only bind themselves.
+        var said = User.FindFirstValue("Jellyfin-UserId");
+        return Guid.TryParse(said, out var parsed)
+            ? parsed.ToString("N", CultureInfo.InvariantCulture)
+            : string.Empty;
+    }
+
+    private async Task<Claimed?> Claim(string server, string code, string user)
+    {
+        var client = _clients.CreateClient();
+        client.Timeout = TimeSpan.FromSeconds(10);
+        var url = server.TrimEnd('/') + "/connections/plugin/claim/";
+        using var answer = await client.PostAsJsonAsync(url, new
+        {
+            code,
+            user_id = user,
+            user_name = User.Identity?.Name ?? string.Empty,
+        }).ConfigureAwait(false);
+        if (!answer.IsSuccessStatusCode)
+        {
+            return null;
+        }
+
+        return await answer.Content.ReadFromJsonAsync<Claimed>().ConfigureAwait(false);
+    }
+}
+
+/// <summary>What the panel draws itself from.</summary>
+public class PanelState
+{
+    /// <summary>Gets or sets a value indicating whether this server allows binding at all.</summary>
+    [JsonPropertyName("may_bind")]
+    public bool MayBind { get; set; }
+
+    /// <summary>Gets or sets the MovieBuff this server points at.</summary>
+    [JsonPropertyName("server_url")]
+    public string ServerUrl { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets a value indicating whether the caller is bound.</summary>
+    [JsonPropertyName("connected")]
+    public bool Connected { get; set; }
+
+    /// <summary>Gets or sets the account they are bound to, for showing back.</summary>
+    [JsonPropertyName("account")]
+    public string Account { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets a value indicating whether the live half is on.</summary>
+    [JsonPropertyName("live")]
+    public bool Live { get; set; }
+}
+
+/// <summary>Why something was refused, in a sentence a member can act on.</summary>
+public class Refusal
+{
+    /// <summary>Gets or sets the sentence.</summary>
+    [JsonPropertyName("reason")]
+    public string Reason { get; set; } = string.Empty;
+}
+
+/// <summary>The code a member read on MovieBuff.</summary>
+public class BindRequest
+{
+    /// <summary>Gets or sets the code.</summary>
+    [JsonPropertyName("code")]
+    public string Code { get; set; } = string.Empty;
+}
+
+/// <summary>Whether the live half should run.</summary>
+public class LiveRequest
+{
+    /// <summary>Gets or sets a value indicating whether it should.</summary>
+    [JsonPropertyName("enabled")]
+    public bool Enabled { get; set; }
+}
+
+/// <summary>What MovieBuff hands back when a code is spent.</summary>
+public class Claimed
+{
+    /// <summary>Gets or sets the address this member's events are posted to.</summary>
+    [JsonPropertyName("hook_url")]
+    public string HookUrl { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets the account the code belonged to.</summary>
+    [JsonPropertyName("account")]
+    public string Account { get; set; } = string.Empty;
+}
