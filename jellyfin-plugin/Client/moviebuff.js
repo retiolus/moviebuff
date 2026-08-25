@@ -29,6 +29,28 @@
         });
     }
 
+    /**
+     * Read the sentence the server sent, whatever shape the failure arrives in.
+     *
+     * The far side writes an explanation a member can act on — the address is
+     * wrong, the code ran out — and showing a generic apology instead of it
+     * sends them to check the one thing that was fine. Two shapes are handled
+     * because the web client's own caller has used both over the years: a fetch
+     * Response, and something carrying responseText.
+     */
+    function refusal(failure, fallback) {
+        if (failure && typeof failure.json === 'function') {
+            return failure.json()
+                .then(function (said) { return (said && said.reason) || fallback; })
+                .catch(function () { return fallback; });
+        }
+        try {
+            return Promise.resolve(JSON.parse(failure.responseText).reason || fallback);
+        } catch (e) {
+            return Promise.resolve(fallback);
+        }
+    }
+
     function el(tag, className, text) {
         var made = document.createElement(tag);
         if (className) { made.className = className; }
@@ -137,11 +159,8 @@
                 .then(draw)
                 .catch(function (failure) {
                     go.disabled = false;
-                    // The far side answers a sentence a member can act on, so it is
-                    // shown as it came rather than replaced by a status code.
-                    var reason = 'That did not work. Check the code and try again.';
-                    try { reason = JSON.parse(failure.responseText).reason || reason; } catch (e) { /* keep */ }
-                    said.textContent = reason;
+                    refusal(failure, 'That did not work. Check the code and try again.')
+                        .then(function (reason) { said.textContent = reason; });
                 });
         });
         input.addEventListener('keydown', function (e) { if (e.key === 'Enter') { go.click(); } });
@@ -153,8 +172,10 @@
         link.href = state.server_url;
         link.target = '_blank';
         link.rel = 'noopener';
-        where.appendChild(document.createTextNode('MovieBuff is at '));
+        where.appendChild(document.createTextNode('This server reports to '));
         where.appendChild(link);
+        where.appendChild(document.createTextNode(
+            '. Your code has to come from that one — an administrator sets the address.'));
         block.appendChild(where);
         return block;
     }

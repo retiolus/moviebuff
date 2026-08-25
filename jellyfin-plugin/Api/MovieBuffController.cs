@@ -157,12 +157,27 @@ public class MovieBuffController : ControllerBase
         {
             claimed = await Claim(configuration.ServerUrl, code, user).ConfigureAwait(false);
         }
+        catch (NotMovieBuff)
+        {
+            // The single most likely thing to be wrong, and the one a member has
+            // no way of guessing: the address in the settings points somewhere
+            // that is not a MovieBuff, or is a MovieBuff too old to know about
+            // this. Telling them to check their code would send them to the one
+            // place that is fine.
+            return StatusCode(502, new Refusal
+            {
+                Reason = $"{configuration.ServerUrl} did not answer as MovieBuff. Whoever "
+                    + "administers this server sets that address under Dashboard, Plugins, "
+                    + "then MovieBuff.",
+            });
+        }
         catch (Exception error) when (error is HttpRequestException or TaskCanceledException)
         {
             _logger.LogWarning("MovieBuff could not be reached to spend a code: {Reason}.", error.Message);
             return StatusCode(502, new Refusal
             {
-                Reason = "MovieBuff could not be reached from this server. Try again in a moment.",
+                Reason = $"{configuration.ServerUrl} could not be reached from this server. "
+                    + "Check the address, or try again in a moment.",
             });
         }
 
@@ -313,12 +328,50 @@ public class MovieBuffController : ControllerBase
             user_id = user,
             user_name = User.Identity?.Name ?? string.Empty,
         }).ConfigureAwait(false);
+
+        // A refusal and a wrong address are two different sentences, and what
+        // tells them apart is the shape of the answer rather than its status.
+        // MovieBuff refuses a code in JSON, saying why; anything else answering
+        // on that address — a web server's own 404 page, a router's captive
+        // portal, another site entirely — sends back a document, and a member
+        // told to check their code would be checking the one thing that is fine.
+        var kind = answer.Content.Headers.ContentType?.MediaType ?? string.Empty;
+        if (!kind.Contains("json", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new NotMovieBuff();
+        }
+
         if (!answer.IsSuccessStatusCode)
         {
             return null;
         }
 
         return await answer.Content.ReadFromJsonAsync<Claimed>().ConfigureAwait(false);
+    }
+}
+
+/// <summary>Raised when the address in the settings answers, but not as MovieBuff.</summary>
+public class NotMovieBuff : Exception
+{
+    /// <summary>Initializes a new instance of the <see cref="NotMovieBuff"/> class.</summary>
+    public NotMovieBuff()
+        : base("The configured address did not answer as MovieBuff.")
+    {
+    }
+
+    /// <summary>Initializes a new instance of the <see cref="NotMovieBuff"/> class.</summary>
+    /// <param name="message">What went wrong.</param>
+    public NotMovieBuff(string message)
+        : base(message)
+    {
+    }
+
+    /// <summary>Initializes a new instance of the <see cref="NotMovieBuff"/> class.</summary>
+    /// <param name="message">What went wrong.</param>
+    /// <param name="innerException">What caused it.</param>
+    public NotMovieBuff(string message, Exception innerException)
+        : base(message, innerException)
+    {
     }
 }
 
