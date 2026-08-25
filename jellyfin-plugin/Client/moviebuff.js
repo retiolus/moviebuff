@@ -328,7 +328,10 @@
             // stranger's import page while the sentence above named their own.
             var where = (state.bound_to || state.server_url || '').replace(/\/$/, '');
             if (!where) { return; }
-            window.open(where + '/imports/', '_blank', 'noopener');
+            // Settings, on the import tab. There is no page under /imports/ — the
+            // only address there takes the upload itself, by POST, and opening it
+            // in a browser is a 404 wearing the right domain name.
+            window.open(where + '/settings/?tab=import', '_blank', 'noopener');
         });
         block.appendChild(go);
 
