@@ -322,7 +322,13 @@
 
         var go = button('Send my history');
         go.addEventListener('click', function () {
-            window.open(state.server_url.replace(/\/$/, '') + '/imports/', '_blank', 'noopener');
+            // Where a history goes is where the account is, which is not always the
+            // MovieBuff this media server suggests: an administrator's address is a
+            // default for binding, and a member bound elsewhere was being handed a
+            // stranger's import page while the sentence above named their own.
+            var where = (state.bound_to || state.server_url || '').replace(/\/$/, '');
+            if (!where) { return; }
+            window.open(where + '/imports/', '_blank', 'noopener');
         });
         block.appendChild(go);
 

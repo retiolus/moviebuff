@@ -1,0 +1,189 @@
+# Federation
+
+What MovieBuff puts on the wire, and what it does with what arrives. Written for
+whoever is making another server talk to this one.
+
+Specifications: [ActivityPub](https://www.w3.org/TR/activitypub/),
+[ActivityStreams 2.0 Core](https://www.w3.org/TR/activitystreams-core/) and
+[Vocabulary](https://www.w3.org/TR/activitystreams-vocabulary/),
+[WebFinger](https://www.rfc-editor.org/rfc/rfc7033) and the
+[`acct` URI scheme](https://www.rfc-editor.org/rfc/rfc7565).
+
+## Endpoints
+
+| Address | What it serves |
+| --- | --- |
+| `/.well-known/webfinger` | account lookup by `acct:` handle |
+| `/.well-known/nodeinfo`, `/nodeinfo/2.0` | software name and version; a MovieBuff server is recognised here |
+| `/users/<name>` | the actor, an ActivityStreams `Person` |
+| `/users/<name>/{inbox,outbox,followers,following}` | ActivityPub §5.1–§5.3 |
+| `/inbox` | the shared inbox, which peers prefer (§7.1.3) |
+| `/notes/<uuid>` | a note, and `/likes`, `/shares`, `/replies` beside it (§5.7, §5.8) |
+| `/movies/details/<id>/`, `/tv/show/<id>/`… | a title, as a page or as an object |
+
+Every one of them answers a browser with a page and an ActivityStreams `Accept`
+with JSON. The actor document is built in one place (`fedi/actors/document.py`),
+so what is fetched from the address and what is sent out in an `Update` are the
+same document.
+
+## What a mark looks like
+
+MovieBuff invents no activity type. Everything it publishes is a `Create` — an
+`Update` when a viewing is edited — whose object is a `Note`, so a server that
+knows nothing about films still shows something readable in `content`. What makes
+it a mark is the extension beside it.
+
+```json
+{
+  "id": "https://moviebuff.example/notes/<uuid>",
+  "type": "Note",
+  "attributedTo": "https://moviebuff.example/users/alice",
+  "content": "Watched <a href=\"…\">Stalker (1979)</a> on 2026-08-10.<br>Rated 4.5/5",
+  "published": "2026-08-11T09:15:00+00:00",
+  "startTime": "2026-08-10T21:30:00+00:00",
+  "movie": { "tmdb_id": 1398, "imdb_id": "tt0079944" },
+  "tag": [{ "type": "Movie", "href": "https://moviebuff.example/movies/details/123/", "name": "Stalker (1979)" }],
+  "rating": 4.5,
+  "review": "Still the slowest hour I would happily lose again.",
+  "relatedWith": [
+    { "id": "https://moviebuff.example/notes/<uuid>#status", "type": "Status", "status": "complete",
+      "withRegardTo": "https://moviebuff.example/movies/details/123/",
+      "attributedTo": "https://moviebuff.example/users/alice",
+      "href": "https://moviebuff.example/notes/<uuid>", "published": "2026-08-11T09:15:00+00:00" },
+    { "id": "…#rating", "type": "Rating", "value": 4.5, "best": 5, "worst": 0, "withRegardTo": "…", "published": "…" },
+    { "id": "…#comment", "type": "Comment", "content": "Still the slowest hour…", "withRegardTo": "…", "published": "…" }
+  ],
+  "likes": { "id": "…/likes", "type": "Collection" },
+  "shares": { "id": "…/shares", "type": "Collection" }
+}
+```
+
+- **`movie`** — `tmdb_id` and `imdb_id`, both optional, sent whenever known. Our
+  own spelling, read by MovieBuff peers.
+- **`rating`** — `0.5` to `5.0` in half points, sent as a number. **`review`** —
+  plain text, 500 characters at most; `content` carries the rendered version.
+  Both appear only on a viewing, never on a watchlist entry.
+- **`relatedWith`** — the same mark in NeoDB's vocabulary, which is what a
+  catalogue server reads. `Status` is always there (`wishlist`, `progress`,
+  `complete`, `dropped`); `Rating` only when a grade was given, and always
+  declaring the scale it was given on; `Comment` only when something was written.
+  Every piece carries `id` and `published`, names the work in `withRegardTo`, and
+  is attributed to the same account as the note. A piece's `id` is a fragment of
+  the note's address — dereferencing it lands on the note.
+- **`tag`** names the work, and names **exactly one**: a catalogue that finds two
+  entries cannot tell which the mark is about and drops the note whole, so a
+  season's mark names the season and never its show as well.
+- A television mark adds **`watchState`** (the same four words) and is tagged
+  `TVShow`, `TVSeason` or `TVEpisode`. A binge travels as **one note**: marking a
+  season logs one subject-level viewing, and the episodes under it are ticked off
+  silently.
+
+Films and shows are broken into pieces by one module (`fedi/services/pieces.py`),
+so the two cannot drift apart. The older `movieAction` (`watched` / `watchlist`)
+is still published beside `Status`, because MovieBuff peers already read it.
+
+Everything above is additive: a server that understands none of it still receives
+a readable `Note`.
+
+## Agreeing on which film
+
+Every instance numbers its own catalogue, so an id read out of a foreign address
+means nothing. Reading one is refused outright; identity is established three
+ways instead, cheapest first.
+
+1. **The identifiers on the mark** — `tmdb_id` and `imdb_id` settle it between
+   two servers reading the same catalogues, and cost nothing.
+2. **The address in `tag`**, which answers with the title itself when asked for
+   ActivityStreams. That document lists where the title is catalogued outside the
+   Fediverse and every address it has already been paired with:
+
+   ```json
+   { "id": "https://moviebuff.example/movies/details/123/", "type": "Movie",
+     "name": "Stalker", "release_date": "1979-05-13",
+     "imdb": "tt0079944", "tmdb_id": 1398,
+     "cover_image_url": "https://image.tmdb.org/t/p/w500/poster.jpg",
+     "image": { "type": "Image", "url": "https://image.tmdb.org/t/p/w500/poster.jpg" },
+     "external_resources": [{ "url": "https://www.themoviedb.org/movie/1398" },
+                            { "url": "https://peer.example/movies/details/7/" }] }
+   ```
+
+   The poster is named twice on purpose: `image` for a reader of ActivityStreams,
+   `cover_image_url` for a catalogue, which reads a bare address and would
+   otherwise import the film without its jacket.
+3. **Pairings already known**, ours and the peer's. Each new one is kept, so
+   agreements between two servers accumulate into one identity across all of them.
+
+`Movie`, `imdb` and `external_resources` are spelled the way NeoDB spells them:
+identity is the one thing two catalogues must agree on, and a private vocabulary
+for it agrees with nobody. Resolution tries our own pages, then known pairings,
+and only then the network — and the network only while ingesting, never while
+rendering a page.
+
+**An address taken out of a payload is checked before it is dialled**: HTTPS only,
+every address the name resolves to has to be global, redirects refused, the reply
+size-bounded, and a document is only trusted to speak for the address it was
+fetched from.
+
+## Verbs
+
+Outgoing:
+
+| Verb | When |
+| --- | --- |
+| `Create` / `Update` | a viewing is logged, rated or reviewed; a title is added to a watchlist; a reply is written |
+| `Delete` | a viewing is taken back |
+| `Follow`, `Undo` of `Follow` | follow, unfollow, or withdrawal of a pending request; the id is minted once and reused across retries (§6.10) |
+| `Accept` / `Reject` | an inbound `Follow` is answered — quoting the whole activity, since a bare id is not enough for every peer |
+| `Like`, `Announce`, `Undo` | a post is liked or boosted, or the mark is taken back (§7.12) |
+| `Update` of the actor | a profile is edited |
+| `Block` | a member blocks an account |
+
+Incoming, after the HTTP signature and digest are verified and never before:
+
+| Verb | Effect |
+| --- | --- |
+| `Create` / `Update` | the note is stored, **only** from an actor a local member follows, and filed against the local title |
+| `Delete` | the named note is forgotten |
+| `Follow` | a follower is recorded and an `Accept` returned, or a `Reject` if the object is not ours |
+| `Accept` / `Reject` | a pending relationship becomes accepted — and the author's outbox is queued for a first read — or is dropped |
+| `Undo` | of a `Follow`, `Like` or `Announce`; only what its own sender left is taken back |
+| `Like` / `Announce` | kept whoever left it, for a note this server published, and served by that note's collections |
+
+Anything else is acknowledged with `202` and not acted upon. `Undo` and `Delete`
+accept their object embedded or as a bare id, because implementations send both.
+Rows are keyed on the activity id, so the same delivery twice leaves one row.
+
+## Reading a followed account
+
+ActivityPub only delivers what is published *after* a follow is accepted, which
+leaves a diary you have just followed looking empty. So when the `Accept` arrives,
+a worker reads the account's outbox once, treating the collection as hostile
+input: at most 3 pages, 60 items, 1 MiB and 10 seconds per page; HTTPS only and
+every page on the host that served the actor; an ActivityStreams content type
+required; `first` then `next`, stopping on a page already read; and an activity
+whose id is not on the author's host is discarded, so an outbox cannot publish
+under someone else's name. It runs again at most every six hours.
+
+Only a server advertising MovieBuff — or a catalogue advertising `neodb` —
+through NodeInfo has its outbox read, because only those posts can be understood
+as marks. Any other actor still keeps a profile (display name, handle, avatar,
+bio reduced to an allowlist) and can be followed like any other.
+
+Posts are ordered by **when the note says it was written**, capped at the moment
+they arrived here — an outbox is served newest first, so ordering by arrival turns
+an account's history upside down.
+
+## Known limits
+
+- **An episode mark is a loss with a catalogue peer** that refuses `TVEpisode` on
+  ingestion, as NeoDB does. Show and season marks arrive normally. MovieBuff does
+  not paper over it by publishing an episode mark at season level: that would tell
+  the other server something the member never said.
+- **A remote average is what reached us.** Grades from other servers are averaged
+  apart from the members' own, because ActivityPub delivers only what the accounts
+  this server follows publish.
+- **Only films and series cross over.** A catalogue keeps books, records and games
+  as well; a mark about one of those is not stored, not shown and not counted, and
+  the page says so rather than passing for the whole of somebody's account.
+- Interoperability with a running NeoDB instance has been exercised by hand, not
+  by a test suite.

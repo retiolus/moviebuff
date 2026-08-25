@@ -9,8 +9,8 @@
 #   --keep-pot           locale/django.pot is committed, and is what an external
 #                        platform reads to open a language nobody has started.
 #   --no-obsolete        strings deleted from the source leave with them.
-#   --ignore             docs/ holds vendored RFC copies, whose HTML would
-#                        otherwise be scanned for translatable text.
+#   --ignore             docs/ is prose, and the vendor and env trees are not
+#                        ours to translate.
 #
 # Requires GNU gettext: apt install gettext
 
