@@ -51,7 +51,8 @@ from connectors.jellyfin_payload import (
     SERIES_ITEM,
     STOP,
 )
-from connectors.jellyfin_payload import read as read_payload
+from connectors.jellyfin_payload import read as read_third_party
+from connectors.plugin_payload import read as read_our_plugin
 from moviebuff.shelf_rows import retract
 from moviebuff.viewings import SOURCE_JELLYFIN
 from movies.models import PROVIDER_IMDB as FILM_IMDB
@@ -226,7 +227,7 @@ def process(event: InboxEvent) -> InboxEvent:
     """
     if event.status in SETTLED:
         return event
-    watch = read_payload(event.body)
+    watch = _read(event.body)
     if watch is None:
         return _settle(
             event,
@@ -246,6 +247,24 @@ def process(event: InboxEvent) -> InboxEvent:
         return _settle(event, InboxEvent.UNRESOLVED, summary, unplaceable)
     status, outcome = _act(event.connection.user, action, subject, watch, event.created_at)
     return _settle(event, status, summary, outcome)
+
+
+def _read(body):
+    """Return what a body says, whichever of the two plugins wrote it.
+
+    Ours is tried first, and the order is the answer rather than an optimisation:
+    its documents say which version they are, so a body that is not one is
+    refused outright instead of being half-read. The third-party reader has no
+    such marker and is willing — a payload it has never seen still comes back as
+    an event with no verb — so putting it first would mean it swallowed ours and
+    called every one of them unknown.
+
+    Both are tried because a member's server is a machine this one does not
+    administer. Somebody running the third-party plugin today does not stop being
+    connected the day ours is published, and nothing here should make them
+    re-do a setup that works.
+    """
+    return read_our_plugin(body) or read_third_party(body)
 
 
 def _settle(event, status, summary, outcome) -> InboxEvent:
