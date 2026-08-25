@@ -3,11 +3,30 @@ from django.urls import path
 from . import views
 
 urlpatterns = [
-    path("start/", views.connection_start, name="connection_start"),
+    # The kind of server is in the address rather than in the body, so that a
+    # panel offering three buttons is three links and not three hidden fields.
+    # Checked against the register in the view: a kind nothing here knows is a
+    # 404, never a row.
+    path("start/<str:service>/", views.connection_start, name="connection_start"),
     path("<int:pk>/save/", views.connection_save, name="connection_save"),
     path("<int:pk>/regenerate/", views.connection_regenerate, name="connection_regenerate"),
     path("<int:pk>/delete/", views.connection_delete, name="connection_delete"),
     path("<int:pk>/pull/", views.connection_pull, name="connection_pull"),
+    # The three steps of pairing by code: ask for one, say it has been approved,
+    # give up on it. Three addresses rather than one carrying a step, because
+    # each is a different thing to be allowed to do and each is checked as one.
+    path("<int:pk>/pair/", views.connection_pair, name="connection_pair"),
+    path("<int:pk>/pair/claim/", views.connection_claim, name="connection_claim"),
+    path("<int:pk>/pair/drop/", views.connection_unpair, name="connection_unpair"),
+    # The other direction: a code this server mints, which a member types into a
+    # plugin of ours running on their own machine. Two addresses because asking
+    # for one and giving up on it are two things a member does.
+    path("<int:pk>/bind/", views.connection_bind, name="connection_bind"),
+    path("<int:pk>/bind/drop/", views.connection_drop_code, name="connection_drop_code"),
+    # What a member's own media server calls to spend that code. Anonymous like
+    # the hook below and for the same reason — a plugin on somebody's machine has
+    # no session here — and its whole authentication is the code in the body.
+    path("plugin/claim/", views.plugin_claim, name="plugin_claim"),
     # The one address here a member's own machine calls, and the only one under
     # this prefix that nobody signs in to reach. The secret is in the address
     # because a media server plugin is handed a URL and nothing else — no header,

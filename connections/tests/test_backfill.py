@@ -83,7 +83,7 @@ class BackfillTaskTests(TestCase):
         # key still on the row here is a key that outlives a fetch which hangs.
         seen = {}
 
-        def built(base_url, token):
+        def built(base_url, token, **named):
             seen["armed"] = self.row().pull_token
             seen["given"] = token
             return a_server()
@@ -182,7 +182,7 @@ class BackfillTaskTests(TestCase):
         # worker is genuinely running. Clearing the row afterwards happens in a
         # ``finally``, so anything raised there replaces the reason the fetch
         # actually stopped with a complaint about a row that is not there.
-        def dialled(base_url, token):
+        def dialled(base_url, token, **named):
             MediaServerConnection.objects.filter(pk=self.connection.pk).delete()
             raise UnreachableServer("Your media server refused that access token.")
 

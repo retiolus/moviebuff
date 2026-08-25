@@ -180,3 +180,7 @@ cython_debug/
 
 # PyPI configuration file
 .pypirc
+# Jellyfin plugin build output (jellyfin-plugin/)
+bin/
+obj/
+dist/

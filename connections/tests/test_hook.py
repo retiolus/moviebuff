@@ -34,19 +34,20 @@ SOMEBODY_ELSE = "0f9e8d7c6b5a4938271605f4e3d2c1b0"
 
 
 def an_event(account=THEIR_ACCOUNT, name="Reader"):
-    """Return a body shaped the way the plugin serialises one: PascalCase, guid unhyphenated."""
+    """Return a body shaped the way the plugin serialises one."""
     return json.dumps(
         {
-            "Event": "Scrobble",
-            "User": {"Id": account, "Name": name},
-            "Item": {
-                "Id": "1111222233334444aaaabbbbccccdddd",
-                "Name": "The Matrix",
-                "Type": "Movie",
-                "ProductionYear": 1999,
-                "ProviderIds": {"Tmdb": "603"},
-                "UserData": {"Played": True, "LastPlayedDate": "2026-08-20T20:30:00.0000000Z"},
+            "version": 1,
+            "event": "watched",
+            "user_id": account,
+            "user_name": name,
+            "item": {
+                "type": "Movie",
+                "name": "The Matrix",
+                "year": 1999,
+                "provider_ids": {"Tmdb": "603"},
             },
+            "state": {"played": True, "played_at": "2026-08-20T20:30:00.0000000Z"},
         }
     )
 

@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <title>MovieBuff</title>
+</head>
+<body>
+<!-- The administrator's page, and the whole of what it holds is about the machine.
+     No member is named here and no binding is listed: a member binds their own
+     account from their own page, and showing their link on a page they cannot open
+     would put it in front of the one person who never needed to see it. -->
+<div id="MovieBuffConfigPage" data-role="page" class="page type-interior pluginConfigurationPage"
+     data-controller="__plugin/MovieBuffConfigPage">
+    <div data-role="content">
+        <div class="content-primary">
+            <form id="MovieBuffConfigForm">
+                <div class="inputContainer">
+                    <label class="inputLabel inputLabelUnfocused" for="ServerUrl">
+                        Suggested MovieBuff address
+                    </label>
+                    <input id="ServerUrl" name="ServerUrl" type="url" is="emby-input"
+                           placeholder="https://moviebuff.social" />
+                    <div class="fieldDescription">
+                        Offered to members so that nobody has to type it, and nothing more than
+                        that while the switch below is on — anyone may still report elsewhere.
+                        Leave it empty if your members are spread across servers and you would
+                        rather not suggest one. It becomes a rule only when that switch is off:
+                        then this address, plus whatever you list underneath, is the whole of
+                        what may be used.
+                    </div>
+                </div>
+                <label class="emby-checkbox-label">
+                    <input id="MembersMayBind" name="MembersMayBind" type="checkbox" is="emby-checkbox" />
+                    <span>Let members of this server connect a MovieBuff account</span>
+                </label>
+                <div class="fieldDescription checkboxFieldDescription">
+                    It is your machine, so whether viewing habits may leave it is your call.
+                    Turning this off does not unbind anyone; it refuses new bindings and
+                    stops the pushing.
+                </div>
+                <br />
+                <label class="emby-checkbox-label">
+                    <input id="MembersMayChooseServer" name="MembersMayChooseServer" type="checkbox"
+                           is="emby-checkbox" />
+                    <span>Let members report to a MovieBuff of their own choosing</span>
+                </label>
+                <div class="fieldDescription checkboxFieldDescription">
+                    MovieBuff is federated, so two people in one household are as likely to
+                    hold accounts on two servers as on one. Leaving this on means you are
+                    never asked for anything again. Turning it off is a real choice: what a
+                    member gains here is the power to make this server post to an address
+                    they name, which on a machine they do not administer is a small probe.
+                    The request is a fixed path with a JSON body, follows no redirect and is
+                    discarded unless the answer is JSON — but it does reach the address.
+                </div>
+                <div class="inputContainer" style="margin-top:1.5em">
+                    <label class="inputLabel inputLabelUnfocused" for="AllowedServers">
+                        Servers members may pick from
+                    </label>
+                    <textarea id="AllowedServers" name="AllowedServers" rows="4"
+                              class="emby-input" style="display:block;width:100%"></textarea>
+                    <div class="fieldDescription">
+                        One address per line, only read when the switch above is off. Leave it
+                        empty to allow the address at the top and nothing else.
+                    </div>
+                </div>
+                <div>
+                    <!-- Disabled until the page has read what is stored. Empty is a real
+                         answer here — an administrator who would rather not suggest a
+                         server leaves the field blank — so emptiness can no longer be
+                         read as "the page never filled itself", and the only honest
+                         guard left is to refuse to save what was never loaded. -->
+                    <button is="emby-button" type="submit" id="MovieBuffSave" disabled
+                            class="raised button-submit block emby-button">
+                        <span>Save</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script type="text/javascript">
+        var MovieBuffConfig = { pluginUniqueId: '49fa2047-d3d7-4882-a397-8d415329a9ed' };
+
+        function fill() {
+            return ApiClient.getPluginConfiguration(MovieBuffConfig.pluginUniqueId)
+                .then(function (config) {
+                    document.querySelector('#ServerUrl').value = config.ServerUrl || '';
+                    document.querySelector('#MembersMayBind').checked = !!config.MembersMayBind;
+                    // Absent from a settings file written by an older version, and
+                    // the default is what that version behaved as, so an upgrade
+                    // changes nothing for a server already running.
+                    document.querySelector('#MembersMayChooseServer').checked =
+                        config.MembersMayChooseServer !== false;
+                    document.querySelector('#AllowedServers').value =
+                        (config.AllowedServers || []).join('\n');
+                    document.querySelector('#MovieBuffSave').disabled = false;
+                    return config;
+                });
+        }
+
+        // Filled three ways on purpose. Which event a plugin page is woken by has
+        // changed with the dashboard more than once, and a page that quietly fails
+        // to fill itself is worse than one that fails loudly: every field reads as
+        // empty, and the first Save writes that emptiness over settings a whole
+        // household depends on. Running twice costs one request; not running at
+        // all cost an evening.
+        var page = document.querySelector('#MovieBuffConfigPage');
+        page.addEventListener('pageshow', fill);
+        page.addEventListener('viewshow', fill);
+        fill();
+
+        document.querySelector('#MovieBuffConfigForm')
+            .addEventListener('submit', function (e) {
+                e.preventDefault();
+                var listed = document.querySelector('#AllowedServers').value
+                    .split('\n')
+                    .map(function (one) { return one.trim(); })
+                    .filter(function (one) { return one.length > 0; });
+                var free = document.querySelector('#MembersMayChooseServer').checked;
+                if (!free && !document.querySelector('#ServerUrl').value.trim() && !listed.length) {
+                    // The one combination that leaves a member with nothing to pick and no
+                    // way to say so. Caught here because the panel they would be staring at
+                    // has no way to explain a list that is empty on purpose.
+                    Dashboard.alert('Name at least one server, or let members choose their own.');
+                    return false;
+                }
+                Dashboard.showLoadingMsg();
+                ApiClient.getPluginConfiguration(MovieBuffConfig.pluginUniqueId).then(function (config) {
+                    // Read back and write the whole document rather than the two fields
+                    // this page knows: the bindings live in the same object, and posting
+                    // a document built from scratch here would erase every one of them.
+                    // Never written empty. If the page failed to fill itself, the
+                    // field is blank through no fault of the administrator, and
+                    // saving it would unpick every member on this server. Keeping
+                    // what is stored is the only safe reading of "no answer".
+                    config.ServerUrl = document.querySelector('#ServerUrl').value.trim();
+                    config.MembersMayBind = document.querySelector('#MembersMayBind').checked;
+                    config.MembersMayChooseServer =
+                        document.querySelector('#MembersMayChooseServer').checked;
+                    config.AllowedServers = listed;
+                    ApiClient.updatePluginConfiguration(MovieBuffConfig.pluginUniqueId, config)
+                        .then(Dashboard.processPluginConfigurationUpdateResult);
+                });
+                return false;
+            });
+    </script>
+</div>
+</body>
+</html>

@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The framework is not a preference: Jellyfin 10.11 is built on net9.0, and a
+       plugin is loaded into the server's own process, so it has to be the same. The
+       ABI it declares lives in the manifest rather than here. -->
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <AssemblyName>MovieBuff.Jellyfin</AssemblyName>
+    <RootNamespace>MovieBuff.Jellyfin</RootNamespace>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <!-- Four parts because that is what Jellyfin compares: the manifest names a
+         version, the server files the plugin under it, and the script tag in the
+         web client carries it so an upgrade does not serve yesterday's cached
+         copy. Raised by hand, since a release is a deliberate act. -->
+    <Version>1.1.2.0</Version>
+    <AssemblyVersion>1.1.2.0</AssemblyVersion>
+    <FileVersion>1.1.2.0</FileVersion>
+    <!-- This assembly runs inside somebody else's media server, on a machine
+         neither the member nor this project administers. A warning left standing
+         there is a fault nobody will ever read a log to find. -->
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <!-- Jellyfin's own assemblies are already loaded by the host. Referencing them
+       without shipping them is what keeps the package to this plugin's own code
+       and stops a stale copy of the server's API travelling inside it. -->
+  <ItemGroup>
+    <PackageReference Include="Jellyfin.Controller" Version="10.11.11">
+      <PrivateAssets>all</PrivateAssets>
+      <ExcludeAssets>runtime</ExcludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Configuration/configPage.html" />
+    <EmbeddedResource Include="Client/moviebuff.js" />
+  </ItemGroup>
+
+</Project>

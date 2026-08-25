@@ -28,7 +28,8 @@ ENV_FILE ?= env/.env.dev
 LOAD_ENV = set -a; . ./$(ENV_FILE); DJANGO_ENV=test; set +a;
 
 MAKEMESSAGES_FLAGS = --add-location=file --keep-pot --no-obsolete \
-	--ignore=docs --ignore=.venv --ignore=static/vendor --ignore=env
+	--ignore=docs --ignore=.venv --ignore=static/vendor --ignore=env \
+	--ignore=jellyfin-plugin
 
 .PHONY: messages compile-messages check-messages
 

@@ -5,6 +5,7 @@ from django.templatetags.static import static
 from django.urls import include, path
 from django.views.generic.base import RedirectView
 
+from moviebuff import plugin_release
 from moviebuff import search as search_views
 from moviebuff.pwa import views as pwa_views
 
@@ -34,5 +35,10 @@ urlpatterns = [
     # typed into another machine and then left there for years: the shorter it
     # is, the fewer ways it is mistyped, and it must never move again.
     path("connections/", include("connections.urls")),
+    # The plugin's own repository, which is the address a Jellyfin administrator
+    # adds once. Two files and no more: the manifest a server reads, and the
+    # archive it names.
+    path("jellyfin/manifest.json", plugin_release.manifest, name="plugin_manifest"),
+    path("jellyfin/<str:name>", plugin_release.archive, name="plugin_archive"),
 ]
 urlpatterns.append(path("", include("fedi.urls")))

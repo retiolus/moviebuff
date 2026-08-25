@@ -1,0 +1,21 @@
+{% load i18n %}
+{% comment %}How a member gets MovieBuff's plugin onto their Jellyfin: the one part
+of the panel that names a brand. Drawn from `Service.setup_template`, so the next
+kind of server puts its own steps beside this one and the panel is not touched.
+
+What stood here until the third-party reader was taken out was five steps for
+somebody else's plugin. Following them now produces events this server refuses to
+read, which is worse than saying nothing — so they are gone rather than folded.
+{% endcomment %}
+<div class="mb-3">
+  <label for="id_plugin_repo_{{ row.connection.pk }}" class="form-label">
+    {% translate "The plugin repository to add in Jellyfin" %}
+  </label>
+  <input type="text" class="form-control form-control-sm font-monospace" readonly
+         id="id_plugin_repo_{{ row.connection.pk }}"
+         value="{{ request.scheme }}://{{ request.get_host }}{% url 'plugin_manifest' %}"
+         aria-describedby="plugin_repo_help_{{ row.connection.pk }}">
+  <div class="form-text" id="plugin_repo_help_{{ row.connection.pk }}">
+    {% blocktranslate %}Dashboard → Plugins → Repositories, add that address, install <strong>MovieBuff</strong>, restart. An administrator does this once for the whole server — after that everyone binds their own account with a code, and nobody has to ask them for anything again.{% endblocktranslate %}
+  </div>
+</div>
