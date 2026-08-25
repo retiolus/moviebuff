@@ -27,6 +27,7 @@ from pathlib import Path
 
 from django.conf import settings
 from django.http import FileResponse, Http404, JsonResponse
+from django.templatetags.static import static
 
 # Where the packaging script leaves its work. Named from the project root rather
 # than from this file's own place, so moving this module does not quietly break
@@ -51,8 +52,16 @@ def manifest(request):
         raise Http404 from unreadable
     if not isinstance(held, list):
         raise Http404
+    icon = request.build_absolute_uri(static("img/pwa/icon-192.png"))
     for plugin in held:
-        for version in plugin.get("versions", []) if isinstance(plugin, dict) else []:
+        if not isinstance(plugin, dict):
+            continue
+        # Written here rather than at build time for the same reason the download
+        # addresses are, and it is not decoration: a catalogue draws every plugin
+        # as a card with a picture on it, and the one with no picture is the one
+        # an administrator scrolls past.
+        plugin["imageUrl"] = icon
+        for version in plugin.get("versions", []):
             said = str(version.get("sourceUrl", ""))
             version["sourceUrl"] = request.build_absolute_uri(f"./{said.rsplit('/', 1)[-1]}")
     # Served as a list, which is what a Jellyfin reads, so the usual guard
