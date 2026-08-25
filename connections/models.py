@@ -34,7 +34,12 @@ from django.db import models
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
-JELLYFIN = "jellyfin"
+# Which kinds of server there are, and what each of them may be asked, is
+# described next door in :mod:`connections.known_services` — one table the panel
+# and the model both read, rather than a list here and a page that has to agree
+# with it. Re-exported through this module because a connection's service is a
+# thing about the row, and this is where a reader looks for it.
+from .known_services import JELLYFIN, SERVICE_CHOICES  # noqa: F401
 
 # How long a fetch is believed to still be going. The work itself is bounded far
 # below this — one library is a minute at the outside — so what the rest of it
@@ -47,10 +52,13 @@ JELLYFIN = "jellyfin"
 # coming, with the form hidden and nothing on the page to press.
 PULL_DEADLINE = timedelta(minutes=15)
 
-# One entry today, and the list exists anyway: the second server this learns to
-# speak to should be a row here and a reader in ``connectors``, not a second
-# model that means the same thing under another name.
-SERVICE_CHOICES = [(JELLYFIN, "Jellyfin")]
+# How long a Quick Connect code is worth showing. Not ours to choose: Jellyfin
+# forgets a request ten minutes after it was opened, so a panel still displaying
+# the code at eleven is displaying something their server has already thrown
+# away. Matched deliberately rather than guessed under, because the member is
+# walking to another machine and typing six characters, and every minute taken
+# off this is a minute taken off them.
+CODE_DEADLINE = timedelta(minutes=10)
 
 
 def new_secret() -> str:
@@ -119,6 +127,27 @@ class MediaServerConnection(models.Model):
     # belongs to the whole server and so names no account by itself. Empty means
     # the token will be asked whose it is.
     pull_user_id = models.CharField(max_length=64, blank=True, default="")
+    # --- A key the member never types ---------------------------------------
+    #
+    # Everything above assumes somebody able to make an API key, and on Jellyfin
+    # that means an administrator: keys are made on a dashboard a plain account
+    # cannot open at all. A member watching on somebody else's server has no way
+    # to reach that page and no way to be given one. Quick Connect is the door
+    # that is open to them — this server asks theirs for a code, they approve it
+    # from a session they are already signed into, and an ordinary access token
+    # comes back.
+    #
+    # The code is meant to be read: it is six characters, it is shown on the
+    # page, and it opens nothing by itself. The secret is the opposite and is
+    # kept under the same rule as the key above — it can be traded for a token
+    # the moment the member approves, so it lives here for the minutes that takes
+    # and is wiped by whoever spends it.
+    pull_code = models.CharField(max_length=16, blank=True, default="")
+    pull_secret = models.CharField(max_length=128, blank=True, default="")
+    # When the code was asked for, which is what the panel reads to know whether
+    # there is still any point showing it. Cleared when the code is spent, given
+    # up on, or found to have lapsed.
+    pull_code_at = models.DateTimeField(null=True, blank=True)
     # What the panel reads to say a fetch is on its way. Cleared by the worker's
     # ``finally`` however the fetch went, and read against a deadline for the case
     # a ``finally`` cannot cover: a worker killed outright runs nothing at all,
@@ -170,6 +199,20 @@ class MediaServerConnection(models.Model):
         if self.pull_started_at is None:
             return False
         return timezone.now() - self.pull_started_at < PULL_DEADLINE
+
+    @property
+    def is_pairing(self) -> bool:
+        """Whether a Quick Connect code is out and still worth typing.
+
+        Read against the deadline for the same reason :attr:`is_pulling` is, and
+        with a sharper edge: the far side is keeping its own clock, and a panel
+        showing a code the member's server has already forgotten sends them to
+        another machine to type something that will be refused. Better to say it
+        has lapsed and offer another.
+        """
+        if self.pull_code_at is None:
+            return False
+        return timezone.now() - self.pull_code_at < CODE_DEADLINE
 
     @property
     def pull_went_quiet(self) -> bool:

@@ -3,8 +3,9 @@
 Two callers read this table and they want opposite things. The hook wants one
 row and has only a secret to find it by, on every single event, which is why
 that lookup is a single indexed field and nothing else. The settings panel wants
-a short history, and wants the part of it a member can still do something about
-kept apart from the part that is merely what happened.
+every server a member has connected, and for each one a short history — with the
+part a member can still do something about kept apart from the part that is
+merely what happened.
 
 Both are here rather than inline so that the hook's lookup stays one query no
 matter what the panel later decides it needs to show.
@@ -12,17 +13,22 @@ matter what the panel later decides it needs to show.
 
 from __future__ import annotations
 
-from .models import JELLYFIN, InboxEvent, MediaServerConnection
+from .models import InboxEvent, MediaServerConnection
 
 
-def connection_of(user, service=JELLYFIN) -> MediaServerConnection | None:
-    """Return the connection a member has for ``service``, or ``None``.
+def connections_of(user) -> list[MediaServerConnection]:
+    """Return every server this member has connected, in the model's own order.
 
-    Singular because the database says it is: one row per member per service, so
-    a page asking "is this wired up" gets an answer rather than a list to reason
-    about.
+    Plural, and a list rather than a queryset. Plural because a member may run a
+    media server and a tracker and a third thing nobody has written yet, and a
+    panel built around one of them is a panel that has to be taken apart before
+    the second can be drawn — the database has said one row per member *per
+    service* since the first migration, and this is the read that finally agrees
+    with it. A list because the panel walks it more than once: counting what is
+    connected, drawing each of them, and working out which kinds are left to
+    offer are three passes over the same handful of rows.
     """
-    return user.server_connections.filter(service=service).first()
+    return list(user.server_connections.all())
 
 
 def by_secret(secret: str) -> MediaServerConnection | None:

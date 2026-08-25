@@ -1,0 +1,27 @@
+{% load i18n %}
+{% comment %}How a member wires one Jellyfin up: the one part of the panel that
+names a brand and walks through somebody else's menus. Drawn from
+`Service.setup_template`, so the next kind of server puts its own steps beside
+this one and the panel is not touched.
+
+Folded away rather than shortened. Every line here is needed by whoever is doing
+it and by nobody else — most members read this once, and an administrator
+following it wants all five steps — so what a page can honestly do is stop
+showing it to the people it is not for.
+{% endcomment %}
+<details class="small mt-4">
+  <summary>{% translate "Setting your server up" %}</summary>
+  <p class="text-body-secondary mt-2">
+    {% translate "Only an administrator of that Jellyfin can do this: the plugin and the hook live in a dashboard a plain account cannot open." %}
+  </p>
+  <ol>
+    <li>{% blocktranslate %}Dashboard → Plugins → Repositories, add <code>https://github.com/shemanaev/jellyfin-plugin-repo</code>.{% endblocktranslate %}</li>
+    <li>{% blocktranslate %}Install <strong>Webhooks</strong>, then restart Jellyfin.{% endblocktranslate %}</li>
+    <li>{% blocktranslate %}Add a hook carrying the address above, format <strong>Default</strong>.{% endblocktranslate %}</li>
+    <li>{% translate "Select your own user, and nobody else's." %}</li>
+    <li>{% blocktranslate %}Tick <strong>Scrobble</strong>, <strong>MarkPlayed</strong>, <strong>MarkUnplayed</strong> and <strong>Rate</strong>. Leave <strong>Progress</strong> off — it would call this server every few seconds.{% endblocktranslate %}</li>
+  </ol>
+  <p class="text-body-secondary">
+    {% translate "Not the administrator? Ask them for those five steps. Giving them this address lets them write to your account, so treat it as you would sharing a password." %}
+  </p>
+</details>

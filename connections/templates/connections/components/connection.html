@@ -1,0 +1,213 @@
+{% load i18n %}
+{% comment %}One connected server: the address it calls, what it may write, and
+what it has sent lately. Takes `row` — see `connections.views._row` — and is
+drawn once per connection, which is why every id here ends in the connection's
+own number. Two servers sharing an id is a label that puts the cursor in the
+other one's field.
+
+What is folded into a `<details>` is what one member in ten needs and the rest
+scroll past: the setup steps, and the road for somebody who already holds a key.
+Nothing is dropped for being long — a sentence about what an address lets
+somebody do is not decoration — but a page that says everything at once says
+none of it.
+
+Nothing here names a brand. What is specific to one kind of server is either in
+`row.service`, which the register next door fills in, or in the steps included
+from `row.service.setup_template`.
+{% endcomment %}
+{% url 'settings' as settings_url %}
+{% translate "Something this server could not read" as unnamed_event %}
+
+<section class="border-top pt-3 mt-4">
+<h2 class="h5">{{ row.service.name }}</h2>
+
+<div class="mb-3">
+  <label for="id_hook_url_{{ row.connection.pk }}" class="form-label">{% translate "The address your server calls" %}</label>
+  {% comment %}Shown whole, in something a member can put a cursor into and
+  select: this is the one string they have to carry to another machine, and a
+  panel where copying it was the only way to read it would be unusable to
+  anybody the button fails for.{% endcomment %}
+  <input type="text" class="form-control form-control-sm font-monospace" id="id_hook_url_{{ row.connection.pk }}" readonly
+         value="{{ request.scheme }}://{{ request.get_host }}{% url 'connection_hook' row.connection.secret %}"
+         aria-describedby="hook_url_help_{{ row.connection.pk }}">
+  <div class="form-text" id="hook_url_help_{{ row.connection.pk }}">
+    {% translate "Anyone holding it can write to your account. Treat it like a password." %}
+  </div>
+</div>
+
+<p class="small text-body-secondary">
+  {% if row.connection.remote_user_name %}
+    {% blocktranslate with name=row.connection.remote_user_name %}Paired with {{ name }}. Events for any other account there are refused.{% endblocktranslate %}
+  {% else %}
+    {% translate "Nothing has arrived yet. The first event settles which account on your server this is paired with." %}
+  {% endif %}
+  {% if row.connection.last_event_at %}
+    {% blocktranslate with when=row.connection.last_event_at|date:"DATETIME_FORMAT" %}Last heard from on {{ when }}.{% endblocktranslate %}
+  {% endif %}
+</p>
+
+{% if row.switches %}
+<form method="post" action="{% url 'connection_save' row.connection.pk %}" class="mb-3">
+  {% csrf_token %}
+  <fieldset>
+    <legend class="h6">{% translate "What it may write here" %}</legend>
+    {% for switch in row.switches %}
+    <div class="form-check form-switch">
+      <input class="form-check-input" type="checkbox" id="id_{{ switch.field }}_{{ row.connection.pk }}"
+             name="{{ switch.field }}" {% if switch.on %}checked{% endif %}>
+      <label class="form-check-label" for="id_{{ switch.field }}_{{ row.connection.pk }}">
+        {{ switch.label }}{% if switch.help_text %} <span class="text-body-secondary">— {{ switch.help_text }}</span>{% endif %}
+      </label>
+    </div>
+    {% endfor %}
+  </fieldset>
+  <button type="submit" class="btn btn-primary btn-sm mt-3">{% translate "Save" %}</button>
+</form>
+{% endif %}
+
+{% if row.service.setup_template %}{% include row.service.setup_template %}{% endif %}
+
+{% if row.pull_form or row.pair_form %}
+<h3 class="h6 border-top pt-3 mt-4">{% translate "What you watched before today" %}</h3>
+<p class="small text-body-secondary">
+  {% blocktranslate %}A connection only hears what happens from now on. Bring the rest across once, from here or from the <a href="{{ settings_url }}?tab=import">Import tab</a>.{% endblocktranslate %}
+</p>
+
+{% if row.connection.is_pulling %}
+{% comment %}No form while one is on its way: a second key armed over the first
+leaves two runs racing for one credential. What answers a fetch that is stuck is
+time — the stamp expires and the form comes back on its own.{% endcomment %}
+<p class="small" role="status">
+  {% blocktranslate %}Your library is being fetched. It will wait on the <a href="{{ settings_url }}?tab=import">Import tab</a> for you to look at.{% endblocktranslate %}
+</p>
+<p class="small text-body-secondary">
+  {% blocktranslate with when=row.connection.pull_started_at|date:"DATETIME_FORMAT" %}Asked for on {{ when }}. If nothing has arrived in a quarter of an hour, this page will offer to ask again.{% endblocktranslate %}
+</p>
+
+{% else %}
+{% if row.connection.pull_went_quiet %}
+{% comment %}Said out loud rather than left to a form that looks exactly like the
+one they already used: a fetch that never reported back is not the same thing as
+never having asked, and only the panel can tell them.{% endcomment %}
+<p class="small text-warning-emphasis">
+  <strong>{% translate "The last attempt never finished." %}</strong>
+  {% translate "Nothing was written to your account. Asking again replaces it." %}
+</p>
+{% endif %}
+{% if row.connection.pull_error %}
+<p class="small text-warning-emphasis">
+  <strong>{% translate "The last attempt stopped." %}</strong> {{ row.connection.pull_error }}
+</p>
+{% endif %}
+
+{% if row.pair_form %}
+{% comment %}Offered first, and it is the one that works for everybody: a code is
+approved from inside the member's own session, so nothing here depends on their
+administering the server they watch on. The road below needs a key, and a key
+needs a dashboard most members cannot open.{% endcomment %}
+{% if row.connection.is_pairing and row.connection.pull_code %}
+<div class="border rounded p-3 mb-3">
+  <p class="mb-2">{% translate "Type this into your server, under Settings → Quick Connect." %}</p>
+  <p class="display-6 font-monospace mb-2" role="status">{{ row.connection.pull_code }}</p>
+  <p class="small text-body-secondary">{% translate "It runs out in ten minutes. Nothing is written to your account until you have reviewed the import." %}</p>
+  <div class="d-flex flex-wrap gap-2">
+    <form method="post" action="{% url 'connection_claim' row.connection.pk %}">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-primary">{% translate "I have approved it" %}</button>
+    </form>
+    <form method="post" action="{% url 'connection_unpair' row.connection.pk %}">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-outline-secondary">{% translate "Drop this code" %}</button>
+    </form>
+  </div>
+</div>
+{% else %}
+<form method="post" action="{% url 'connection_pair' row.connection.pk %}" class="mb-3">
+  {% csrf_token %}
+  <p class="small text-body-secondary">
+    {% translate "Your server shows a code, you approve it there. No key needed, and it works whether or not you administer it." %}
+  </p>
+  {% for field in row.pair_form %}
+  <div class="mb-2">
+    <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>
+    {{ field }}
+    {% for error in field.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+  </div>
+  {% endfor %}
+  <button type="submit" class="btn btn-primary">{% translate "Ask my server for a code" %}</button>
+  <p class="form-text">{% translate "Your server has to be reachable from the internet." %}</p>
+</form>
+{% endif %}
+{% endif %}
+
+{% if row.pull_form %}
+<details class="small mb-3">
+  <summary>{% translate "Or use a key you already have" %}</summary>
+  <form method="post" action="{% url 'connection_pull' row.connection.pk %}" class="mt-2">
+    {% csrf_token %}
+    <p class="text-body-secondary">{% translate "Your key is not kept: it is wiped before your server is called." %}</p>
+    {% for field in row.pull_form %}
+    <div class="mb-2">
+      <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>
+      {{ field }}
+      {% comment %}Beside the field rather than in a banner at the top: which of
+      the things they typed was refused is the whole of what a refusal has to
+      say.{% endcomment %}
+      {% for error in field.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+      {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+    </div>
+    {% endfor %}
+    <button type="submit" class="btn btn-outline-primary">{% translate "Fetch my library" %}</button>
+  </form>
+</details>
+{% endif %}
+{% endif %}
+{% endif %}
+
+{% if row.unresolved_events %}
+<h3 class="h6 border-top pt-3 mt-4">{% translate "Arrived, and nowhere to put it" %}</h3>
+<p class="small text-body-secondary">{% translate "Nothing in this catalogue matched. A file named unusually on your server is the usual reason." %}</p>
+<ul class="list-unstyled small">
+  {% for event in row.unresolved_events %}
+  <li class="border-bottom py-2">
+    <span class="d-block">{{ event.summary|default:unnamed_event }}</span>
+    <span class="text-body-secondary">{% if event.outcome %}{{ event.outcome }} · {% endif %}{{ event.created_at|date:"DATETIME_FORMAT" }}</span>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+
+{% if row.recent_events %}
+<h3 class="h6 border-top pt-3 mt-4">{% translate "Lately" %}</h3>
+{% comment %}The successes included, and the ignored and the failed with them.
+What this answers is not "what was written" but "is any of this working at all",
+which a member with a mistyped address cannot answer from their own shelves.
+{% endcomment %}
+<ul class="list-unstyled small">
+  {% for event in row.recent_events %}
+  <li class="d-flex justify-content-between border-bottom py-2 gap-2">
+    <span>
+      {{ event.summary|default:unnamed_event }}
+      <span class="text-body-secondary d-block">{{ event.created_at|date:"DATETIME_FORMAT" }}</span>
+    </span>
+    <span class="text-body-secondary text-end">{{ event.get_status_display }}</span>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+
+<div class="d-flex flex-wrap gap-2 border-top pt-3 mt-4">
+  {% translate "Change the address? Your server stops being heard until you have given it the new one." as confirm_regenerate %}
+  <form method="post" action="{% url 'connection_regenerate' row.connection.pk %}"
+        onsubmit="return confirm('{{ confirm_regenerate|escapejs }}');">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-outline-secondary btn-sm">{% translate "Change the address" %}</button>
+  </form>
+  {% translate "Disconnect this media server? What it already wrote here stays." as confirm_delete %}
+  <form method="post" action="{% url 'connection_delete' row.connection.pk %}"
+        onsubmit="return confirm('{{ confirm_delete|escapejs }}');">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-outline-danger btn-sm">{% translate "Disconnect" %}</button>
+  </form>
+</div>
+</section>

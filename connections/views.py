@@ -30,9 +30,10 @@ from django.utils.translation import gettext as _
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
-from connections import ingest, selectors, services, tasks
-from connections.forms import PullForm, SwitchesForm
+from connections import ingest, known_services, selectors, services, tasks
+from connections.forms import SwitchesForm, pair_form_for, pull_form_for
 from connections.models import MediaServerConnection
+from connectors.jellyfin_connector import UnreachableServer
 from imports.selectors import unfinished_job
 from moviebuff.throttle import within_budget
 
@@ -75,7 +76,13 @@ def _panel():
     return redirect(f"{reverse('settings')}?tab={PANEL}")
 
 
-def panel(user, *, pull_form=None) -> dict:
+# How much of one connection's history the panel shows. Small on purpose: what
+# this list answers is "is any of this working at all", and a page that answers
+# it in five rows answers it, while one that answers it in fifty is a log.
+EVENTS_SHOWN = 5
+
+
+def panel(user, *, service_key="", pull_form=None, pair_form=None) -> dict:
     """What the Connections panel is drawn from, whoever is drawing it.
 
     It lives here rather than with the settings view that includes it because
@@ -83,18 +90,84 @@ def panel(user, *, pull_form=None) -> dict:
     form that came back with something wrong on it: answering that with a
     redirect throws away both the complaint and what was typed, and one of the
     two fields is a key no browser will fill back in — so a mistyped address
-    would cost a member a walk back to their server's dashboard.
+    would cost a member a walk back to their server's dashboard. That second
+    caller is why ``service_key`` exists: with more than one server drawn on the
+    page, a rejected form has to be handed back to the one it was typed in and
+    not to whichever section happens to be first.
 
-    The events are read only when there is a connection, and both lists come back
-    empty rather than absent either way, so the template asks one question and
-    not three.
+    What comes back is one row per connected server and the list of kinds not yet
+    connected — never a single connection, and never a flag saying whether there
+    is one. A template built on those two would have to be taken apart again the
+    day a member connects a second kind, which is the whole of what this page was
+    asked to stop being.
     """
-    connection = selectors.connection_of(user)
+    connections = selectors.connections_of(user)
     return {
-        "pull_form": pull_form if pull_form is not None else PullForm(),
+        "connection_rows": [
+            _row(
+                connection,
+                pull_form=pull_form if connection.service == service_key else None,
+                pair_form=pair_form if connection.service == service_key else None,
+            )
+            for connection in connections
+        ],
+        "services_to_add": [
+            service
+            for key, service in known_services.KNOWN.items()
+            if key not in {connection.service for connection in connections}
+        ],
+    }
+
+
+def _ids(connection, road: str = "") -> str:
+    """The pattern one form's fields on one connection are given ids from.
+
+    Two things collide on this page and both are answered here. Two servers each
+    draw a form with the same field names in it, and the two roads into one
+    server — a code, or a key typed in — both begin by asking for the address. In
+    separate ``<form>`` elements the names are harmless, since each POST carries
+    only its own; the ids are one namespace for the whole document, and a
+    duplicate is a label that puts the cursor in somebody else's field.
+    """
+    return f"id_{road}%s_{connection.pk}" if road else f"id_%s_{connection.pk}"
+
+
+def _row(connection, *, pull_form=None, pair_form=None) -> dict:
+    """One connected server, with everything the panel draws for it beside it.
+
+    Assembled here rather than in the template because two of the three things a
+    template cannot do are needed. It cannot read an attribute whose name is in a
+    variable, which is what a switch list described elsewhere amounts to, and it
+    cannot build a form. Doing either in the page would mean writing the field
+    names back into it — which is the arrangement this whole shape exists to
+    undo.
+
+    Two queries per connection for the history, and deliberately not one join. A
+    member has one or two of these; the day that stops being true is the day this
+    is worth the trouble, and the page will say so by being slow rather than by
+    being wrong.
+    """
+    service = known_services.service_named(connection.service)
+    if pull_form is None:
+        pull_form = pull_form_for(service, auto_id=_ids(connection))
+    if pair_form is None:
+        pair_form = pair_form_for(service, auto_id=_ids(connection, "pair_"))
+    return {
         "connection": connection,
-        "unresolved_events": selectors.unresolved_events(connection, limit=5) if connection else [],
-        "recent_events": selectors.recent_events(connection, limit=5) if connection else [],
+        "service": service,
+        "switches": [
+            {
+                "field": switch.field,
+                "label": switch.label,
+                "help_text": switch.help_text,
+                "on": getattr(connection, switch.field, False),
+            }
+            for switch in service.switches
+        ],
+        "pull_form": pull_form,
+        "pair_form": pair_form,
+        "unresolved_events": selectors.unresolved_events(connection, limit=EVENTS_SHOWN),
+        "recent_events": selectors.recent_events(connection, limit=EVENTS_SHOWN),
     }
 
 
@@ -105,9 +178,19 @@ def _own(request, pk) -> MediaServerConnection:
 
 @login_required
 @require_POST
-def connection_start(request):
-    """Make the member a connection, and with it the address their server calls."""
-    services.connect(request.user)
+def connection_start(request, service):
+    """Make the member a connection of one kind, and with it the address it calls.
+
+    The kind comes from the address and is checked against the register before
+    anything is written. Taken on trust it would be a way of putting any string
+    at all into the column — a connection this code has no description for, no
+    switches for and no reader for, drawn on the panel as a nameless card with a
+    secret behind it. An unknown kind is a 404 rather than a message, because
+    nothing on the page offers one and the only way to ask for one is by hand.
+    """
+    if service not in known_services.KNOWN:
+        raise Http404
+    services.connect(request.user, service=service)
     return _panel()
 
 
@@ -116,10 +199,12 @@ def connection_start(request):
 def connection_save(request, pk):
     """Keep what the member lets their server write here."""
     connection = _own(request, pk)
-    form = SwitchesForm(request.POST)
-    # Nothing here can fail to validate — four optional checkboxes have nothing
-    # to be wrong about — but the form is still what the fields are read through,
-    # because it is the list of which fields there are.
+    form = SwitchesForm(known_services.service_named(connection.service), request.POST)
+    # Nothing here can fail to validate — optional checkboxes have nothing to be
+    # wrong about — but the form is still what the fields are read through,
+    # because it is the list of which fields there are. Which is also the list of
+    # what this kind of server can be asked: a column belonging to some other
+    # kind is not among them, and so is not something this POST can reach.
     form.is_valid()
     switches = list(form.fields)
     for field in switches:
@@ -191,6 +276,13 @@ def connection_pull(request, pk):
     runs the ``finally`` that clears the stamp, so something had to.
     """
     connection = _own(request, pk)
+    service = known_services.service_named(connection.service)
+    form = pull_form_for(service, request.POST, auto_id=_ids(connection))
+    if form is None:
+        # A kind of server this one cannot go and ask. Nothing on the panel
+        # offers this, so a request that reached it was made by hand, and the
+        # honest answer is that the address is not there for this connection.
+        raise Http404
     if not within_budget(PULL_BUDGET, request.user.pk, PULL_RATELIMIT):
         messages.error(
             request,
@@ -206,16 +298,16 @@ def connection_pull(request, pk):
             ),
         )
         return _panel()
-    form = PullForm(request.POST)
     if not form.is_valid():
         # Rendered rather than redirected, the way the account panel answers a
         # form it cannot accept: the complaint belongs beside the field that
         # caused it, and what a redirect drops here includes a key that no
-        # browser will put back.
+        # browser will put back. Handed back by kind, so that on a page drawing
+        # several servers the complaint lands under the one it was typed in.
         return render(
             request,
             SETTINGS_TEMPLATE,
-            {"tab": PANEL, **panel(request.user, pull_form=form)},
+            {"tab": PANEL, **panel(request.user, service_key=connection.service, pull_form=form)},
         )
     if unfinished_job(request.user) is not None:
         messages.error(
@@ -245,6 +337,136 @@ def connection_pull(request, pk):
             "where you look at it before anything is written to your account."
         ),
     )
+    return _panel()
+
+
+@login_required
+@require_POST
+def connection_pair(request, pk):
+    """Ask the member's server for a code they can approve from inside it.
+
+    The road for everybody who is not an administrator of the Jellyfin they watch
+    on, which is most people watching on somebody else's. A key cannot be made
+    without a dashboard, and a dashboard cannot be opened without being an
+    administrator; a code needs neither, because the approving happens on their
+    side by somebody already signed in.
+
+    Two things here break the rule that this server never dials out from a
+    request, and they are allowed to because of what they buy. A code is worth
+    having only while the member is looking at the page it appears on — one
+    handed over by a worker two minutes later is six characters shouted at
+    somebody who has closed the tab. So the call is made here, with the shortest
+    read this project uses, against an address already judged public and https by
+    the form. The library fetch that follows is still a worker's, and still for
+    the same reasons as ever.
+    """
+    connection = _own(request, pk)
+    service = known_services.service_named(connection.service)
+    form = pair_form_for(service, request.POST, auto_id=_ids(connection, "pair_"))
+    if form is None:
+        raise Http404
+    if not within_budget(PULL_BUDGET, request.user.pk, PULL_RATELIMIT):
+        messages.error(
+            request,
+            _("That has been asked for several times already. Give it a minute and try again."),
+        )
+        return _panel()
+    if connection.is_pulling:
+        messages.error(request, _("Your library is already being fetched."))
+        return _panel()
+    if not form.is_valid():
+        return render(
+            request,
+            SETTINGS_TEMPLATE,
+            {"tab": PANEL, **panel(request.user, service_key=connection.service, pair_form=form)},
+        )
+    try:
+        services.open_pairing(connection, base_url=form.cleaned_data["base_url"])
+    except UnreachableServer as refusal:
+        # The connector's own sentence, in English, passed through the way the
+        # address field passes one through: only it knows whether Quick Connect
+        # was switched off, the server is too old, or nothing answered at all,
+        # and a member acts differently on each.
+        messages.error(request, str(refusal))
+        return _panel()
+    messages.success(request, _("Your server gave a code. Approve it there, then come back here."))
+    return _panel()
+
+
+@login_required
+@require_POST
+def connection_claim(request, pk):
+    """Check whether the member has approved the code, and start the fetch if so.
+
+    Three answers and three different remedies, which is why the question is put
+    to their server rather than guessed from a failed trade. Not yet approved
+    means press again once you have; run out means ask for another; approved
+    means the fetch is on its way and the panel says so.
+
+    What is armed is a stamp and nothing else. The secret stays on the row for
+    the worker to claim and spend, so the token it becomes is never written down
+    here at all — see :func:`connections.services._credentials_for`.
+    """
+    connection = _own(request, pk)
+    if not within_budget(PULL_BUDGET, request.user.pk, PULL_RATELIMIT):
+        messages.error(
+            request,
+            _("That has been asked for several times already. Give it a minute and try again."),
+        )
+        return _panel()
+    if connection.is_pulling:
+        messages.error(request, _("Your library is already being fetched."))
+        return _panel()
+    if unfinished_job(request.user) is not None:
+        messages.error(
+            request,
+            _("Finish or discard the import you already have before starting another."),
+        )
+        return _panel()
+    try:
+        standing = services.pairing_state(connection)
+    except UnreachableServer as refusal:
+        messages.error(request, str(refusal))
+        return _panel()
+
+    if standing == services.PAIRING_LAPSED:
+        services.cancel_pairing(connection)
+        messages.error(request, _("That code has run out. Ask for another one."))
+        return _panel()
+    if standing == services.PAIRING_WAITING:
+        messages.error(
+            request,
+            _(
+                "Your server has not been told yet. Type the code into it under Settings, "
+                "then Quick Connect, and press this again."
+            ),
+        )
+        return _panel()
+
+    services.arm_fetch(connection)
+    if not tasks.queue_pull(connection):
+        messages.error(
+            request,
+            _("This server could not start that just now. Nothing was kept — try again shortly."),
+        )
+        return _panel()
+    messages.success(
+        request,
+        _(
+            "Your library is being fetched. When it has arrived it waits on the Import tab, "
+            "where you look at it before anything is written to your account."
+        ),
+    )
+    return _panel()
+
+
+@login_required
+@require_POST
+def connection_unpair(request, pk):
+    """Forget a code, so a member who mistyped an address need not wait it out."""
+    connection = _own(request, pk)
+    services.cancel_pairing(connection)
+    messages.success(request, _("That code was dropped. You can ask for another one."))
     return _panel()
 
 

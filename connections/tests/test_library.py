@@ -52,15 +52,20 @@ class _Response:
 
 
 def answering(*responses):
-    """Patch the request so each call gets the next of these, the last repeating."""
+    """Patch the request so each call gets the next of these, the last repeating.
+
+    The verb is recorded beside the rest of what was sent rather than in front of
+    it: reading a library is every call here, and a test that had to say "GET" in
+    front of each one would be saying it about the only thing this file does.
+    """
     given = list(responses)
 
-    def get(url, **kwargs):
-        get.calls.append((url, kwargs))
-        return given[min(len(get.calls) - 1, len(given) - 1)]
+    def call(method, url, **kwargs):
+        call.calls.append((url, {**kwargs, "method": method}))
+        return given[min(len(call.calls) - 1, len(given) - 1)]
 
-    get.calls = []
-    return patch.object(jellyfin_connector.requests, "get", side_effect=get), get
+    call.calls = []
+    return patch.object(jellyfin_connector.requests, "request", side_effect=call), call
 
 
 def a_page(*items):

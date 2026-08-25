@@ -32,16 +32,30 @@ least bad place for a credential to wait.
 
 from __future__ import annotations
 
+import hashlib
 import json
 from io import BytesIO
 
+from django.conf import settings
 from django.utils import timezone
 
-from connectors.jellyfin_connector import JellyfinConnector, UnreachableServer
+from connectors.jellyfin_connector import (
+    CONNECT_TIMEOUT,
+    JellyfinConnector,
+    UnreachableServer,
+)
 from imports.models import ImportJob
 from imports.services import start
 
 from .models import JELLYFIN, MediaServerConnection, new_secret
+
+# What the two Quick Connect calls made inside a member's own request are given,
+# rather than the minute a library fetch is allowed. Everything else that leaves
+# this server does so from a worker, and for good reason — but the whole worth of
+# a code is that it appears while the member is looking at the page, and a member
+# told to come back later for six characters has been given nothing. Two calls,
+# each a few hundred bytes, with the shortest read this project uses anywhere.
+HANDSHAKE_TIMEOUT = (CONNECT_TIMEOUT, 5)
 
 # --- The connection itself --------------------------------------------------
 
@@ -110,12 +124,23 @@ def arm_backfill(connection, *, base_url, token, remote_user_id="") -> None:
     connection.pull_user_id = remote_user_id
     connection.pull_started_at = timezone.now()
     connection.pull_error = ""
+    # A key typed in settles which road this fetch takes, so a code left lying
+    # from an abandoned pairing goes now. :func:`_credentials_for` looks for a
+    # secret before it looks for a key, and one left here would have the fetch
+    # quietly ignore what the member just typed in favour of a code they gave up
+    # on — the wrong account, in the case where the two are not the same person.
+    connection.pull_code = ""
+    connection.pull_secret = ""
+    connection.pull_code_at = None
     connection.save(
         update_fields=[
             "pull_url",
             "pull_token",
             "pull_user_id",
             "pull_started_at",
+            "pull_code",
+            "pull_secret",
+            "pull_code_at",
             "pull_error",
             "updated_at",
         ]
@@ -176,15 +201,215 @@ def finish_backfill(connection, *, error="") -> None:
     connection.pull_token = ""
     connection.pull_user_id = ""
     connection.pull_started_at = None
+    connection.pull_code = ""
+    connection.pull_secret = ""
+    connection.pull_code_at = None
     connection.pull_error = error
     MediaServerConnection.objects.filter(pk=connection.pk).update(
         pull_url="",
         pull_token="",
         pull_user_id="",
         pull_started_at=None,
+        # The code goes with the rest of it. A fetch that has ended, however it
+        # ended, leaves nothing for a member to type into another machine, and a
+        # secret nobody is going to spend is a secret with no reason to be kept.
+        pull_code="",
+        pull_secret="",
+        pull_code_at=None,
         pull_error=error,
         updated_at=timezone.now(),
     )
+
+
+# --- A key a member never types ---------------------------------------------
+#
+# Everything above assumes a member who can make an API key, and on Jellyfin that
+# means an administrator: keys are made on a dashboard a plain account cannot
+# open. Somebody watching on a friend's server has no way to reach that page and
+# no way to be handed one. Quick Connect is the door left open to them — this
+# server asks theirs for a six-character code, they approve it from a session
+# they are already signed into, and an ordinary access token comes back.
+#
+# Two of these three calls happen inside the member's own request, which the rest
+# of this module refuses to do. The reason it is allowed here and not there is
+# size, not principle: a library is fifty requests under a minute's deadline, and
+# these are one request each, a few hundred bytes, under the shortest read this
+# project uses. And the thing being bought is exactly the thing a worker cannot
+# sell — a code that appears while the member is still looking at the page.
+
+# What :func:`pairing_state` found when it asked the member's server.
+PAIRING_WAITING = "waiting"
+PAIRING_LAPSED = "lapsed"
+PAIRING_READY = "ready"
+
+
+def device_name() -> str:
+    """What the member reads on the screen where they approve the request.
+
+    This site's own domain rather than the software's name, because the question
+    they are being asked is which MovieBuff is asking, and there is more than one
+    of those. A member who runs a server of their own and reads an account on
+    another has to be able to tell the two apart before they say yes.
+    """
+    return settings.DOMAIN_NAME
+
+
+def device_id_for(connection) -> str:
+    """A stable name for this connection among the devices a member can revoke.
+
+    Stable so that pairing twice replaces one entry in their server's device list
+    instead of littering it, and so that the id which opened a Quick Connect is
+    the id that fetches afterwards — two ids are two devices, and the second one
+    is a stranger to the token the first was given.
+
+    Hashed rather than written out because there is no reason for a member's
+    server to be told which row this is. It says nothing they need and it is one
+    more piece of this server's insides sent somewhere it does not belong.
+    """
+    return hashlib.sha256(f"moviebuff-connection-{connection.pk}".encode()).hexdigest()[:32]
+
+
+def _handshake(connection, base_url) -> JellyfinConnector:
+    """A connector for the Quick Connect exchange: no token, and little patience."""
+    return JellyfinConnector(
+        base_url,
+        device=device_name(),
+        device_id=device_id_for(connection),
+        timeout=HANDSHAKE_TIMEOUT,
+    )
+
+
+def open_pairing(connection, *, base_url) -> str:
+    """Ask the member's server for a code, and keep what will be traded for it.
+
+    The address is written down as the connector made of it rather than as it was
+    typed, so that the fetch which follows dials the string that was judged. The
+    last reason is cleared here for the same reason :func:`arm_backfill` clears
+    it: that sentence belongs to the attempt before this one, and a member
+    starting again is owed a clean page.
+    """
+    connector = _handshake(connection, base_url)
+    opened = connector.open_quick_connect()
+    connection.pull_url = connector.base_url
+    connection.pull_code = str(opened.get("Code") or "")[:16]
+    connection.pull_secret = str(opened.get("Secret") or "")[:128]
+    connection.pull_code_at = timezone.now()
+    connection.pull_error = ""
+    connection.save(
+        update_fields=[
+            "pull_url",
+            "pull_code",
+            "pull_secret",
+            "pull_code_at",
+            "pull_error",
+            "updated_at",
+        ]
+    )
+    return connection.pull_code
+
+
+def pairing_state(connection) -> str:
+    """Ask the member's server whether they have approved the code yet.
+
+    Asked rather than assumed, and asked before anything is spent. A member who
+    presses this too early has to be told to go and approve it, not handed a
+    failure; a member whose code ran out while they were looking for their phone
+    has to be told that instead, because the remedy is a different one. The trade
+    itself cannot tell those apart, and it is one-shot, so the question is put
+    separately.
+    """
+    if not connection.pull_secret or not connection.is_pairing:
+        return PAIRING_LAPSED
+    state = _handshake(connection, connection.pull_url).quick_connect_state(connection.pull_secret)
+    if state is None:
+        # Their server has forgotten the request, which is what it does ten
+        # minutes on. Our own deadline says the same thing; this is the half of
+        # it that is true even when the two clocks disagree.
+        return PAIRING_LAPSED
+    return PAIRING_READY if state.get("Authenticated") else PAIRING_WAITING
+
+
+def cancel_pairing(connection) -> None:
+    """Forget a code, so a member who fumbled can start again without waiting.
+
+    The address goes too. Nothing else on the row refers to it once there is no
+    code to spend, and leaving it would have the next attempt begin at an address
+    the member may have been in the middle of correcting.
+    """
+    connection.pull_url = ""
+    connection.pull_code = ""
+    connection.pull_secret = ""
+    connection.pull_code_at = None
+    connection.save(
+        update_fields=["pull_url", "pull_code", "pull_secret", "pull_code_at", "updated_at"]
+    )
+
+
+def spend_pairing(connection) -> tuple[str, str]:
+    """Take the armed secret, wiping it from the row in the same breath.
+
+    The same conditional write as :func:`spend_credentials`, for the same reason
+    and with one of its own. Two workers each reading the secret off their own
+    copy of the row would each try to trade it, and the server hands the token to
+    whichever arrives first and refuses the other outright — so the loser would
+    report a failed fetch while the winner was busy running one.
+    """
+    taken = (
+        MediaServerConnection.objects.filter(pk=connection.pk)
+        .exclude(pull_secret="")
+        .update(pull_secret="", updated_at=timezone.now())
+    )
+    if not taken:
+        raise NothingArmed
+    armed = (connection.pull_url, connection.pull_secret)
+    connection.pull_secret = ""
+    return armed
+
+
+def arm_fetch(connection) -> None:
+    """Say a fetch is on its way, on the road that has no key to arm.
+
+    What :func:`arm_backfill` does for a typed key, minus the key: an approved
+    code leaves nothing for the member to hand over, so all this writes is the
+    stamp the panel reads and a clean slate where the last reason was. The secret
+    stays exactly where it is, to be claimed by the worker that is about to spend
+    it — the token it becomes is never written to this row at all.
+
+    The code goes, though. It has been approved, it cannot be approved twice, and
+    a panel still offering it would be offering a member six characters that
+    their own server has already finished with.
+    """
+    connection.pull_started_at = timezone.now()
+    connection.pull_code = ""
+    connection.pull_code_at = None
+    connection.pull_error = ""
+    connection.save(
+        update_fields=["pull_started_at", "pull_code", "pull_code_at", "pull_error", "updated_at"]
+    )
+
+
+def _credentials_for(connection) -> tuple[str, str, str, bool]:
+    """What will open this member's library, and whether it is ours to hand back.
+
+    Two ways in, and the difference outlives the fetch. A key a member typed is
+    theirs — made once, reused, revoked by them when they choose. A token taken
+    through Quick Connect is a session *this* server opened, and one that goes on
+    standing in their device list after the import unless somebody ends it. The
+    flag is that difference, settled once here so that nothing downstream has to
+    guess which kind of thing it is holding.
+
+    Note what the second way never does: the token is claimed in the worker that
+    is about to use it and is not written down at all. The key path cannot manage
+    that — a typed key has to wait somewhere between the button and the worker —
+    but a code can, because what waits on the row is a secret that opens nothing
+    until the member has said so from inside their own server.
+    """
+    if connection.pull_secret:
+        base_url, secret = spend_pairing(connection)
+        token, remote_user_id = _handshake(connection, base_url).claim_quick_connect(secret)
+        return base_url, token, remote_user_id, True
+    base_url, token, remote_user_id = spend_credentials(connection)
+    return base_url, token, remote_user_id, False
 
 
 def pull(connection) -> ImportJob:
@@ -210,18 +435,42 @@ def pull(connection) -> ImportJob:
     business it is to write the reason down in the member's language: by then
     there is no request left to say it in.
     """
-    base_url, token, remote_user_id = spend_credentials(connection)
-    connector = JellyfinConnector(base_url, token)
-    if not remote_user_id:
-        # The token already implies whose library this is, and a member need not
-        # know their own user id to be asked for theirs.
-        remote_user_id = str((connector.whoami() or {}).get("Id") or "")
-    if not remote_user_id:
+    if connection.service != JELLYFIN:
+        # The one thing here that is still written for one kind of server, and
+        # so the one place a second kind must not arrive at by accident. What
+        # follows reads a Jellyfin's answer — an account under ``Id``, a star
+        # under ``UserData``, a library wrapped in ``Items`` — and files what
+        # comes back as a Jellyfin export. Pointed at anything else it would not
+        # fail: it would file somebody's library under the wrong reader and
+        # write the wrong marks. Which kinds can be asked at all is settled a
+        # step earlier, by :data:`connections.forms.PULL_FORMS`; this is what
+        # catches the day those two stop agreeing. Giving another kind a fetch
+        # means a connector of its own here, not a branch inside this one.
         raise UnreachableServer(
-            "Your media server did not say which account that token belongs to, "
-            "so give the user id shown on its dashboard."
+            "This server does not know how to read a library from that kind of media server."
         )
-    library = connector.library(remote_user_id)
+    base_url, token, remote_user_id, borrowed = _credentials_for(connection)
+    connector = JellyfinConnector(
+        base_url, token, device=device_name(), device_id=device_id_for(connection)
+    )
+    try:
+        if not remote_user_id:
+            # The token already implies whose library this is, and a member need
+            # not know their own user id to be asked for theirs.
+            remote_user_id = str((connector.whoami() or {}).get("Id") or "")
+        if not remote_user_id:
+            raise UnreachableServer(
+                "Your media server did not say which account that token belongs to, "
+                "so give the user id shown on its dashboard."
+            )
+        library = connector.library(remote_user_id)
+    finally:
+        if borrowed:
+            # A session this server opened, so it is this server's to close —
+            # however the fetch went. Leaving it standing would mean a one-off
+            # import that quietly left a way in behind it, which is the thing
+            # Quick Connect is supposed to be better than.
+            connector.sign_out()
     # The one switch a backfill has to read, and the only place any of them can
     # be: a favourite is invisible to the live half — the plugin says nothing at
     # all when one is starred — so this is where that switch either means

@@ -68,6 +68,7 @@ from __future__ import annotations
 
 import ipaddress
 import json
+import re
 import socket
 import threading
 import time
@@ -119,9 +120,53 @@ RESOLVE_SECONDS = 5
 ITEM_TYPES = "Movie,Series,Episode"
 ITEM_FIELDS = "ProviderIds,ParentIndexNumber,IndexNumber,ProductionYear"
 
+# Who this server says it is, sent with every call rather than only where it is
+# demanded. Jellyfin keeps these against the session a token belongs to and shows
+# them in a member's own device list, so saying them is what turns an anonymous
+# request into something they can recognise — and, more to the point, something
+# they can cut off from their side without asking anybody.
+#
+# Quick Connect is where they stop being a courtesy. The server refuses to open a
+# request unless the client, the device, the device id and the version are all
+# there and none of them is empty, and the first three are what a member reads on
+# the screen where they approve it. A blank there is somebody being asked to
+# authorise nothing in particular.
+CLIENT_NAME = "MovieBuff"
+CLIENT_VERSION = "1"
+
+# What may travel inside a quoted header value. The token is typed in by a
+# member, and the header it goes into is a list of quoted strings — so a value
+# carrying a quote or a line ending would not be a value at all, it would be the
+# rest of the header. Stripped rather than escaped, and narrowly: every real
+# Jellyfin token is hex, so nothing legitimate is touched, and anything that
+# would need escaping was never going to authenticate anyway.
+_UNQUOTABLE = re.compile(r'[\x00-\x1f\x7f"\\]')
+
+
+def _header_safe(value) -> str:
+    """Return a value that cannot end the quoted string it is about to sit in."""
+    return _UNQUOTABLE.sub("", str(value or ""))
+
 
 class UnreachableServer(Exception):
     """A member's media server could not be used, and why, in one sentence."""
+
+
+class ServerRefused(UnreachableServer):
+    """The server answered, and what it answered was a refusal.
+
+    A subclass rather than a second exception, so that everything already
+    catching :class:`UnreachableServer` — which is every caller that only wants
+    to tell a member their fetch stopped — keeps catching this unchanged. What it
+    adds is the status, for the two or three places where the difference between
+    one refusal and another is the whole of the answer: a Quick Connect request
+    turned away with ``401`` means the feature is switched off on that server,
+    and a code looked up with ``404`` means it lapsed while nobody was typing.
+    """
+
+    def __init__(self, message: str, status: int):
+        super().__init__(message)
+        self.status = status
 
 
 _Address = ipaddress.IPv4Address | ipaddress.IPv6Address
@@ -300,18 +345,155 @@ def _answered_badly(status: int) -> str:
 
 
 class JellyfinConnector:
-    """Fetch a member's library from their own Jellyfin server, once.
+    """Talk to a member's own Jellyfin server: open a Quick Connect, read a library.
 
     Built for the backfill and nothing else. Live viewings arrive on their own as
     webhooks, so this makes no attempt to poll, to watch, or to hold anything
     between calls; the credentials it is given are used for the length of one
     import and are never written down.
+
+    The token is optional, and its absence is a whole way of using this rather
+    than an oversight. Quick Connect exists precisely for somebody who has no
+    token and no way of making one — a member who is not the administrator of the
+    Jellyfin they watch on cannot reach the page where keys are made — so the
+    first two calls of that exchange are made with nothing but a name for who is
+    calling. The token that comes back at the end of it is theirs, and is used the
+    same way a typed one is.
+
+    ``device`` and ``device_id`` are what a member sees when they approve the
+    request and, afterwards, in the list of devices their server lets them revoke.
+    They are given from outside because nothing in this package may read Django
+    settings, and because the id has to be the same on the call that opens a Quick
+    Connect and the calls that follow it: two ids are two devices, and the second
+    one is a stranger.
     """
 
-    def __init__(self, base_url: str, token: str, *, timeout=DEFAULT_TIMEOUT):
+    def __init__(
+        self,
+        base_url: str,
+        token: str = "",
+        *,
+        device: str = CLIENT_NAME,
+        device_id: str = CLIENT_NAME,
+        version: str = CLIENT_VERSION,
+        timeout=DEFAULT_TIMEOUT,
+    ):
         self.base_url = safe_base_url(base_url)
         self.token = (token or "").strip()
+        self.device = device or CLIENT_NAME
+        self.device_id = device_id or CLIENT_NAME
+        self.version = version or CLIENT_VERSION
         self.timeout = timeout
+
+    def _authorization(self) -> str:
+        """Say who is calling, and — when there is one — with whose token.
+
+        All four of the first fields have to be there and none of them may be
+        empty: a Quick Connect request naming no device is refused outright,
+        before the question of whether the feature is even on. The token is left
+        off when there is none, rather than sent empty, because an empty token is
+        a claim to be authenticated that the server would be right to reject.
+        """
+        said = [
+            f'Client="{_header_safe(CLIENT_NAME)}"',
+            f'Device="{_header_safe(self.device)}"',
+            f'DeviceId="{_header_safe(self.device_id)}"',
+            f'Version="{_header_safe(self.version)}"',
+        ]
+        if self.token:
+            said.append(f'Token="{_header_safe(self.token)}"')
+        return "MediaBrowser " + ", ".join(said)
+
+    def open_quick_connect(self) -> dict:
+        """Ask the member's server for a code, for them to approve from inside it.
+
+        The half of a connection that needs no administrator. What comes back is
+        a secret this server keeps and a short code the member reads off the page
+        and types into their own Jellyfin, from a session they are already signed
+        in to — so nothing that could open their account travels through anything
+        they had to be given.
+
+        A refusal is worth translating rather than passing on. ``401`` is the
+        server saying Quick Connect is switched off, which is a thing an
+        administrator turns back on; a ``404`` or ``405`` is a server old enough
+        that this exchange was still made with a different verb, where the honest
+        answer is that it cannot be done from here at all.
+        """
+        try:
+            data = self._post("/QuickConnect/Initiate")
+        except ServerRefused as refusal:
+            if refusal.status in (401, 403):
+                raise UnreachableServer(
+                    "Your media server has Quick Connect switched off. Whoever administers it "
+                    "turns it back on under Dashboard, then General."
+                ) from refusal
+            if refusal.status in (404, 405):
+                raise UnreachableServer(
+                    "Your media server is too old to be paired this way, so use an access "
+                    "token instead."
+                ) from refusal
+            raise
+        if not isinstance(data, dict) or not data.get("Secret") or not data.get("Code"):
+            raise UnreachableServer(
+                "Your media server answered something that is not a Quick Connect request, "
+                "so check that the address points at Jellyfin."
+            )
+        return data
+
+    def quick_connect_state(self, secret: str) -> dict | None:
+        """Whether the member has approved the code yet, or ``None`` once it lapsed.
+
+        Asked before the code is traded for a token, rather than reading the
+        trade's own failure, because a server that has not been approved yet and
+        one whose code ran out are two different sentences and only this call
+        tells them apart cleanly. Jellyfin drops a request ten minutes after it
+        was opened, which is the ``404``.
+        """
+        try:
+            data = self._get("/QuickConnect/Connect", {"secret": secret})
+        except ServerRefused as refusal:
+            if refusal.status == 404:
+                return None
+            raise
+        return data if isinstance(data, dict) else None
+
+    def claim_quick_connect(self, secret: str) -> tuple[str, str]:
+        """Trade an approved code for an access token and the account it belongs to.
+
+        Once, and never twice: the server forgets the request as it hands the
+        token over, so a second attempt with the same secret finds nothing. What
+        comes back is an ordinary access token — the same thing every Jellyfin
+        client holds — and the id of the member's own account, which spares them
+        having to know it.
+        """
+        data = self._post("/Users/AuthenticateWithQuickConnect", {"Secret": secret})
+        token = ""
+        user_id = ""
+        if isinstance(data, dict):
+            token = str(data.get("AccessToken") or "")
+            account = data.get("User")
+            if isinstance(account, dict):
+                user_id = str(account.get("Id") or "")
+        if not token:
+            raise UnreachableServer(
+                "Your media server did not hand back a way in for that code, so start again."
+            )
+        return token, user_id
+
+    def sign_out(self) -> None:
+        """Hand the token back, so that using it once does not leave a way in standing.
+
+        Politeness with a point. A token taken through Quick Connect goes on being
+        a token after this server has finished with it, sitting in the member's
+        device list until they think to revoke it; ending the session is how a
+        one-off import stays one-off. Failure is ignored on purpose — the import
+        has already happened, and there is nothing here worth turning into a
+        sentence about a fetch that worked.
+        """
+        try:
+            self._post("/Sessions/Logout")
+        except UnreachableServer:
+            return
 
     def whoami(self) -> dict | None:
         """Return the account the token belongs to, if it describes one.
@@ -380,6 +562,28 @@ class JellyfinConnector:
         return found
 
     def _get(self, path: str, params: dict | None = None, *, deadline: float | None = None):
+        """Read one JSON document from the member's server."""
+        return self._call("GET", path, params=params, deadline=deadline)
+
+    def _post(self, path: str, body: dict | None = None, *, deadline: float | None = None):
+        """Send one JSON document and read the answer.
+
+        Only the Quick Connect exchange writes anything to a member's server, and
+        what it writes is a request to be allowed in — nothing about their
+        library, their viewings or their account is ever sent from here. A body
+        of ``None`` posts nothing at all, which is what opening a request is.
+        """
+        return self._call("POST", path, body=body, deadline=deadline)
+
+    def _call(
+        self,
+        method: str,
+        path: str,
+        *,
+        params: dict | None = None,
+        body: dict | None = None,
+        deadline: float | None = None,
+    ):
         """Fetch one JSON document, bounded, and say plainly when it does not come.
 
         Shaped after :mod:`connectors._http`, which answers every failure with
@@ -401,20 +605,22 @@ class JellyfinConnector:
         headers = {
             "Accept": "application/json",
             "Accept-Encoding": "identity",
-            "Authorization": f'MediaBrowser Token="{self.token}"',
+            "Authorization": self._authorization(),
         }
         if deadline is None:
             deadline = time.monotonic() + TOTAL_SECONDS
         try:
-            with requests.get(
+            with requests.request(
+                method,
                 url,
                 headers=headers,
+                json=body,
                 timeout=self.timeout,
                 stream=True,
                 allow_redirects=False,
             ) as response:
                 if response.status_code != 200:
-                    raise UnreachableServer(_answered_badly(response.status_code))
+                    raise ServerRefused(_answered_badly(response.status_code), response.status_code)
                 length = response.headers.get("Content-Length")
                 if length is not None and length.isdigit() and int(length) > MAX_PAGE_BYTES:
                     raise UnreachableServer(_too_much())
