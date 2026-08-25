@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-25 22:10+0200\n"
+"POT-Creation-Date: 2026-08-25 22:41+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -278,18 +278,22 @@ msgid "Give me a code"
 msgstr "Donnez-moi un code"
 
 #: connections/templates/connections/components/connection.html
-msgid "Or wire it up by hand"
-msgstr "Ou le brancher à la main"
+msgid "The address your server posts to"
+msgstr "L'adresse à laquelle votre serveur poste"
 
 #: connections/templates/connections/components/connection.html
-msgid "The address your server calls"
-msgstr "L'adresse qu'appelle votre serveur"
+msgid "Where events arrive"
+msgstr "Où arrivent les événements"
 
 #: connections/templates/connections/components/connection.html
-msgid "Anyone holding it can write to your account. Treat it like a password."
+msgid ""
+"The plugin is handed this when you type your code, so you never have to. "
+"Anyone holding it can write to your account — treat it like a password, and "
+"replace it below if it gets out."
 msgstr ""
-"Quiconque la détient peut écrire sur votre compte. Traitez-la comme un mot "
-"de passe."
+"Le plugin la reçoit quand vous tapez votre code, vous n'avez donc jamais à "
+"le faire. Quiconque la détient peut écrire sur votre compte — traitez-la "
+"comme un mot de passe, et remplacez-la ci-dessous si elle vous échappe."
 
 #: connections/templates/connections/components/connection.html
 #, python-format
@@ -478,56 +482,20 @@ msgid "This server does not know how to talk to any media server yet."
 msgstr "Ce serveur ne sait encore parler à aucun serveur multimédia."
 
 #: connections/templates/connections/components/setup/jellyfin.html
-msgid ""
-"Only an administrator of that Jellyfin can do this: the plugin and the hook "
-"live in a dashboard a plain account cannot open."
-msgstr ""
-"Seul un administrateur de ce Jellyfin peut le faire : le plugin et le "
-"crochet vivent dans un tableau de bord qu'un compte ordinaire ne peut pas "
-"ouvrir."
+msgid "The plugin repository to add in Jellyfin"
+msgstr "Le dépôt d'extensions à ajouter dans Jellyfin"
 
 #: connections/templates/connections/components/setup/jellyfin.html
 msgid ""
-"Dashboard → Plugins → Repositories, add <code>https://github.com/shemanaev/"
-"jellyfin-plugin-repo</code>."
+"Dashboard → Plugins → Repositories, add that address, install "
+"<strong>MovieBuff</strong>, restart. An administrator does this once for the "
+"whole server — after that everyone binds their own account with a code, and "
+"nobody has to ask them for anything again."
 msgstr ""
-"Dashboard → Plugins → Repositories, ajoutez <code>https://github.com/"
-"shemanaev/jellyfin-plugin-repo</code>."
-
-#: connections/templates/connections/components/setup/jellyfin.html
-msgid "Install <strong>Webhooks</strong>, then restart Jellyfin."
-msgstr "Installez <strong>Webhooks</strong>, puis redémarrez Jellyfin."
-
-#: connections/templates/connections/components/setup/jellyfin.html
-msgid "Add a hook carrying the address above, format <strong>Default</strong>."
-msgstr ""
-"Ajoutez un crochet portant l'adresse ci-dessus, format <strong>Default</"
-"strong>."
-
-#: connections/templates/connections/components/setup/jellyfin.html
-msgid "Select your own user, and nobody else's."
-msgstr "Sélectionnez votre propre utilisateur, et aucun autre."
-
-#: connections/templates/connections/components/setup/jellyfin.html
-msgid ""
-"Tick <strong>Scrobble</strong>, <strong>MarkPlayed</strong>, "
-"<strong>MarkUnplayed</strong> and <strong>Rate</strong>. Leave "
-"<strong>Progress</strong> off — it would call this server every few seconds."
-msgstr ""
-"Cochez <strong>Scrobble</strong>, <strong>MarkPlayed</strong>, "
-"<strong>MarkUnplayed</strong> et <strong>Rate</strong>. Laissez "
-"<strong>Progress</strong> décoché — il appellerait ce serveur toutes les "
-"quelques secondes."
-
-#: connections/templates/connections/components/setup/jellyfin.html
-msgid ""
-"Not the administrator? Ask them for those five steps. Giving them this "
-"address lets them write to your account, so treat it as you would sharing a "
-"password."
-msgstr ""
-"Pas administrateur ? Demandez-lui ces cinq étapes. Lui donner cette adresse "
-"lui permet d'écrire sur votre compte : traitez-le comme le partage d'un mot "
-"de passe."
+"Tableau de bord → Extensions → Dépôts, ajoutez cette adresse, installez "
+"<strong>MovieBuff</strong>, redémarrez. Un administrateur le fait une fois "
+"pour tout le serveur — ensuite chacun relie son propre compte avec un code, "
+"et personne n'a plus rien à lui demander."
 
 #: connections/views.py users/views.py
 msgid "Settings saved."

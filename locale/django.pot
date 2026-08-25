@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-25 22:10+0200\n"
+"POT-Creation-Date: 2026-08-25 22:41+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -260,15 +260,18 @@ msgid "Give me a code"
 msgstr ""
 
 #: connections/templates/connections/components/connection.html
-msgid "Or wire it up by hand"
+msgid "The address your server posts to"
 msgstr ""
 
 #: connections/templates/connections/components/connection.html
-msgid "The address your server calls"
+msgid "Where events arrive"
 msgstr ""
 
 #: connections/templates/connections/components/connection.html
-msgid "Anyone holding it can write to your account. Treat it like a password."
+msgid ""
+"The plugin is handed this when you type your code, so you never have to. "
+"Anyone holding it can write to your account — treat it like a password, and "
+"replace it below if it gets out."
 msgstr ""
 
 #: connections/templates/connections/components/connection.html
@@ -436,41 +439,15 @@ msgid "This server does not know how to talk to any media server yet."
 msgstr ""
 
 #: connections/templates/connections/components/setup/jellyfin.html
-msgid ""
-"Only an administrator of that Jellyfin can do this: the plugin and the hook "
-"live in a dashboard a plain account cannot open."
+msgid "The plugin repository to add in Jellyfin"
 msgstr ""
 
 #: connections/templates/connections/components/setup/jellyfin.html
 msgid ""
-"Dashboard → Plugins → Repositories, add <code>https://github.com/shemanaev/"
-"jellyfin-plugin-repo</code>."
-msgstr ""
-
-#: connections/templates/connections/components/setup/jellyfin.html
-msgid "Install <strong>Webhooks</strong>, then restart Jellyfin."
-msgstr ""
-
-#: connections/templates/connections/components/setup/jellyfin.html
-msgid "Add a hook carrying the address above, format <strong>Default</strong>."
-msgstr ""
-
-#: connections/templates/connections/components/setup/jellyfin.html
-msgid "Select your own user, and nobody else's."
-msgstr ""
-
-#: connections/templates/connections/components/setup/jellyfin.html
-msgid ""
-"Tick <strong>Scrobble</strong>, <strong>MarkPlayed</strong>, "
-"<strong>MarkUnplayed</strong> and <strong>Rate</strong>. Leave "
-"<strong>Progress</strong> off — it would call this server every few seconds."
-msgstr ""
-
-#: connections/templates/connections/components/setup/jellyfin.html
-msgid ""
-"Not the administrator? Ask them for those five steps. Giving them this "
-"address lets them write to your account, so treat it as you would sharing a "
-"password."
+"Dashboard → Plugins → Repositories, add that address, install "
+"<strong>MovieBuff</strong>, restart. An administrator does this once for the "
+"whole server — after that everyone binds their own account with a code, and "
+"nobody has to ask them for anything again."
 msgstr ""
 
 #: connections/views.py users/views.py

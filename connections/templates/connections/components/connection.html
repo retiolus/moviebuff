@@ -52,9 +52,11 @@ setup that works.{% endcomment %}
 </div>
 {% endif %}
 
+{% if row.service.setup_template %}{% include row.service.setup_template %}{% endif %}
+
 <details class="small mb-3">
-  <summary>{% translate "Or wire it up by hand" %}</summary>
-  <label for="id_hook_url_{{ row.connection.pk }}" class="form-label mt-2">{% translate "The address your server calls" %}</label>
+  <summary>{% translate "The address your server posts to" %}</summary>
+  <label for="id_hook_url_{{ row.connection.pk }}" class="form-label mt-2">{% translate "Where events arrive" %}</label>
   {% comment %}Shown whole, in something a member can put a cursor into and
   select: this is the one string they have to carry to another machine, and a
   panel where copying it was the only way to read it would be unusable to
@@ -63,9 +65,8 @@ setup that works.{% endcomment %}
          value="{{ request.scheme }}://{{ request.get_host }}{% url 'connection_hook' row.connection.secret %}"
          aria-describedby="hook_url_help_{{ row.connection.pk }}">
   <div class="form-text" id="hook_url_help_{{ row.connection.pk }}">
-    {% translate "Anyone holding it can write to your account. Treat it like a password." %}
+    {% translate "The plugin is handed this when you type your code, so you never have to. Anyone holding it can write to your account — treat it like a password, and replace it below if it gets out." %}
   </div>
-  {% if row.service.setup_template %}{% include row.service.setup_template %}{% endif %}
 </details>
 
 <p class="small text-body-secondary">
