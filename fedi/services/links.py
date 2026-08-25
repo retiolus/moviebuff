@@ -18,8 +18,6 @@ search box somebody else can point at a third party.
 
 from __future__ import annotations
 
-from django.core.cache import cache
-
 from fedi.selectors import post_page_for
 from fedi.services.movies import movie_from_catalogue_object
 from fedi.services.pieces import MOVIE_TYPE, TVSHOW_TYPE
@@ -27,6 +25,7 @@ from fedi.services.tv import TYPE_LEVELS, subject_from_catalogue_object
 from fedi.utils import fetch_ap_object
 from fedi.utils_remote import address_spellings, local_movie, local_movie_id
 from moviebuff.catalogues import CATALOGUES, MOVIE, TV, ids_in
+from moviebuff.throttle import within_budget
 from movies.models import MovieAlias
 from movies.selectors import resolve_movie
 from tv.models import TvAlias
@@ -40,15 +39,14 @@ FETCH_RATELIMIT = 10
 
 
 def may_ask(ip: str) -> bool:
-    """Whether this client may set off another lookup that leaves this server."""
-    if not ip:
-        return True
-    key = f"links:fetch:{ip}"
-    count = cache.get(key, 0)
-    if count >= FETCH_RATELIMIT:
-        return False
-    cache.set(key, count + 1, 60)
-    return True
+    """Whether this client may set off another lookup that leaves this server.
+
+    The window, and the rule that a request carrying no address is let through
+    rather than refused, are :func:`moviebuff.throttle.within_budget`'s and are
+    stated once there. What is left here is what a cold lookup is counted per
+    and how many of them a client gets.
+    """
+    return within_budget("links:fetch", ip, FETCH_RATELIMIT)
 
 
 def page_for_address(text: str, *, client_ip: str = "", allow_fetch: bool = True) -> str | None:
