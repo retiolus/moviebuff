@@ -126,7 +126,11 @@ def _upsert_tv_note(user, row, *, wire_state, verb, watched_date, publish):
         verb=verb,
         rating=rating,
         review=review,
-        watched_date=watched_date.date() if watched_date else None,
+        # The member's day, not the one UTC happens to be on: this row is often
+        # read back from the database — a season redated by its last episode is
+        # assigned a Max() straight off it — and .date() on that is the day before
+        # for anything watched after midnight.
+        watched_date=timezone.localdate(watched_date) if watched_date else None,
     )
     note = {
         "id": note_id,
@@ -149,7 +153,9 @@ def _upsert_tv_note(user, row, *, wire_state, verb, watched_date, publish):
         WATCH_STATE_FIELD: wire_state,
     }
     if watched_date:
-        note["startTime"] = watched_date.isoformat()  # AS2 §4.5
+        # AS2 §4.5. Localised for the same reason the day above is: the offset
+        # written here is what says which day a peer is being told about.
+        note["startTime"] = timezone.localtime(watched_date).isoformat()
     if rating is not None:
         note["rating"] = rating
     if review:

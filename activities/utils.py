@@ -3,6 +3,7 @@ from __future__ import annotations
 from math import floor
 
 import bleach
+from django.utils import timezone
 from django.utils.html import escape
 
 from fedi.services.notes import hashtag_href
@@ -56,7 +57,9 @@ def build_activity_content(watched) -> str:
     parts: list[str] = []
 
     if watched.watched_date:
-        watch_date = watched.watched_date.date()
+        # The sentence a Mastodon reader actually sees, so it says the member's
+        # day rather than the one UTC was on when the row was read back.
+        watch_date = timezone.localdate(watched.watched_date)
         parts.append(
             f'Watched <a href="{movie_url}">{title} ({year})</a> on {watch_date.isoformat()}.'
         )

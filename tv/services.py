@@ -1118,11 +1118,39 @@ def _upsert_subject_watch(user, subject, watched_date, rating, review, *, fill_o
         entry.review = entry.review or review or ""
         entry.save()
         return entry
+    was = entry.watched_date if entry.pk else None
     entry.watched_date = watched_date
     entry.rating = rating
     entry.review = review or ""
     entry.save()
+    if was is not None and was != entry.watched_date:
+        _carry_the_sweep(user, entry)
     return entry
+
+
+def _carry_the_sweep(user, mark) -> None:
+    """Move the ticks a mark swept in to the day the mark now says.
+
+    A member correcting the day they finished a season is correcting one claim,
+    not twenty-four. The episodes underneath were never dated by them: they were
+    swept in by this mark and have only ever carried its word, so they follow it
+    when it moves.
+
+    Left behind, they also undid the correction on the spot.
+    :func:`carry_completion_up` reads the latest of them and drags the mark up to
+    it, so a member setting an earlier day watched the old one come straight
+    back, in the same request, with nothing said about it.
+
+    Only the swept ones move. An episode ticked off on its own, or one somebody
+    graded or reviewed, was a gesture of theirs and dates itself — and those are
+    exactly the ones that must still be able to carry a finished season forward,
+    which is the case this function has to leave alone.
+    """
+    # Bare as it is now, not as it was when the sweep ran: a tick swept in blank
+    # and graded afterwards keeps its link to the mark, and moving it would take
+    # a day away from somebody who had since made that episode their own.
+    swept = TvWatch.objects.filter(user=user, swept_by=mark, rating__isnull=True, review="")
+    swept.exclude(watched_date=mark.watched_date).update(watched_date=mark.watched_date)
 
 
 def tv_rating_strip(subject, level):

@@ -27,12 +27,14 @@ from __future__ import annotations
 import datetime
 import json
 
-from connectors.jellyfin_payload import normalise_id
+from django.utils import timezone
+
+from connectors.jellyfin_payload import moment, normalise_id
 from moviebuff.catalogues import MOVIE, TV
 
 from . import WATCHED as SHELF_WATCHED
 from . import WATCHLIST as SHELF_WATCHLIST
-from . import Entry, parse_date
+from . import Entry
 
 # The whole document is parsed at once, so the cap is on what is read rather
 # than on what the sender claimed to be sending. A library of several thousand
@@ -124,7 +126,7 @@ def _title_entry(item, kind) -> Entry | None:
         ids=_ids(item.get("ProviderIds")),
         shelf=shelf,
         rating=rating,
-        watched_date=parse_date(data.get("LastPlayedDate")),
+        watched_date=_played_on(data.get("LastPlayedDate")),
     )
 
 
@@ -184,7 +186,7 @@ def _fold(folded, item):
         number = _number(item.get("IndexNumber"))
         if number is not None:
             found["numbers"].append(number)
-        played_on = parse_date(data.get("LastPlayedDate"))
+        played_on = _played_on(data.get("LastPlayedDate"))
         found["watched_date"] = _later(found["watched_date"], played_on)
 
 
@@ -265,6 +267,30 @@ def _shelf(played, favourite) -> str:
     if favourite:
         return SHELF_WATCHLIST
     return ""
+
+
+def _played_on(value) -> datetime.date | None:
+    """Read a play stamp as the day the member would say they watched it.
+
+    Jellyfin stamps a play with the instant it happened and states it in UTC, so
+    the day is not the first ten characters of the string: a film finished at
+    half past midnight in Paris is stamped the evening before, and reading the
+    text lands it a day early. The other road the same play travels — the live
+    connection, which keeps the instant and asks for the local day off it — would
+    then disagree with the dump about a play both of them saw.
+
+    A cell holding a bare day and no hour at all is taken at its word instead. A
+    media server never writes one, but this document is saved out of a browser
+    and reaches us through a member's hands, and reading midnight-in-UTC into a
+    day nobody stated an hour for would move it west of Greenwich for nothing.
+    """
+    stated = value.strip() if isinstance(value, str) else ""
+    try:
+        return datetime.date.fromisoformat(stated)
+    except ValueError:
+        pass
+    played_at = moment(stated)
+    return timezone.localdate(played_at) if played_at is not None else None
 
 
 def _ids(provider_ids) -> dict:
