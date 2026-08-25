@@ -194,10 +194,25 @@
             typed.setAttribute('is', 'emby-input');
             typed.id = 'movieBuffServer';
             typed.type = 'url';
+            // Prefilled with the administrator's suggestion when there is one, and
+            // left empty when there is not. Empty is an ordinary state here rather
+            // than a fault: a server whose members are spread across MovieBuffs has
+            // nothing useful to suggest, and a placeholder says more than a guess.
             typed.value = state.server_url || '';
+            typed.placeholder = 'https://moviebuff.social';
             box.appendChild(label);
             box.appendChild(typed);
             return { field: box, value: function () { return typed.value.trim(); } };
+        }
+        if (!offered.length) {
+            // Nothing to type and nothing to pick. The member can do nothing about
+            // it, so the sentence names who can rather than sounding like a fault
+            // of theirs.
+            var stuck = el('div', 'fieldDescription');
+            stuck.style.marginBottom = '.75em';
+            stuck.textContent = 'Whoever administers this server has not said which MovieBuff '
+                + 'it may report to, and has not left that open. Ask them.';
+            return { field: stuck, value: function () { return ''; } };
         }
         if (offered.length > 1) {
             var picking = el('div', 'selectContainer');
