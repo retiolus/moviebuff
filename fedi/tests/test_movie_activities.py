@@ -346,3 +346,86 @@ class MovieActivityTests(TestCase):
         self.assertEqual(act.type, "Update")
         self.assertIn("updated", act.payload)
         self.assertIn("updated", obj)
+
+
+@override_settings(
+    ACTIVITYPUB_ENABLED=True,
+    ACTIVITYPUB_DOMAIN="https://example.com",
+    ROOT_URLCONF="moviebuff.urls",
+)
+class DeleteIsNotAPublicationTests(TestCase):
+    """Which switch decides that a note already published may be withdrawn.
+
+    Not the one it went out under. Those three say what a member wants published;
+    a Delete withdraws a publication, and reading it against them stranded the
+    post — a member who kept ``fedi_watchlist`` on and turned ``fedi_rating_review``
+    off announced every film they shelved and could never unannounce one.
+    """
+
+    def setUp(self):
+        cache.clear()
+        User = get_user_model()
+        self.user = User.objects.create_user(username="alice", password="pwd")
+        self.movie = Movie.objects.create(tmdb_id=1, title="The Movie")
+
+    def shelve(self):
+        entry = Watchlist.objects.create(user=self.user, movie=self.movie)
+        entry.refresh_from_db()
+        self.assertTrue(entry.ap_object_id, "the add is expected to have written a note")
+        return entry
+
+    @patch("movies.signals.enqueue_fanout")
+    def test_a_shelved_film_can_be_unshelved_whatever_the_review_switch_says(self, fanout):
+        profile = self.user.userprofile
+        profile.fedi_watchlist = True
+        profile.fedi_rating_review = False
+        profile.save()
+        entry = self.shelve()
+        self.assertEqual(fanout.call_count, 1, "the add went out to the peers")
+        fanout.reset_mock()
+        # The withdrawal is fanned out on commit, which a TestCase never reaches
+        # on its own — so the callbacks are run here rather than counted at zero
+        # and mistaken for a note that was never withdrawn.
+        with self.captureOnCommitCallbacks(execute=True):
+            entry.delete()
+        self.assertEqual(fanout.call_count, 1, "so the withdrawal has to go out too")
+        self.assertEqual(FediActivity.objects.get().type, "Delete")
+
+    @patch("movies.signals.enqueue_fanout")
+    def test_a_viewing_survives_the_switch_being_turned_off_after_it_went_out(self, fanout):
+        """The same failure reached the other shelf by a slower road.
+
+        A viewing is published under ``fedi_rating_review``, so the two agreed for
+        as long as nobody touched the switch. Turning it off afterwards is the
+        ordinary thing a member does when they want to stop broadcasting — and it
+        used to take with it their only way of withdrawing what they had already
+        broadcast.
+        """
+        entry = Watched.objects.create(
+            user=self.user, movie=self.movie, watched_date=timezone.now(), rating=4.0
+        )
+        entry.refresh_from_db()
+        self.assertTrue(entry.ap_object_id, "the viewing is expected to have gone out")
+
+        profile = self.user.userprofile
+        profile.fedi_rating_review = False
+        profile.save()
+
+        fanout.reset_mock()
+        with self.captureOnCommitCallbacks(execute=True):
+            entry.delete()
+        self.assertEqual(fanout.call_count, 1)
+        self.assertEqual(FediActivity.objects.get().type, "Delete")
+
+    @patch("movies.signals.enqueue_fanout")
+    def test_a_member_who_left_the_fediverse_withdraws_nothing(self, fanout):
+        # The master switch is the one condition that still holds: a member who
+        # has stopped federating is not made to send anything on their way out.
+        entry = self.shelve()
+        profile = self.user.userprofile
+        profile.fedi_enabled = False
+        profile.save()
+        fanout.reset_mock()
+        with self.captureOnCommitCallbacks(execute=True):
+            entry.delete()
+        self.assertEqual(fanout.call_count, 0)
