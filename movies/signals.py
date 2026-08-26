@@ -363,18 +363,21 @@ def _delete_note(user, act, note_id):
     Both shelves reach here now — a viewing taken back, and a list entry that was
     a slip — so the payload is written once rather than twice with a chance to
     drift.
+
+    Read against ``fedi_enabled`` alone, and deliberately not against the switch
+    the note went out under. Those three say what a member wants *published*; a
+    Delete is not a publication but the withdrawal of one, and gating it on them
+    strands the post. It did: a member who kept ``fedi_watchlist`` on and turned
+    ``fedi_rating_review`` off announced every film they shelved and could never
+    unannounce one, because taking it back destroyed the row here while the note
+    went on being read on every server it had reached. ``_delete_tv_note`` states
+    the same rule for the series, which is where it was already right.
     """
     if not note_id or not act:
         return
     profile = getattr(user, "userprofile", None)
     actor = getattr(user, "fediactor", None)
-    publish = bool(
-        settings.ACTIVITYPUB_ENABLED
-        and profile
-        and actor
-        and profile.fedi_enabled
-        and profile.fedi_rating_review
-    )
+    publish = bool(settings.ACTIVITYPUB_ENABLED and profile and actor and profile.fedi_enabled)
     act.type = "Delete"
     act.ap_id = absolute_url(reverse("activity", args=[uuid4()]))
     act.payload = {

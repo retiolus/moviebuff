@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-25 22:41+0200\n"
+"POT-Creation-Date: 2026-08-26 07:36+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -2794,6 +2794,18 @@ msgstr "Cette série est introuvable."
 #: tv/views.py
 msgid "That change could not be applied."
 msgstr "Ce changement n'a pas pu être appliqué."
+
+#: tv/views.py
+msgid ""
+"Your tracking is cleared. The episodes you ticked still count, and say where "
+"you stand."
+msgstr ""
+"Votre suivi est effacé. Les épisodes que vous avez cochés comptent toujours, "
+"et disent où vous en êtes."
+
+#: tv/views.py
+msgid "Your tracking is cleared."
+msgstr "Votre suivi est effacé."
 
 #: tv/views.py
 #, python-format

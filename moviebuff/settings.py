@@ -42,6 +42,20 @@ CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS")
 if DJANGO_ENV == "production":
     CSRF_COOKIE_SECURE = True
     SESSION_COOKIE_SECURE = True
+    # Said to the browser, and not left to the redirect alone. nginx answers
+    # port 80 with a 301, but a redirect only works once the request has already
+    # gone out in the clear — the first one of a session, the one carrying
+    # whatever cookie was typed into an address bar. This is what stops it being
+    # sent at all.
+    #
+    # An hour to begin with. The header is a promise the browser holds the
+    # caller to for as long as it says, so the cost of a mistake is measured in
+    # exactly this number: at 3600 a domain wrongly locked to https frees itself
+    # before the day is out, where a year would not. Raise it once it has stood.
+    # Deliberately without `includeSubDomains` and without preloading: the first
+    # is a promise about every subdomain, made now, including the ones that do
+    # not exist yet; the second is close to permanent and needs the other two.
+    SECURE_HSTS_SECONDS = 3600
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     USE_X_FORWARDED_HOST = True
     CACHES = {

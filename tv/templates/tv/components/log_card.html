@@ -23,7 +23,9 @@ has not released. A season watched through its show carries no shelf of its own,
 so `is_watched` reads a complete progress as watched too.
 
 Reads level, subject_id, state, in_watchlist, is_watched, not_out, own_log,
-own_rating, progress_watched, progress_total, new_episodes and history.
+own_rating, progress_watched, progress_total, new_episodes and history, plus the
+flags `_retract_flags` works out: `watchlist_asks`, `progress_asks`,
+`watched_asks` and `progress_is_typed`.
 {% endcomment %}
 <section class="card" aria-labelledby="tv-log-title">
   <div class="card-body">
@@ -86,8 +88,10 @@ own_rating, progress_watched, progress_total, new_episodes and history.
 
                 {% comment %}Taking a standing back, kept apart from moving to one:
                 a divider is the whole difference between saying something else and
-                saying nothing at all.{% endcomment %}
-                {% if is_watched or state %}
+                saying nothing at all. `and` binds tighter than `or`, so the test
+                reads "watched, or standing in something they said themselves" —
+                and never draws a rule with nothing under it.{% endcomment %}
+                {% if is_watched or state and progress_is_typed %}
                   <div class="dropdown-divider"></div>
                 {% endif %}
                 {% if is_watched %}
@@ -105,10 +109,13 @@ own_rating, progress_watched, progress_total, new_episodes and history.
                       </button>
                     </form>
                   {% endif %}
-                {% elif state %}
-                  {% comment %}A standing old enough to have been read by somebody
-                  asks what becomes of its post before it goes; a slip of the last
-                  hour takes its post with it in one press.{% endcomment %}
+                {% elif state and progress_is_typed %}
+                  {% comment %}Only a standing the member typed is theirs to take
+                  back. One a count put there is not offered, because the ticked
+                  episodes would say it again the moment it went — see
+                  `_retract_flags`. A standing old enough to have been read by
+                  somebody asks what becomes of its post before it goes; a slip of
+                  the last hour takes its post with it in one press.{% endcomment %}
                   {% if progress_asks %}
                     <a class="dropdown-item text-danger" href="{% url 'tv_retract' 'progress' level subject_id %}">
                       <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>{% translate "Clear your tracking" %}…

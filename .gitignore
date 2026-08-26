@@ -62,6 +62,11 @@ cover/
 local_settings.py
 db.sqlite3
 db.sqlite3-journal
+# The sentinel `moviebuff/apps.py` looks for before it will start on PostgreSQL.
+# Empty where a test suite touched it, but on a server that came through
+# `migrate_sqlite_to_postgres` it is the old SQLite database under a new name —
+# accounts, addresses and all — so it must never be offered for a commit.
+db.bak
 
 # Frontend vendor assets
 static/vendor/
