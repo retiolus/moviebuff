@@ -297,8 +297,23 @@ def tv_set_progress(request, level, subject_id):
 @login_required
 @require_POST
 def tv_clear_progress(request, level, subject_id):
+    """Take back the standing the member typed, and say what is left standing.
+
+    The ticked episodes survive the clearing and are counted again, so a member
+    who had ticked any lands on the same badge they just cleared — theirs now
+    gone, the count's in its place. The card cannot show that difference, and a
+    press whose whole result is invisible reads as a press that did nothing. So
+    it is said in words instead.
+    """
     subject = _get_container(level, subject_id)
     clear_progress(request.user, subject)
+    still_standing = _(
+        "Your tracking is cleared. The episodes you ticked still count, and say where you stand."
+    )
+    messages.success(
+        request,
+        still_standing if progress_state(request.user, subject) else _("Your tracking is cleared."),
+    )
     return redirect(_subject_url(subject))
 
 
@@ -340,15 +355,27 @@ def _retract_flags(user, subject):
     Read here rather than in the template, because the answer is about the row's
     age and the note it published — neither of which a template has any business
     working out.
+
+    ``progress_is_typed`` answers the question before that one: whether there is
+    a standing to take back at all. A standing a count put there is nobody's
+    sentence — the ticked episodes underneath are the statement — so clearing it
+    deletes a row that :func:`~tv.services.clear_progress` recreates from the
+    same ticks in the same breath. The card offered that, and pressing it moved
+    nothing, however many times it was pressed.
     """
     if not user.is_authenticated:
-        return {"watchlist_asks": False, "progress_asks": False, "watched_asks": False}
-    if not user.is_authenticated:
-        return {"watchlist_asks": False, "progress_asks": False, "watched_asks": False}
+        return {
+            "watchlist_asks": False,
+            "progress_asks": False,
+            "watched_asks": False,
+            "progress_is_typed": False,
+        }
+    progress = progress_entry(user, subject)
     return {
         "watchlist_asks": asks_before_retracting(watchlist_entry(user, subject)),
-        "progress_asks": asks_before_retracting(progress_entry(user, subject)),
+        "progress_asks": asks_before_retracting(progress),
         "watched_asks": asks_before_retracting(logged_watch(subject, user)),
+        "progress_is_typed": progress is not None and not progress.derived,
     }
 
 

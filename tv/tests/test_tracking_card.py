@@ -15,8 +15,14 @@ from django.urls import reverse
 from django.utils import timezone
 
 from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatchlist
-from tv.selectors import in_watchlist
-from tv.services import CORRECTION_WINDOW, set_progress, set_watched, set_watchlist
+from tv.selectors import in_watchlist, progress_state
+from tv.services import (
+    CORRECTION_WINDOW,
+    quick_watch,
+    set_progress,
+    set_watched,
+    set_watchlist,
+)
 
 
 class TrackingCardTests(TestCase):
@@ -178,3 +184,80 @@ class RetractionTests(TestCase):
             ).status_code,
             404,
         )
+
+
+class CountedStandingTests(TestCase):
+    """A standing nobody typed is not a standing anybody can take back.
+
+    Clearing deletes the row and asks the count again, and the ticked episodes
+    answer the same thing — so offering the control on a counted standing was
+    offering a press that could not move anything, however often it was pressed.
+    """
+
+    def setUp(self):
+        self.user = User.objects.create_user("member", password="pass-for-tests")
+        self.client.force_login(self.user)
+        self.show = TvShow.objects.create(
+            tmdb_id=1, title="Show", first_air_date=timezone.localdate()
+        )
+        self.season = TvSeason.objects.create(show=self.show, season_number=1, episode_count=3)
+        self.episodes = [
+            TvEpisode.objects.create(
+                season=self.season, episode_number=number, air_date=timezone.localdate()
+            )
+            for number in (1, 2, 3)
+        ]
+
+    def card(self):
+        return self.client.get(self.show.get_absolute_url()).content.decode()
+
+    def standing_menu(self):
+        """The tracking chip's own menu, sliced out of the page.
+
+        The nav bar carries a divider of its own on every page, so asking the
+        whole document whether it holds one answers yes before the card has said
+        anything.
+        """
+        return self.card().split("tv-standing-menu", 1)[1].split("</details>", 1)[0]
+
+    def test_a_counted_standing_is_offered_no_way_to_be_cleared(self):
+        quick_watch(self.user, self.episodes[0])
+        body = self.card()
+        # The count put the series under way, and says so.
+        self.assertEqual(progress_state(self.user, self.show), "watching")
+        self.assertIn("state-watching", body)
+        self.assertNotIn("Clear your tracking", body)
+
+    def test_no_rule_is_drawn_with_nothing_under_it(self):
+        # The divider separates moving to a standing from taking one back. With
+        # nothing to take back there is nothing to separate.
+        quick_watch(self.user, self.episodes[0])
+        self.assertNotIn("dropdown-divider", self.standing_menu())
+
+    def test_a_typed_standing_is_still_offered_the_way_out(self):
+        # The count agreeing with the member changes nothing: the sentence is
+        # theirs, and taking it back is theirs.
+        set_progress(self.user, self.show, "watching")
+        quick_watch(self.user, self.episodes[0])
+        self.assertIn("Clear your tracking", self.card())
+        self.assertIn("dropdown-divider", self.standing_menu())
+
+    def test_clearing_says_what_the_ticks_still_say(self):
+        # The badge does not move — the member's "watching" leaves and the
+        # count's takes its place — so the page has to say so in words.
+        set_progress(self.user, self.show, "watching")
+        quick_watch(self.user, self.episodes[0])
+        response = self.client.post(
+            reverse("tv_clear_progress", args=["show", self.show.id]), follow=True
+        )
+        self.assertEqual(progress_state(self.user, self.show), "watching")
+        self.assertContains(response, "The episodes you ticked still count")
+
+    def test_clearing_with_nothing_ticked_says_only_that(self):
+        set_progress(self.user, self.show, "watching")
+        response = self.client.post(
+            reverse("tv_clear_progress", args=["show", self.show.id]), follow=True
+        )
+        self.assertIsNone(progress_state(self.user, self.show))
+        self.assertContains(response, "Your tracking is cleared.")
+        self.assertNotContains(response, "The episodes you ticked still count")
