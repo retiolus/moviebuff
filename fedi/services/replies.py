@@ -201,6 +201,12 @@ def ingest_reply(obj: dict, *, author: dict) -> FediReply | None:
         depth=depth,
         new=created,
     )
+    if created:
+        # An edit is the same answer moved, and nobody is told twice that they
+        # were answered because the words changed.
+        from notifications import services as notify
+
+        notify.replied(reply, notify.remote_brief(author))
     return reply
 
 
@@ -317,6 +323,12 @@ def post_reply(actor, parent_note_id: str, text: str, *, parent_reply=None) -> F
         parent_note_id=parent_note_id,
         depth=reply.depth,
     )
+    # Told here and not at the inbox: an answer between two accounts of this
+    # server never leaves the process, so the delivery below skips them both and
+    # there is no arrival for anything to be read off.
+    from notifications import services as notify
+
+    notify.replied(reply, notify.local_brief(actor.user))
 
     from ..tasks import _queue, send_to_actor
     from ..utils_remote import is_local_iri
@@ -387,6 +399,7 @@ def withdraw_reply(actor, reply) -> bool:
         object_id=reply.ap_id,
         parent_note_id=reply.parent_note_id,
     )
+    forget_notifications_of(reply.ap_id)
     from ..tasks import _queue, send_to_actor
 
     for target in told:
@@ -414,4 +427,17 @@ def forget_reply(target_id: str, *, author_actor_id: str) -> bool:
     reply.deleted_at = timezone.now()
     reply.save(update_fields=["deleted_at", "updated_at"])
     log_evt("reply.deleted", object_id=reply.ap_id, remote_actor=author_actor_id)
+    forget_notifications_of(reply.ap_id)
     return True
+
+
+def forget_notifications_of(ap_id: str) -> None:
+    """Drop what an answer that no longer exists put on somebody's page.
+
+    Both directions: the line saying it was written, and any line about
+    something put on it — an answer is a post, and can be liked like one.
+    """
+    from notifications import services as notify
+
+    notify.forget_event(ap_id)
+    notify.forget_post(ap_id)

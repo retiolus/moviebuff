@@ -572,6 +572,12 @@ def delete_activity(request, username):
     qs = actor.activities.filter(payload__object__id=note_id, type__in=["Create", "Update"])
     qs.update(deleted_at=timezone.now(), visibility="deleted")
 
+    # See ``movies.signals._delete_note``: nothing goes on pointing at a post
+    # this server has stopped serving.
+    from notifications import services as notify
+
+    notify.forget_post(note_id)
+
     profile = get_or_create_profile(request.user)
     if not profile.fedi_enabled:
         messages.success(request, _("Activity deleted."))

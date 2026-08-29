@@ -85,7 +85,7 @@ def followers_of(actor_id) -> set[str]:
     )
 
 
-def _addressed(activity: dict) -> list[str]:
+def addressed_in(activity: dict) -> list[str]:
     """Return every address the activity writes, across all the fields for it."""
     addresses = []
     for field in ADDRESSING_FIELDS:
@@ -126,7 +126,7 @@ def _subjects(activity: dict) -> list[str]:
 def recipients(activity: dict) -> set[str]:
     """Return the local accounts a shared-inbox delivery is for."""
     sender = _id_of(activity.get("actor"))
-    addresses = _addressed(activity)
+    addresses = addressed_in(activity)
 
     accounts = {name for url in addresses if (name := account_named(url))}
     if _speaks_to_the_senders_audience(addresses, sender):

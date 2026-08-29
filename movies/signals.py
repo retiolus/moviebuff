@@ -392,5 +392,10 @@ def _delete_note(user, act, note_id):
     act.deleted_at = timezone.now()
     act.visibility = "deleted"
     act.save(update_fields=["type", "ap_id", "payload", "deleted_at", "visibility", "updated_at"])
+    # Whatever the note collected goes with it: a line offering a post that is
+    # no longer served is a line offering a 404.
+    from notifications import services as notify
+
+    notify.forget_post(note_id)
     if publish:
         transaction.on_commit(lambda: enqueue_fanout(act))
