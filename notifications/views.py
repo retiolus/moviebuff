@@ -1,12 +1,19 @@
 """The page that says what happened to a member while they were away."""
 
+from django.conf import settings
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.shortcuts import render
+from django.http import HttpResponse, HttpResponseBadRequest
+from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.utils import timezone
+from django.utils.translation import gettext as _
+from django.views.decorators.http import require_POST
 
 from moviebuff.pagination import page_of, paged_render, wants_page_fragment
 from users.models import UserProfile
 
+from .forms import DeviceForm, ForgetDeviceForm
 from .selectors import (
     FILTERS,
     KINDS_BY_FILTER,
@@ -72,7 +79,7 @@ def notifications(request):
 
 
 @login_required
-def count(request):
+def notification_count(request):
     """Answer a poll with what is waiting, ready to replace what is on the page.
 
     Every piece of the answer names the element it replaces rather than being
@@ -95,3 +102,52 @@ def count(request):
             "kind": filter_named(request.GET.get("kind", "")),
         },
     )
+
+
+# --- Devices -----------------------------------------------------------------
+
+
+def _panel():
+    """Come back to the panel that was pressed, rather than to the first tab."""
+    return redirect(f"{reverse('settings')}?tab=notifications")
+
+
+@login_required
+@require_POST
+def remember_device(request):
+    """Take down where to reach this browser when MovieBuff is closed.
+
+    Answers a script rather than a person, so it answers in status codes and
+    says nothing a page would have to render. Called again on every page load
+    while the permission stands, which is what heals a subscription the browser
+    has quietly replaced — nothing else would ever notice.
+    """
+    if not settings.WEBPUSH_ENABLED:
+        # Nothing was minted, so there is nothing to subscribe to. Not an error
+        # on the caller's part, and not something to retry.
+        return HttpResponse(status=503)
+    form = DeviceForm(request.POST)
+    if not form.is_valid():
+        return HttpResponseBadRequest()
+    form.remember(request.user, described_as=request.headers.get("User-Agent", ""))
+    return HttpResponse(status=204)
+
+
+@login_required
+@require_POST
+def forget_device(request):
+    """Stop telling one browser. Answers a script or a person, whichever asked."""
+    form = ForgetDeviceForm(request.POST)
+    scripted = request.headers.get("X-Requested-With") == "script"
+    if not form.is_valid():
+        if scripted:
+            return HttpResponseBadRequest()
+        messages.error(request, _("That device is not one of yours."))
+        return _panel()
+
+    removed = form.forget(request.user)
+    if scripted:
+        return HttpResponse(status=204)
+    if removed:
+        messages.success(request, _("That device will not be notified again."))
+    return _panel()

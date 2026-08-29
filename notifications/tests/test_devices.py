@@ -1,0 +1,223 @@
+"""What a browser may say about itself, and what the panel does with it."""
+
+from unittest.mock import patch
+
+from django.test import TestCase, override_settings
+from django.urls import reverse
+
+from notifications.models import PushDevice
+
+from .harness import a_member
+
+ENDPOINT = "https://push.example/send/abc123"
+
+CONFIGURED = {
+    "WEBPUSH_PUBLIC_KEY": "a-public-key",
+    "WEBPUSH_PRIVATE_KEY": "a-private-key",
+    "WEBPUSH_ENABLED": True,
+    "ACTIVITYPUB_ENABLED": True,
+    "ACTIVITYPUB_DOMAIN": "https://example.com",
+    "ROOT_URLCONF": "moviebuff.urls",
+}
+
+
+def public_address():
+    """Make whatever address a test posts look like a host on the open internet.
+
+    Patched where the form reads it, not where it is written: the form imported
+    the name, so replacing it in ``fedi.utils`` would leave the bound one alone.
+    """
+    return patch("notifications.forms.is_public_https_url", return_value=True)
+
+
+@override_settings(**CONFIGURED)
+class RememberingADeviceTests(TestCase):
+    def setUp(self):
+        self.alice = a_member("alice")
+        self.url = reverse("remember_device")
+        self.keys = {"endpoint": ENDPOINT, "p256dh": "pub", "auth": "secret"}
+
+    def test_a_guest_may_not_subscribe_anything(self):
+        with public_address():
+            response = self.client.post(self.url, self.keys)
+
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(PushDevice.objects.exists())
+
+    def test_it_is_not_something_a_link_can_do(self):
+        self.client.force_login(self.alice)
+
+        self.assertEqual(self.client.get(self.url).status_code, 405)
+
+    def test_a_browser_is_taken_down_with_what_it_is(self):
+        self.client.force_login(self.alice)
+
+        with public_address():
+            response = self.client.post(self.url, self.keys, HTTP_USER_AGENT="Firefox on Android")
+
+        self.assertEqual(response.status_code, 204)
+        device = PushDevice.objects.get()
+        self.assertEqual(device.user, self.alice)
+        self.assertEqual(device.endpoint, ENDPOINT)
+        self.assertEqual(device.described_as, "Firefox on Android")
+
+    def test_saying_it_again_leaves_one_row(self):
+        self.client.force_login(self.alice)
+
+        with public_address():
+            self.client.post(self.url, self.keys)
+            self.client.post(self.url, dict(self.keys, p256dh="rotated"))
+
+        device = PushDevice.objects.get()
+        # The browser replaced its own keys; the row follows rather than doubling.
+        self.assertEqual(device.p256dh, "rotated")
+
+    def test_an_address_this_server_will_not_write_to_is_refused(self):
+        self.client.force_login(self.alice)
+
+        # The endpoint is written by whoever is signed in. Without the guard the
+        # send task would dial it once, out of band, and report the answer back.
+        response = self.client.post(self.url, dict(self.keys, endpoint="https://localhost/send/1"))
+
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(PushDevice.objects.exists())
+
+    def test_a_server_with_no_key_takes_no_subscription(self):
+        self.client.force_login(self.alice)
+
+        with override_settings(WEBPUSH_ENABLED=False), public_address():
+            response = self.client.post(self.url, self.keys)
+
+        self.assertEqual(response.status_code, 503)
+        self.assertFalse(PushDevice.objects.exists())
+
+    def test_nonsense_is_refused_rather_than_stored(self):
+        self.client.force_login(self.alice)
+
+        response = self.client.post(self.url, {"endpoint": "not-an-address"})
+
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(PushDevice.objects.exists())
+
+
+@override_settings(**CONFIGURED)
+class ForgettingADeviceTests(TestCase):
+    def setUp(self):
+        self.alice = a_member("alice")
+        self.bea = a_member("bea")
+        self.url = reverse("forget_device")
+        self.device = PushDevice.objects.create(
+            user=self.alice, endpoint=ENDPOINT, p256dh="pub", auth="secret"
+        )
+
+    def test_a_browser_takes_itself_back_by_its_own_address(self):
+        self.client.force_login(self.alice)
+
+        response = self.client.post(
+            self.url, {"endpoint": ENDPOINT}, headers={"x-requested-with": "script"}
+        )
+
+        self.assertEqual(response.status_code, 204)
+        self.assertFalse(PushDevice.objects.exists())
+
+    def test_the_panel_removes_one_by_name_and_says_so(self):
+        self.client.force_login(self.alice)
+
+        response = self.client.post(self.url, {"device": self.device.pk}, follow=True)
+
+        self.assertFalse(PushDevice.objects.exists())
+        self.assertContains(response, "will not be notified again")
+
+    def test_nobody_removes_somebody_else_device(self):
+        self.client.force_login(self.bea)
+
+        # A row id is not an access control, and the address is one anybody
+        # could have copied out of their own browser.
+        self.client.post(self.url, {"device": self.device.pk})
+        self.client.post(self.url, {"endpoint": ENDPOINT})
+
+        self.assertTrue(PushDevice.objects.filter(pk=self.device.pk).exists())
+
+    def test_saying_nothing_removes_nothing(self):
+        self.client.force_login(self.alice)
+
+        response = self.client.post(self.url, {})
+
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(PushDevice.objects.exists())
+
+
+@override_settings(**CONFIGURED)
+class PanelTests(TestCase):
+    def setUp(self):
+        self.alice = a_member("alice")
+        self.client.force_login(self.alice)
+
+    def panel(self):
+        return self.client.get(reverse("settings"), {"tab": "notifications"})
+
+    def test_the_panel_offers_every_kind_as_a_switch(self):
+        response = self.panel()
+
+        self.assertEqual(response.status_code, 200)
+        for field in ("push_on_reply", "push_on_mention", "push_on_follow", "push_on_like"):
+            self.assertContains(response, f'name="{field}"')
+
+    def test_the_noisy_kinds_start_switched_off(self):
+        drawn = self.panel().content.decode()
+
+        def checked(field):
+            mark = f'name="{field}"'
+            return drawn[drawn.index(mark) : drawn.index(mark) + len(mark) + 10]
+
+        self.assertIn("checked", checked("push_on_reply"))
+        # Off out of the box: a phone that vibrates for a like is a phone whose
+        # owner switches the whole thing off at the operating system.
+        self.assertNotIn("checked", checked("push_on_like"))
+
+    def test_a_switch_is_read_from_what_the_form_says(self):
+        self.client.post(
+            reverse("settings"), {"tab": "notifications", "push_on_like": "on"}, follow=True
+        )
+
+        self.alice.userprofile.refresh_from_db()
+        profile = self.alice.userprofile
+        self.assertTrue(profile.push_on_like)
+        # Everything the form did not send is off, which is the only way a
+        # switch can ever be turned back off again.
+        self.assertFalse(profile.push_on_reply)
+
+    def test_a_device_is_listed_and_can_be_removed_from_here(self):
+        PushDevice.objects.create(
+            user=self.alice,
+            endpoint=ENDPOINT,
+            p256dh="pub",
+            auth="secret",
+            described_as="Firefox on Android",
+        )
+
+        response = self.panel()
+
+        self.assertContains(response, "Firefox on Android")
+        self.assertContains(response, reverse("forget_device"))
+
+    def test_a_server_with_no_key_says_so_rather_than_offering_a_dead_button(self):
+        with override_settings(WEBPUSH_ENABLED=False):
+            response = self.panel()
+
+        self.assertContains(response, "has no key for sending notifications")
+        self.assertNotContains(response, "data-push-enable")
+
+    def test_the_script_is_on_the_page_only_where_it_can_work(self):
+        elsewhere = self.client.get(reverse("local_timeline"))
+        self.assertContains(elsewhere, "notifications/push.js")
+
+        with override_settings(WEBPUSH_ENABLED=False):
+            self.assertNotContains(
+                self.client.get(reverse("local_timeline")), "notifications/push.js"
+            )
+
+    def test_a_guest_is_offered_no_script(self):
+        self.client.logout()
+
+        self.assertNotContains(self.client.get(reverse("local_timeline")), "notifications/push.js")

@@ -88,9 +88,37 @@ line of it and the address it was written at, and the note stays whole where its
 author put it. Both a `Mention` tag and addressing are required — a note that
 names somebody without addressing them is talking *about* them.
 
-**No system notifications.** Nothing reaches a phone or a desktop while MovieBuff
-is closed: there is no Web Push, no VAPID key, no subscription, and the service
-worker handles no `push` event. The page has to be open.
+**And it reaches a device with MovieBuff closed** — where the server has been
+given a key pair to do it with. A browser subscribes itself once, per browser
+and not per account, and the server keeps only where to reach it. Every push is
+encrypted to that browser's own key before it leaves (RFC 8291), so the push
+service in the middle carries something it cannot read: that is what makes it
+safe to put the words of the notification in it rather than a bare "you have
+mail". The text is rendered in the reader's own language by the worker that
+sends it, which has no session to read one from.
+
+**Not every kind interrupts you.** Answers, mentions and follows do by default;
+likes, shares and accepted follow requests do not, and each is a switch in
+Settings → Notifications. Being made to look at a phone because somebody liked a
+review from 2019 is how a member comes to switch notifications off at the
+operating system, where they never get switched back on.
+
+**One push per event, on purpose** — not one per pile, unlike the page. Each
+carries its own tag, so nothing collapses into anything else and a delivery
+retried after a timeout replaces its own attempt rather than showing twice.
+
+**A device is dropped the moment its push service says it is gone.** Nothing
+sweeps that table and nothing expires: writing to a device is the only way
+anybody ever learns it is finished, so a 404 or a 410 is acted on there and then
+rather than retried. The address a browser hands over is checked against the
+same guard the federation puts on a remote actor's — it is written by whoever is
+signed in, and without that the send would dial whatever they typed.
+
+**Absent by default.** A server that has never minted a key pair
+(`manage.py webpush_keys`) runs exactly as it did before: the offer is never
+made rather than made and broken, and the page still holds every word. Replacing
+a pair already in use unsubscribes every device on the server, silently — each
+has to subscribe again.
 
 **Nothing outlives what it is about.** A like taken back, an answer withdrawn, a
 post deleted, an account that its own server says is gone: each takes its lines

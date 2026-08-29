@@ -106,3 +106,51 @@ class Notification(models.Model):
 
     def __str__(self):  # pragma: no cover - trivial
         return f"{self.kind} for {self.recipient_id} by {self.actor_id}"
+
+
+class PushDevice(models.Model):
+    """A browser a member has asked to be told on, even with MovieBuff closed.
+
+    One row per browser and not per member: somebody reads this on a phone and
+    on a desk, and each of the two hands the server its own address. The address
+    is what the row is keyed on, because it is what the browser guarantees is
+    unique and what it hands back unchanged every time.
+
+    The two keys are the browser's, not ours. They are half of the encryption
+    every push body goes through (RFC 8291) — the push service in the middle
+    carries a blob it cannot read, and neither could this server once the
+    message is sealed.
+
+    A row is deleted the moment a push service says the address is gone. There
+    is no sweep and nothing expires: a dead device is discovered by writing to
+    it, which is the only way anybody finds out.
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="push_devices"
+    )
+    # Where the push service takes messages for this browser. Long because some
+    # services mint addresses with a token in the path.
+    endpoint = models.URLField(max_length=500, unique=True)
+    # The browser's public key and its authentication secret, base64url as the
+    # subscription hands them over.
+    p256dh = models.CharField(max_length=255)
+    auth = models.CharField(max_length=255)
+    # Enough of what asked to tell two devices apart in a list. Somebody else's
+    # string, shown escaped and never parsed.
+    described_as = models.CharField(max_length=255, blank=True, default="")
+    last_sent_at = models.DateTimeField(null=True, blank=True)
+    # Why the last attempt failed, so a device that has quietly stopped working
+    # says so instead of looking healthy.
+    last_error = models.TextField(blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        indexes = [
+            # How a send reads them: every device this member is on.
+            models.Index(fields=["user", "-created_at"]),
+        ]
+
+    def __str__(self):  # pragma: no cover - trivial
+        return f"PushDevice<{self.user_id}> {self.endpoint[:40]}"

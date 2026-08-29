@@ -1,0 +1,79 @@
+"""What a device is shown, and in whose language.
+
+A worker has no request, so it has no language either. The words are rendered
+here under the reader's own — see ``connections.tasks._written_for``, which
+settled the same problem for a sentence written onto a row.
+
+The sentences are the ones the page already says, character for character. That
+is not tidiness: it means a push and the line it stands for read the same, and
+that the catalogue gains nothing new to translate.
+"""
+
+from __future__ import annotations
+
+import json
+
+from django.conf import settings
+from django.urls import reverse
+from django.utils import translation
+from django.utils.translation import ngettext
+
+from fedi.utils import absolute_url
+
+from .models import Notification
+
+# Singular and plural exactly as ``notifications/partials/line.html`` writes
+# them. A push is about one thing that one person did, so the singular is what
+# is ever asked for — but the pair is what gettext is keyed on.
+SENTENCES = {
+    Notification.FOLLOW: ("%(who)s followed you.", "%(who)s followed you."),
+    Notification.ACCEPT: (
+        "%(who)s accepted your follow request.",
+        "%(who)s accepted your follow requests.",
+    ),
+    Notification.LIKE: ("%(who)s liked your post.", "%(who)s liked your post."),
+    Notification.BOOST: ("%(who)s shared your post.", "%(who)s shared your post."),
+    Notification.REPLY: ("%(who)s answered your post.", "%(who)s answered your post."),
+    Notification.MENTION: ("%(who)s mentioned you.", "%(who)s mentioned you."),
+}
+
+
+def _language_of(user) -> str:
+    profile = getattr(user, "userprofile", None)
+    return getattr(profile, "language", "") or settings.LANGUAGE_CODE
+
+
+def sentence_for(row: Notification) -> str:
+    """Return what happened, in one line, in the language it will be read in."""
+    one, many = SENTENCES.get(row.kind, SENTENCES[Notification.MENTION])
+    return ngettext(one, many, 1) % {"who": row.actor_name or row.actor_handle}
+
+
+def _where_it_leads(row: Notification) -> str:
+    """Return the address tapping the notification should open.
+
+    The thing it is about when there is one, and the list otherwise. Absolute,
+    because a service worker opens a window and a window needs a whole address.
+    """
+    return absolute_url(row.subject_url or reverse("notifications"))
+
+
+def payload_for(row: Notification) -> str:
+    """Return the JSON one device is handed, small enough for a push service.
+
+    Every service caps a body — four kilobytes is the usual figure — and both
+    of the strings below are already cut to the width of their column, so this
+    is nowhere near it.
+    """
+    with translation.override(_language_of(row.recipient)):
+        body = {
+            "title": sentence_for(row),
+            "body": row.subject_text,
+            "url": _where_it_leads(row),
+            # One notification per event, which is what was asked for: the tag
+            # is the row's own id, so nothing collapses into anything else —
+            # and a delivery retried after a timeout replaces its own attempt
+            # rather than showing twice.
+            "tag": f"notification-{row.pk}",
+        }
+    return json.dumps(body)

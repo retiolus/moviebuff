@@ -10,6 +10,7 @@
 <ul class="nav nav-tabs mb-4">
   <li class="nav-item"><a class="nav-link{% if tab == 'account' %} active{% endif %}" href="?tab=account"{% if tab == 'account' %} aria-current="page"{% endif %}>{% translate "Account" %}</a></li>
   <li class="nav-item"><a class="nav-link{% if tab == 'federation' %} active{% endif %}" href="?tab=federation"{% if tab == 'federation' %} aria-current="page"{% endif %}>{% translate "Federation" %}</a></li>
+  <li class="nav-item"><a class="nav-link{% if tab == 'notifications' %} active{% endif %}" href="?tab=notifications"{% if tab == 'notifications' %} aria-current="page"{% endif %}>{% translate "Notifications" %}</a></li>
   <li class="nav-item"><a class="nav-link{% if tab == 'import' %} active{% endif %}" href="?tab=import"{% if tab == 'import' %} aria-current="page"{% endif %}>{% translate "Import" %}</a></li>
   <li class="nav-item"><a class="nav-link{% if tab == 'connections' %} active{% endif %}" href="?tab=connections"{% if tab == 'connections' %} aria-current="page"{% endif %}>{% translate "Connections" %}</a></li>
   <li class="nav-item"><a class="nav-link{% if tab == 'privacy' %} active{% endif %}" href="?tab=privacy"{% if tab == 'privacy' %} aria-current="page"{% endif %}>{% translate "Privacy" %}</a></li>
@@ -114,6 +115,9 @@
   {% endif %}
   <button type="submit" class="btn btn-primary">{% translate "Save" %}</button>
 </form>
+
+{% elif tab == 'notifications' %}
+{% include 'notifications/settings_panel.html' %}
 
 {% elif tab == 'import' %}
 {% include 'imports/components/settings_panel.html' %}

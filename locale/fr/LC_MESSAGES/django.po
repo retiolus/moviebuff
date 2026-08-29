@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-29 22:54+0200\n"
+"POT-Creation-Date: 2026-08-29 23:02+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -320,6 +320,7 @@ msgstr "Ce qu'il peut écrire ici"
 
 #: connections/templates/connections/components/connection.html
 #: movies/templates/movies/components/log_form.html
+#: notifications/templates/notifications/settings_panel.html
 #: tv/templates/tv/components/log_form.html
 #: tv/templates/tv/components/mark_watched_form.html
 #: users/templates/users/settings.html
@@ -1492,6 +1493,7 @@ msgid "Library"
 msgstr "Bibliothèque"
 
 #: moviebuff/navigation.py notifications/templates/notifications/page.html
+#: users/templates/users/settings.html
 msgid "Notifications"
 msgstr "Notifications"
 
@@ -2547,6 +2549,14 @@ msgstr "« %(name)s » supprimée."
 msgid "That film could not be found."
 msgstr "Ce film est introuvable."
 
+#: notifications/forms.py
+msgid "That is not an address this server will write to."
+msgstr "Ce n'est pas une adresse à laquelle ce serveur écrira."
+
+#: notifications/forms.py
+msgid "Say which device."
+msgstr "Indiquez quel appareil."
+
 #: notifications/selectors.py
 msgctxt "which notifications are shown"
 msgid "All"
@@ -2579,6 +2589,30 @@ msgid "%(names)s and %(count)s other"
 msgid_plural "%(names)s and %(count)s others"
 msgstr[0] "%(names)s et %(count)s autre"
 msgstr[1] "%(names)s et %(count)s autres"
+
+#: notifications/selectors.py
+msgid "Someone answers my post"
+msgstr "Quelqu'un répond à ma publication"
+
+#: notifications/selectors.py
+msgid "Someone mentions me"
+msgstr "Quelqu'un me mentionne"
+
+#: notifications/selectors.py
+msgid "Someone follows me"
+msgstr "Quelqu'un s'abonne à mon compte"
+
+#: notifications/selectors.py
+msgid "Someone accepts my follow request"
+msgstr "Quelqu'un accepte ma demande d'abonnement"
+
+#: notifications/selectors.py
+msgid "Someone likes my post"
+msgstr "Quelqu'un aime ma publication"
+
+#: notifications/selectors.py
+msgid "Someone shares my post"
+msgstr "Quelqu'un partage ma publication"
 
 #: notifications/templates/notifications/page.html
 msgid "Filter notifications"
@@ -2652,6 +2686,105 @@ msgid "%(who)s mentioned you."
 msgid_plural "%(who)s mentioned you."
 msgstr[0] "%(who)s vous a mentionné."
 msgstr[1] "%(who)s vous ont mentionné."
+
+#: notifications/templates/notifications/settings_panel.html
+msgid "On this device"
+msgstr "Sur cet appareil"
+
+#: notifications/templates/notifications/settings_panel.html
+msgid ""
+"This server has no key for sending notifications to a device, so nothing can "
+"be delivered while MovieBuff is closed. Everything still turns up on the "
+"notifications page."
+msgstr ""
+"Ce serveur n'a pas de clé pour envoyer des notifications à un appareil : "
+"rien ne peut être remis pendant que MovieBuff est fermé. Tout apparaît quand "
+"même sur la page des notifications."
+
+#: notifications/templates/notifications/settings_panel.html
+msgid ""
+"Notifications reach this browser even with MovieBuff closed. What they say "
+"never leaves your device readable: it is encrypted to this browser before it "
+"is sent."
+msgstr ""
+"Les notifications atteignent ce navigateur même quand MovieBuff est fermé. "
+"Ce qu'elles disent ne circule jamais en clair : c'est chiffré à destination "
+"de ce navigateur avant d'être envoyé."
+
+#: notifications/templates/notifications/settings_panel.html
+msgid "This browser cannot show notifications while MovieBuff is closed."
+msgstr ""
+"Ce navigateur ne sait pas afficher de notification quand MovieBuff est fermé."
+
+#: notifications/templates/notifications/settings_panel.html
+msgid ""
+"This browser is refusing notifications for MovieBuff. Undo that in its own "
+"site settings — the page cannot ask again once it has been told no."
+msgstr ""
+"Ce navigateur refuse les notifications de MovieBuff. Levez-le dans ses "
+"réglages de site — la page ne peut plus redemander une fois qu'on lui a dit "
+"non."
+
+#: notifications/templates/notifications/settings_panel.html
+msgid "Not switched on for this browser."
+msgstr "Pas activé sur ce navigateur."
+
+#: notifications/templates/notifications/settings_panel.html
+msgid "Notify me on this device"
+msgstr "Me notifier sur cet appareil"
+
+#: notifications/templates/notifications/settings_panel.html
+msgid "Switched on for this browser."
+msgstr "Activé sur ce navigateur."
+
+#: notifications/templates/notifications/settings_panel.html
+msgid "Stop notifying this device"
+msgstr "Ne plus notifier cet appareil"
+
+#: notifications/templates/notifications/settings_panel.html
+msgid "What is worth interrupting you for"
+msgstr "Ce qui mérite de vous déranger"
+
+#: notifications/templates/notifications/settings_panel.html
+msgid ""
+"Only these reach a device with MovieBuff closed. Everything turns up on the "
+"notifications page either way."
+msgstr ""
+"Seuls ceux-ci atteignent un appareil quand MovieBuff est fermé. Tout "
+"apparaît de toute façon sur la page des notifications."
+
+#: notifications/templates/notifications/settings_panel.html
+msgid "Devices being notified"
+msgstr "Appareils notifiés"
+
+#: notifications/templates/notifications/settings_panel.html
+msgid "An unnamed browser"
+msgstr "Un navigateur sans nom"
+
+#: notifications/templates/notifications/settings_panel.html
+#, python-format
+msgid "Last notified %(when)s"
+msgstr "Dernière notification le %(when)s"
+
+#: notifications/templates/notifications/settings_panel.html
+msgid "Nothing sent yet"
+msgstr "Rien envoyé pour l'instant"
+
+#: notifications/templates/notifications/settings_panel.html
+msgid "The last attempt failed"
+msgstr "La dernière tentative a échoué"
+
+#: notifications/templates/notifications/settings_panel.html
+msgid "Remove"
+msgstr "Retirer"
+
+#: notifications/views.py
+msgid "That device is not one of yours."
+msgstr "Cet appareil n'est pas l'un des vôtres."
+
+#: notifications/views.py
+msgid "That device will not be notified again."
+msgstr "Cet appareil ne sera plus notifié."
 
 #: tv/templates/tv/components/episode_dialog.html
 msgid "Log this episode"

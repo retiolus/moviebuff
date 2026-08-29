@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-29 22:54+0200\n"
+"POT-Creation-Date: 2026-08-29 23:02+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -296,6 +296,7 @@ msgstr ""
 
 #: connections/templates/connections/components/connection.html
 #: movies/templates/movies/components/log_form.html
+#: notifications/templates/notifications/settings_panel.html
 #: tv/templates/tv/components/log_form.html
 #: tv/templates/tv/components/mark_watched_form.html
 #: users/templates/users/settings.html
@@ -1372,6 +1373,7 @@ msgid "Library"
 msgstr ""
 
 #: moviebuff/navigation.py notifications/templates/notifications/page.html
+#: users/templates/users/settings.html
 msgid "Notifications"
 msgstr ""
 
@@ -2399,6 +2401,14 @@ msgstr ""
 msgid "That film could not be found."
 msgstr ""
 
+#: notifications/forms.py
+msgid "That is not an address this server will write to."
+msgstr ""
+
+#: notifications/forms.py
+msgid "Say which device."
+msgstr ""
+
 #: notifications/selectors.py
 msgctxt "which notifications are shown"
 msgid "All"
@@ -2431,6 +2441,30 @@ msgid "%(names)s and %(count)s other"
 msgid_plural "%(names)s and %(count)s others"
 msgstr[0] ""
 msgstr[1] ""
+
+#: notifications/selectors.py
+msgid "Someone answers my post"
+msgstr ""
+
+#: notifications/selectors.py
+msgid "Someone mentions me"
+msgstr ""
+
+#: notifications/selectors.py
+msgid "Someone follows me"
+msgstr ""
+
+#: notifications/selectors.py
+msgid "Someone accepts my follow request"
+msgstr ""
+
+#: notifications/selectors.py
+msgid "Someone likes my post"
+msgstr ""
+
+#: notifications/selectors.py
+msgid "Someone shares my post"
+msgstr ""
 
 #: notifications/templates/notifications/page.html
 msgid "Filter notifications"
@@ -2502,6 +2536,93 @@ msgid "%(who)s mentioned you."
 msgid_plural "%(who)s mentioned you."
 msgstr[0] ""
 msgstr[1] ""
+
+#: notifications/templates/notifications/settings_panel.html
+msgid "On this device"
+msgstr ""
+
+#: notifications/templates/notifications/settings_panel.html
+msgid ""
+"This server has no key for sending notifications to a device, so nothing can "
+"be delivered while MovieBuff is closed. Everything still turns up on the "
+"notifications page."
+msgstr ""
+
+#: notifications/templates/notifications/settings_panel.html
+msgid ""
+"Notifications reach this browser even with MovieBuff closed. What they say "
+"never leaves your device readable: it is encrypted to this browser before it "
+"is sent."
+msgstr ""
+
+#: notifications/templates/notifications/settings_panel.html
+msgid "This browser cannot show notifications while MovieBuff is closed."
+msgstr ""
+
+#: notifications/templates/notifications/settings_panel.html
+msgid ""
+"This browser is refusing notifications for MovieBuff. Undo that in its own "
+"site settings — the page cannot ask again once it has been told no."
+msgstr ""
+
+#: notifications/templates/notifications/settings_panel.html
+msgid "Not switched on for this browser."
+msgstr ""
+
+#: notifications/templates/notifications/settings_panel.html
+msgid "Notify me on this device"
+msgstr ""
+
+#: notifications/templates/notifications/settings_panel.html
+msgid "Switched on for this browser."
+msgstr ""
+
+#: notifications/templates/notifications/settings_panel.html
+msgid "Stop notifying this device"
+msgstr ""
+
+#: notifications/templates/notifications/settings_panel.html
+msgid "What is worth interrupting you for"
+msgstr ""
+
+#: notifications/templates/notifications/settings_panel.html
+msgid ""
+"Only these reach a device with MovieBuff closed. Everything turns up on the "
+"notifications page either way."
+msgstr ""
+
+#: notifications/templates/notifications/settings_panel.html
+msgid "Devices being notified"
+msgstr ""
+
+#: notifications/templates/notifications/settings_panel.html
+msgid "An unnamed browser"
+msgstr ""
+
+#: notifications/templates/notifications/settings_panel.html
+#, python-format
+msgid "Last notified %(when)s"
+msgstr ""
+
+#: notifications/templates/notifications/settings_panel.html
+msgid "Nothing sent yet"
+msgstr ""
+
+#: notifications/templates/notifications/settings_panel.html
+msgid "The last attempt failed"
+msgstr ""
+
+#: notifications/templates/notifications/settings_panel.html
+msgid "Remove"
+msgstr ""
+
+#: notifications/views.py
+msgid "That device is not one of yours."
+msgstr ""
+
+#: notifications/views.py
+msgid "That device will not be notified again."
+msgstr ""
 
 #: tv/templates/tv/components/episode_dialog.html
 msgid "Log this episode"
