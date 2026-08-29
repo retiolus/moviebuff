@@ -1,0 +1,5 @@
+{% comment %}
+One slice of the list, then the marker that asks for the rest. The same
+fragment answers the first request and every one that continues it.
+{% endcomment %}{% for line in lines %}{% include 'notifications/partials/line.html' with line=line %}{% endfor %}
+{% include 'moviebuff/partials/page_sentinel.html' with sentinel_tag='li' sentinel_class='notif-sentinel' sentinel_id='notif-sentinel-link' %}

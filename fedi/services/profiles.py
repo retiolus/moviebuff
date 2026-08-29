@@ -212,6 +212,9 @@ def forget_remote_actor(actor_id: str) -> bool:
         deleted_at=timezone.now()
     )
     forget_cached_actor(actor_id)
+    from notifications import services as notify
+
+    notify.forget_actor(actor_id)
     log_evt(
         "profile.deleted",
         remote_actor=actor_id,

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-26 07:36+0200\n"
+"POT-Creation-Date: 2026-08-29 23:02+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -296,6 +296,7 @@ msgstr ""
 
 #: connections/templates/connections/components/connection.html
 #: movies/templates/movies/components/log_form.html
+#: notifications/templates/notifications/settings_panel.html
 #: tv/templates/tv/components/log_form.html
 #: tv/templates/tv/components/mark_watched_form.html
 #: users/templates/users/settings.html
@@ -1371,12 +1372,21 @@ msgstr ""
 msgid "Library"
 msgstr ""
 
+#: moviebuff/navigation.py notifications/templates/notifications/page.html
+#: users/templates/users/settings.html
+msgid "Notifications"
+msgstr ""
+
 #: moviebuff/navigation.py
 msgid "My library"
 msgstr ""
 
 #: moviebuff/navigation.py
 msgid "What people are watching"
+msgstr ""
+
+#: moviebuff/navigation.py
+msgid "What happened while you were away"
 msgstr ""
 
 #: moviebuff/pwa/views.py users/templates/users/home.html
@@ -1415,6 +1425,11 @@ msgstr ""
 
 #: moviebuff/shelves.py movies/forms.py tv/forms.py
 msgid "Rating"
+msgstr ""
+
+#: moviebuff/shelves.py
+#: moviebuff/templates/moviebuff/components/rating_badges.html
+msgid "TMDB rating"
 msgstr ""
 
 #: moviebuff/shelves.py
@@ -1549,6 +1564,12 @@ msgstr ""
 msgid "Register"
 msgstr ""
 
+#: moviebuff/templates/moviebuff/components/nav_badge.html
+msgid "unread notification"
+msgid_plural "unread notifications"
+msgstr[0] ""
+msgstr[1] ""
+
 #: moviebuff/templates/moviebuff/components/profile_tabs.html
 #: movies/templates/movies/view_custom_watchlist.html
 msgid "Lists"
@@ -1564,10 +1585,6 @@ msgstr ""
 
 #: moviebuff/templates/moviebuff/components/rating_badges.html
 msgid "IMDb rating"
-msgstr ""
-
-#: moviebuff/templates/moviebuff/components/rating_badges.html
-msgid "TMDB rating"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/components/rating_badges.html
@@ -2382,6 +2399,229 @@ msgstr ""
 
 #: movies/views.py
 msgid "That film could not be found."
+msgstr ""
+
+#: notifications/forms.py
+msgid "That is not an address this server will write to."
+msgstr ""
+
+#: notifications/forms.py
+msgid "Say which device."
+msgstr ""
+
+#: notifications/selectors.py
+msgctxt "which notifications are shown"
+msgid "All"
+msgstr ""
+
+#: notifications/selectors.py
+msgid "Replies"
+msgstr ""
+
+#: notifications/selectors.py
+msgid "Likes"
+msgstr ""
+
+#: notifications/selectors.py
+msgid "Shares"
+msgstr ""
+
+#: notifications/selectors.py
+msgid "Follows"
+msgstr ""
+
+#: notifications/selectors.py
+#, python-format
+msgid "%(first)s and %(second)s"
+msgstr ""
+
+#: notifications/selectors.py
+#, python-format
+msgid "%(names)s and %(count)s other"
+msgid_plural "%(names)s and %(count)s others"
+msgstr[0] ""
+msgstr[1] ""
+
+#: notifications/selectors.py
+msgid "Someone answers my post"
+msgstr ""
+
+#: notifications/selectors.py
+msgid "Someone mentions me"
+msgstr ""
+
+#: notifications/selectors.py
+msgid "Someone follows me"
+msgstr ""
+
+#: notifications/selectors.py
+msgid "Someone accepts my follow request"
+msgstr ""
+
+#: notifications/selectors.py
+msgid "Someone likes my post"
+msgstr ""
+
+#: notifications/selectors.py
+msgid "Someone shares my post"
+msgstr ""
+
+#: notifications/templates/notifications/page.html
+msgid "Filter notifications"
+msgstr ""
+
+#: notifications/templates/notifications/page.html
+msgid "Nothing of this kind yet."
+msgstr ""
+
+#: notifications/templates/notifications/page.html
+msgid "See everything"
+msgstr ""
+
+#: notifications/templates/notifications/page.html
+msgid ""
+"Nothing has happened yet. Once people follow you, or answer and mark what "
+"you post, it turns up here."
+msgstr ""
+
+#: notifications/templates/notifications/partials/fresh.html
+#, python-format
+msgid "%(total)s new notification"
+msgid_plural "%(total)s new notifications"
+msgstr[0] ""
+msgstr[1] ""
+
+#: notifications/templates/notifications/partials/line.html
+msgid "Unread"
+msgstr ""
+
+#: notifications/templates/notifications/partials/line.html
+#, python-format
+msgid "%(who)s followed you."
+msgid_plural "%(who)s followed you."
+msgstr[0] ""
+msgstr[1] ""
+
+#: notifications/templates/notifications/partials/line.html
+#, python-format
+msgid "%(who)s accepted your follow request."
+msgid_plural "%(who)s accepted your follow requests."
+msgstr[0] ""
+msgstr[1] ""
+
+#: notifications/templates/notifications/partials/line.html
+#, python-format
+msgid "%(who)s liked your post."
+msgid_plural "%(who)s liked your post."
+msgstr[0] ""
+msgstr[1] ""
+
+#: notifications/templates/notifications/partials/line.html
+#, python-format
+msgid "%(who)s shared your post."
+msgid_plural "%(who)s shared your post."
+msgstr[0] ""
+msgstr[1] ""
+
+#: notifications/templates/notifications/partials/line.html
+#, python-format
+msgid "%(who)s answered your post."
+msgid_plural "%(who)s answered your post."
+msgstr[0] ""
+msgstr[1] ""
+
+#: notifications/templates/notifications/partials/line.html
+#, python-format
+msgid "%(who)s mentioned you."
+msgid_plural "%(who)s mentioned you."
+msgstr[0] ""
+msgstr[1] ""
+
+#: notifications/templates/notifications/settings_panel.html
+msgid "On this device"
+msgstr ""
+
+#: notifications/templates/notifications/settings_panel.html
+msgid ""
+"This server has no key for sending notifications to a device, so nothing can "
+"be delivered while MovieBuff is closed. Everything still turns up on the "
+"notifications page."
+msgstr ""
+
+#: notifications/templates/notifications/settings_panel.html
+msgid ""
+"Notifications reach this browser even with MovieBuff closed. What they say "
+"never leaves your device readable: it is encrypted to this browser before it "
+"is sent."
+msgstr ""
+
+#: notifications/templates/notifications/settings_panel.html
+msgid "This browser cannot show notifications while MovieBuff is closed."
+msgstr ""
+
+#: notifications/templates/notifications/settings_panel.html
+msgid ""
+"This browser is refusing notifications for MovieBuff. Undo that in its own "
+"site settings — the page cannot ask again once it has been told no."
+msgstr ""
+
+#: notifications/templates/notifications/settings_panel.html
+msgid "Not switched on for this browser."
+msgstr ""
+
+#: notifications/templates/notifications/settings_panel.html
+msgid "Notify me on this device"
+msgstr ""
+
+#: notifications/templates/notifications/settings_panel.html
+msgid "Switched on for this browser."
+msgstr ""
+
+#: notifications/templates/notifications/settings_panel.html
+msgid "Stop notifying this device"
+msgstr ""
+
+#: notifications/templates/notifications/settings_panel.html
+msgid "What is worth interrupting you for"
+msgstr ""
+
+#: notifications/templates/notifications/settings_panel.html
+msgid ""
+"Only these reach a device with MovieBuff closed. Everything turns up on the "
+"notifications page either way."
+msgstr ""
+
+#: notifications/templates/notifications/settings_panel.html
+msgid "Devices being notified"
+msgstr ""
+
+#: notifications/templates/notifications/settings_panel.html
+msgid "An unnamed browser"
+msgstr ""
+
+#: notifications/templates/notifications/settings_panel.html
+#, python-format
+msgid "Last notified %(when)s"
+msgstr ""
+
+#: notifications/templates/notifications/settings_panel.html
+msgid "Nothing sent yet"
+msgstr ""
+
+#: notifications/templates/notifications/settings_panel.html
+msgid "The last attempt failed"
+msgstr ""
+
+#: notifications/templates/notifications/settings_panel.html
+msgid "Remove"
+msgstr ""
+
+#: notifications/views.py
+msgid "That device is not one of yours."
+msgstr ""
+
+#: notifications/views.py
+msgid "That device will not be notified again."
 msgstr ""
 
 #: tv/templates/tv/components/episode_dialog.html

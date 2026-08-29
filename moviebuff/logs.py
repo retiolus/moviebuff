@@ -10,7 +10,7 @@ request_id_var: contextvars.ContextVar[str | None] = contextvars.ContextVar(
 )
 
 # Fields that should never expose their raw value
-_SENSITIVE = {"signature", "digest", "authorization", "privatekey"}
+_SENSITIVE = {"signature", "digest", "authorization", "privatekey", "webpush_private_key"}
 
 
 def _redact(key: str, value: Any) -> Any:

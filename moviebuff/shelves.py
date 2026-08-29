@@ -7,8 +7,9 @@ because the grid is the same grid wherever the account lives — the reader's ow
 page, another member's, an account on another server.
 
 A card carries what the shelf can be read by as well as what is drawn: the day
-the thing was seen, the day it came out, the grade it was given, how long it
-runs. Which of them the grid is ordered by is the reader's to choose, and the
+the thing was seen, the day it came out, how long it runs, and two grades that
+are not the same grade — the one the account gave, and the one the catalogue
+holds. Which of them the grid is ordered by is the reader's to choose, and the
 address is where the choice is kept.
 """
 
@@ -48,6 +49,12 @@ RECENT = "recent"
 TITLE = "title"
 RELEASED = "released"
 RATING = "rating"
+# The catalogue's own average, which every title has whether or not the account
+# whose shelf this is has said anything about it. That is the whole point of it
+# on a watchlist: nothing there has been graded by the person who put it there,
+# and "what is the best thing I have not seen yet" is the question a watchlist
+# is for.
+TMDB_RATING = "tmdb"
 LENGTH = "length"
 
 ASCENDING = "asc"
@@ -76,17 +83,22 @@ _READ = {
     TITLE: _by_name,
     RELEASED: itemgetter("released"),
     RATING: itemgetter("rating"),
+    TMDB_RATING: itemgetter("tmdb_rating"),
     LENGTH: itemgetter("minutes"),
 }
 
 # Which way round each ordering reads before anybody says: a date, a grade and a
 # length open on the largest, a name on its first letter.
-_OPENS_ON_LARGEST = frozenset({RECENT, RELEASED, RATING, LENGTH})
+_OPENS_ON_LARGEST = frozenset({RECENT, RELEASED, RATING, TMDB_RATING, LENGTH})
 
 _LABELS = {
     TITLE: _("Name"),
     RELEASED: _("Release date"),
+    # Not "your rating": the same grid draws somebody else's page and an account
+    # on another server, where the grade on a card is theirs. What tells the two
+    # apart is that the other one names its source.
     RATING: _("Rating"),
+    TMDB_RATING: _("TMDB rating"),
     LENGTH: _("Length"),
 }
 _SHELF_ORDER_LABELS = {
@@ -99,13 +111,16 @@ _SHELF_ORDER_LABELS = {
 def _offered(shelf):
     """Return the orderings a shelf can be read in, its own order first.
 
-    A grade orders what has been seen. Nothing on a watchlist has been graded by
-    the account whose list it is, so the ordering is left off it rather than
-    offered and empty.
+    Two grades order a shelf and they are not the same grade. The one the
+    account gave orders only what it has seen — nothing on a watchlist has been
+    graded by the person whose list it is, so that ordering is left off there
+    rather than offered and empty. The catalogue's own average is on every
+    title either way, and on a watchlist it is the ordering that answers the
+    question the list exists for.
     """
     if shelf == WATCHLIST:
-        return (RECENT, TITLE, RELEASED, LENGTH)
-    return (RECENT, TITLE, RELEASED, RATING, LENGTH)
+        return (RECENT, TITLE, RELEASED, TMDB_RATING, LENGTH)
+    return (RECENT, TITLE, RELEASED, RATING, TMDB_RATING, LENGTH)
 
 
 def sort_options(shelf):
@@ -245,6 +260,7 @@ def movie_card(movie, when, *, rating=None):
         "decade": _decade_of(movie.release_date),
         "genres": movie.genres or [],
         "rating": rating,
+        "tmdb_rating": movie.tmdb_vote_average,
         "minutes": movie.runtime_minutes,
     }
 
@@ -263,6 +279,7 @@ def show_card(show, when, *, rating=None, minutes=None):
         "decade": _decade_of(show.first_air_date),
         "genres": show.genres or [],
         "rating": rating,
+        "tmdb_rating": show.tmdb_vote_average,
         "minutes": minutes,
     }
 

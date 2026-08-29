@@ -45,6 +45,87 @@ own. Two rules earn their complexity:
   it already holds rather than a second viewing. Only forwards, only a viewing the
   member already holds, and never on an import.
 
+## Notifications
+
+**/notifications** is what happened to an account while nobody was looking:
+somebody followed it, answered one of its posts, liked or shared one, named it in
+something they wrote, or accepted a follow request it sent. It makes no
+distinction between an account here and one on another server — a like from the
+desk next door and a like from Mastodon are the same line — because to the person
+reading them they are the same event.
+
+**Lines are piles, not events.** Everything of one kind, about one post, that
+happened within twelve hours of the first of them is one line: three faces, a
+sentence, and a count for the rest. The window is measured from the moment the
+pile opened rather than from the last thing thrown on it, so a slow trickle of
+likes cannot keep one line alive for a month and "and 47 others" goes on meaning
+something. Past the window a new pile opens, and the old one keeps its place in
+the past where it happened.
+
+**It keeps up while the page sits open.** The count in the bar is refreshed by a
+poll every forty-five seconds, and only while the tab is actually being looked at
+— a browser with sixty tabs open must not be sixty requests a minute. A poll and
+not a stream on purpose: a stream is a connection held open per reader, which on
+a phone that sleeps is a connection dropped and remade all day, and a minute is
+the right order of magnitude for "somebody liked your review". The same request
+does both jobs on the notifications page, where it also asks whether anything has
+landed under the reader; what has is **offered** rather than inserted, because a
+list that grows under the eye moves everything the reader was looking at. Nothing
+is pushed to a device that is not on the page — see the gap below.
+
+**Read is one instant, not a flag on every line.** The badge counts the piles
+newer than the last time the page was opened, and opening it moves the mark —
+after the page has been drawn, so what was new is still shown as new that once.
+Reading further back down the list does not move it: scrolling into last month is
+not being told about it.
+
+**A mention is read and not kept.** An answer to one of this server's posts is
+stored, because it belongs under the post. A note that answers nothing and only
+names somebody is not: it is the one thing a stranger's server can send that
+concerns a member and hangs from nothing here, and storing it would make writing
+somebody's name a way of writing into this server's tables. What is kept is a
+line of it and the address it was written at, and the note stays whole where its
+author put it. Both a `Mention` tag and addressing are required — a note that
+names somebody without addressing them is talking *about* them.
+
+**And it reaches a device with MovieBuff closed** — where the server has been
+given a key pair to do it with. A browser subscribes itself once, per browser
+and not per account, and the server keeps only where to reach it. Every push is
+encrypted to that browser's own key before it leaves (RFC 8291), so the push
+service in the middle carries something it cannot read: that is what makes it
+safe to put the words of the notification in it rather than a bare "you have
+mail". The text is rendered in the reader's own language by the worker that
+sends it, which has no session to read one from.
+
+**Not every kind interrupts you.** Answers, mentions and follows do by default;
+likes, shares and accepted follow requests do not, and each is a switch in
+Settings → Notifications. Being made to look at a phone because somebody liked a
+review from 2019 is how a member comes to switch notifications off at the
+operating system, where they never get switched back on.
+
+**One push per event, on purpose** — not one per pile, unlike the page. Each
+carries its own tag, so nothing collapses into anything else and a delivery
+retried after a timeout replaces its own attempt rather than showing twice.
+
+**A device is dropped the moment its push service says it is gone.** Nothing
+sweeps that table and nothing expires: writing to a device is the only way
+anybody ever learns it is finished, so a 404 or a 410 is acted on there and then
+rather than retried. The address a browser hands over is checked against the
+same guard the federation puts on a remote actor's — it is written by whoever is
+signed in, and without that the send would dial whatever they typed.
+
+**Absent by default.** A server that has never minted a key pair
+(`manage.py webpush_keys`) runs exactly as it did before: the offer is never
+made rather than made and broken, and the page still holds every word. Replacing
+a pair already in use unsubscribes every device on the server, silently — each
+has to subscribe again.
+
+**Nothing outlives what it is about.** A like taken back, an answer withdrawn, a
+post deleted, an account that its own server says is gone: each takes its lines
+with it. A `Delete` arriving from a peer only clears what that same peer raised,
+because a signature says who is speaking and nothing about what they may take
+down.
+
 ## Outside scores and the record on a title
 
 A title's page carries a strip of outside scores beside the members' own —

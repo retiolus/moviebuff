@@ -1,0 +1,83 @@
+{% load i18n moment %}
+{% comment %}
+One pile: who did it, what they did, and to what. The faces are the links —
+they are the only way to reach a profile from here — and the sentence beside
+them is plain text, because a sentence that named three people as links and
+counted the rest as text would be read as four different things.
+
+What was marked goes on a line of its own under the sentence rather than inside
+it. In it, the link would have to be built as markup and handed to the
+translation, and no language would be free to put it anywhere but where English
+does.
+{% endcomment %}
+<li class="notif-line notif-line-{{ line.kind }}{% if line.unread %} notif-unread{% endif %}">
+    <span class="notif-mark" aria-hidden="true"><i class="bi {{ line.icon }}"></i></span>
+
+    <div class="notif-what">
+        <p class="notif-faces">
+            {% for face in line.faces %}
+            {% if face.actor_url %}
+            <a class="notif-face" href="{{ face.actor_url }}">
+                {% if face.actor_avatar_url %}<img src="{{ face.actor_avatar_url }}" alt="" width="32" height="32" loading="lazy">{% else %}<i class="bi bi-person-fill" aria-hidden="true"></i>{% endif %}
+                <span class="visually-hidden">{{ face.actor_handle }}</span>
+            </a>
+            {% else %}
+            <span class="notif-face">
+                {% if face.actor_avatar_url %}<img src="{{ face.actor_avatar_url }}" alt="" width="32" height="32" loading="lazy">{% else %}<i class="bi bi-person-fill" aria-hidden="true"></i>{% endif %}
+            </span>
+            {% endif %}
+            {% endfor %}
+        </p>
+
+        <p class="notif-sentence">
+            {% if line.unread %}<span class="visually-hidden">{% translate "Unread" %}</span>{% endif %}
+            {% if line.kind == 'follow' %}
+                {% blocktranslate with who=line.who count total=line.total trimmed %}
+                {{ who }} followed you.
+                {% plural %}
+                {{ who }} followed you.
+                {% endblocktranslate %}
+            {% elif line.kind == 'accept' %}
+                {% blocktranslate with who=line.who count total=line.total trimmed %}
+                {{ who }} accepted your follow request.
+                {% plural %}
+                {{ who }} accepted your follow requests.
+                {% endblocktranslate %}
+            {% elif line.kind == 'like' %}
+                {% blocktranslate with who=line.who count total=line.total trimmed %}
+                {{ who }} liked your post.
+                {% plural %}
+                {{ who }} liked your post.
+                {% endblocktranslate %}
+            {% elif line.kind == 'boost' %}
+                {% blocktranslate with who=line.who count total=line.total trimmed %}
+                {{ who }} shared your post.
+                {% plural %}
+                {{ who }} shared your post.
+                {% endblocktranslate %}
+            {% elif line.kind == 'reply' %}
+                {% blocktranslate with who=line.who count total=line.total trimmed %}
+                {{ who }} answered your post.
+                {% plural %}
+                {{ who }} answered your post.
+                {% endblocktranslate %}
+            {% else %}
+                {% blocktranslate with who=line.who count total=line.total trimmed %}
+                {{ who }} mentioned you.
+                {% plural %}
+                {{ who }} mentioned you.
+                {% endblocktranslate %}
+            {% endif %}
+        </p>
+
+        {% if line.subject_text %}
+            {% if line.subject_url %}
+            <a class="notif-subject" href="{{ line.subject_url }}">{{ line.subject_text }}</a>
+            {% else %}
+            <span class="notif-subject">{{ line.subject_text }}</span>
+            {% endif %}
+        {% endif %}
+    </div>
+
+    {% moment line.latest "notif-when" %}
+</li>

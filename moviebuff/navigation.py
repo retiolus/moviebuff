@@ -23,6 +23,11 @@ EVERYONE = "everyone"
 MEMBERS = "members"
 GUESTS = "guests"
 
+# The one entry that carries a count. Named here because the answer that
+# refreshes it has to build the same element ids the bar drew, and two places
+# spelling the same word is how the launcher menu drifted from the bar.
+NOTIFICATIONS = "notifications"
+
 
 @dataclass(frozen=True)
 class NavItem:
@@ -41,6 +46,12 @@ class NavItem:
     # Only for an address that differs per reader — your own page. Called with
     # the request, returns the arguments to reverse the route with.
     args: Callable[[Any], list] | None = field(default=None, repr=False)
+    # What is waiting behind the entry, when anything can be. Called with the
+    # request and asked for a number. It hangs off the entry rather than being a
+    # variable of its own so that the bar and the tab strip, which both draw
+    # from this list and nothing else, show it without either of them having to
+    # know which entry it belongs to.
+    badge: Callable[[Any], int] | None = field(default=None, repr=False)
 
     def is_for(self, user) -> bool:
         if self.audience == MEMBERS:
@@ -48,6 +59,18 @@ class NavItem:
         if self.audience == GUESTS:
             return not user.is_authenticated
         return True
+
+
+def _unread_notifications(request) -> int:
+    """How many piles of notifications the reader has not been through.
+
+    Imported where it is called: the bar is resolved while a template renders,
+    and naming this at the top of the module would have the navigation import
+    the notifications app on the way to importing the models it reads.
+    """
+    from notifications.selectors import unread_count
+
+    return unread_count(request.user)
 
 
 # Two entries share the key "feed" and the same word on screen, because to a
@@ -83,11 +106,17 @@ PRIMARY_NAV_ITEMS: tuple[NavItem, ...] = (
         icon="bi-broadcast",
         audience=GUESTS,
     ),
-    # A notifications entry belongs here, between the feed and the account, the
-    # day a reply reaches the person it answers. The replies, follows, likes and
-    # shares are all recorded already; nothing reads them back yet. Leaving the
-    # room for it in the list is what stops the next section from being nailed
-    # to the side of the bar the way "Subscribed" was.
+    # Between the feed and the account, which is where the room for it was
+    # kept. A guest has none and is offered none: there is no account for
+    # anything to have happened to.
+    NavItem(
+        key=NOTIFICATIONS,
+        label=_("Notifications"),
+        url_name="notifications",
+        icon="bi-bell",
+        audience=MEMBERS,
+        badge=_unread_notifications,
+    ),
 )
 
 
@@ -107,6 +136,12 @@ SHORTCUT_ITEMS: tuple[dict, ...] = (
         "name": _("What people are watching"),
         "short_name": _("Feed"),
     },
+    {
+        "key": NOTIFICATIONS,
+        "url_name": "notifications",
+        "name": _("What happened while you were away"),
+        "short_name": _("Notifications"),
+    },
 )
 
 
@@ -123,6 +158,7 @@ def items_for(request) -> list[dict]:
         # links away, and saying otherwise would make the bar lie about whose
         # page this is.
         current = url == request.path or current_url_name in item.current_on
+        waiting = item.badge(request) if item.badge else 0
         resolved.append(
             {
                 "key": item.key,
@@ -130,6 +166,16 @@ def items_for(request) -> list[dict]:
                 "icon": item.icon,
                 "url": url,
                 "current": current,
+                # Whether the entry keeps a count at all, as against having
+                # none waiting right now. The element is drawn either way and
+                # hidden when it is empty: what refreshes it swaps it by its id,
+                # and an element that is only in the page when the number is not
+                # zero is one nothing can swap into.
+                "badges": item.badge is not None,
+                "badge": waiting,
+                # Past a hundred the exact number stops being information and
+                # starts being three digits in a circle the width of a thumb.
+                "badge_label": "99+" if waiting > 99 else str(waiting),
             }
         )
     return resolved

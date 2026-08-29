@@ -1,4 +1,4 @@
-{% load static i18n moment pwa %}{% get_current_language as LANGUAGE_CODE %}<!DOCTYPE html>
+{% load static i18n moment push pwa %}{% get_current_language as LANGUAGE_CODE %}<!DOCTYPE html>
 <html lang="{{ LANGUAGE_CODE }}">
 <head>
     <meta charset="UTF-8">
@@ -39,6 +39,28 @@
     the way out of a page it has not started.{% endcomment %}
     {% include 'moviebuff/components/tab_bar.html' %}
 
+    {% if user.is_authenticated %}
+    {% comment %}
+    What keeps the count in the bar true while a page sits open. A poll and not
+    a stream: a stream is a connection held open per reader, which on a phone
+    that sleeps is a connection dropped and remade all day, and forty-five
+    seconds is the right order of magnitude for "somebody liked your review".
+
+    It asks only while the tab is being looked at — a browser with sixty tabs
+    open must not be sixty requests a minute — and the answer replaces the
+    counts by their ids rather than being swapped in here, which is why nothing
+    is swapped at this element at all.
+
+    The address is a block so that a page which has more to refresh than the
+    count can say so; see the notifications page, which also asks whether
+    anything has arrived under the reader.
+    {% endcomment %}
+    <span class="visually-hidden" aria-hidden="true"
+          hx-get="{% block badge_poll_url %}{% url 'notification_count' %}{% endblock %}"
+          hx-trigger="every 45s [document.visibilityState === 'visible']"
+          hx-swap="none"></span>
+    {% endif %}
+
     {# Cleared of the fixed bar, which is otherwise what the first toast covers. #}
     <div class="toast-container position-fixed end-0 p-3 app-toasts">
         {% if messages %}
@@ -74,6 +96,7 @@
         });
     </script>
     {% block scripts %}{% endblock %}
+    {% push_script %}
     {% pwa_prompts %}
 </body>
 </html>

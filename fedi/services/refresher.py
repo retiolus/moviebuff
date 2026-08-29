@@ -21,6 +21,7 @@ from prometheus_client import Counter, Gauge, Histogram
 from fedi import remote_state
 from fedi.models import FediRemoteState, FediReply
 from fedi.services.profiles import refresh_follower_records
+from fedi.services.replies import forget_notifications_of
 from fedi.sse import broadcast
 from fedi.utils import normalize_ap_id, signed_get
 from fedi.views import _sanitize_html
@@ -190,6 +191,7 @@ def refresh_reply(iri: str, *, budget_remaining: float | None = None) -> FetchRe
         if not reply.deleted_at:
             reply.deleted_at = now
             reply.save(update_fields=["deleted_at"])
+            forget_notifications_of(iri)
         remote_state.mark_success(state, now=now)
         log_evt(
             "reply.refresh.deleted",
@@ -258,6 +260,7 @@ def refresh_reply(iri: str, *, budget_remaining: float | None = None) -> FetchRe
         if not reply.deleted_at:
             reply.deleted_at = now
             reply.save(update_fields=["deleted_at"])
+            forget_notifications_of(iri)
         remote_state.mark_success(state, now=now)
         log_evt(
             "reply.refresh.tombstone",
@@ -300,6 +303,8 @@ def refresh_reply(iri: str, *, budget_remaining: float | None = None) -> FetchRe
         reply.edit_count = (reply.edit_count or 0) + 1
         # If the remote now says it's deleted, also reflect it
         if isinstance(data, dict) and data.get("type") == "Tombstone":
+            if not reply.deleted_at:
+                forget_notifications_of(iri)
             reply.deleted_at = reply.deleted_at or timezone.now()
         reply.save(
             update_fields=[
