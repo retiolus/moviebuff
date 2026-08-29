@@ -194,3 +194,17 @@ class HostileAddressTests(TestCase):
         row = mentioned(self.alice, remote_brief(peer), self.a_note())
 
         self.assertEqual(row.actor_avatar_url, "")
+
+    def test_a_peer_that_serves_nonsense_for_a_name_does_not_stop_the_line(self):
+        nonsense = {"id": BOB, "preferredUsername": "bob", "name": 42, "icon": ["nope"]}
+
+        row = mentioned(self.alice, remote_brief(nonsense), self.a_note())
+
+        self.assertIsNotNone(row)
+        self.assertEqual(row.actor_name, "bob")
+        self.assertEqual(row.actor_avatar_url, "")
+
+    def test_a_peer_whose_own_address_is_not_text_names_nobody(self):
+        nonsense = {"id": 42, "preferredUsername": "bob"}
+
+        self.assertIsNone(mentioned(self.alice, remote_brief(nonsense), self.a_note()))

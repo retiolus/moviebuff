@@ -49,6 +49,11 @@ _WHITESPACE = re.compile(r"\s+")
 _LINKABLE = ("https://", "http://")
 
 
+def _text(value, *, limit: int = 500) -> str:
+    """Return what a field says, if it says it in words and not too many."""
+    return value[:limit] if isinstance(value, str) else ""
+
+
 # --- Who did it --------------------------------------------------------------
 
 
@@ -74,14 +79,16 @@ def remote_brief(document: dict) -> dict:
     width of the column rather than trusted to be a name.
     """
     document = document if isinstance(document, dict) else {}
-    actor_id = document.get("id") or ""
-    username = document.get("preferredUsername") or ""
-    display = document.get("name") or username
+    # Every field is read as text or not at all. A peer serves this document,
+    # and one that writes a number where a name goes must not be able to stop
+    # an inbox worker part-way through a delivery.
+    actor_id = _text(document.get("id"))
+    username = _text(document.get("preferredUsername"))
     return {
         **remote_author(
             actor_id,
             username,
-            display_name=display[:255] if isinstance(display, str) else "",
+            display_name=_text(document.get("name"), limit=255) or username,
             avatar=icon_url(document),
         ),
         "actor_id": actor_id,
