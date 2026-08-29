@@ -1,4 +1,4 @@
-{% load static i18n moment pwa %}{% get_current_language as LANGUAGE_CODE %}<!DOCTYPE html>
+{% load static i18n moment push pwa %}{% get_current_language as LANGUAGE_CODE %}<!DOCTYPE html>
 <html lang="{{ LANGUAGE_CODE }}">
 <head>
     <meta charset="UTF-8">
@@ -96,6 +96,7 @@
         });
     </script>
     {% block scripts %}{% endblock %}
+    {% push_script %}
     {% pwa_prompts %}
 </body>
 </html>

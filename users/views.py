@@ -607,7 +607,7 @@ def delete_activity(request, username):
     return HttpResponseRedirect(request.META.get("HTTP_REFERER", "/"))
 
 
-SETTINGS_TABS = ("account", "federation", "import", "connections", "privacy")
+SETTINGS_TABS = ("account", "federation", "notifications", "import", "connections", "privacy")
 
 
 def set_language_cookie(response, language):
@@ -682,6 +682,17 @@ def settings_view(request):
                 if getattr(profile, field) != value:
                     setattr(profile, field, value)
                     updated_fields.append(field)
+        elif tab == "notifications":
+            # Read the way the federation switches are read, and for the same
+            # reason: a switch that is off sends nothing, so what the form says
+            # is what is here rather than what is missing from it.
+            from notifications.selectors import PUSH_SWITCH_FIELDS
+
+            for field in PUSH_SWITCH_FIELDS:
+                value = field in request.POST
+                if getattr(profile, field) != value:
+                    setattr(profile, field, value)
+                    updated_fields.append(field)
         elif tab == "account":
             profile_form = ProfileForm(request.POST, instance=profile)
             if not profile_form.is_valid():
@@ -739,6 +750,10 @@ def settings_view(request):
         context.update(_import_panel(request.user))
     elif tab == "connections":
         context.update(_connections_panel(request.user))
+    elif tab == "notifications":
+        from notifications.selectors import push_panel
+
+        context.update(push_panel(request.user))
     return render(request, "users/settings.html", context)
 
 

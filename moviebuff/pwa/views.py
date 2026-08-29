@@ -34,6 +34,10 @@ BACKGROUND_COLOUR = "#ffffff"
 REMOTE_IMAGE_HOSTS = ("image.tmdb.org", "gravatar.com", "secure.gravatar.com")
 REMOTE_IMAGE_LIMIT = 120
 
+# What a system notification is drawn beside. The app's own icon, because that
+# is what a reader recognises in a tray of them.
+NOTIFICATION_ICON = "img/pwa/icon-192.png"
+
 
 def _shortcuts() -> list[dict]:
     """Return the long-press menu of the installed icon.
@@ -147,6 +151,9 @@ def service_worker(request):
         "sessionBoundary": [reverse("login"), reverse("logout")],
         "imageHosts": list(REMOTE_IMAGE_HOSTS),
         "imageLimit": REMOTE_IMAGE_LIMIT,
+        # Where a notification the worker draws leads when nothing else says.
+        "notificationsUrl": reverse("notifications"),
+        "notificationIcon": static(NOTIFICATION_ICON),
     }
     response = render(
         request,

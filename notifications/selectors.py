@@ -191,3 +191,35 @@ def lines_for(groups, user, *, marker=None) -> list[dict]:
             }
         )
     return lines
+
+
+# Which switch governs which kind, and what it is called on the panel. The
+# order is the order somebody reads them in: what is said to you, then what is
+# said about you, then the counting ones — which are the ones off by default.
+PUSH_SWITCHES = (
+    {"field": "push_on_reply", "label": gettext_lazy("Someone answers my post")},
+    {"field": "push_on_mention", "label": gettext_lazy("Someone mentions me")},
+    {"field": "push_on_follow", "label": gettext_lazy("Someone follows me")},
+    {"field": "push_on_accept", "label": gettext_lazy("Someone accepts my follow request")},
+    {"field": "push_on_like", "label": gettext_lazy("Someone likes my post")},
+    {"field": "push_on_boost", "label": gettext_lazy("Someone shares my post")},
+)
+
+PUSH_SWITCH_FIELDS = tuple(entry["field"] for entry in PUSH_SWITCHES)
+
+
+def push_panel(user) -> dict:
+    """What the Notifications tab of Settings draws."""
+    from django.conf import settings as django_settings
+
+    from .models import PushDevice
+
+    profile = getattr(user, "userprofile", None)
+    return {
+        "push_offered": bool(django_settings.WEBPUSH_ENABLED),
+        "push_switches": [
+            {**entry, "on": bool(getattr(profile, entry["field"], False))}
+            for entry in PUSH_SWITCHES
+        ],
+        "push_devices": list(PushDevice.objects.filter(user=user)),
+    }

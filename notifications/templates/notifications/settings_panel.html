@@ -1,0 +1,95 @@
+{% load i18n %}
+{% comment %}
+The Notifications panel of Settings: which kinds are worth being interrupted
+for, and which browsers have asked to be interrupted.
+
+Everything about the current browser ships hidden and is un-hidden by
+`push.js`. With no script, or on a browser that cannot do this, none of it is
+ever shown — a control that fails when pressed is worse than one that is not
+offered. The switches below are an ordinary form and work either way.
+{% endcomment %}
+
+<h2 class="h5">{% translate "On this device" %}</h2>
+
+{% if not push_offered %}
+<p class="text-body-secondary">
+    {% translate "This server has no key for sending notifications to a device, so nothing can be delivered while MovieBuff is closed. Everything still turns up on the notifications page." %}
+</p>
+{% else %}
+<p class="text-body-secondary small">
+    {% translate "Notifications reach this browser even with MovieBuff closed. What they say never leaves your device readable: it is encrypted to this browser before it is sent." %}
+</p>
+
+<p data-push-state="unsupported" hidden class="text-body-secondary">
+    {% translate "This browser cannot show notifications while MovieBuff is closed." %}
+</p>
+<p data-push-state="blocked" hidden class="text-body-secondary">
+    {% translate "This browser is refusing notifications for MovieBuff. Undo that in its own site settings — the page cannot ask again once it has been told no." %}
+</p>
+
+<div data-push-offer hidden class="mb-4">
+    <p data-push-state="off" hidden>
+        <span class="text-body-secondary d-block mb-2">{% translate "Not switched on for this browser." %}</span>
+        <button type="button" class="btn btn-primary btn-sm" data-push-enable>
+            <i class="bi bi-bell me-1" aria-hidden="true"></i>{% translate "Notify me on this device" %}
+        </button>
+    </p>
+    <p data-push-state="on" hidden>
+        <span class="text-success d-block mb-2">
+            <i class="bi bi-check-circle-fill me-1" aria-hidden="true"></i>{% translate "Switched on for this browser." %}
+        </span>
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-push-disable>
+            {% translate "Stop notifying this device" %}
+        </button>
+    </p>
+</div>
+{% endif %}
+
+<form method="post" class="mt-4">
+    {% csrf_token %}
+    {# Saving has to come back to the panel it was saved from. #}
+    <input type="hidden" name="tab" value="notifications">
+
+    <fieldset class="border-top pt-3">
+        <legend class="h6">{% translate "What is worth interrupting you for" %}</legend>
+        <p class="form-text mt-0 mb-3">
+            {% translate "Only these reach a device with MovieBuff closed. Everything turns up on the notifications page either way." %}
+        </p>
+        {% for switch in push_switches %}
+        <div class="form-check form-switch mb-2">
+            <input class="form-check-input" type="checkbox" id="id_{{ switch.field }}"
+                   name="{{ switch.field }}" {% if switch.on %}checked{% endif %}>
+            <label class="form-check-label" for="id_{{ switch.field }}">{{ switch.label }}</label>
+        </div>
+        {% endfor %}
+    </fieldset>
+
+    <button type="submit" class="btn btn-primary mt-3">{% translate "Save" %}</button>
+</form>
+
+{% if push_devices %}
+<h2 class="h5 mt-5">{% translate "Devices being notified" %}</h2>
+<ul class="list-unstyled">
+    {% for device in push_devices %}
+    <li class="d-flex flex-wrap align-items-center gap-3 py-3 border-bottom">
+        <div class="me-auto">
+            {# Somebody else's string only in the sense that a browser wrote it: shown, never parsed. #}
+            <div>{{ device.described_as|default:_("An unnamed browser")|truncatechars:70 }}</div>
+            <div class="text-secondary small">
+                {% if device.last_sent_at %}
+                    {% blocktranslate with when=device.last_sent_at|date:"DATE_FORMAT" %}Last notified {{ when }}{% endblocktranslate %}
+                {% else %}
+                    {% translate "Nothing sent yet" %}
+                {% endif %}
+                {% if device.last_error %} · <span class="text-warning">{% translate "The last attempt failed" %}</span>{% endif %}
+            </div>
+        </div>
+        <form method="post" action="{% url 'forget_device' %}">
+            {% csrf_token %}
+            <input type="hidden" name="device" value="{{ device.pk }}">
+            <button type="submit" class="btn btn-outline-secondary btn-sm">{% translate "Remove" %}</button>
+        </form>
+    </li>
+    {% endfor %}
+</ul>
+{% endif %}

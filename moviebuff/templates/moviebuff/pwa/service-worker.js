@@ -43,6 +43,64 @@ self.addEventListener('message', (event) => {
     }
 });
 
+/* Something happened while nobody was looking.
+ *
+ * The words arrive already written, and already written in the reader's own
+ * language: the server built them when it sealed the message, because a worker
+ * has no session and no way to know which language to say them in. Nothing here
+ * is translated, and nothing here may be — this file is byte-compared by the
+ * browser to decide whether to install a new worker, so a string that varied
+ * per reader would put every client in a permanent install loop.
+ *
+ * A push with a body that will not parse still shows something. A silent push
+ * is one some browsers punish by taking the permission away. */
+self.addEventListener('push', (event) => {
+    let said = {};
+    try {
+        said = event.data ? event.data.json() : {};
+    } catch (error) {
+        said = {};
+    }
+    const title = said.title || 'MovieBuff';
+    event.waitUntil(self.registration.showNotification(title, {
+        body: said.body || '',
+        icon: CONFIG.notificationIcon,
+        /* Its own id, so one notification never replaces another. Two things
+         * that happened are two things that happened. */
+        tag: said.tag || undefined,
+        data: { url: said.url || CONFIG.notificationsUrl },
+    }));
+});
+
+/* Tapping one goes where it is about, in the window that is already open.
+ *
+ * A second window on the same site is the commonest way an installed app ends
+ * up with two of itself, so an existing one is found, focused and steered
+ * rather than added to. */
+self.addEventListener('notificationclick', (event) => {
+    event.notification.close();
+    const data = event.notification.data || {};
+    const target = data.url || CONFIG.notificationsUrl;
+    event.waitUntil((async () => {
+        const open = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+        for (const client of open) {
+            if (new URL(client.url).origin !== self.location.origin) {
+                continue;
+            }
+            if ('focus' in client) {
+                await client.focus();
+            }
+            if ('navigate' in client) {
+                await client.navigate(target).catch(() => undefined);
+            }
+            return;
+        }
+        if (self.clients.openWindow) {
+            await self.clients.openWindow(target);
+        }
+    })());
+});
+
 function isSessionBoundary(url) {
     return CONFIG.sessionBoundary.some((path) => url.pathname === path);
 }
