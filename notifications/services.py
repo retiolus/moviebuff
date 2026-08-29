@@ -205,7 +205,21 @@ def notify(
         )
     if made:
         log_evt("notification.raised", kind=kind, object_id=object_id, actor=actor_id)
+        _wake_devices(row.pk)
     return row if made else None
+
+
+def _wake_devices(notification_id: int) -> None:
+    """Tell whatever devices asked to be told, once the row is really there.
+
+    On commit and not now: half the callers are inside a transaction of their
+    own, and a delivery that rolls back would otherwise already have rung a
+    phone about something that never happened. Inside ``if made`` for the same
+    reason it exists — a redelivered activity must not ring twice.
+    """
+    from .tasks import wake_devices
+
+    transaction.on_commit(lambda: wake_devices(notification_id))
 
 
 # --- The half-dozen moments --------------------------------------------------

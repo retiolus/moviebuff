@@ -361,6 +361,19 @@ FEDI_SIGNED_FETCH_PRIVATE_KEY = env("FEDI_SIGNED_FETCH_PRIVATE_KEY", default="")
 FEDI_SIGNED_FETCH_HOSTS = env.list("FEDI_SIGNED_FETCH_HOSTS", default=[])
 FEDI_PUSH_UPDATES_ENABLED = env.bool("FEDI_PUSH_UPDATES_ENABLED", default=False)
 
+# Web Push (RFC 8030, VAPID RFC 8292). Optional, and absent by default: a server
+# that has never minted a key pair runs exactly as it did before, with the offer
+# never made rather than made and broken. Mint one with `manage.py webpush_keys`.
+# The contact is the address a push service complains to about this server; the
+# specification asks for one, and the services that enforce it refuse without.
+WEBPUSH_PUBLIC_KEY = env("WEBPUSH_PUBLIC_KEY", default="")
+WEBPUSH_PRIVATE_KEY = env("WEBPUSH_PRIVATE_KEY", default="")
+WEBPUSH_CONTACT = env("WEBPUSH_CONTACT", default="")
+WEBPUSH_ENABLED = bool(WEBPUSH_PUBLIC_KEY and WEBPUSH_PRIVATE_KEY)
+# How long a push service should hold a message for a device that is offline.
+# A day: what happened yesterday is still worth knowing, last week is not.
+WEBPUSH_TTL = env.int("WEBPUSH_TTL", default=86400)
+
 # Celery configuration
 if DJANGO_ENV == "test":
     CELERY_BROKER_URL = env("CELERY_BROKER_URL", default="memory://")

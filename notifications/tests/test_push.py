@@ -1,0 +1,221 @@
+"""Reaching a device that is not looking at the page — and knowing when not to."""
+
+import json
+from unittest.mock import patch
+
+from django.test import TestCase, override_settings
+
+from connectors.webpush import Sent
+from notifications.models import Notification, PushDevice
+from notifications.push import payload_for
+from notifications.services import marked, remote_brief
+from notifications.tasks import deliver_push, wake_devices, wanted
+
+from .harness import a_member, a_peer, a_post
+
+BOB = "https://peer.example/users/bob"
+ENDPOINT = "https://push.example/send/abc123"
+
+CONFIGURED = {
+    "WEBPUSH_PUBLIC_KEY": "a-public-key",
+    "WEBPUSH_PRIVATE_KEY": "a-private-key",
+    "WEBPUSH_CONTACT": "mailto:admin@example.com",
+    "WEBPUSH_ENABLED": True,
+    "ACTIVITYPUB_ENABLED": True,
+    "ACTIVITYPUB_DOMAIN": "https://example.com",
+    "ROOT_URLCONF": "moviebuff.urls",
+}
+
+
+@override_settings(**CONFIGURED)
+class WhoIsToldTests(TestCase):
+    def setUp(self):
+        self.alice = a_member("alice")
+        self.note = a_post(self.alice)
+        self.bob = remote_brief(a_peer(BOB))
+        self.device = PushDevice.objects.create(
+            user=self.alice, endpoint=ENDPOINT, p256dh="pub", auth="secret"
+        )
+
+    def a_like(self, ap_id="https://peer.example/likes/1"):
+        return marked("Like", self.note, self.bob, ap_id=ap_id)
+
+    def test_a_kind_that_is_switched_off_wakes_nobody(self):
+        # A like is off by default: being made to look at a phone because
+        # somebody liked a review is how notifications get switched off for good.
+        row = self.a_like()
+
+        self.assertFalse(wanted(row))
+        self.assertEqual(wake_devices(row.pk), 0)
+
+    def test_a_kind_that_is_switched_on_reaches_every_device(self):
+        PushDevice.objects.create(
+            user=self.alice, endpoint=ENDPOINT + "-2", p256dh="pub", auth="secret"
+        )
+        profile = self.alice.userprofile
+        profile.push_on_like = True
+        profile.save()
+        row = self.a_like()
+
+        with patch("notifications.tasks.deliver_push.delay") as queued:
+            self.assertEqual(wake_devices(row.pk), 2)
+
+        self.assertEqual(queued.call_count, 2)
+
+    def test_a_server_with_no_key_pushes_nothing(self):
+        profile = self.alice.userprofile
+        profile.push_on_like = True
+        profile.save()
+        row = self.a_like()
+
+        with override_settings(WEBPUSH_ENABLED=False):
+            self.assertEqual(wake_devices(row.pk), 0)
+
+    def test_a_notification_that_has_gone_wakes_nobody(self):
+        self.assertEqual(wake_devices(999999), 0)
+
+    def test_the_send_is_queued_only_once_the_row_is_committed(self):
+        profile = self.alice.userprofile
+        profile.push_on_like = True
+        profile.save()
+
+        with (
+            patch("notifications.tasks.deliver_push.delay") as queued,
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            self.a_like()
+            # Nothing has rung yet: the row is written but not committed.
+            self.assertEqual(queued.call_count, 0)
+
+        self.assertEqual(queued.call_count, 1)
+
+    def test_the_same_activity_twice_rings_once(self):
+        profile = self.alice.userprofile
+        profile.push_on_like = True
+        profile.save()
+
+        with (
+            patch("notifications.tasks.deliver_push.delay") as queued,
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            self.a_like()
+            self.a_like()
+
+        self.assertEqual(queued.call_count, 1)
+
+
+@override_settings(**CONFIGURED)
+class DeliveryTests(TestCase):
+    def setUp(self):
+        self.alice = a_member("alice")
+        self.note = a_post(self.alice)
+        profile = self.alice.userprofile
+        profile.push_on_like = True
+        profile.save()
+        self.row = marked(
+            "Like", self.note, remote_brief(a_peer(BOB)), ap_id="https://peer.example/likes/1"
+        )
+        self.device = PushDevice.objects.create(
+            user=self.alice, endpoint=ENDPOINT, p256dh="pub", auth="secret"
+        )
+
+    def send(self, answer):
+        with patch("connectors.webpush.deliver", return_value=answer) as sent:
+            taken = deliver_push(self.row.pk, self.device.pk)
+        return taken, sent
+
+    def test_a_message_that_is_taken_is_recorded_as_sent(self):
+        taken, sent = self.send(Sent(ok=True, status=201, gone=False))
+
+        self.assertTrue(taken)
+        self.device.refresh_from_db()
+        self.assertIsNotNone(self.device.last_sent_at)
+        self.assertEqual(self.device.last_error, "")
+        # The private key never travels as a task argument; it is lifted from
+        # settings at the point of use.
+        self.assertEqual(sent.call_args.kwargs["private_key"], "a-private-key")
+        self.assertEqual(sent.call_args.kwargs["endpoint"], ENDPOINT)
+
+    def test_a_device_its_service_says_is_gone_is_dropped(self):
+        taken, _ = self.send(Sent(ok=False, status=410, gone=True))
+
+        self.assertFalse(taken)
+        # Nothing sweeps this table: writing to a device is the only way anybody
+        # learns it is finished, so the discovery is acted on or lost.
+        self.assertFalse(PushDevice.objects.exists())
+
+    def test_a_service_that_is_merely_down_keeps_the_device_and_says_why(self):
+        with patch("notifications.tasks.deliver_push.retry", side_effect=RuntimeError("retried")):
+            with patch(
+                "connectors.webpush.deliver",
+                return_value=Sent(ok=False, status=503, gone=False, error="service down"),
+            ):
+                with self.assertRaises(RuntimeError):
+                    deliver_push(self.row.pk, self.device.pk)
+
+        self.device.refresh_from_db()
+        self.assertEqual(self.device.last_error, "service down")
+
+    def test_a_device_that_has_gone_between_queueing_and_running(self):
+        self.device.delete()
+
+        with patch("connectors.webpush.deliver") as sent:
+            self.assertFalse(deliver_push(self.row.pk, 999999))
+
+        sent.assert_not_called()
+
+    def test_a_server_with_no_key_sends_nothing(self):
+        with override_settings(WEBPUSH_ENABLED=False), patch("connectors.webpush.deliver") as sent:
+            self.assertFalse(deliver_push(self.row.pk, self.device.pk))
+
+        sent.assert_not_called()
+
+
+@override_settings(**CONFIGURED)
+class PayloadTests(TestCase):
+    def setUp(self):
+        self.alice = a_member("alice")
+        self.note = a_post(self.alice)
+        self.row = marked(
+            "Like", self.note, remote_brief(a_peer(BOB)), ap_id="https://peer.example/likes/1"
+        )
+
+    def test_the_words_are_the_ones_the_page_says(self):
+        body = json.loads(payload_for(self.row))
+
+        self.assertEqual(body["title"], "Bob liked your post.")
+        self.assertEqual(body["body"], "Dune (2021)")
+
+    def test_it_is_written_in_the_language_the_member_reads(self):
+        profile = self.alice.userprofile
+        profile.language = "fr"
+        profile.save()
+        self.row.refresh_from_db()
+
+        body = json.loads(payload_for(self.row))
+
+        self.assertEqual(body["title"], "Bob a aimé votre publication.")
+
+    def test_it_leads_to_a_whole_address(self):
+        body = json.loads(payload_for(self.row))
+
+        self.assertTrue(body["url"].startswith("https://example.com/"))
+
+    def test_nothing_collapses_into_anything_else(self):
+        other = marked(
+            "Like",
+            a_post(self.alice, title="Arrival (2016)"),
+            remote_brief(a_peer("https://third.example/users/carol", username="carol")),
+            ap_id="https://third.example/likes/1",
+        )
+
+        self.assertNotEqual(
+            json.loads(payload_for(self.row))["tag"], json.loads(payload_for(other))["tag"]
+        )
+
+
+class UnknownKindTests(TestCase):
+    def test_a_kind_nothing_maps_pushes_to_nobody(self):
+        row = Notification(kind="something-else")
+
+        self.assertFalse(wanted(row))

@@ -46,6 +46,18 @@ class UserProfile(models.Model):
     # reader ever wanted kept. Null until the page has been opened once, and
     # then everything counts — which is right, because nothing has been seen.
     notifications_seen_at = models.DateTimeField(null=True, blank=True)
+    # Which notifications are worth interrupting somebody for. Only these reach
+    # a device that has MovieBuff closed; the page shows all of them either way.
+    # Off by default for the three that arrive in numbers — being made to look
+    # at a phone because somebody liked a review from 2019 is how a member comes
+    # to switch the whole thing off at the operating system, where it never gets
+    # switched back on.
+    push_on_reply = models.BooleanField(default=True)
+    push_on_mention = models.BooleanField(default=True)
+    push_on_follow = models.BooleanField(default=True)
+    push_on_like = models.BooleanField(default=False)
+    push_on_boost = models.BooleanField(default=False)
+    push_on_accept = models.BooleanField(default=False)
 
     def __str__(self):
         return f"Profile of {self.user}"
