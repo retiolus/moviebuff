@@ -25,6 +25,9 @@ urlpatterns = [
         name="favicon",
     ),
     path("", include("users.urls")),
+    # What happened to a member while they were away. At the root, beside the
+    # feed, because it is one of the three places the bar leads.
+    path("", include("notifications.urls")),
     path("movies/", include("movies.urls")),
     path("tv/", include("tv.urls")),
     # Bringing a history in from another service. It starts in Settings, which
