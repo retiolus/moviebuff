@@ -229,19 +229,41 @@ class WhatIsWaitingTests(TestCase):
 
         # One of the two is hidden by CSS at any width, and which one is a
         # question about the screen rather than about the reader.
-        self.assertContains(response, "app-nav-badge")
-        self.assertContains(response, "app-tabbar-badge")
+        self.assertContains(response, '<span id="nav-badge-notifications" class="app-nav-badge">')
+        self.assertContains(
+            response, '<span id="tab-badge-notifications" class="app-tabbar-badge">'
+        )
 
-    def test_the_count_is_gone_once_the_page_has_been_opened(self):
+    def test_an_empty_count_is_hidden_and_not_absent(self):
+        # Present either way: what refreshes it swaps it by its id while the
+        # page sits open, and an element that is only drawn when the number is
+        # not zero is one the first arrival has nowhere to land in.
+        self.client.force_login(self.alice)
+
+        response = self.client.get(reverse("local_timeline"))
+
+        self.assertContains(
+            response, '<span id="nav-badge-notifications" class="app-nav-badge d-none">'
+        )
+
+    def test_the_count_is_emptied_once_the_page_has_been_opened(self):
         self.a_like()
         self.client.force_login(self.alice)
         self.client.get(reverse("notifications"))
 
         response = self.client.get(reverse("local_timeline"))
 
-        self.assertNotContains(response, "app-nav-badge")
+        self.assertContains(
+            response, '<span id="nav-badge-notifications" class="app-nav-badge d-none">'
+        )
 
     def test_a_guest_is_offered_no_entry_at_all(self):
         response = self.client.get(reverse("local_timeline"))
 
         self.assertNotContains(response, reverse("notifications"))
+
+    def test_a_guest_is_asked_to_poll_nothing(self):
+        response = self.client.get(reverse("local_timeline"))
+
+        # No account, nothing waiting, and no reason to make a request a minute.
+        self.assertNotContains(response, reverse("notification_count"))

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-29 14:21+0200\n"
+"POT-Creation-Date: 2026-08-29 15:05+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1557,7 +1557,7 @@ msgstr ""
 msgid "Register"
 msgstr ""
 
-#: moviebuff/templates/moviebuff/components/nav.html
+#: moviebuff/templates/moviebuff/components/nav_badge.html
 msgid "unread notification"
 msgid_plural "unread notifications"
 msgstr[0] ""
@@ -1658,13 +1658,6 @@ msgstr ""
 #: moviebuff/templates/moviebuff/components/shelf_controls.html
 msgid "Apply"
 msgstr ""
-
-#: moviebuff/templates/moviebuff/components/tab_bar.html
-#, python-format
-msgid "%(total)s unread"
-msgid_plural "%(total)s unread"
-msgstr[0] ""
-msgstr[1] ""
 
 #: moviebuff/templates/moviebuff/partials/activity_actions.html
 #: moviebuff/templates/moviebuff/partials/reply_actions.html
@@ -2455,6 +2448,13 @@ msgid ""
 "Nothing has happened yet. Once people follow you, or answer and mark what "
 "you post, it turns up here."
 msgstr ""
+
+#: notifications/templates/notifications/partials/fresh.html
+#, python-format
+msgid "%(total)s new notification"
+msgid_plural "%(total)s new notifications"
+msgstr[0] ""
+msgstr[1] ""
 
 #: notifications/templates/notifications/partials/line.html
 msgid "Unread"

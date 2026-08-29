@@ -122,3 +122,93 @@ class NotificationPageTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertNotContains(response, "<html")
         self.assertContains(response, "notif-line")
+
+
+@override_settings(
+    ACTIVITYPUB_ENABLED=True,
+    ACTIVITYPUB_DOMAIN="https://example.com",
+    ROOT_URLCONF="moviebuff.urls",
+)
+class PollingTests(TestCase):
+    """What a page open in front of somebody asks for, and what comes back."""
+
+    def setUp(self):
+        self.alice = a_member("alice")
+        self.note = a_post(self.alice)
+        self.bob = remote_brief(a_peer(BOB))
+
+    def a_like(self, ap_id="https://peer.example/likes/1"):
+        marked("Like", self.note, self.bob, ap_id=ap_id)
+
+    def test_a_guest_may_not_ask(self):
+        response = self.client.get(reverse("notification_count"))
+
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/login/", response["Location"])
+
+    def test_the_answer_replaces_both_counts_where_they_stand(self):
+        self.a_like()
+        self.client.force_login(self.alice)
+
+        response = self.client.get(reverse("notification_count"))
+
+        body = response.content.decode()
+        self.assertIn('id="nav-badge-notifications"', body)
+        self.assertIn('id="tab-badge-notifications"', body)
+        # Nothing is swapped where the poll sits, so every piece has to say
+        # which element it is replacing.
+        self.assertEqual(body.count('hx-swap-oob="true"'), 2)
+
+    def test_an_empty_answer_hides_the_counts_rather_than_dropping_them(self):
+        self.client.force_login(self.alice)
+
+        response = self.client.get(reverse("notification_count"))
+
+        self.assertContains(response, "app-nav-badge d-none")
+
+    def test_the_list_is_told_what_arrived_under_it(self):
+        self.a_like()
+        self.client.force_login(self.alice)
+
+        response = self.client.get(reverse("notification_count"), {"on": "list"})
+
+        self.assertContains(response, 'id="notif-fresh"')
+        self.assertContains(response, "1 new notification")
+
+    def test_nothing_new_leaves_the_offer_empty(self):
+        self.client.force_login(self.alice)
+
+        response = self.client.get(reverse("notification_count"), {"on": "list"})
+
+        self.assertContains(response, 'id="notif-fresh"')
+        self.assertNotContains(response, "new notification")
+
+    def test_the_offer_leads_back_to_the_list_being_read(self):
+        self.a_like()
+        self.client.force_login(self.alice)
+
+        response = self.client.get(reverse("notification_count"), {"on": "list", "kind": "likes"})
+
+        self.assertContains(response, f'href="{reverse("notifications")}?kind=likes"')
+
+    def test_a_filter_nobody_offers_cannot_be_written_into_the_address(self):
+        self.a_like()
+        self.client.force_login(self.alice)
+
+        response = self.client.get(
+            reverse("notification_count"), {"on": "list", "kind": "//evil.example"}
+        )
+
+        self.assertContains(response, f'href="{reverse("notifications")}"')
+        self.assertNotContains(response, "evil.example")
+
+    def test_a_page_carries_the_poll_and_the_list_asks_for_more(self):
+        self.client.force_login(self.alice)
+
+        elsewhere = self.client.get(reverse("local_timeline"))
+        here = self.client.get(reverse("notifications"))
+
+        self.assertContains(elsewhere, f'hx-get="{reverse("notification_count")}"')
+        self.assertContains(here, f'hx-get="{reverse("notification_count")}?on=list')
+        # Somewhere to put the offer, empty until there is one.
+        self.assertContains(here, 'id="notif-fresh"')

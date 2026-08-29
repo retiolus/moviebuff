@@ -23,6 +23,11 @@ EVERYONE = "everyone"
 MEMBERS = "members"
 GUESTS = "guests"
 
+# The one entry that carries a count. Named here because the answer that
+# refreshes it has to build the same element ids the bar drew, and two places
+# spelling the same word is how the launcher menu drifted from the bar.
+NOTIFICATIONS = "notifications"
+
 
 @dataclass(frozen=True)
 class NavItem:
@@ -105,7 +110,7 @@ PRIMARY_NAV_ITEMS: tuple[NavItem, ...] = (
     # kept. A guest has none and is offered none: there is no account for
     # anything to have happened to.
     NavItem(
-        key="notifications",
+        key=NOTIFICATIONS,
         label=_("Notifications"),
         url_name="notifications",
         icon="bi-bell",
@@ -132,7 +137,7 @@ SHORTCUT_ITEMS: tuple[dict, ...] = (
         "short_name": _("Feed"),
     },
     {
-        "key": "notifications",
+        "key": NOTIFICATIONS,
         "url_name": "notifications",
         "name": _("What happened while you were away"),
         "short_name": _("Notifications"),
@@ -161,6 +166,12 @@ def items_for(request) -> list[dict]:
                 "icon": item.icon,
                 "url": url,
                 "current": current,
+                # Whether the entry keeps a count at all, as against having
+                # none waiting right now. The element is drawn either way and
+                # hidden when it is empty: what refreshes it swaps it by its id,
+                # and an element that is only in the page when the number is not
+                # zero is one nothing can swap into.
+                "badges": item.badge is not None,
                 "badge": waiting,
                 # Past a hundred the exact number stops being information and
                 # starts being three digits in a circle the width of a thumb.

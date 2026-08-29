@@ -78,7 +78,7 @@ anything first.
                 <a class="nav-link{% if item.current %} active{% endif %}"
                    href="{{ item.url }}"{% if item.current %} aria-current="page"{% endif %}>
                     <i class="bi {{ item.icon }} me-1" aria-hidden="true"></i>{{ item.label }}
-                    {% if item.badge %}<span class="app-nav-badge">{{ item.badge_label }}<span class="visually-hidden"> {% blocktranslate count total=item.badge %}unread notification{% plural %}unread notifications{% endblocktranslate %}</span></span>{% endif %}
+                    {% if item.badges %}{% include 'moviebuff/components/nav_badge.html' with dom_id='nav-badge-'|add:item.key css_class='app-nav-badge' count=item.badge label=item.badge_label %}{% endif %}
                 </a>
             </li>
             {% endfor %}

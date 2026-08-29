@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-29 14:21+0200\n"
+"POT-Creation-Date: 2026-08-29 15:05+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -1693,7 +1693,7 @@ msgstr "Connexion"
 msgid "Register"
 msgstr "Inscription"
 
-#: moviebuff/templates/moviebuff/components/nav.html
+#: moviebuff/templates/moviebuff/components/nav_badge.html
 msgid "unread notification"
 msgid_plural "unread notifications"
 msgstr[0] "notification non lue"
@@ -1794,13 +1794,6 @@ msgstr "Ordre croissant. Inverser l'ordre."
 #: moviebuff/templates/moviebuff/components/shelf_controls.html
 msgid "Apply"
 msgstr "Appliquer"
-
-#: moviebuff/templates/moviebuff/components/tab_bar.html
-#, python-format
-msgid "%(total)s unread"
-msgid_plural "%(total)s unread"
-msgstr[0] "%(total)s non lue"
-msgstr[1] "%(total)s non lues"
 
 #: moviebuff/templates/moviebuff/partials/activity_actions.html
 #: moviebuff/templates/moviebuff/partials/reply_actions.html
@@ -2614,6 +2607,13 @@ msgid ""
 msgstr ""
 "Rien ne s'est encore passé. Dès que des gens vous suivront, ou répondront à "
 "vos publications et les marqueront, cela apparaîtra ici."
+
+#: notifications/templates/notifications/partials/fresh.html
+#, python-format
+msgid "%(total)s new notification"
+msgid_plural "%(total)s new notifications"
+msgstr[0] "%(total)s nouvelle notification"
+msgstr[1] "%(total)s nouvelles notifications"
 
 #: notifications/templates/notifications/partials/line.html
 msgid "Unread"
