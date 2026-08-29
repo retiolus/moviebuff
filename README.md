@@ -29,6 +29,10 @@ A viewing logged here is an ordinary post — it travels, and it stays yours.
 - **Shelves worth browsing.** Watched and watchlist, ordered and filtered by
   decade or genre — the same grid for your own account, someone else's, and one
   on another server.
+- **Notifications, grouped.** Follows, likes, shares, replies and mentions —
+  wherever they came from — on a page of their own, with everything of one kind
+  about one post on a single line. Thirty people liking a review is one line,
+  not thirty.
 - **Bring your history with you.** Letterboxd, MyAnimeList and Jellyfin exports
   are read into a proposal you review before anything is written, and an import
   fills gaps rather than overwriting what you already logged.
