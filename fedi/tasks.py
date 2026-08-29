@@ -13,6 +13,7 @@ from django.utils import timezone
 from django.utils.datastructures import CaseInsensitiveMapping
 
 from moviebuff.logs import log_evt
+from notifications import services as notify
 
 from .models import (
     FediActivity,
@@ -24,6 +25,7 @@ from .models import (
 )
 from .services.boosts import forget_boost, ingest_boost
 from .services.marks import forget_mark, record_mark
+from .services.mentions import speaks_to
 from .services.profiles import (
     absorb_actor_update,
     forget_remote_actor,
@@ -192,6 +194,7 @@ def process_inbox_activity(self, inbox_activity_id):
                 remote_actor_id=remote_actor_id,
             )
             if settled:
+                notify.follow_accepted(actor.user, notify.remote_brief(signed_actor))
                 # Now that the follow holds, read what the account posted before
                 # we asked. ActivityPub only delivers what comes next.
                 _queue(sync_remote_actor_task, remote_actor_id)
@@ -252,6 +255,8 @@ def process_inbox_activity(self, inbox_activity_id):
             elif forget_mark(obj, remote_actor_id or "") or forget_boost(
                 obj, remote_actor_id or ""
             ):
+                # A like taken back leaves no line saying it was left.
+                notify.forget_event(obj.get("id") if isinstance(obj, dict) else (obj_id or ""))
                 log_evt(
                     "inbox.undo.mark",
                     inbox_activity_id=rec.id,
@@ -272,6 +277,13 @@ def process_inbox_activity(self, inbox_activity_id):
             boosted = None
             if not kept and activity_type == "Announce":
                 boosted = ingest_boost(activity, remote_actor_id or "")
+            if kept:
+                notify.marked(
+                    activity_type,
+                    obj_id or "",
+                    notify.remote_brief(signed_actor),
+                    ap_id=activity.get("id") or "",
+                )
             rec.status = FediInboxActivity.PROCESSED
             rec.last_error = ""
             rec.save(update_fields=["status", "last_error"])
@@ -376,6 +388,8 @@ def process_inbox_activity(self, inbox_activity_id):
                     except Exception:  # pragma: no cover - background errors
                         pass
 
+                notify.followed(actor.user, notify.remote_brief(remote_actor or signed_actor))
+
             rec.status = FediInboxActivity.PROCESSED
             rec.last_error = ""
             rec.save(update_fields=["status", "last_error"])
@@ -442,6 +456,22 @@ def process_inbox_activity(self, inbox_activity_id):
                 answered = ingest_reply(obj, author=signed_actor) is not None
             elif activity_type == "Delete":
                 answered = forget_reply(obj_id or "", author_actor_id=remote_actor_id or "")
+                # An answer takes its own lines down as it goes (see
+                # ``forget_reply``). This is for the other thing a Delete can be
+                # about here — a note that only named somebody — and it is
+                # narrowed to what the sender themselves raised, because a
+                # signature says who sent the Delete and nothing about what they
+                # are entitled to take down.
+                notify.forget_event(obj_id or "", by=remote_actor_id or "")
+                notify.forget_post(obj_id or "", by=remote_actor_id or "")
+
+            # Somebody talking to a member from a server nobody here follows.
+            # None of the note is kept — see fedi.services.mentions for why.
+            named = False
+            if activity_type in ("Create", "Update") and not answered and isinstance(obj, dict):
+                named = speaks_to(activity, obj, actor_url) and (
+                    notify.mentioned(actor.user, notify.remote_brief(signed_actor), obj) is not None
+                )
 
             # A post, on the other hand, is only kept when somebody here
             # follows its author. Anything else is an open invitation to fill
@@ -467,6 +497,7 @@ def process_inbox_activity(self, inbox_activity_id):
                 remote_actor_id=remote_actor_id,
                 followed=followed,
                 reply=answered,
+                mention=named,
             )
             return True
 

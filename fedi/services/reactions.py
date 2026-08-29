@@ -166,6 +166,13 @@ def put_mark(actor, kind: str, note_id: str) -> FediMark | None:
             return None
 
     log_evt("mark.put", ap_type=kind, object_id=note_id)
+    # Whoever wrote the post hears about it here when they are one of ours: the
+    # delivery below is for peers, and an account on this server is deliberately
+    # skipped by it.
+    if is_local_iri(author):
+        from notifications import services as notify
+
+        notify.marked(kind, note_id, notify.local_brief(actor.user), ap_id=mark_ap_id)
     if activity is not None:
         _fanout(activity)
         # Whoever wrote the post is not necessarily one of our followers, and a
@@ -189,6 +196,9 @@ def take_mark(actor, kind: str, note_id: str) -> bool:
 
     mark.delete()
     log_evt("mark.taken", ap_type=kind, object_id=note_id)
+    from notifications import services as notify
+
+    notify.forget_event(mark.ap_id)
 
     if boosted is not None:
         # The boost was published, so its withdrawal is too, to the same people.

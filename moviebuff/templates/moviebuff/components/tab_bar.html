@@ -25,7 +25,13 @@ is ever offered and both may name themselves the primary navigation.
                 current one, so a tab does not shift by a pixel as it lights.
                 {% endcomment %}
                 <span class="app-tabbar-mark" aria-hidden="true"></span>
-                <i class="bi {{ item.icon }} app-tabbar-icon" aria-hidden="true"></i>
+                {% comment %}The count rides on the icon and not beside the
+                label: the label is already as wide as the tab, and a number
+                after it would decide where every tab on the bar ends.{% endcomment %}
+                <span class="app-tabbar-glyph">
+                    <i class="bi {{ item.icon }} app-tabbar-icon" aria-hidden="true"></i>
+                    {% if item.badges %}{% include 'moviebuff/components/nav_badge.html' with dom_id='tab-badge-'|add:item.key css_class='app-tabbar-badge' count=item.badge label=item.badge_label %}{% endif %}
+                </span>
                 <span class="app-tabbar-label">{{ item.label }}</span>
             </a>
         </li>

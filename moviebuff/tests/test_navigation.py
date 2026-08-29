@@ -57,12 +57,48 @@ class WhoSeesWhatTests(TestCase):
         feed = next(item for item in bar if item["key"] == "feed")
         self.assertEqual(feed["url"], reverse("local_timeline"))
 
-    def test_a_member_is_offered_their_own_page_and_their_own_feed(self):
+    def test_a_member_is_offered_their_own_page_their_feed_and_what_happened(self):
         bar = self.bar_for("/local", self.user)
-        self.assertEqual([item["key"] for item in bar], ["library", "feed"])
+        self.assertEqual([item["key"] for item in bar], ["library", "feed", "notifications"])
         self.assertEqual(bar[0]["url"], reverse("actor", args=["alice"]))
         feed = next(item for item in bar if item["key"] == "feed")
         self.assertEqual(feed["url"], reverse("subscribed_timeline"))
+
+    def test_a_guest_is_told_of_nothing_that_happened(self):
+        from django.contrib.auth.models import AnonymousUser
+
+        keys = [item["key"] for item in self.bar_for("/local", AnonymousUser())]
+        # There is no account for anything to have happened to.
+        self.assertNotIn("notifications", keys)
+
+    def test_an_entry_with_nothing_waiting_carries_no_count(self):
+        bar = self.bar_for("/local", self.user)
+        self.assertEqual([item["badge"] for item in bar], [0, 0, 0])
+
+    def test_a_count_past_a_hundred_stops_being_a_number(self):
+        from django.utils import timezone
+
+        from notifications.models import Notification
+
+        now = timezone.now()
+        Notification.objects.bulk_create(
+            Notification(
+                recipient=self.user,
+                kind=Notification.LIKE,
+                ap_id=f"https://peer.example/likes/{index}",
+                actor_id="https://peer.example/users/bob",
+                object_id=f"https://example.com/notes/{index}",
+                group_key=f"like:{index}",
+                group_opened_at=now,
+            )
+            for index in range(101)
+        )
+
+        waiting = next(
+            item for item in self.bar_for("/local", self.user) if item["key"] == "notifications"
+        )
+        self.assertEqual(waiting["badge"], 101)
+        self.assertEqual(waiting["badge_label"], "99+")
 
 
 class WhereAmITests(TestCase):
@@ -163,3 +199,71 @@ class TabBarTests(TestCase):
         self.assertIn("d-none", top.group(1))
         self.assertIn("d-lg-flex", top.group(1))
         self.assertIn("d-lg-none", TABBAR.search(body).group(0))
+
+
+@override_settings(
+    ACTIVITYPUB_ENABLED=True,
+    ACTIVITYPUB_DOMAIN="https://example.com",
+    ROOT_URLCONF="moviebuff.urls",
+)
+class WhatIsWaitingTests(TestCase):
+    """The count the bar carries, on both the wide bar and the thumb's one."""
+
+    def setUp(self):
+        from notifications.tests.harness import a_member, a_peer, a_post
+
+        self.alice = a_member("alice")
+        self.note = a_post(self.alice)
+        self.bob = a_peer("https://peer.example/users/bob")
+
+    def a_like(self):
+        from notifications.services import marked, remote_brief
+
+        marked("Like", self.note, remote_brief(self.bob), ap_id="https://peer.example/likes/1")
+
+    def test_the_count_is_drawn_in_both_bars(self):
+        self.a_like()
+        self.client.force_login(self.alice)
+
+        response = self.client.get(reverse("local_timeline"))
+
+        # One of the two is hidden by CSS at any width, and which one is a
+        # question about the screen rather than about the reader.
+        self.assertContains(response, '<span id="nav-badge-notifications" class="app-nav-badge">')
+        self.assertContains(
+            response, '<span id="tab-badge-notifications" class="app-tabbar-badge">'
+        )
+
+    def test_an_empty_count_is_hidden_and_not_absent(self):
+        # Present either way: what refreshes it swaps it by its id while the
+        # page sits open, and an element that is only drawn when the number is
+        # not zero is one the first arrival has nowhere to land in.
+        self.client.force_login(self.alice)
+
+        response = self.client.get(reverse("local_timeline"))
+
+        self.assertContains(
+            response, '<span id="nav-badge-notifications" class="app-nav-badge d-none">'
+        )
+
+    def test_the_count_is_emptied_once_the_page_has_been_opened(self):
+        self.a_like()
+        self.client.force_login(self.alice)
+        self.client.get(reverse("notifications"))
+
+        response = self.client.get(reverse("local_timeline"))
+
+        self.assertContains(
+            response, '<span id="nav-badge-notifications" class="app-nav-badge d-none">'
+        )
+
+    def test_a_guest_is_offered_no_entry_at_all(self):
+        response = self.client.get(reverse("local_timeline"))
+
+        self.assertNotContains(response, reverse("notifications"))
+
+    def test_a_guest_is_asked_to_poll_nothing(self):
+        response = self.client.get(reverse("local_timeline"))
+
+        # No account, nothing waiting, and no reason to make a request a minute.
+        self.assertNotContains(response, reverse("notification_count"))

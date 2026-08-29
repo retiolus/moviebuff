@@ -1,0 +1,382 @@
+"""Raising a notification, and taking one back.
+
+Every notification on this server is raised from here, and nothing else writes
+to the table. There are only a handful of moments when one becomes true, and
+each of them is a function below — because the same moment happens twice, once
+for an account here and once for a peer's, and the two arrive by different
+roads. A like from another server comes through the inbox; a like from the desk
+next door never leaves the process. Filing them at the inbox alone would have
+told a member about half of what happens to them.
+
+Nothing here fetches anything. What a row needs of whoever acted is copied out
+of the actor document the caller already has in hand, so a notification never
+costs a request — least of all inside one.
+"""
+
+from __future__ import annotations
+
+import re
+from datetime import timedelta
+from uuid import uuid4
+
+import bleach
+from django.db import transaction
+from django.utils import timezone
+
+from fedi.cards import local_author, note_movie, remote_author
+from fedi.models import FediActor
+from fedi.services.profiles import icon_url
+from fedi.services.replies import local_note_activity
+from fedi.services.tv import tv_reference
+from fedi.utils import same_actor
+from moviebuff.logs import log_evt
+
+from .models import GROUP_WINDOW_HOURS, Notification
+
+GROUP_WINDOW = timedelta(hours=GROUP_WINDOW_HOURS)
+
+# How much of an answer a line shows. Enough to tell two conversations apart,
+# and not enough for a peer to write a page of prose into somebody's sidebar.
+EXCERPT_CHARS = 160
+
+_WHITESPACE = re.compile(r"\s+")
+
+# What a line may be made to lead to. A mention carries the address its own
+# author wrote, and an ``href`` a stranger chose is a script waiting to be
+# clicked unless the scheme is read. A path of ours is allowed and a
+# protocol-relative one is not: "//elsewhere" begins like a path and ends up on
+# somebody else's server.
+_LINKABLE = ("https://", "http://")
+
+
+def _text(value, *, limit: int = 500) -> str:
+    """Return what a field says, if it says it in words and not too many."""
+    return value[:limit] if isinstance(value, str) else ""
+
+
+# --- Who did it --------------------------------------------------------------
+
+
+def local_brief(user) -> dict:
+    """Return how a notification names one of this server's own members."""
+    profile = getattr(user, "userprofile", None)
+    actor = getattr(user, "fediactor", None)
+    return {
+        **local_author(
+            user.username,
+            display_name=getattr(profile, "name", "") or "",
+            avatar=getattr(profile, "avatar_url", "") or "",
+        ),
+        "actor_id": getattr(actor, "actor_id", "") or "",
+    }
+
+
+def remote_brief(document: dict) -> dict:
+    """Return how a notification names a peer, read off their actor document.
+
+    Whatever they call themselves is somebody else's text and is stored as
+    text: it is escaped where it is drawn, never marked safe, and cut to the
+    width of the column rather than trusted to be a name.
+    """
+    document = document if isinstance(document, dict) else {}
+    # Every field is read as text or not at all. A peer serves this document,
+    # and one that writes a number where a name goes must not be able to stop
+    # an inbox worker part-way through a delivery.
+    actor_id = _text(document.get("id"))
+    username = _text(document.get("preferredUsername"))
+    return {
+        **remote_author(
+            actor_id,
+            username,
+            display_name=_text(document.get("name"), limit=255) or username,
+            avatar=icon_url(document),
+        ),
+        "actor_id": actor_id,
+    }
+
+
+def user_behind(actor_id: str):
+    """Return the member an actor IRI names, when it names one of ours."""
+    if not actor_id:
+        return None
+    row = FediActor.objects.filter(actor_id=actor_id).select_related("user").first()
+    return row.user if row else None
+
+
+# --- What it was about -------------------------------------------------------
+
+
+def linkable(url) -> str:
+    """Return an address only if it is one a reader may safely be sent to."""
+    if not isinstance(url, str) or not url:
+        return ""
+    if url.startswith(_LINKABLE):
+        return url
+    return url if url.startswith("/") and not url.startswith("//") else ""
+
+
+def excerpt(html: str | None) -> str:
+    """Return the first line of a post as the plain text a list can show."""
+    text = bleach.clean(html or "", tags=set(), strip=True)
+    text = _WHITESPACE.sub(" ", text).strip()
+    return text if len(text) <= EXCERPT_CHARS else text[: EXCERPT_CHARS - 1].rstrip() + "…"
+
+
+def subject_of(obj: dict) -> tuple[str, str]:
+    """Return what a note is about and where it is read, without resolving it.
+
+    Read off the note's own ``tag``, which every mark this server publishes
+    carries, so naming what was liked never turns into a catalogue lookup — and
+    never into a fetch, since a like is put on a post from inside a request.
+    """
+    obj = obj if isinstance(obj, dict) else {}
+    name, _ = note_movie(obj)
+    if not name:
+        _, name = tv_reference(obj)
+    if not name:
+        name = excerpt(obj.get("content"))
+    return name[:200], (obj.get("id") or "")
+
+
+# --- Raising one -------------------------------------------------------------
+
+
+def _group(recipient, kind: str, object_id: str, now) -> tuple[str, object]:
+    """Return the pile this event joins, opening a new one when the last is old."""
+    latest = (
+        Notification.objects.filter(recipient=recipient, kind=kind, object_id=object_id)
+        .order_by("-created_at", "-pk")
+        .only("group_key", "group_opened_at")
+        .first()
+    )
+    if latest is not None and now - latest.group_opened_at < GROUP_WINDOW:
+        return latest.group_key, latest.group_opened_at
+    return f"{kind}:{object_id}:{uuid4().hex}", now
+
+
+def notify(
+    recipient,
+    *,
+    kind: str,
+    ap_id: str,
+    actor: dict,
+    object_id: str = "",
+    subject_url: str = "",
+    subject_text: str = "",
+) -> Notification | None:
+    """Tell ``recipient`` that something happened. Returns the row, or ``None``.
+
+    Nothing is written when there is nobody to tell, nothing to identify the
+    event by, or when whoever acted is the person who would be told: a member
+    liking their own post already knows.
+    """
+    actor = actor or {}
+    actor_id = actor.get("actor_id") or ""
+    ap_id = ap_id if isinstance(ap_id, str) else ""
+    object_id = object_id if isinstance(object_id, str) else ""
+    subject_text = subject_text if isinstance(subject_text, str) else ""
+    if recipient is None or not ap_id or not actor_id:
+        return None
+    own = getattr(getattr(recipient, "fediactor", None), "actor_id", "")
+    if own and same_actor(actor_id, own):
+        return None
+
+    now = timezone.now()
+    group_key, opened_at = _group(recipient, kind, object_id, now)
+    with transaction.atomic():
+        row, made = Notification.objects.get_or_create(
+            recipient=recipient,
+            ap_id=ap_id,
+            defaults={
+                "kind": kind,
+                "actor_id": actor_id,
+                "actor_name": actor.get("name") or "",
+                "actor_handle": actor.get("handle") or "",
+                "actor_avatar_url": linkable(actor.get("avatar"))[:200],
+                "actor_url": linkable(actor.get("url"))[:255],
+                "object_id": object_id[:500],
+                # Checked here and not at each of the half-dozen callers: one of
+                # them is handed an address a stranger's server wrote.
+                "subject_url": linkable(subject_url)[:500],
+                "subject_text": subject_text[:200],
+                "group_key": group_key,
+                "group_opened_at": opened_at,
+            },
+        )
+    if made:
+        log_evt("notification.raised", kind=kind, object_id=object_id, actor=actor_id)
+    return row if made else None
+
+
+# --- The half-dozen moments --------------------------------------------------
+
+
+def _between(actor: dict, verb: str, user) -> str:
+    """Name a thing that happens between two accounts, by the pair it happens to.
+
+    Not by the activity that carried it. Following somebody, unfollowing them
+    and following them again would otherwise be three lines on their page —
+    which is to say a way of ringing their bell all afternoon.
+    """
+    mine = getattr(getattr(user, "fediactor", None), "actor_id", "") or ""
+    return f"{actor.get('actor_id', '')}#{verb}/{mine}"
+
+
+def followed(user, actor: dict) -> Notification | None:
+    """Somebody started following ``user``."""
+    return notify(
+        user,
+        kind=Notification.FOLLOW,
+        ap_id=_between(actor, "follows", user),
+        actor=actor,
+        subject_url=actor.get("url") or "",
+    )
+
+
+def follow_accepted(user, actor: dict) -> Notification | None:
+    """A request ``user`` sent has been answered."""
+    return notify(
+        user,
+        kind=Notification.ACCEPT,
+        ap_id=_between(actor, "accepts", user),
+        actor=actor,
+        subject_url=actor.get("url") or "",
+    )
+
+
+# The verb a mark travels as, and the kind of line it raises here. Both roads
+# in — a peer's Like off the inbox, and one of ours put on from a page — name it
+# the way ActivityStreams does, so the translation happens once, here.
+KIND_OF_MARK = {"Like": Notification.LIKE, "Announce": Notification.BOOST}
+
+
+def marked(ap_type: str, note_id: str, actor: dict, ap_id: str) -> Notification | None:
+    """A post of ours was liked or passed on.
+
+    Whose post it is comes from the activity that published it, which is the
+    only place that knows: a note IRI says which server holds it and nothing
+    about who wrote it.
+    """
+    kind = KIND_OF_MARK.get(ap_type)
+    activity = local_note_activity(note_id) if kind else None
+    if activity is None:
+        return None
+    obj = activity.payload.get("object") if isinstance(activity.payload, dict) else None
+    text, url = subject_of(obj if isinstance(obj, dict) else {})
+    return notify(
+        getattr(activity.actor, "user", None),
+        kind=kind,
+        ap_id=ap_id,
+        actor=actor,
+        object_id=note_id,
+        subject_url=url or note_id,
+        subject_text=text,
+    )
+
+
+def replied(reply, actor: dict) -> list[Notification]:
+    """An answer was written. Tells whoever it answers, and whoever's thread it is.
+
+    Two people, when the answer is an answer to an answer: the person spoken to,
+    and the person whose post the whole conversation hangs under. They are told
+    about different things — one about their answer, one about their post — so
+    the two lines group separately and neither of them says "somebody replied
+    to something".
+    """
+    answered = reply.parent_reply.author_actor_id if reply.parent_reply_id else ""
+    owner_activity = local_note_activity(reply.parent_note_id)
+    owner_actor_id = getattr(owner_activity.actor, "actor_id", "") if owner_activity else ""
+    if not answered:
+        answered = owner_actor_id
+
+    text = excerpt(reply.content_html)
+    raised = []
+    told = set()
+    for actor_id, about in ((answered, reply.in_reply_to), (owner_actor_id, reply.parent_note_id)):
+        if not actor_id or actor_id in told:
+            continue
+        told.add(actor_id)
+        row = notify(
+            user_behind(actor_id),
+            kind=Notification.REPLY,
+            ap_id=reply.ap_id,
+            actor=actor,
+            object_id=about or reply.parent_note_id,
+            subject_url=reply.ap_id,
+            subject_text=text,
+        )
+        if row is not None:
+            raised.append(row)
+    return raised
+
+
+def mentioned(user, actor: dict, note: dict) -> Notification | None:
+    """A peer named ``user`` in something that answers nothing of ours.
+
+    The note itself is not kept. Storing it would mean any server on the
+    network could write rows into this one's tables by naming somebody, so what
+    is kept is a line of it and the address it was written at, and the whole of
+    it stays where its author put it.
+    """
+    note = note if isinstance(note, dict) else {}
+    note_id = note.get("id") or ""
+    origin = note.get("url")
+    return notify(
+        user,
+        kind=Notification.MENTION,
+        ap_id=note_id,
+        actor=actor,
+        object_id=note_id,
+        subject_url=(origin if isinstance(origin, str) and origin else note_id),
+        subject_text=excerpt(note.get("content")),
+    )
+
+
+# --- Taking one back ---------------------------------------------------------
+
+
+def forget_event(ap_id: str, *, by: str = "") -> int:
+    """Drop what an activity raised, because the activity has been taken back.
+
+    ``by`` narrows it to what one account raised, and is how a caller acting on
+    a peer's word says whose word it is: a signed ``Delete`` proves who sent it
+    and nothing about what they are entitled to delete. Left out where the
+    caller has already established that — a member taking back their own mark,
+    a reply whose author has been checked.
+    """
+    if not ap_id:
+        return 0
+    rows = Notification.objects.filter(ap_id=ap_id)
+    if by:
+        rows = rows.filter(actor_id=by)
+    removed, _ = rows.delete()
+    return removed
+
+
+def forget_actor(actor_id: str) -> int:
+    """Drop everything an account did, because the account is gone.
+
+    Their name and picture are copied onto every line they raised, so a peer
+    whose server says they no longer exist would otherwise go on being shown
+    here for as long as the lines stand.
+    """
+    if not actor_id:
+        return 0
+    removed, _ = Notification.objects.filter(actor_id=actor_id).delete()
+    return removed
+
+
+def forget_post(object_id: str, *, by: str = "") -> int:
+    """Drop everything said about a post that no longer exists.
+
+    A line pointing at a deleted post is a line whose only offer is a 404.
+    Follows are untouched: they are about a person, and the person is still
+    there. ``by`` narrows it as it does above.
+    """
+    if not object_id:
+        return 0
+    rows = Notification.objects.filter(object_id=object_id)
+    if by:
+        rows = rows.filter(actor_id=by)
+    removed, _ = rows.delete()
+    return removed

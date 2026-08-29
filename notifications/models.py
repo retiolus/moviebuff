@@ -1,0 +1,108 @@
+"""What somebody else did that concerns one of this server's accounts.
+
+One row per event and one *group* per pile of them: thirty people liking the
+same post is one line on the page, because a page that gave each of them a line
+of its own would be unreadable for exactly the accounts that need it most.
+
+None of this is federated. A notification is this server telling one of its own
+members something, so it has no address on the wire and no peer ever fetches
+one. The ``ap_id`` column holds the activity that *caused* it — which is what
+makes the same delivery arriving twice tell the member once.
+
+A row carries who did it, spelled out rather than pointed at. Half of these
+accounts live on other servers and some will be gone by the time the row is
+read, so the name, handle and picture are copied in the way
+:class:`fedi.models.FediReply` copies them, and for the same reason.
+"""
+
+from django.conf import settings
+from django.db import models
+
+from fedi.models import NOTE_ID_MAX
+
+# How far apart two events of the same kind, about the same thing, may be and
+# still read as one. Measured from the moment the pile was opened, never from
+# the last thing thrown on it, or a slow trickle of likes would keep one group
+# alive for months and "and 47 others" would stop meaning anything.
+GROUP_WINDOW_HOURS = 12
+
+
+class Notification(models.Model):
+    """One thing that happened to a member, filed under the pile it belongs to."""
+
+    FOLLOW = "follow"
+    ACCEPT = "accept"
+    LIKE = "like"
+    BOOST = "boost"
+    REPLY = "reply"
+    MENTION = "mention"
+    KIND_CHOICES = [
+        (FOLLOW, "Follow"),
+        (ACCEPT, "Accept"),
+        (LIKE, "Like"),
+        (BOOST, "Boost"),
+        (REPLY, "Reply"),
+        (MENTION, "Mention"),
+    ]
+
+    recipient = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="notifications"
+    )
+    kind = models.CharField(max_length=10, choices=KIND_CHOICES)
+    # The activity behind the row. Unique per member rather than outright: one
+    # answer can concern two of them at once — whoever it replies to, and
+    # whoever's post the thread hangs under — and each has to be told once.
+    ap_id = models.URLField()
+
+    actor_id = models.URLField()
+    actor_name = models.CharField(max_length=255, blank=True, default="")
+    actor_handle = models.CharField(max_length=255, blank=True, default="")
+    actor_avatar_url = models.URLField(blank=True, default="")
+    # Their page on this server. A path and not an address: a peer's profile is
+    # read here too, and both routes are reversed rather than typed.
+    actor_url = models.CharField(max_length=255, blank=True, default="")
+
+    # The post it was done to. Empty for a follow, which is about a person and
+    # not about anything written — and that emptiness is what puts every follow
+    # of the last few hours in one pile.
+    object_id = models.CharField(max_length=NOTE_ID_MAX, blank=True, default="")
+    # Where the line leads when it is followed, and the one thing it says about
+    # what was marked: a title, or the words of an answer. Both are settled as
+    # the row is written, so drawing a screenful never opens a payload.
+    subject_url = models.CharField(max_length=NOTE_ID_MAX, blank=True, default="")
+    subject_text = models.CharField(max_length=200, blank=True, default="")
+
+    # Which pile this joins. Everything read back is grouped by this column
+    # alone, so what belongs together is decided once, on the way in, where the
+    # window can be applied — and never again by a page that has to be fast.
+    group_key = models.CharField(max_length=NOTE_ID_MAX + 60)
+    # When that pile was opened. Denormalised from the pile's oldest row so the
+    # window can be tested with the one lookup the write already makes.
+    group_opened_at = models.DateTimeField()
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        indexes = [
+            # How the page is read: this member's, newest first.
+            models.Index(fields=["recipient", "-created_at"]),
+            # The same, narrowed to one kind by the filter strip.
+            models.Index(fields=["recipient", "kind", "-created_at"]),
+            # Reading a pile back once the page knows which piles it is drawing.
+            models.Index(fields=["recipient", "group_key"]),
+            # Forgetting everything that pointed at a post that no longer exists.
+            models.Index(fields=["object_id"]),
+        ]
+        constraints = [
+            # A retried delivery is a delivery, not a second event.
+            models.UniqueConstraint(
+                fields=["recipient", "ap_id"], name="one_notification_per_event"
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(group_key=""), name="notification_belongs_to_a_group"
+            ),
+        ]
+
+    def __str__(self):  # pragma: no cover - trivial
+        return f"{self.kind} for {self.recipient_id} by {self.actor_id}"

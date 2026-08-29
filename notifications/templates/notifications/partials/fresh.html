@@ -1,0 +1,15 @@
+{% load i18n %}{% comment %}
+Something arrived while this page was being read. Offered rather than inserted:
+a list that grows under the eye moves everything the reader was looking at, and
+the reader is the one who decides when to be interrupted.
+
+A link and not a button — following it reloads the list, which is also what
+marks the new arrivals read. Present and empty when there is nothing, so the
+poll has something to swap into.
+{% endcomment %}<div id="notif-fresh" class="notif-fresh"{% if oob %} hx-swap-oob="true"{% endif %}>
+    {% if count %}
+    <a class="notif-fresh-link btn btn-sm btn-primary" href="{% url 'notifications' %}{% if kind %}?kind={{ kind }}{% endif %}">
+        <i class="bi bi-arrow-up-circle me-1" aria-hidden="true"></i>{% blocktranslate count total=count %}{{ total }} new notification{% plural %}{{ total }} new notifications{% endblocktranslate %}
+    </a>
+    {% endif %}
+</div>

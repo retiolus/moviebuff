@@ -1021,6 +1021,49 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
     line-height: 1;
 }
 
+/* The icon and whatever is waiting behind it, as one piece: the count is pinned
+   to the icon's corner, so it cannot widen the tab or move the label under it.
+   Every tab carries the wrapper whether or not it has a count, or the tabs with
+   one would sit a hair lower than the rest. */
+.app-tabbar-glyph {
+    position: relative;
+    display: flex;
+    line-height: 1;
+}
+
+.app-tabbar-badge {
+    position: absolute;
+    left: 62%;
+    bottom: 58%;
+    min-width: 1rem;
+    padding: 0 0.25rem;
+    border-radius: 1rem;
+    background-color: var(--bs-danger);
+    color: #fff;
+    font-size: 0.625rem;
+    font-weight: 600;
+    line-height: 1rem;
+    text-align: center;
+}
+
+/* The same count in the wide bar, where it follows the word instead of riding
+   on the icon: there is room for it there, and a number pinned to a glyph in a
+   row of words would read as part of the next one. */
+.app-nav-badge {
+    display: inline-block;
+    min-width: 1.125rem;
+    margin-left: 0.35rem;
+    padding: 0 0.3rem;
+    border-radius: 1rem;
+    background-color: var(--bs-danger);
+    color: #fff;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    line-height: 1.125rem;
+    text-align: center;
+    vertical-align: 1px;
+}
+
 .app-tabbar-label {
     font-size: 0.6875rem;
     line-height: 1;

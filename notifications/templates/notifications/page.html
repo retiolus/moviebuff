@@ -1,0 +1,58 @@
+{% extends 'moviebuff/base.html' %}
+{% load static i18n %}
+
+{% comment %}
+What happened while a member was away. One line per pile of the same thing —
+thirty people liking one post is one line, not thirty — and the strip above
+narrows the list to one kind of thing without leaving the page or needing a
+script to do it.
+
+Opening the page is what marks it read; the lines that were new are still
+drawn as new this once, because being told what you missed is the whole point
+of coming here.
+{% endcomment %}
+
+{% block page_title %}{% translate "Notifications" %}{% endblock %}
+
+{% block head_extra %}<link href="{% static 'notifications/notifications.css' %}" rel="stylesheet">{% endblock %}
+
+{% comment %}The same poll the bar already makes, asked to bring one thing more:
+whether anything has landed under the reader since they opened this. One request
+rather than two, because a page that polls twice for one answer is a page that
+polls twice.{% endcomment %}
+{% block badge_poll_url %}{% url 'notification_count' %}?on=list&amp;kind={{ chosen }}{% endblock %}
+
+{% block content %}
+<h1 class="h4 mb-3">{% translate "Notifications" %}</h1>
+
+{% comment %}Links and not a form: each filter is a page of its own with an
+address of its own, so one can be shared, bookmarked and gone back to.{% endcomment %}
+<ul class="nav nav-pills gap-1 mb-4 notif-filters" aria-label="{% translate 'Filter notifications' %}">
+    {% for entry in filters %}
+    <li class="nav-item">
+        <a class="nav-link{% if entry.key == chosen %} active{% endif %}"
+           href="{% url 'notifications' %}{% if entry.key %}?kind={{ entry.key }}{% endif %}"
+           {% if entry.key == chosen %}aria-current="page"{% endif %}>
+            <i class="bi {{ entry.icon }} me-1" aria-hidden="true"></i>{{ entry.label }}
+        </a>
+    </li>
+    {% endfor %}
+</ul>
+
+{% if not lines %}
+<p class="text-secondary">
+    {% if chosen %}
+        {% translate "Nothing of this kind yet." %}
+        <a href="{% url 'notifications' %}">{% translate "See everything" %}</a>
+    {% else %}
+        {% translate "Nothing has happened yet. Once people follow you, or answer and mark what you post, it turns up here." %}
+    {% endif %}
+</p>
+{% endif %}
+
+{% include 'notifications/partials/fresh.html' with count=0 kind=chosen %}
+
+<ul class="list-unstyled notif-list" data-infinite-list>
+    {% include 'notifications/partials/lines.html' %}
+</ul>
+{% endblock %}

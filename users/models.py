@@ -40,6 +40,12 @@ class UserProfile(models.Model):
     website = models.URLField(max_length=200, blank=True, default="")
     gravatar_slug = models.CharField(max_length=255, blank=True, default="")
     avatar_url = models.URLField(blank=True, default="")
+    # How far down the notifications this member has read. One instant rather
+    # than a flag on every line: what the badge counts is everything newer than
+    # this, and opening the page moves it, which is the whole of the state a
+    # reader ever wanted kept. Null until the page has been opened once, and
+    # then everything counts — which is right, because nothing has been seen.
+    notifications_seen_at = models.DateTimeField(null=True, blank=True)
 
     def __str__(self):
         return f"Profile of {self.user}"

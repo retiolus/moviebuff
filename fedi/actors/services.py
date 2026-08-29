@@ -56,6 +56,12 @@ def create_following(actor: FediActor, target_actor_id: str) -> FediFollowing | 
         follower.state = FediFollower.ACCEPTED
         follower.save(update_fields=["inbox", "state"])
 
+        from notifications import services as notify
+
+        # Nothing is delivered between two accounts of this server, so this is
+        # the only place the person being followed can be told about it.
+        notify.followed(target.user, notify.local_brief(actor.user))
+
         try:
             backfill_posts(follower.id)
         except Exception:

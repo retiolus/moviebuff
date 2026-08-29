@@ -45,6 +45,59 @@ own. Two rules earn their complexity:
   it already holds rather than a second viewing. Only forwards, only a viewing the
   member already holds, and never on an import.
 
+## Notifications
+
+**/notifications** is what happened to an account while nobody was looking:
+somebody followed it, answered one of its posts, liked or shared one, named it in
+something they wrote, or accepted a follow request it sent. It makes no
+distinction between an account here and one on another server — a like from the
+desk next door and a like from Mastodon are the same line — because to the person
+reading them they are the same event.
+
+**Lines are piles, not events.** Everything of one kind, about one post, that
+happened within twelve hours of the first of them is one line: three faces, a
+sentence, and a count for the rest. The window is measured from the moment the
+pile opened rather than from the last thing thrown on it, so a slow trickle of
+likes cannot keep one line alive for a month and "and 47 others" goes on meaning
+something. Past the window a new pile opens, and the old one keeps its place in
+the past where it happened.
+
+**It keeps up while the page sits open.** The count in the bar is refreshed by a
+poll every forty-five seconds, and only while the tab is actually being looked at
+— a browser with sixty tabs open must not be sixty requests a minute. A poll and
+not a stream on purpose: a stream is a connection held open per reader, which on
+a phone that sleeps is a connection dropped and remade all day, and a minute is
+the right order of magnitude for "somebody liked your review". The same request
+does both jobs on the notifications page, where it also asks whether anything has
+landed under the reader; what has is **offered** rather than inserted, because a
+list that grows under the eye moves everything the reader was looking at. Nothing
+is pushed to a device that is not on the page — see the gap below.
+
+**Read is one instant, not a flag on every line.** The badge counts the piles
+newer than the last time the page was opened, and opening it moves the mark —
+after the page has been drawn, so what was new is still shown as new that once.
+Reading further back down the list does not move it: scrolling into last month is
+not being told about it.
+
+**A mention is read and not kept.** An answer to one of this server's posts is
+stored, because it belongs under the post. A note that answers nothing and only
+names somebody is not: it is the one thing a stranger's server can send that
+concerns a member and hangs from nothing here, and storing it would make writing
+somebody's name a way of writing into this server's tables. What is kept is a
+line of it and the address it was written at, and the note stays whole where its
+author put it. Both a `Mention` tag and addressing are required — a note that
+names somebody without addressing them is talking *about* them.
+
+**No system notifications.** Nothing reaches a phone or a desktop while MovieBuff
+is closed: there is no Web Push, no VAPID key, no subscription, and the service
+worker handles no `push` event. The page has to be open.
+
+**Nothing outlives what it is about.** A like taken back, an answer withdrawn, a
+post deleted, an account that its own server says is gone: each takes its lines
+with it. A `Delete` arriving from a peer only clears what that same peer raised,
+because a signature says who is speaking and nothing about what they may take
+down.
+
 ## Outside scores and the record on a title
 
 A title's page carries a strip of outside scores beside the members' own —
