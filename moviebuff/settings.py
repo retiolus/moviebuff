@@ -93,6 +93,9 @@ INSTALLED_APPS = [
     "tv",
     "imports",
     "connections",
+    # After "fedi": what raises a notification lives there, and this reads its
+    # models to say who did what.
+    "notifications",
     "moviebuff",
     "django.contrib.admin",
     "django.contrib.auth",
