@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-29 15:05+0200\n"
+"POT-Creation-Date: 2026-08-29 22:54+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1426,6 +1426,11 @@ msgid "Rating"
 msgstr ""
 
 #: moviebuff/shelves.py
+#: moviebuff/templates/moviebuff/components/rating_badges.html
+msgid "TMDB rating"
+msgstr ""
+
+#: moviebuff/shelves.py
 msgid "Length"
 msgstr ""
 
@@ -1578,10 +1583,6 @@ msgstr ""
 
 #: moviebuff/templates/moviebuff/components/rating_badges.html
 msgid "IMDb rating"
-msgstr ""
-
-#: moviebuff/templates/moviebuff/components/rating_badges.html
-msgid "TMDB rating"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/components/rating_badges.html

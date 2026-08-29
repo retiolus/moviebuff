@@ -9,14 +9,16 @@ from django.utils import timezone
 
 from moviebuff.shelves import (
     RATING,
+    TMDB_RATING,
     WATCHED,
     WATCHLIST,
     arrange,
     arrangement,
     watched_cards,
+    watchlist_cards,
 )
-from movies.models import Movie, Watched
-from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch
+from movies.models import Movie, Watched, Watchlist
+from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch, TvWatchlist
 
 
 def _titles(cards):
@@ -247,3 +249,112 @@ class ShelfPageTests(TestCase):
 
         self.assertIn("sort=title", body)
         self.assertIn("order=desc", body)
+
+
+class TwoGradesTests(TestCase):
+    """The grade the account gave, and the one the catalogue holds. Not the same."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user(username="alice", password="pwd")
+
+    def setUp(self):
+        self.requests = RequestFactory()
+
+    def read(self, query, shelf):
+        return arrangement(self.requests.get(f"/?{query}"), shelf)
+
+    def offered(self, shelf):
+        return [option["key"] for option in self.read("", shelf)["options"]]
+
+    def test_a_watchlist_is_offered_the_grade_the_catalogue_holds(self):
+        # The one ordering a watchlist is actually for: what is the best thing
+        # here that I have not seen yet.
+        self.assertIn(TMDB_RATING, self.offered(WATCHLIST))
+        self.assertEqual(self.read("sort=tmdb", WATCHLIST)["sort"], TMDB_RATING)
+
+    def test_a_watched_shelf_is_offered_both_and_they_are_named_apart(self):
+        offered = self.offered(WATCHED)
+
+        self.assertIn(RATING, offered)
+        self.assertIn(TMDB_RATING, offered)
+        named = {key: str(label) for key, label in self.labels(WATCHED).items()}
+        self.assertNotEqual(named[RATING], named[TMDB_RATING])
+
+    def labels(self, shelf):
+        return {option["key"]: option["label"] for option in self.read("", shelf)["options"]}
+
+    def test_a_grade_opens_on_the_best_rather_than_the_worst(self):
+        self.assertTrue(self.read("sort=tmdb", WATCHLIST)["descending"])
+
+    def test_a_film_carries_the_grade_the_catalogue_holds(self):
+        movie = Movie.objects.create(title="Heat", tmdb_poster_path="/h.jpg", tmdb_vote_average=7.8)
+        Watchlist.objects.create(user=self.user, movie=movie)
+
+        self.assertEqual(watchlist_cards(self.user)[0]["tmdb_rating"], 7.8)
+
+    def test_a_series_carries_it_too(self):
+        show = TvShow.objects.create(
+            tmdb_id=9, title="Severance", tmdb_poster_path="/s.jpg", tmdb_vote_average=8.4
+        )
+        TvWatchlist.objects.create(user=self.user, show=show)
+
+        self.assertEqual(watchlist_cards(self.user)[0]["tmdb_rating"], 8.4)
+
+    def test_a_watchlist_reads_by_the_catalogue_best_first(self):
+        for title, score in (("Middling", 6.0), ("Loved", 8.9), ("Panned", 3.1)):
+            Watchlist.objects.create(
+                user=self.user,
+                movie=Movie.objects.create(
+                    title=title, tmdb_poster_path="/x.jpg", tmdb_vote_average=score
+                ),
+            )
+
+        read = arrange(watchlist_cards(self.user), {"sort": TMDB_RATING, "descending": True})
+
+        self.assertEqual(_titles(read), ["Loved", "Middling", "Panned"])
+
+    def test_a_title_the_catalogue_has_not_scored_sits_at_the_end_either_way(self):
+        for title, score in (("Scored", 7.0), ("Unscored", None)):
+            Watchlist.objects.create(
+                user=self.user,
+                movie=Movie.objects.create(
+                    title=title, tmdb_poster_path="/x.jpg", tmdb_vote_average=score
+                ),
+            )
+
+        cards = watchlist_cards(self.user)
+        for descending in (True, False):
+            with self.subTest(descending=descending):
+                read = arrange(cards, {"sort": TMDB_RATING, "descending": descending})
+                # Nobody having scored it does not make it the worst film there is.
+                self.assertEqual(_titles(read)[-1], "Unscored")
+
+    def test_the_two_orderings_are_not_the_same_ordering(self):
+        loved_by_us = Movie.objects.create(
+            title="Ours", tmdb_poster_path="/o.jpg", tmdb_vote_average=4.0
+        )
+        loved_by_them = Movie.objects.create(
+            title="Theirs", tmdb_poster_path="/t.jpg", tmdb_vote_average=9.0
+        )
+        now = timezone.now()
+        Watched.objects.create(user=self.user, movie=loved_by_us, watched_date=now, rating=5.0)
+        Watched.objects.create(user=self.user, movie=loved_by_them, watched_date=now, rating=1.0)
+
+        cards = watched_cards(self.user)
+        mine = arrange(cards, {"sort": RATING, "descending": True})
+        theirs = arrange(cards, {"sort": TMDB_RATING, "descending": True})
+
+        self.assertEqual(_titles(mine), ["Ours", "Theirs"])
+        self.assertEqual(_titles(theirs), ["Theirs", "Ours"])
+
+    def test_the_control_offers_it_on_a_watchlist_page(self):
+        movie = Movie.objects.create(title="Heat", tmdb_poster_path="/h.jpg", tmdb_vote_average=7.8)
+        Watchlist.objects.create(user=self.user, movie=movie)
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse("actor", args=["alice"]) + "?tab=watchlist")
+
+        self.assertContains(response, 'value="tmdb"')
+        # And still not the one nobody on a watchlist has given.
+        self.assertNotContains(response, 'value="rating"')
