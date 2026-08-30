@@ -770,6 +770,27 @@ def _ticked(user, seasons):
     )
 
 
+def _claimed_whole_on(user, subject):
+    """Return the day the member's word puts the whole of ``subject`` behind them.
+
+    Not simply the day a viewing was filed on it. Every mark writes one — it is
+    what federates — including the mark that carries a picker, and somebody who
+    ticks the first thirteen seasons of a twenty-two season series in one save
+    answered the boxes in front of them; they did not declare the series finished.
+    Read as a claim on the whole, that viewing filled the bar to four hundred of
+    four hundred, above a card still reading "under way" and a season list showing
+    nine seasons with nothing seen in them.
+
+    The standing is the word. It says watched when the member typed it — a series
+    logged from a list that named no episodes, which is the case this rule exists
+    for — or when the count of what is ticked agrees, and only then may a mark
+    speak for the episodes nobody ticked one by one.
+    """
+    if progress_state(user, subject) != TvProgress.WATCHED:
+        return None
+    return marked_watched_on(user, subject)
+
+
 def _progress_under(user, subject):
     """Return how many episodes of ``subject`` count as watched.
 
@@ -778,13 +799,14 @@ def _progress_under(user, subject):
     of them, and reading that as "none seen" contradicts the word on the shelf
     right above it. A mark therefore claims everything that had come out on the
     day it was made — never anything that had not, so a run still airing is not
-    counted as seen to its end.
+    counted as seen to its end, and never at all unless the standing says the
+    whole thing is watched (see :func:`_claimed_whole_on`).
     """
     seasons = _seasons_under(user, subject)
     if not user.is_authenticated or seasons is None:
         return 0
     ticked = _ticked(user, seasons)
-    mark = marked_watched_on(user, subject)
+    mark = _claimed_whole_on(user, subject)
     if mark is None:
         return ticked
     return max(ticked, _out_by(seasons, timezone.localtime(mark).date(), count_undated=False))
@@ -795,12 +817,14 @@ def new_episodes_for(user, subject):
 
     The difference between what is out now and what the mark speaks for. An
     episode still to come is not in it — nobody is behind on a thing that has
-    not happened — and a subject nobody marked has nothing to be late for.
+    not happened — and a subject nobody marked has nothing to be late for. Nor
+    has one somebody is still working through: they are not behind on the rest
+    of it, they simply have not finished, which the bar already says.
     """
     seasons = _seasons_under(user, subject)
     if seasons is None:
         return 0
-    mark = marked_watched_on(user, subject)
+    mark = _claimed_whole_on(user, subject)
     if mark is None:
         return 0
     out_now = _out_by(seasons, timezone.localdate(), count_undated=True)
