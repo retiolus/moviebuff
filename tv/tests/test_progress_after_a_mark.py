@@ -13,8 +13,8 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from tv.models import TvEpisode, TvSeason, TvShow, TvWatch
-from tv.selectors import new_episodes_for, show_progress
+from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch
+from tv.selectors import new_episodes_for, progress_state, season_progress, show_progress
 from tv.services import set_watched
 
 MARK = datetime.datetime(2025, 4, 6, tzinfo=datetime.UTC)
@@ -113,3 +113,79 @@ class ProgressAfterAMarkTests(TestCase):
         self.assertContains(response, "History")
         self.assertContains(response, reverse("tv_delete_watch", args=[TvWatch.objects.get().id]))
         self.assertContains(response, reverse("tv_clear_progress", args=["show", self.show.id]))
+
+
+class AMarkThatCameWithAPickerTests(TestCase):
+    """What a mark says when the same save named the episodes it stands for.
+
+    The bar on a long-running series read four hundred of four hundred the moment
+    a member saved the picker with its first thirteen seasons ticked: the mark
+    that goes out to the peers was being read as a claim on everything that had
+    aired, over a card that still said "under way" and a season list showing nine
+    seasons with nothing seen in them.
+    """
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_user("bob", password="pwd")
+        self.client.force_login(self.user)
+        self.show = TvShow.objects.create(tmdb_id=1433, title="American Dad!")
+        self.seen = self.season(1)
+        self.unseen = self.season(2)
+
+    def season(self, number):
+        season = TvSeason.objects.create(
+            show=self.show,
+            season_number=number,
+            episode_count=3,
+            air_date=datetime.date(2004 + number, 9, 1),
+        )
+        for episode_number in (1, 2, 3):
+            TvEpisode.objects.create(
+                season=season,
+                episode_number=episode_number,
+                air_date=datetime.date(2004 + number, 9, episode_number),
+            )
+        return season
+
+    def mark_the_boxes_ticked(self, episodes):
+        set_watched(self.user, self.show, episodes_watched=list(episodes))
+
+    def test_a_series_counts_the_boxes_and_not_the_whole_run(self):
+        self.mark_the_boxes_ticked(self.seen.episodes.all())
+
+        self.assertEqual(show_progress(self.user, self.show), (3, 6))
+
+    def test_the_standing_underneath_stays_under_way(self):
+        self.mark_the_boxes_ticked(self.seen.episodes.all())
+
+        self.assertEqual(progress_state(self.user, self.show), TvProgress.WATCHING)
+
+    def test_nobody_is_behind_on_a_series_they_have_not_finished(self):
+        # The nudge counts what aired since a member said they were done. Somebody
+        # halfway through is not late for the other half; the bar says where they
+        # are, and saying it twice over would only contradict itself.
+        self.mark_the_boxes_ticked(self.seen.episodes.all())
+
+        self.assertEqual(new_episodes_for(self.user, self.show), 0)
+
+    def test_the_page_reads_the_bar_the_same_way(self):
+        self.mark_the_boxes_ticked(self.seen.episodes.all())
+
+        body = self.client.get(self.show.get_absolute_url()).content.decode()
+
+        self.assertIn("3 of 6 episodes", body)
+        self.assertNotIn("6 of 6 episodes", body)
+        self.assertNotIn("new episodes since you marked", body)
+
+    def test_the_last_boxes_ticked_finish_it_after_all(self):
+        self.mark_the_boxes_ticked(self.seen.episodes.all())
+
+        self.mark_the_boxes_ticked(TvEpisode.objects.filter(season__show=self.show))
+
+        self.assertEqual(show_progress(self.user, self.show), (6, 6))
+        self.assertEqual(progress_state(self.user, self.show), TvProgress.WATCHED)
+
+    def test_a_season_counts_its_own_boxes_too(self):
+        set_watched(self.user, self.seen, episodes_watched=list(self.seen.episodes.all()[:2]))
+
+        self.assertEqual(season_progress(self.user, self.seen), (2, 3))
