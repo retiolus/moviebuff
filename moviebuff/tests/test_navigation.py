@@ -126,10 +126,11 @@ class WhereAmITests(TestCase):
         self.assertFalse(current["library"])
         self.assertFalse(current["feed"])
 
-    def test_either_scope_of_the_feed_lights_the_feed(self):
+    def test_any_scope_of_the_feed_lights_the_feed(self):
         for path, url_name in (
             (reverse("subscribed_timeline"), "subscribed_timeline"),
             (reverse("local_timeline"), "local_timeline"),
+            (reverse("network_timeline"), "network_timeline"),
         ):
             with self.subTest(path=path):
                 self.assertTrue(self.bar_for(path, url_name)["feed"])

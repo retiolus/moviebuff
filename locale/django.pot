@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-29 23:02+0200\n"
+"POT-Creation-Date: 2026-08-31 22:56+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -575,7 +575,23 @@ msgid "This server"
 msgstr ""
 
 #: fedi/templates/fedi/feed.html
+msgid "Every server"
+msgstr ""
+
+#: fedi/templates/fedi/feed.html
 msgid "Accounts you follow"
+msgstr ""
+
+#: fedi/templates/fedi/feed.html
+msgid "Your posts are in this feed. Leave them out."
+msgstr ""
+
+#: fedi/templates/fedi/feed.html
+msgid "Your posts are left out of this feed. Show them too."
+msgstr ""
+
+#: fedi/templates/fedi/feed.html
+msgid "My posts"
 msgstr ""
 
 #: fedi/templates/fedi/feed.html
@@ -588,6 +604,10 @@ msgstr ""
 
 #: fedi/templates/fedi/feed.html
 msgid "Be the first"
+msgstr ""
+
+#: fedi/templates/fedi/feed.html
+msgid "Nothing has been posted here, and no other server has sent anything."
 msgstr ""
 
 #: fedi/templates/fedi/feed.html
@@ -3069,6 +3089,11 @@ msgstr[1] ""
 
 #: users/templates/users/profile_search_results.html
 #, python-format
+msgid "No answer from %(unreachable)s"
+msgstr ""
+
+#: users/templates/users/profile_search_results.html
+#, python-format
 msgid "Nobody found for “%(query)s”"
 msgstr ""
 
@@ -3087,6 +3112,13 @@ msgid "%(counter)s following"
 msgid_plural "%(counter)s following"
 msgstr[0] ""
 msgstr[1] ""
+
+#: users/templates/users/profile_search_results.html
+#, python-format
+msgid ""
+"That server did not answer, so nothing can be said about “%(query)s” yet. "
+"The account may well be there — try again in a few minutes."
+msgstr ""
 
 #: users/templates/users/profile_search_results.html
 msgid ""

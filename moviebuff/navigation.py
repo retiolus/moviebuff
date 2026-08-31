@@ -97,7 +97,7 @@ PRIMARY_NAV_ITEMS: tuple[NavItem, ...] = (
         url_name="subscribed_timeline",
         icon="bi-broadcast",
         audience=MEMBERS,
-        current_on=("local_timeline",),
+        current_on=("local_timeline", "network_timeline"),
     ),
     NavItem(
         key="feed",

@@ -14,7 +14,7 @@ import datetime
 import requests
 from django.conf import settings
 from django.core.cache import cache
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
 from django.db.models import Count, Max
 from django.utils import timezone
 
@@ -626,19 +626,26 @@ def quick_watch(user, subject, *, source=SOURCE_MANUAL, source_ref=""):
         # One at a time is a run, and a run raises one note between them all —
         # see :class:`~tv.models.TvWatchSession`. The standing is counted before
         # the run is settled, because the note the run raises reads it.
-        session = open_watch_session(user, subject, watched_date)
-        entry = TvWatch.objects.create(
-            user=user,
-            episode=subject,
-            watched_date=watched_date,
-            session=session,
-            source=source,
-            source_ref=source_ref,
-        )
-        _take_back_giving_up(user, subject)
-        recompute_progress(user, subject)
-        carry_completion_up(user, subject)
-        settle_watch_session(session, watched_date)
+        #
+        # All of it in one transaction, because the hold
+        # :func:`open_watch_session` takes on the run lasts as long as the
+        # transaction that took it and no longer. Ending it before the tick is
+        # written and the run settled would let a second tick in at exactly the
+        # moment the count is being read, which is the count the note publishes.
+        with transaction.atomic():
+            session = open_watch_session(user, subject, watched_date)
+            entry = TvWatch.objects.create(
+                user=user,
+                episode=subject,
+                watched_date=watched_date,
+                session=session,
+                source=source,
+                source_ref=source_ref,
+            )
+            _take_back_giving_up(user, subject)
+            recompute_progress(user, subject)
+            carry_completion_up(user, subject)
+            settle_watch_session(session, watched_date)
         return entry
     _tick_episodes(user, released_episodes_under(subject), watched_date, source=source)
     entry = TvWatch.objects.create(
@@ -667,22 +674,53 @@ def open_watch_session(user, episode, when):
 
     Scoped to the series: two series watched the same evening are two runs, and
     the note each raises is about its own.
+
+    Two ticks can arrive at once — a media server marking a season played sends an
+    event per episode in the same second, and the workers reading them run side by
+    side — so finding the run and opening one are not two moments a member's
+    evening can be split across. The row is held while this decides, and where a
+    hold is not enough because there is no row yet, the constraint on open runs is
+    what settles which of the two writers opened the evening; the other joins it
+    rather than publishing a second post about the same sitting.
     """
     series = episode.season.show
-    session = (
-        TvWatchSession.objects.filter(
-            user=user, series=series, last_tick_at__gte=when - BINGE_WINDOW
-        )
-        .order_by("-last_tick_at")
-        .first()
-    )
-    if session is not None:
-        return session
-    # Its subject stands at the episode until the first tick settles it; the row
-    # has to name something, and one episode is what a run of one is about.
-    return TvWatchSession.objects.create(
-        user=user, series=series, episode=episode, last_tick_at=when
-    )
+    with transaction.atomic():
+        session = _open_run(user, series)
+        if session is not None:
+            if session.last_tick_at >= when - BINGE_WINDOW:
+                return session
+            # The window has shut, so the run is over and says so — which is also
+            # what frees the place the new one is about to take.
+            session.closed_at = when
+            session.save(update_fields=["closed_at"])
+        try:
+            # Its subject stands at the episode until the first tick settles it;
+            # the row has to name something, and one episode is what a run of one
+            # is about.
+            with transaction.atomic():
+                return TvWatchSession.objects.create(
+                    user=user, series=series, episode=episode, last_tick_at=when
+                )
+        except IntegrityError:
+            # Somebody opened the evening between the read above and this insert.
+            # Theirs is the run this tick belongs to, and the constraint is the
+            # only thing that was ever in a position to say so.
+            return _open_run(user, series)
+
+
+def _open_run(user, series):
+    """Return the member's open run on this series, held against a second writer.
+
+    The hold is what makes the read worth anything: without it two ticks landing
+    together read the same run and settle over each other, and the note ends up
+    counting whichever of them the database happened to answer second. SQLite has
+    no row locks and no second writer to defend against — one process, one
+    connection — so it reads plainly there.
+    """
+    runs = TvWatchSession.objects.filter(user=user, series=series, closed_at__isnull=True)
+    if connection.features.has_select_for_update:
+        runs = runs.select_for_update()
+    return runs.order_by("-last_tick_at").first()
 
 
 def settle_watch_session(session, when):

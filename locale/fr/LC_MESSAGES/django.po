@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-29 23:02+0200\n"
+"POT-Creation-Date: 2026-08-31 22:56+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -643,8 +643,24 @@ msgid "This server"
 msgstr "Ce serveur"
 
 #: fedi/templates/fedi/feed.html
+msgid "Every server"
+msgstr "Tous les serveurs"
+
+#: fedi/templates/fedi/feed.html
 msgid "Accounts you follow"
 msgstr "Comptes que vous suivez"
+
+#: fedi/templates/fedi/feed.html
+msgid "Your posts are in this feed. Leave them out."
+msgstr "Vos publications sont dans ce fil. Les retirer."
+
+#: fedi/templates/fedi/feed.html
+msgid "Your posts are left out of this feed. Show them too."
+msgstr "Vos publications ne sont pas dans ce fil. Les afficher aussi."
+
+#: fedi/templates/fedi/feed.html
+msgid "My posts"
+msgstr "Mes publications"
 
 #: fedi/templates/fedi/feed.html
 msgid "What people here are watching"
@@ -657,6 +673,11 @@ msgstr "Personne ici n’a encore enregistré de film."
 #: fedi/templates/fedi/feed.html
 msgid "Be the first"
 msgstr "Soyez le premier"
+
+#: fedi/templates/fedi/feed.html
+msgid "Nothing has been posted here, and no other server has sent anything."
+msgstr ""
+"Rien n’a été publié ici, et aucun autre serveur n’a envoyé quoi que ce soit."
 
 #: fedi/templates/fedi/feed.html
 msgid "The accounts you follow have not posted anything."
@@ -3257,6 +3278,11 @@ msgstr[1] "%(counter)s comptes"
 
 #: users/templates/users/profile_search_results.html
 #, python-format
+msgid "No answer from %(unreachable)s"
+msgstr "Pas de réponse de %(unreachable)s"
+
+#: users/templates/users/profile_search_results.html
+#, python-format
 msgid "Nobody found for “%(query)s”"
 msgstr "Aucun compte trouvé pour « %(query)s »"
 
@@ -3275,6 +3301,15 @@ msgid "%(counter)s following"
 msgid_plural "%(counter)s following"
 msgstr[0] "%(counter)s abonnement"
 msgstr[1] "%(counter)s abonnements"
+
+#: users/templates/users/profile_search_results.html
+#, python-format
+msgid ""
+"That server did not answer, so nothing can be said about “%(query)s” yet. "
+"The account may well be there — try again in a few minutes."
+msgstr ""
+"Ce serveur n’a pas répondu : il n’y a donc rien à dire sur « %(query)s » pour "
+"l’instant. Le compte existe peut-être — réessayez dans quelques minutes."
 
 #: users/templates/users/profile_search_results.html
 msgid ""

@@ -74,6 +74,7 @@ class EveryPageTests(TestCase):
             reverse("register"),
             reverse("local_timeline"),
             reverse("subscribed_timeline"),
+            reverse("network_timeline"),
             reverse("search"),
             reverse("actor", args=["alice"]),
             reverse("actor", args=["alice"]) + "?tab=watched",

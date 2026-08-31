@@ -36,7 +36,7 @@ from fedi.selectors import (
     reactions_for,
     replies_under,
 )
-from fedi.services.webfinger import discover_actor
+from fedi.services.webfinger import ServerUnreachable, discover_actor
 from fedi.utils import AP_CONTEXT, ap_actor, enqueue_fanout
 from fedi.utils_remote import (
     local_movie_id,
@@ -267,9 +267,16 @@ def search_profiles(request, query=None):
             )
 
     # Discover remote actor via WebFinger when no local data exist
+    unreachable = ""
     if not results and username and host:
         try:
             actor_id, actor_data, display_name, avatar_url = discover_actor(username, host)
+        except ServerUnreachable:
+            # The account may well be there; the server that would say so is
+            # not answering. Reporting that nobody was found would be this
+            # server putting words in another one's mouth.
+            unreachable = host
+            actor_id = None
         except Http404:
             actor_id = None
         if actor_id:
@@ -298,7 +305,9 @@ def search_profiles(request, query=None):
             )
 
     return render(
-        request, "users/profile_search_results.html", {"results": results, "query": query}
+        request,
+        "users/profile_search_results.html",
+        {"results": results, "query": query, "unreachable": unreachable},
     )
 
 
@@ -652,6 +661,26 @@ def set_language(request):
     # it — a flash message — is translated as it is written, so switch now.
     translation.activate(language or settings.LANGUAGE_CODE)
     return set_language_cookie(redirect(target), language)
+
+
+@require_POST
+@login_required
+def set_feed_own_posts(request):
+    """Put a member's own posts in the feed of the accounts they follow, or take them out."""
+    profile = get_or_create_profile(request.user)
+    wanted = request.POST.get("show_own") == "1"
+    if profile.feed_shows_own_posts != wanted:
+        profile.feed_shows_own_posts = wanted
+        profile.save(update_fields=["feed_shows_own_posts"])
+    # As above: `next` arrives from the form, and a redirect that trusts it is
+    # an open redirect. The feed is where the switch is, so it is where a
+    # request that names anywhere else lands.
+    target = request.POST.get("next") or ""
+    if not url_has_allowed_host_and_scheme(
+        target, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    ):
+        target = reverse("subscribed_timeline")
+    return redirect(target)
 
 
 FEDERATION_SWITCHES = (

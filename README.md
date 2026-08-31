@@ -26,6 +26,10 @@ A viewing logged here is an ordinary post — it travels, and it stays yours.
 - **Follow anyone, anywhere.** Follows, likes, boosts and replies cross server
   boundaries. Reviews from accounts you follow appear on the local page of the
   film they are about, beside the ones written here.
+- **One feed, three ways to read it.** The accounts you follow, everyone
+  posting on this server, or every server this one has heard from — that last
+  one holding what reached us from anywhere, followed or not. Your own posts
+  are in it; the feed of accounts you follow leaves them out until you ask.
 - **Shelves worth browsing.** Watched and watchlist, ordered and filtered by
   decade or genre — the same grid for your own account, someone else's, and one
   on another server.

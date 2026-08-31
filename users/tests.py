@@ -4,6 +4,7 @@ from unittest.mock import Mock, patch
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.http import Http404
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -15,6 +16,7 @@ from fedi.models import (
     FediRemoteActivity,
     FediRemoteActor,
 )
+from fedi.services.webfinger import ServerUnreachable
 from fedi.tests.fakes import actor_response, resolving_publicly
 from movies.models import Movie, Watched, Watchlist
 
@@ -84,6 +86,50 @@ class ProfileToggleTests(TestCase):
         self.client.post(url, {"tab": "account", "gravatar_slug": ""})
         profile.refresh_from_db()
         self.assertFalse(profile.progress_includes_specials)
+
+
+@override_settings(
+    ACTIVITYPUB_ENABLED=True,
+    ACTIVITYPUB_DOMAIN="https://example.com",
+    ROOT_URLCONF="moviebuff.urls",
+)
+class FeedOwnPostsSwitchTests(TestCase):
+    """The switch the feed carries: what it writes, and where it comes back to."""
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username="switcher", password="pwd", email="s@example.com"
+        )
+        self.client.force_login(self.user)
+
+    def switch(self, **fields):
+        return self.client.post(reverse("set_feed_own_posts"), fields)
+
+    def test_the_choice_is_kept_on_the_account(self):
+        self.switch(show_own="1", next=reverse("subscribed_timeline"))
+        profile = self.user.userprofile
+        profile.refresh_from_db()
+        self.assertTrue(profile.feed_shows_own_posts)
+
+        self.switch(show_own="0", next=reverse("subscribed_timeline"))
+        profile.refresh_from_db()
+        self.assertFalse(profile.feed_shows_own_posts)
+
+    def test_it_comes_back_to_the_feed_as_it_was_being_read(self):
+        response = self.switch(show_own="1", next="/subscribed?page=2")
+        self.assertEqual(response["Location"], "/subscribed?page=2")
+
+    def test_next_may_not_leave_this_site(self):
+        response = self.switch(show_own="1", next="https://evil.example/")
+        self.assertEqual(response["Location"], reverse("subscribed_timeline"))
+
+    def test_a_visitor_cannot_write_to_an_account(self):
+        self.client.logout()
+
+        response = self.switch(show_own="1")
+
+        self.assertEqual(response.status_code, 302)
+        self.assertIn(reverse("login"), response["Location"])
 
 
 @override_settings(
@@ -283,6 +329,21 @@ class ProfileSearchTests(TestCase):
         resp = self.client.get(url, {"q": "@alice@remote"})
         self.assertContains(resp, reverse("remote_profile", args=["remote", "alice"]))
         self.assertNotContains(resp, 'target="_blank"')
+
+    @patch("users.views.discover_actor")
+    def test_a_server_that_did_not_answer_is_not_an_account_that_is_not_there(self, mock_discover):
+        """Nobody was asked, so nobody can be said to be missing."""
+        mock_discover.side_effect = ServerUnreachable
+        resp = self.client.get(reverse("search"), {"q": "@erin@remote.example"})
+        self.assertContains(resp, "No answer from remote.example")
+        self.assertNotContains(resp, "Nobody found")
+
+    @patch("users.views.discover_actor")
+    def test_a_server_saying_it_has_nobody_is_reported_as_nobody(self, mock_discover):
+        mock_discover.side_effect = Http404
+        resp = self.client.get(reverse("search"), {"q": "@erin@remote.example"})
+        self.assertContains(resp, "Nobody found")
+        self.assertNotContains(resp, "No answer from")
 
     @patch("users.views.discover_actor")
     def test_search_webfinger_discovery(self, mock_discover):
