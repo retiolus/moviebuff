@@ -745,6 +745,14 @@ class TvWatchSession(SubjectMixin, models.Model):
     # the newest tick: a tick can be deleted, and a run must not reopen because of
     # it.
     last_tick_at = models.DateTimeField()
+    # When the run stopped taking ticks, or null while it is still taking them.
+    # The window is what decides it, but a window is a comparison and a comparison
+    # is not something a database can hold anybody to: this column is, and the
+    # constraint below leans on it so that one run per member and series stands
+    # open at a time. Written by the next tick to arrive rather than by a clock —
+    # nothing else is watching, and a run nobody has added to has not ended, it is
+    # merely over.
+    closed_at = models.DateTimeField(null=True, blank=True)
     # Federation linkage, as every other note-bearing row keeps it.
     fedi_review_uuid = models.UUIDField(null=True, blank=True, editable=False)
     ap_object_id = models.URLField(blank=True, default="", editable=False)
@@ -762,6 +770,17 @@ class TvWatchSession(SubjectMixin, models.Model):
         constraints = [
             models.CheckConstraint(
                 condition=_exactly_one_subject(), name="tv_watch_session_one_subject"
+            ),
+            # An evening is one run, and this is what makes that true of the
+            # database rather than of the code that reads it. A media server
+            # marking a season played sends an event per episode in the same
+            # second; two workers reading "no run open" at the same instant used
+            # to open one each and publish two posts for one evening, and nothing
+            # afterwards could tell they were the same sitting.
+            models.UniqueConstraint(
+                fields=["user", "series"],
+                condition=models.Q(closed_at__isnull=True),
+                name="uniq_tv_watch_session_open",
             ),
         ]
         indexes = [

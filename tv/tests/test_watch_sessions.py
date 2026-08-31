@@ -12,13 +12,17 @@ three hours late is worse than a journal that grows, and rewriting is what
 ActivityPub's Update is for.
 """
 
+import threading
 from datetime import timedelta
+from unittest import mock, skipUnless
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase, override_settings
+from django.db import IntegrityError, connection, connections, transaction
+from django.test import TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
 
 from fedi.models import FediActivity
+from tv import services
 from tv.models import TvEpisode, TvSeason, TvShow, TvWatch, TvWatchSession
 from tv.services import BINGE_WINDOW, leave_watch_session, quick_watch, set_watched
 
@@ -144,6 +148,68 @@ class WatchSessionTests(TestCase):
 
         self.assertEqual(TvWatchSession.objects.filter(user=self.user).count(), 2)
         self.assertEqual(self.notes().count(), 2)
+
+    # --- Two ticks landing at the same instant ------------------------------
+
+    def test_the_database_refuses_a_second_open_run_on_one_series(self):
+        quick_watch(self.user, self.e1[0])
+
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            TvWatchSession.objects.create(
+                user=self.user,
+                series=self.show,
+                episode=self.e1[1],
+                last_tick_at=timezone.now(),
+            )
+
+    def test_a_writer_that_saw_no_run_joins_the_one_that_won(self):
+        """The race itself: a tick reads "nothing open" after another has opened it.
+
+        Two events for the same series arrive in the same second and two workers
+        read the runs table before either has written to it. The second writer's
+        read is blind here, which is exactly what its transaction would see, and
+        what it must not do is publish a second post about the same evening.
+        """
+        quick_watch(self.user, self.e1[0])
+        reads = []
+        honest = services._open_run
+
+        def blind_the_first_read(user, series):
+            reads.append(None)
+            return None if len(reads) == 1 else honest(user, series)
+
+        with mock.patch.object(services, "_open_run", blind_the_first_read):
+            quick_watch(self.user, self.e1[1])
+
+        run = self.session()
+        self.assertEqual(TvWatchSession.objects.filter(user=self.user).count(), 1)
+        self.assertEqual(self.notes().count(), 1)
+        self.assertEqual(run.ticks.count(), 2)
+        self.assertEqual(run.season_id, self.s1.pk)
+        self.assertIn("Watched 2 episodes of", self.note()["content"])
+
+    def test_a_run_the_window_has_left_behind_says_it_is_closed(self):
+        quick_watch(self.user, self.e1[0])
+        first = self.session()
+        self.close_the_window()
+
+        quick_watch(self.user, self.e1[1])
+
+        first.refresh_from_db()
+        self.assertIsNotNone(first.closed_at)
+        self.assertEqual(
+            TvWatchSession.objects.filter(user=self.user, closed_at__isnull=True).count(), 1
+        )
+
+    def test_an_emptied_run_leaves_the_place_open_again(self):
+        quick_watch(self.user, self.e1[0])
+        TvWatch.objects.get(user=self.user, episode=self.e1[0]).delete()
+
+        quick_watch(self.user, self.e1[1])
+
+        self.assertEqual(
+            TvWatchSession.objects.filter(user=self.user, closed_at__isnull=True).count(), 1
+        )
 
     # --- Saying something about one episode --------------------------------
 
@@ -289,3 +355,50 @@ class GradingAnEpisodeTakesItOutOfTheRunTests(TestCase):
         run = TvWatchSession.objects.get(user=self.user)
         counted = run.ticks.values_list("episode_id", flat=True)
         self.assertNotIn(self.episodes[1].pk, counted)
+
+
+@skipUnless(
+    connection.features.has_select_for_update,
+    "the hold this proves is a row lock, and SQLite has none",
+)
+class TicksLandingTogetherTests(TransactionTestCase):
+    """Two workers, one series, the same instant — the case one connection cannot stage.
+
+    A media server marking a season played posts an event per episode in the same
+    second, and the workers that read them run side by side. Every other test here
+    runs on a single connection, where finding the run and holding it look alike;
+    this one opens two and lets them race.
+    """
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_user("alice", password="pwd")
+        self.show = TvShow.objects.create(tmdb_id=1, title="The Leftovers")
+        self.season = TvSeason.objects.create(show=self.show, season_number=1, episode_count=2)
+        self.episodes = [
+            TvEpisode.objects.create(season=self.season, episode_number=number) for number in (1, 2)
+        ]
+
+    def test_two_ticks_at_the_same_instant_make_one_run(self):
+        together = threading.Barrier(len(self.episodes))
+        raised = []
+
+        def tick(episode):
+            try:
+                together.wait(timeout=5)
+                quick_watch(self.user, episode)
+            except Exception as error:  # noqa: BLE001 — reported, not swallowed
+                raised.append(error)
+            finally:
+                connections.close_all()
+
+        threads = [threading.Thread(target=tick, args=(episode,)) for episode in self.episodes]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(timeout=30)
+
+        self.assertEqual([str(error) for error in raised], [])
+        run = TvWatchSession.objects.get(user=self.user)
+        self.assertEqual(run.ticks.count(), 2)
+        self.assertEqual(run.season_id, self.season.pk)
+        self.assertIsNone(run.closed_at)
