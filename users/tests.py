@@ -4,6 +4,7 @@ from unittest.mock import Mock, patch
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.http import Http404
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -15,6 +16,7 @@ from fedi.models import (
     FediRemoteActivity,
     FediRemoteActor,
 )
+from fedi.services.webfinger import ServerUnreachable
 from fedi.tests.fakes import actor_response, resolving_publicly
 from movies.models import Movie, Watched, Watchlist
 
@@ -327,6 +329,21 @@ class ProfileSearchTests(TestCase):
         resp = self.client.get(url, {"q": "@alice@remote"})
         self.assertContains(resp, reverse("remote_profile", args=["remote", "alice"]))
         self.assertNotContains(resp, 'target="_blank"')
+
+    @patch("users.views.discover_actor")
+    def test_a_server_that_did_not_answer_is_not_an_account_that_is_not_there(self, mock_discover):
+        """Nobody was asked, so nobody can be said to be missing."""
+        mock_discover.side_effect = ServerUnreachable
+        resp = self.client.get(reverse("search"), {"q": "@erin@remote.example"})
+        self.assertContains(resp, "No answer from remote.example")
+        self.assertNotContains(resp, "Nobody found")
+
+    @patch("users.views.discover_actor")
+    def test_a_server_saying_it_has_nobody_is_reported_as_nobody(self, mock_discover):
+        mock_discover.side_effect = Http404
+        resp = self.client.get(reverse("search"), {"q": "@erin@remote.example"})
+        self.assertContains(resp, "Nobody found")
+        self.assertNotContains(resp, "No answer from")
 
     @patch("users.views.discover_actor")
     def test_search_webfinger_discovery(self, mock_discover):

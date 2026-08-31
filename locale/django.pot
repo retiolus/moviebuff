@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-31 22:50+0200\n"
+"POT-Creation-Date: 2026-08-31 22:56+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -3089,6 +3089,11 @@ msgstr[1] ""
 
 #: users/templates/users/profile_search_results.html
 #, python-format
+msgid "No answer from %(unreachable)s"
+msgstr ""
+
+#: users/templates/users/profile_search_results.html
+#, python-format
 msgid "Nobody found for “%(query)s”"
 msgstr ""
 
@@ -3107,6 +3112,13 @@ msgid "%(counter)s following"
 msgid_plural "%(counter)s following"
 msgstr[0] ""
 msgstr[1] ""
+
+#: users/templates/users/profile_search_results.html
+#, python-format
+msgid ""
+"That server did not answer, so nothing can be said about “%(query)s” yet. "
+"The account may well be there — try again in a few minutes."
+msgstr ""
 
 #: users/templates/users/profile_search_results.html
 msgid ""

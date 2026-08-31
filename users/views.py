@@ -36,7 +36,7 @@ from fedi.selectors import (
     reactions_for,
     replies_under,
 )
-from fedi.services.webfinger import discover_actor
+from fedi.services.webfinger import ServerUnreachable, discover_actor
 from fedi.utils import AP_CONTEXT, ap_actor, enqueue_fanout
 from fedi.utils_remote import (
     local_movie_id,
@@ -267,9 +267,16 @@ def search_profiles(request, query=None):
             )
 
     # Discover remote actor via WebFinger when no local data exist
+    unreachable = ""
     if not results and username and host:
         try:
             actor_id, actor_data, display_name, avatar_url = discover_actor(username, host)
+        except ServerUnreachable:
+            # The account may well be there; the server that would say so is
+            # not answering. Reporting that nobody was found would be this
+            # server putting words in another one's mouth.
+            unreachable = host
+            actor_id = None
         except Http404:
             actor_id = None
         if actor_id:
@@ -298,7 +305,9 @@ def search_profiles(request, query=None):
             )
 
     return render(
-        request, "users/profile_search_results.html", {"results": results, "query": query}
+        request,
+        "users/profile_search_results.html",
+        {"results": results, "query": query, "unreachable": unreachable},
     )
 
 

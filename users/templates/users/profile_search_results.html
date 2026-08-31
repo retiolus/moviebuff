@@ -13,6 +13,11 @@ the tab and "Profile Results" on the page, for a link the bar called "Search".
 <h1 class="h4 mb-4">
     {% if results %}
         {% blocktranslate count counter=results|length %}{{ counter }} account{% plural %}{{ counter }} accounts{% endblocktranslate %}
+    {% elif unreachable %}
+        {% comment %}Not "nobody found": nobody was asked. Saying an account
+        does not exist because the server holding it is down is this server
+        answering for one that said nothing.{% endcomment %}
+        {% blocktranslate %}No answer from {{ unreachable }}{% endblocktranslate %}
     {% else %}
         {% blocktranslate %}Nobody found for “{{ query }}”{% endblocktranslate %}
     {% endif %}
@@ -38,6 +43,10 @@ the tab and "Profile Results" on the page, for a link the bar called "Search".
     </li>
     {% endfor %}
 </ul>
+{% elif unreachable %}
+<p class="text-secondary">
+    {% blocktranslate %}That server did not answer, so nothing can be said about “{{ query }}” yet. The account may well be there — try again in a few minutes.{% endblocktranslate %}
+</p>
 {% else %}
 <p class="text-secondary">
     {% blocktranslate %}An account on another server is found by its full handle — <code>@alice@example.social</code>. One here needs only <code>@alice</code>.{% endblocktranslate %}
