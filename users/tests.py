@@ -91,6 +91,50 @@ class ProfileToggleTests(TestCase):
     ACTIVITYPUB_DOMAIN="https://example.com",
     ROOT_URLCONF="moviebuff.urls",
 )
+class FeedOwnPostsSwitchTests(TestCase):
+    """The switch the feed carries: what it writes, and where it comes back to."""
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username="switcher", password="pwd", email="s@example.com"
+        )
+        self.client.force_login(self.user)
+
+    def switch(self, **fields):
+        return self.client.post(reverse("set_feed_own_posts"), fields)
+
+    def test_the_choice_is_kept_on_the_account(self):
+        self.switch(show_own="1", next=reverse("subscribed_timeline"))
+        profile = self.user.userprofile
+        profile.refresh_from_db()
+        self.assertTrue(profile.feed_shows_own_posts)
+
+        self.switch(show_own="0", next=reverse("subscribed_timeline"))
+        profile.refresh_from_db()
+        self.assertFalse(profile.feed_shows_own_posts)
+
+    def test_it_comes_back_to_the_feed_as_it_was_being_read(self):
+        response = self.switch(show_own="1", next="/subscribed?page=2")
+        self.assertEqual(response["Location"], "/subscribed?page=2")
+
+    def test_next_may_not_leave_this_site(self):
+        response = self.switch(show_own="1", next="https://evil.example/")
+        self.assertEqual(response["Location"], reverse("subscribed_timeline"))
+
+    def test_a_visitor_cannot_write_to_an_account(self):
+        self.client.logout()
+
+        response = self.switch(show_own="1")
+
+        self.assertEqual(response.status_code, 302)
+        self.assertIn(reverse("login"), response["Location"])
+
+
+@override_settings(
+    ACTIVITYPUB_ENABLED=True,
+    ACTIVITYPUB_DOMAIN="https://example.com",
+    ROOT_URLCONF="moviebuff.urls",
+)
 class UserProfileTabsTests(TestCase):
     def setUp(self):
         User = get_user_model()

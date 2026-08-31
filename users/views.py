@@ -654,6 +654,26 @@ def set_language(request):
     return set_language_cookie(redirect(target), language)
 
 
+@require_POST
+@login_required
+def set_feed_own_posts(request):
+    """Put a member's own posts in the feed of the accounts they follow, or take them out."""
+    profile = get_or_create_profile(request.user)
+    wanted = request.POST.get("show_own") == "1"
+    if profile.feed_shows_own_posts != wanted:
+        profile.feed_shows_own_posts = wanted
+        profile.save(update_fields=["feed_shows_own_posts"])
+    # As above: `next` arrives from the form, and a redirect that trusts it is
+    # an open redirect. The feed is where the switch is, so it is where a
+    # request that names anywhere else lands.
+    target = request.POST.get("next") or ""
+    if not url_has_allowed_host_and_scheme(
+        target, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    ):
+        target = reverse("subscribed_timeline")
+    return redirect(target)
+
+
 FEDERATION_SWITCHES = (
     "fedi_enabled",
     "fedi_discoverable",

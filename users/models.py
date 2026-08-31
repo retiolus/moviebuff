@@ -27,6 +27,11 @@ class UserProfile(models.Model):
     # so by default they are left out of a show's progress: everything but the
     # specials watched reads as complete. A completionist turns them back in.
     progress_includes_specials = models.BooleanField(default=False)
+    # A member follows other people, not themselves, so the feed of accounts
+    # they follow holds everything except what they wrote. Some want to read
+    # their own posts beside the rest — as everybody else reads them — and say
+    # so on the feed itself. Off until they do: it is a feed of other people.
+    feed_shows_own_posts = models.BooleanField(default=False)
     # What a member calls themselves, as against the handle they signed up
     # with. Sixty characters is what the rest of the network shows before it
     # truncates, and a name nobody can read whole is a name nobody chose.

@@ -160,10 +160,17 @@ def subscribed_timeline(request):
         if actor
         else []
     )
+    # Nobody follows themselves, so this feed holds everything its reader did
+    # not write. Asked for on the page, their own account is read alongside the
+    # ones they follow — and only for posts written here, since that is where
+    # theirs are.
+    profile = getattr(request.user, "userprofile", None)
+    shows_own_posts = bool(actor and profile and profile.feed_shows_own_posts)
+    authors = [*following_ids, actor.actor_id] if shows_own_posts else following_ids
     local_qs = (
         newest_per_note(
             FediActivity.objects.filter(
-                actor__actor_id__in=following_ids,
+                actor__actor_id__in=authors,
                 type__in=["Create", "Update"],
                 payload__object__type="Note",
                 # An answer belongs under what it answers. Half a conversation
@@ -297,6 +304,7 @@ def subscribed_timeline(request):
         "page_obj": page_obj,
         "next_page_url": next_page_url,
         "scope": "subscribed",
+        "shows_own_posts": shows_own_posts,
     }
     response = paged_render(
         request,

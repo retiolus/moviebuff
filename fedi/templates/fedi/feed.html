@@ -37,6 +37,34 @@ of the page is here for whoever cannot see which tab is lit.{% endcomment %}
             <i class="bi bi-house me-1" aria-hidden="true"></i>{% translate "This server" %}
         </a>
     </li>
+    {% comment %}
+    Nobody follows themselves, so this feed is everyone but its reader. The
+    switch puts them back into it, and stays where it was put — it is kept on
+    the account, not in this browser, so a feed reads the same on the phone as
+    on the desktop. It is here and not in Settings because it changes what is
+    on the page below it, and only the page below it. On "This server" there is
+    nothing to switch: that feed already holds every post written here.
+    {% endcomment %}
+    {% if scope == 'subscribed' %}
+    <li class="nav-item ms-auto d-flex align-items-center">
+        <form action="{% url 'set_feed_own_posts' %}" method="post" class="m-0">
+            {% csrf_token %}
+            {# Back to the feed as it is being read, page and all. #}
+            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+            {% if shows_own_posts %}
+              {% translate "Your posts are in this feed. Leave them out." as own_posts_hint %}
+            {% else %}
+              {% translate "Your posts are left out of this feed. Show them too." as own_posts_hint %}
+            {% endif %}
+            <button type="submit" name="show_own" value="{% if shows_own_posts %}0{% else %}1{% endif %}"
+                    class="btn btn-sm btn-outline-secondary{% if shows_own_posts %} active{% endif %}"
+                    aria-pressed="{% if shows_own_posts %}true{% else %}false{% endif %}"
+                    title="{{ own_posts_hint }}">
+                <i class="bi bi-person me-1" aria-hidden="true"></i>{% translate "My posts" %}
+            </button>
+        </form>
+    </li>
+    {% endif %}
 </ul>
 {% else %}
 <h1 class="h4 mb-4">{% translate "What people here are watching" %}</h1>

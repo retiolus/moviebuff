@@ -45,5 +45,8 @@ urlpatterns = [
     ),
     path("settings/", views.settings_view, name="settings"),
     path("language/", views.set_language, name="set_language"),
+    # The one switch a feed carries, next to the feed rather than in Settings:
+    # it changes what is on the page being read, and is answered by it.
+    path("feed/own-posts/", views.set_feed_own_posts, name="set_feed_own_posts"),
     path("user/<str:username>/delete", views.delete_activity, name="delete_activity"),
 ]
