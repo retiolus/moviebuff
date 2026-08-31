@@ -142,53 +142,31 @@ def _extract_delete_target_id(obj) -> str:
     return ""
 
 
-def subscribed_timeline(request):
-    if not request.user.is_authenticated:
-        return redirect("login")
-    # An identity is minted when a profile is saved, and only while ActivityPub
-    # is switched on — so a member who joined before it was, or on a server
-    # running with it off, has none. They follow nobody, which is what the page
-    # already knows how to say. This is where "/" now sends a member, and the
-    # page that opens the app is the last one allowed to fail on a missing row.
-    actor = getattr(request.user, "fediactor", None)
-    following_ids = (
-        list(
-            actor.following.filter(state=FediFollowing.ACCEPTED).values_list(
-                "remote_actor_id", flat=True
-            )
-        )
-        if actor
-        else []
-    )
-    # Nobody follows themselves, so this feed holds everything its reader did
-    # not write. Asked for on the page, their own account is read alongside the
-    # ones they follow — and only for posts written here, since that is where
-    # theirs are.
-    profile = getattr(request.user, "userprofile", None)
-    shows_own_posts = bool(actor and profile and profile.feed_shows_own_posts)
-    authors = [*following_ids, actor.actor_id] if shows_own_posts else following_ids
-    local_qs = (
+def _local_stream(**narrowing):
+    """This server's own posts, newest first, shaped for a feed to merge.
+
+    ``at`` is what the streams a feed reads are put in order by, and each says
+    it in its own terms: a post of ours was written the moment it was stored, a
+    peer's says so itself, and a boost is new when it reaches us however old the
+    post under it.
+    """
+    return (
         newest_per_note(
             FediActivity.objects.filter(
-                actor__actor_id__in=authors,
                 type__in=["Create", "Update"],
                 payload__object__type="Note",
                 # An answer belongs under what it answers. Half a conversation
                 # between two people, in a feed of films, reads as nothing.
                 payload__object__inReplyTo__isnull=True,
                 deleted_at__isnull=True,
-                visibility__in=["public", "followers"],
                 # A feed says what is happening. Somebody importing a decade of
                 # viewings did not watch a decade of films this afternoon, and
                 # their account's page is where that history is read.
                 backfilled=False,
+                **narrowing,
             )
         )
         .order_by("-created_at")
-        # ``at`` is what the three streams are put in order by, and each says it
-        # in its own terms: a post of ours was written the moment it was stored,
-        # a peer's says so itself, and a boost is new when it reaches us however
-        # old the post under it.
         .values(
             "id",
             "payload",
@@ -200,12 +178,16 @@ def subscribed_timeline(request):
             at=F("created_at"),
         )
     )
-    remote_qs = (
+
+
+def _remote_stream(**narrowing):
+    """What other servers have sent us, in the same shape and the same order."""
+    return (
         newest_per_note(
             FediRemoteActivity.objects.filter(
-                remote_actor_id__in=following_ids,
                 type__in=["Create", "Update"],
                 payload__object__type="Note",
+                **narrowing,
             )
         )
         .annotate(at=Coalesce("published_at", "created_at"))
@@ -220,17 +202,14 @@ def subscribed_timeline(request):
             "remote_actor__id",
         )
     )
-    passed_on = shared_rows(following_ids, page_window(request, TIMELINE_PAGE_SIZE))
-    combined = merge_newest_first(
-        (local_qs, remote_qs, passed_on), request, TIMELINE_PAGE_SIZE, key="at"
-    )
-    for act in combined:
-        act.setdefault("visibility", "public")
-    page_obj, next_page_url = page_of(request, combined, TIMELINE_PAGE_SIZE)
+
+
+def _feed_cards(request, rows) -> list:
+    """Draw one screenful of a feed, whichever table each row came from."""
     movie_ids = []
     note_ids = []
     note_movies: dict[str, int] = {}
-    for act in page_obj.object_list:
+    for act in rows:
         obj = act["payload"].get("object", {})
         movie = ensure_movie_from_note(obj)
         if movie:
@@ -255,7 +234,7 @@ def subscribed_timeline(request):
     threads = replies_under(note_ids, viewer)
     reactions = reactions_for(note_ids, viewer)
     activities = []
-    for act in page_obj.object_list:
+    for act in rows:
         obj = act["payload"].get("object", {})
         mid = note_movies.get(obj.get("id"))
         # A post of ours is at home under its own id; a peer's is drawn on a
@@ -299,12 +278,21 @@ def subscribed_timeline(request):
                 shared_by=shared_by,
             )
         )
+    return activities
+
+
+def _feed_response(request, streams, scope, **extra):
+    """Answer with the screenful of the merged feed that was asked for."""
+    combined = merge_newest_first(streams, request, TIMELINE_PAGE_SIZE, key="at")
+    for act in combined:
+        act.setdefault("visibility", "public")
+    page_obj, next_page_url = page_of(request, combined, TIMELINE_PAGE_SIZE)
     context = {
-        "activities": activities,
+        "activities": _feed_cards(request, page_obj.object_list),
         "page_obj": page_obj,
         "next_page_url": next_page_url,
-        "scope": "subscribed",
-        "shows_own_posts": shows_own_posts,
+        "scope": scope,
+        **extra,
     }
     response = paged_render(
         request,
@@ -314,95 +302,75 @@ def subscribed_timeline(request):
     )
     patch_vary_headers(response, ["Accept"])
     return response
+
+
+def subscribed_timeline(request):
+    """What the accounts a member follows have posted, wherever they are hosted."""
+    if not request.user.is_authenticated:
+        return redirect("login")
+    # An identity is minted when a profile is saved, and only while ActivityPub
+    # is switched on — so a member who joined before it was, or on a server
+    # running with it off, has none. They follow nobody, which is what the page
+    # already knows how to say. This is where "/" now sends a member, and the
+    # page that opens the app is the last one allowed to fail on a missing row.
+    actor = getattr(request.user, "fediactor", None)
+    following_ids = (
+        list(
+            actor.following.filter(state=FediFollowing.ACCEPTED).values_list(
+                "remote_actor_id", flat=True
+            )
+        )
+        if actor
+        else []
+    )
+    # Nobody follows themselves, so this feed holds everything its reader did
+    # not write. Asked for on the page, their own account is read alongside the
+    # ones they follow — and only for posts written here, since that is where
+    # theirs are.
+    profile = getattr(request.user, "userprofile", None)
+    shows_own_posts = bool(actor and profile and profile.feed_shows_own_posts)
+    authors = [*following_ids, actor.actor_id] if shows_own_posts else following_ids
+    return _feed_response(
+        request,
+        (
+            _local_stream(
+                actor__actor_id__in=authors,
+                visibility__in=["public", "followers"],
+            ),
+            _remote_stream(remote_actor_id__in=following_ids),
+            shared_rows(following_ids, page_window(request, TIMELINE_PAGE_SIZE)),
+        ),
+        "subscribed",
+        shows_own_posts=shows_own_posts,
+    )
 
 
 def local_timeline(request):
-    qs = (
-        newest_per_note(
-            FediActivity.objects.filter(
-                type__in=["Create", "Update"],
-                payload__object__type="Note",
-                # See the feed above: an answer is read under what it answers.
-                payload__object__inReplyTo__isnull=True,
-                deleted_at__isnull=True,
-                visibility="public",
-                # See the subscribed feed: an import is a record, not news.
-                backfilled=False,
-            )
-        )
-        .order_by("-created_at")
-        .values(
-            "id",
-            "payload",
-            "created_at",
-            "visibility",
-            "actor__user__username",
-            "actor__user__userprofile__avatar_url",
-            "actor__user__userprofile__display_name",
-        )
+    """Everything posted on this server, whoever wrote it."""
+    return _feed_response(request, (_local_stream(visibility="public"),), "local")
+
+
+def network_timeline(request):
+    """Everything this server has, wherever it came from — its own posts included.
+
+    The widest of the three: what was written here, and what any other server
+    has sent us, whether or not the reader follows whoever wrote it. That second
+    half is what this server has actually received, which is narrower than the
+    Fediverse and is the honest limit of the word "everywhere" — nothing here
+    walks out to fetch a stranger's post while a page is being drawn.
+
+    Boosts are left out, and not by omission: a boost is read for the post it
+    carries, that post is a row in the stream below whoever passed it on, and
+    reading both would put it on the page twice.
+    """
+    if not request.user.is_authenticated:
+        return redirect("login")
+    # Public only on this side. What a member addressed to their followers is
+    # theirs to hand out, and a feed named after every server is the last place
+    # to widen the audience of a post that named one.
+    return _feed_response(
+        request, (_local_stream(visibility="public"), _remote_stream()), "network"
     )
-    page_obj, next_page_url = page_of(request, qs, TIMELINE_PAGE_SIZE)
-    movie_ids = []
-    note_ids = []
-    note_movies: dict[str, int] = {}
-    for act in page_obj.object_list:
-        obj = act["payload"].get("object", {})
-        movie = ensure_movie_from_note(obj)
-        if movie:
-            movie_ids.append(movie.id)
-            note_movies[obj.get("id", "")] = movie.id
-        else:
-            mid = _movie_id_from_links(obj)
-            if mid:
-                movie_ids.append(mid)
-                note_movies[obj.get("id", "")] = mid
-        note_id = obj.get("id")
-        if note_id:
-            note_ids.append(note_id)
-    movies = Movie.objects.in_bulk(movie_ids)
-    reply_counts = {
-        r["parent_note_id"]: r["c"]
-        for r in FediReply.objects.filter(parent_note_id__in=note_ids, deleted_at__isnull=True)
-        .values("parent_note_id")
-        .annotate(c=Count("id"))
-    }
-    viewer = acting_actor(request)
-    threads = replies_under(note_ids, viewer)
-    reactions = reactions_for(note_ids, viewer)
-    activities = []
-    for act in page_obj.object_list:
-        obj = act["payload"].get("object", {})
-        mid = note_movies.get(obj.get("id"))
-        activities.append(
-            build_card(
-                obj,
-                movie=movies.get(mid) if mid else None,
-                created=act["created_at"],
-                replies=reply_counts.get(obj.get("id"), 0),
-                thread=threads.get(obj.get("id")),
-                visibility=act["visibility"],
-                author=local_author(
-                    act["actor__user__username"],
-                    display_name=act.get("actor__user__userprofile__display_name") or "",
-                    avatar=act.get("actor__user__userprofile__avatar_url") or "",
-                ),
-                reactions=reactions.get(obj.get("id")),
-            )
-        )
-    context = {
-        "activities": activities,
-        "page_obj": page_obj,
-        "next_page_url": next_page_url,
-        "scope": "local",
-    }
-    response = paged_render(
-        request,
-        "fedi/feed.html",
-        "moviebuff/partials/activity_feed.html",
-        context,
-    )
-    patch_vary_headers(response, ["Accept"])
-    return response
 
 
 def remote_profile(request, actor_host, username):

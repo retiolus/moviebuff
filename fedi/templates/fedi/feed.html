@@ -2,20 +2,20 @@
 {% load i18n %}
 
 {% comment %}
-What people are watching. One page, two ways of reading it — the accounts you
-follow, and everyone posting here — because to a reader it is one destination
-that answers one question, and it was two entries in the bar and two templates
-differing by their title.
+What people are watching. One page, three ways of reading it — the accounts you
+follow, everyone posting here, and every server this one has heard from —
+because to a reader it is one destination that answers one question, and it was
+two entries in the bar and two templates differing by their title.
 
 The strip below is the only place the site ever explains what "this server"
-means, which is why the two scopes are named in full rather than by the words
-the fediverse uses among itself.
+means, which is why the scopes are named in full rather than by the words the
+fediverse uses among itself.
 {% endcomment %}
 
 {% comment %}The tab names the scope being read, not the section it lives
 under: "Feed" is what the bar already says, and a browser tab saying it back
 locates nothing.{% endcomment %}
-{% block page_title %}{% if scope == 'local' %}{% translate "This server" %}{% else %}{% translate "Accounts you follow" %}{% endif %}{% endblock %}
+{% block page_title %}{% if scope == 'local' %}{% translate "This server" %}{% elif scope == 'network' %}{% translate "Every server" %}{% else %}{% translate "Accounts you follow" %}{% endif %}{% endblock %}
 
 {% block content %}
 {% comment %}
@@ -23,9 +23,9 @@ A guest has one scope to read, and a strip offering a choice of one is not a
 choice — so they get the heading a page with nothing above it needs instead.
 {% endcomment %}
 {% if user.is_authenticated %}
-{% comment %}The strip below says which of the two is being read, so the name
+{% comment %}The strip below says which of the three is being read, so the name
 of the page is here for whoever cannot see which tab is lit.{% endcomment %}
-<h1 class="visually-hidden">{% if scope == 'local' %}{% translate "This server" %}{% else %}{% translate "Accounts you follow" %}{% endif %}</h1>
+<h1 class="visually-hidden">{% if scope == 'local' %}{% translate "This server" %}{% elif scope == 'network' %}{% translate "Every server" %}{% else %}{% translate "Accounts you follow" %}{% endif %}</h1>
 <ul class="nav nav-tabs mb-4">
     <li class="nav-item">
         <a class="nav-link{% if scope == 'subscribed' %} active{% endif %}" href="{% url 'subscribed_timeline' %}"{% if scope == 'subscribed' %} aria-current="page"{% endif %}>
@@ -38,12 +38,22 @@ of the page is here for whoever cannot see which tab is lit.{% endcomment %}
         </a>
     </li>
     {% comment %}
+    Last, because it is the widest and because the two before it are the ones
+    read every day: what was written here, and what any other server has sent
+    us — followed or not, this reader's own posts included.
+    {% endcomment %}
+    <li class="nav-item">
+        <a class="nav-link{% if scope == 'network' %} active{% endif %}" href="{% url 'network_timeline' %}"{% if scope == 'network' %} aria-current="page"{% endif %}>
+            <i class="bi bi-globe me-1" aria-hidden="true"></i>{% translate "Every server" %}
+        </a>
+    </li>
+    {% comment %}
     Nobody follows themselves, so this feed is everyone but its reader. The
     switch puts them back into it, and stays where it was put — it is kept on
     the account, not in this browser, so a feed reads the same on the phone as
     on the desktop. It is here and not in Settings because it changes what is
-    on the page below it, and only the page below it. On "This server" there is
-    nothing to switch: that feed already holds every post written here.
+    on the page below it, and only the page below it. On the other two there is
+    nothing to switch: both already hold every post written here.
     {% endcomment %}
     {% if scope == 'subscribed' %}
     <li class="nav-item ms-auto d-flex align-items-center">
@@ -75,6 +85,10 @@ of the page is here for whoever cannot see which tab is lit.{% endcomment %}
   <p class="text-secondary">
     {% if scope == 'local' %}
       {% translate "Nobody here has logged a movie yet." %}
+      <a href="{% url 'search' %}">{% translate "Be the first" %}</a>
+    {% elif scope == 'network' %}
+      {% translate "Nothing has been posted here, and no other server has sent anything." %}
+      {# Nothing arrives from a server nobody here has ever spoken to. #}
       <a href="{% url 'search' %}">{% translate "Be the first" %}</a>
     {% else %}
       {% translate "The accounts you follow have not posted anything." %}

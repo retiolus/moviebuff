@@ -10,6 +10,7 @@ urlpatterns = [
     path("nodeinfo/2.0", views.nodeinfo_2_0, name="nodeinfo_2_0"),
     path("local", views.local_timeline, name="local_timeline"),
     path("subscribed", views.subscribed_timeline, name="subscribed_timeline"),
+    path("network", views.network_timeline, name="network_timeline"),
     path("remote/<str:actor_host>/<str:username>", views.remote_profile, name="remote_profile"),
     path(
         "remote/<str:actor_host>/<str:username>/follow", views.follow_remote, name="follow_remote"

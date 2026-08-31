@@ -575,6 +575,10 @@ msgid "This server"
 msgstr ""
 
 #: fedi/templates/fedi/feed.html
+msgid "Every server"
+msgstr ""
+
+#: fedi/templates/fedi/feed.html
 msgid "Accounts you follow"
 msgstr ""
 
@@ -600,6 +604,10 @@ msgstr ""
 
 #: fedi/templates/fedi/feed.html
 msgid "Be the first"
+msgstr ""
+
+#: fedi/templates/fedi/feed.html
+msgid "Nothing has been posted here, and no other server has sent anything."
 msgstr ""
 
 #: fedi/templates/fedi/feed.html

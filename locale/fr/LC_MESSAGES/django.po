@@ -643,6 +643,10 @@ msgid "This server"
 msgstr "Ce serveur"
 
 #: fedi/templates/fedi/feed.html
+msgid "Every server"
+msgstr "Tous les serveurs"
+
+#: fedi/templates/fedi/feed.html
 msgid "Accounts you follow"
 msgstr "Comptes que vous suivez"
 
@@ -669,6 +673,11 @@ msgstr "Personne ici n’a encore enregistré de film."
 #: fedi/templates/fedi/feed.html
 msgid "Be the first"
 msgstr "Soyez le premier"
+
+#: fedi/templates/fedi/feed.html
+msgid "Nothing has been posted here, and no other server has sent anything."
+msgstr ""
+"Rien n’a été publié ici, et aucun autre serveur n’a envoyé quoi que ce soit."
 
 #: fedi/templates/fedi/feed.html
 msgid "The accounts you follow have not posted anything."
