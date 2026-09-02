@@ -1,10 +1,18 @@
-"""What another server says back to a note of ours.
+"""What another server says back to a note this one holds.
 
-A reply is not a post. It belongs under the note it answers, not in anybody's
-timeline, and it comes from accounts nobody here follows: answering someone is
-not asking to be followed by them. So it is stored on its own terms, keyed on
-the note it hangs from, and the only thing asked of the sender is the signature
-every inbox delivery has to carry anyway.
+A reply belongs under the note it answers, and it comes from accounts nobody
+here follows: answering someone is not asking to be followed by them. So it is
+stored on its own terms, keyed on the note it hangs from, and the only thing
+asked of the sender is the signature every inbox delivery has to carry anyway.
+
+Two ways in, because there are two ways an answer reaches this server. One is
+addressed to us — somebody answering a note of ours, whoever they are, checked
+at the door by :func:`ingest_reply`. The other is an account somebody here
+follows answering a post of somebody else's that this server happens to hold a
+copy of: nothing about it is addressed here, it arrives as one more post in
+their outbox, and :func:`keep_answer_in_thread` is what puts it under the post
+as well as in the feed. What makes the second one safe is that it is only ever
+reached for an account somebody follows.
 """
 
 from __future__ import annotations
@@ -20,7 +28,7 @@ from django.utils.html import escape
 
 from moviebuff.logs import log_evt
 
-from ..models import FediActivity, FediRemoteActor, FediReply
+from ..models import FediActivity, FediRemoteActivity, FediRemoteActor, FediReply
 from ..utils import (
     AP_CONTEXT,
     AS_PUBLIC,
@@ -207,6 +215,92 @@ def ingest_reply(obj: dict, *, author: dict) -> FediReply | None:
         from notifications import services as notify
 
         notify.replied(reply, notify.remote_brief(author))
+    return reply
+
+
+def _post_here(note_id: str) -> bool:
+    """Whether a peer's post at that address is one this server has a copy of."""
+    return FediRemoteActivity.objects.filter(
+        object_id=note_id, type__in=("Create", "Update")
+    ).exists()
+
+
+def _peer_brief(remote_actor) -> dict:
+    """The little of a followed account its answer has to carry to be readable.
+
+    Off the row this server keeps for them rather than off the payload: the
+    payload is theirs to write, and the row is what a signature has already been
+    checked against.
+    """
+    return {
+        "author_actor_id": remote_actor.id,
+        "author_display_name": remote_actor.display_name or remote_actor.username,
+        "author_username": remote_actor.username,
+        "author_avatar_url": remote_actor.avatar_url or "",
+        "author_profile_url": remote_actor.profile_url or remote_actor.id,
+    }
+
+
+def keep_answer_in_thread(remote_actor, obj: dict) -> FediReply | None:
+    """File a followed account's answer under the post it answers, when we hold it.
+
+    :func:`ingest_reply` takes the answers addressed to this server. This takes
+    the other half: an account somebody here follows answering a post that is
+    not ours but that this server holds a copy of. Such an answer used to be
+    kept as a post and as nothing else, so the page of the post it answers said
+    nobody had answered while the answer sat two tables away.
+
+    Only ever reached for an account somebody here follows, and that is what
+    makes it safe. Keyed on nothing but ``inReplyTo``, an open door would let any
+    server hang rows under any post by claiming to answer it.
+
+    Nobody is told. A conversation between two accounts elsewhere is not a
+    notification for a member here, and raising one would subscribe them to
+    every exchange the people they follow have.
+    """
+    ap_id = normalize_ap_id(obj.get("id") or "")
+    in_reply_to = normalize_ap_id(obj.get("inReplyTo") or "")
+    if not ap_id or not in_reply_to:
+        return None
+
+    above = FediReply.objects.filter(ap_id=in_reply_to).first()
+    if above is not None:
+        parent, parent_note_id, depth = above.parent, above.parent_note_id, (above.depth or 1) + 1
+    else:
+        parent = local_note_activity(in_reply_to)
+        if parent is None and not _post_here(in_reply_to):
+            # A conversation this server holds no part of. The answer keeps its
+            # own card, and the line above it says what it answers instead —
+            # see :mod:`fedi.answers`.
+            return None
+        parent_note_id, depth = in_reply_to, 1
+
+    reply, created = FediReply.objects.update_or_create(
+        ap_id=ap_id,
+        defaults={
+            "parent": parent,
+            "parent_note_id": parent_note_id,
+            "parent_reply": above,
+            "parent_reply_ap_id": above.ap_id if above else "",
+            "depth": depth,
+            "content_html": sanitize_remote_html(obj.get("content") or ""),
+            "in_reply_to": in_reply_to,
+            "conversation": obj.get("conversation") or "",
+            "published": _published_at(obj.get("published")),
+            "raw": obj,
+            **_peer_brief(remote_actor),
+        },
+    )
+    # Said once. An outbox is walked again and again, and every walk stores the
+    # same answers; only the first of them is news.
+    if created:
+        log_evt(
+            "reply.filed",
+            object_id=ap_id,
+            remote_actor=remote_actor.id,
+            parent_note_id=parent_note_id,
+            depth=depth,
+        )
     return reply
 
 

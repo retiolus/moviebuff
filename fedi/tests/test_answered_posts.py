@@ -359,3 +359,135 @@ class ChaseAnsweredPostTests(TestCase):
             self.absorb(answered_answer)
 
         queued.assert_not_called()
+
+
+@override_settings(
+    ACTIVITYPUB_ENABLED=True,
+    ACTIVITYPUB_DOMAIN="https://example.com",
+    ROOT_URLCONF="moviebuff.urls",
+)
+class AnswerUnderItsPostTests(TestCase):
+    """A followed account's answer, under the post it answers as well as in the feed."""
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(username="alice", password="pwd")
+        profile = self.user.userprofile
+        profile.fedi_enabled = True
+        profile.save()
+        self.actor = self.user.fediactor
+        self.peer = FediRemoteActor.objects.create(
+            id=PEER,
+            username="bob",
+            display_name="Bob",
+            host=PEER_HOST,
+            profile_url=f"{PEER}/page",
+            is_moviebuff=True,
+        )
+        FediFollowing.objects.create(
+            actor=self.actor, remote_actor_id=PEER, state=FediFollowing.ACCEPTED
+        )
+        self.client.force_login(self.user)
+
+    def stranger_post(self):
+        """A post by somebody nobody follows, held here as context."""
+        FediRemoteActor.objects.create(
+            id=STRANGER, username="someone", display_name="Someone", host="mamot.example"
+        )
+        FediRemoteActivity.objects.create(
+            remote_actor_id=STRANGER,
+            ap_id="https://mamot.example/act/1",
+            type="Create",
+            payload={
+                "type": "Create",
+                "actor": STRANGER,
+                "object": {
+                    "id": STRANGER_NOTE,
+                    "type": "Note",
+                    "attributedTo": STRANGER,
+                    "content": "<p>Gladiator was worth it</p>",
+                    "tag": [gladiator_tag()],
+                },
+            },
+        )
+        return STRANGER_NOTE
+
+    def peer_answers(self, answered, content="<p>OUI !</p>"):
+        record_remote_activity(
+            PEER,
+            {
+                "id": f"https://peer.example/act/{uuid.uuid4()}",
+                "type": "Create",
+                "actor": PEER,
+                "object": {
+                    "id": f"https://peer.example/notes/{uuid.uuid4()}",
+                    "type": "Note",
+                    "attributedTo": PEER,
+                    "inReplyTo": answered,
+                    "content": content,
+                },
+            },
+        )
+
+    def test_the_post_it_answers_has_it_in_its_thread(self):
+        """The page said nobody had answered while the answer sat two tables away."""
+        answered = self.stranger_post()
+
+        self.peer_answers(answered)
+
+        reply = FediReply.objects.get(parent_note_id=answered)
+        self.assertEqual(reply.author_username, "bob")
+        self.assertEqual(reply.depth, 1)
+        self.assertIn("OUI !", reply.content_html)
+
+    def test_the_page_of_that_post_reads_the_answer(self):
+        answered = self.stranger_post()
+        self.peer_answers(answered)
+        held = FediRemoteActivity.objects.get(object_id=answered)
+
+        page = self.client.get(reverse("remote_note", args=[held.id])).content.decode()
+
+        self.assertIn("OUI !", page)
+        self.assertIn("Bob", page)
+
+    def test_an_answer_to_a_conversation_we_hold_no_part_of_is_left_alone(self):
+        self.peer_answers("https://elsewhere.example/notes/never-seen")
+
+        self.assertFalse(FediReply.objects.exists())
+
+    def test_the_same_outbox_read_twice_files_one_answer(self):
+        answered = self.stranger_post()
+        note = {
+            "id": "https://peer.example/notes/said-it",
+            "type": "Note",
+            "attributedTo": PEER,
+            "inReplyTo": answered,
+            "content": "<p>OUI !</p>",
+        }
+        for _ in range(2):
+            record_remote_activity(
+                PEER,
+                {
+                    "id": "https://peer.example/act/1",
+                    "type": "Create",
+                    "actor": PEER,
+                    "object": note,
+                },
+            )
+
+        self.assertEqual(FediReply.objects.count(), 1)
+
+    def test_nobody_is_told_about_a_conversation_that_is_not_theirs(self):
+        from notifications.models import Notification
+
+        self.peer_answers(self.stranger_post())
+
+        self.assertFalse(Notification.objects.exists())
+
+    def test_an_answer_drawn_as_a_card_is_not_also_read_under_the_post(self):
+        """Both are on the same screenful, and the words were met twice."""
+        answered = self.stranger_post()
+        self.peer_answers(answered)
+
+        html = self.client.get(reverse("network_timeline")).content.decode()
+
+        self.assertEqual(html.count("OUI !"), 1)

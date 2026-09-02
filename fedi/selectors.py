@@ -361,6 +361,12 @@ def replies_under(note_ids, viewer_actor=None, limit: int = REPLY_PREVIEW) -> di
     Picked newest first because the end of a conversation is the part worth
     showing, and handed back oldest first because that is the order a
     conversation is read in.
+
+    An answer that is itself one of the posts on the page is left out of the
+    thread under the post it answers. Both are drawn from the same screenful —
+    a followed account's answer is a card of its own and a line under what it
+    answers — and a reader met the same words twice, a few centimetres apart.
+    The card is the one that stays, because it is why the page holds either.
     """
     ids = [note_id for note_id in dict.fromkeys(note_ids) if note_id]
     if not ids:
@@ -372,6 +378,7 @@ def replies_under(note_ids, viewer_actor=None, limit: int = REPLY_PREVIEW) -> di
     )
     rows = list(
         FediReply.objects.filter(parent_note_id__in=ids, deleted_at__isnull=True)
+        .exclude(ap_id__in=ids)
         .annotate(rank=newest)
         .filter(rank__lte=limit)
         .order_by("parent_note_id", "published", "id")

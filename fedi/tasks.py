@@ -482,10 +482,14 @@ def process_inbox_activity(self, inbox_activity_id):
                     remote_actor_id=remote_actor_id, state=FediFollowing.ACCEPTED
                 ).exists()
             )
-            if followed and not answered:
+            if followed:
+                # A Delete has two things to take down and ``answered`` accounts
+                # for one of them: an answer a followed account withdraws is a
+                # line in a thread *and* a post in the feed, and taking back the
+                # first used to leave the second standing for good.
                 if activity_type == "Delete":
                     forget_remote_object(remote_actor_id, obj_id or "")
-                elif activity_type in ("Create", "Update"):
+                elif activity_type in ("Create", "Update") and not answered:
                     record_remote_activity(remote_actor_id, activity)
             rec.status = FediInboxActivity.PROCESSED
             rec.last_error = ""
