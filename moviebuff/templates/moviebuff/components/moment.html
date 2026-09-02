@@ -4,5 +4,11 @@ When something happened. Built by `{% moment %}` — see moviebuff/templatetags/
 The instant in `datetime` is what the server and the browser agree on; the words
 beside it are only one way of writing it, and the browser rewrites them into the
 reader's timezone and keeps them current as the page sits open.
+
+Given an `href` it becomes the way into what it dates. The link wraps the time
+rather than replacing it, because `local_time.js` finds its work by looking for
+`time[data-local-time]` and rewrites the words inside — an anchor around it is
+nothing it has to know about. What the link opens is said in words for whoever
+cannot see that it is a date: "3d" is not a destination.
 {% endcomment %}
-{% if at %}<time{% if css_class %} class="{{ css_class }}"{% endif %} datetime="{{ at|date:'c' }}"{% if hover %} title="{{ hover }}"{% endif %} data-local-time="{{ mode }}">{{ said }}</time>{% endif %}
+{% if at %}{% if href %}<a class="moment-link" href="{{ href }}"{% if label %} title="{{ label }}"{% endif %}>{% endif %}<time{% if css_class %} class="{{ css_class }}"{% endif %} datetime="{{ at|date:'c' }}"{% if hover %} title="{{ hover }}"{% endif %} data-local-time="{{ mode }}">{{ said }}</time>{% if href %}{% if label %}<span class="visually-hidden">{{ label }}</span>{% endif %}</a>{% endif %}{% endif %}

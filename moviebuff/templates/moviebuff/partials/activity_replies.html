@@ -45,8 +45,12 @@ nowhere to go.
             <div class="activity-reply-column">
             <div class="activity-reply-body">
                 <p class="activity-reply-said">
-                    {% if reply.author_profile_url %}
-                        <a class="activity-reply-name" href="{{ reply.author_profile_url }}" rel="nofollow noopener">{{ reply.author_display_name|default:reply.author_username }}</a>
+                    {% comment %}Their page on this server, not the one on
+                    theirs: reading a peer never leaves the site, and the page
+                    goes and finds an account this server has never held.
+                    See `_author_page` in fedi/selectors.py.{% endcomment %}
+                    {% if reply.author_page %}
+                        <a class="activity-reply-name" href="{{ reply.author_page }}">{{ reply.author_display_name|default:reply.author_username }}</a>
                     {% else %}
                         <span class="activity-reply-name">{{ reply.author_display_name|default:reply.author_username }}</span>
                     {% endif %}

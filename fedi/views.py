@@ -29,6 +29,7 @@ from fedi.selectors import (
     FOLLOW_LIST_PAGE_SIZE,
     FOLLOWERS,
     FOLLOWING,
+    answer_rows,
     follow_counts,
     follow_panel,
     follow_rows,
@@ -429,6 +430,12 @@ def remote_profile(request, actor_host, username):
     for shelf_name in (WATCHING, WATCHED, WATCHLIST):
         counts[shelf_name] = len(shelves.get(shelf_name, ()))
 
+    # What they said back, which puts nothing on a shelf and so belongs to the
+    # activity tab alone.
+    counts["activity"] += FediReply.objects.filter(
+        author_actor_id=remote_actor.id, deleted_at__isnull=True
+    ).count()
+
     on_shelf = desired_action and remote_actor.publishes_marks
     shelf = shelf_view(request, tab) if on_shelf else None
     if on_shelf and shelf["view"] == POSTERS:
@@ -437,11 +444,21 @@ def remote_profile(request, actor_host, username):
         )
 
     rows = notes.filter(action=desired_action) if desired_action else notes
-    page_obj, next_page_url = page_of(
-        request,
+    posts = (
         rows.annotate(at=Coalesce("published_at", "created_at"))
         .order_by("-at")
-        .values("id", "payload", "at"),
+        .values("id", "payload", "at")
+    )
+    # Narrowed to one shelf, the tab is a list of marks and an answer is not
+    # one. Otherwise both are read, merged the way the feed merges its streams.
+    streams = (
+        (posts,)
+        if desired_action
+        else (posts, answer_rows(remote_actor.id, page_window(request, TIMELINE_PAGE_SIZE)))
+    )
+    page_obj, next_page_url = page_of(
+        request,
+        merge_newest_first(streams, request, TIMELINE_PAGE_SIZE, key="at"),
         TIMELINE_PAGE_SIZE,
     )
 
@@ -493,7 +510,8 @@ def remote_profile(request, actor_host, username):
                 replies=reply_counts.get(obj.get("id"), 0),
                 thread=threads.get(obj.get("id")),
                 author=author,
-                local_url=reverse("remote_note", args=[act["id"]]),
+                local_url=act.get("local_url")
+                or (reverse("remote_note", args=[act["id"]]) if act.get("id") else ""),
                 reactions=reactions.get(obj.get("id")),
                 answering=answered.get(obj.get("id")),
             )

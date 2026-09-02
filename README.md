@@ -37,6 +37,11 @@ A viewing logged here is an ordinary post — it travels, and it stays yours.
   line has something to say. The answer is read under that post as well, so a
   conversation this server holds both halves of is not shown as two strangers
   talking past each other.
+- **A peer's account is read here, not there.** Their page, their posts, their
+  answers and the way into any of them are addresses on this server — including
+  for an account it has never held, which it goes and finds when the page is
+  opened. The original stays one click away in the menu on every card, and the
+  moment at the end of a byline opens the post it dates.
 - **The conversation is fetched, not waited for.** A post that arrived here
   arrived without its thread: the answers were written to an audience that did
   not include this server. Opening a peer's post asks its server for the rest of
