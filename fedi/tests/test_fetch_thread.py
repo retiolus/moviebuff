@@ -1,0 +1,270 @@
+"""Going to get the answers a peer's post has on the server that holds it.
+
+They were written to an audience that did not include this server, so the only
+way they reach it is by being asked for. What that walk must not do is trust the
+collection it is reading, follow it for ever, or bring back somebody's words on
+another server's say-so.
+"""
+
+import uuid
+from unittest.mock import patch
+
+from django.contrib.auth import get_user_model
+from django.core.cache import cache
+from django.test import TestCase, override_settings
+from django.urls import reverse
+
+from fedi.models import FediRemoteActivity, FediRemoteActor, FediReply
+from fedi.services.threads import absorb_thread, ask_for_thread
+
+PEER = "https://peer.example/actors/bob"
+POST = "https://peer.example/notes/the-post"
+STRANGER = "https://mamot.example/users/someone"
+ANSWER = "https://mamot.example/notes/an-answer"
+DEEPER = "https://mamot.example/notes/an-answer-to-that"
+
+
+def note(ap_id, *, author, answers, replies=None, content="<p>said something</p>"):
+    written = {
+        "id": ap_id,
+        "type": "Note",
+        "attributedTo": author,
+        "inReplyTo": answers,
+        "content": content,
+    }
+    if replies:
+        written["replies"] = replies
+    return written
+
+
+def actor_doc(actor_id=STRANGER, username="someone", name="Someone"):
+    return {"id": actor_id, "preferredUsername": username, "name": name, "url": f"{actor_id}/page"}
+
+
+@override_settings(
+    ACTIVITYPUB_ENABLED=True,
+    ACTIVITYPUB_DOMAIN="https://example.com",
+    ROOT_URLCONF="moviebuff.urls",
+)
+class FetchThreadTests(TestCase):
+    def setUp(self):
+        # The cooldown lives in the cache, and the cache outlives a test.
+        cache.clear()
+        FediRemoteActor.objects.create(
+            id=PEER, username="bob", display_name="Bob", host="peer.example", is_moviebuff=True
+        )
+        self.post = FediRemoteActivity.objects.create(
+            remote_actor_id=PEER,
+            ap_id="https://peer.example/act/1",
+            type="Create",
+            payload={
+                "type": "Create",
+                "actor": PEER,
+                "object": {
+                    "id": POST,
+                    "type": "Note",
+                    "attributedTo": PEER,
+                    "content": "<p>Watched something</p>",
+                    "replies": f"{POST}/replies",
+                },
+            },
+        )
+
+    def walk(self, listed, fetched):
+        """Run the walk with a canned collection and canned answers."""
+        with (
+            patch(
+                "fedi.services.threads.collection_items",
+                side_effect=lambda collection, **kw: listed.get(collection, []),
+            ),
+            patch(
+                "fedi.services.threads.fetch_ap_object",
+                side_effect=lambda address: fetched.get(address),
+            ),
+            patch("fedi.answers.fetch_actor", return_value=actor_doc()),
+        ):
+            return absorb_thread(POST)
+
+    # --- asking for it -------------------------------------------------------
+
+    def test_opening_a_peer_s_post_asks_its_server_for_the_conversation(self):
+        with patch("fedi.tasks._queue") as queued:
+            self.client.get(reverse("remote_note", args=[self.post.id]))
+
+        self.assertEqual(queued.call_args.args[1:], (POST,))
+
+    def test_opening_it_again_asks_nothing(self):
+        """A thread does not change in the time it takes somebody to read it."""
+        with patch("fedi.tasks._queue") as queued:
+            self.client.get(reverse("remote_note", args=[self.post.id]))
+            self.client.get(reverse("remote_note", args=[self.post.id]))
+
+        self.assertEqual(queued.call_count, 1)
+
+    def test_a_post_of_our_own_is_never_asked_about(self):
+        with patch("fedi.tasks._queue") as queued:
+            asked = ask_for_thread("https://example.com/notes/ours")
+
+        self.assertFalse(asked)
+        queued.assert_not_called()
+
+    # --- walking it ----------------------------------------------------------
+
+    def test_an_answer_named_by_the_collection_is_kept_under_the_post(self):
+        read = self.walk(
+            {f"{POST}/replies": [ANSWER]},
+            {ANSWER: note(ANSWER, author=STRANGER, answers=POST)},
+        )
+
+        self.assertEqual(read, {"asked": 1, "kept": 1})
+        kept = FediReply.objects.get(ap_id=ANSWER)
+        self.assertEqual(kept.parent_note_id, POST)
+        self.assertEqual(kept.author_username, "someone")
+
+    def test_the_post_reads_it_afterwards(self):
+        self.walk(
+            {f"{POST}/replies": [ANSWER]},
+            {ANSWER: note(ANSWER, author=STRANGER, answers=POST, content="<p>loved it</p>")},
+        )
+
+        with patch("fedi.tasks._queue"):
+            page = self.client.get(reverse("remote_note", args=[self.post.id])).content.decode()
+
+        self.assertIn("loved it", page)
+        self.assertIn("Someone", page)
+
+    def test_an_answer_to_an_answer_is_reached(self):
+        read = self.walk(
+            {f"{POST}/replies": [ANSWER], f"{ANSWER}/replies": [DEEPER]},
+            {
+                ANSWER: note(ANSWER, author=STRANGER, answers=POST, replies=f"{ANSWER}/replies"),
+                DEEPER: note(DEEPER, author=STRANGER, answers=ANSWER),
+            },
+        )
+
+        self.assertEqual(read["kept"], 2)
+        self.assertEqual(FediReply.objects.get(ap_id=DEEPER).depth, 2)
+
+    def test_an_answer_that_answers_something_else_is_left_where_it_is(self):
+        """A collection is a claim; the answer itself says what it answers."""
+        read = self.walk(
+            {f"{POST}/replies": [ANSWER]},
+            {ANSWER: note(ANSWER, author=STRANGER, answers="https://mamot.example/notes/other")},
+        )
+
+        self.assertEqual(read, {"asked": 1, "kept": 0})
+        self.assertFalse(FediReply.objects.exists())
+
+    def test_an_answer_served_for_an_author_on_another_server_is_refused(self):
+        read = self.walk(
+            {f"{POST}/replies": [ANSWER]},
+            {ANSWER: note(ANSWER, author=PEER, answers=POST)},
+        )
+
+        self.assertEqual(read["kept"], 0)
+
+    def test_a_document_that_is_not_the_answer_asked_for_is_refused(self):
+        read = self.walk(
+            {f"{POST}/replies": [ANSWER]},
+            {ANSWER: note("https://mamot.example/notes/else", author=STRANGER, answers=POST)},
+        )
+
+        self.assertEqual(read["kept"], 0)
+
+    def test_words_carried_by_the_collection_are_fetched_and_not_believed(self):
+        """A server is authoritative for what it serves under its own name."""
+        listed = note(ANSWER, author=STRANGER, answers=POST, content="<p>claimed</p>")
+        fetched = note(ANSWER, author=STRANGER, answers=POST, content="<p>actual</p>")
+
+        self.walk({f"{POST}/replies": [listed]}, {ANSWER: fetched})
+
+        self.assertIn("actual", FediReply.objects.get(ap_id=ANSWER).content_html)
+
+    def test_two_collections_naming_each_other_do_not_loop(self):
+        read = self.walk(
+            {f"{POST}/replies": [ANSWER], f"{ANSWER}/replies": [ANSWER, POST]},
+            {ANSWER: note(ANSWER, author=STRANGER, answers=POST, replies=f"{ANSWER}/replies")},
+        )
+
+        self.assertEqual(read["asked"], 1)
+
+    def test_a_walk_stops_at_its_ceiling(self):
+        many = [f"https://mamot.example/notes/{n}" for n in range(80)]
+        answers = {a: note(a, author=STRANGER, answers=POST) for a in many}
+
+        # The ceiling is settled when the module loads, so it is moved here
+        # rather than through settings, which would already have been read.
+        with patch("fedi.services.threads.MAX_ANSWERS", 5):
+            read = self.walk({f"{POST}/replies": many}, answers)
+
+        self.assertEqual(read["asked"], 5)
+
+    def test_a_post_this_server_does_not_hold_is_not_walked(self):
+        self.assertEqual(
+            absorb_thread("https://peer.example/notes/never-seen"), {"asked": 0, "kept": 0}
+        )
+
+    def test_an_answer_already_here_is_not_fetched_again(self):
+        self.walk(
+            {f"{POST}/replies": [ANSWER]},
+            {ANSWER: note(ANSWER, author=STRANGER, answers=POST, replies=f"{ANSWER}/replies")},
+        )
+
+        read = self.walk(
+            {f"{POST}/replies": [ANSWER], f"{ANSWER}/replies": [DEEPER]},
+            {DEEPER: note(DEEPER, author=STRANGER, answers=ANSWER)},
+        )
+
+        # The one already here costs nothing; what answers it is still reached.
+        self.assertEqual(read, {"asked": 1, "kept": 1})
+
+
+@override_settings(
+    ACTIVITYPUB_ENABLED=True,
+    ACTIVITYPUB_DOMAIN="https://example.com",
+    ROOT_URLCONF="moviebuff.urls",
+)
+class ThreadReachesTheReaderTests(TestCase):
+    """What a member ends up seeing, which is the whole point of the walk."""
+
+    def setUp(self):
+        cache.clear()
+        self.user = get_user_model().objects.create_user(username="alice", password="pwd")
+        profile = self.user.userprofile
+        profile.fedi_enabled = True
+        profile.save()
+        FediRemoteActor.objects.create(
+            id=PEER, username="bob", display_name="Bob", host="peer.example", is_moviebuff=True
+        )
+        self.post = FediRemoteActivity.objects.create(
+            remote_actor_id=PEER,
+            ap_id=f"https://peer.example/act/{uuid.uuid4()}",
+            type="Create",
+            payload={
+                "type": "Create",
+                "actor": PEER,
+                "object": {
+                    "id": POST,
+                    "type": "Note",
+                    "attributedTo": PEER,
+                    "content": "<p>Watched something</p>",
+                    "replies": f"{POST}/replies",
+                },
+            },
+        )
+
+    def test_the_count_on_the_post_follows_what_the_walk_brought_back(self):
+        with (
+            patch("fedi.services.threads.collection_items", return_value=[ANSWER]),
+            patch(
+                "fedi.services.threads.fetch_ap_object",
+                return_value=note(ANSWER, author=STRANGER, answers=POST),
+            ),
+            patch("fedi.answers.fetch_actor", return_value=actor_doc()),
+        ):
+            absorb_thread(POST)
+
+        with patch("fedi.tasks._queue"):
+            page = self.client.get(reverse("remote_note", args=[self.post.id])).content.decode()
+
+        self.assertIn("1 reply", page)

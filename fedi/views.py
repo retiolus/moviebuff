@@ -83,6 +83,7 @@ from .services.reactions import put_mark, take_mark
 from .services.remote_sync import actor_defaults, sync_is_due
 from .services.replies import local_note_activity, post_reply, withdraw_reply
 from .services.standings import shelf_items
+from .services.threads import ask_for_thread
 from .services.tv import WIRE_TO_SHELF_STATE
 from .shelves import peer_shelves
 from .tasks import (
@@ -1566,6 +1567,11 @@ def remote_note(request, activity_id):
     A peer's post is stored once per activity and an edit arrives as a second
     one, so the address minted for the first keeps leading to what the note
     says now rather than to what it said then.
+
+    Opening it is also what asks its server for the rest of the conversation:
+    the answers were written to an audience that did not include us, so they
+    reach this one only by being fetched. Asked for and not waited on — what
+    comes back is under the post the next time it is opened.
     """
     if not settings.ACTIVITYPUB_ENABLED:
         raise Http404
@@ -1585,6 +1591,7 @@ def remote_note(request, activity_id):
 
     obj = act.payload.get("object") or {}
     note_id = obj.get("id") or ""
+    ask_for_thread(note_id)
     movie = ensure_movie_from_note(obj)
     if not movie:
         mid = _movie_id_from_links(obj)

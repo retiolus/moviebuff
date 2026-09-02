@@ -293,7 +293,7 @@ def absorb_answered_note(note_id: str) -> bool:
     if not note_id or is_local_iri(note_id) or held(note_id):
         return False
 
-    note = _note_in(fetch_ap_object(note_id))
+    note = note_in(fetch_ap_object(note_id))
     if note is None or normalize_ap_id(note.get("id") or "") != note_id:
         # A document that is not the post we asked for. Redirects are not
         # followed, so this is a server answering for something else.
@@ -309,7 +309,7 @@ def absorb_answered_note(note_id: str) -> bool:
         log_evt("answer.post.refused", object_id=note_id)
         return False
 
-    if _writer(author) is None:
+    if writer_of(author) is None:
         return False
 
     from .services.remote_sync import record_remote_activity
@@ -319,8 +319,13 @@ def absorb_answered_note(note_id: str) -> bool:
     return stored
 
 
-def _note_in(document) -> dict | None:
-    """Return the Note a fetched document is, or the one it carries."""
+def note_in(document) -> dict | None:
+    """Return the Note a fetched document is, or the one it carries.
+
+    Shared with :mod:`fedi.services.threads`, which walks the other direction:
+    what a server answers with is the same shape whether we asked for the post
+    above an answer or the answers below a post.
+    """
     if not isinstance(document, dict):
         return None
     if document.get("type") == "Note":
@@ -331,8 +336,13 @@ def _note_in(document) -> dict | None:
     return None
 
 
-def _writer(actor_id: str):
-    """The row for whoever wrote the answered post, fetched once if need be."""
+def writer_of(actor_id: str):
+    """The row for whoever wrote a post, fetched once if this server lacks one.
+
+    A thread is mostly strangers, so this is reached for accounts nobody here
+    follows. It keeps a profile and nothing else: knowing who wrote the words
+    under a post is not following them.
+    """
     known = FediRemoteActor.objects.filter(id=actor_id).first()
     if known is not None:
         return known
