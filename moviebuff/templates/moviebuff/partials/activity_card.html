@@ -50,11 +50,12 @@ a frame with the post rather than sitting under it.
         <div class="activity-poster">
             <div class="ratio ratio-2x3">
                 {% comment %}
-                The poster opens the same page the title does — our own when we
-                hold the subject, the peer's note only when we do not — so the
-                obvious thing to click is not a dead image.
+                The poster opens the same page the title does — the series, on
+                a card about a season or an episode — so the obvious thing to
+                click is not a dead image. Which season or episode it was is a
+                link of its own, beside the title.
                 {% endcomment %}
-                <a href="{{ card.href }}" class="d-block text-decoration-none"{% if card.headline %} aria-label="{{ card.headline }}"{% endif %}>
+                <a href="{{ card.show_href|default:card.href }}" class="d-block text-decoration-none"{% if card.headline %} aria-label="{{ card.headline }}"{% endif %}>
                     {% if card.poster %}
                         {# Decorative: the title is right beside it, and naming the movie twice only makes the card longer to listen to. #}
                         <img src="{{ card.poster }}" class="img-fluid w-100 h-100 object-fit-cover rounded" alt="" loading="lazy">
@@ -74,7 +75,7 @@ a frame with the post rather than sitting under it.
             steps back beside it, which is how every page that lists movies sets
             the two.{% endcomment %}
             <p class="activity-title">
-                <a href="{{ card.href }}">{{ card.title }}</a>
+                <a href="{{ card.show_href|default:card.href }}">{{ card.title }}</a>
                 {% if card.year %}<span class="activity-year">{{ card.year }}</span>{% endif %}
             </p>
             {% endif %}

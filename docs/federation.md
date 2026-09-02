@@ -85,8 +85,17 @@ it a mark is the extension beside it.
   field is left off an episode's own note, where `episode_number` already says
   it. Sixty stretches is the most a note carries; past that it carries none,
   because half a run stated as the whole of one is worse than none at all. The
-  same stretches are spelled out in `content`, so a server that reads no fields
-  reads the same statement.
+  same stretches are spelled out in `content` — in the `SxxEyy` notation, as
+  "Watched S01E10–E19 of …" — so a server that reads no fields reads the same
+  statement.
+- An **episode's own note** carries **`stands`** in `tv`: one of the same four
+  words, saying where the season or series holding that episode stands for the
+  member. An episode is atomic and its `watchState` says only that it was seen,
+  which is what the note existing says already; what a reader is shown a card
+  about is the series, whose name the card carries at every level, so this is
+  the standing that belongs beside that name. Carried **only** on an episode's
+  note — at every other level `watchState` is already about the thing the card
+  names — and left off when the member has no standing on either container.
 
 Films and shows are broken into pieces by one module (`fedi/services/pieces.py`),
 so the two cannot drift apart. The older `movieAction` (`watched` / `watchlist`)
