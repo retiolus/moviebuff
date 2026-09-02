@@ -199,6 +199,38 @@ class FetchThreadTests(TestCase):
 
         self.assertEqual(read["asked"], 5)
 
+    def test_the_replies_a_note_names_by_reference_are_reached(self):
+        """What the post carries is an id and a type; the walk has to follow it.
+
+        This is the whole path, transport aside: no collection helper is stood
+        in for, because the stub is exactly what used to make every thread come
+        back empty.
+        """
+        import json
+
+        served = {
+            "type": "Collection",
+            "id": f"{POST}/replies",
+            "items": [ANSWER],
+        }
+
+        class Answered:
+            status_code = 200
+            headers = {"Content-Type": "application/activity+json"}
+            content = json.dumps(served).encode()
+
+        with (
+            patch("fedi.services.collections.signed_get", return_value=Answered()),
+            patch(
+                "fedi.services.threads.fetch_ap_object",
+                return_value=note(ANSWER, author=STRANGER, answers=POST),
+            ),
+            patch("fedi.answers.fetch_actor", return_value=actor_doc()),
+        ):
+            read = absorb_thread(POST)
+
+        self.assertEqual(read, {"asked": 1, "kept": 1})
+
     def test_a_post_this_server_does_not_hold_is_not_walked(self):
         self.assertEqual(
             absorb_thread("https://peer.example/notes/never-seen"), {"asked": 0, "kept": 0}
