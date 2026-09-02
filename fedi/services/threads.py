@@ -64,16 +64,22 @@ COOLDOWN_S = getattr(settings, "FEDI_THREAD_COOLDOWN", 15 * 60)
 def ask_for_thread(note_id: str) -> bool:
     """Ask for the conversation under a post, at most once a cooldown.
 
-    Called where a peer's post is drawn. It queues and returns: the page shows
-    what this server holds now, and what comes back is there the next time — the
-    whole of stale-while-revalidate, and the reason a reader never waits on a
-    server that may be down.
+    Called where a post is drawn on a page of its own. It queues and returns:
+    the page shows what this server holds now, and what comes back is there the
+    next time — the whole of stale-while-revalidate, and the reason a reader
+    never waits on a server that may be down.
+
+    A post of ours is walked too. Its own answers were all addressed here, but
+    what somebody said back to one of *those* was addressed to whoever wrote it
+    and reached this server only if it happened to. So the page of our own post
+    said "two replies" under a conversation of eleven, which is the same
+    untruth this module exists to stop telling.
 
     The cooldown lives in the cache rather than in a row, because that is all it
     has to survive: losing it costs one extra walk.
     """
     note_id = normalize_ap_id(note_id or "")
-    if not note_id or is_local_iri(note_id):
+    if not note_id:
         return False
     key = "fedi:thread:" + hashlib.sha1(note_id.encode("utf-8")).hexdigest()
     if not cache.add(key, 1, COOLDOWN_S):
@@ -98,12 +104,11 @@ def absorb_thread(note_id: str) -> dict:
     """
     note_id = normalize_ap_id(note_id or "")
     read = {"asked": 0, "kept": 0}
-    post = _held_note(note_id)
-    if post is None:
+    queue = _start_from(note_id)
+    if not queue:
         return read
 
-    queue = [(note_id, post.get("replies"), 1)]
-    seen = {note_id}
+    seen = {note_id, *(address for address, _collection, _depth in queue)}
     while queue and read["asked"] < MAX_ANSWERS:
         under, collection, depth = queue.pop(0)
         if not collection or depth > MAX_DEPTH:
@@ -136,6 +141,25 @@ def absorb_thread(note_id: str) -> dict:
 
     log_evt("thread.read", object_id=note_id, **read)
     return read
+
+
+def _start_from(note_id: str) -> list[tuple[str, object, int]]:
+    """Return what a walk under that post begins with.
+
+    A peer's post is one address to ask about: its own ``replies``, which came
+    with the copy this server holds. Ours has none worth asking about — we
+    serve that collection — so the walk starts one level in, at each answer a
+    peer sent us, and goes looking for what was said back to those.
+    """
+    if is_local_iri(note_id):
+        held = FediReply.objects.filter(parent_note_id=note_id, deleted_at__isnull=True)
+        return [
+            (reply.ap_id, (reply.raw or {}).get("replies"), 2)
+            for reply in held
+            if not is_local_iri(reply.ap_id)
+        ]
+    post = _held_note(note_id)
+    return [(note_id, post.get("replies"), 1)] if post is not None else []
 
 
 def _held_note(note_id: str) -> dict | None:

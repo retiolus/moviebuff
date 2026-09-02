@@ -101,12 +101,50 @@ class FetchThreadTests(TestCase):
 
         self.assertEqual(queued.call_count, 1)
 
-    def test_a_post_of_our_own_is_never_asked_about(self):
+    def test_a_post_of_our_own_is_asked_about_too(self):
+        # Its own answers all came here; what was said back to one of those was
+        # addressed to whoever wrote it, and reached us only by chance.
         with patch("fedi.tasks._queue") as queued:
             asked = ask_for_thread("https://example.com/notes/ours")
 
-        self.assertFalse(asked)
-        queued.assert_not_called()
+        self.assertTrue(asked)
+        queued.assert_called_once()
+
+    def test_a_walk_under_our_own_post_starts_at_the_answers_it_holds(self):
+        # Nothing to ask about the post itself — this server serves its
+        # collection — so the walk begins one level in, at each answer a peer
+        # sent us, looking for what was said back to those.
+        ours = "https://example.com/notes/ours"
+        FediReply.objects.create(
+            parent_note_id=ours,
+            ap_id=ANSWER,
+            author_actor_id=STRANGER,
+            author_username="someone",
+            content_html="<p>said something</p>",
+            published="2026-01-01T00:00:00Z",
+            raw=note(ANSWER, author=STRANGER, answers=ours, replies=f"{ANSWER}/replies"),
+        )
+        with (
+            patch(
+                "fedi.services.threads.collection_items",
+                side_effect=lambda collection, **kw: {f"{ANSWER}/replies": [DEEPER]}.get(
+                    collection, []
+                ),
+            ),
+            patch(
+                "fedi.services.threads.fetch_ap_object",
+                side_effect=lambda address: {
+                    DEEPER: note(DEEPER, author=STRANGER, answers=ANSWER)
+                }.get(address),
+            ),
+            patch("fedi.answers.fetch_actor", return_value=actor_doc()),
+        ):
+            read = absorb_thread(ours)
+
+        self.assertEqual(read, {"asked": 1, "kept": 1})
+        kept = FediReply.objects.get(ap_id=DEEPER)
+        self.assertEqual(kept.parent_note_id, ours)
+        self.assertEqual(kept.depth, 2)
 
     # --- walking it ----------------------------------------------------------
 
