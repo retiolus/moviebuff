@@ -39,9 +39,12 @@ from fedi.services.pieces import attach_pieces
 from fedi.services.standings import publish_removal
 from fedi.services.tv import (
     SHELF_STATE_TO_WIRE,
+    SPELLED_OUT_SPANS,
     WATCH_STATE_FIELD,
     WIRE_COMPLETE,
     WIRE_PROGRESS,
+    episode_labels,
+    episode_spans,
     show_of,
     tv_identity,
     tv_subject_label,
@@ -50,6 +53,7 @@ from fedi.services.tv import (
 from fedi.utils import AP_CONTEXT, absolute_url, ap_actor, enqueue_fanout
 
 from .models import TvEpisode, TvProgress, TvSeason, TvWatch, TvWatchlist, TvWatchSession
+from .selectors import session_episodes
 
 PUBLIC = "https://www.w3.org/ns/activitystreams#Public"
 
@@ -103,7 +107,7 @@ def _publish_watch(profile) -> bool:
     )
 
 
-def _upsert_tv_note(user, row, *, wire_state, verb, watched_date, publish):
+def _upsert_tv_note(user, row, *, wire_state, verb, watched_date, publish, watched=()):
     """Create or update the note that carries ``row``'s mark, and fan it out."""
     actor = getattr(user, "fediactor", None)
     if not actor:
@@ -141,9 +145,10 @@ def _upsert_tv_note(user, row, *, wire_state, verb, watched_date, publish):
         "cc": [actor.followers_url],
         "content": content,
         "published": now,
-        # AS2 §3.3 extensions: the identity a peer resolves the subject by, and
-        # the standing the mark records, neither left to the prose.
-        "tv": tv_identity(subject, level),
+        # AS2 §3.3 extensions: the identity a peer resolves the subject by, the
+        # episodes a sitting covered, and the standing the mark records — none of
+        # the three left to the prose.
+        "tv": tv_identity(subject, level, watched),
         # The subject, and the words the sentence ends on: a hashtag is what a
         # note declares, not what its text happens to spell.
         "tag": [
@@ -463,35 +468,103 @@ def _session_settled(sender, instance, created, **kwargs):
     subject, level = instance.subject, instance.level
     if subject is None:
         return
-    ticks = instance.ticks.count()
-    if not ticks:
+    episodes = session_episodes(instance)
+    if not episodes:
         return
+    # Which episodes, not merely how many: three evenings on one season say the
+    # same thing about the season and different things about the evening.
+    spans = episode_spans(episodes)
     complete = level == "episode" or _is_watched(instance.user, subject)
     profile = getattr(instance.user, "userprofile", None)
     _upsert_tv_note(
         instance.user,
         instance,
         wire_state=WIRE_COMPLETE if complete else WIRE_PROGRESS,
-        verb=_session_verb(level, ticks, complete),
+        verb=_session_verb(level, spans, len(episodes), complete),
         watched_date=instance.last_tick_at,
         publish=_publish_watch(profile),
+        watched=spans,
     )
 
 
-def _session_verb(level, ticks, complete) -> str:
-    """How a run opens its sentence: what it did, and to how much.
+def restate_watch_session(session) -> bool:
+    """Rewrite what a run's published note says, without changing what it said.
+
+    Every evening published before a note carried which episodes it covered says
+    the one thing a shelf state can say — that a season is under way — and so
+    does every other evening spent on that season. This restates them: the
+    stretches into the sentence and into the field beside it, and the ``Update``
+    that carries the correction to every server holding the post.
+
+    What the note *said* is read back off the note rather than counted afresh: a
+    season finished weeks after the evening must not turn that evening's post
+    into "Finished". Only the wording and the new field change.
+
+    Returns whether anything was restated, so a backfill can say what it did.
+    """
+    activity = session.activity
+    # Nothing published, or an episode's own note — which already names the
+    # episode in ``episode_number`` and reads no differently for any of this.
+    if activity is None or session.episode_id:
+        return False
+    subject, level = session.subject, session.level
+    if subject is None or level is None:
+        return False
+    episodes = session_episodes(session)
+    if not episodes:
+        return False
+    spans = episode_spans(episodes)
+    said = activity.payload.get("object", {}).get(WATCH_STATE_FIELD) or WIRE_PROGRESS
+    profile = getattr(session.user, "userprofile", None)
+    _upsert_tv_note(
+        session.user,
+        session,
+        wire_state=said,
+        verb=_session_verb(level, spans, len(episodes), said == WIRE_COMPLETE),
+        watched_date=session.last_tick_at,
+        publish=_publish_watch(profile),
+        watched=spans,
+    )
+    return True
+
+
+def _session_verb(level, spans, ticks, complete) -> str:
+    """How a run opens its sentence: what it did, and to which episodes.
 
     An episode is atomic and simply watched. A season or a series is either
-    finished or as many episodes in — which is the number a reader wants, and the
-    number that changes as the note is rewritten through the evening.
+    finished or as far in as the evening got — which used to be a bare count, so
+    three evenings on one season published three sentences a reader could not
+    tell apart. The stretches are what tell them apart, and they are said here in
+    the same shape a card says them in: see
+    :func:`~fedi.services.tv.episode_labels`.
     """
     if level == "episode":
         return "Watched"
     if complete:
         return "Finished"
-    if ticks == 1:
-        return "Watched 1 episode of"
-    return f"Watched {ticks} episodes of"
+    said = _episodes_said(spans)
+    if said:
+        return f"Watched episodes {said} of"
+    return f"Watched {ticks} episode{'s' if ticks != 1 else ''} of"
+
+
+def _episodes_said(spans) -> str:
+    """The stretches a run covered, in the English the note publishes.
+
+    A wire sentence is data and stays English — the reader's language is put on
+    by whatever draws the card, never by what builds the note.
+    """
+    if not spans or len(spans) > SPELLED_OUT_SPANS:
+        return ""
+    parts = []
+    for label in episode_labels(spans):
+        if label["shape"] == "pair":
+            parts.append(f"{label['first']} and {label['last']}")
+        elif label["shape"] == "run":
+            parts.append(f"{label['first']} to {label['last']}")
+        else:
+            parts.append(label["first"])
+    return ", ".join(parts)
 
 
 def _is_watched(user, container) -> bool:

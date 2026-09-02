@@ -27,8 +27,13 @@ reading it.
         <span>{% blocktranslate with number=d.season_number %}Season {{ number }}{% endblocktranslate %}</span>
         {% comment %}Counted with the name the rest of the site counts episodes
         by, so this reads from the catalogue entry that already exists rather
-        than opening a second one saying the same thing.{% endcomment %}
-        {% if d.episode_count %}<span>{% blocktranslate count counter=d.episode_count %}{{ counter }} episode{% plural %}{{ counter }} episodes{% endblocktranslate %}</span>{% endif %}
+        than opening a second one saying the same thing.
+
+        Dropped when the sentence above says which episodes were watched: "100
+        episodes" beside "watched episodes 10 to 19" is two counts of two
+        different things a line apart, and the one nobody asked for wins the
+        eye.{% endcomment %}
+        {% if d.episode_count and not d.episodes_watched %}<span>{% blocktranslate count counter=d.episode_count %}{{ counter }} episode{% plural %}{{ counter }} episodes{% endblocktranslate %}</span>{% endif %}
     </span>
 {% elif d.runtime or d.genre %}
     <span class="activity-chip">

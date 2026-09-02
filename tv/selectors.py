@@ -414,6 +414,20 @@ def _run_state(user, run):
     )
 
 
+def session_episodes(session):
+    """The episodes a run covered, in airing order, as season/number pairs.
+
+    What the run's note says it was about beyond the subject: a season under way
+    says nothing that a second evening on the same season does not say too, and
+    these are what tell the two apart.
+    """
+    return list(
+        session.ticks.order_by(
+            "episode__season__season_number", "episode__episode_number"
+        ).values_list("episode__season__season_number", "episode__episode_number")
+    )
+
+
 def _tick_rows(ticks):
     """The episodes folded under a row, as the little the disclosure draws."""
     return [

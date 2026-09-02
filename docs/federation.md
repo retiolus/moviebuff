@@ -77,6 +77,16 @@ it a mark is the extension beside it.
   `TVShow`, `TVSeason` or `TVEpisode`. A binge travels as **one note**: marking a
   season logs one subject-level viewing, and the episodes under it are ticked off
   silently.
+- An evening of episodes ticked off one at a time is **one note** too, rewritten
+  in place as the evening grows, and it says which episodes it covered: `tv`
+  carries **`watched`**, the stretches they ran in, as
+  `[{ "season_number": 1, "first": 10, "last": 19 }]`. Consecutive numbers join
+  only inside one season, a stretch of one is written `first == last`, and the
+  field is left off an episode's own note, where `episode_number` already says
+  it. Sixty stretches is the most a note carries; past that it carries none,
+  because half a run stated as the whole of one is worse than none at all. The
+  same stretches are spelled out in `content`, so a server that reads no fields
+  reads the same statement.
 
 Films and shows are broken into pieces by one module (`fedi/services/pieces.py`),
 so the two cannot drift apart. The older `movieAction` (`watched` / `watchlist`)
