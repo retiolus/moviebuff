@@ -38,11 +38,13 @@ from .services.movies import (
 )
 from .services.pieces import mark_in, tag_image, tags_in
 from .services.tv import (
+    SPELLED_OUT_SPANS,
     WIRE_COMPLETE,
     WIRE_PROGRESS,
     WIRE_STATE_DISPLAY,
     WIRE_WISHLIST,
     ensure_subject_from_note,
+    episodes_in,
     is_tv_note,
     level_of,
     note_subject,
@@ -50,6 +52,7 @@ from .services.tv import (
     tv_reference,
     tv_subject_label,
     watch_state_of,
+    watched_spans_of,
 )
 from .utils import sanitize_remote_html
 from .utils_remote import is_local_iri, localize_movie_links
@@ -225,6 +228,10 @@ NO_DETAILS = {
     "episode_number": None,
     "episode_name": "",
     "episode_count": None,
+    # What a sitting covered, and how much of it. Off the note, never off the
+    # subject: a season is as long as it is whoever watched what of it.
+    "episode_spans": [],
+    "episodes_watched": None,
 }
 
 
@@ -315,6 +322,7 @@ def build_card(
     local_url: str = "",
     reactions: dict | None = None,
     shared_by: dict | None = None,
+    answering: dict | None = None,
 ) -> dict:
     """Return everything a card needs, read from the note's fields.
 
@@ -329,6 +337,11 @@ def build_card(
     ``shared_by`` is whoever passed the post on, when it reached the reader that
     way. It says nothing about the post and everything about why it is here, so
     it is drawn above the card rather than inside it.
+
+    ``answering`` is the post this one answers, as :func:`fedi.answers.answering`
+    reads it — who was answered, what the conversation was about, and where it
+    is read. Above the card for the same reason: a reply is not about the post
+    it answers, it hangs from it.
     """
     if movie is None and is_tv_note(obj):
         return {
@@ -343,6 +356,7 @@ def build_card(
                 reactions=reactions,
             ),
             "shared_by": shared_by or {},
+            "answering": answering or {},
         }
 
     action = note_action(obj)
@@ -422,6 +436,7 @@ def build_card(
         # site is worse than one that stops.
         "local_href": movie_page,
         "shared_by": shared_by or {},
+        "answering": answering or {},
     }
 
 
@@ -466,6 +481,20 @@ def _tv_card(
         # As a film's card does it: a catalogue hangs the cover on the work its
         # ``tag`` names rather than attaching it to the post.
         poster = _attachment_url(obj) or tag_image(obj)
+
+    # Which episodes the sitting covered, read off the note rather than off the
+    # subject. Three evenings on season one are three notes about the same
+    # season, and this is the whole of what tells them apart.
+    spans = watched_spans_of(obj)
+    if spans:
+        details = {
+            **details,
+            # Past a few stretches the sentence is a paragraph, and the count
+            # says the evening well enough — the same cut the published note
+            # makes, so a card and the sentence it was built from agree.
+            "episode_spans": spans if len(spans) <= SPELLED_OUT_SPANS else [],
+            "episodes_watched": episodes_in(spans),
+        }
 
     state = WIRE_STATE_DISPLAY.get(watch_state_of(obj), "")
     rating = rating_of(obj)

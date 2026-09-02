@@ -482,10 +482,14 @@ def process_inbox_activity(self, inbox_activity_id):
                     remote_actor_id=remote_actor_id, state=FediFollowing.ACCEPTED
                 ).exists()
             )
-            if followed and not answered:
+            if followed:
+                # A Delete has two things to take down and ``answered`` accounts
+                # for one of them: an answer a followed account withdraws is a
+                # line in a thread *and* a post in the feed, and taking back the
+                # first used to leave the second standing for good.
                 if activity_type == "Delete":
                     forget_remote_object(remote_actor_id, obj_id or "")
-                elif activity_type in ("Create", "Update"):
+                elif activity_type in ("Create", "Update") and not answered:
                     record_remote_activity(remote_actor_id, activity)
             rec.status = FediInboxActivity.PROCESSED
             rec.last_error = ""
@@ -870,6 +874,35 @@ def refresh_due_remotes(self, limit: int = REFRESH_SWEEP_LIMIT):
     from fedi.services.refresher import refresh_remote_batch
 
     return refresh_remote_batch(limit=limit)
+
+
+@shared_task(bind=True, max_retries=2, **KILLED_MEANS_UNDONE)
+def fetch_answered_note_task(self, note_id):
+    """Fetch the post a reply answers, so the reply can be read as one.
+
+    A reply reaches this server whole and the post it hangs from does not — the
+    two are on different servers as often as not, and following an account is
+    not following everybody they talk to. Without this the card above the reply
+    can only say which server the conversation is on; with it, it names the post
+    and links to a page here. One post per reply, and no further: see
+    :func:`fedi.answers.absorb_answered_note`.
+    """
+    from fedi.answers import absorb_answered_note
+
+    return absorb_answered_note(note_id)
+
+
+@shared_task(bind=True, max_retries=2, **KILLED_MEANS_UNDONE)
+def fetch_thread_task(self, note_id):
+    """Read the conversation under a peer's post, out of band.
+
+    Asked for by the page that draws the post, which then renders what this
+    server already holds rather than waiting on the one that holds the rest.
+    See :mod:`fedi.services.threads` for what bounds the walk.
+    """
+    from fedi.services.threads import absorb_thread
+
+    return absorb_thread(note_id)
 
 
 def _queue(task, *args):

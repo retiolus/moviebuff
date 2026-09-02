@@ -170,11 +170,13 @@ class NetworkTimelineTests(TestCase):
 
         self.assertNotIn("watched years ago", self.feed())
 
-    def test_an_answer_is_read_under_what_it_answers(self):
+    def test_an_answer_is_read_with_the_post_it_answers_named_above_it(self):
         _, note_id = self.arrives_from(self.peer, "watched on a server we follow")
         self.write(self.actor, "my answer to them", in_reply_to=note_id)
 
-        self.assertNotIn("my answer to them", self.feed())
+        html = self.feed()
+        self.assertIn("my answer to them", html)
+        self.assertIn("activity-answering", html)
 
     def test_the_page_offers_the_three_ways_of_reading_it(self):
         html = self.feed()

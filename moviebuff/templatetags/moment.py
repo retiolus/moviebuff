@@ -96,8 +96,16 @@ def short_form(at, now=None):
 
 
 @register.inclusion_tag("moviebuff/components/moment.html")
-def moment(at, css_class="", full=False):
-    """Draw when something happened, short by default and whole on request."""
+def moment(at, css_class="", full=False, href="", label=""):
+    """Draw when something happened, short by default and whole on request.
+
+    ``href`` makes it the way into whatever it dates. On a card that is the post
+    itself, which every other route to leads through a menu: the moment is the
+    one thing on a card that names a single post and nothing else, and on every
+    site of this kind it is what a reader clicks to open one. ``label`` is what
+    a reader who cannot see it is told the link opens, because "3d" on its own
+    says nothing about where it goes.
+    """
     if at is None:
         return {"at": None}
     whole = date_format(timezone.localtime(at), "DATETIME_FORMAT")
@@ -108,6 +116,8 @@ def moment(at, css_class="", full=False):
         "said": whole if full else short_form(at),
         # Nothing to reveal on a hover over the thing it would have revealed.
         "hover": "" if full else whole,
+        "href": href,
+        "label": label,
     }
 
 

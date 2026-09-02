@@ -1,0 +1,45 @@
+{% load i18n %}
+{% comment %}
+What a reply is answering, above the byline of the reply itself. Takes `card`,
+and prints nothing for a post that answers nothing.
+
+A reply on its own is a card a reader cannot place: the words and a face, in a
+column of posts about films. This is the line that places it — who was answered
+and what the conversation was about — and it is a link to the post, because the
+next thing anybody wants after reading half a conversation is the other half.
+
+Above the byline and not inside it, in the indent the avatar leaves, the way the
+line naming whoever shared a post is: both are notes *about* the card rather
+than parts of it, and the byline is left to say who wrote this.
+
+Three things to say and however many of them are known. This server holds the
+post: its author is named as any author is, and the title comes off the note. It
+does not: the reply still names whoever it answers, in a `Mention` every server
+writes, and the address still says which server the conversation is on. See
+`fedi.answers` for how much of that survives each case.
+{% endcomment %}
+{% with answered=card.answering %}
+{% if answered.author.name or answered.host %}
+<p class="activity-answering">
+    <i class="bi bi-reply-fill" aria-hidden="true"></i>
+    {% if answered.href %}<a href="{{ answered.href }}">{% endif %}
+        {% if answered.title %}
+            {% blocktranslate with name=answered.author.name title=answered.title trimmed %}
+                In reply to {{ name }} on {{ title }}
+            {% endblocktranslate %}
+        {% elif answered.author.name %}
+            {% blocktranslate with name=answered.author.name trimmed %}
+                In reply to {{ name }}
+            {% endblocktranslate %}
+        {% else %}
+            {% comment %}A conversation this server has never held any of. Saying
+            where it is is the whole of what can honestly be said about it.
+            {% endcomment %}
+            {% blocktranslate with host=answered.host trimmed %}
+                In reply to a post on {{ host }}
+            {% endblocktranslate %}
+        {% endif %}
+    {% if answered.href %}</a>{% endif %}
+</p>
+{% endif %}
+{% endwith %}

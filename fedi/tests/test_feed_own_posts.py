@@ -139,7 +139,8 @@ class FeedOwnPostsTests(TestCase):
 
         self.assertNotIn("watched years ago", self.feed())
 
-    def test_a_reply_is_still_read_under_what_it_answers(self):
+    def test_an_answer_reaches_the_feed_saying_what_it_answers(self):
+        """It was held back while a peer's answer was not; both read alike now."""
         remote = FediRemoteActivity.objects.get()
         payload = {
             "id": f"https://example.com/activity/{uuid.uuid4()}",
@@ -157,4 +158,6 @@ class FeedOwnPostsTests(TestCase):
         )
         self.switch(True)
 
-        self.assertNotIn("my answer to them", self.feed())
+        html = self.feed()
+        self.assertIn("my answer to them", html)
+        self.assertIn("activity-answering", html)

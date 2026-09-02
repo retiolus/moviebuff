@@ -49,6 +49,23 @@ TV_TAG_TYPES = frozenset(LEVEL_TYPES.values())
 # spelling of a shelf state, so a peer need not read a sentence to know it.
 WATCH_STATE_FIELD = "watchState"
 
+# Which episodes a sitting covered, said in the ``tv`` extension beside the
+# identity. A shelf state says a season is under way and nothing more, so three
+# evenings on one season used to reach a peer as three notes a reader could not
+# tell apart. This is what tells them apart, and it is a field rather than a
+# sentence because a card is drawn from fields.
+WATCHED_EPISODES_FIELD = "watched"
+
+# Past this many separate stretches, what is being described is not a sitting.
+# The field is then left off rather than cut short: a card reading half a run
+# would state that half as the whole of it.
+MAX_EPISODE_SPANS = 60
+
+# How many stretches are spelled out before a run is said as a number instead.
+# Read by every surface that says what a sitting was — this server's cards, a
+# peer's, and the sentence the note publishes — so that the three agree.
+SPELLED_OUT_SPANS = 3
+
 # The catalogue's shelf words on the left, NeoDB's wire words on the right. This
 # mapping is the only place the two vocabularies meet: a show is "watchlist" and
 # "watched" in the database the way a film is, and becomes "wishlist"/"complete"
@@ -81,12 +98,17 @@ def show_of(subject, level):
     return subject.season.show
 
 
-def tv_identity(subject, level) -> dict:
+def tv_identity(subject, level, watched=()) -> dict:
     """Return the ``tv`` extension: the show's TMDB id and the numbers under it.
 
     A season or an episode has no identifier of its own that a peer would share;
     what both servers agree on is the show's TMDB id plus the season and episode
     numbers laid over it. This carries exactly that.
+
+    ``watched`` are the stretches of episodes a sitting covered, as
+    :func:`episode_spans` compresses them. They are what the subject cannot say —
+    a mark on season one says a season is under way, and every evening spent on
+    it says the same — so they travel beside the identity.
     """
     show = show_of(subject, level)
     identity = {"type": level, "tmdb_id": show.tmdb_id}
@@ -105,7 +127,94 @@ def tv_identity(subject, level) -> dict:
     elif level == "episode":
         identity["season_number"] = subject.season.season_number
         identity["episode_number"] = subject.episode_number
+    # Never on an episode's own note: it is about that one episode, and a stretch
+    # of one repeats what ``episode_number`` has already said.
+    if watched and level != "episode":
+        identity[WATCHED_EPISODES_FIELD] = list(watched)
     return identity
+
+
+def episode_spans(episodes) -> list[dict]:
+    """Compress ``(season, episode)`` numbers into the stretches they run in.
+
+    How a run of episodes is written, here and on the wire: ten through nineteen
+    is one stretch, ten and eleven then fifteen through nineteen is two. Numbers
+    join only inside one season — season two's first episode follows season one's
+    last in time and in nothing else.
+    """
+    numbered = sorted(
+        {(season, number) for season, number in episodes if season is not None and number}
+    )
+    spans: list[dict] = []
+    for season, number in numbered:
+        running = spans[-1] if spans else None
+        if running and running["season_number"] == season and running["last"] == number - 1:
+            running["last"] = number
+            continue
+        spans.append({"season_number": season, "first": number, "last": number})
+    return [] if len(spans) > MAX_EPISODE_SPANS else spans
+
+
+def watched_spans_of(obj: dict) -> list[dict]:
+    """Return the stretches of episodes a note says were watched in one sitting.
+
+    Remote data, so read as remote data: anything that is not a run of whole
+    numbers in the right order is dropped, and a list long enough to be somebody
+    making a point is dropped whole rather than one entry at a time.
+    """
+    mark = obj.get("tv")
+    if not isinstance(mark, dict):
+        return []
+    said = mark.get(WATCHED_EPISODES_FIELD)
+    if not isinstance(said, list) or len(said) > MAX_EPISODE_SPANS:
+        return []
+    spans = []
+    for item in said:
+        if not isinstance(item, dict):
+            continue
+        season = _as_int(item.get("season_number"))
+        first, last = _as_int(item.get("first")), _as_int(item.get("last"))
+        if season is None or first is None or last is None:
+            continue
+        if season < 0 or first < 1 or last < first:
+            continue
+        spans.append({"season_number": season, "first": first, "last": last})
+    return spans
+
+
+def episodes_in(spans) -> int:
+    """How many episodes a run of stretches covers."""
+    return sum(span["last"] - span["first"] + 1 for span in spans)
+
+
+def episode_labels(spans) -> list[dict]:
+    """Each stretch as the two ends a reader is given, and the shape it is read in.
+
+    The numbers are arithmetic and the words between them are not: "ten and
+    eleven" and "fifteen to nineteen" join differently in different languages,
+    and the sentence the note publishes is in English whatever language its
+    reader has chosen here. So the shape is settled once, here, and each surface
+    that says what a sitting was spells it — a card of ours, a card drawn from a
+    peer's note, and the published sentence alike.
+
+    A stretch goes by its number alone while one season is in question, and
+    carries the season the moment two are: a run that crossed into season two
+    reads wrong as bare numbers.
+    """
+    across = len({span["season_number"] for span in spans}) > 1
+    labels = []
+    for span in spans:
+        first, last = span["first"], span["last"]
+        labels.append(
+            {
+                "first": f"S{span['season_number']:02d}E{first:02d}" if across else str(first),
+                "last": f"E{last:02d}" if across else str(last),
+                # Two are named; three or more are a stretch. Nobody says "ten to
+                # eleven".
+                "shape": "one" if last == first else "pair" if last == first + 1 else "run",
+            }
+        )
+    return labels
 
 
 def tv_subject_label(subject, level) -> str:

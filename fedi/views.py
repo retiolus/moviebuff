@@ -14,12 +14,14 @@ from django.db.models import Count, F
 from django.db.models.functions import Coalesce
 from django.http import Http404, HttpResponse, JsonResponse, StreamingHttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.cache import patch_vary_headers
 from django.utils.encoding import iri_to_uri
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.safestring import mark_safe
+from django.utils.text import slugify
 from django.utils.translation import gettext as _
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
@@ -29,11 +31,15 @@ from fedi.selectors import (
     FOLLOW_LIST_PAGE_SIZE,
     FOLLOWERS,
     FOLLOWING,
+    THREAD_PAGE_SIZE,
+    answer_rows,
+    flatten_thread,
     follow_counts,
     follow_panel,
     follow_rows,
     mark_replies,
     newest_per_note,
+    post_pages,
     reactions_for,
     relations_of,
     replies_under,
@@ -61,7 +67,16 @@ from movies.models import Movie
 from users.models import get_or_create_profile
 
 from .actors.document import actor_document
-from .cards import WATCHED, WATCHING, WATCHLIST, build_card, local_author, remote_author
+from .answers import answered_id, answering, posts_held
+from .cards import (
+    WATCHED,
+    WATCHING,
+    WATCHLIST,
+    build_card,
+    local_author,
+    note_addresses,
+    remote_author,
+)
 from .forms import ReplyDeleteForm, ReplyForm
 from .models import (
     FediActivity,
@@ -78,10 +93,11 @@ from .models import (
 )
 from .services.movies import ensure_movie_from_note
 from .services.notes import note_document
-from .services.reactions import put_mark, take_mark
+from .services.reactions import known_post, put_mark, take_mark
 from .services.remote_sync import actor_defaults, sync_is_due
 from .services.replies import local_note_activity, post_reply, withdraw_reply
 from .services.standings import shelf_items
+from .services.threads import ask_for_thread
 from .services.tv import WIRE_TO_SHELF_STATE
 from .shelves import peer_shelves
 from .tasks import (
@@ -149,15 +165,19 @@ def _local_stream(**narrowing):
     it in its own terms: a post of ours was written the moment it was stored, a
     peer's says so itself, and a boost is new when it reaches us however old the
     post under it.
+
+    Answers among them. They were kept out on the grounds that half a
+    conversation reads as nothing in a feed of films, which was true of a card
+    that said nothing about the other half — and was never true of a peer's
+    answers, which the stream beside this one has always carried. Both sides now
+    name what they answer above the byline (:mod:`fedi.answers`), so the same act
+    by two people on two servers reaches a reader the same way.
     """
     return (
         newest_per_note(
             FediActivity.objects.filter(
                 type__in=["Create", "Update"],
                 payload__object__type="Note",
-                # An answer belongs under what it answers. Half a conversation
-                # between two people, in a feed of films, reads as nothing.
-                payload__object__inReplyTo__isnull=True,
                 deleted_at__isnull=True,
                 # A feed says what is happening. Somebody importing a decade of
                 # viewings did not watch a decade of films this afternoon, and
@@ -208,9 +228,11 @@ def _feed_cards(request, rows) -> list:
     """Draw one screenful of a feed, whichever table each row came from."""
     movie_ids = []
     note_ids = []
+    notes = []
     note_movies: dict[str, int] = {}
     for act in rows:
         obj = act["payload"].get("object", {})
+        notes.append(obj)
         movie = ensure_movie_from_note(obj)
         if movie:
             movie_ids.append(movie.id)
@@ -233,6 +255,7 @@ def _feed_cards(request, rows) -> list:
     viewer = acting_actor(request)
     threads = replies_under(note_ids, viewer)
     reactions = reactions_for(note_ids, viewer)
+    answered = answering(notes)
     activities = []
     for act in rows:
         obj = act["payload"].get("object", {})
@@ -276,6 +299,7 @@ def _feed_cards(request, rows) -> list:
                 local_url=local_url,
                 reactions=reactions.get(obj.get("id")),
                 shared_by=shared_by,
+                answering=answered.get(obj.get("id")),
             )
         )
     return activities
@@ -419,6 +443,12 @@ def remote_profile(request, actor_host, username):
     for shelf_name in (WATCHING, WATCHED, WATCHLIST):
         counts[shelf_name] = len(shelves.get(shelf_name, ()))
 
+    # What they said back, which puts nothing on a shelf and so belongs to the
+    # activity tab alone.
+    counts["activity"] += FediReply.objects.filter(
+        author_actor_id=remote_actor.id, deleted_at__isnull=True
+    ).count()
+
     on_shelf = desired_action and remote_actor.publishes_marks
     shelf = shelf_view(request, tab) if on_shelf else None
     if on_shelf and shelf["view"] == POSTERS:
@@ -427,11 +457,21 @@ def remote_profile(request, actor_host, username):
         )
 
     rows = notes.filter(action=desired_action) if desired_action else notes
-    page_obj, next_page_url = page_of(
-        request,
+    posts = (
         rows.annotate(at=Coalesce("published_at", "created_at"))
         .order_by("-at")
-        .values("id", "payload", "at"),
+        .values("id", "payload", "at")
+    )
+    # Narrowed to one shelf, the tab is a list of marks and an answer is not
+    # one. Otherwise both are read, merged the way the feed merges its streams.
+    streams = (
+        (posts,)
+        if desired_action
+        else (posts, answer_rows(remote_actor.id, page_window(request, TIMELINE_PAGE_SIZE)))
+    )
+    page_obj, next_page_url = page_of(
+        request,
+        merge_newest_first(streams, request, TIMELINE_PAGE_SIZE, key="at"),
         TIMELINE_PAGE_SIZE,
     )
 
@@ -464,6 +504,7 @@ def remote_profile(request, actor_host, username):
     viewer = acting_actor(request)
     threads = replies_under(note_ids, viewer)
     reactions = reactions_for(note_ids, viewer)
+    answered = answering(act["payload"].get("object", {}) for act in page_obj.object_list)
     author = remote_author(
         remote_actor.id,
         remote_actor.username,
@@ -482,8 +523,10 @@ def remote_profile(request, actor_host, username):
                 replies=reply_counts.get(obj.get("id"), 0),
                 thread=threads.get(obj.get("id")),
                 author=author,
-                local_url=reverse("remote_note", args=[act["id"]]),
+                local_url=act.get("local_url")
+                or (reverse("remote_note", args=[act["id"]]) if act.get("id") else ""),
                 reactions=reactions.get(obj.get("id")),
+                answering=answered.get(obj.get("id")),
             )
         )
 
@@ -1360,8 +1403,12 @@ def acting_actor(request):
     return actor
 
 
-def _action_bar(request, note_id: str, actor):
-    """Render the strip of counts under a post, as it stands right now."""
+def _action_bar(request, note_id: str, actor, *, oob: bool = False):
+    """Render the strip of counts under a post, as it stands right now.
+
+    ``oob`` sends it back beside another answer rather than as the answer —
+    which is how the reply count moves when what was swapped is the thread.
+    """
     tally = reactions_for([note_id], actor).get(note_id, {})
     post = {
         "note_id": note_id,
@@ -1374,16 +1421,25 @@ def _action_bar(request, note_id: str, actor):
     return render(
         request,
         "moviebuff/partials/activity_actions.html",
-        {"post": post, "here": request.POST.get("next", "")},
+        {
+            "post": post,
+            "here": request.POST.get("next", ""),
+            # The switch lives beside this strip and is not redrawn with it;
+            # naming it is what keeps the control pointed at its own box.
+            "say_id": f"say-{slugify(note_id)}",
+            "oob": oob,
+        },
     )
 
 
 def _page_here_for(note_id: str) -> str:
-    """Return this server's page for a post, whoever published it."""
-    if is_local_iri(note_id):
-        return note_id
-    row = FediRemoteActivity.objects.filter(object_id=note_id).order_by("-created_at").first()
-    return reverse("remote_note", args=[row.id]) if row else ""
+    """Return this server's page for a post, whoever published it.
+
+    One resolver for the whole site: an answer's address is the page of what it
+    answers plus an anchor, and it is built from this same mapping — two of them
+    disagreeing would put the two halves of one thread on two pages.
+    """
+    return post_pages([note_id]).get(note_id, "")
 
 
 def _toggle_mark(request, kind: str):
@@ -1399,12 +1455,35 @@ def _toggle_mark(request, kind: str):
         raise Http404
 
     if request.headers.get("HX-Request"):
-        return _action_bar(request, note_id, actor)
+        return _mark_bar(request, note_id, actor)
     # Unscripted, the page is drawn again from where the reader was standing.
     back = request.POST.get("next", "")
     if not url_has_allowed_host_and_scheme(back, allowed_hosts=None):
         back = _page_here_for(note_id) or "/"
     return redirect(back)
+
+
+def _mark_bar(request, note_id: str, actor):
+    """Render, in place, whichever strip the mark that was put on it belongs to.
+
+    An answer wears a strip of its own — smaller, and with what to do about an
+    answer in it — so answering a marked answer with a post's strip would swap
+    four small controls for three large ones. Which of the two shapes it wore
+    is a fact about the page it was on, and the page is gone by now: the form
+    sends it back, and it is checked here like any other address from outside.
+    """
+    answer = FediReply.objects.filter(ap_id=note_id, deleted_at__isnull=True).first()
+    if answer is None:
+        return _action_bar(request, note_id, actor)
+    mark_replies([answer], actor)
+    reply_to = request.POST.get("reply_to", "")
+    if not url_has_allowed_host_and_scheme(reply_to, allowed_hosts=None):
+        reply_to = ""
+    return render(
+        request,
+        "moviebuff/partials/reply_actions.html",
+        {"reply": answer, "here": request.POST.get("next", ""), "reply_to": reply_to},
+    )
 
 
 @require_POST
@@ -1440,12 +1519,68 @@ def reply_post(request):
     )
     if reply is None:
         raise Http404
+    if request.headers.get("HX-Request"):
+        # The thread the answer joined, and the count above it: what a full page
+        # load got right by drawing everything again.
+        return _thread_swap(request, note_id, actor, reply)
     messages.success(request, _("Your reply has been sent."))
     # An answer written under a card in a feed belongs back in that feed. The
     # thread the post has a page of its own for is where one written there
     # belongs, and the box on each says which of the two this was.
     back = _safe_next(request) or _page_here_for(note_id) or "/"
     return redirect(f"{back}#reply-{reply.id}")
+
+
+def _pages_reaching(rows, reply_id: int) -> int:
+    """Return how many pages of a thread it takes to reach one answer.
+
+    An answer joins a conversation at the end of it, and a thread long enough
+    to be paged would otherwise put what somebody just wrote on a page they are
+    not looking at — the count would move and the words would not appear.
+    """
+    for index, row in enumerate(rows):
+        if row.id == reply_id:
+            return index // THREAD_PAGE_SIZE + 1
+    return 1
+
+
+def _thread_swap(request, note_id: str, actor, reply):
+    """Answer a sent reply with the thread it joined, and the count above it.
+
+    Two fragments in one response: the conversation, which is what the box was
+    aimed at, and the strip of controls beside it, marked to be swapped where
+    it stands. The box itself is folded and emptied by the page, which is the
+    one part of this that needs no server.
+
+    Which of the two threads is drawn — the preview under a card, or the whole
+    of it on the post's own page — is what the box was in, and the box says so.
+    """
+    full = request.POST.get("view") == "page"
+    if full:
+        rows = flatten_thread(_reply_tree(note_id, actor))
+        pages = _pages_reaching(rows, reply.id)
+        shown = rows[: THREAD_PAGE_SIZE * pages]
+        next_page = pages + 1 if len(rows) > len(shown) else 0
+    else:
+        shown = replies_under([note_id], actor).get(note_id, [])
+        next_page = 0
+
+    post = known_post(note_id) or {"id": note_id}
+    card = {
+        **note_addresses(post, _page_here_for(note_id)),
+        "thread": shown,
+        "thread_next": next_page,
+        "replies": FediReply.objects.filter(
+            parent_note_id=note_id, deleted_at__isnull=True
+        ).count(),
+    }
+    thread = render_to_string(
+        "moviebuff/partials/activity_replies.html",
+        {"card": card, "here": request.POST.get("next", ""), "full": full},
+        request=request,
+    )
+    counts = _action_bar(request, note_id, actor, oob=True)
+    return HttpResponse(thread + counts.content.decode())
 
 
 @require_POST
@@ -1503,16 +1638,6 @@ def _answered_reply(reply_id, note_id: str):
     return answered
 
 
-def _reply_form(request, note_id: str):
-    """Return the box for answering a post, or ``None`` when nobody can.
-
-    Nobody signed in, or signed in with federation switched off: either way an
-    answer has nowhere to go, and the page says so instead of taking one.
-    """
-    actor = acting_actor(request)
-    return ReplyForm(initial={"note_id": note_id}) if actor else None
-
-
 def _reply_tree(note_id: str, viewer=None) -> list:
     """Return what was said back to a note, as roots each carrying its answers.
 
@@ -1544,6 +1669,63 @@ def _reply_tree(note_id: str, viewer=None) -> list:
     return roots
 
 
+def _thread_asked_for(request) -> int:
+    """Return how many pages of the thread the reader has asked to see.
+
+    A number in the address rather than a cursor: the control that asks for
+    more is a link before it is a swap, and a link a reader can reload has to
+    say how far down the thread it is.
+    """
+    try:
+        wanted = int(request.GET.get("replies", 1))
+    except (TypeError, ValueError):
+        return 1
+    # A ceiling, because the number is the reader's to type: sixty is more of
+    # one conversation than the walk that goes and gets it will ever bring back.
+    return max(1, min(wanted, 20))
+
+
+def _thread_page(note_id: str, viewer, pages: int) -> tuple[list, int]:
+    """Return the conversation as far down as it was asked for, and what is left.
+
+    The whole thread is read and the page is cut from it. A thread is bounded
+    everywhere it is filled — nothing here fetches more than sixty answers to a
+    post — so this is a page of a list, not a window on a table.
+    """
+    rows = flatten_thread(_reply_tree(note_id, viewer))
+    shown = rows[: THREAD_PAGE_SIZE * pages]
+    return shown, pages + 1 if len(rows) > len(shown) else 0
+
+
+def _answered_card(obj: dict):
+    """Return the post this one answers, as a card, when it is one we hold.
+
+    Above the post on its own page, the way every server of this kind shows a
+    conversation: a reply read on its own is a card a reader cannot place. One
+    step up and no further — the line the card already carries names the rest.
+
+    Nothing for an answer to an answer. What is above it is not a post and has
+    no card; drawing the post the whole thread hangs from instead would put one
+    author above a line naming another.
+    """
+    target = answered_id(obj)
+    if not target or FediReply.objects.filter(ap_id=target).exists():
+        return None
+    held = posts_held([target]).get(target)
+    if not held:
+        return None
+    note = held["note"]
+    # Looked up and never created: the page is drawing context, and a post
+    # somebody answered is not a reason to take a film into the catalogue.
+    movie_id = _movie_id_from_links(note)
+    return build_card(
+        note,
+        movie=Movie.objects.filter(id=movie_id).first() if movie_id else None,
+        author=held["author"],
+        local_url=held["href"] if not is_local_iri(target) else "",
+    )
+
+
 def remote_note(request, activity_id):
     """Render a peer's post on a page of this server's own.
 
@@ -1555,6 +1737,11 @@ def remote_note(request, activity_id):
     A peer's post is stored once per activity and an edit arrives as a second
     one, so the address minted for the first keeps leading to what the note
     says now rather than to what it said then.
+
+    Opening it is also what asks its server for the rest of the conversation:
+    the answers were written to an audience that did not include us, so they
+    reach this one only by being fetched. Asked for and not waited on — what
+    comes back is under the post the next time it is opened.
     """
     if not settings.ACTIVITYPUB_ENABLED:
         raise Http404
@@ -1574,6 +1761,7 @@ def remote_note(request, activity_id):
 
     obj = act.payload.get("object") or {}
     note_id = obj.get("id") or ""
+    ask_for_thread(note_id)
     movie = ensure_movie_from_note(obj)
     if not movie:
         mid = _movie_id_from_links(obj)
@@ -1594,15 +1782,18 @@ def remote_note(request, activity_id):
         ),
         local_url=reverse("remote_note", args=[act.id]),
         reactions=reactions_for([note_id], acting_actor(request)).get(note_id),
+        answering=answering([obj]).get(note_id),
     )
+    rows, next_page = _thread_page(note_id, acting_actor(request), _thread_asked_for(request))
+    card["thread"] = rows
+    card["thread_next"] = next_page
     return render(
         request,
         "fedi/note.html",
         {
             "card": card,
             "note_id": note_id,
-            "reply_tree": _reply_tree(note_id, acting_actor(request)),
-            "reply_form": _reply_form(request, note_id),
+            "answered_card": _answered_card(obj),
         },
     )
 
@@ -1627,11 +1818,16 @@ def note_object(request, note_uuid):
         response["Vary"] = "Accept"
         return response
 
+    # A post of ours holds only the answers that were addressed here, and an
+    # answer to one of those was addressed to whoever wrote it. Opening the page
+    # is what asks for the rest — see :mod:`fedi.services.threads`.
+    ask_for_thread(note_id)
     movie = ensure_movie_from_note(obj)
     if not movie:
         mid = _movie_id_from_links(obj)
         movie = Movie.objects.filter(id=mid).first() if mid else None
     reply_count = FediReply.objects.filter(parent_note_id=note_id, deleted_at__isnull=True).count()
+    rows, next_page = _thread_page(note_id, acting_actor(request), _thread_asked_for(request))
 
     owner = getattr(act.actor, "user", None)
     context = {
@@ -1647,13 +1843,15 @@ def note_object(request, note_uuid):
                 avatar=getattr(getattr(owner, "userprofile", None), "avatar_url", "") or "",
             ),
             reactions=reactions_for([note_id], acting_actor(request)).get(note_id),
+            answering=answering([obj]).get(note_id),
+            thread=rows,
         ),
         "note_id": note_id,
         "owner": owner,
         "movie_id": getattr(movie, "id", None),
-        "reply_tree": _reply_tree(note_id, acting_actor(request)),
-        "reply_form": _reply_form(request, note_id),
+        "answered_card": _answered_card(obj),
     }
+    context["card"]["thread_next"] = next_page
 
     response = render(request, "fedi/note.html", context)
     response["Vary"] = "Accept"

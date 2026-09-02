@@ -86,12 +86,12 @@ class ReplyBandTests(TestCase):
         self.page = f"/users/{self.user.username}?tab=activity"
         self.note_id = self.user.fediactor.activities.first().payload["object"]["id"]
 
-    def test_a_post_nobody_answered_is_the_card_it_always_was(self):
-        # No thread to join, so no box to join it with: the strip above still
-        # leads to the post's own page, which is where one is started.
+    def test_a_post_nobody_answered_draws_no_thread(self):
+        # The band is in the page so that a sent answer has somewhere to land,
+        # and taken off it until there is one to put there.
         response = self.client.get(self.page)
-        self.assertNotContains(response, "activity-thread")
-        self.assertNotContains(response, "Add a reply")
+        self.assertContains(response, "activity-thread is-empty")
+        self.assertNotContains(response, "activity-thread-list")
 
     def test_a_post_somebody_answered_shows_what_was_said(self):
         answer(self.note_id, "Loved it too", minutes_ago=20)
@@ -101,9 +101,15 @@ class ReplyBandTests(TestCase):
 
     def test_the_box_is_offered_to_whoever_can_actually_send_one(self):
         answer(self.note_id, "Loved it too", minutes_ago=20)
-        self.assertNotContains(self.client.get(self.page), "Add a reply")
+        self.assertNotContains(self.client.get(self.page), "Say something back")
         self.client.login(username="alice", password="pwd")
-        self.assertContains(self.client.get(self.page), "Add a reply")
+        self.assertContains(self.client.get(self.page), "Say something back")
+
+    def test_the_box_is_offered_under_a_post_nobody_has_answered(self):
+        # It is folded shut until the reply control is pressed, so offering it
+        # costs the card nothing — and a conversation has to start somewhere.
+        self.client.login(username="alice", password="pwd")
+        self.assertContains(self.client.get(self.page), "Say something back")
 
     def test_a_conversation_longer_than_the_card_says_where_the_rest_is(self):
         for n in range(5):

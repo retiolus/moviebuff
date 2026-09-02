@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-31 22:56+0200\n"
+"POT-Creation-Date: 2026-09-02 22:37+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -595,7 +595,7 @@ msgstr "Ce code a été abandonné. Vous pouvez en demander un autre."
 msgid "Your reply"
 msgstr "Votre réponse"
 
-#: fedi/forms.py
+#: fedi/forms.py moviebuff/templates/moviebuff/partials/activity_compose.html
 msgid "Say something back"
 msgstr "Répondez quelque chose"
 
@@ -735,57 +735,12 @@ msgid "Activity"
 msgstr "Activité"
 
 #: fedi/templates/fedi/note.html
-#, python-format
-msgid "%(counter)s reply"
-msgid_plural "%(counter)s replies"
-msgstr[0] "%(counter)s réponse"
-msgstr[1] "%(counter)s réponses"
-
-#: fedi/templates/fedi/note.html fedi/templates/fedi/partials/reply_item.html
-#: moviebuff/templates/moviebuff/partials/activity_actions.html
-#: moviebuff/templates/moviebuff/partials/activity_replies.html
-#: moviebuff/templates/moviebuff/partials/reply_actions.html
-msgid "Reply"
-msgstr "Répondre"
-
-#: fedi/templates/fedi/note.html
 msgid "Turn federation on in your settings to reply."
 msgstr "Activez la fédération dans vos réglages pour répondre."
 
 #: fedi/templates/fedi/note.html
 msgid "Sign in to reply"
 msgstr "Connectez-vous pour répondre"
-
-#: fedi/templates/fedi/note.html
-msgid ""
-"This post lives on its original server. Only the part of the conversation "
-"that reached this one is shown."
-msgstr ""
-"Ce message vit sur son serveur d'origine. Seule la partie de la conversation "
-"qui est parvenue jusqu'ici est affichée."
-
-#: fedi/templates/fedi/note.html
-#: moviebuff/templates/moviebuff/partials/activity_menu.html
-msgid "Open the original post"
-msgstr "Ouvrir le message d'origine"
-
-#: fedi/templates/fedi/note.html
-msgid "Nobody has replied yet."
-msgstr "Personne n’a encore répondu."
-
-#: fedi/templates/fedi/partials/reply_item.html
-#: moviebuff/templates/moviebuff/partials/activity_replies.html
-msgid "Edited"
-msgstr "Modifié"
-
-#: fedi/templates/fedi/partials/reply_item.html
-#: moviebuff/templates/moviebuff/partials/activity_replies.html
-msgid "edited"
-msgstr "modifié"
-
-#: fedi/templates/fedi/partials/reply_item.html
-msgid "Reply to this"
-msgstr "Répondre à ce message"
 
 #: fedi/templates/fedi/remote_profile.html moviebuff/navigation.py
 msgid "Feed"
@@ -1829,7 +1784,14 @@ msgid_plural "%(count)s likes"
 msgstr[0] "%(count)s j'aime"
 msgstr[1] "%(count)s j'aime"
 
-#: moviebuff/templates/moviebuff/partials/activity_actions.html movies/views.py
+#: moviebuff/templates/moviebuff/partials/activity_actions.html
+#: moviebuff/templates/moviebuff/partials/activity_compose.html
+#: moviebuff/templates/moviebuff/partials/reply_actions.html
+msgid "Reply"
+msgstr "Répondre"
+
+#: moviebuff/templates/moviebuff/partials/activity_actions.html
+#: moviebuff/templates/moviebuff/partials/activity_replies.html movies/views.py
 #, python-format
 msgid "%(count)s reply"
 msgid_plural "%(count)s replies"
@@ -1837,19 +1799,42 @@ msgstr[0] "%(count)s réponse"
 msgstr[1] "%(count)s réponses"
 
 #: moviebuff/templates/moviebuff/partials/activity_actions.html
+#: moviebuff/templates/moviebuff/partials/reply_actions.html
 msgid "Undo boost"
 msgstr "Annuler le partage"
 
 #: moviebuff/templates/moviebuff/partials/activity_actions.html
+#: moviebuff/templates/moviebuff/partials/reply_actions.html
 msgid "Boost"
 msgstr "Partager"
 
 #: moviebuff/templates/moviebuff/partials/activity_actions.html
+#: moviebuff/templates/moviebuff/partials/reply_actions.html
 #, python-format
 msgid "%(count)s boost"
 msgid_plural "%(count)s boosts"
 msgstr[0] "%(count)s partage"
 msgstr[1] "%(count)s partages"
+
+#: moviebuff/templates/moviebuff/partials/activity_answering.html
+#, python-format
+msgid "In reply to %(name)s on %(title)s"
+msgstr "En réponse à %(name)s à propos de %(title)s"
+
+#: moviebuff/templates/moviebuff/partials/activity_answering.html
+#: moviebuff/templates/moviebuff/partials/activity_reply.html
+#, python-format
+msgid "In reply to %(name)s"
+msgstr "En réponse à %(name)s"
+
+#: moviebuff/templates/moviebuff/partials/activity_answering.html
+#, python-format
+msgid "In reply to a post on %(host)s"
+msgstr "En réponse à un message sur %(host)s"
+
+#: moviebuff/templates/moviebuff/partials/activity_bar.html
+msgid "Delete this activity for everyone?"
+msgstr "Supprimer cette activité pour tout le monde ?"
 
 #: moviebuff/templates/moviebuff/partials/activity_byline.html
 msgctxt "who may read a post"
@@ -1861,6 +1846,12 @@ msgctxt "who may read a post"
 msgid "Followers"
 msgstr "Abonnés"
 
+#: moviebuff/templates/moviebuff/partials/activity_byline.html
+#: moviebuff/templates/moviebuff/partials/activity_menu.html
+#: moviebuff/templates/moviebuff/partials/activity_reply.html
+msgid "Open on this server"
+msgstr "Ouvrir sur ce serveur"
+
 #: moviebuff/templates/moviebuff/partials/activity_card.html
 #, python-format
 msgid "<a href=\"%(url)s\">%(name)s</a> shared this"
@@ -1871,14 +1862,24 @@ msgstr "<a href=\"%(url)s\">%(name)s</a> a partagé"
 msgid "watched %(day)s"
 msgstr "vu le %(day)s"
 
+#: moviebuff/templates/moviebuff/partials/activity_compose.html
+#: movies/templates/movies/add_to_watchlist.html
+#: movies/templates/movies/components/log_form.html
+#: tv/templates/tv/components/log_form.html
+#: tv/templates/tv/components/mark_watched_form.html
+#: users/templates/registration/password_change_form.html
+msgid "Cancel"
+msgstr "Annuler"
+
 #: moviebuff/templates/moviebuff/partials/activity_menu.html
 msgctxt "post menu"
 msgid "More"
 msgstr "Plus"
 
 #: moviebuff/templates/moviebuff/partials/activity_menu.html
-msgid "Open on this server"
-msgstr "Ouvrir sur ce serveur"
+#: moviebuff/templates/moviebuff/partials/activity_replies.html
+msgid "Open the original post"
+msgstr "Ouvrir le message d'origine"
 
 #: moviebuff/templates/moviebuff/partials/activity_menu.html
 msgid "Link copied"
@@ -1889,17 +1890,20 @@ msgid "Copy link"
 msgstr "Copier le lien"
 
 #: moviebuff/templates/moviebuff/partials/activity_menu.html
-msgid "Delete this activity for everyone?"
-msgstr "Supprimer cette activité pour tout le monde ?"
-
-#: moviebuff/templates/moviebuff/partials/activity_menu.html
-#: moviebuff/templates/moviebuff/partials/reply_actions.html
 #: movies/templates/movies/components/log_history_actions.html
 #: movies/templates/movies/components/review_row.html
 #: tv/templates/tv/components/log_history_actions.html
 #: tv/templates/tv/components/watch_row.html
 msgid "Delete"
 msgstr "Supprimer"
+
+#: moviebuff/templates/moviebuff/partials/activity_replies.html
+msgid ""
+"This post lives on its original server. Only the part of the conversation "
+"that reached this one is shown."
+msgstr ""
+"Ce message vit sur son serveur d'origine. Seule la partie de la conversation "
+"qui est parvenue jusqu'ici est affichée."
 
 #: moviebuff/templates/moviebuff/partials/activity_replies.html
 #, python-format
@@ -1909,8 +1913,20 @@ msgstr[0] "Voir la seule réponse"
 msgstr[1] "Voir les %(count)s réponses"
 
 #: moviebuff/templates/moviebuff/partials/activity_replies.html
-msgid "Add a reply…"
-msgstr "Ajouter une réponse…"
+msgid "Nobody has replied yet."
+msgstr "Personne n’a encore répondu."
+
+#: moviebuff/templates/moviebuff/partials/activity_replies.html
+msgid "See more replies"
+msgstr "Voir plus de réponses"
+
+#: moviebuff/templates/moviebuff/partials/activity_reply.html
+msgid "Edited"
+msgstr "Modifié"
+
+#: moviebuff/templates/moviebuff/partials/activity_reply.html
+msgid "edited"
+msgstr "modifié"
 
 #: moviebuff/templates/moviebuff/partials/activity_verb.html
 msgctxt "what somebody did"
@@ -1936,6 +1952,20 @@ msgstr "a ajouté un épisode"
 msgctxt "what somebody did"
 msgid "finished a season"
 msgstr "a terminé une saison"
+
+#: moviebuff/templates/moviebuff/partials/activity_verb.html
+#, python-format
+msgctxt "what somebody did"
+msgid "watched episodes %(episodes)s"
+msgstr "a regardé les épisodes %(episodes)s"
+
+#: moviebuff/templates/moviebuff/partials/activity_verb.html
+#, python-format
+msgctxt "what somebody did"
+msgid "watched %(counter)s episode"
+msgid_plural "watched %(counter)s episodes"
+msgstr[0] "a regardé %(counter)s épisode"
+msgstr[1] "a regardé %(counter)s épisodes"
 
 #: moviebuff/templates/moviebuff/partials/activity_verb.html
 msgctxt "what somebody did"
@@ -2289,14 +2319,6 @@ msgstr "Ajouter à une liste"
 #: movies/templates/movies/add_to_watchlist.html
 msgid "Add"
 msgstr "Ajouter"
-
-#: movies/templates/movies/add_to_watchlist.html
-#: movies/templates/movies/components/log_form.html
-#: tv/templates/tv/components/log_form.html
-#: tv/templates/tv/components/mark_watched_form.html
-#: users/templates/registration/password_change_form.html
-msgid "Cancel"
-msgstr "Annuler"
 
 #: movies/templates/movies/components/log_history_actions.html
 #: movies/templates/movies/components/review_row.html
@@ -3058,6 +3080,18 @@ msgstr[1] ""
 "Cela supprimera les %(counter)s visionnages que vous avez consignés, avec ce "
 "que vous en avez écrit et les posts qui les portaient."
 
+#. Translators: two episodes watched one after the other, as "10 and 11".
+#: tv/templatetags/tv_tags.py
+#, python-format
+msgid "%(first)s and %(last)s"
+msgstr "%(first)s et %(last)s"
+
+#. Translators: a stretch of episodes watched in one go, as "15 to 19".
+#: tv/templatetags/tv_tags.py
+#, python-format
+msgid "%(first)s to %(last)s"
+msgstr "%(first)s à %(last)s"
+
 #: tv/views.py
 msgid "This is not out yet."
 msgstr "Ce n'est pas encore sorti."
@@ -3308,8 +3342,8 @@ msgid ""
 "That server did not answer, so nothing can be said about “%(query)s” yet. "
 "The account may well be there — try again in a few minutes."
 msgstr ""
-"Ce serveur n’a pas répondu : il n’y a donc rien à dire sur « %(query)s » pour "
-"l’instant. Le compte existe peut-être — réessayez dans quelques minutes."
+"Ce serveur n’a pas répondu : il n’y a donc rien à dire sur « %(query)s » "
+"pour l’instant. Le compte existe peut-être — réessayez dans quelques minutes."
 
 #: users/templates/users/profile_search_results.html
 msgid ""

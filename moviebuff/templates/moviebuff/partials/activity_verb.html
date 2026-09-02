@@ -1,4 +1,4 @@
-{% load i18n %}
+{% load i18n tv_tags %}
 {% comment %}
 What somebody did, in the words a reader is scanning a feed for. Takes `card`.
 
@@ -16,9 +16,17 @@ the sentence stops at what was added. "Added a movie to their watchlist" beside
 a badge reading WATCHLIST says it twice and is long enough to push the moment
 onto a line of its own.
 
+An evening of episodes says which ones. Three evenings on one season used to
+read as three identical cards, because a shelf state is all a card had to go on
+and a season under way says the same thing every night. The sentence the note
+publishes says the stretches; so does this, in the reader's language, from the
+same numbers and by the same rule — past a few stretches both give the count
+instead.
+
 A note from a server that logs no movies says nothing here. It is somebody
 talking, and the card lets them talk rather than inventing a verb for them.
 {% endcomment %}
+{% episode_span card.details.episode_spans as episodes_said %}
 {% if card.kind == 'movie' %}
     {% if card.state == 'watched' %}{% translate "watched a movie" context "what somebody did" as said %}
     {% elif card.state == 'watchlist' %}{% translate "added a movie" context "what somebody did" as said %}{% endif %}
@@ -27,12 +35,18 @@ talking, and the card lets them talk rather than inventing a verb for them.
     {% elif card.state == 'watchlist' %}{% translate "added an episode" context "what somebody did" as said %}{% endif %}
 {% elif card.kind == 'season' %}
     {% if card.state == 'watched' %}{% translate "finished a season" context "what somebody did" as said %}
-    {% elif card.state == 'watching' %}{% translate "is watching a season" context "what somebody did" as said %}
+    {% elif card.state == 'watching' %}
+        {% if episodes_said %}{% blocktranslate with episodes=episodes_said context "what somebody did" asvar said trimmed %}watched episodes {{ episodes }}{% endblocktranslate %}
+        {% elif card.details.episodes_watched %}{% blocktranslate count counter=card.details.episodes_watched context "what somebody did" asvar said trimmed %}watched {{ counter }} episode{% plural %}watched {{ counter }} episodes{% endblocktranslate %}
+        {% else %}{% translate "is watching a season" context "what somebody did" as said %}{% endif %}
     {% elif card.state == 'watchlist' %}{% translate "added a season" context "what somebody did" as said %}
     {% elif card.state == 'dropped' %}{% translate "gave up on a season" context "what somebody did" as said %}{% endif %}
 {% elif card.kind == 'show' %}
     {% if card.state == 'watched' %}{% translate "finished a series" context "what somebody did" as said %}
-    {% elif card.state == 'watching' %}{% translate "is watching a series" context "what somebody did" as said %}
+    {% elif card.state == 'watching' %}
+        {% if episodes_said %}{% blocktranslate with episodes=episodes_said context "what somebody did" asvar said trimmed %}watched episodes {{ episodes }}{% endblocktranslate %}
+        {% elif card.details.episodes_watched %}{% blocktranslate count counter=card.details.episodes_watched context "what somebody did" asvar said trimmed %}watched {{ counter }} episode{% plural %}watched {{ counter }} episodes{% endblocktranslate %}
+        {% else %}{% translate "is watching a series" context "what somebody did" as said %}{% endif %}
     {% elif card.state == 'watchlist' %}{% translate "added a series" context "what somebody did" as said %}
     {% elif card.state == 'dropped' %}{% translate "gave up on a series" context "what somebody did" as said %}{% endif %}
 {% endif %}

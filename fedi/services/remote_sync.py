@@ -23,6 +23,7 @@ from fedi.services.movies import (
     upsert_remote_review,
 )
 from fedi.services.pieces import catalogue_tag
+from fedi.services.replies import keep_answer_in_thread
 from fedi.services.tv import (
     ensure_subject_from_note,
     forget_remote_tv_review,
@@ -106,8 +107,13 @@ def _note_of(activity) -> tuple[str, dict] | None:
     return ap_id, activity
 
 
-def _store(remote_actor: FediRemoteActor, ap_id: str, payload: dict) -> bool:
-    """Upsert one remote activity. Returns whether it was new."""
+def _store(remote_actor: FediRemoteActor, ap_id: str, payload: dict, *, chase_answers=True) -> bool:
+    """Upsert one remote activity. Returns whether it was new.
+
+    ``chase_answers`` off for a post fetched *because* something answered it —
+    that post is the context, and going after its own would walk up a
+    conversation of unknown depth at another server's expense.
+    """
     # An outbox is not a licence to publish under someone else's name.
     if urlparse(ap_id).hostname != remote_actor.host:
         return False
@@ -129,6 +135,15 @@ def _store(remote_actor: FediRemoteActor, ap_id: str, payload: dict) -> bool:
         upsert_remote_review(remote_actor, obj)
         upsert_remote_tv_review(remote_actor, obj)
         _file_under_title(activity, obj)
+        if chase_answers:
+            # Imported here because what fetches a post a reply answers is what
+            # stores one, so naming it up top would close the circle.
+            from fedi.answers import chase_answered_note
+
+            chase_answered_note(obj)
+        # An answer is a post in the feed and a line in a thread under what it
+        # answers. It is both, and this is where the second one is written.
+        keep_answer_in_thread(remote_actor, obj)
     return created
 
 
@@ -364,7 +379,7 @@ def remote_actor_for(actor_id: str) -> FediRemoteActor | None:
     return FediRemoteActor.objects.create(id=actor_id, **actor_defaults(actor_id, data))
 
 
-def record_remote_activity(remote_actor_id: str, activity: dict):
+def record_remote_activity(remote_actor_id: str, activity: dict, *, chase_answers=True):
     """Store a Note that arrived in the inbox from an account we follow.
 
     Keyed on the activity id, so the same delivery twice leaves one row
@@ -381,7 +396,7 @@ def record_remote_activity(remote_actor_id: str, activity: dict):
         return None
 
     ap_id, payload = parsed
-    stored = _store(remote_actor, ap_id, payload)
+    stored = _store(remote_actor, ap_id, payload, chase_answers=chase_answers)
     if stored:
         log_evt("remote.record.stored", remote_actor=remote_actor_id, ap_id=ap_id)
     return FediRemoteActivity.objects.filter(ap_id=ap_id).first()
