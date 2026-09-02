@@ -315,6 +315,7 @@ def build_card(
     local_url: str = "",
     reactions: dict | None = None,
     shared_by: dict | None = None,
+    answering: dict | None = None,
 ) -> dict:
     """Return everything a card needs, read from the note's fields.
 
@@ -329,6 +330,11 @@ def build_card(
     ``shared_by`` is whoever passed the post on, when it reached the reader that
     way. It says nothing about the post and everything about why it is here, so
     it is drawn above the card rather than inside it.
+
+    ``answering`` is the post this one answers, as :func:`fedi.answers.answering`
+    reads it — who was answered, what the conversation was about, and where it
+    is read. Above the card for the same reason: a reply is not about the post
+    it answers, it hangs from it.
     """
     if movie is None and is_tv_note(obj):
         return {
@@ -343,6 +349,7 @@ def build_card(
                 reactions=reactions,
             ),
             "shared_by": shared_by or {},
+            "answering": answering or {},
         }
 
     action = note_action(obj)
@@ -422,6 +429,7 @@ def build_card(
         # site is worse than one that stops.
         "local_href": movie_page,
         "shared_by": shared_by or {},
+        "answering": answering or {},
     }
 
 

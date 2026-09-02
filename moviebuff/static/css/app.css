@@ -165,6 +165,37 @@
     font-weight: 600;
 }
 
+/* What a reply answers, in the same register and the same indent as the line
+   above: both are notes about the card rather than parts of it. The whole line
+   is the link, because there is one thing to reach from it and a name that
+   linked somewhere else would leave two.
+
+   Held to one line and cut short where it will not fit. A title is as long as
+   somebody else made it, and a reference that wraps to three lines is taller
+   than the card it is a footnote to. */
+.activity-answering {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    margin-bottom: 0.375rem;
+    padding-left: 3.375rem;
+    color: var(--bs-secondary-color);
+    font-size: 0.8125rem;
+    min-width: 0;
+}
+
+.activity-answering a {
+    color: inherit;
+    font-weight: 600;
+    text-decoration: none;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.activity-answering a:hover,
+.activity-answering a:focus { text-decoration: underline; }
+
 /* The head of an activity: who posted it and what they did, on one line, with
    the moment held against the right edge. The badge follows that sentence
    rather than the far edge, where it used to land in a different place on every

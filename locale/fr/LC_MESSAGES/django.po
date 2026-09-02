@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-31 22:56+0200\n"
+"POT-Creation-Date: 2026-09-02 19:38+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -1851,6 +1851,21 @@ msgid_plural "%(count)s boosts"
 msgstr[0] "%(count)s partage"
 msgstr[1] "%(count)s partages"
 
+#: moviebuff/templates/moviebuff/partials/activity_answering.html
+#, python-format
+msgid "In reply to %(name)s on %(title)s"
+msgstr "En réponse à %(name)s à propos de %(title)s"
+
+#: moviebuff/templates/moviebuff/partials/activity_answering.html
+#, python-format
+msgid "In reply to %(name)s"
+msgstr "En réponse à %(name)s"
+
+#: moviebuff/templates/moviebuff/partials/activity_answering.html
+#, python-format
+msgid "In reply to a post on %(host)s"
+msgstr "En réponse à un message sur %(host)s"
+
 #: moviebuff/templates/moviebuff/partials/activity_byline.html
 msgctxt "who may read a post"
 msgid "Public"
@@ -3308,8 +3323,8 @@ msgid ""
 "That server did not answer, so nothing can be said about “%(query)s” yet. "
 "The account may well be there — try again in a few minutes."
 msgstr ""
-"Ce serveur n’a pas répondu : il n’y a donc rien à dire sur « %(query)s » pour "
-"l’instant. Le compte existe peut-être — réessayez dans quelques minutes."
+"Ce serveur n’a pas répondu : il n’y a donc rien à dire sur « %(query)s » "
+"pour l’instant. Le compte existe peut-être — réessayez dans quelques minutes."
 
 #: users/templates/users/profile_search_results.html
 msgid ""

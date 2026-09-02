@@ -61,6 +61,7 @@ from movies.models import Movie
 from users.models import get_or_create_profile
 
 from .actors.document import actor_document
+from .answers import answering
 from .cards import WATCHED, WATCHING, WATCHLIST, build_card, local_author, remote_author
 from .forms import ReplyDeleteForm, ReplyForm
 from .models import (
@@ -149,15 +150,19 @@ def _local_stream(**narrowing):
     it in its own terms: a post of ours was written the moment it was stored, a
     peer's says so itself, and a boost is new when it reaches us however old the
     post under it.
+
+    Answers among them. They were kept out on the grounds that half a
+    conversation reads as nothing in a feed of films, which was true of a card
+    that said nothing about the other half — and was never true of a peer's
+    answers, which the stream beside this one has always carried. Both sides now
+    name what they answer above the byline (:mod:`fedi.answers`), so the same act
+    by two people on two servers reaches a reader the same way.
     """
     return (
         newest_per_note(
             FediActivity.objects.filter(
                 type__in=["Create", "Update"],
                 payload__object__type="Note",
-                # An answer belongs under what it answers. Half a conversation
-                # between two people, in a feed of films, reads as nothing.
-                payload__object__inReplyTo__isnull=True,
                 deleted_at__isnull=True,
                 # A feed says what is happening. Somebody importing a decade of
                 # viewings did not watch a decade of films this afternoon, and
@@ -208,9 +213,11 @@ def _feed_cards(request, rows) -> list:
     """Draw one screenful of a feed, whichever table each row came from."""
     movie_ids = []
     note_ids = []
+    notes = []
     note_movies: dict[str, int] = {}
     for act in rows:
         obj = act["payload"].get("object", {})
+        notes.append(obj)
         movie = ensure_movie_from_note(obj)
         if movie:
             movie_ids.append(movie.id)
@@ -233,6 +240,7 @@ def _feed_cards(request, rows) -> list:
     viewer = acting_actor(request)
     threads = replies_under(note_ids, viewer)
     reactions = reactions_for(note_ids, viewer)
+    answered = answering(notes)
     activities = []
     for act in rows:
         obj = act["payload"].get("object", {})
@@ -276,6 +284,7 @@ def _feed_cards(request, rows) -> list:
                 local_url=local_url,
                 reactions=reactions.get(obj.get("id")),
                 shared_by=shared_by,
+                answering=answered.get(obj.get("id")),
             )
         )
     return activities
@@ -464,6 +473,7 @@ def remote_profile(request, actor_host, username):
     viewer = acting_actor(request)
     threads = replies_under(note_ids, viewer)
     reactions = reactions_for(note_ids, viewer)
+    answered = answering(act["payload"].get("object", {}) for act in page_obj.object_list)
     author = remote_author(
         remote_actor.id,
         remote_actor.username,
@@ -484,6 +494,7 @@ def remote_profile(request, actor_host, username):
                 author=author,
                 local_url=reverse("remote_note", args=[act["id"]]),
                 reactions=reactions.get(obj.get("id")),
+                answering=answered.get(obj.get("id")),
             )
         )
 
@@ -1594,6 +1605,7 @@ def remote_note(request, activity_id):
         ),
         local_url=reverse("remote_note", args=[act.id]),
         reactions=reactions_for([note_id], acting_actor(request)).get(note_id),
+        answering=answering([obj]).get(note_id),
     )
     return render(
         request,
@@ -1647,6 +1659,7 @@ def note_object(request, note_uuid):
                 avatar=getattr(getattr(owner, "userprofile", None), "avatar_url", "") or "",
             ),
             reactions=reactions_for([note_id], acting_actor(request)).get(note_id),
+            answering=answering([obj]).get(note_id),
         ),
         "note_id": note_id,
         "owner": owner,

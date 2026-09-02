@@ -30,6 +30,9 @@ A viewing logged here is an ordinary post — it travels, and it stays yours.
   posting on this server, or every server this one has heard from — that last
   one holding what reached us from anywhere, followed or not. Your own posts
   are in it; the feed of accounts you follow leaves them out until you ask.
+- **An answer says what it is answering.** A reply in a feed carries a line
+  above it naming whoever was answered and the film or series the conversation
+  was about, and opening the post itself.
 - **Shelves worth browsing.** Watched and watchlist, ordered and filtered by
   decade or genre — the same grid for your own account, someone else's, and one
   on another server.
