@@ -23,6 +23,7 @@ from fedi.services.movies import (
     upsert_remote_review,
 )
 from fedi.services.pieces import catalogue_tag
+from fedi.services.replies import keep_answer_in_thread
 from fedi.services.tv import (
     ensure_subject_from_note,
     forget_remote_tv_review,
@@ -140,6 +141,9 @@ def _store(remote_actor: FediRemoteActor, ap_id: str, payload: dict, *, chase_an
             from fedi.answers import chase_answered_note
 
             chase_answered_note(obj)
+        # An answer is a post in the feed and a line in a thread under what it
+        # answers. It is both, and this is where the second one is written.
+        keep_answer_in_thread(remote_actor, obj)
     return created
 
 
