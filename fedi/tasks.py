@@ -892,6 +892,19 @@ def fetch_answered_note_task(self, note_id):
     return absorb_answered_note(note_id)
 
 
+@shared_task(bind=True, max_retries=2, **KILLED_MEANS_UNDONE)
+def fetch_thread_task(self, note_id):
+    """Read the conversation under a peer's post, out of band.
+
+    Asked for by the page that draws the post, which then renders what this
+    server already holds rather than waiting on the one that holds the rest.
+    See :mod:`fedi.services.threads` for what bounds the walk.
+    """
+    from fedi.services.threads import absorb_thread
+
+    return absorb_thread(note_id)
+
+
 def _queue(task, *args):
     """Run ``task`` through the broker, or inline when there is none."""
     try:
