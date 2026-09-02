@@ -146,6 +146,14 @@ class AnsweredPostTests(TestCase):
     def test_a_post_that_answers_nothing_gets_no_reference(self):
         self.assertEqual(answering([{"id": "https://example.com/notes/1"}]), {})
 
+    def test_a_page_handed_over_as_it_is_read_is_answered_all_the_same(self):
+        """A peer's page passes a generator, and the second walk found it empty."""
+        written = self.answer_note(self.own_answer(self.peer_post(tag=gladiator_tag())))
+
+        said = answering(note for note in [written])
+
+        self.assertEqual(next(iter(said.values()))["title"], "Gladiator (2000)")
+
     def test_an_answer_written_here_reaches_the_feed(self):
         """It used to be filtered out, while a peer's answer was not."""
         self.own_answer(self.peer_post())
