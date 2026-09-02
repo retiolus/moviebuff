@@ -74,5 +74,18 @@ belongs, against the verb it qualifies.
             {% endif %}
         </p>
     </div>
-    {% moment created "activity-when" %}
+    {% comment %}The moment is the way into the post. It is the one thing on a
+    card that names this post and nothing else, and until now the only route to
+    it was the menu at the far end of the action strip — three taps deep for the
+    thing a reader reaches for first. The menu keeps its entry: it also offers
+    the original, and a copy of the address.
+
+    Not on the post's own page, where it would offer the page being read — the
+    same reason the menu drops its entry there.{% endcomment %}
+    {% if is_permalink or not card.permalink %}
+        {% moment created "activity-when" %}
+    {% else %}
+        {% translate "Open on this server" as open_here %}
+        {% moment created "activity-when" href=card.permalink label=open_here %}
+    {% endif %}
 </div>

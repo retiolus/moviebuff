@@ -491,3 +491,149 @@ class AnswerUnderItsPostTests(TestCase):
         html = self.client.get(reverse("network_timeline")).content.decode()
 
         self.assertEqual(html.count("OUI !"), 1)
+
+
+@override_settings(
+    ACTIVITYPUB_ENABLED=True,
+    ACTIVITYPUB_DOMAIN="https://example.com",
+    ROOT_URLCONF="moviebuff.urls",
+)
+class PeerPagesAreReadHereTests(TestCase):
+    """A peer's account, their answers, and the way into a post — all on this server."""
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(username="alice", password="pwd")
+        profile = self.user.userprofile
+        profile.fedi_enabled = True
+        profile.save()
+        self.actor = self.user.fediactor
+        self.peer = FediRemoteActor.objects.create(
+            id=PEER,
+            username="bob",
+            display_name="Bob",
+            host=PEER_HOST,
+            profile_url=f"{PEER}/page",
+            is_moviebuff=True,
+        )
+        FediFollowing.objects.create(
+            actor=self.actor, remote_actor_id=PEER, state=FediFollowing.ACCEPTED
+        )
+        self.post = FediRemoteActivity.objects.create(
+            remote_actor_id=PEER,
+            ap_id=f"https://peer.example/act/{uuid.uuid4()}",
+            type="Create",
+            payload={
+                "type": "Create",
+                "actor": PEER,
+                "object": {
+                    "id": "https://peer.example/notes/a-post",
+                    "type": "Note",
+                    "attributedTo": PEER,
+                    "content": "<p>Gladiator was worth it</p>",
+                    "tag": [gladiator_tag()],
+                },
+            },
+        )
+        self.client.force_login(self.user)
+
+    def peer_answer(self):
+        """An answer of the peer's, under a post this server holds."""
+        return FediReply.objects.create(
+            parent_note_id="https://peer.example/notes/a-post",
+            ap_id="https://peer.example/notes/an-answer",
+            author_actor_id=PEER,
+            author_display_name="Bob",
+            author_username="bob",
+            # What their own server says, which is not where a reader goes.
+            author_profile_url=f"{PEER}/page",
+            content_html="<p>and the sequel too</p>",
+            in_reply_to="https://peer.example/notes/a-post",
+            published="2026-09-01T10:00:00Z",
+            raw={
+                "id": "https://peer.example/notes/an-answer",
+                "type": "Note",
+                "attributedTo": PEER,
+                "inReplyTo": "https://peer.example/notes/a-post",
+                "content": "<p>and the sequel too</p>",
+            },
+        )
+
+    def post_page(self):
+        return self.client.get(reverse("remote_note", args=[self.post.id])).content.decode()
+
+    def peer_page(self):
+        return self.client.get(reverse("remote_profile", args=[PEER_HOST, "bob"])).content.decode()
+
+    def test_a_thread_names_its_author_with_their_page_on_this_server(self):
+        self.peer_answer()
+
+        html = self.post_page()
+
+        self.assertIn(reverse("remote_profile", args=[PEER_HOST, "bob"]), html)
+        self.assertNotIn(f'href="{PEER}/page"', html)
+
+    def test_an_author_this_server_has_never_held_still_gets_a_page_here(self):
+        """The page goes and finds them; one address serves known and unknown."""
+        FediReply.objects.create(
+            parent_note_id="https://peer.example/notes/a-post",
+            ap_id="https://mamot.example/notes/said-so",
+            author_actor_id=STRANGER,
+            author_username="someone",
+            author_profile_url=f"{STRANGER}/page",
+            content_html="<p>no</p>",
+            in_reply_to="https://peer.example/notes/a-post",
+            published="2026-09-01T11:00:00Z",
+        )
+
+        html = self.post_page()
+
+        self.assertIn(reverse("remote_profile", args=["mamot.example", "someone"]), html)
+
+    def test_an_answer_of_ours_keeps_the_page_it_was_stored_with(self):
+        FediReply.objects.create(
+            parent_note_id="https://peer.example/notes/a-post",
+            ap_id="https://example.com/notes/mine",
+            author_actor_id=self.actor.actor_id,
+            author_username="alice",
+            author_profile_url=reverse("actor", args=["alice"]),
+            content_html="<p>agreed</p>",
+            in_reply_to="https://peer.example/notes/a-post",
+            published="2026-09-01T12:00:00Z",
+        )
+
+        self.assertIn(reverse("actor", args=["alice"]), self.post_page())
+
+    def test_the_page_of_an_account_holds_the_answers_it_wrote(self):
+        """They were readable only by whoever thought to open the right post."""
+        self.peer_answer()
+
+        html = self.peer_page()
+
+        self.assertIn("and the sequel too", html)
+        self.assertIn("activity-answering", html)
+
+    def test_an_answer_on_that_page_is_read_where_it_was_said(self):
+        answer = self.peer_answer()
+
+        html = self.peer_page()
+
+        self.assertIn(f"{reverse('remote_note', args=[self.post.id])}#reply-{answer.id}", html)
+
+    def test_a_shelf_tab_holds_marks_and_not_answers(self):
+        self.peer_answer()
+
+        html = self.client.get(
+            reverse("remote_profile", args=[PEER_HOST, "bob"]), {"tab": "watchlist"}
+        ).content.decode()
+
+        self.assertNotIn("and the sequel too", html)
+
+    def test_the_moment_on_a_card_opens_the_post(self):
+        """It names one post and nothing else, and was three taps deep in a menu."""
+        html = self.peer_page()
+
+        self.assertIn("moment-link", html)
+        self.assertIn(f'href="{reverse("remote_note", args=[self.post.id])}"', html)
+
+    def test_the_moment_on_the_post_s_own_page_opens_nothing(self):
+        self.assertNotIn("moment-link", self.post_page())

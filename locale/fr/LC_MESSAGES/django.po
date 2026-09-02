@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-02 19:38+0200\n"
+"POT-Creation-Date: 2026-09-02 21:36+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -1876,6 +1876,11 @@ msgctxt "who may read a post"
 msgid "Followers"
 msgstr "Abonnés"
 
+#: moviebuff/templates/moviebuff/partials/activity_byline.html
+#: moviebuff/templates/moviebuff/partials/activity_menu.html
+msgid "Open on this server"
+msgstr "Ouvrir sur ce serveur"
+
 #: moviebuff/templates/moviebuff/partials/activity_card.html
 #, python-format
 msgid "<a href=\"%(url)s\">%(name)s</a> shared this"
@@ -1890,10 +1895,6 @@ msgstr "vu le %(day)s"
 msgctxt "post menu"
 msgid "More"
 msgstr "Plus"
-
-#: moviebuff/templates/moviebuff/partials/activity_menu.html
-msgid "Open on this server"
-msgstr "Ouvrir sur ce serveur"
 
 #: moviebuff/templates/moviebuff/partials/activity_menu.html
 msgid "Link copied"

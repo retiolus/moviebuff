@@ -94,7 +94,7 @@ def answering(objs) -> dict[str, dict]:
             ap_id__in=set(wanted.values()), deleted_at__isnull=True
         )
     }
-    posts = _posts_held(
+    posts = posts_held(
         answers[target].parent_note_id if target in answers else target
         for target in wanted.values()
     )
@@ -105,8 +105,14 @@ def answering(objs) -> dict[str, dict]:
     }
 
 
-def _posts_held(note_ids) -> dict[str, dict]:
+def posts_held(note_ids) -> dict[str, dict]:
     """Return what this server holds about each of those posts, by note id.
+
+    ``note`` is the post as its author wrote it, ``author`` how a card names
+    them, and ``href`` the page this server opens it on. Read for a whole page
+    of notes at once, and shared with whoever else needs to point at a post —
+    an answer, for one, has no page of its own and is read at an anchor on the
+    page of what it answers.
 
     Both tables, peers' first and ours second: a post of ours is one we are sure
     of, and a peer's row claiming the same address — which the host check on the

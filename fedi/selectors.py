@@ -14,6 +14,8 @@ from django.db.models.functions import RowNumber
 from django.urls import reverse
 from django.utils import timezone
 
+from fedi.answers import posts_held
+from fedi.cards import remote_author
 from fedi.models import (
     FediActivity,
     FediActor,
@@ -28,7 +30,7 @@ from fedi.models import (
     FediShare,
 )
 from fedi.utils import absolute_url
-from fedi.utils_remote import address_spellings
+from fedi.utils_remote import address_spellings, is_local_iri
 
 # How long a pending request keeps refreshing itself before the page gives up
 # and waits for the member to come back. An Accept normally lands in seconds;
@@ -390,6 +392,29 @@ def replies_under(note_ids, viewer_actor=None, limit: int = REPLY_PREVIEW) -> di
     return under
 
 
+def _author_page(reply) -> str:
+    """Where a reader is sent to read whoever wrote an answer.
+
+    Here, always. A peer's account has a page on this server — the one a byline
+    already points at — and the address stored beside the answer is the one on
+    *their* server, which is where the words came from and not where a reader of
+    this site should be sent. An account this server has never heard of resolves
+    to the same address: the page discovers it when it is opened, so one link
+    serves the known and the unknown alike.
+
+    One of ours is left as it is: what was stored for it is already a page here.
+    """
+    actor_id = reply.author_actor_id or ""
+    if not actor_id or is_local_iri(actor_id):
+        return reply.author_profile_url
+    # The last segment of the address, which is what every server minting an
+    # actor id out of a username puts there.
+    name = reply.author_username or urlparse(actor_id).path.rstrip("/").rsplit("/", 1)[-1].lstrip(
+        "@"
+    )
+    return remote_author(actor_id, name).get("url") or reply.author_profile_url
+
+
 def mark_replies(replies, viewer_actor=None) -> None:
     """Hang on each answer what has been put on it, for the whole page at once.
 
@@ -408,6 +433,7 @@ def mark_replies(replies, viewer_actor=None) -> None:
     for reply in replies:
         reply.marks = tally.get(reply.ap_id, {})
         reply.mine = bool(reader) and reply.author_actor_id == reader
+        reply.author_page = _author_page(reply)
 
 
 def _tallied(rows, key: str) -> dict:
@@ -473,6 +499,50 @@ def reactions_for(note_ids, viewer_actor=None) -> dict:
                 if kind == wanted and note_id in tally:
                     tally[note_id][field] = True
     return tally
+
+
+def answer_rows(actor_id: str, limit: int) -> list[dict]:
+    """Return a peer's answers, shaped like the posts on their page.
+
+    An answer is not a post and is not kept as one — see
+    :func:`fedi.services.replies.keep_answer_in_thread` — so the query that
+    reads a peer's posts cannot read it. It is shaped here into the same keys
+    instead, the way :func:`shared_rows` shapes a boost, so that the loop
+    drawing the cards need know nothing about which table a row came from.
+
+    A page of an account is the whole of what this server knows they said, and
+    their answers were the half of it with nowhere to appear: kept under the
+    posts they answer, they were readable only by whoever thought to open the
+    right one.
+    """
+    answers = list(
+        FediReply.objects.filter(author_actor_id=actor_id, deleted_at__isnull=True).order_by(
+            "-published", "-id"
+        )[:limit]
+    )
+    if not answers:
+        return []
+    pages = posts_held({reply.parent_note_id for reply in answers})
+    return [
+        {
+            # The note as its author wrote it, wrapped in the activity that
+            # would have carried it, because that is the shape a card is read
+            # from either way.
+            "payload": {"type": "Create", "object": reply.raw or {}},
+            "at": reply.published,
+            # An answer has no page of its own here. It is read where it was
+            # said: on the page of the post it hangs from, at the anchor its own
+            # id makes.
+            "local_url": _anchor_in(pages.get(reply.parent_note_id), reply.id),
+        }
+        for reply in answers
+    ]
+
+
+def _anchor_in(post: dict | None, reply_id: int) -> str:
+    """Where an answer is read, given the post this server holds it under."""
+    page = (post or {}).get("href", "")
+    return f"{page}#reply-{reply_id}" if page else ""
 
 
 def shared_rows(following_ids, limit: int) -> list[dict]:

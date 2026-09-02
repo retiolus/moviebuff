@@ -285,6 +285,20 @@
     white-space: nowrap;
 }
 
+/* The moment as the way into the post. It looks like what it looked like before
+   it was a link — a date at the end of a byline, not a call to action — and says
+   so on hover, which is where a reader finds out that a quiet thing is
+   clickable. The anchor takes over as the flex item, so it inherits the column
+   the time held. */
+a.moment-link {
+    flex-shrink: 0;
+    color: inherit;
+    text-decoration: none;
+}
+
+a.moment-link:hover,
+a.moment-link:focus { text-decoration: underline; }
+
 .activity-name {
     display: block;
     font-weight: 600;

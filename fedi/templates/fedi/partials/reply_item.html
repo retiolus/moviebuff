@@ -14,8 +14,9 @@
     </div>
     <div class="flex-grow-1">
       <div class="small">
-        {% if reply.author_profile_url %}
-          <a href="{{ reply.author_profile_url }}" rel="nofollow noopener">
+        {# Their page here, not the one on their own server: see `_author_page`. #}
+        {% if reply.author_page %}
+          <a href="{{ reply.author_page }}">
             {{ reply.author_display_name|default:reply.author_username|default:reply.author_actor_id }}
           </a>
         {% else %}
