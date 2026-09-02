@@ -872,6 +872,22 @@ def refresh_due_remotes(self, limit: int = REFRESH_SWEEP_LIMIT):
     return refresh_remote_batch(limit=limit)
 
 
+@shared_task(bind=True, max_retries=2, **KILLED_MEANS_UNDONE)
+def fetch_answered_note_task(self, note_id):
+    """Fetch the post a reply answers, so the reply can be read as one.
+
+    A reply reaches this server whole and the post it hangs from does not — the
+    two are on different servers as often as not, and following an account is
+    not following everybody they talk to. Without this the card above the reply
+    can only say which server the conversation is on; with it, it names the post
+    and links to a page here. One post per reply, and no further: see
+    :func:`fedi.answers.absorb_answered_note`.
+    """
+    from fedi.answers import absorb_answered_note
+
+    return absorb_answered_note(note_id)
+
+
 def _queue(task, *args):
     """Run ``task`` through the broker, or inline when there is none."""
     try:

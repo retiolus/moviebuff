@@ -14,6 +14,12 @@ what the reply itself carries: the account it names in a ``Mention``, which is
 also the account it addresses, and the address it answers. That is enough for a
 line saying who was answered and where the conversation is, and not enough for
 a title.
+
+Which is why fetching lives here too. The reference is worth having only when it
+says something, so a reply arriving about a post we do not hold sends somebody
+to go and get that one post — out of band, once, and never while a page is being
+drawn. Read and write in one module because the write exists for the read: the
+post is fetched for no other reason than to let the line above a reply name it.
 """
 
 from __future__ import annotations
@@ -22,12 +28,14 @@ from urllib.parse import urlparse
 
 from django.urls import reverse
 
+from moviebuff.logs import log_evt
+
 from .cards import local_author, note_movie, remote_author
-from .models import FediActivity, FediRemoteActivity, FediReply
+from .models import FediActivity, FediRemoteActivity, FediRemoteActor, FediReply
 from .services.addressing import PUBLIC, account_named, addressed_in
 from .services.pieces import tags_in
 from .services.tv import is_tv_note, tv_reference
-from .utils import normalize_ap_id
+from .utils import fetch_actor, fetch_ap_object, normalize_ap_id
 from .utils_remote import is_local_iri
 
 # The verbs that carry a post. A Delete names the same note under the same key
@@ -223,3 +231,116 @@ def _named_by(obj: dict) -> dict:
 def _elsewhere(target: str) -> str:
     """The post's own address, for a conversation this server does not hold."""
     return target if urlparse(target).scheme == "https" else ""
+
+
+def held(note_id: str) -> bool:
+    """Whether this server already has the post at that address, anywhere."""
+    if not note_id:
+        return False
+    return (
+        FediRemoteActivity.objects.filter(object_id=note_id, type__in=CARRIES_A_POST).exists()
+        or FediActivity.objects.filter(
+            object_id=note_id, type__in=CARRIES_A_POST, deleted_at__isnull=True
+        ).exists()
+        or FediReply.objects.filter(ap_id=note_id, deleted_at__isnull=True).exists()
+    )
+
+
+def chase_answered_note(obj: dict) -> bool:
+    """Ask for the post a note answers, when this server does not hold it.
+
+    Out of band, always. This is called where a note is stored — inside a task
+    on the inbox path, inside an outbox walk on the other — and neither is a
+    place to dial another server and wait for it.
+
+    Asked every time the post is still missing rather than only the first time
+    the reply is stored: a reply that arrived before this server could fetch
+    what it answers would otherwise stay contextless for good, and the check
+    above costs nothing once the post is in.
+    """
+    target = answered_id(obj)
+    # One of ours would already be here, and a post nobody can be sure of is
+    # not worth a request: see :func:`absorb_answered_note`.
+    if not target or is_local_iri(target) or held(target):
+        return False
+
+    from .tasks import _queue, fetch_answered_note_task
+
+    _queue(fetch_answered_note_task, target)
+    return True
+
+
+def absorb_answered_note(note_id: str) -> bool:
+    """Fetch the post a reply answers and keep it, so the reply can name it.
+
+    Kept the way any other peer's post is, under the account that wrote it, so
+    that it has a page here to open, a title read off it, and a card of its own
+    when a reader goes looking. Nothing about it is special except why it is
+    here.
+
+    One post, and only the one asked for. A post that turns out to answer
+    something in its turn is not chased any further: a reader needs the post a
+    reply is about, not the thread it came out of, and walking up a conversation
+    of unknown depth is somebody else's server paying for our reading.
+    """
+    note_id = normalize_ap_id(note_id or "")
+    if not note_id or is_local_iri(note_id) or held(note_id):
+        return False
+
+    note = _note_in(fetch_ap_object(note_id))
+    if note is None or normalize_ap_id(note.get("id") or "") != note_id:
+        # A document that is not the post we asked for. Redirects are not
+        # followed, so this is a server answering for something else.
+        log_evt("answer.post.unreadable", object_id=note_id)
+        return False
+
+    author = note.get("attributedTo")
+    if isinstance(author, dict):
+        author = author.get("id")
+    if not isinstance(author, str) or urlparse(author).hostname != urlparse(note_id).hostname:
+        # A post is published by the server that serves it. Anything else is a
+        # note claiming to have been written somewhere it was not.
+        log_evt("answer.post.refused", object_id=note_id)
+        return False
+
+    if _writer(author) is None:
+        return False
+
+    from .services.remote_sync import record_remote_activity
+
+    stored = record_remote_activity(author, note, chase_answers=False) is not None
+    log_evt("answer.post.stored", object_id=note_id, remote_actor=author, stored=stored)
+    return stored
+
+
+def _note_in(document) -> dict | None:
+    """Return the Note a fetched document is, or the one it carries."""
+    if not isinstance(document, dict):
+        return None
+    if document.get("type") == "Note":
+        return document
+    obj = document.get("object")
+    if document.get("type") in CARRIES_A_POST and isinstance(obj, dict):
+        return obj if obj.get("type") == "Note" else None
+    return None
+
+
+def _writer(actor_id: str):
+    """The row for whoever wrote the answered post, fetched once if need be."""
+    known = FediRemoteActor.objects.filter(id=actor_id).first()
+    if known is not None:
+        return known
+
+    from .services.remote_sync import actor_defaults
+
+    try:
+        document = fetch_actor(actor_id)
+    except Exception as exc:
+        log_evt("answer.post.writer.failed", remote_actor=actor_id, error_message=str(exc))
+        return None
+    defaults = actor_defaults(actor_id, document)
+    # A page has to print something under an avatar, and an account that names
+    # itself nothing is still reachable by its handle.
+    defaults["display_name"] = defaults["display_name"] or defaults["username"]
+    writer, _ = FediRemoteActor.objects.update_or_create(id=actor_id, defaults=defaults)
+    return writer
