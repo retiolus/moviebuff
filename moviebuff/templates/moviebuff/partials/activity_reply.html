@@ -1,0 +1,86 @@
+{% load i18n moment %}
+{% comment %}
+One answer, wherever an answer is read. Takes `reply` — with what `mark_replies`
+and `flatten_thread` hang on it — `here`, the page to come back to without
+script, and `reply_to`, the post's own page, set only under a card in a feed.
+
+There was a second shape for this, on the post's own page, and the two had
+drifted into different things: a bubble on a ground of its own under a card, a
+bare row of Bootstrap on the page. Same words, same author, same handful of
+controls, drawn twice and never quite alike. This is the one shape; what the
+page has that the feed does not is more of them, and a box under each.
+
+Two columns and no more, however deep the thread goes. `flatten_thread` caps
+the level and hands back the name of whoever was answered, which is what the
+indent stops being able to say — see `fedi/selectors.py`.
+{% endcomment %}
+{% with rid=reply.id|stringformat:"s" answers_here=reply.marks.can_act|yesno:"1," %}
+<li class="activity-reply{% if reply.level > 1 %} is-nested{% endif %}" id="reply-{{ reply.id }}">
+    {% comment %}Hidden from the keyboard and from a screen reader: it points at
+    the page the name beside it already points at.{% endcomment %}
+    <a class="activity-reply-avatar" href="{{ reply.author.url }}" tabindex="-1" aria-hidden="true">
+        {% if reply.author.avatar %}
+            <img src="{{ reply.author.avatar }}" alt="" loading="lazy" width="32" height="32">
+        {% else %}
+            <span class="activity-avatar-blank"><i class="bi bi-person-fill" aria-hidden="true"></i></span>
+        {% endif %}
+    </a>
+    <div class="activity-reply-column">
+        {% comment %}The switch the reply control beside the words throws. A
+        checkbox and not a script, so the box opens with scripting off; inside
+        the answer, so that redrawing the thread folds it shut again.{% endcomment %}
+        {% if not reply_to and answers_here %}
+            <input class="say-toggle visually-hidden" type="checkbox" id="say-r{{ rid }}">
+        {% endif %}
+
+        {% if reply.answers %}
+        {% comment %}Printed only where the indent ran out. Above the words in
+        the shape the line above a card takes, because it says the same thing:
+        what this hangs from.{% endcomment %}
+        <p class="activity-reply-answering">
+            <i class="bi bi-reply-fill" aria-hidden="true"></i>
+            {% blocktranslate with name=reply.answers trimmed %}In reply to {{ name }}{% endblocktranslate %}
+        </p>
+        {% endif %}
+
+        <div class="activity-reply-body">
+            <p class="activity-reply-said">
+                {% comment %}Their page on this server, not the one on theirs:
+                reading a peer never leaves the site, and the page goes and finds
+                an account this server has never held. See `reply_author` in
+                fedi/selectors.py.{% endcomment %}
+                {% if reply.author.url %}
+                    <a class="activity-reply-name" href="{{ reply.author.url }}">{{ reply.author.name }}</a>
+                {% else %}
+                    <span class="activity-reply-name">{{ reply.author.name }}</span>
+                {% endif %}
+                {% comment %}Two accounts can hold one name on two servers, and a
+                thread that mixes both is exactly where telling them apart
+                matters. Set to step back, and cut rather than wrapped: it says
+                which server, and a phone has no room for it to say it twice.
+                {% endcomment %}
+                {% if reply.author.handle %}<span class="activity-reply-handle">{{ reply.author.handle }}</span>{% endif %}
+                {% comment %}Short, the way the moment on the card above it is.
+                An age here and a full date there would be two ways of saying
+                when, on one card.{% endcomment %}
+                {% if reply_to %}
+                    {% translate "Open on this server" as open_here %}
+                    {% moment reply.published href=reply.permalink label=open_here %}
+                {% else %}
+                    {% moment reply.published %}
+                {% endif %}
+                {% if reply.updated_remote or reply.edit_count %}
+                    <span title="{% translate 'Edited' %}">{% translate "edited" %}</span>
+                {% endif %}
+            </p>
+            <div class="activity-reply-text">{{ reply.content_html|safe }}</div>
+        </div>
+
+        {% include 'moviebuff/partials/reply_actions.html' with reply=reply here=here reply_to=reply_to %}
+
+        {% if not reply_to and answers_here %}
+            {% include 'moviebuff/partials/activity_compose.html' with note_id=reply.parent_note_id parent_reply=reply.id toggle_id="say-r"|add:rid field_id="said-r"|add:rid here=here full=True target="closest .activity-thread" said="" error="" %}
+        {% endif %}
+    </div>
+</li>
+{% endwith %}

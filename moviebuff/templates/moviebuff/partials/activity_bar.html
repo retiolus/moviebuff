@@ -1,0 +1,34 @@
+{% load i18n %}
+{% comment %}
+Everything that may be done with a post, and the box for the one of them that
+takes words. Takes `card`, `here` — the page to come back to without script —
+`delete_url` when the post is the reader's own, `is_permalink`, and `said` /
+`say_error` on the way back from an answer that was refused.
+
+Four children and they are siblings on purpose: the switch, the strip of
+controls, the menu, and the box the switch opens. A checkbox shows the box
+where a script would have, so it opens with scripting off — and a checkbox can
+only reach what stands beside it, which is why the box is in the band with the
+controls rather than under it. It wraps to a line of its own, and reads as
+what it is: the answer being written, under the control that asked for it.
+
+Redrawn whole when an answer is sent, which is what folds the box, clears it,
+and moves the number on the reply control — three things that used to want
+three mechanisms. Hence the id, which is what a scripted send swaps it by.
+{% endcomment %}
+{% with slug=card.note_id|slugify %}
+{% with say_id="say-"|add:slug offer=card.can_act|yesno:"1," %}
+<div class="activity-bar" id="bar-{{ slug }}">
+    {% if offer and card.note_id %}
+        <input class="say-toggle visually-hidden" type="checkbox" id="{{ say_id }}"
+               {% if say_error %}checked{% endif %}>
+    {% endif %}
+    {% include 'moviebuff/partials/activity_actions.html' with post=card here=here say_id=say_id is_permalink=is_permalink %}
+    {% translate "Delete this activity for everyone?" as confirm_post %}
+    {% include 'moviebuff/partials/activity_menu.html' with menu=card is_permalink=is_permalink delete_url=delete_url delete_field="note_id" delete_value=card.note_id confirm=confirm_post %}
+    {% if offer and card.note_id %}
+        {% include 'moviebuff/partials/activity_compose.html' with note_id=card.note_id parent_reply="" toggle_id=say_id field_id="said-"|add:slug here=here full=is_permalink target="next .activity-thread" said=said error=say_error %}
+    {% endif %}
+</div>
+{% endwith %}
+{% endwith %}

@@ -13,9 +13,11 @@ year, and the handful of facts that decide whether a reader taps through. Then,
 ruled off, everything that may be done with it: the three answers on the left,
 the menu on the right. And under that, when there is one, the conversation.
 
-The menu is in that third band. It was pinned beside the badge at the top,
-which put the least used control on the card in the place the eye lands first,
-and left the strip of actions looking like it was missing one.
+The menu is in that third band, and so is the box an answer is written in —
+see `activity_bar.html` for why the box lives in the band rather than under it.
+The menu was pinned beside the badge at the top, which put the least used
+control on the card in the place the eye lands first, and left the strip of
+actions looking like it was missing one.
 
 The post is padded and the card is not: the thread below runs to the card's own
 edges, on a ground of its own, and a padded card would have left it floating in
@@ -97,20 +99,21 @@ a frame with the post rather than sitting under it.
         </div>
     </div>
 
+    {% if is_permalink %}
+    {% comment %}The whole moment, on the one page that is opened because the
+    moment is what was wanted. At the foot of the post and not among the things
+    it says: it is a fact about the post, sitting where a caption sits.
+    Everywhere else this is an age at the end of the byline, short enough to
+    leave the sentence its room.{% endcomment %}
+    <p class="activity-posted">{% moment card.created full=True %}</p>
+    {% endif %}
     </div>
 
-    <div class="activity-bar">
-        {% include 'moviebuff/partials/activity_actions.html' with post=card here=request.get_full_path %}
-        {% include 'moviebuff/partials/activity_menu.html' %}
-    </div>
-
-    {% include 'moviebuff/partials/activity_replies.html' with card=card here=request.get_full_path %}
+    {% comment %}An ancestor is drawn for context and is not the post being read:
+    it carries no controls, and the conversation under it is the one already on
+    the page.{% endcomment %}
+    {% if not quiet %}
+    {% include 'moviebuff/partials/activity_bar.html' with card=card here=request.get_full_path delete_url=delete_url is_permalink=is_permalink said=said say_error=say_error %}
+    {% include 'moviebuff/partials/activity_replies.html' with card=card here=request.get_full_path full=is_permalink %}
+    {% endif %}
 </div>
-{% if is_permalink %}
-{% comment %}The whole moment, on the one page that is opened because the moment
-is what was wanted. Under the card and not in it: it is not one of the things
-the post says, it is a fact about the post, and the card is what it is a fact
-about. Everywhere else this is an age at the end of the byline, short enough to
-leave the sentence its room.{% endcomment %}
-<p class="activity-posted">{% moment card.created full=True %}</p>
-{% endif %}

@@ -103,12 +103,16 @@ class ThreadedReplyTests(TestCase):
         self.assertEqual(self.answer_the_answer(answered).status_code, 404)
 
     def test_the_thread_offers_a_box_under_each_answer(self):
-        peer_answer(self.note_id)
+        answered = peer_answer(self.note_id)
         response = self.client.get(f"/notes/{self.note_uuid}")
-        self.assertContains(response, "Reply to this")
+        # The switch the answer's own reply control throws, and the field that
+        # says which answer the box under it is hanging from.
+        self.assertContains(response, f'id="say-r{answered.id}"')
         self.assertContains(response, 'name="parent_reply"')
 
     def test_nobody_signed_in_is_offered_no_box(self):
-        peer_answer(self.note_id)
+        answered = peer_answer(self.note_id)
         self.client.logout()
-        self.assertNotContains(self.client.get(f"/notes/{self.note_uuid}"), "Reply to this")
+        response = self.client.get(f"/notes/{self.note_uuid}")
+        self.assertNotContains(response, f'id="say-r{answered.id}"')
+        self.assertNotContains(response, 'name="parent_reply"')
