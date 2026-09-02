@@ -95,6 +95,26 @@ def _page_items(page: dict) -> list:
     return items if isinstance(items, list) else []
 
 
+def _named_only(page: dict) -> str:
+    """Return the address an embedded collection names when it carries nothing.
+
+    A collection may be given by value or by reference (ActivityStreams 2.0
+    §5), and an object hangs its own collections off itself by reference: a
+    note's ``replies`` is an id and a type and nothing else — which is what this
+    server emits, and what Mastodon emits. Taken for a page it is an empty one,
+    so a conversation read that way came back empty with its address sitting
+    right there in the object.
+
+    A collection that really is empty says so with an ``items`` of its own, and
+    is left alone: the difference between carrying nothing and saying nothing is
+    the presence of the key, not the length of the list.
+    """
+    if "items" in page or "orderedItems" in page or page.get("first"):
+        return ""
+    address = page.get("id")
+    return address if isinstance(address, str) and address else ""
+
+
 def _first_page(collection_or_uri, *, reference_uri: str, start_url: str):
     """Return the page a walk begins at, resuming mid-collection when asked."""
     if start_url:
@@ -106,6 +126,12 @@ def _first_page(collection_or_uri, *, reference_uri: str, start_url: str):
     )
     if not isinstance(page, dict):
         return None
+    # Once, and under the same host and content-type checks as any other page.
+    named = _named_only(page)
+    if named:
+        page = fetch_page(named, reference_uri=reference_uri)
+        if not isinstance(page, dict):
+            return None
     first = page.get("first")
     if not first:
         return page

@@ -178,6 +178,37 @@ class CollectionWalkTests(TestCase):
         self.assertEqual(walked, [])
         get.assert_not_called()
 
+    def test_a_collection_given_by_reference_is_dereferenced(self):
+        """A note hangs its replies off itself as an id and a type, and no more.
+
+        Read as a page that is an empty one, and every conversation came back
+        empty with its address sitting right there in the object.
+        """
+        pages = {
+            "https://remote.example/notes/1/replies": {
+                "type": "Collection",
+                "id": "https://remote.example/notes/1/replies",
+                "items": ["https://mamot.example/notes/answer"],
+            },
+        }
+        stub = {"id": "https://remote.example/notes/1/replies", "type": "Collection"}
+
+        with patch("fedi.services.collections.signed_get", self._pages(pages)):
+            items = collection_items(stub, reference_uri="https://remote.example/notes/1")
+
+        self.assertEqual(items, ["https://mamot.example/notes/answer"])
+
+    def test_a_collection_that_says_it_is_empty_is_believed(self):
+        """Carrying nothing and saying nothing are told apart by the key, not the list."""
+        with patch("fedi.services.collections.signed_get") as asked:
+            items = collection_items(
+                {"id": "https://remote.example/notes/1/replies", "type": "Collection", "items": []},
+                reference_uri="https://remote.example/notes/1",
+            )
+
+        self.assertEqual(items, [])
+        asked.assert_not_called()
+
     def test_it_reads_an_unordered_collection_too(self):
         pages = {
             "https://remote.example/outbox": {
