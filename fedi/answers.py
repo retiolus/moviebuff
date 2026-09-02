@@ -71,7 +71,13 @@ def answering(objs) -> dict[str, dict]:
 
     Read for a whole page at once. Every post in a feed could be a reply, and a
     reference resolved a post at a time would be four queries per card.
+
+    The page is walked twice — once to learn what to look up, once to hand each
+    note its answer — so it is held rather than taken as it comes. A caller
+    passing a generator, as the page of a peer's posts does, had it emptied by
+    the first walk and got an empty mapping back from the second.
     """
+    objs = list(objs)
     wanted = {
         note_id: target
         for obj in objs
