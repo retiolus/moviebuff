@@ -4,6 +4,9 @@ One activity, built from what the note carries as fields. The sentence a note
 also carries is written for servers that cannot read those fields, and is only
 shown here when there is nothing else to show.
 
+A reply carries one more line above all of it, saying what it answers: see
+`activity_answering.html`, which prints nothing for a post that answers nothing.
+
 Four bands, in the order a card is read. Who posted it and what they did —
 one line, ending on the moment. What it was about — the poster, the title, the
 year, and the handful of facts that decide whether a reader taps through. Then,
@@ -32,9 +35,16 @@ a frame with the post rather than sitting under it.
         {% blocktranslate with name=card.shared_by.name url=card.shared_by.url trimmed %}<a href="{{ url }}">{{ name }}</a> shared this{% endblocktranslate %}
     </p>
     {% endif %}
+    {% include 'moviebuff/partials/activity_answering.html' with card=card %}
     {% include 'moviebuff/partials/activity_byline.html' with card=card author=card.author created=card.created visibility=card.visibility %}
 
     <div class="activity-body">
+        {% comment %}A note about no title has nothing for this column to hold,
+        and the placeholder standing in for a missing poster reads as a hole in
+        the card rather than as a film we have no cover for. An attachment is a
+        picture somebody posted and is shown whatever the note is about.
+        {% endcomment %}
+        {% if card.kind or card.poster %}
         <div class="activity-poster">
             <div class="ratio ratio-2x3">
                 {% comment %}
@@ -54,6 +64,7 @@ a frame with the post rather than sitting under it.
                 </a>
             </div>
         </div>
+        {% endif %}
         <div class="activity-about">
             {% if card.title %}
             {% comment %}The year is not part of the name and is no longer

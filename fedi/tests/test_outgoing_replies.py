@@ -73,12 +73,13 @@ class PostReplyTests(TestCase):
     def test_a_post_this_server_never_saw_cannot_be_answered(self):
         self.assertIsNone(post_reply(self.actor, "https://elsewhere.example/notes/1", "hello"))
 
-    def test_an_answer_stays_out_of_the_feeds_of_films(self):
+    def test_an_answer_reaches_the_feeds_naming_the_post_it_answers(self):
         with patch("fedi.tasks.send_to_actor.delay"):
             post_reply(self.actor, self.note_id, "good film")
         self.assertTrue(FediActivity.objects.filter(actor=self.actor).exists())
         body = self.client.get(reverse("local_timeline")).content.decode()
-        self.assertNotIn("good film", body)
+        self.assertIn("good film", body)
+        self.assertIn("activity-answering", body)
 
 
 @override_settings(

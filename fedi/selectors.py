@@ -480,6 +480,12 @@ def shared_rows(following_ids, limit: int) -> list[dict]:
     A post by an account the reader already follows is left out: it reaches
     them attributed to its author anyway, and a boost of it would be the same
     post twice on one screen.
+
+    An answer passed on is a post passed on. It used to be dropped here for the
+    reason the feeds dropped one — that half a conversation reads as nothing —
+    and it now arrives carrying the line that says what it answers, so a card
+    reads as an answer somebody thought worth sharing rather than as a stray
+    remark. See :mod:`fedi.answers`.
     """
     boosts = (
         FediBoost.objects.filter(booster_id__in=following_ids)
@@ -487,8 +493,6 @@ def shared_rows(following_ids, limit: int) -> list[dict]:
         .filter(
             activity__type__in=["Create", "Update"],
             activity__payload__object__type="Note",
-            # See the feeds: an answer is read under what it answers.
-            activity__payload__object__inReplyTo__isnull=True,
         )
         .select_related("activity", "activity__remote_actor", "booster")
         .order_by("-created_at")[:limit]

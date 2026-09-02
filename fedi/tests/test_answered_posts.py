@@ -1,0 +1,353 @@
+"""What a card says above a reply, and how it gets what it needs to say it.
+
+Three cases, and a card for each: the post is one of ours, the post is a peer's
+that we hold, and the post is one this server has never seen. The third is the
+common one — following somebody is not following everybody they talk to — and it
+is what sends a task off to fetch the one post the reference is about.
+"""
+
+import uuid
+from unittest.mock import patch
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase, override_settings
+from django.urls import reverse
+
+from fedi.answers import absorb_answered_note, answering, chase_answered_note
+from fedi.models import (
+    FediActivity,
+    FediFollowing,
+    FediRemoteActivity,
+    FediRemoteActor,
+    FediReply,
+)
+from fedi.services.remote_sync import record_remote_activity
+from fedi.utils import AS_PUBLIC
+
+PEER = "https://peer.example/actors/bob"
+PEER_HOST = "peer.example"
+STRANGER = "https://mamot.example/users/someone"
+STRANGER_NOTE = "https://mamot.example/notes/deadbeef"
+
+
+def gladiator_tag():
+    return {
+        "type": "Movie",
+        "name": "Gladiator (2000)",
+        "href": "https://peer.example/movies/1",
+    }
+
+
+@override_settings(
+    ACTIVITYPUB_ENABLED=True,
+    ACTIVITYPUB_DOMAIN="https://example.com",
+    ROOT_URLCONF="moviebuff.urls",
+)
+class AnsweredPostTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(username="alice", password="pwd")
+        profile = self.user.userprofile
+        profile.fedi_enabled = True
+        # Nobody follows themselves, and it is the reader's own answers this
+        # feed has to be able to show.
+        profile.feed_shows_own_posts = True
+        profile.save()
+        self.actor = self.user.fediactor
+        FediRemoteActor.objects.create(
+            id=PEER,
+            username="bob",
+            display_name="Bob",
+            host=PEER_HOST,
+            is_moviebuff=True,
+        )
+        FediFollowing.objects.create(
+            actor=self.actor, remote_actor_id=PEER, state=FediFollowing.ACCEPTED
+        )
+        self.client.force_login(self.user)
+
+    # --- what the tests write -------------------------------------------------
+
+    def peer_post(self, content="<p>Gladiator was worth it</p>", tag=None):
+        """Store a post of the followed peer's and return its note address."""
+        note_id = f"https://peer.example/notes/{uuid.uuid4()}"
+        record_remote_activity(
+            PEER,
+            {
+                "id": f"https://peer.example/act/{uuid.uuid4()}",
+                "type": "Create",
+                "actor": PEER,
+                "object": {
+                    "id": note_id,
+                    "type": "Note",
+                    "attributedTo": PEER,
+                    "content": content,
+                    "tag": [tag] if tag else [],
+                },
+            },
+        )
+        return note_id
+
+    def own_post(self, content, tag=None):
+        """Store a post of the reader's own and return its note address."""
+        note_id = f"https://example.com/notes/{uuid.uuid4()}"
+        payload = {
+            "id": f"https://example.com/activity/{uuid.uuid4()}",
+            "type": "Create",
+            "actor": self.actor.actor_id,
+            "object": {
+                "id": note_id,
+                "type": "Note",
+                "attributedTo": self.actor.actor_id,
+                "content": content,
+                "tag": [tag] if tag else [],
+            },
+        }
+        FediActivity.objects.create(
+            actor=self.actor,
+            ap_id=payload["id"],
+            type="Create",
+            payload=payload,
+            visibility="public",
+        )
+        return note_id
+
+    def own_answer(self, answered, content="<p>OUI !</p>", named=PEER, handle="@bob@peer.example"):
+        """Store an answer written here, addressed the way an answer is."""
+        note_id = f"https://example.com/notes/{uuid.uuid4()}"
+        payload = {
+            "id": f"https://example.com/activity/{uuid.uuid4()}",
+            "type": "Create",
+            "actor": self.actor.actor_id,
+            "object": {
+                "id": note_id,
+                "type": "Note",
+                "attributedTo": self.actor.actor_id,
+                "inReplyTo": answered,
+                "content": content,
+                "to": [named],
+                "cc": [AS_PUBLIC],
+                "tag": [{"type": "Mention", "href": named, "name": handle}],
+            },
+        }
+        FediActivity.objects.create(
+            actor=self.actor,
+            ap_id=payload["id"],
+            type="Create",
+            payload=payload,
+            visibility="public",
+        )
+        return note_id
+
+    def feed(self):
+        return self.client.get(reverse("subscribed_timeline")).content.decode()
+
+    # --- the line above a reply ----------------------------------------------
+
+    def test_a_post_that_answers_nothing_gets_no_reference(self):
+        self.assertEqual(answering([{"id": "https://example.com/notes/1"}]), {})
+
+    def test_an_answer_written_here_reaches_the_feed(self):
+        """It used to be filtered out, while a peer's answer was not."""
+        self.own_answer(self.peer_post())
+
+        self.assertIn("OUI !", self.feed())
+
+    def test_the_card_names_the_peer_and_the_title_it_was_about(self):
+        self.own_answer(self.peer_post(tag=gladiator_tag()))
+
+        html = self.feed()
+
+        self.assertIn("activity-answering", html)
+        self.assertIn("Bob", html)
+        self.assertIn("Gladiator (2000)", html)
+
+    def test_the_reference_opens_the_post_on_this_server(self):
+        answered = self.peer_post(tag=gladiator_tag())
+        held = FediRemoteActivity.objects.get(object_id=answered)
+
+        reference = answering([self.answer_note(self.own_answer(answered))])
+
+        self.assertEqual(
+            next(iter(reference.values()))["href"],
+            reverse("remote_note", args=[held.id]),
+        )
+
+    def test_an_answer_to_one_of_ours_names_its_author_and_its_own_address(self):
+        answered = self.own_post("<p>Gladiator</p>", tag=gladiator_tag())
+
+        said = next(iter(answering([self.answer_note(self.own_answer(answered))]).values()))
+
+        self.assertEqual(said["author"]["name"], "alice")
+        self.assertEqual(said["href"], answered)
+
+    def test_a_post_nobody_here_holds_leaves_the_name_and_the_server(self):
+        """All a card can honestly say when the conversation is elsewhere."""
+        written = self.own_answer(STRANGER_NOTE, named=STRANGER, handle="@someone@mamot.example")
+
+        said = next(iter(answering([self.answer_note(written)]).values()))
+
+        self.assertEqual(said["author"]["name"], "someone")
+        self.assertEqual(said["title"], "")
+        self.assertEqual(said["href"], STRANGER_NOTE)
+        self.assertEqual(said["host"], "mamot.example")
+
+    def test_the_card_says_which_server_when_it_can_say_nothing_else(self):
+        self.own_answer(STRANGER_NOTE, named=STRANGER, handle="")
+
+        self.assertIn("mamot.example", self.feed())
+
+    def test_an_answer_to_an_answer_names_who_wrote_that_one(self):
+        answered = self.peer_post(tag=gladiator_tag())
+        under = FediReply.objects.create(
+            parent_note_id=answered,
+            ap_id="https://mamot.example/notes/said-something",
+            author_actor_id=STRANGER,
+            author_display_name="Someone",
+            author_username="someone",
+            author_profile_url=f"{STRANGER}/page",
+            content_html="<p>Not for me</p>",
+            in_reply_to=answered,
+            published="2026-09-01T10:00:00Z",
+        )
+
+        said = next(iter(answering([self.answer_note(self.own_answer(under.ap_id))]).values()))
+
+        self.assertEqual(said["author"]["name"], "Someone")
+        # Straight to the words answered, not to the top of the thread.
+        self.assertTrue(said["href"].endswith(f"#reply-{under.id}"))
+        self.assertEqual(said["title"], "Gladiator (2000)")
+
+    def test_a_card_about_no_title_draws_no_poster(self):
+        """The placeholder read as a hole in the card, not as a missing cover."""
+        self.own_answer(self.peer_post())
+
+        self.assertNotIn("activity-poster", self.feed())
+
+    def answer_note(self, note_id):
+        """Read back the note an answer was stored as."""
+        return FediActivity.objects.get(object_id=note_id).payload["object"]
+
+
+@override_settings(
+    ACTIVITYPUB_ENABLED=True,
+    ACTIVITYPUB_DOMAIN="https://example.com",
+    ROOT_URLCONF="moviebuff.urls",
+)
+class ChaseAnsweredPostTests(TestCase):
+    """Going to get the one post a reply is about, when we do not hold it."""
+
+    def setUp(self):
+        FediRemoteActor.objects.create(
+            id=PEER, username="bob", display_name="Bob", host=PEER_HOST, is_moviebuff=True
+        )
+
+    def answer(self, in_reply_to=STRANGER_NOTE):
+        return {
+            "id": f"https://peer.example/notes/{uuid.uuid4()}",
+            "type": "Note",
+            "attributedTo": PEER,
+            "inReplyTo": in_reply_to,
+            "content": "<p>OUI !</p>",
+        }
+
+    def test_an_answer_about_a_post_we_lack_sends_somebody_to_get_it(self):
+        with patch("fedi.tasks._queue") as queued:
+            chase_answered_note(self.answer())
+
+        self.assertEqual(queued.call_args.args[1:], (STRANGER_NOTE,))
+
+    def test_nothing_is_fetched_for_a_post_already_here(self):
+        FediRemoteActivity.objects.create(
+            remote_actor_id=PEER,
+            ap_id="https://peer.example/act/held",
+            type="Create",
+            payload={"type": "Create", "object": {"id": STRANGER_NOTE, "type": "Note"}},
+        )
+
+        with patch("fedi.tasks._queue") as queued:
+            chase_answered_note(self.answer())
+
+        queued.assert_not_called()
+
+    def test_nothing_is_fetched_for_a_post_of_our_own(self):
+        with patch("fedi.tasks._queue") as queued:
+            chase_answered_note(self.answer(in_reply_to="https://example.com/notes/1"))
+
+        queued.assert_not_called()
+
+    def test_a_peer_s_answer_arriving_asks_for_what_it_answers(self):
+        with patch("fedi.tasks._queue") as queued:
+            record_remote_activity(
+                PEER,
+                {
+                    "id": "https://peer.example/act/1",
+                    "type": "Create",
+                    "actor": PEER,
+                    "object": self.answer(),
+                },
+            )
+
+        self.assertEqual(queued.call_args.args[1:], (STRANGER_NOTE,))
+
+    # --- keeping what came back ----------------------------------------------
+
+    def stranger_note(self, attributed=STRANGER):
+        return {
+            "id": STRANGER_NOTE,
+            "type": "Note",
+            "attributedTo": attributed,
+            "content": "<p>Gladiator was worth it</p>",
+            "tag": [gladiator_tag()],
+        }
+
+    def stranger_actor(self):
+        return {
+            "id": STRANGER,
+            "preferredUsername": "someone",
+            "name": "Someone",
+            "url": f"{STRANGER}/page",
+        }
+
+    def absorb(self, document, actor=None):
+        with (
+            patch("fedi.answers.fetch_ap_object", return_value=document),
+            patch("fedi.answers.fetch_actor", return_value=actor or self.stranger_actor()),
+        ):
+            return absorb_answered_note(STRANGER_NOTE)
+
+    def test_the_post_comes_back_and_is_kept_under_whoever_wrote_it(self):
+        self.assertTrue(self.absorb(self.stranger_note()))
+
+        held = FediRemoteActivity.objects.get(object_id=STRANGER_NOTE)
+        self.assertEqual(held.remote_actor_id, STRANGER)
+        self.assertEqual(held.payload["object"]["tag"][0]["name"], "Gladiator (2000)")
+
+    def test_a_post_wrapped_in_the_activity_that_published_it_is_read_too(self):
+        wrapped = {"id": "https://mamot.example/act/1", "type": "Create"}
+        wrapped["object"] = self.stranger_note()
+
+        self.assertTrue(self.absorb(wrapped))
+        self.assertTrue(FediRemoteActivity.objects.filter(object_id=STRANGER_NOTE).exists())
+
+    def test_a_post_claiming_an_author_on_another_server_is_refused(self):
+        """A post is published by the server that serves it, and by no other."""
+        self.assertFalse(self.absorb(self.stranger_note(attributed=PEER)))
+        self.assertFalse(FediRemoteActivity.objects.filter(object_id=STRANGER_NOTE).exists())
+
+    def test_a_document_that_is_not_the_post_asked_for_is_refused(self):
+        elsewhere = {**self.stranger_note(), "id": "https://mamot.example/notes/other"}
+
+        self.assertFalse(self.absorb(elsewhere))
+        self.assertFalse(FediRemoteActivity.objects.filter(object_id=STRANGER_NOTE).exists())
+
+    def test_a_server_that_says_nothing_leaves_the_card_as_it_was(self):
+        self.assertFalse(self.absorb(None))
+
+    def test_the_post_fetched_does_not_send_anybody_after_its_own(self):
+        """One hop. Walking up a thread is somebody else's server paying for us."""
+        answered_answer = {**self.stranger_note(), "inReplyTo": "https://mamot.example/notes/top"}
+
+        with patch("fedi.tasks._queue") as queued:
+            self.absorb(answered_answer)
+
+        queued.assert_not_called()
