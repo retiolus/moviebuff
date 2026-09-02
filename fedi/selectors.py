@@ -392,27 +392,71 @@ def replies_under(note_ids, viewer_actor=None, limit: int = REPLY_PREVIEW) -> di
     return under
 
 
-def _author_page(reply) -> str:
-    """Where a reader is sent to read whoever wrote an answer.
+def reply_author(reply) -> dict:
+    """How an answer names whoever wrote it: name, handle, avatar, and page.
 
-    Here, always. A peer's account has a page on this server — the one a byline
-    already points at — and the address stored beside the answer is the one on
-    *their* server, which is where the words came from and not where a reader of
-    this site should be sent. An account this server has never heard of resolves
-    to the same address: the page discovers it when it is opened, so one link
-    serves the known and the unknown alike.
+    The same four fields a byline reads off a post, built the same way, because
+    an answer is drawn by the same shape a post is and one of them saying
+    "bob" while the other says "bob@peer.example" is two components, not one.
+
+    The page is on this server, always. A peer's account has one — the one a
+    byline already points at — and the address stored beside the answer is the
+    one on *their* server, which is where the words came from and not where a
+    reader of this site should be sent. An account this server has never heard
+    of resolves to the same address: the page discovers it when it is opened,
+    so one link serves the known and the unknown alike.
 
     One of ours is left as it is: what was stored for it is already a page here.
     """
     actor_id = reply.author_actor_id or ""
+    name = reply.author_display_name or reply.author_username or ""
     if not actor_id or is_local_iri(actor_id):
-        return reply.author_profile_url
+        return {
+            "name": name,
+            "handle": f"@{reply.author_username}" if reply.author_username else "",
+            "url": reply.author_profile_url,
+            "avatar": reply.author_avatar_url,
+            "is_local": True,
+        }
     # The last segment of the address, which is what every server minting an
     # actor id out of a username puts there.
-    name = reply.author_username or urlparse(actor_id).path.rstrip("/").rsplit("/", 1)[-1].lstrip(
-        "@"
+    username = reply.author_username or urlparse(actor_id).path.rstrip("/").rsplit("/", 1)[
+        -1
+    ].lstrip("@")
+    author = remote_author(
+        actor_id,
+        username,
+        display_name=reply.author_display_name,
+        avatar=reply.author_avatar_url,
     )
-    return remote_author(actor_id, name).get("url") or reply.author_profile_url
+    return {
+        **author,
+        "name": author.get("name") or name,
+        "url": author.get("url") or reply.author_profile_url,
+    }
+
+
+def post_pages(note_ids) -> dict[str, str]:
+    """Return this server's page for each of those posts, whoever published one.
+
+    One query for a whole thread. Every answer needs it — an answer has no page
+    of its own and is read at an anchor on the page of what it answers — and
+    resolved one at a time it was a query per answer drawn.
+    """
+    wanted = {note_id for note_id in note_ids if note_id}
+    if not wanted:
+        return {}
+    # A post of ours is at home under its own address, which is already a page.
+    pages = {note_id: note_id for note_id in wanted if is_local_iri(note_id)}
+    elsewhere = wanted - set(pages)
+    if elsewhere:
+        for row in (
+            FediRemoteActivity.objects.filter(object_id__in=elsewhere)
+            .order_by("created_at")
+            .values("id", "object_id")
+        ):
+            pages[row["object_id"]] = reverse("remote_note", args=[row["id"]])
+    return pages
 
 
 def mark_replies(replies, viewer_actor=None) -> None:
@@ -430,10 +474,60 @@ def mark_replies(replies, viewer_actor=None) -> None:
         return
     tally = reactions_for([reply.ap_id for reply in replies], viewer_actor)
     reader = getattr(viewer_actor, "actor_id", "")
+    pages = post_pages(reply.parent_note_id for reply in replies)
     for reply in replies:
         reply.marks = tally.get(reply.ap_id, {})
         reply.mine = bool(reader) and reply.author_actor_id == reader
-        reply.author_page = _author_page(reply)
+        reply.author = reply_author(reply)
+        page = pages.get(reply.parent_note_id, "")
+        # An answer has no page of its own: it is read at an anchor on the page
+        # of the post it hangs from, which is what its menu and its moment open
+        # and what a card in a feed sends whoever wants to answer it.
+        reply.permalink = f"{page}#reply-{reply.id}" if page else ""
+        # Ours was published here, so there is no elsewhere to offer.
+        reply.origin_url = "" if is_local_iri(reply.ap_id) else reply.ap_id
+        # Where a preview is being drawn there is no thread to be a level of.
+        # :func:`flatten_thread` says otherwise for the pages that have one.
+        reply.level = 1
+        reply.answers = ""
+
+
+# How deep a thread is drawn before it comes back to the margin. Past two, the
+# column left for the words is narrower than the words, and an exchange nobody
+# can read is not an exchange that was kept. What the shape stops saying, the
+# answer says in a line of its own.
+THREAD_INDENT_MAX = 2
+
+# How many answers one page of a thread holds. A conversation this long is rare
+# and a page of three hundred avatars is not; the walk that goes and gets a
+# peer's thread is capped well under this already.
+THREAD_PAGE_SIZE = 50
+
+
+def flatten_thread(roots) -> list:
+    """Return a thread as one list, depth first, each answer knowing its level.
+
+    A tree in the database and a list on the page. Two levels are drawn as two
+    columns and everything under them comes back to the second, carrying the
+    name of whoever it answers so that nothing is lost by not indenting it.
+
+    Depth first, so an answer is followed by what was said back to it rather
+    than by the next answer to the post — which is the order the conversation
+    happened in, and the only order in which a flattened level reads.
+    """
+    flat: list = []
+    stack = [(reply, 1, "") for reply in reversed(list(roots))]
+    while stack:
+        reply, depth, answered = stack.pop()
+        reply.level = min(depth, THREAD_INDENT_MAX)
+        # Named only where the indent ran out: above that the shape says it.
+        reply.answers = answered if depth > THREAD_INDENT_MAX else ""
+        flat.append(reply)
+        name = reply.author_display_name or reply.author_username
+        stack.extend(
+            (child, depth + 1, name) for child in reversed(getattr(reply, "child_nodes", []))
+        )
+    return flat
 
 
 def _tallied(rows, key: str) -> dict:

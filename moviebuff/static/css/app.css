@@ -476,6 +476,38 @@ a.moment-link:focus { text-decoration: underline; }
     background-color: var(--bs-tertiary-bg);
 }
 
+/* Drawn under every post so that a sent answer has somewhere to land, and taken
+   off the page until there is one to put in it. */
+.activity-thread.is-empty { display: none; }
+
+/* A conversation is a list and is marked up as one; the numbers it would carry
+   say nothing a reader wants. */
+.activity-thread-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.625rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+/* How many were said, at the head of the band, on the one page that holds them
+   all. Set as a caption on the thread rather than as a heading over it: it is
+   the band's own first line, and a page heading here would compete with the
+   post above it. */
+.activity-thread-count {
+    margin: 0;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--bs-secondary-color);
+}
+
+.activity-thread-partial {
+    margin: 0;
+    font-size: 0.8125rem;
+    color: var(--bs-secondary-color);
+}
+
 .activity-thread-more {
     align-self: flex-start;
     font-size: 0.8125rem;
@@ -558,6 +590,36 @@ a.moment-link:focus { text-decoration: underline; }
 
 .activity-reply-text > :last-child { margin-bottom: 0; }
 
+/* Which server the name above belongs to. Two accounts can hold one name on two
+   servers, and a thread that mixes both is where telling them apart matters —
+   so it is said, and said quietly, and cut rather than allowed to push the
+   moment beside it onto a line of its own. */
+.activity-reply-handle {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 14ch;
+}
+
+/* An answer to an answer, one column in. Two levels and no more: past that the
+   words get a column narrower than the words, and the line below says in words
+   what the indent has stopped being able to say. */
+.activity-reply.is-nested {
+    margin-left: 1.25rem;
+    padding-left: 0.75rem;
+    border-left: 1px solid var(--bs-border-color);
+}
+
+/* What a flattened answer hangs from, above the words, in the register the line
+   above a card uses for the same job. */
+.activity-reply-answering {
+    margin: 0 0 0.15rem 0.35rem;
+    font-size: 0.75rem;
+    color: var(--bs-secondary-color);
+}
+
+.activity-reply-answering > .bi { margin-right: 0.3em; }
+
 /* What may be put on an answer, under the answer. Tighter than the strip under
    a post: it belongs to the smaller thing and must not compete with it. */
 .activity-reply-acts {
@@ -569,6 +631,9 @@ a.moment-link:focus { text-decoration: underline; }
 }
 
 .activity-reply-acts form { margin: 0; }
+
+/* The menu is one of the controls in the strip, not a block under them. */
+.activity-reply-acts .menu-disclosure { display: flex; }
 
 .activity-action-sm {
     padding: 0.25rem 0.45rem;
@@ -583,18 +648,58 @@ a.moment-link:focus { text-decoration: underline; }
 .activity-remove:hover,
 .activity-remove:focus { color: var(--bs-danger); }
 
-/* The box lines up with the answers above it, face and all: what is being
-   written is one more of them, and indenting it past them would make it a
-   footnote to the thread instead of the next thing in it. */
-.activity-compose {
+/* The switch behind the reply control. Hidden from the eye and not from the
+   keyboard: it is the control, and the label in the strip is only its face. */
+.say-toggle { cursor: pointer; }
+
+.activity-say-toggle { cursor: pointer; }
+
+/* The ring the keyboard leaves lands on the face, because the switch itself has
+   no size to draw one around. */
+.say-toggle:focus-visible ~ .activity-actions .activity-say-toggle,
+.say-toggle:focus-visible ~ .activity-reply-acts .activity-say-toggle {
+    outline: 2px solid var(--bs-primary);
+    outline-offset: 1px;
+}
+
+/* The box an answer is written in, folded shut until the control beside it is
+   pressed. A sibling of that control and not a child of the thread: a checkbox
+   can only show what stands beside it, and a box that opens without a script is
+   worth more than a tidier tree. */
+.activity-say {
+    display: none;
+    /* A line of its own under the controls, whatever else shares the band. */
+    flex-basis: 100%;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin: 0.25rem 0 0.5rem;
+}
+
+.say-toggle:checked ~ .activity-say { display: flex; }
+
+.activity-say-row {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 0.5rem;
 }
 
-.activity-compose .form-control {
-    border-radius: 999px;
+.activity-say-row .form-control {
+    border-radius: 0.9rem;
     background-color: var(--bs-body-bg);
+}
+
+/* The send and the way out, held against the far edge the way a form's buttons
+   are everywhere else on the site. */
+.activity-say-send {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+}
+
+.activity-say-error {
+    margin: 0;
+    font-size: 0.8125rem;
+    color: var(--bs-danger);
 }
 
 /* A menu that is a disclosure rather than a scripted dropdown, so it opens with
@@ -657,6 +762,13 @@ a.moment-link:focus { text-decoration: underline; }
     color: var(--bs-emphasis-color);
 }
 
+/* The same menu under an answer, at the size the strip under an answer is. */
+.menu-toggle-dots-sm {
+    width: 1.6rem;
+    height: 1.6rem;
+    font-size: 0.8125rem;
+}
+
 /* The clipboard is reachable from script and from nowhere else, so without it
    this entry is never drawn rather than drawn and dead. */
 .activity-copy { display: none; }
@@ -681,6 +793,9 @@ a.moment-link:focus { text-decoration: underline; }
 .activity-bar {
     display: flex;
     align-items: center;
+    /* The box an answer is written in is the fourth thing in this band and is
+       as wide as the band; everything else shares one line. */
+    flex-wrap: wrap;
     gap: 0.25rem;
     padding: 0.25rem 0.75rem;
     border-top: 1px solid var(--bs-border-color-translucent);
@@ -743,32 +858,18 @@ button.activity-action:hover { color: var(--bs-emphasis-color); }
 .activity-like.is-on,
 .activity-like.is-on:hover { color: var(--bs-danger); }
 
-/* Arriving from a card's reply control lands on this, and a box the reader was
-   sent to should look like it is waiting for them. */
-.reply-box:target textarea,
-.reply-box textarea:focus { border-color: var(--bs-primary); }
-
-/* Answering one answer rather than the post. Folded shut: a thread of forty
-   would otherwise be forty boxes nobody asked for. */
-.reply-answer > summary {
-    display: inline-block;
-    padding: 0.15rem 0.4rem;
-    color: var(--bs-secondary-color);
-    font-size: 0.8125rem;
-    cursor: pointer;
-    list-style: none;
+/* The post this one answers, above it on its own page. Quieter and set in, so
+   that it reads as where the conversation came from rather than as the post
+   that was opened — and joined to it, because two cards with nothing between
+   them are two posts. */
+.activity-ancestor {
+    margin-bottom: 0.75rem;
+    padding-left: 0.75rem;
+    border-left: 2px solid var(--bs-border-color);
+    opacity: 0.75;
 }
 
-.reply-answer > summary::-webkit-details-marker { display: none; }
-
-.reply-answer > summary:hover { color: var(--bs-emphasis-color); }
-
-.reply-answer-box {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    margin-top: 0.35rem;
-}
+.activity-ancestor .activity-card { box-shadow: none; }
 
 /* The line under an activity: who, when, and what may be done with it. Its
    pieces come and go — a card on somebody's own page names no author, a card on

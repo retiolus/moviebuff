@@ -1,32 +1,38 @@
 {% load i18n %}
 {% comment %}
-What can be put on an answer. Takes `reply`, with the tally `mark_replies` hung
-on it, `here`, the page to come back to, and `reply_to` — the post's own page,
-where a card in a feed sends whoever wants to answer the answer.
+What can be done with an answer. Takes `reply`, with the tally `mark_replies`
+hung on it, `here` — the page to come back to without script — and `reply_to`,
+the post's own page, set only where the answer is drawn as a preview under a
+card in a feed.
 
-`reply_to` is left unset where the thread itself is being drawn: the page a
-link would lead to is the page it would be on, and there the box is right
-there under the answer.
+The same four controls as under a post, in the same order and in the same
+glyphs, one size down: an answer is a post, and a reader who learned the strip
+under a card should not have to learn a second one under an answer. `reply_to`
+is what the two contexts differ by, and all they differ by — where the whole
+thread is on the page, answering unfolds a box here; where two answers are
+shown out of forty, it leads to the page the thread is on.
 
-An answer is a post: somebody wrote it, it has an address of its own, and it
-can be liked like any other. It could not be, until now, for the plain reason
-that a peer's answer is held as a reply and nowhere else — so the one thing
-this server knew how to mark was the one kind of post it was not asked to.
-
-A like, and — on one's own — the way to take it back. A boost of an answer
-takes it out of the thread it belongs to and puts it in a timeline on its own,
-where it reads as half a conversation nobody has the other half of.
+A boost of an answer was left out of this strip for a while, on the grounds
+that it lifts half a conversation into a timeline on its own. So does every
+other server that has one, the answer carries what it answers, and leaving it
+out made the strip under an answer a different strip.
 
 The whole row is left undrawn when there is nothing to say and nobody to say
 it: an empty strip under every answer is more furniture than thread.
 {% endcomment %}
-{% if reply.marks.can_act or reply.marks.likes or reply.mine or reply_to %}
+{% if reply.marks.can_act or reply.marks.likes or reply.marks.shares or reply.permalink %}
 <div class="activity-reply-acts">
     {% if reply.marks.can_act %}
-        <form method="post" action="{% url 'like_post' %}">
+        <form method="post" action="{% url 'like_post' %}" hx-post="{% url 'like_post' %}"
+              hx-target="closest .activity-reply-acts" hx-swap="outerHTML">
             {% csrf_token %}
             <input type="hidden" name="note_id" value="{{ reply.ap_id }}">
             <input type="hidden" name="next" value="{{ here }}">
+            {% comment %}Sent back with the mark so that the strip HTMX draws in
+            place of this one is the strip that was there: which of the two
+            shapes an answer wears is a fact about the page, and the page is
+            gone by the time the answer comes back.{% endcomment %}
+            <input type="hidden" name="reply_to" value="{{ reply_to }}">
             {% if reply.marks.liked %}{% translate "Undo like" as like_label %}{% else %}{% translate "Like" as like_label %}{% endif %}
             <button type="submit" class="activity-action activity-action-sm activity-like{% if reply.marks.liked %} is-on{% endif %}"
                     title="{{ like_label }}" aria-pressed="{% if reply.marks.liked %}true{% else %}false{% endif %}">
@@ -38,35 +44,56 @@ it: an empty strip under every answer is more furniture than thread.
     {% else %}
         <span class="activity-action activity-action-sm is-idle">
             <i class="bi bi-heart" aria-hidden="true"></i>
-            <span class="activity-action-count">{{ reply.marks.likes|floatformat:"0g" }}</span>
+            <span class="activity-action-count">{% if reply.marks.likes %}{{ reply.marks.likes|floatformat:"0g" }}{% endif %}</span>
             <span class="visually-hidden">{% blocktranslate count count=reply.marks.likes %}{{ count }} like{% plural %}{{ count }} likes{% endblocktranslate %}</span>
         </span>
     {% endif %}
 
-    {% if reply.mine %}
-        {% comment %}Taking one's own words back. Only ever one's own: an
-        answer a peer sent here is theirs, and their server is the one that
-        gets to say so.{% endcomment %}
-        <form method="post" action="{% url 'delete_reply' %}">
-            {% csrf_token %}
-            <input type="hidden" name="reply" value="{{ reply.id }}">
-            <input type="hidden" name="next" value="{{ here }}">
-            {# An apostrophe is ordinary in French and would close the JS string. #}
-            {% translate "Delete this reply for everyone?" as confirm_text %}
-            <button type="submit" class="activity-action activity-action-sm activity-remove"
-                    title="{% translate 'Delete' %}"
-                    onclick="return confirm('{{ confirm_text|escapejs }}');">
-                <i class="bi bi-trash" aria-hidden="true"></i>
-                <span class="visually-hidden">{% translate "Delete" %}</span>
-            </button>
-        </form>
+    {% translate "Reply" as reply_label %}
+    {% if reply_to %}
+        {% comment %}An answer to an answer belongs in the thread, and under a
+        card the thread is two lines out of forty — a box unfolding there would
+        take an answer without showing what it joined.{% endcomment %}
+        <a class="activity-action activity-action-sm" href="{{ reply.permalink }}" title="{{ reply_label }}">
+            <i class="bi bi-chat" aria-hidden="true"></i>
+            <span class="visually-hidden">{{ reply_label }}</span>
+        </a>
+    {% elif reply.marks.can_act %}
+        <label class="activity-action activity-action-sm activity-say-toggle"
+               for="say-r{{ reply.id }}" title="{{ reply_label }}">
+            <i class="bi bi-chat" aria-hidden="true"></i>
+            <span class="visually-hidden">{{ reply_label }}</span>
+        </label>
     {% endif %}
 
-    {% if reply_to %}
-        {% comment %}An answer to an answer belongs in the thread, and the
-        thread is on the post's own page — a box unfolding inside a two-line
-        preview would take an answer without showing what it joined.{% endcomment %}
-        <a class="activity-action activity-action-sm" href="{{ reply_to }}#reply-{{ reply.id }}">{% translate "Reply" %}</a>
+    {% if reply.marks.can_act %}
+        <form method="post" action="{% url 'boost_post' %}" hx-post="{% url 'boost_post' %}"
+              hx-target="closest .activity-reply-acts" hx-swap="outerHTML">
+            {% csrf_token %}
+            <input type="hidden" name="note_id" value="{{ reply.ap_id }}">
+            <input type="hidden" name="next" value="{{ here }}">
+            <input type="hidden" name="reply_to" value="{{ reply_to }}">
+            {% if reply.marks.shared %}{% translate "Undo boost" as boost_label %}{% else %}{% translate "Boost" as boost_label %}{% endif %}
+            <button type="submit" class="activity-action activity-action-sm activity-boost{% if reply.marks.shared %} is-on{% endif %}"
+                    title="{{ boost_label }}" aria-pressed="{% if reply.marks.shared %}true{% else %}false{% endif %}">
+                <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
+                <span class="activity-action-count">{% if reply.marks.shares %}{{ reply.marks.shares|floatformat:"0g" }}{% endif %}</span>
+                <span class="visually-hidden">{{ boost_label }}</span>
+            </button>
+        </form>
+    {% else %}
+        <span class="activity-action activity-action-sm is-idle">
+            <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
+            <span class="activity-action-count">{% if reply.marks.shares %}{{ reply.marks.shares|floatformat:"0g" }}{% endif %}</span>
+            <span class="visually-hidden">{% blocktranslate count count=reply.marks.shares %}{{ count }} boost{% plural %}{{ count }} boosts{% endblocktranslate %}</span>
+        </span>
     {% endif %}
+
+    {% comment %}Taking one's own words back lives in the menu, where taking a
+    post back lives. It was a bin in the strip, which put the one thing here
+    that cannot be undone next to the two that can.{% endcomment %}
+    {% if reply.mine %}{% url 'delete_reply' as reply_delete_url %}{% endif %}
+    {% translate "Delete this reply for everyone?" as confirm_reply %}
+    {% include 'moviebuff/partials/activity_menu.html' with menu=reply is_permalink=reply_to|yesno:",1" delete_url=reply_delete_url delete_field="reply" delete_value=reply.id confirm=confirm_reply small=True %}
 </div>
 {% endif %}

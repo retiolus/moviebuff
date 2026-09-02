@@ -1,105 +1,68 @@
-{% load i18n moment %}
+{% load i18n %}
 {% comment %}
-The end of the conversation under a post, and the place to add to it. Takes
-`card` — with the answers a page loaded hung on it as `thread` — and `here`,
-the page to come back to.
+The conversation under a post. Takes `card` — with the answers a page loaded
+hung on it as `thread` — `here`, the page to come back to without script, and
+`full`, which is the difference between the two places this is drawn.
 
-Under the card and not inside it: what somebody said back is not part of the
-post, and a reader scrolling a feed has to be able to tell the two apart at a
-glance. The last few and not all of them — the post is what the feed is for,
-and a thread of forty under one card buries the nineteen cards after it.
+Under a card in a feed it is a preview: the last two answers, and a way through
+to the rest. On the post's own page it is the conversation — every answer this
+server holds, fifty at a time, each with a box of its own to answer it.
 
-A plain form and not a scripted one. An answer changes two numbers on the card
-above it as well as the list below, and a full page load gets both right; a
-swap of this block alone would leave the count in the strip above saying what
-it said before.
+Under the card and not inside the post: what somebody said back is not part of
+what was posted, and a reader scrolling a feed has to be able to tell the two
+apart at a glance. The change of ground says it before a word is read.
 
-Nothing at all under a post nobody has answered. The box belongs to a
-conversation and there is no conversation to join yet, so the card stays the
-card it was and the strip above it still leads to the post's own page — which
-is where a thread is started, and where the whole of one is read.
-
-Nobody signed in, or signed in with federation switched off: the answers are
-still worth reading and the box is not offered, because an answer would have
-nowhere to go.
+Drawn even when nobody has answered, and hidden by a class rather than left
+out: it is what a sent answer is put into, and an element that is not there is
+one a scripted send cannot find.
 {% endcomment %}
-{% if card.thread %}
-<div class="activity-thread">
-    {% if card.replies > card.thread|length %}
+<div class="activity-thread{% if not card.thread and not full %} is-empty{% endif %}">
+    {% if full %}
+        {% if card.replies %}
+        <h2 class="activity-thread-count">
+            {% blocktranslate count count=card.replies %}{{ count }} reply{% plural %}{{ count }} replies{% endblocktranslate %}
+        </h2>
+        {% endif %}
+        {% if card.origin_url %}
+        {% comment %}Answers to a peer's post are addressed to their server, not
+        to ours, and only the ones that happen to pass this way are here.
+        {% endcomment %}
+        <p class="activity-thread-partial">
+            {% translate "This post lives on its original server. Only the part of the conversation that reached this one is shown." %}
+            <a href="{{ card.origin_url }}" rel="nofollow noopener">{% translate "Open the original post" %}</a>
+        </p>
+        {% endif %}
+    {% elif card.replies > card.thread|length %}
         <a class="activity-thread-more" href="{{ card.permalink }}">
             {% blocktranslate count count=card.replies %}See the one reply{% plural %}See all {{ count }} replies{% endblocktranslate %}
         </a>
     {% endif %}
 
-    {% for reply in card.thread %}
-        {% comment %}Named so that sending one can put the reader back on the
-        words they just wrote, wherever they wrote them from.{% endcomment %}
-        <div class="activity-reply" id="reply-{{ reply.id }}">
-            <span class="activity-reply-avatar" aria-hidden="true">
-                {% if reply.author_avatar_url %}
-                    <img src="{{ reply.author_avatar_url }}" alt="" loading="lazy" width="28" height="28">
-                {% else %}
-                    <span class="activity-avatar-blank"><i class="bi bi-person-fill" aria-hidden="true"></i></span>
-                {% endif %}
-            </span>
-            <div class="activity-reply-column">
-            <div class="activity-reply-body">
-                <p class="activity-reply-said">
-                    {% comment %}Their page on this server, not the one on
-                    theirs: reading a peer never leaves the site, and the page
-                    goes and finds an account this server has never held.
-                    See `_author_page` in fedi/selectors.py.{% endcomment %}
-                    {% if reply.author_page %}
-                        <a class="activity-reply-name" href="{{ reply.author_page }}">{{ reply.author_display_name|default:reply.author_username }}</a>
-                    {% else %}
-                        <span class="activity-reply-name">{{ reply.author_display_name|default:reply.author_username }}</span>
-                    {% endif %}
-                    {% comment %}Short, the way the moment on the card above it
-                    is. An age here and a full date there would be two ways of
-                    saying when, on one card.{% endcomment %}
-                    {% moment reply.published %}
-                    {% if reply.updated_remote or reply.edit_count %}
-                        <span title="{% translate 'Edited' %}">{% translate "edited" %}</span>
-                    {% endif %}
-                </p>
-                <div class="activity-reply-text">{{ reply.content_html|safe }}</div>
-            </div>
-            {% include 'moviebuff/partials/reply_actions.html' with reply=reply here=here reply_to=card.permalink %}
-            </div>
-        </div>
-    {% endfor %}
+    {% if full and not card.thread %}
+    {% comment %}Said on the post's own page and nowhere else: a card in a feed
+    that says nothing about answers is already saying there are none.{% endcomment %}
+    <p class="activity-thread-partial">{% translate "Nobody has replied yet." %}</p>
+    {% endif %}
 
-    {% if card.can_act and card.note_id %}
-        <form class="activity-compose" method="post" action="{% url 'reply_post' %}">
-            {% csrf_token %}
-            <input type="hidden" name="note_id" value="{{ card.note_id }}">
-            <input type="hidden" name="next" value="{{ here }}">
-            {% comment %}The reader's own face, at the size the faces above it
-            are: the box is the next answer in the thread, and lining it up with
-            them is what says so.{% endcomment %}
-            <span class="activity-reply-avatar" aria-hidden="true">
-                {% if request.user.userprofile.avatar_url %}
-                    <img src="{{ request.user.userprofile.avatar_url }}" alt="" width="32" height="32">
-                {% else %}
-                    <span class="activity-avatar-blank"><i class="bi bi-person-fill" aria-hidden="true"></i></span>
-                {% endif %}
-            </span>
-            {% translate "Add a reply…" as compose_label %}
-            {% comment %}The post's own address makes the id, because a feed
-            draws twenty of these boxes and a label has to point at its own.
-            {% endcomment %}
-            <label class="visually-hidden" for="compose-{{ card.note_id|slugify }}">{{ compose_label }}</label>
-            <input class="form-control form-control-sm" type="text" name="content"
-                   id="compose-{{ card.note_id|slugify }}"
-                   placeholder="{{ compose_label }}" maxlength="2000">
-            {% comment %}A form of one text field is sent by the return key, so
-            the button is not what makes this work and does not have to sit in
-            the thread taking up room. It appears where it is needed: on the
-            keyboard, at the moment somebody tabs to it.{% endcomment %}
-            <button class="btn btn-sm btn-primary visually-hidden-focusable" type="submit">
-                <i class="bi bi-send" aria-hidden="true"></i> {% translate "Reply" %}
-            </button>
-        </form>
+    {% if card.thread %}
+    <ol class="activity-thread-list">
+        {% for reply in card.thread %}
+            {% if full %}
+                {% include 'moviebuff/partials/activity_reply.html' with reply=reply here=here reply_to="" %}
+            {% else %}
+                {% include 'moviebuff/partials/activity_reply.html' with reply=reply here=here reply_to=card.permalink %}
+            {% endif %}
+        {% endfor %}
+    </ol>
+    {% endif %}
+
+    {% if full and card.thread_next %}
+    {% comment %}A link first and a swap second: without script it is the same
+    page asked for again, one page of the thread further down.{% endcomment %}
+    <a class="activity-thread-more" href="?replies={{ card.thread_next }}"
+       hx-get="?replies={{ card.thread_next }}" hx-target="closest .activity-thread"
+       hx-swap="outerHTML" hx-select=".activity-thread">
+        {% translate "See more replies" %}
+    </a>
     {% endif %}
 </div>
-{% endif %}

@@ -20,7 +20,9 @@ become plain counts, and the post's own page is a link like any other.
 A count is a number and is grouped like one. Unbroken, four figures read as an
 identifier rather than as a quantity.
 {% endcomment %}
-<div class="activity-actions">
+{% comment %}Named, because a sent answer moves the number on it while what was
+swapped is the thread below — see `_thread_swap` in fedi/views.py.{% endcomment %}
+<div class="activity-actions" id="acts-{{ post.note_id|slugify }}"{% if oob %} hx-swap-oob="true"{% endif %}>
     {% if post.can_act and post.note_id %}
         <form method="post" action="{% url 'like_post' %}" hx-post="{% url 'like_post' %}"
               hx-target="closest .activity-actions" hx-swap="outerHTML">
@@ -43,15 +45,37 @@ identifier rather than as a quantity.
         </span>
     {% endif %}
 
-    {% comment %}An answer is written on the post's own page — the one place the
-    thread it joins is visible — so this leads there rather than unfolding a box
-    under a card in a feed.{% endcomment %}
-    <a class="activity-action" href="{{ post.permalink }}{% if post.permalink %}#reply{% endif %}"
-       title="{% translate 'Reply' %}">
+    {% comment %}The face of the switch standing beside this strip, which is what
+    shows the box an answer is written in — under the post, where the reader
+    already is. It used to lead to the post's own page instead, which for a
+    reader already on it was a link to where they stood.
+
+    Nobody signed in has no switch to throw and gets the page, where being
+    signed out is said in words rather than by a control that does nothing.
+    {% endcomment %}
+    {% translate "Reply" as reply_label %}
+    {% if say_id and post.can_act and post.note_id %}
+    <label class="activity-action activity-say-toggle" for="{{ say_id }}" title="{{ reply_label }}">
+        <i class="bi bi-chat" aria-hidden="true"></i>
+        <span class="activity-action-count">{% if post.replies %}{{ post.replies|floatformat:"0g" }}{% endif %}</span>
+        <span class="visually-hidden">{{ reply_label }}</span>
+    </label>
+    {% elif is_permalink or not post.permalink %}
+    {% comment %}On the post's own page there is nowhere to send them: the count
+    is worth reading and stands as one, the way the two beside it do.
+    {% endcomment %}
+    <span class="activity-action is-idle">
+        <i class="bi bi-chat" aria-hidden="true"></i>
+        <span class="activity-action-count">{% if post.replies %}{{ post.replies|floatformat:"0g" }}{% endif %}</span>
+        <span class="visually-hidden">{% blocktranslate count count=post.replies %}{{ count }} reply{% plural %}{{ count }} replies{% endblocktranslate %}</span>
+    </span>
+    {% else %}
+    <a class="activity-action" href="{{ post.permalink }}" title="{{ reply_label }}">
         <i class="bi bi-chat" aria-hidden="true"></i>
         <span class="activity-action-count">{% if post.replies %}{{ post.replies|floatformat:"0g" }}{% endif %}</span>
         <span class="visually-hidden">{% blocktranslate count count=post.replies %}{{ count }} reply{% plural %}{{ count }} replies{% endblocktranslate %}</span>
     </a>
+    {% endif %}
 
     {% if post.can_act and post.note_id %}
         <form method="post" action="{% url 'boost_post' %}" hx-post="{% url 'boost_post' %}"

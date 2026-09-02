@@ -116,7 +116,7 @@ class ReplyViewTests(TestCase):
         self.assertContains(self.client.get(self.page), "Sign in to reply")
         self.client.login(username="alice", password="pwd")
         response = self.client.get(self.page)
-        self.assertContains(response, 'id="reply"')
+        self.assertContains(response, "Say something back")
         self.assertContains(response, reverse("reply_post"))
 
     def test_sending_one_puts_the_reader_back_on_the_words_they_wrote(self):

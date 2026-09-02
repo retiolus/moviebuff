@@ -23,6 +23,11 @@ A viewing logged here is an ordinary post — it travels, and it stays yours.
 - **Films and series in one place.** Shows, seasons and episodes are catalogued
   from TMDB the way films are, and progress is derived from what you ticked off.
   There is no separate TV section: one search, one profile, one set of shelves.
+- **An evening says which episodes.** Ticking episodes off one at a time is one
+  post for the sitting, and that post says what the sitting was — "watched
+  episodes 10 and 11, 15 to 19", not a season that happens to be under way. Two
+  evenings on the same season read as two different evenings, here, on another
+  server, and in the sentence the post publishes to servers that log nothing.
 - **Follow anyone, anywhere.** Follows, likes, boosts and replies cross server
   boundaries. Reviews from accounts you follow appear on the local page of the
   film they are about, beside the ones written here.
@@ -44,11 +49,23 @@ A viewing logged here is an ordinary post — it travels, and it stays yours.
   moment at the end of a byline opens the post it dates.
 - **The conversation is fetched, not waited for.** A post that arrived here
   arrived without its thread: the answers were written to an audience that did
-  not include this server. Opening a peer's post asks its server for the rest of
-  the conversation and walks the `replies` collections under it — out of band,
-  once every fifteen minutes per post, and under caps on depth, pages and how
-  much one page view may bring in. Every answer is fetched from the server that
-  published it rather than believed from the collection that named it.
+  not include this server. Opening a post asks for the rest of the conversation
+  and walks the `replies` collections under it — out of band, once every fifteen
+  minutes per post, and under caps on depth, pages and how much one page view
+  may bring in. A post of your own is walked too: its own answers were addressed
+  here, but what somebody said back to one of those was not. Every answer is
+  fetched from the server that published it rather than believed from the
+  collection that named it.
+- **An answer is a post, and is drawn like one.** Wherever a reply is read — the
+  last two under a card in a feed, or the whole thread on the post's own page —
+  it is the same thing: a face, a name and the handle that says which server it
+  is on, and under it the same four controls a post carries, one size down.
+  Like it, answer it, boost it, or open the menu for its address, the original,
+  and — for your own — taking it back. The box an answer is written in is folded
+  until the reply control is pressed, opens under the post or under the answer
+  being answered, and works without a line of JavaScript. A thread indents twice
+  and then comes back to the margin, where each answer names who it answers, and
+  is read fifty at a time.
 - **Shelves worth browsing.** Watched and watchlist, ordered and filtered by
   decade or genre — the same grid for your own account, someone else's, and one
   on another server.
