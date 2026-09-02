@@ -56,6 +56,11 @@ WATCH_STATE_FIELD = "watchState"
 # sentence because a card is drawn from fields.
 WATCHED_EPISODES_FIELD = "watched"
 
+# Where the season or series holding the subject stands, when the subject is an
+# episode and its own standing therefore says nothing about the series a card
+# puts its badge beside. See :func:`stands_of`.
+STANDS_FIELD = "stands"
+
 # Past this many separate stretches, what is being described is not a sitting.
 # The field is then left off rather than cut short: a card reading half a run
 # would state that half as the whole of it.
@@ -98,7 +103,7 @@ def show_of(subject, level):
     return subject.season.show
 
 
-def tv_identity(subject, level, watched=()) -> dict:
+def tv_identity(subject, level, watched=(), stands="") -> dict:
     """Return the ``tv`` extension: the show's TMDB id and the numbers under it.
 
     A season or an episode has no identifier of its own that a peer would share;
@@ -131,6 +136,11 @@ def tv_identity(subject, level, watched=()) -> dict:
     # of one repeats what ``episode_number`` has already said.
     if watched and level != "episode":
         identity[WATCHED_EPISODES_FIELD] = list(watched)
+    # Only there, though: at every other level the note's own ``watchState`` is
+    # already about the thing a card names, and saying it twice invites the two
+    # to disagree.
+    if stands and level == "episode":
+        identity[STANDS_FIELD] = stands
     return identity
 
 
@@ -190,31 +200,62 @@ def episodes_in(spans) -> int:
 def episode_labels(spans) -> list[dict]:
     """Each stretch as the two ends a reader is given, and the shape it is read in.
 
-    The numbers are arithmetic and the words between them are not: "ten and
-    eleven" and "fifteen to nineteen" join differently in different languages,
-    and the sentence the note publishes is in English whatever language its
-    reader has chosen here. So the shape is settled once, here, and each surface
-    that says what a sitting was spells it — a card of ours, a card drawn from a
-    peer's note, and the published sentence alike.
+    Always season and episode, never bare numbers. "Watched 6 and 7" is a
+    sentence a reader cannot finish — of which season? — and the byline that
+    carries it names the series and nothing else, so there is nowhere else on
+    that line for the season to be said. The notation is the one the site already
+    writes an episode in everywhere: S03E06.
 
-    A stretch goes by its number alone while one season is in question, and
-    carries the season the moment two are: a run that crossed into season two
-    reads wrong as bare numbers.
+    It is also the only spelling that survives a sitting crossing a season
+    boundary, which bare numbers never could.
+
+    One shape for a stretch, whatever its length. Two consecutive episodes used
+    to be "6 and 7" and three or more "15 to 19", which is two rules to read
+    where the numbers already say which it is.
     """
-    across = len({span["season_number"] for span in spans}) > 1
     labels = []
     for span in spans:
         first, last = span["first"], span["last"]
         labels.append(
             {
-                "first": f"S{span['season_number']:02d}E{first:02d}" if across else str(first),
-                "last": f"E{last:02d}" if across else str(last),
-                # Two are named; three or more are a stretch. Nobody says "ten to
-                # eleven".
-                "shape": "one" if last == first else "pair" if last == first + 1 else "run",
+                "first": f"S{span['season_number']:02d}E{first:02d}",
+                "last": f"E{last:02d}",
+                "shape": "one" if last == first else "run",
             }
         )
     return labels
+
+
+def episode_code(season_number, episode_number) -> str:
+    """One episode in the notation the whole site writes an episode in.
+
+    The season alone when that is all there is: a note from a peer may name the
+    season and leave the episode out, and "S03" is still a thing a reader reads.
+    """
+    if season_number is None:
+        return ""
+    if not episode_number:
+        return f"S{season_number:02d}"
+    return f"S{season_number:02d}E{episode_number:02d}"
+
+
+def stands_of(obj: dict) -> str:
+    """Return where the season or series holding a note's subject stands.
+
+    An episode is atomic: watched or not, and its ``watchState`` says so. What a
+    card puts a badge on is not the episode, though — the title on a TV card is
+    the series at every level — so "Watched" beside *Grand Blue Dreaming* reads
+    as a series somebody finished rather than as one episode of it they saw.
+
+    This is the standing of the thing the title names, carried beside the
+    subject's own rather than in place of it, so a peer that ignores the field
+    still reads a note that is true about its episode.
+    """
+    mark = obj.get("tv")
+    if not isinstance(mark, dict):
+        return ""
+    said = mark.get(STANDS_FIELD)
+    return said if said in WIRE_STATE_DISPLAY else ""
 
 
 def tv_subject_label(subject, level) -> str:

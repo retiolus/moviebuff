@@ -95,7 +95,7 @@ class WatchSessionTests(TestCase):
         quick_watch(self.user, self.e1[1])
         self.assertEqual(self.session().level, "season")
         self.assertEqual(self.note()["tv"]["type"], "season")
-        self.assertIn("Watched episodes 1 and 2 of", self.note()["content"])
+        self.assertIn("Watched S01E01–E02 of", self.note()["content"])
 
     def test_a_run_across_two_seasons_is_about_the_series(self):
         quick_watch(self.user, self.e1[0])
@@ -115,7 +115,7 @@ class WatchSessionTests(TestCase):
         quick_watch(self.user, self.e1[1])
         note = self.note()
         self.assertEqual(note["watchState"], "progress")
-        self.assertIn("Watched episodes 1 and 2 of", note["content"])
+        self.assertIn("Watched S01E01–E02 of", note["content"])
 
     # --- Where one run ends and the next begins ----------------------------
 
@@ -187,7 +187,7 @@ class WatchSessionTests(TestCase):
         self.assertEqual(self.notes().count(), 1)
         self.assertEqual(run.ticks.count(), 2)
         self.assertEqual(run.season_id, self.s1.pk)
-        self.assertIn("Watched episodes 1 and 2 of", self.note()["content"])
+        self.assertIn("Watched S01E01–E02 of", self.note()["content"])
 
     def test_a_run_the_window_has_left_behind_says_it_is_closed(self):
         quick_watch(self.user, self.e1[0])
@@ -291,21 +291,21 @@ class WhichEpisodesTheEveningCoveredTests(TestCase):
         for episode in episodes:
             quick_watch(self.user, episode)
 
-    def test_two_in_a_row_are_named_rather_than_spanned(self):
+    def test_two_in_a_row_are_one_stretch_like_any_other(self):
         self.watch(self.e1[:2])
-        self.assertIn("Watched episodes 1 and 2 of", self.note()["content"])
+        self.assertIn("Watched S01E01–E02 of", self.note()["content"])
 
     def test_a_longer_stretch_is_read_from_one_end_to_the_other(self):
         self.watch(self.e1[:5])
-        self.assertIn("Watched episodes 1 to 5 of", self.note()["content"])
+        self.assertIn("Watched S01E01–E05 of", self.note()["content"])
 
     def test_a_gap_makes_two_stretches(self):
         self.watch(self.e1[:2] + self.e1[4:9])
-        self.assertIn("Watched episodes 1 and 2, 5 to 9 of", self.note()["content"])
+        self.assertIn("Watched S01E01–E02, S01E05–E09 of", self.note()["content"])
 
     def test_a_run_that_crosses_a_season_says_which_season(self):
         self.watch(self.e1[18:] + self.e2[:2])
-        self.assertIn("Watched episodes S01E19 and E20, S02E01 and E02 of", self.note()["content"])
+        self.assertIn("Watched S01E19–E20, S02E01–E02 of", self.note()["content"])
 
     def test_an_evening_in_too_many_pieces_gives_the_count_instead(self):
         self.watch([self.e1[0], self.e1[2], self.e1[4], self.e1[6]])
@@ -336,7 +336,7 @@ class WhichEpisodesTheEveningCoveredTests(TestCase):
         self.assertEqual(
             self.note()["tv"]["watched"], [{"season_number": 1, "first": 1, "last": 3}]
         )
-        self.assertIn("Watched episodes 1 to 3 of", self.note()["content"])
+        self.assertIn("Watched S01E01–E03 of", self.note()["content"])
 
     def test_an_episodes_own_note_does_not_say_it_twice(self):
         self.watch(self.e1[:1])
@@ -386,7 +386,7 @@ class RestatingWhatWasAlreadyPublishedTests(TestCase):
 
         run.refresh_from_db()
         note = run.activity.payload["object"]
-        self.assertIn("Watched episodes 1 and 2 of", note["content"])
+        self.assertIn("Watched S01E01–E02 of", note["content"])
         self.assertEqual(note["tv"]["watched"], [{"season_number": 1, "first": 1, "last": 2}])
         # The same post, corrected — not a second one about the same evening.
         self.assertEqual(note["id"], note_id)
@@ -409,16 +409,20 @@ class RestatingWhatWasAlreadyPublishedTests(TestCase):
         run.refresh_from_db()
         note = run.activity.payload["object"]
         self.assertEqual(note["watchState"], "progress")
-        self.assertIn("Watched episodes 1 and 2 of", note["content"])
+        self.assertIn("Watched S01E01–E02 of", note["content"])
         self.assertNotIn("Finished", note["content"])
 
-    def test_an_episodes_own_note_is_left_where_it_is(self):
+    def test_an_evening_of_one_episode_gains_where_the_season_stands(self):
+        # Its sentence does not move — the link names the episode — but the note
+        # now says how the season is going, which is what a card puts its badge
+        # beside.
         run = self.run_of(self.episodes[:1])
-        was = run.activity.ap_id
 
-        self.assertFalse(restate_watch_session(run))
+        self.assertTrue(restate_watch_session(run))
 
-        self.assertEqual(FediActivity.objects.get(pk=run.activity_id).ap_id, was)
+        note = FediActivity.objects.get(pk=run.activity_id).payload["object"]
+        self.assertEqual(note["watchState"], "complete")
+        self.assertEqual(note["tv"]["stands"], "progress")
 
 
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
@@ -459,7 +463,7 @@ class TakingAnEpisodeBackReachesThePostTests(TestCase):
 
         said = self.note(run)
         self.assertEqual(said["watchState"], "progress")
-        self.assertIn("Watched episodes 1 and 2 of", said["content"])
+        self.assertIn("Watched S01E01–E02 of", said["content"])
 
     def test_a_run_emptied_by_deletion_goes_without_unsaying_itself(self):
         quick_watch(self.user, self.episodes[0])
@@ -512,7 +516,7 @@ class GradingAnEpisodeTakesItOutOfTheRunTests(TestCase):
         self.assertIsNotNone(watch.activity_id)
         run.refresh_from_db()
         self.assertEqual(run.ticks.count(), 2)
-        self.assertIn("Watched episodes 1, 3 of", run.activity.payload["object"]["content"])
+        self.assertIn("Watched S01E01, S01E03 of", run.activity.payload["object"]["content"])
 
     def test_the_same_episode_is_never_announced_twice(self):
         for episode in self.episodes[:3]:

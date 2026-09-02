@@ -439,6 +439,17 @@ a.moment-link:focus { text-decoration: underline; }
    read as two numbers, and "S03E07" as anything at all. */
 .activity-chip > span { white-space: nowrap; }
 
+/* On a show, the chip is the way to the season or the episode — the title above
+   it names the series and goes there. Not underlined at rest: it sits on a
+   ground of its own, which is what a reader reads as something to press. */
+a.activity-chip { text-decoration: none; }
+
+a.activity-chip:hover,
+a.activity-chip:focus-visible {
+    background-color: var(--bs-secondary-bg);
+    color: var(--bs-emphasis-color);
+}
+
 /* Which episode, which season, how long: the piece a reader is actually looking
    for. The rest of the chip qualifies it and steps back. */
 .activity-chip > span:first-of-type {

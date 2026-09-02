@@ -44,11 +44,13 @@ from .services.tv import (
     WIRE_STATE_DISPLAY,
     WIRE_WISHLIST,
     ensure_subject_from_note,
+    episode_code,
     episodes_in,
     is_tv_note,
     level_of,
     note_subject,
     show_of,
+    stands_of,
     tv_reference,
     tv_subject_label,
     watch_state_of,
@@ -227,6 +229,7 @@ NO_DETAILS = {
     "season_number": None,
     "episode_number": None,
     "episode_name": "",
+    "episode_code": "",
     "episode_count": None,
     # What a sitting covered, and how much of it. Off the note, never off the
     # subject: a season is as long as it is whoever watched what of it.
@@ -245,6 +248,23 @@ def _movie_details(movie) -> dict:
     }
 
 
+def _names_only_the_number(name: str, number) -> bool:
+    """Whether an episode's name says nothing but the number already written.
+
+    A catalogue fills an untitled episode in rather than leaving it blank, and
+    what it fills it in with is the number: "Episode 8", "Épisode 8", "E8". Read
+    off the string rather than matched against a list of words, because the
+    catalogue answers in whatever language it was asked in — one number, and
+    at most one word beside it, is a placeholder wherever it came from.
+    """
+    if not name or not number:
+        return False
+    written = re.findall(r"\d+", name)
+    if len(written) != 1 or int(written[0]) != int(number):
+        return False
+    return len(re.findall(r"\w+", re.sub(r"\d+", " ", name))) <= 1
+
+
 def _tv_details(subject, level, show) -> dict:
     """Return what a card states about a show, a season or an episode."""
     if level == "season":
@@ -256,11 +276,18 @@ def _tv_details(subject, level, show) -> dict:
             "episode_count": subject.episode_count or None,
         }
     if level == "episode":
+        number = subject.season.season_number
         return {
             **NO_DETAILS,
-            "season_number": subject.season.season_number,
+            "season_number": number,
             "episode_number": subject.episode_number,
-            "episode_name": subject.name,
+            # Dropped when it says nothing the number beside it has not: TMDB
+            # fills an untitled episode in as "Episode 8", and a chip reading
+            # "S03E08 · Episode 8" says the same number twice.
+            "episode_name": (
+                "" if _names_only_the_number(subject.name, subject.episode_number) else subject.name
+            ),
+            "episode_code": episode_code(number, subject.episode_number),
         }
     genres = show.genres or []
     return {**NO_DETAILS, "genre": genres[0] if genres else ""}
@@ -465,6 +492,11 @@ def _tv_card(
         year = show.first_air_date.year if show.first_air_date else None
         details = _tv_details(subject, level, show)
         href = local_href = subject.get_absolute_url()
+        # The series has a page of its own, and the title on the card is its
+        # name — so that is where the name leads. What season or episode this
+        # was is stated beside it, and that is what leads to the season or the
+        # episode.
+        show_href = show.get_absolute_url()
         poster = show.poster_url_card
     else:
         said = note_subject(obj)
@@ -475,9 +507,13 @@ def _tv_card(
             **NO_DETAILS,
             "season_number": said["season_number"],
             "episode_number": said["episode_number"],
+            "episode_code": episode_code(said["season_number"], said["episode_number"]),
         }
         href = tag_href or obj.get("url") or note_id
         local_href = ""
+        # A series this server does not hold has no page here for its name to
+        # open; the one address the note gives serves for both.
+        show_href = ""
         # As a film's card does it: a catalogue hangs the cover on the work its
         # ``tag`` names rather than attaching it to the post.
         poster = _attachment_url(obj) or tag_image(obj)
@@ -496,7 +532,11 @@ def _tv_card(
             "episodes_watched": episodes_in(spans),
         }
 
-    state = WIRE_STATE_DISPLAY.get(watch_state_of(obj), "")
+    # What the badge qualifies is the title on the card, and a TV card names the
+    # series at every level. An episode's own standing is beside the point there
+    # — it is watched by the fact of the note existing — so where the note says
+    # how the series is going, that is what is shown.
+    state = WIRE_STATE_DISPLAY.get(stands_of(obj) or watch_state_of(obj), "")
     rating = rating_of(obj)
     review = note_review(obj)
     watched_date = note_watched_date(obj)
@@ -517,6 +557,8 @@ def _tv_card(
         "year": year,
         "details": details,
         "href": href,
+        # Where the name goes, when that is not where the subject goes.
+        "show_href": show_href,
         "poster": poster,
         "rating": rating,
         "review": review,

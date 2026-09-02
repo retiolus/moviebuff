@@ -25,9 +25,16 @@ A viewing logged here is an ordinary post — it travels, and it stays yours.
   There is no separate TV section: one search, one profile, one set of shelves.
 - **An evening says which episodes.** Ticking episodes off one at a time is one
   post for the sitting, and that post says what the sitting was — "watched
-  episodes 10 and 11, 15 to 19", not a season that happens to be under way. Two
-  evenings on the same season read as two different evenings, here, on another
-  server, and in the sentence the post publishes to servers that log nothing.
+  S01E10–E11, S01E15–E19", not a season that happens to be under way. Season and
+  episode, never bare numbers: the line carrying them names the series and
+  nothing else, so it is the only place the season can be said. Two evenings on
+  the same season read as two different evenings, here, on another server, and
+  in the sentence the post publishes to servers that log nothing.
+- **A card names three things and each one leads somewhere.** The title is the
+  series and opens the series; the chip beside it says which season or which
+  episode and opens that; the badge says how the series is going, because the
+  title is what it sits next to — an episode of a show still running is not a
+  show somebody finished.
 - **Follow anyone, anywhere.** Follows, likes, boosts and replies cross server
   boundaries. Reviews from accounts you follow appear on the local page of the
   film they are about, beside the ones written here.
