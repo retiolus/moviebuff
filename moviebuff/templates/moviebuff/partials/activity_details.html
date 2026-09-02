@@ -12,17 +12,27 @@ that already, and a card reading "watched an episode" beside a badge reading
 
 An episode is written the way an episode is written everywhere — S02E07, with
 the numbers padded — because that is the form a reader recognises without
-reading it.
+reading it. It is composed once, in `fedi.services.tv.episode_code`, because the
+sentence above the card writes the same thing.
+
+The episode's name is dropped when it only repeats that number: a catalogue
+fills an untitled episode in as "Episode 8", and "S03E08 · Episode 8" is one
+number said twice.
+
+A TV chip is a link, and it is the one thing on the card that opens the season
+or the episode: the title above it names the series and goes there. A movie's
+chip states a runtime and a genre, which are facts and not places, so it stays
+what it was.
 {% endcomment %}
 {% with d=card.details %}
 {% if card.kind == 'episode' and d.season_number %}
-    <span class="activity-chip">
+    <a class="activity-chip" href="{{ card.href }}">
         <i class="bi bi-tv" aria-hidden="true"></i>
-        <span>S{{ d.season_number|stringformat:"02d" }}{% if d.episode_number %}E{{ d.episode_number|stringformat:"02d" }}{% endif %}</span>
+        <span>{{ d.episode_code }}</span>
         {% if d.episode_name %}<span>{{ d.episode_name }}</span>{% endif %}
-    </span>
+    </a>
 {% elif card.kind == 'season' and d.season_number %}
-    <span class="activity-chip">
+    <a class="activity-chip" href="{{ card.href }}">
         <i class="bi bi-collection-play" aria-hidden="true"></i>
         <span>{% blocktranslate with number=d.season_number %}Season {{ number }}{% endblocktranslate %}</span>
         {% comment %}Counted with the name the rest of the site counts episodes
@@ -34,7 +44,7 @@ reading it.
         different things a line apart, and the one nobody asked for wins the
         eye.{% endcomment %}
         {% if d.episode_count and not d.episodes_watched %}<span>{% blocktranslate count counter=d.episode_count %}{{ counter }} episode{% plural %}{{ counter }} episodes{% endblocktranslate %}</span>{% endif %}
-    </span>
+    </a>
 {% elif d.runtime or d.genre %}
     <span class="activity-chip">
         <i class="bi bi-{% if card.kind == 'show' %}collection-play{% else %}film{% endif %}" aria-hidden="true"></i>

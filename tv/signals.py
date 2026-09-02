@@ -148,7 +148,7 @@ def _upsert_tv_note(user, row, *, wire_state, verb, watched_date, publish, watch
         # AS2 §3.3 extensions: the identity a peer resolves the subject by, the
         # episodes a sitting covered, and the standing the mark records — none of
         # the three left to the prose.
-        "tv": tv_identity(subject, level, watched),
+        "tv": tv_identity(subject, level, watched, _stands_on(user, subject, level)),
         # The subject, and the words the sentence ends on: a hashtag is what a
         # note declares, not what its text happens to spell.
         "tag": [
@@ -498,14 +498,16 @@ def restate_watch_session(session) -> bool:
 
     What the note *said* is read back off the note rather than counted afresh: a
     season finished weeks after the evening must not turn that evening's post
-    into "Finished". Only the wording and the new field change.
+    into "Finished". Only the wording and the fields beside it change.
+
+    An evening of one episode is restated too. Its sentence does not move — the
+    link names the episode — but the note gains where the season it belongs to
+    stands, which is what a card puts its badge beside.
 
     Returns whether anything was restated, so a backfill can say what it did.
     """
     activity = session.activity
-    # Nothing published, or an episode's own note — which already names the
-    # episode in ``episode_number`` and reads no differently for any of this.
-    if activity is None or session.episode_id:
+    if activity is None:
         return False
     subject, level = session.subject, session.level
     if subject is None or level is None:
@@ -538,33 +540,59 @@ def _session_verb(level, spans, ticks, complete) -> str:
     the same shape a card says them in: see
     :func:`~fedi.services.tv.episode_labels`.
     """
+
     if level == "episode":
         return "Watched"
     if complete:
         return "Finished"
     said = _episodes_said(spans)
     if said:
-        return f"Watched episodes {said} of"
+        # No "episodes" before it: the notation says so, and the link that
+        # follows names the season it belongs to.
+        return f"Watched {said} of"
     return f"Watched {ticks} episode{'s' if ticks != 1 else ''} of"
 
 
 def _episodes_said(spans) -> str:
-    """The stretches a run covered, in the English the note publishes.
+    """The stretches a run covered, in the notation every surface writes them in.
 
-    A wire sentence is data and stays English — the reader's language is put on
-    by whatever draws the card, never by what builds the note.
+    Not translated and not spelled out: "S03E06–E07" is the same in every
+    language the site speaks, and it is what a card says a line above the same
+    numbers. See :func:`~fedi.services.tv.episode_labels`.
     """
     if not spans or len(spans) > SPELLED_OUT_SPANS:
         return ""
-    parts = []
-    for label in episode_labels(spans):
-        if label["shape"] == "pair":
-            parts.append(f"{label['first']} and {label['last']}")
-        elif label["shape"] == "run":
-            parts.append(f"{label['first']} to {label['last']}")
-        else:
-            parts.append(label["first"])
-    return ", ".join(parts)
+    return ", ".join(
+        label["first"] if label["shape"] == "one" else f"{label['first']}–{label['last']}"
+        for label in episode_labels(spans)
+    )
+
+
+def _stands_on(user, subject, level) -> str:
+    """Where the season or series holding an episode stands for this member.
+
+    An episode is atomic — the note existing says it was watched — so its own
+    standing tells a card nothing. What a card puts a badge beside is the series
+    name, at every level, so what the badge needs is how the series is going.
+
+    The season first and the series behind it: somebody five episodes into
+    season three has a standing on that season, and one who marked the whole
+    series without ever touching a season has it a level up. Nothing at all is
+    an honest answer, and leaves the note saying only what it says about its
+    episode.
+    """
+    if level != "episode":
+        return ""
+    season = subject.season
+    for container, field in ((season, "season"), (season.show, "show")):
+        standing = (
+            TvProgress.objects.live()
+            .filter(user=user, **{field: container})
+            .values_list("state", flat=True)
+        ).first()
+        if standing:
+            return SHELF_STATE_TO_WIRE.get(standing, "")
+    return ""
 
 
 def _is_watched(user, container) -> bool:

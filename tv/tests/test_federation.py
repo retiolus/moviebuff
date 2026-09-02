@@ -298,11 +298,20 @@ class TvMarkFederationTests(TestCase):
         quick_watch(self.user, self.e1)
 
         note = self.object_of(self.activities().get())
+        # The episode itself: seen, and that is the whole of what it can be.
         self.assertEqual(note["watchState"], "complete")
         self.assertIn("startTime", note)
         self.assertEqual(
             note["tv"],
-            {"type": "episode", "tmdb_id": 1396, "season_number": 1, "episode_number": 1},
+            {
+                "type": "episode",
+                "tmdb_id": 1396,
+                "season_number": 1,
+                "episode_number": 1,
+                # Where the season stands, which is what a card puts its badge
+                # beside — the title on a TV card is the series at every level.
+                "stands": "progress",
+            },
         )
         self.assertEqual(note["tag"][0]["type"], "TVEpisode")
 

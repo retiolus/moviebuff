@@ -88,25 +88,30 @@ class EpisodeSpanTests(TestCase):
 
 
 class EpisodeLabelTests(TestCase):
-    def test_two_are_named_and_three_are_a_stretch(self):
-        # Nobody says "ten to eleven".
-        labels = episode_labels(episode_spans([(1, 10), (1, 11)]))
-        self.assertEqual(labels, [{"first": "10", "last": "11", "shape": "pair"}])
-        labels = episode_labels(episode_spans([(1, 10), (1, 11), (1, 12)]))
-        self.assertEqual(labels, [{"first": "10", "last": "12", "shape": "run"}])
+    def test_a_stretch_of_two_is_a_stretch_like_any_other(self):
+        # One rule and not two: the numbers already say how many there are.
+        self.assertEqual(
+            episode_labels(episode_spans([(1, 10), (1, 11)])),
+            [{"first": "S01E10", "last": "E11", "shape": "run"}],
+        )
+        self.assertEqual(
+            episode_labels(episode_spans([(1, 10), (1, 11), (1, 12)])),
+            [{"first": "S01E10", "last": "E12", "shape": "run"}],
+        )
 
     def test_one_episode_is_itself(self):
         self.assertEqual(
             episode_labels(episode_spans([(1, 4)])),
-            [{"first": "4", "last": "4", "shape": "one"}],
+            [{"first": "S01E04", "last": "E04", "shape": "one"}],
         )
 
-    def test_a_run_that_crossed_a_season_carries_the_season(self):
-        # Bare numbers read wrong the moment two seasons are in question.
+    def test_every_stretch_carries_its_season(self):
+        # Bare numbers leave the reader asking which season, and the byline that
+        # carries them names the series and nothing else.
         self.assertEqual(
             episode_labels(episode_spans([(1, 19), (1, 20), (2, 1)])),
             [
-                {"first": "S01E19", "last": "E20", "shape": "pair"},
+                {"first": "S01E19", "last": "E20", "shape": "run"},
                 {"first": "S02E01", "last": "E01", "shape": "one"},
             ],
         )
@@ -216,7 +221,7 @@ class SentenceTests(TestCase):
                 ]
             )
         )
-        self.assertIn("watched episodes 1 and 2, 5 to 9", said)
+        self.assertIn("watched S01E01–E02, S01E05–E09", said)
 
     def test_an_evening_in_too_many_pieces_is_said_as_a_number(self):
         said = self.said(
