@@ -25,6 +25,7 @@ from fedi.models import FediActivity
 from tv import services
 from tv.models import TvEpisode, TvSeason, TvShow, TvWatch, TvWatchSession
 from tv.services import BINGE_WINDOW, leave_watch_session, quick_watch, set_watched
+from tv.signals import restate_watch_session
 
 
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
@@ -94,7 +95,7 @@ class WatchSessionTests(TestCase):
         quick_watch(self.user, self.e1[1])
         self.assertEqual(self.session().level, "season")
         self.assertEqual(self.note()["tv"]["type"], "season")
-        self.assertIn("Watched 2 episodes of", self.note()["content"])
+        self.assertIn("Watched episodes 1 and 2 of", self.note()["content"])
 
     def test_a_run_across_two_seasons_is_about_the_series(self):
         quick_watch(self.user, self.e1[0])
@@ -114,7 +115,7 @@ class WatchSessionTests(TestCase):
         quick_watch(self.user, self.e1[1])
         note = self.note()
         self.assertEqual(note["watchState"], "progress")
-        self.assertIn("Watched 2 episodes of", note["content"])
+        self.assertIn("Watched episodes 1 and 2 of", note["content"])
 
     # --- Where one run ends and the next begins ----------------------------
 
@@ -186,7 +187,7 @@ class WatchSessionTests(TestCase):
         self.assertEqual(self.notes().count(), 1)
         self.assertEqual(run.ticks.count(), 2)
         self.assertEqual(run.season_id, self.s1.pk)
-        self.assertIn("Watched 2 episodes of", self.note()["content"])
+        self.assertIn("Watched episodes 1 and 2 of", self.note()["content"])
 
     def test_a_run_the_window_has_left_behind_says_it_is_closed(self):
         quick_watch(self.user, self.e1[0])
@@ -254,6 +255,173 @@ class WatchSessionTests(TestCase):
 
 
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
+class WhichEpisodesTheEveningCoveredTests(TestCase):
+    """A run says which episodes it covered, not merely how many of them.
+
+    Three evenings on one season published three sentences nobody could tell
+    apart, and drew three cards that were word for word the same: a shelf state
+    was all either had to go on, and "season one is under way" is as true of the
+    third evening as of the first.
+
+    The stretches are said in the note's own sentence and carried beside it as a
+    field, so that the sentence a server without MovieBuff renders and the card a
+    server with it draws are the same statement.
+    """
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_user("alice", password="pwd")
+        self.show = TvShow.objects.create(tmdb_id=1, title="Kaamelott")
+        self.s1, self.e1 = self._season(1, 20)
+        self.s2, self.e2 = self._season(2, 4)
+
+    def _season(self, number, held):
+        season = TvSeason.objects.create(show=self.show, season_number=number, episode_count=held)
+        return season, [
+            TvEpisode.objects.create(season=season, episode_number=n) for n in range(1, held + 1)
+        ]
+
+    def note(self):
+        return (
+            FediActivity.objects.filter(payload__object__watchState__isnull=False)
+            .get()
+            .payload["object"]
+        )
+
+    def watch(self, episodes):
+        for episode in episodes:
+            quick_watch(self.user, episode)
+
+    def test_two_in_a_row_are_named_rather_than_spanned(self):
+        self.watch(self.e1[:2])
+        self.assertIn("Watched episodes 1 and 2 of", self.note()["content"])
+
+    def test_a_longer_stretch_is_read_from_one_end_to_the_other(self):
+        self.watch(self.e1[:5])
+        self.assertIn("Watched episodes 1 to 5 of", self.note()["content"])
+
+    def test_a_gap_makes_two_stretches(self):
+        self.watch(self.e1[:2] + self.e1[4:9])
+        self.assertIn("Watched episodes 1 and 2, 5 to 9 of", self.note()["content"])
+
+    def test_a_run_that_crosses_a_season_says_which_season(self):
+        self.watch(self.e1[18:] + self.e2[:2])
+        self.assertIn("Watched episodes S01E19 and E20, S02E01 and E02 of", self.note()["content"])
+
+    def test_an_evening_in_too_many_pieces_gives_the_count_instead(self):
+        self.watch([self.e1[0], self.e1[2], self.e1[4], self.e1[6]])
+        self.assertIn("Watched 4 episodes of", self.note()["content"])
+
+    def test_the_stretches_travel_as_a_field_of_their_own(self):
+        self.watch(self.e1[:2] + self.e1[4:9])
+        self.assertEqual(
+            self.note()["tv"]["watched"],
+            [
+                {"season_number": 1, "first": 1, "last": 2},
+                {"season_number": 1, "first": 5, "last": 9},
+            ],
+        )
+
+    def test_the_field_is_carried_even_when_the_sentence_gives_up(self):
+        self.watch([self.e1[0], self.e1[2], self.e1[4], self.e1[6]])
+        self.assertEqual(len(self.note()["tv"]["watched"]), 4)
+
+    def test_the_evening_is_restated_as_it_grows(self):
+        self.watch(self.e1[:2])
+        self.assertEqual(
+            self.note()["tv"]["watched"], [{"season_number": 1, "first": 1, "last": 2}]
+        )
+
+        self.watch(self.e1[2:3])
+
+        self.assertEqual(
+            self.note()["tv"]["watched"], [{"season_number": 1, "first": 1, "last": 3}]
+        )
+        self.assertIn("Watched episodes 1 to 3 of", self.note()["content"])
+
+    def test_an_episodes_own_note_does_not_say_it_twice(self):
+        self.watch(self.e1[:1])
+        said = self.note()
+        self.assertEqual(said["tv"]["type"], "episode")
+        self.assertNotIn("watched", said["tv"])
+
+
+@override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
+class RestatingWhatWasAlreadyPublishedTests(TestCase):
+    """Evenings published before a note said which episodes they covered.
+
+    Those posts are on other servers, where they still read as three identical
+    sentences about one season. Only an ``Update`` reaches them, so the wording
+    is corrected and the correction published.
+    """
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_user("alice", password="pwd")
+        self.show = TvShow.objects.create(tmdb_id=1, title="The Leftovers")
+        self.season = TvSeason.objects.create(show=self.show, season_number=1, episode_count=3)
+        self.episodes = [
+            TvEpisode.objects.create(season=self.season, episode_number=n) for n in (1, 2, 3)
+        ]
+
+    def run_of(self, episodes):
+        for episode in episodes:
+            quick_watch(self.user, episode)
+        return TvWatchSession.objects.filter(user=self.user).order_by("pk").first()
+
+    def published_the_old_way(self, run):
+        """Put a run's note back as it read before a note carried the stretches."""
+        note = run.activity.payload["object"]
+        note["tv"].pop("watched", None)
+        note["content"] = "Watched 2 episodes of <a href='/'>The Leftovers</a> on 2026-09-01."
+        run.activity.type = "Create"
+        run.activity.payload.pop("updated", None)
+        note.pop("updated", None)
+        run.activity.save(update_fields=["type", "payload"])
+        return run.activity.ap_id, note["id"]
+
+    def test_the_post_is_restated_where_it_stands(self):
+        run = self.run_of(self.episodes[:2])
+        was, note_id = self.published_the_old_way(run)
+
+        self.assertTrue(restate_watch_session(run))
+
+        run.refresh_from_db()
+        note = run.activity.payload["object"]
+        self.assertIn("Watched episodes 1 and 2 of", note["content"])
+        self.assertEqual(note["tv"]["watched"], [{"season_number": 1, "first": 1, "last": 2}])
+        # The same post, corrected — not a second one about the same evening.
+        self.assertEqual(note["id"], note_id)
+        self.assertEqual(run.activity.type, "Update")
+        self.assertNotEqual(run.activity.ap_id, was)
+        self.assertIn("updated", note)
+
+    def test_what_the_evening_said_is_not_counted_afresh(self):
+        # The season was finished later, in a sitting of its own. That must not
+        # turn an evening's post into "Finished".
+        run = self.run_of(self.episodes[:2])
+        self.published_the_old_way(run)
+        TvWatchSession.objects.filter(pk=run.pk).update(
+            last_tick_at=timezone.now() - BINGE_WINDOW - timedelta(minutes=1)
+        )
+        quick_watch(self.user, self.episodes[2])
+
+        restate_watch_session(run)
+
+        run.refresh_from_db()
+        note = run.activity.payload["object"]
+        self.assertEqual(note["watchState"], "progress")
+        self.assertIn("Watched episodes 1 and 2 of", note["content"])
+        self.assertNotIn("Finished", note["content"])
+
+    def test_an_episodes_own_note_is_left_where_it_is(self):
+        run = self.run_of(self.episodes[:1])
+        was = run.activity.ap_id
+
+        self.assertFalse(restate_watch_session(run))
+
+        self.assertEqual(FediActivity.objects.get(pk=run.activity_id).ap_id, was)
+
+
+@override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
 class TakingAnEpisodeBackReachesThePostTests(TestCase):
     """A run that said "Finished" has to be able to stop saying it.
 
@@ -291,7 +459,7 @@ class TakingAnEpisodeBackReachesThePostTests(TestCase):
 
         said = self.note(run)
         self.assertEqual(said["watchState"], "progress")
-        self.assertIn("Watched 2 episodes of", said["content"])
+        self.assertIn("Watched episodes 1 and 2 of", said["content"])
 
     def test_a_run_emptied_by_deletion_goes_without_unsaying_itself(self):
         quick_watch(self.user, self.episodes[0])
@@ -344,7 +512,7 @@ class GradingAnEpisodeTakesItOutOfTheRunTests(TestCase):
         self.assertIsNotNone(watch.activity_id)
         run.refresh_from_db()
         self.assertEqual(run.ticks.count(), 2)
-        self.assertIn("Watched 2 episodes of", run.activity.payload["object"]["content"])
+        self.assertIn("Watched episodes 1, 3 of", run.activity.payload["object"]["content"])
 
     def test_the_same_episode_is_never_announced_twice(self):
         for episode in self.episodes[:3]:

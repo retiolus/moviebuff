@@ -3,6 +3,9 @@
 import math
 
 from django import template
+from django.utils.translation import gettext as _
+
+from fedi.services.tv import SPELLED_OUT_SPANS, episode_labels
 
 register = template.Library()
 
@@ -21,3 +24,27 @@ def stars(rating, out_of=STAR_COUNT):
     icons += ["star"] * (STAR_COUNT - len(icons))
     # The spoken value is the real one, not the one the stars had to round to.
     return {"icons": icons, "rating": round(scaled, 1)}
+
+
+@register.simple_tag
+def episode_span(spans):
+    """Say which episodes a sitting covered, in the reader's language.
+
+    The stretches and the cut past which they stop being spelled out are the
+    note's own — :func:`fedi.services.tv.episode_labels` settles both — so a card
+    drawn here, a card drawn from a peer's note and the sentence the note
+    publishes all say the one thing, and only the language differs.
+    """
+    if not spans or len(spans) > SPELLED_OUT_SPANS:
+        return ""
+    said = []
+    for label in episode_labels(spans):
+        if label["shape"] == "pair":
+            # Translators: two episodes watched one after the other, as "10 and 11".
+            said.append(_("%(first)s and %(last)s") % label)
+        elif label["shape"] == "run":
+            # Translators: a stretch of episodes watched in one go, as "15 to 19".
+            said.append(_("%(first)s to %(last)s") % label)
+        else:
+            said.append(label["first"])
+    return ", ".join(said)

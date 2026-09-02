@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-02 22:27+0200\n"
+"POT-Creation-Date: 2026-09-02 22:38+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1825,6 +1825,20 @@ msgid "finished a season"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/partials/activity_verb.html
+#, python-format
+msgctxt "what somebody did"
+msgid "watched episodes %(episodes)s"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/partials/activity_verb.html
+#, python-format
+msgctxt "what somebody did"
+msgid "watched %(counter)s episode"
+msgid_plural "watched %(counter)s episodes"
+msgstr[0] ""
+msgstr[1] ""
+
+#: moviebuff/templates/moviebuff/partials/activity_verb.html
 msgctxt "what somebody did"
 msgid "is watching a season"
 msgstr ""
@@ -2897,6 +2911,18 @@ msgid_plural ""
 "them and the posts that carried them."
 msgstr[0] ""
 msgstr[1] ""
+
+#. Translators: two episodes watched one after the other, as "10 and 11".
+#: tv/templatetags/tv_tags.py
+#, python-format
+msgid "%(first)s and %(last)s"
+msgstr ""
+
+#. Translators: a stretch of episodes watched in one go, as "15 to 19".
+#: tv/templatetags/tv_tags.py
+#, python-format
+msgid "%(first)s to %(last)s"
+msgstr ""
 
 #: tv/views.py
 msgid "This is not out yet."
