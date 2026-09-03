@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-03 22:15+0200\n"
+"POT-Creation-Date: 2026-09-03 22:19+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2194,6 +2194,11 @@ msgstr ""
 msgid "Read it on the original page"
 msgstr ""
 
+#: movies/templates/movies/components/remote_reviews.html
+#: tv/templates/tv/components/remote_reviews.html
+msgid "From other servers"
+msgstr ""
+
 #: movies/templates/movies/components/runtime.html
 #, python-format
 msgid "%(hours)sh %(minutes)sm"
@@ -2811,10 +2816,6 @@ msgstr ""
 
 #: tv/templates/tv/components/rating_summary.html
 msgid "No member has rated this yet."
-msgstr ""
-
-#: tv/templates/tv/components/remote_reviews.html
-msgid "From other servers"
 msgstr ""
 
 #: tv/templates/tv/components/season_row.html

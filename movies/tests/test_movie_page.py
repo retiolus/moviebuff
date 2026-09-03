@@ -9,7 +9,7 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from fedi.models import FediActivity
+from fedi.models import FediActivity, FediRemoteActor, FediRemoteReview
 from fedi.utils_actor import ensure_activitypub_identity
 from movies.models import Watched, Watchlist
 from movies.selectors import member_rating, movie_history, movie_reviews
@@ -104,6 +104,44 @@ class MoviePageTests(TestCase):
         self.assertNotIn("Theirs.", diary)
         self.assertIn("Theirs.", reviews)
         self.assertNotIn("Mine.", reviews)
+
+    def test_a_peer_s_review_is_kept_apart_from_the_members(self):
+        # Two kinds of row read as one kind here and as two on a series' page.
+        # A mark written elsewhere carries a handle, is answerable elsewhere and
+        # ends on a link back out; it gets the section that says so.
+        actor = FediRemoteActor.objects.create(
+            id="https://peer.example/users/carol",
+            username="carol",
+            display_name="Carol",
+            host="peer.example",
+        )
+        FediRemoteReview.objects.create(
+            ap_id="https://peer.example/notes/1",
+            remote_actor=actor,
+            movie=self.movie,
+            review="Theirs, elsewhere.",
+            url="https://peer.example/notes/1",
+        )
+        Watched.objects.create(
+            user=self.user, movie=self.movie, watched_date=timezone.now(), review="Mine, here."
+        )
+        body = self.client.get(self.url).content.decode()
+        reviews = body[body.index("movie-reviews-title") : body.index("movie-remote-reviews-title")]
+        self.assertIn("Mine, here.", reviews)
+        self.assertNotIn("Theirs, elsewhere.", reviews)
+        self.assertIn("Theirs, elsewhere.", body[body.index("movie-remote-reviews-title") :])
+
+    def test_a_film_only_peers_have_reviewed_is_not_called_unreviewed(self):
+        actor = FediRemoteActor.objects.create(
+            id="https://peer.example/users/dana", username="dana", host="peer.example"
+        )
+        FediRemoteReview.objects.create(
+            ap_id="https://peer.example/notes/2",
+            remote_actor=actor,
+            movie=self.movie,
+            review="Somebody did.",
+        )
+        self.assertNotContains(self.client.get(self.url), "No one has reviewed this movie yet.")
 
     def test_every_viewing_of_the_viewer_is_listed_and_editable(self):
         first = Watched.objects.create(

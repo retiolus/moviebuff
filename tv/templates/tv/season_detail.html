@@ -72,9 +72,10 @@
             <h2 id="tv-reviews-title" class="tv-section-title mb-2">{% translate "Reviews" %}</h2>
             {% for review in reviews %}
               {% include 'tv/components/review_row.html' %}
-            {% empty %}
-              <p class="text-secondary py-3 mb-0">{% translate "No one has reviewed this season yet." %}</p>
             {% endfor %}
+            {% if not reviews and not remote_reviews %}
+              <p class="text-secondary py-3 mb-0">{% translate "No one has reviewed this season yet." %}</p>
+            {% endif %}
           </section>
           {% include 'tv/components/remote_reviews.html' %}
         </div>

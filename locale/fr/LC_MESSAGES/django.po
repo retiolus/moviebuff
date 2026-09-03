@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-03 22:15+0200\n"
+"POT-Creation-Date: 2026-09-03 22:19+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -2343,6 +2343,11 @@ msgstr "Aucune note"
 msgid "Read it on the original page"
 msgstr "Lire sur la page d'origine"
 
+#: movies/templates/movies/components/remote_reviews.html
+#: tv/templates/tv/components/remote_reviews.html
+msgid "From other servers"
+msgstr "Depuis d'autres serveurs"
+
 #: movies/templates/movies/components/runtime.html
 #, python-format
 msgid "%(hours)sh %(minutes)sm"
@@ -2976,10 +2981,6 @@ msgstr "Épisodes spéciaux"
 #: tv/templates/tv/components/rating_summary.html
 msgid "No member has rated this yet."
 msgstr "Aucun membre ne l'a encore noté."
-
-#: tv/templates/tv/components/remote_reviews.html
-msgid "From other servers"
-msgstr "Depuis d'autres serveurs"
 
 #: tv/templates/tv/components/season_row.html
 #, python-format
