@@ -3,7 +3,8 @@
 Everything that can be done to a post but is not a reaction to it. Takes `menu`
 — anything carrying a `permalink` and an `origin_url`, which a card and an
 answer both do — `is_permalink` (the reader is already on the page this would
-offer), and, when it is theirs to take back, one of `delete_url` (with either
+offer), `edit_url` where the post is a review with a form behind it, and, when
+it is theirs to take back, one of `delete_url` (with either
 `delete_field`/`delete_value` naming what goes, or `delete_by_address` where the
 address does) and `delete_href`, plus the `confirm` to ask first.
 
@@ -20,7 +21,7 @@ and `<details>` is the one control that does. The shape is `.menu-disclosure` in
 `app.css`, shared with the tracking card's state menu; `-up` is this one's own,
 because the control it hangs from is the last thing on a card.
 {% endcomment %}
-{% if menu.permalink or menu.origin_url or delete_url or delete_href %}
+{% if menu.permalink or menu.origin_url or edit_url or delete_url or delete_href %}
 <details class="menu-disclosure menu-disclosure-up">
     {% translate "More" context "post menu" as more_label %}
     <summary class="menu-toggle-dots{% if small %} menu-toggle-dots-sm{% endif %}" aria-label="{{ more_label }}" title="{{ more_label }}">
@@ -50,6 +51,15 @@ because the control it hangs from is the last thing on a card.
                     data-copied-label="{% translate 'Link copied' %}">
                 <i class="bi bi-clipboard" aria-hidden="true"></i> <span class="activity-copy-label">{% translate "Copy link" %}</span>
             </button>
+        {% endif %}
+        {% comment %}Correcting what one wrote is a thing done to a post and not
+        an answer to it, so it belongs here rather than in the strip beside the
+        three that are. Only a review has one — a post is what a member said,
+        and only a viewing keeps a form to say it again.{% endcomment %}
+        {% if edit_url %}
+            <a class="dropdown-item" href="{{ edit_url }}">
+                <i class="bi bi-pencil" aria-hidden="true"></i> {% translate "Edit" %}
+            </a>
         {% endif %}
         {% comment %}An ellipsis, because this one does not do it: it opens the
         page that asks what becomes of the post first, and the site writes a
