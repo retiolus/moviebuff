@@ -38,6 +38,12 @@ A viewing logged here is an ordinary post — it travels, and it stays yours.
 - **Follow anyone, anywhere.** Follows, likes, boosts and replies cross server
   boundaries. Reviews from accounts you follow appear on the local page of the
   film they are about, beside the ones written here.
+- **A grade, read three ways.** The ratings card says what members here gave a
+  title, what accounts on other servers gave it, and where it lands once both
+  are counted — three figures on one line, each under the number of people
+  behind it. The last one weighs the other two by that count rather than
+  averaging two averages, so one grader on a quiet server cannot outweigh a room
+  full of members here.
 - **One feed, three ways to read it.** The accounts you follow, everyone
   posting on this server, or every server this one has heard from — that last
   one holding what reached us from anywhere, followed or not. Your own posts
