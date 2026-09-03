@@ -62,15 +62,11 @@
 
           {% include 'moviebuff/components/more_at.html' %}
 
-          {% if diary %}
-            <section class="mt-5" aria-labelledby="movie-diary-title">
-              <h2 id="movie-diary-title" class="movie-section-title mb-2">{% translate "Your viewings" %}</h2>
-              {% for review in diary %}
-                {% include 'movies/components/review_row.html' %}
-              {% endfor %}
-            </section>
-          {% endif %}
-
+          {% comment %}The reader's own review, when they wrote one, leads this
+          list rather than standing in a section of its own above it — see
+          `review_row.html`. Their viewings without words are not reviews and are
+          not here: the panel beside this says where the film stands, and the
+          history under it says every gesture that got it there.{% endcomment %}
           <section class="mt-5" aria-labelledby="movie-reviews-title">
             <h2 id="movie-reviews-title" class="movie-section-title mb-2">{% translate "Reviews" %}</h2>
             {% for review in reviews %}

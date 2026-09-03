@@ -5,10 +5,7 @@ from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import formats, timezone
-from django.utils.html import format_html
-from django.utils.timesince import timesince
 from django.utils.translation import gettext as _
-from django.utils.translation import ngettext
 from django.views.decorators.http import require_POST
 
 from fedi.models import FediReply
@@ -58,6 +55,7 @@ def movie_details(request, movie_id):
     watchlist_asks = False
     on_lists = []
     diary = []
+    own_reviews = []
     history = []
     last_rating = None
     own_log = None
@@ -70,15 +68,18 @@ def movie_details(request, movie_id):
         # only page that could say so never asked.
         on_lists = CustomWatchlist.objects.filter(users=request.user, items__movie=movie).distinct()
         own_log = logged_entry(movie, request.user)
-        diary = [
-            _review_row(entry, own=True, meta=_federation_meta(entry))
-            for entry in movie_diary(movie, request.user)
-        ]
+        diary = list(movie_diary(movie, request.user))
         # A rewatch logged without a rating does not undo the last one given.
-        last_rating = next((row["rating"] for row in diary if row["rating"] is not None), None)
+        last_rating = next((entry.rating for entry in diary if entry.rating is not None), None)
+        # What the reader wrote is a review like any other and goes in with them,
+        # at the head. It had a list of its own above the reviews, which said a
+        # second time what the panel beside it says — the day, the grade — and
+        # called a review a viewing. What is actually theirs about it is the
+        # handful of things they can do with it, and those travel on the row.
+        own_reviews = [_review_row(entry, own=True) for entry in diary if entry.review]
         history = movie_history(movie, request.user)
 
-    reviews = [
+    reviews = own_reviews + [
         _review_row(entry)
         for entry in movie_reviews(
             movie, exclude_user=request.user if request.user.is_authenticated else None
@@ -138,10 +139,16 @@ def movie_ratings(request, movie_id):
     )
 
 
-def _review_row(entry, own=False, meta=None):
-    """Shape a ``Watched`` entry for the diary and the review list."""
+def _review_row(entry, own=False):
+    """Shape a ``Watched`` entry as one row of the movie's reviews.
+
+    Everybody's row is the same row. The reader's own carries what only they can
+    do with it — correct it, take it back, open the post it published — and the
+    template draws that as the strip and the menu every post on this site
+    carries, rather than as a line of federation facts.
+    """
     profile = getattr(entry.user, "userprofile", None)
-    return {
+    row = {
         "id": entry.id,
         "user": entry.user,
         "avatar_url": getattr(profile, "avatar_url", "") or "",
@@ -149,8 +156,14 @@ def _review_row(entry, own=False, meta=None):
         "rating": entry.rating,
         "review": entry.review,
         "own": own,
-        "meta": meta,
     }
+    if own:
+        # A viewing old enough to have been read is taken back on a page that
+        # asks what becomes of its post; a slip of the last hour goes in one
+        # press. See :func:`moviebuff.shelf_rows.asks_before_retracting`.
+        row["asks"] = asks_before_retracting(entry)
+        row.update(_post_facts(entry))
+    return row
 
 
 def _remote_review_row(entry):
@@ -170,26 +183,26 @@ def _remote_review_row(entry):
     }
 
 
-def _federation_meta(watched):
-    """Return the permalink line of the note a review was published as."""
+def _post_facts(watched):
+    """Return what the note a viewing was published as gives its row.
+
+    Nothing at all where the viewing was never published — a server with
+    federation off, or a row older than the address being kept. The row then
+    offers no way into a conversation rather than a dead link into one.
+    """
     activity = watched.activity
     note_id = watched.ap_object_id
     if not note_id and activity:
         note_id = activity.payload.get("object", {}).get("id")
     if not note_id:
-        return None
-    created = getattr(activity, "created_at", watched.watched_date)
-    replies = FediReply.objects.filter(parent_note_id=note_id, deleted_at__isnull=True).count()
-    return format_html(
-        '<time datetime="{}">{}</time> • <a href="{}">{}</a> • <a href="{}">{}</a> • {}',
-        created.isoformat(),
-        _("%(age)s ago") % {"age": timesince(created)},
-        note_id,
-        _("Permalink"),
-        note_id,
-        ngettext("%(count)s reply", "%(count)s replies", replies) % {"count": replies},
-        getattr(activity, "visibility", "public").capitalize(),
-    )
+        return {}
+    return {
+        "permalink": note_id,
+        "replies": FediReply.objects.filter(
+            parent_note_id=note_id, deleted_at__isnull=True
+        ).count(),
+        "visibility": getattr(activity, "visibility", "public"),
+    }
 
 
 @login_required

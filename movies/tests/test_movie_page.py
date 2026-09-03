@@ -11,6 +11,7 @@ from django.utils import timezone
 
 from fedi.models import FediActivity, FediRemoteActor, FediRemoteReview
 from fedi.utils_actor import ensure_activitypub_identity
+from moviebuff.shelf_rows import CORRECTION_WINDOW
 from movies.models import Watched, Watchlist
 from movies.selectors import member_rating, movie_history, movie_reviews
 from movies.templatetags.movie_tags import stars
@@ -82,7 +83,10 @@ class MoviePageTests(TestCase):
         log_url = reverse("add_to_watched", args=[self.movie.id])
         self.assertContains(response, f'href="{log_url}"')
 
-    def test_the_viewers_own_viewings_are_kept_apart_from_the_reviews(self):
+    def test_the_readers_own_review_leads_the_reviews(self):
+        # It used to stand in a list of its own above them, called "Your
+        # viewings" — a review filed as a viewing, above a section of reviews it
+        # was not in.
         other = User.objects.create_user("other", password="pass-for-tests")
         Watched.objects.create(
             user=other,
@@ -98,12 +102,49 @@ class MoviePageTests(TestCase):
         )
         self.client.force_login(self.user)
         body = self.client.get(self.url).content.decode()
-        diary = body[body.index("movie-diary-title") : body.index("movie-reviews-title")]
+        self.assertNotIn("movie-diary-title", body)
         reviews = body[body.index("movie-reviews-title") : body.index("movie-log-dialog")]
-        self.assertIn("Mine.", diary)
-        self.assertNotIn("Theirs.", diary)
-        self.assertIn("Theirs.", reviews)
-        self.assertNotIn("Mine.", reviews)
+        self.assertLess(reviews.index("Mine."), reviews.index("Theirs."))
+
+    def test_a_viewing_the_reader_wrote_nothing_about_is_not_a_review(self):
+        # The panel beside the list says the film was seen and what it was given;
+        # a wordless row repeated in the reviews would be saying it a third time.
+        Watched.objects.create(
+            user=self.user, movie=self.movie, watched_date=timezone.now(), rating=4.0
+        )
+        self.client.force_login(self.user)
+        self.assertContains(self.client.get(self.url), "No one has reviewed this movie yet.")
+
+    def test_the_readers_own_review_carries_what_can_be_done_with_it(self):
+        entry = Watched.objects.create(
+            user=self.user, movie=self.movie, watched_date=timezone.now(), review="Mine."
+        )
+        self.client.force_login(self.user)
+        response = self.client.get(self.url)
+        self.assertContains(response, reverse("edit_watched", args=[entry.id]))
+        self.assertContains(response, reverse("remove_watched", args=[entry.id]))
+
+    def test_a_review_that_carries_no_address_offers_no_way_into_a_conversation(self):
+        # A row written before this server kept the address of what it published,
+        # or one an import wrote: the strip carries the correction and nothing
+        # else, rather than a dead link into a conversation nobody can open.
+        entry = Watched.objects.create(
+            user=self.user, movie=self.movie, watched_date=timezone.now(), review="Quiet."
+        )
+        Watched.objects.filter(pk=entry.pk).update(ap_object_id="", activity=None)
+        self.client.force_login(self.user)
+        response = self.client.get(self.url)
+        self.assertNotContains(response, "0 replies")
+
+    def test_nobody_elses_review_offers_the_controls_for_it(self):
+        other = User.objects.create_user("other", password="pass-for-tests")
+        entry = Watched.objects.create(
+            user=other, movie=self.movie, watched_date=timezone.now(), review="Theirs."
+        )
+        self.client.force_login(self.user)
+        response = self.client.get(self.url)
+        self.assertNotContains(response, reverse("edit_watched", args=[entry.id]))
+        self.assertNotContains(response, reverse("remove_watched", args=[entry.id]))
 
     def test_a_peer_s_review_is_kept_apart_from_the_members(self):
         # Two kinds of row read as one kind here and as two on a series' page.
@@ -206,13 +247,8 @@ class MovieDetailsWatchedTests(TestCase):
         self.assertContains(response, "bi-eye-fill state-ink-watched")
         self.assertContains(response, "bi-bookmark-fill state-ink-watchlist")
 
-    def test_the_own_review_carries_its_reply_count(self):
-        watched = Watched.objects.create(
-            user=self.user,
-            movie=self.movie,
-            watched_date=timezone.now(),
-            review="Nice",
-        )
+    def publish(self, watched):
+        """Give a viewing the note it would have published, and return its address."""
         note_id = f"https://example.com/notes/{uuid.uuid4()}"
         payload = {
             "@context": ["https://www.w3.org/ns/activitystreams"],
@@ -222,20 +258,49 @@ class MovieDetailsWatchedTests(TestCase):
             "object": {
                 "id": note_id,
                 "type": "Note",
-                "content": "Nice",
+                "content": watched.review,
                 "url": f"https://example.com/movies/details/{self.movie.id}",
             },
         }
-        act = FediActivity.objects.create(
+        watched.activity = FediActivity.objects.create(
             actor=self.actor, ap_id=payload["id"], type="Create", payload=payload
         )
-        watched.activity = act
         watched.ap_object_id = note_id
         watched.save()
+        return note_id
+
+    def test_the_own_review_carries_its_reply_count(self):
+        watched = Watched.objects.create(
+            user=self.user,
+            movie=self.movie,
+            watched_date=timezone.now(),
+            review="Nice",
+        )
+        note_id = self.publish(watched)
 
         response = self.client.get(reverse("movie_details", args=[self.movie.id]))
 
+        # The count is a glyph and a number, as every count on the site is, and
+        # the words are there for whoever cannot see it. What it replaced was a
+        # line of prose — an age, a permalink, a count, the word "Public" — run
+        # together with bullets under the review.
         self.assertContains(response, "0 replies")
+        self.assertContains(response, f'href="{note_id}"')
+        self.assertNotContains(response, "Permalink")
+
+    def test_an_old_published_review_is_taken_back_on_the_page_that_asks(self):
+        watched = Watched.objects.create(
+            user=self.user, movie=self.movie, watched_date=timezone.now(), review="Said."
+        )
+        self.publish(watched)
+        Watched.objects.filter(pk=watched.pk).update(
+            created_at=timezone.now() - CORRECTION_WINDOW - datetime.timedelta(minutes=1)
+        )
+
+        response = self.client.get(reverse("movie_details", args=[self.movie.id]))
+
+        self.assertContains(response, reverse("retract_watched", args=[watched.id]))
+        self.assertNotContains(response, reverse("remove_watched", args=[watched.id]))
 
 
 class MovieHistoryTests(TestCase):
