@@ -18,7 +18,7 @@ from fedi.models import FediRemoteActor, FediRemoteReview
 from fedi.services.pieces import (
     MOVIE_TYPE,
     RATING_BEST,
-    RATING_WORST,
+    RATING_UNSCALED_WORST,
     WIRE_COMPLETE,
     WIRE_WISHLIST,
     catalogue_href,
@@ -469,7 +469,7 @@ def rating_of(obj: dict) -> float | None:
         # A peer is free to send anything; a grade outside the scale is not one,
         # and a note that graded off-scale may still have said it properly in a
         # piece beside it.
-        if rating is not None and RATING_WORST <= rating <= RATING_BEST:
+        if rating is not None and RATING_UNSCALED_WORST <= rating <= RATING_BEST:
             return rating
     return mark_in(obj).rating
 

@@ -50,7 +50,7 @@ it a mark is the extension beside it.
       "withRegardTo": "https://moviebuff.example/movies/details/123/",
       "attributedTo": "https://moviebuff.example/users/alice",
       "href": "https://moviebuff.example/notes/<uuid>", "published": "2026-08-11T09:15:00+00:00" },
-    { "id": "…#rating", "type": "Rating", "value": 4.5, "best": 5, "worst": 0, "withRegardTo": "…", "published": "…" },
+    { "id": "…#rating", "type": "Rating", "value": 4.5, "best": 5, "worst": 0.5, "withRegardTo": "…", "published": "…" },
     { "id": "…#comment", "type": "Comment", "content": "Still the slowest hour…", "withRegardTo": "…", "published": "…" }
   ],
   "likes": { "id": "…/likes", "type": "Collection" },
@@ -66,7 +66,11 @@ it a mark is the extension beside it.
 - **`relatedWith`** — the same mark in NeoDB's vocabulary, which is what a
   catalogue server reads. `Status` is always there (`wishlist`, `progress`,
   `complete`, `dropped`); `Rating` only when a grade was given, and always
-  declaring the scale it was given on; `Comment` only when something was written.
+  declaring the scale it was given on — `worst` is `0.5`, the smallest grade a
+  member can give, and not `0`, which none can: ten half stars, the same ten a
+  NeoDB peer numbers 1 to 10, so a grade converts exactly either way rather than
+  landing half a star low at the bottom of the scale; `Comment` only when
+  something was written.
   Every piece carries `id` and `published`, names the work in `withRegardTo`, and
   is attributed to the same account as the note. A piece's `id` is a fragment of
   the note's address — dereferencing it lands on the note.
