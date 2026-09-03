@@ -8,7 +8,7 @@ from django.utils import formats, timezone
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
-from fedi.models import FediReply
+from fedi.selectors import posted_facts
 from fedi.services.movies import movie_ap_object
 from fedi.utils import wants_activitypub
 from moviebuff.facts import movie_facts
@@ -162,7 +162,7 @@ def _review_row(entry, own=False):
         # asks what becomes of its post; a slip of the last hour goes in one
         # press. See :func:`moviebuff.shelf_rows.asks_before_retracting`.
         row["asks"] = asks_before_retracting(entry)
-        row.update(_post_facts(entry))
+        row.update(posted_facts(entry))
     return row
 
 
@@ -180,28 +180,6 @@ def _remote_review_row(entry):
         # note was published stands in, rather than showing nothing.
         "date": entry.watched_date or entry.published,
         "permalink": entry.url or entry.ap_id,
-    }
-
-
-def _post_facts(watched):
-    """Return what the note a viewing was published as gives its row.
-
-    Nothing at all where the viewing was never published — a server with
-    federation off, or a row older than the address being kept. The row then
-    offers no way into a conversation rather than a dead link into one.
-    """
-    activity = watched.activity
-    note_id = watched.ap_object_id
-    if not note_id and activity:
-        note_id = activity.payload.get("object", {}).get("id")
-    if not note_id:
-        return {}
-    return {
-        "permalink": note_id,
-        "replies": FediReply.objects.filter(
-            parent_note_id=note_id, deleted_at__isnull=True
-        ).count(),
-        "visibility": getattr(activity, "visibility", "public"),
     }
 
 

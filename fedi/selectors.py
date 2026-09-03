@@ -574,6 +574,32 @@ def flatten_thread(roots) -> list:
     return flat
 
 
+def posted_facts(row) -> dict:
+    """Return what the note a shelf row published gives the row on a page.
+
+    A viewing of a film and a viewing of an episode both publish one, both keep
+    its address, and both are drawn on a page that offers the way back into the
+    conversation it started. So the reading is here rather than once per app.
+
+    Nothing at all where the row published nothing — federation off, an import,
+    or a row older than this server keeping the address. The page then offers no
+    way into a conversation rather than a dead link into one.
+    """
+    activity = getattr(row, "activity", None)
+    note_id = getattr(row, "ap_object_id", "")
+    if not note_id and activity:
+        note_id = activity.payload.get("object", {}).get("id")
+    if not note_id:
+        return {}
+    return {
+        "permalink": note_id,
+        "replies": FediReply.objects.filter(
+            parent_note_id=note_id, deleted_at__isnull=True
+        ).count(),
+        "visibility": getattr(activity, "visibility", "public"),
+    }
+
+
 def _tallied(rows, key: str) -> dict:
     return {row[key]: row["n"] for row in rows}
 
