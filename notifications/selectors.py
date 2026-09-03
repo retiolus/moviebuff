@@ -10,8 +10,16 @@ from __future__ import annotations
 
 from django.db.models import Count, F, Max, Window
 from django.db.models.functions import RowNumber
+from django.utils.html import format_html
+from django.utils.safestring import mark_safe
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy, ngettext, pgettext_lazy
+
+from fedi.cards import build_card
+from fedi.models import FediActivity, FediReply
+from fedi.selectors import post_pages
+from fedi.utils_remote import local_movie_id, local_movie_id_in
+from movies.models import Movie
 
 from .models import Notification
 
@@ -143,34 +151,184 @@ def faces_for(user, keys, limit: int = FACES) -> dict:
     return piles
 
 
+def _named(face) -> str:
+    """One person in a sentence: their name, and the way to their page.
+
+    Escaped here rather than by the template, because what comes back is
+    assembled into a translated sentence and handed over whole. The name is a
+    peer's to write, so it goes through ``format_html``; the markup around it
+    is this module's own.
+    """
+    name = face.actor_name or face.actor_handle
+    if not name:
+        return ""
+    if not face.actor_url:
+        return format_html("{}", name)
+    return format_html('<a class="notif-who" href="{}">{}</a>', face.actor_url, name)
+
+
 def who_did_it(faces, total: int) -> str:
     """Return the people in a pile as the subject of a sentence.
 
     Two names and a count past that. Written here rather than in the template
     because how many names a language shows before it gives up counting is a
     question about the language.
+
+    Each name is a link. The page used to reach a profile through the faces
+    alone, on the grounds that a sentence naming three people as links reads as
+    several things — but a face is a grey disc thirty-two pixels wide when
+    somebody has no picture, and nothing said it was a door. The count that
+    follows the names is not a link: it stands for people this line does not
+    name.
+
+    Safe because every piece of it is: the names go through ``format_html`` and
+    the sentences around them are our own catalogue's.
     """
-    names = [face.actor_name or face.actor_handle for face in faces if face]
+    names = [said for face in faces if face and (said := _named(face))]
     if not names:
         return ""
     if total <= 1:
-        return names[0]
+        return mark_safe(names[0])
     if total == 2 and len(names) >= 2:
-        return _("%(first)s and %(second)s") % {"first": names[0], "second": names[1]}
+        return mark_safe(_("%(first)s and %(second)s") % {"first": names[0], "second": names[1]})
     shown = names[:2]
     others = total - len(shown)
     if others <= 0:
-        return ", ".join(shown)
-    return ngettext(
-        "%(names)s and %(count)s other",
-        "%(names)s and %(count)s others",
-        others,
-    ) % {"names": ", ".join(shown), "count": others}
+        return mark_safe(", ".join(shown))
+    return mark_safe(
+        ngettext(
+            "%(names)s and %(count)s other",
+            "%(names)s and %(count)s others",
+            others,
+        )
+        % {"names": ", ".join(shown), "count": others}
+    )
+
+
+# What a line can show of the thing it is about, and nothing it cannot: a
+# follow is about a person, and a mention is about a post on somebody else's
+# server that this one deliberately does not keep.
+NO_PREVIEW: dict = {"poster": "", "title": "", "year": None, "href": "", "words": ""}
+
+
+def _about(rows) -> dict[str, str]:
+    """Return, per notification, the post on this server it concerns.
+
+    A like names the post outright. An answer names either the post it hangs
+    under or the answer above it, and an answer is not a post — so one more
+    lookup takes it up to the post the whole thread hangs from. Both are read
+    for a whole page at once.
+    """
+    wanted = {row.object_id for row in rows if row.object_id}
+    if not wanted:
+        return {}
+    # An address that is one of our own posts is the post; anything else may be
+    # an answer, and an answer says which post it sits under.
+    answers = dict(
+        FediReply.objects.filter(ap_id__in=wanted, deleted_at__isnull=True).values_list(
+            "ap_id", "parent_note_id"
+        )
+    )
+    return {
+        row.object_id: answers.get(row.object_id, row.object_id) for row in rows if row.object_id
+    }
+
+
+def _posts(note_ids) -> dict[str, dict]:
+    """Return the note behind each of those addresses, for the posts we hold.
+
+    Only ours. A mention is about a peer's post that this server keeps no copy
+    of, on purpose — see :func:`notifications.services.mentioned` — so there is
+    nothing to draw and the line says so by showing only the words.
+    """
+    note_ids = {note_id for note_id in note_ids if note_id}
+    if not note_ids:
+        return {}
+    held = {}
+    for row in (
+        FediActivity.objects.filter(
+            object_id__in=note_ids, type__in=("Create", "Update"), deleted_at__isnull=True
+        )
+        .order_by("created_at")
+        .values("object_id", "payload")
+    ):
+        obj = (row["payload"] or {}).get("object")
+        if isinstance(obj, dict):
+            held[row["object_id"]] = obj
+    return held
+
+
+def _movies(objs) -> dict[int, Movie]:
+    """Return the movie each note is about, for the whole page in one query."""
+    wanted = {}
+    for note_id, obj in objs.items():
+        movie_id = local_movie_id_in(obj.get("content")) or local_movie_id(obj.get("url"))
+        if movie_id:
+            wanted[note_id] = movie_id
+    if not wanted:
+        return {}
+    rows = {movie.id: movie for movie in Movie.objects.filter(id__in=set(wanted.values()))}
+    return {note_id: rows[mid] for note_id, mid in wanted.items() if mid in rows}
+
+
+def previews_for(rows) -> dict[int, dict]:
+    """Return what each pile is about — the poster, the title, and where it leads.
+
+    A page that said "Asulf517 liked your post" and stopped there was asking the
+    reader which post, of the four hundred they have written. The answer is on
+    the post itself, so this goes and gets it: the same card the feed draws,
+    cut down to the three things that identify a film at a glance.
+
+    Everything is read for the whole page at once — the posts, the movies under
+    them, and the pages they are opened on — because a screenful is thirty
+    lines and this used to be nothing at all.
+    """
+    about = _about(rows)
+    objs = _posts(about.values())
+    movies = _movies(objs)
+    pages = post_pages(objs)
+    previews = {}
+    for row in rows:
+        note_id = about.get(row.object_id, "")
+        obj = objs.get(note_id)
+        # An answer and a mention carry the words that were written; a like and
+        # a boost carry the title of what was marked, which the card says better.
+        words = row.subject_text if row.kind in (Notification.REPLY, Notification.MENTION) else ""
+        if obj is None:
+            previews[row.pk] = {**NO_PREVIEW, "words": words, "href": row.subject_url}
+            continue
+        card = build_card(obj, movie=movies.get(note_id))
+        previews[row.pk] = {
+            "poster": card["poster"],
+            "title": card["title"],
+            "year": card["year"],
+            # The post, not the film: the reader is being told about something
+            # that happened to what they wrote, and that is the page it happened
+            # on. An answer lands on the answer itself, further down the page.
+            "href": _anchored(pages.get(note_id, ""), row),
+            "words": words,
+        }
+    return previews
+
+
+def _anchored(page: str, row) -> str:
+    """Put an answer's own anchor on the page it is read at, when it has one."""
+    if not page or row.kind != Notification.REPLY:
+        return page
+    answer = FediReply.objects.filter(ap_id=row.subject_url).values_list("id", flat=True).first()
+    return f"{page}#reply-{answer}" if answer else page
 
 
 def lines_for(groups, user, *, marker=None) -> list[dict]:
-    """Turn a page of piles into the lines a template draws."""
+    """Turn a page of piles into the lines a template draws.
+
+    ``first_seen`` marks the first line the reader had already read, so the
+    page can rule off where they left it — drawn only when something above it
+    is new, since a rule at the top of a list divides nothing.
+    """
     piles = faces_for(user, [group["group_key"] for group in groups])
+    newest_rows = [pile[0] for pile in piles.values() if pile]
+    previews = previews_for(newest_rows)
     lines = []
     for group in groups:
         faces = piles.get(group["group_key"], [])
@@ -182,14 +340,20 @@ def lines_for(groups, user, *, marker=None) -> list[dict]:
                 "kind": newest.kind,
                 "icon": ICONS.get(newest.kind, "bi-bell-fill"),
                 "faces": faces,
+                "actor_id": newest.actor_id,
+                "actor_handle": newest.actor_handle,
                 "total": group["total"],
                 "who": who_did_it(faces, group["total"]),
                 "latest": group["latest"],
                 "unread": marker is None or group["latest"] > marker,
+                "preview": previews.get(newest.pk, dict(NO_PREVIEW)),
                 "subject_text": newest.subject_text,
                 "subject_url": newest.subject_url,
             }
         )
+    seen = [line for line in lines if not line["unread"]]
+    if seen and seen[0] is not lines[0]:
+        seen[0]["first_seen"] = True
     return lines
 
 

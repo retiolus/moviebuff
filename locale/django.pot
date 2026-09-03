@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-02 23:29+0200\n"
+"POT-Creation-Date: 2026-09-03 07:37+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2532,6 +2532,10 @@ msgid "%(total)s new notification"
 msgid_plural "%(total)s new notifications"
 msgstr[0] ""
 msgstr[1] ""
+
+#: notifications/templates/notifications/partials/line.html
+msgid "Seen up to here"
+msgstr ""
 
 #: notifications/templates/notifications/partials/line.html
 msgid "Unread"
