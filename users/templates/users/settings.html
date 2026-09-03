@@ -85,7 +85,13 @@
     {% comment %}One pair of switches for films and series alike — tv/signals.py
     reads the same two — so the labels say what they cover rather than naming
     one half of it.{% endcomment %}
-    <legend class="h6">{% translate "What gets posted" %}</legend>
+    <legend class="h6">{% translate "What leaves this server" %}</legend>
+    {% comment %}Said outright because the switches read like privacy and are
+    not: a shelf is on the member's profile for anyone to open whatever these
+    say, and a title's page now names the people a reader follows who have put
+    it on theirs. Somebody who cleared these boxes to be unseen has been left
+    believing something the site never did.{% endcomment %}
+    <p class="text-body-secondary small">{% translate "None of these hides anything here: your shelves and your reviews are on your profile for anyone to read. They decide only what is sent to other servers." %}</p>
     {% if not profile.fedi_enabled %}
     <p class="text-body-secondary small">{% translate "Kept for when you switch posting back on." %}</p>
     {% endif %}

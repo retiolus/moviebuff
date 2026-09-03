@@ -1,0 +1,46 @@
+{% extends 'moviebuff/base.html' %}
+{% load i18n trail %}
+
+{% comment %}The whole of one of a film's two lists of reviews. The film's page
+shows the first screenful of each and ends on a link here.
+
+A page rather than a slice served bare, so that "show more" is a link somebody
+without script can follow to something, and so that all the reviews of a film
+are an address that can be sent.
+{% endcomment %}
+
+{% block page_title %}{% if whose == 'peers' %}{% blocktranslate with title=movie.title %}{{ title }} elsewhere{% endblocktranslate %}{% else %}{% blocktranslate with title=movie.title %}Reviews of {{ title }}{% endblocktranslate %}{% endif %}{% endblock %}
+
+{% block breadcrumb %}
+{% translate "Search" as search_label %}
+{% url 'search' as search_url %}
+{% url 'movie_details' movie.id as movie_url %}
+{% crumbs search_url search_label movie_url movie.title as ancestors %}
+{% if whose == 'peers' %}
+  {% translate "From other servers" as here_label %}
+{% else %}
+  {% translate "Reviews" as here_label %}
+{% endif %}
+{% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current=here_label %}
+{% endblock %}
+
+{% block content %}
+<div class="container-lg movie-page">
+  <h1 class="h3 mb-4">
+    {% if whose == 'peers' %}
+      {% blocktranslate with title=movie.title %}What other servers said about {{ title }}{% endblocktranslate %}
+    {% else %}
+      {% blocktranslate with title=movie.title %}Reviews of {{ title }}{% endblocktranslate %}
+    {% endif %}
+  </h1>
+  {% if page_obj.object_list %}
+    {% if whose == 'peers' %}
+      {% include 'movies/components/remote_review_rows.html' %}
+    {% else %}
+      {% include 'movies/components/review_rows.html' %}
+    {% endif %}
+  {% else %}
+    <p class="text-secondary">{% translate "No one has reviewed this movie yet." %}</p>
+  {% endif %}
+</div>
+{% endblock %}

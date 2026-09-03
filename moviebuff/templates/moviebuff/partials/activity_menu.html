@@ -3,19 +3,25 @@
 Everything that can be done to a post but is not a reaction to it. Takes `menu`
 — anything carrying a `permalink` and an `origin_url`, which a card and an
 answer both do — `is_permalink` (the reader is already on the page this would
-offer), and, when it is theirs to take back, `delete_url` with the one field
-that names it: `delete_field`, `delete_value` and the `confirm` to ask first.
+offer), `edit_url` where the post is a review with a form behind it, and, when
+it is theirs to take back, one of `delete_url` (with either
+`delete_field`/`delete_value` naming what goes, or `delete_by_address` where the
+address does) and `delete_href`, plus the `confirm` to ask first.
 
 One menu for both, because there is one set of things to do: read it here,
 read it where it was written, copy the address, take it back. An answer used to
-have none of that and a bin in its action strip instead.
+have none of that and a bin in its action strip instead. A film's own review
+carries it too, which is where the third way of naming what to delete comes
+from: a post is named by a field, a viewing by the address that deletes it —
+`delete_by_address` — and a viewing old enough to be worth a question is a
+`delete_href` to the page that asks it rather than a press that acts.
 
 A disclosure and not a scripted dropdown: this has to open with scripting off,
 and `<details>` is the one control that does. The shape is `.menu-disclosure` in
 `app.css`, shared with the tracking card's state menu; `-up` is this one's own,
 because the control it hangs from is the last thing on a card.
 {% endcomment %}
-{% if menu.permalink or menu.origin_url or delete_url %}
+{% if menu.permalink or menu.origin_url or edit_url or delete_url or delete_href %}
 <details class="menu-disclosure menu-disclosure-up">
     {% translate "More" context "post menu" as more_label %}
     <summary class="menu-toggle-dots{% if small %} menu-toggle-dots-sm{% endif %}" aria-label="{{ more_label }}" title="{{ more_label }}">
@@ -46,11 +52,29 @@ because the control it hangs from is the last thing on a card.
                 <i class="bi bi-clipboard" aria-hidden="true"></i> <span class="activity-copy-label">{% translate "Copy link" %}</span>
             </button>
         {% endif %}
-        {% if delete_url and delete_value %}
+        {% comment %}Correcting what one wrote is a thing done to a post and not
+        an answer to it, so it belongs here rather than in the strip beside the
+        three that are. Only a review has one — a post is what a member said,
+        and only a viewing keeps a form to say it again.{% endcomment %}
+        {% if edit_url %}
+            <a class="dropdown-item" href="{{ edit_url }}">
+                <i class="bi bi-pencil" aria-hidden="true"></i> {% translate "Edit" %}
+            </a>
+        {% endif %}
+        {% comment %}An ellipsis, because this one does not do it: it opens the
+        page that asks what becomes of the post first, and the site writes a
+        control that leads somewhere before acting that way everywhere.
+        {% endcomment %}
+        {% if delete_href %}
+            <div class="dropdown-divider"></div>
+            <a class="dropdown-item text-danger" href="{{ delete_href }}">
+                <i class="bi bi-trash" aria-hidden="true"></i> {% translate "Delete" %}…
+            </a>
+        {% elif delete_url and delete_value or delete_url and delete_by_address %}
             <div class="dropdown-divider"></div>
             <form method="post" action="{{ delete_url }}">
                 {% csrf_token %}
-                <input type="hidden" name="{{ delete_field }}" value="{{ delete_value }}">
+                {% if delete_value %}<input type="hidden" name="{{ delete_field }}" value="{{ delete_value }}">{% endif %}
                 {% if here %}<input type="hidden" name="next" value="{{ here }}">{% endif %}
                 {# An apostrophe is ordinary in French and would close the JS string. #}
                 <button type="submit" class="dropdown-item text-danger" onclick="return confirm('{{ confirm|escapejs }}');">

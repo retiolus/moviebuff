@@ -15,7 +15,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from fedi.answers import posts_held
-from fedi.cards import remote_author
+from fedi.cards import NO_REACTIONS, remote_author
 from fedi.models import (
     FediActivity,
     FediActor,
@@ -503,6 +503,59 @@ def post_pages(note_ids) -> dict[str, str]:
     return pages
 
 
+def reply_counts(note_ids) -> dict[str, int]:
+    """Return how many live answers hang from each of those posts.
+
+    One query for a whole page of them. A count per row is a query per row, and
+    a film with a dozen marks from elsewhere draws a dozen rows.
+    """
+    wanted = {note_id for note_id in note_ids if note_id}
+    if not wanted:
+        return {}
+    counted = (
+        FediReply.objects.filter(parent_note_id__in=wanted, deleted_at__isnull=True)
+        .values("parent_note_id")
+        .annotate(n=Count("id"))
+    )
+    return _tallied(counted, "parent_note_id")
+
+
+# What a row shows for a post nobody has touched, and for a viewing that never
+# published one at all — a row with no address to count anything under. Every
+# key a strip reads is here, because a count the template cannot resolve is not
+# a blank on the screen but a template error.
+NO_MARKS = {**NO_REACTIONS, "note_id": "", "permalink": "", "replies": 0}
+
+
+def marks_for(note_ids, viewer_actor=None) -> dict[str, dict]:
+    """Return everything a row needs to draw a post's strip, by note id.
+
+    The three readings a page of posts wants — what has been put on them, how
+    many answers hang from them, and the page this server opens each on —
+    gathered in three queries for the whole page rather than three per row.
+
+    A list of reviews on a film's page is a list of posts and offers what a post
+    offers, which is where this is wanted: the film page and a series' page draw
+    the same strip the feed does, without building the whole card.
+    """
+    ids = [note_id for note_id in dict.fromkeys(note_ids) if note_id]
+    if not ids:
+        return {}
+    reactions = reactions_for(ids, viewer_actor)
+    answers = reply_counts(ids)
+    pages = post_pages(ids)
+    return {
+        note_id: {
+            **NO_MARKS,
+            **reactions.get(note_id, {}),
+            "note_id": note_id,
+            "replies": answers.get(note_id, 0),
+            "permalink": pages.get(note_id, ""),
+        }
+        for note_id in ids
+    }
+
+
 def mark_replies(replies, viewer_actor=None) -> None:
     """Hang on each answer what has been put on it, for the whole page at once.
 
@@ -572,6 +625,23 @@ def flatten_thread(roots) -> list:
             (child, depth + 1, name) for child in reversed(getattr(reply, "child_nodes", []))
         )
     return flat
+
+
+def note_address(row) -> str:
+    """Return the address of the note a shelf row published, or an empty string.
+
+    A viewing of a film and a viewing of an episode both publish one and both
+    keep its address, so the reading is here rather than once per app. Empty
+    where the row published nothing — federation off, an import, or a row older
+    than this server keeping the address — and a page with nothing to point at
+    offers no way into a conversation rather than a dead link into one.
+    """
+    note_id = getattr(row, "ap_object_id", "")
+    if note_id:
+        return note_id
+    activity = getattr(row, "activity", None)
+    payload = getattr(activity, "payload", None) or {}
+    return (payload.get("object") or {}).get("id") or ""
 
 
 def _tallied(rows, key: str) -> dict:

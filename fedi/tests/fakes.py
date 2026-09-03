@@ -22,6 +22,15 @@ def actor_response(document):
     return response
 
 
+def a_redirect_to(location, status=301):
+    """Return the answer a server gives when the thing is one door along."""
+    response = Mock()
+    response.status_code = status
+    response.headers = {"Location": location}
+    response.raise_for_status.return_value = None
+    return response
+
+
 def resolving_publicly():
     """Make the names a test dials look like hosts on the public internet."""
     return patch(

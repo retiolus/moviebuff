@@ -74,8 +74,20 @@ COMMENT_TYPE = "Comment"
 # declares, and assumes a scale of its own when they are missing — which is how
 # a 3.5 out of 5 arrives as something else entirely. Nothing changes in the
 # database: this describes the scale already stored, it does not impose one.
+#
+# The floor is half a star, which is the smallest grade the form here offers —
+# not zero, which no member can give. A scale is declared by its ends and both
+# sides rescale from them, so a floor half a star below the real one dragged
+# every grade in the bottom half of the scale down by half a star, each way:
+# NeoDB grades on 1..10 half stars, and their 5 — two and a half stars on their
+# own page — arrived here as two, while our half star left as their one.
 RATING_BEST = 5
-RATING_WORST = 0
+RATING_WORST = 0.5
+# What a grade stated with no scale at all may be. Read on this server's scale,
+# but as wide as the column holds rather than as narrow as the form offers: a
+# peer that says nothing but zero means the bottom of the scale, and reading
+# that as no grade at all would lose a mark to a scale it never claimed.
+RATING_UNSCALED_WORST = 0
 
 
 def listed(carried) -> list[dict]:
@@ -257,7 +269,7 @@ def _graded(piece: dict) -> float | None:
     best = _number(piece.get("best"))
     worst = _number(piece.get("worst"))
     if best is None or worst is None or best <= worst:
-        return value if RATING_WORST <= value <= RATING_BEST else None
+        return value if RATING_UNSCALED_WORST <= value <= RATING_BEST else None
     held = min(max(value, worst), best)
     scaled = RATING_WORST + (held - worst) * (RATING_BEST - RATING_WORST) / (best - worst)
     # Half a star is the smallest grade anybody gives here, and four fifths of

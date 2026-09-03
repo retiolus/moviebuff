@@ -5,17 +5,17 @@ from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import formats, timezone
-from django.utils.html import format_html
-from django.utils.timesince import timesince
 from django.utils.translation import gettext as _
-from django.utils.translation import ngettext
 from django.views.decorators.http import require_POST
 
-from fedi.models import FediReply
+from fedi.circle import circle_on, circle_rating, followed_places, led_by
+from fedi.selectors import NO_MARKS, marks_for, note_address
 from fedi.services.movies import movie_ap_object
 from fedi.utils import wants_activitypub
+from fedi.views import acting_actor
 from moviebuff.facts import movie_facts
-from moviebuff.pagination import page_of, paged_render
+from moviebuff.pagination import REVIEWS_PER_PAGE, opening_slice, page_of, paged_render
+from moviebuff.rating_scopes import rating_scopes
 from moviebuff.shelf_rows import asks_before_retracting, retract, stated_at
 
 from .forms import WatchedForm, WatchlistForm
@@ -57,6 +57,7 @@ def movie_details(request, movie_id):
     watchlist_asks = False
     on_lists = []
     diary = []
+    own_written = []
     history = []
     last_rating = None
     own_log = None
@@ -69,23 +70,37 @@ def movie_details(request, movie_id):
         # only page that could say so never asked.
         on_lists = CustomWatchlist.objects.filter(users=request.user, items__movie=movie).distinct()
         own_log = logged_entry(movie, request.user)
-        diary = [
-            _review_row(entry, own=True, meta=_federation_meta(entry))
-            for entry in movie_diary(movie, request.user)
-        ]
+        diary = list(movie_diary(movie, request.user))
         # A rewatch logged without a rating does not undo the last one given.
-        last_rating = next((row["rating"] for row in diary if row["rating"] is not None), None)
+        last_rating = next((entry.rating for entry in diary if entry.rating is not None), None)
+        # What the reader wrote is a review like any other and goes in with them,
+        # at the head. It had a list of its own above the reviews, which said a
+        # second time what the panel beside it says — the day, the grade — and
+        # called a review a viewing. What is actually theirs about it is the
+        # handful of things they can do with it, and those travel on the row.
+        own_written = [entry for entry in diary if entry.review]
         history = movie_history(movie, request.user)
 
-    reviews = [
-        _review_row(entry)
-        for entry in movie_reviews(
-            movie, exclude_user=request.user if request.user.is_authenticated else None
-        )
-    ]
+    # Who among the people the reader follows has touched this film. The block
+    # in the margin says where each of them stands; here it also decides an
+    # order, because a review by somebody whose taste the reader knows is the
+    # one they came to read and it should not be somewhere down a list of
+    # strangers.
+    circle = circle_on(movie, request.user)
+    circle_average, circle_graders = circle_rating(circle)
+    members, peers = _review_lists(request, movie, circle, own=own_written)
+    # A screenful of each, and the address of the page holding the rest. The
+    # lists had no end at all: every review ever written about a film was on it.
+    reviews, reviews_next = opening_slice(
+        members, REVIEWS_PER_PAGE, reverse("movie_reviews", args=[movie.id])
+    )
+    fedi_reviews, fedi_reviews_next = opening_slice(
+        peers, REVIEWS_PER_PAGE, reverse("movie_remote_reviews", args=[movie.id])
+    )
 
     average, rating_count = member_rating(movie)
     fedi_average, fedi_rating_count = federated_rating(movie)
+    scopes = rating_scopes((average, rating_count), (fedi_average, fedi_rating_count))
 
     # This address is also the movie's identity in the Fediverse, and it answers
     # a peer with the movie itself. Two representations, so anything caching it
@@ -104,9 +119,15 @@ def movie_details(request, movie_id):
             "last_rating": last_rating,
             "form": WatchedForm(instance=own_log) if request.user.is_authenticated else None,
             "reviews": reviews,
+            "reviews_next": reviews_next,
+            "circle": circle,
+            "circle_average": circle_average,
+            "circle_graders": circle_graders,
             "member_rating_average": average,
             "member_rating_count": rating_count,
-            "fedi_reviews": [_remote_review_row(entry) for entry in federated_reviews(movie)],
+            "rating_scopes": scopes,
+            "fedi_reviews": fedi_reviews,
+            "fedi_reviews_next": fedi_reviews_next,
             "fedi_rating_average": fedi_average,
             "fedi_rating_count": fedi_rating_count,
             "ratings_url": reverse("movie_ratings", args=[movie.id]),
@@ -117,6 +138,76 @@ def movie_details(request, movie_id):
     )
     response["Vary"] = "Accept"
     return response
+
+
+def _review_lists(request, movie, circle, *, own=()):
+    """Return the film's two lists of reviews, each led by the accounts followed.
+
+    Read the same way by the film's page and by the pages holding the whole of
+    either list, so that "show more" continues the list it was next to rather
+    than a differently ordered one.
+
+    ``own`` is the reader's own reviewed viewings, which lead the first list
+    whether or not they follow anybody. Every post either list holds is marked
+    here, in the three queries the whole page costs rather than three per row:
+    a review is a post, and the rows offer what a post offers.
+    """
+    here, away = followed_places(circle)
+    written = list(
+        movie_reviews(movie, exclude_user=request.user if request.user.is_authenticated else None)
+    )
+    from_peers = list(federated_reviews(movie))
+    marks = marks_for(
+        [note_address(entry) for entry in list(own) + written]
+        + [entry.ap_id for entry in from_peers],
+        acting_actor(request),
+    )
+    members = [_review_row(entry, marks, own=True) for entry in own] + led_by(
+        [_review_row(entry, marks) for entry in written],
+        here,
+        lambda row: row["user"].username,
+    )
+    peers = led_by(
+        _remote_review_rows(from_peers, marks),
+        away,
+        lambda row: row["actor_id"],
+    )
+    return members, peers
+
+
+def movie_review_page(request, movie_id, whose):
+    """Every review of a film, a screenful at a time.
+
+    The film's page draws the first screenful of each of its two lists and ends
+    on a link here for the rest. A page and not a bare slice, for two reasons:
+    somebody without script has to be able to follow that link to something, and
+    "all the reviews of this film" is worth being an address of its own.
+
+    One list per address rather than both on one. Two paginated lists on a
+    single address cannot say which of them a request for more is about.
+    """
+    movie = get_object_or_404(Movie, id=movie_id)
+    own = []
+    if request.user.is_authenticated:
+        own = [entry for entry in movie_diary(movie, request.user) if entry.review]
+    members, peers = _review_lists(request, movie, circle_on(movie, request.user), own=own)
+    mine = whose == "members"
+    page_obj, next_page_url = page_of(request, members if mine else peers, REVIEWS_PER_PAGE)
+    return paged_render(
+        request,
+        "movies/movie_reviews.html",
+        "movies/components/review_rows.html"
+        if mine
+        else "movies/components/remote_review_rows.html",
+        {
+            "movie": movie,
+            "whose": whose,
+            "page_obj": page_obj,
+            "next_page_url": next_page_url,
+            "reviews": page_obj.object_list if mine else [],
+            "fedi_reviews": [] if mine else page_obj.object_list,
+        },
+    )
 
 
 def movie_ratings(request, movie_id):
@@ -135,10 +226,16 @@ def movie_ratings(request, movie_id):
     )
 
 
-def _review_row(entry, own=False, meta=None):
-    """Shape a ``Watched`` entry for the diary and the review list."""
+def _review_row(entry, marks, own=False):
+    """Shape a ``Watched`` entry as one row of the movie's reviews.
+
+    Everybody's row is the same row, and every row is a post: it carries the
+    strip a post carries in a feed — a like, an answer, a boost — and the menu
+    beside it. What the reader's own adds is what only they may do with it,
+    which is correcting it and taking it back.
+    """
     profile = getattr(entry.user, "userprofile", None)
-    return {
+    row = {
         "id": entry.id,
         "user": entry.user,
         "avatar_url": getattr(profile, "avatar_url", "") or "",
@@ -146,47 +243,49 @@ def _review_row(entry, own=False, meta=None):
         "rating": entry.rating,
         "review": entry.review,
         "own": own,
-        "meta": meta,
+        **marks.get(note_address(entry), NO_MARKS),
     }
+    if own:
+        # A viewing old enough to have been read is taken back on a page that
+        # asks what becomes of its post; a slip of the last hour goes in one
+        # press. See :func:`moviebuff.shelf_rows.asks_before_retracting`.
+        row["asks"] = asks_before_retracting(entry)
+        # Who may read it, which is a fact about the post and not about the
+        # viewing: only the reader's own row says it, because only they are
+        # deciding anything by it.
+        row["visibility"] = getattr(entry.activity, "visibility", "")
+    return row
 
 
-def _remote_review_row(entry):
-    """Shape a review read from a peer for the movie page."""
-    actor = entry.remote_actor
-    return {
-        "handle": f"@{actor.username}@{actor.host}",
-        "display_name": actor.display_name or actor.username,
-        "avatar_url": actor.avatar_url,
-        "profile_url": reverse("remote_profile", args=[actor.host, actor.username]),
-        "rating": entry.rating,
-        "review": entry.review,
-        # A peer only tells us when it was watched if it says so; the date the
-        # note was published stands in, rather than showing nothing.
-        "date": entry.watched_date or entry.published,
-        "permalink": entry.url or entry.ap_id,
-    }
+def _remote_review_rows(entries, marks):
+    """Shape the reviews peers published about a movie as rows to draw.
 
-
-def _federation_meta(watched):
-    """Return the permalink line of the note a review was published as."""
-    activity = watched.activity
-    note_id = watched.ap_object_id
-    if not note_id and activity:
-        note_id = activity.payload.get("object", {}).get("id")
-    if not note_id:
-        return None
-    created = getattr(activity, "created_at", watched.watched_date)
-    replies = FediReply.objects.filter(parent_note_id=note_id, deleted_at__isnull=True).count()
-    return format_html(
-        '<time datetime="{}">{}</time> • <a href="{}">{}</a> • <a href="{}">{}</a> • {}',
-        created.isoformat(),
-        _("%(age)s ago") % {"age": timesince(created)},
-        note_id,
-        _("Permalink"),
-        note_id,
-        ngettext("%(count)s reply", "%(count)s replies", replies) % {"count": replies},
-        getattr(activity, "visibility", "public").capitalize(),
-    )
+    Two addresses each, as every peer's post on this site has: the page this
+    server draws it on, where a reply or a like of ours hangs from, and the
+    original, which is where the conversation around it actually is.
+    """
+    return [
+        {
+            # The IRI as well as the handle: a page that leads with the accounts
+            # the reader follows has to recognise one, and a handle is only
+            # unique on the server that issued it.
+            "actor_id": entry.remote_actor.id,
+            "handle": f"@{entry.remote_actor.username}@{entry.remote_actor.host}",
+            "display_name": entry.remote_actor.display_name or entry.remote_actor.username,
+            "avatar_url": entry.remote_actor.avatar_url,
+            "profile_url": reverse(
+                "remote_profile", args=[entry.remote_actor.host, entry.remote_actor.username]
+            ),
+            "rating": entry.rating,
+            "review": entry.review,
+            # A peer only tells us when it was watched if it says so; the date the
+            # note was published stands in, rather than showing nothing.
+            "date": entry.watched_date or entry.published,
+            "origin_url": entry.url or entry.ap_id,
+            **marks.get(entry.ap_id, NO_MARKS),
+        }
+        for entry in entries
+    ]
 
 
 @login_required

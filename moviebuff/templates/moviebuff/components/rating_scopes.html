@@ -1,0 +1,58 @@
+{% load i18n %}
+{% comment %}
+The grade a title stands at, read of three populations on one line: what members
+here gave it, what accounts on other servers gave it, and where it lands once
+both are counted. Built in moviebuff.rating_scopes and read from `rating_scopes`;
+shared, so a film and a series say it the same way.
+
+Each column carries how many people stand behind its figure, because the third
+one is those two weighted by exactly that and a reader has to be able to see why
+it sits where it does. A column nobody has graded shows a dash rather than a
+zero — no grade is not a bad grade — and says nothing further to a screen reader,
+which hears the count under it. Nobody having graded it anywhere leaves the list
+empty, where a sentence says more than three dashes would.
+
+Label, figure and count are three children of the column rather than a heading
+and a block, so the stylesheet can lay the three columns on shared rows: a label
+that wraps to two lines then moves no figure out of line with its neighbours.
+
+The count is drawn as a figure beside a person, and spelled out only for a screen
+reader: three columns in the width of a card leave no room for "15 accounts", and
+a number that grows a digit is the one thing here that never grows wider than the
+column it sits in — which the words do, in every language.
+{% endcomment %}
+{% if rating_scopes %}
+  <dl class="rating-scopes">
+    {% for scope in rating_scopes %}
+      <div class="rating-scope">
+        <dt class="rating-scope-label">
+          {% if scope.scope == 'here' %}{% translate "This server" %}
+          {% elif scope.scope == 'elsewhere' %}{% translate "Other servers" %}
+          {% else %}{% translate "Every server" %}{% endif %}
+        </dt>
+        <dd class="rating-scope-figure">
+          {% if scope.average is not None %}
+            <span class="rating-scope-value">{{ scope.average|floatformat:1 }}</span>
+            <span class="rating-scope-scale">/5</span>
+          {% else %}
+            <span class="rating-scope-value rating-scope-value--none" aria-hidden="true">—</span>
+          {% endif %}
+        </dd>
+        <dd class="rating-scope-graders">
+          <i class="bi bi-person" aria-hidden="true"></i><span aria-hidden="true">{{ scope.graders }}</span>
+          <span class="visually-hidden">
+            {% if scope.scope == 'here' %}
+              {% blocktranslate count counter=scope.graders %}{{ counter }} member{% plural %}{{ counter }} members{% endblocktranslate %}
+            {% elif scope.scope == 'elsewhere' %}
+              {% blocktranslate count counter=scope.graders %}{{ counter }} account{% plural %}{{ counter }} accounts{% endblocktranslate %}
+            {% else %}
+              {% blocktranslate count counter=scope.graders %}{{ counter }} in all{% plural %}{{ counter }} in all{% endblocktranslate %}
+            {% endif %}
+          </span>
+        </dd>
+      </div>
+    {% endfor %}
+  </dl>
+{% else %}
+  <p class="small text-secondary mb-0">{% translate "Nobody has rated this yet." %}</p>
+{% endif %}

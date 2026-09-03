@@ -9,7 +9,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from email.utils import formatdate, parsedate_to_datetime
-from urllib.parse import urlparse, urlunparse
+from urllib.parse import urljoin, urlparse, urlunparse
 
 import bleach
 import requests
@@ -415,6 +415,61 @@ ACTOR_FETCH_TIMEOUT_S = 10.0
 # all busy waiting. Cached, a burst from one server costs a single fetch.
 ACTOR_CACHE_TTL_S = getattr(settings, "FEDI_ACTOR_CACHE_TTL", 3600)
 
+# A peer answering "not here, one door along" is ordinary HTTP, and on every
+# server built on Django — NeoDB and Takahé among them — it is the answer to the
+# same address written without the slash on the end: actors, notes and the
+# collections hanging off them alike. Refusing it costs us the whole of those
+# servers, so the chain is walked rather than refused, and bounded because a
+# chain nobody bounds is a peer deciding how long we wait.
+MAX_REDIRECTS = 3
+REDIRECT_STATUSES = frozenset({301, 302, 303, 307, 308})
+
+
+def _follow_to_the_document(url: str, *, headers: dict, timeout: float):
+    """Dial ``url``, walk any redirect it answers, and return ``(response, url)``.
+
+    The chain is walked here rather than handed to ``requests`` because
+    ``requests`` re-runs none of this on the address it ends up dialling: not the
+    check that the host is on the public internet, not the scheme, and not the
+    signature, which is built for one host and one path and would travel verbatim
+    to whatever the next hop turns out to be.
+
+    The walk stays on the host that was asked for. A server saying "the same
+    thing, with a slash" is the redirect this exists to follow; a server saying
+    "that account is over there" is a claim about who somebody is, and only the
+    server whose name is in the address gets to make it.
+    """
+    stayed_with = urlparse(url).hostname
+    walked = set()
+    for _ in range(MAX_REDIRECTS + 1):
+        if url in walked:
+            raise requests.TooManyRedirects(f"Redirect loop at {url}")
+        walked.add(url)
+        response = signed_get(
+            url,
+            headers=headers,
+            timeout=timeout,
+            allow_redirects=False,
+            stream=True,
+        )
+        if response.status_code not in REDIRECT_STATUSES:
+            return response, url
+        # Read as latin-1 and written as UTF-8, the way `requests` reads one:
+        # `http.client` hands every header back decoded the wrong way round.
+        location = response.headers.get("Location") or ""
+        location = location.encode("latin1", "ignore").decode("utf8", "ignore")
+        response.close()
+        try:
+            moved_to = urljoin(url, location)
+        except ValueError as exc:
+            raise requests.exceptions.InvalidURL(f"Unreadable redirect from {url}") from exc
+        if urlparse(moved_to).hostname != stayed_with:
+            raise requests.TooManyRedirects(f"{url} points off its own host")
+        if not is_public_https_url(moved_to):
+            raise requests.exceptions.InvalidURL(f"Refusing to follow {url} to {moved_to}")
+        url = moved_to
+    raise requests.TooManyRedirects(f"More than {MAX_REDIRECTS} redirects from {url}")
+
 
 def is_public_https_url(url: str) -> bool:
     """Return whether ``url`` names a host on the public internet over HTTPS.
@@ -446,8 +501,9 @@ def is_public_https_url(url: str) -> bool:
 def fetch_ap_object(url: str) -> dict | None:
     """Fetch an ActivityStreams object a remote payload pointed at.
 
-    Redirects are not followed: a redirect names a second address that the check
-    above never saw.
+    A redirect names a second address the check above never saw, so the chain is
+    walked one hop at a time and each address checked in its turn — see
+    :func:`_follow_to_the_document`.
     """
     if not is_public_https_url(url):
         log_evt("remote.object.refused", target_url=url)
@@ -457,13 +513,7 @@ def fetch_ap_object(url: str) -> dict | None:
         "User-Agent": settings.ACTIVITYPUB_USER_AGENT,
     }
     try:
-        response = signed_get(
-            url,
-            headers=headers,
-            timeout=FETCH_TIMEOUT_S,
-            allow_redirects=False,
-            stream=True,
-        )
+        response, url = _follow_to_the_document(url, headers=headers, timeout=FETCH_TIMEOUT_S)
         if response.status_code != 200:
             log_evt("remote.object.failed", target_url=url, status=response.status_code)
             return None
@@ -549,8 +599,7 @@ def fetch_actor(actor_id: str) -> dict:
 
     The address is one a stranger put in the ``keyId`` of a header, so it is
     checked and the answer is bounded exactly as for any other address out of a
-    payload. Redirects are not followed: a redirect names a second address the
-    check never saw.
+    payload, redirects included — see :func:`_follow_to_the_document`.
     """
     if not is_public_https_url(actor_id):
         log_evt("actor.fetch.refused", remote_actor=actor_id, target_url=actor_id)
@@ -568,17 +617,13 @@ def fetch_actor(actor_id: str) -> dict:
     start = time.monotonic()
     error_class = error_msg = None
     try:
-        response = signed_get(
-            actor_id,
-            headers=headers,
-            timeout=ACTOR_FETCH_TIMEOUT_S,
-            allow_redirects=False,
-            stream=True,
+        response, _read_from = _follow_to_the_document(
+            actor_id, headers=headers, timeout=ACTOR_FETCH_TIMEOUT_S
         )
         status = response.status_code
         response.raise_for_status()
-        # `raise_for_status` lets a 3xx through, and with redirects off that is
-        # a body nobody meant to serve as an actor.
+        # `raise_for_status` lets a 3xx through, and one that reaches here is a
+        # chain that ran past its bound rather than a body meant as an actor.
         if status != 200:
             raise requests.HTTPError(f"status {status}", response=response)
         body = response.raw.read(FETCH_MAX_BYTES + 1, decode_content=True)
@@ -757,6 +802,19 @@ def verify_http_signature(request) -> tuple[dict, str]:
 
     actor_id = key_id.split("#", 1)[0]
     actor_data, from_cache = cached_actor(actor_id)
+    # A document may only answer for the address it was fetched from. Anyone can
+    # run a server and serve, at their own address, a document carrying their own
+    # key under somebody else's `id` — and every reader of what comes back takes
+    # that `id` for who signed. Where the document was fetched from is the one
+    # thing about it a stranger cannot choose, so that is what decides.
+    if not same_actor(actor_data.get("id"), actor_id):
+        log_evt(
+            "signature.actor.disowned",
+            remote_actor=actor_id,
+            key_id=key_id,
+            claimed=actor_data.get("id"),
+        )
+        raise HttpSignatureError(f"Actor {actor_id} answers for {actor_data.get('id')}")
     if not (actor_data.get("publicKey") or {}).get("publicKeyPem"):
         raise HttpSignatureError("No public key")
 
@@ -766,6 +824,8 @@ def verify_http_signature(request) -> tuple[dict, str]:
         if not from_cache:
             raise HttpSignatureError("Bad signature")
         actor_data, _ = cached_actor(actor_id, refresh=True)
+        if not same_actor(actor_data.get("id"), actor_id):
+            raise HttpSignatureError(f"Actor {actor_id} answers for {actor_data.get('id')}")
         if not _key_signed(actor_data, signature, candidates):
             raise HttpSignatureError("Bad signature")
         log_evt("signature.key.rotated", remote_actor=actor_id, key_id=key_id)

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-03 07:37+0200\n"
+"POT-Creation-Date: 2026-09-03 23:51+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -571,14 +571,17 @@ msgid "Follow"
 msgstr ""
 
 #: fedi/templates/fedi/feed.html
+#: moviebuff/templates/moviebuff/components/rating_scopes.html
 msgid "This server"
 msgstr ""
 
 #: fedi/templates/fedi/feed.html
+#: moviebuff/templates/moviebuff/components/rating_scopes.html
 msgid "Every server"
 msgstr ""
 
 #: fedi/templates/fedi/feed.html
+#: moviebuff/templates/moviebuff/components/circle.html
 msgid "Accounts you follow"
 msgstr ""
 
@@ -1077,6 +1080,7 @@ msgstr ""
 #: movies/templates/movies/add_to_watched.html
 #: movies/templates/movies/add_to_watchlist.html
 #: movies/templates/movies/movie_details.html
+#: movies/templates/movies/movie_reviews.html
 #: tv/templates/tv/episode_detail.html tv/templates/tv/season_detail.html
 #: tv/templates/tv/show_detail.html tv/views.py users/templates/users/home.html
 msgid "Search"
@@ -1454,6 +1458,20 @@ msgstr ""
 msgid "Breadcrumb"
 msgstr ""
 
+#: moviebuff/templates/moviebuff/components/circle.html
+msgid "Follows you back"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/circle.html
+#, python-format
+msgid "up to %(episode)s"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/circle.html
+#, python-format
+msgid "%(counter)s of them rated it"
+msgstr ""
+
 #: moviebuff/templates/moviebuff/components/footer.html
 msgid ""
 "MovieBuff is free and open-source software. It is licensed under the GNU "
@@ -1579,6 +1597,36 @@ msgid_plural "%(counter)s votes"
 msgstr[0] ""
 msgstr[1] ""
 
+#: moviebuff/templates/moviebuff/components/rating_scopes.html
+msgid "Other servers"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/rating_scopes.html
+#, python-format
+msgid "%(counter)s member"
+msgid_plural "%(counter)s members"
+msgstr[0] ""
+msgstr[1] ""
+
+#: moviebuff/templates/moviebuff/components/rating_scopes.html
+#: users/templates/users/profile_search_results.html
+#, python-format
+msgid "%(counter)s account"
+msgid_plural "%(counter)s accounts"
+msgstr[0] ""
+msgstr[1] ""
+
+#: moviebuff/templates/moviebuff/components/rating_scopes.html
+#, python-format
+msgid "%(counter)s in all"
+msgid_plural "%(counter)s in all"
+msgstr[0] ""
+msgstr[1] ""
+
+#: moviebuff/templates/moviebuff/components/rating_scopes.html
+msgid "Nobody has rated this yet."
+msgstr ""
+
 #: moviebuff/templates/moviebuff/components/search_result_rows.html
 #, python-format
 msgid "Original title: %(original_title)s"
@@ -1664,7 +1712,7 @@ msgid "Reply"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/partials/activity_actions.html
-#: moviebuff/templates/moviebuff/partials/activity_replies.html movies/views.py
+#: moviebuff/templates/moviebuff/partials/activity_replies.html
 #, python-format
 msgid "%(count)s reply"
 msgid_plural "%(count)s replies"
@@ -1710,18 +1758,12 @@ msgid "Delete this activity for everyone?"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/partials/activity_byline.html
-msgctxt "who may read a post"
-msgid "Public"
-msgstr ""
-
-#: moviebuff/templates/moviebuff/partials/activity_byline.html
-msgctxt "who may read a post"
-msgid "Followers"
-msgstr ""
-
-#: moviebuff/templates/moviebuff/partials/activity_byline.html
 #: moviebuff/templates/moviebuff/partials/activity_menu.html
 #: moviebuff/templates/moviebuff/partials/activity_reply.html
+#: movies/templates/movies/components/remote_review_row.html
+#: movies/templates/movies/components/review_row.html
+#: tv/templates/tv/components/remote_review_row.html
+#: tv/templates/tv/components/review_row.html
 msgid "Open on this server"
 msgstr ""
 
@@ -1764,9 +1806,13 @@ msgstr ""
 
 #: moviebuff/templates/moviebuff/partials/activity_menu.html
 #: movies/templates/movies/components/log_history_actions.html
-#: movies/templates/movies/components/review_row.html
 #: tv/templates/tv/components/log_history_actions.html
-#: tv/templates/tv/components/watch_row.html
+msgid "Edit"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/partials/activity_menu.html
+#: movies/templates/movies/components/log_history_actions.html
+#: tv/templates/tv/components/log_history_actions.html
 msgid "Delete"
 msgstr ""
 
@@ -1888,6 +1934,16 @@ msgstr ""
 #: moviebuff/templates/moviebuff/partials/page_sentinel.html
 #: moviebuff/templates/moviebuff/pwa/offline.html
 msgid "Try again"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/partials/reach.html
+msgctxt "who may read a post"
+msgid "Public"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/partials/reach.html
+msgctxt "who may read a post"
+msgid "Followers"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/partials/reply_actions.html
@@ -2171,13 +2227,6 @@ msgstr ""
 msgid "Add"
 msgstr ""
 
-#: movies/templates/movies/components/log_history_actions.html
-#: movies/templates/movies/components/review_row.html
-#: tv/templates/tv/components/log_history_actions.html
-#: tv/templates/tv/components/watch_row.html
-msgid "Edit"
-msgstr ""
-
 #: movies/templates/movies/components/rating_input.html
 #: tv/templates/tv/components/rating_input.html
 #, python-format
@@ -2190,8 +2239,23 @@ msgid "No rating"
 msgstr ""
 
 #: movies/templates/movies/components/remote_review_row.html
+#: movies/templates/movies/components/review_row.html
 #: tv/templates/tv/components/remote_review_row.html
-msgid "Read it on the original page"
+#: tv/templates/tv/components/review_row.html
+msgid "You follow them"
+msgstr ""
+
+#: movies/templates/movies/components/remote_reviews.html
+#: movies/templates/movies/movie_reviews.html
+#: tv/templates/tv/components/remote_reviews.html
+#: tv/templates/tv/subject_reviews.html
+msgid "From other servers"
+msgstr ""
+
+#: movies/templates/movies/components/review_row.html movies/views.py
+#: tv/templates/tv/components/review_row.html
+#, python-format
+msgid "Take %(label)s out of your viewings?"
 msgstr ""
 
 #: movies/templates/movies/components/runtime.html
@@ -2240,18 +2304,14 @@ msgid "Released %(released)s"
 msgstr ""
 
 #: movies/templates/movies/movie_details.html
+#: movies/templates/movies/movie_reviews.html
 #: tv/templates/tv/episode_detail.html tv/templates/tv/season_detail.html
-#: tv/templates/tv/show_detail.html
-msgid "Your viewings"
-msgstr ""
-
-#: movies/templates/movies/movie_details.html
-#: tv/templates/tv/episode_detail.html tv/templates/tv/season_detail.html
-#: tv/templates/tv/show_detail.html
+#: tv/templates/tv/show_detail.html tv/templates/tv/subject_reviews.html
 msgid "Reviews"
 msgstr ""
 
 #: movies/templates/movies/movie_details.html
+#: movies/templates/movies/movie_reviews.html
 msgid "No one has reviewed this movie yet."
 msgstr ""
 
@@ -2339,30 +2399,23 @@ msgstr ""
 msgid "Ratings"
 msgstr ""
 
-#: movies/templates/movies/movie_details.html
-#: tv/templates/tv/components/rating_summary.html
+#: movies/templates/movies/movie_reviews.html
+#: tv/templates/tv/subject_reviews.html
 #, python-format
-msgid "%(counter)s member rated it"
-msgid_plural "%(counter)s members rated it"
-msgstr[0] ""
-msgstr[1] ""
-
-#: movies/templates/movies/movie_details.html
-msgid "No member has rated this movie yet."
+msgid "%(title)s elsewhere"
 msgstr ""
 
-#: movies/templates/movies/movie_details.html
-#: tv/templates/tv/components/rating_summary.html
-msgid "Fediverse"
+#: movies/templates/movies/movie_reviews.html
+#: tv/templates/tv/subject_reviews.html
+#, python-format
+msgid "Reviews of %(title)s"
 msgstr ""
 
-#: movies/templates/movies/movie_details.html
-#: tv/templates/tv/components/rating_summary.html
+#: movies/templates/movies/movie_reviews.html
+#: tv/templates/tv/subject_reviews.html
 #, python-format
-msgid "%(counter)s account elsewhere rated it"
-msgid_plural "%(counter)s accounts elsewhere rated it"
-msgstr[0] ""
-msgstr[1] ""
+msgid "What other servers said about %(title)s"
+msgstr ""
 
 #: movies/templates/movies/view_custom_watchlist.html
 msgid "Delete this list? The movies stay on the site."
@@ -2378,15 +2431,6 @@ msgstr ""
 
 #: movies/templates/movies/view_custom_watchlist.html
 msgid "Find one"
-msgstr ""
-
-#: movies/views.py
-#, python-format
-msgid "%(age)s ago"
-msgstr ""
-
-#: movies/views.py
-msgid "Permalink"
 msgstr ""
 
 #: movies/views.py tv/templates/tv/components/log_card.html tv/views.py
@@ -2409,11 +2453,6 @@ msgstr ""
 #: movies/views.py tv/templates/tv/components/log_card.html
 #: tv/templates/tv/unmark_confirm.html
 msgid "Remove from watched"
-msgstr ""
-
-#: movies/views.py
-#, python-format
-msgid "Take %(label)s out of your viewings?"
 msgstr ""
 
 #: movies/views.py tv/views.py
@@ -2809,14 +2848,6 @@ msgstr ""
 msgid "Specials"
 msgstr ""
 
-#: tv/templates/tv/components/rating_summary.html
-msgid "No member has rated this yet."
-msgstr ""
-
-#: tv/templates/tv/components/remote_reviews.html
-msgid "From other servers"
-msgstr ""
-
 #: tv/templates/tv/components/season_row.html
 #, python-format
 msgid "%(watched)s of %(total)s watched"
@@ -2824,11 +2855,6 @@ msgstr ""
 
 #: tv/templates/tv/components/season_row.html
 msgid "All episodes watched"
-msgstr ""
-
-#: tv/templates/tv/episode_detail.html
-#, python-format
-msgid "S%(s)sE%(e)s"
 msgstr ""
 
 #: tv/templates/tv/episode_detail.html
@@ -2891,7 +2917,7 @@ msgstr ""
 msgid "No seasons are catalogued yet."
 msgstr ""
 
-#: tv/templates/tv/show_detail.html
+#: tv/templates/tv/show_detail.html tv/templates/tv/subject_reviews.html
 msgid "No one has reviewed this yet."
 msgstr ""
 
@@ -3108,13 +3134,6 @@ msgstr ""
 
 #: users/templates/users/profile_search_results.html
 #, python-format
-msgid "%(counter)s account"
-msgid_plural "%(counter)s accounts"
-msgstr[0] ""
-msgstr[1] ""
-
-#: users/templates/users/profile_search_results.html
-#, python-format
 msgid "No answer from %(unreachable)s"
 msgstr ""
 
@@ -3223,7 +3242,13 @@ msgid "Let other servers find my account"
 msgstr ""
 
 #: users/templates/users/settings.html
-msgid "What gets posted"
+msgid "What leaves this server"
+msgstr ""
+
+#: users/templates/users/settings.html
+msgid ""
+"None of these hides anything here: your shelves and your reviews are on your "
+"profile for anyone to read. They decide only what is sent to other servers."
 msgstr ""
 
 #: users/templates/users/settings.html

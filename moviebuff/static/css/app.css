@@ -646,6 +646,24 @@ a.activity-chip:focus-visible {
 /* The menu is one of the controls in the strip, not a block under them. */
 .activity-reply-acts .menu-disclosure { display: flex; }
 
+/* What may be done with a review, under it on a film's or a series' page. A
+   review is a post and carries what a post carries: the same band as under a
+   card, the three answers taking the room on the left and the menu against the
+   far edge.
+
+   Pulled back by a control's own padding so the first glyph lines up with the
+   words above it rather than sitting in from them. The row itself is laid out
+   with Bootstrap's flex utilities too, so the band stays on one line even
+   before this sheet is read. */
+.review-acts {
+    display: flex;
+    align-items: center;
+    margin-left: -0.6rem;
+}
+
+/* The menu is one of the controls in the band, not a block under them. */
+.review-acts .menu-disclosure { display: flex; }
+
 .activity-action-sm {
     padding: 0.25rem 0.45rem;
     font-size: 0.8125rem;
@@ -1011,7 +1029,6 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
 /* The trail is chrome, not content: it belongs to the bar above it rather than
    to the page below, and is read at the size of a caption. */
 .app-breadcrumb {
-    padding: 0.5rem 0;
     border-bottom: 1px solid var(--bs-border-color);
     background-color: var(--bs-body-bg);
     font-size: 0.8125rem;
@@ -1036,10 +1053,33 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
 .app-breadcrumb .breadcrumb-item a:hover,
 .app-breadcrumb .breadcrumb-item a:focus-visible { text-decoration: underline; }
 
-/* A title long enough to fill the line is cut rather than allowed to push the
-   step that names this page out of sight. */
+/* A step is a word, and a link around a word is exactly as tall as its letters:
+   at this size that is a band fifteen pixels high to aim a mouse at, with the
+   room the bar kept above and below it taking every click that landed a hair
+   off the glyphs. So the bar keeps no padding of its own and hands it to the
+   steps, each of which is a box the full height of the trail — the words sit on
+   the same line as before and the trail is the same height as before, but all
+   of it belongs to the step it is drawn under.
+
+   A step is a flex row rather than a block because the '\2039' before it is a
+   float, and a float aligns to the top of the box rather than to the line it is
+   read on: against a step this tall the dividers would ride above the words. As
+   a flex item the divider sits on the line with them. */
 .app-breadcrumb .breadcrumb-item {
+    display: flex;
+    align-items: center;
     max-width: 22rem;
+}
+
+/* A title long enough to fill the line is cut rather than allowed to push the
+   step that names this page out of sight. The cut is made on what the step
+   holds and no longer on the step itself: `text-overflow` names text, and the
+   text of a flex row is not a box it can reach. Which is why the one step that
+   is not a link — the name of this page — is still wrapped in an element. */
+.app-breadcrumb .breadcrumb-item > a,
+.app-breadcrumb .breadcrumb-item > span {
+    padding: 0.5rem 0;
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -1343,6 +1383,101 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
    list around it does not move. */
 [data-page-aside] { overflow: hidden; }
 
+/* The grade a title stands at, read three ways on one line: members here, other
+   servers, then both counted together. Equal columns, because the point of the
+   line is the comparison and unequal ones would weigh the numbers by their
+   width rather than by their graders.
+
+   Three rows the columns share, so a label wrapping to two lines carries no
+   figure down with it and the numbers stay on one line across the strip. Where
+   subgrid is not understood each column simply stacks its own three, which is
+   the old behaviour and not a broken one. */
+.rating-scopes {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: auto auto auto;
+    column-gap: 0.5rem;
+    margin: 0;
+}
+
+.rating-scope {
+    display: grid;
+    grid-row: span 3;
+    grid-template-rows: subgrid;
+    row-gap: 0.15rem;
+    min-width: 0;
+}
+
+/* A rule between the columns rather than around them: it separates the three
+   readings without boxing each one into a card of its own. */
+.rating-scope + .rating-scope {
+    padding-left: 0.5rem;
+    border-left: 1px solid var(--bs-border-color-translucent);
+}
+
+/* The label names a population and the figure under it is what the eye is
+   after, so it stays quiet: small, unbolded, and balanced across its lines
+   rather than leaving one word alone on the second. */
+.rating-scope-label {
+    /* Sat at the bottom of the row it shares, so a label that fits on one line
+       and one that wraps to two both end just above their figure. */
+    align-self: end;
+    font-size: 0.7rem;
+    font-weight: 400;
+    line-height: 1.2;
+    color: var(--bs-secondary-color);
+    text-wrap: balance;
+}
+
+.rating-scope-figure {
+    display: flex;
+    align-items: baseline;
+    gap: 0.1em;
+    margin: 0;
+    line-height: 1.1;
+}
+
+.rating-scope-value {
+    font-size: 1.25rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    /* Three figures read against each other, so their digits line up. */
+    font-variant-numeric: tabular-nums;
+}
+
+/* Nothing to say rather than a bad grade: the dash keeps the row's height and
+   the column's place, and carries none of a figure's weight. */
+.rating-scope-value--none {
+    font-weight: 400;
+    color: var(--bs-tertiary-color);
+}
+
+/* Said three times over on one line, so it recedes: the scale is context, not
+   part of the number. */
+.rating-scope-scale {
+    font-size: 0.7rem;
+    color: var(--bs-tertiary-color);
+}
+
+/* How many people stand behind the figure: a person and a number, because
+   three columns in the width of a card have no room for the words and a number
+   is the one thing that stays inside its column in every language. The words
+   are still said, to a screen reader. */
+.rating-scope-graders {
+    display: flex;
+    align-items: center;
+    gap: 0.25em;
+    margin: 0;
+    font-size: 0.75rem;
+    line-height: 1.2;
+    color: var(--bs-tertiary-color);
+    font-variant-numeric: tabular-nums;
+}
+
+.rating-scope-graders .bi {
+    font-size: 0.9em;
+}
+
 /* The external rating strip, drawn on a movie or show page: each source's mark
    beside its score, the way the sites themselves show them. Shared, so a film
    and a series read the same. The scores come from moviebuff.ratings; the strip
@@ -1528,4 +1663,120 @@ a.rating-badge:focus-visible {
     gap: 0.25em;
     font-size: 0.8125rem;
     color: var(--bs-secondary-color);
+}
+
+/* Who among the people a reader follows has touched this title. A sidebar card
+   like the facts panel beside it, so it borrows that panel's heading and its
+   quiet rules rather than inventing a second look for the same slot. */
+.circle-title {
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--bs-secondary-color);
+    border-bottom: 1px solid var(--bs-border-color);
+    padding-bottom: 0.35rem;
+}
+
+.circle-row {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--bs-border-color);
+    font-size: 0.875rem;
+}
+
+/* The card's own edge closes the list, as it does on the facts panel. */
+.circle-row:last-child {
+    padding-bottom: 0;
+    border-bottom: 0;
+}
+
+.circle-avatar {
+    flex-shrink: 0;
+    width: 2rem;
+    height: 2rem;
+    object-fit: cover;
+}
+
+.circle-avatar-none {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--bs-secondary-bg);
+    color: var(--bs-secondary-color);
+}
+
+/* The name and what hangs off it stack, and the badge stays at the far edge
+   however long the name is — a handle from a server with a long name is what
+   would otherwise push the one thing the row is read for off the card. */
+.circle-who {
+    min-width: 0;
+    margin-right: auto;
+}
+
+.circle-name {
+    display: block;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.circle-name a {
+    color: inherit;
+    text-decoration: none;
+}
+
+.circle-name a:hover {
+    text-decoration: underline;
+}
+
+/* The arrow says the follow goes both ways, which is why this row is above the
+   others. Kept to the weight of punctuation: it explains an order, it is not a
+   thing about the person. */
+.circle-mutual {
+    color: var(--bs-tertiary-color);
+    font-size: 0.8em;
+}
+
+.circle-handle,
+.circle-reached {
+    display: block;
+    font-size: 0.8125rem;
+    color: var(--bs-secondary-color);
+    overflow-wrap: anywhere;
+}
+
+.circle-said {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.2rem;
+    flex-shrink: 0;
+}
+
+.circle-average {
+    margin-top: 0.75rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--bs-border-color);
+    font-size: 0.875rem;
+}
+
+.circle-average-value {
+    font-weight: 600;
+}
+
+.circle-average-scale,
+.circle-average-graders {
+    color: var(--bs-secondary-color);
+}
+
+.circle-average-graders {
+    margin-left: 0.35rem;
+}
+
+/* On a review, why it leads the ones under it. Punctuation weight, like the
+   arrow in the block: it explains an order, it is not a fact about the person. */
+.review-followed {
+    color: var(--bs-tertiary-color);
 }

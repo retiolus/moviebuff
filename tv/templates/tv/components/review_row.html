@@ -1,17 +1,83 @@
 {% load i18n tv_tags %}
-{% comment %}Someone else's logged review of a subject. Takes `review`, a TvWatch.{% endcomment %}
-<article class="d-flex gap-3 py-3 border-bottom">
-  {% if review.user.userprofile.avatar_url %}
-    <img src="{{ review.user.userprofile.avatar_url }}" class="tv-review-avatar rounded-circle flex-shrink-0" alt="" loading="lazy">
+{% comment %}One review of a subject, whoever wrote it. Takes `review`, as
+`tv.views._review_row` shapes it.
+
+The reader's own is one of these rows and leads them, rather than standing in a
+section above called "Your viewings" — which is neither what a review is nor
+where it belongs, and which said a second time what the card beside it already
+says: the day, the grade.
+
+A review is a post, and this list is a list of posts: each row carries the band
+a card carries — a like, an answer, a boost, and the menu at the far edge with
+the address, a copy of it and, where the row is the reader's own, correcting it
+and taking it back. The day it was watched is the way in, as the moment on a
+card is.
+
+What this does not carry is the subject — the poster, the title, the year. The
+reader is on its page; a card telling them which series this is would be the one
+band on it they already know. The film page carries the same row — see
+`movies/components/review_row.html`.
+{% endcomment %}
+<article class="tv-review d-flex gap-3 py-3 border-bottom">
+  {% if review.avatar_url %}
+    <img src="{{ review.avatar_url }}" class="tv-review-avatar rounded-circle flex-shrink-0" alt="" loading="lazy">
   {% else %}
     <span class="tv-review-avatar rounded-circle flex-shrink-0 bg-body-secondary d-flex align-items-center justify-content-center" aria-hidden="true"><i class="bi bi-person"></i></span>
   {% endif %}
   <div class="flex-grow-1">
     <p class="mb-1 small">
       <a class="fw-semibold link-body-emphasis text-decoration-none" href="{% url 'actor' review.user.username %}">{{ review.user }}</a>
+      {% if review.followed %}
+        {% comment %}Why this row is above the others: the reader follows whoever
+        wrote it. Said on the row because the order alone says nothing.{% endcomment %}
+        <i class="bi bi-person-check review-followed" aria-hidden="true"></i>
+        <span class="visually-hidden">{% translate "You follow them" %}</span>
+      {% endif %}
       {% if review.rating is not None %}{% stars review.rating %}{% endif %}
-      <time class="text-secondary" datetime="{{ review.watched_date|date:'c' }}">{{ review.watched_date|date:"DATE_FORMAT" }}</time>
+      {% comment %}The day it was seen, not the moment the post was made: a
+      calendar day, which is why it is written as one and not moved into the
+      reader's timezone.
+
+      It is also the way into the post, as the moment on a card is: the one
+      thing on a row that names this post and nothing else. A viewing this
+      server never minted a page for is not a link — an import, or a row older
+      than the address being kept.{% endcomment %}
+      {% if review.permalink %}
+        {% translate "Open on this server" as open_here %}
+        <a class="moment-link text-secondary" href="{{ review.permalink }}" title="{{ open_here }}">
+          <time datetime="{{ review.watched_date|date:'c' }}">{{ review.watched_date|date:"DATE_FORMAT" }}</time>
+          <span class="visually-hidden">{{ open_here }}</span>
+        </a>
+      {% else %}
+        <time class="text-secondary" datetime="{{ review.watched_date|date:'c' }}">{{ review.watched_date|date:"DATE_FORMAT" }}</time>
+      {% endif %}
+      {% if review.source %}<span class="badge text-bg-light">{{ review.source }}</span>{% endif %}
+      {% include 'moviebuff/partials/reach.html' with visibility=review.visibility %}
     </p>
     {% if review.review %}<p class="mb-1">{{ review.review|linebreaksbr }}</p>{% endif %}
+    <div class="review-acts d-flex align-items-center">
+      {% comment %}The band a post carries in a feed, under a post that happens
+      to be a review. Answering leads to the post's own page rather than opening
+      a box here: the thread belongs with the post, and this page is a list of
+      many.{% endcomment %}
+      {% comment %}Only where this server holds the post: a like or a
+      boost is put on a copy we have, and a row for something we never
+      received would be offering three controls that answer nothing.
+      {% endcomment %}
+      {% if review.permalink %}
+        {% include 'moviebuff/partials/activity_actions.html' with post=review here=request.get_full_path %}
+      {% endif %}
+      {% if review.own %}
+        {% comment %}Taking it back lives in the menu, where taking a post back
+        lives everywhere else on the site: it is the one thing here that cannot
+        be undone, and it does not belong beside the three that can.{% endcomment %}
+        {% url 'tv_edit_watch' review.id as review_edit_url %}
+        {% url 'tv_delete_watch' review.id as review_delete_url %}
+        {% blocktranslate with label=review.label asvar confirm_viewing %}Take {{ label }} out of your viewings?{% endblocktranslate %}
+        {% include 'moviebuff/partials/activity_menu.html' with menu=review edit_url=review_edit_url delete_url=review_delete_url delete_by_address=True confirm=confirm_viewing %}
+      {% else %}
+        {% include 'moviebuff/partials/activity_menu.html' with menu=review %}
+      {% endif %}
+    </div>
   </div>
 </article>

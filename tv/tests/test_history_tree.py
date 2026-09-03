@@ -6,10 +6,12 @@ left the series with its own row and nothing else. It reads downwards now — a
 series answers for its seasons and their episodes, a season for its episodes, an
 episode for itself.
 
-Reading downwards forces two things that were free before. Each row has to name
-what it is about, or rows drawn from three levels are indistinguishable. And every
-control has to aim at the row's own subject: a Delete that assumed the page's
-subject was right exactly once and wrong on every row beneath it.
+Reading downwards forces two things that were free before. A row from below has
+to name what it is about, or rows drawn from three levels are indistinguishable
+— and a row about the page itself must not, or its own page repeats its heading
+down every line. And every control has to aim at the row's own subject: a Delete
+that assumed the page's subject was right exactly once and wrong on every row
+beneath it.
 
 What is listed is gestures, not writes. The ten episodes a mark swept in are that
 mark, and the six ticked off in a run are that run; both fold into the row that
@@ -53,23 +55,30 @@ class HistoryReadsDownwardsTests(TestCase):
 
     def test_a_series_answers_for_what_happened_in_its_seasons(self):
         set_watched(self.user, self.s1, episodes_watched=self.e1)
-        # One row for the mark on season one, one for the standing it settled.
+        # The mark on season one is a gesture of the member's, and reaches the
+        # series' page named — unlike the standing it settled, which the count
+        # wrote and nobody said.
         self.assertIn("Season 1", self.labels(self.show))
 
     def test_a_season_answers_only_for_itself(self):
         set_watched(self.user, self.s1, episodes_watched=self.e1)
         set_watched(self.user, self.s2, episodes_watched=self.e2)
-        self.assertNotIn("Season 2", self.labels(self.s1))
-        self.assertIn("Season 1", self.labels(self.s1))
+        labels = self.labels(self.s1)
+        self.assertNotIn("Season 2", labels)
+        # And its own rows are drawn nameless. The heading above them is the
+        # name; repeating it wrote "Season 1" down the whole of its own page.
+        self.assertEqual(set(labels), {""})
 
     def test_an_episode_answers_only_for_itself(self):
         quick_watch(self.user, self.e1[0])
         quick_watch(self.user, self.e1[1])
         rows = subject_history(self.e1[0], self.user)
         # The run reaches this page because one of its ticks is this episode, and
-        # it is folded to that tick alone.
+        # is drawn as that episode. So it neither names it — the heading has —
+        # nor unfolds a list holding only it.
         self.assertEqual([row["kind"] for row in rows], ["session"])
-        self.assertEqual([child["label"] for child in rows[0]["children"]], ["S1E1"])
+        self.assertEqual(rows[0]["label"], "")
+        self.assertEqual(rows[0]["children"], [])
 
     def test_nothing_of_another_series_ever_reaches_the_page(self):
         other = TvShow.objects.create(tmdb_id=2, title="Twin Peaks")
@@ -114,7 +123,7 @@ class GesturesNotWritesTests(TestCase):
         set_watched(self.user, self.season, episodes_watched=self.episodes)
         TvWatch.objects.filter(user=self.user, episode=self.episodes[2]).update(rating=5.0)
         rows = self.rows(self.show)
-        graded = [row for row in rows if row["label"] == "S1E3"]
+        graded = [row for row in rows if row["label"] == "S01E03"]
         self.assertEqual(len(graded), 1)
         self.assertEqual(graded[0]["rating"], 5.0)
 
@@ -123,16 +132,71 @@ class GesturesNotWritesTests(TestCase):
         TvWatch.objects.create(
             user=self.user, episode=self.episodes[0], watched_date=timezone.now()
         )
-        self.assertEqual([row["label"] for row in self.rows(self.show)], ["S1E1"])
+        self.assertEqual([row["label"] for row in self.rows(self.show)], ["S01E01"])
 
     def test_a_standing_and_an_intention_each_show_at_their_own_level(self):
         set_watchlist(self.user, self.season)
         set_progress(self.user, self.show, TvProgress.DROPPED)
         rows = self.rows(self.show)
+        # The standing is about the series, which is the page: named by the
+        # heading, so the row leaves it out. The intention is about a season
+        # under it, and has to say which.
         self.assertEqual(
             {(row["kind"], row["label"]) for row in rows},
-            {("watchlist", "Season 1"), ("progress", "Show")},
+            {("watchlist", "Season 1"), ("progress", "")},
         )
+
+
+class NothingIsSaidTwiceTests(TestCase):
+    """A row, and under it the same row again.
+
+    Two ways a history repeated itself. A run of one episode is drawn as that
+    episode and then unfolded a list holding only it. And a standing the count
+    wrote — nobody's gesture, and never published — was drawn beside the run that
+    caused it, under the same badge and the same date, offering a Delete that
+    cleared a row the recount wrote straight back.
+    """
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_user("alice", password="pwd")
+        self.show = TvShow.objects.create(tmdb_id=7, title="Show")
+        self.season = TvSeason.objects.create(show=self.show, season_number=1, episode_count=3)
+        self.episodes = [
+            TvEpisode.objects.create(season=self.season, episode_number=n) for n in (1, 2, 3)
+        ]
+
+    def rows(self, subject, kind):
+        return [row for row in subject_history(subject, self.user) if row["kind"] == kind]
+
+    def test_an_evening_of_one_episode_folds_nothing_under_itself(self):
+        quick_watch(self.user, self.episodes[0])
+        row = self.rows(self.season, "session")[0]
+        self.assertEqual(row["label"], "S01E01")
+        self.assertEqual(row["children"], [])
+
+    def test_an_evening_of_several_still_says_which(self):
+        for episode in self.episodes[:2]:
+            quick_watch(self.user, episode)
+        row = self.rows(self.season, "session")[0]
+        self.assertEqual([child["label"] for child in row["children"]], ["S01E01", "S01E02"])
+
+    def test_a_standing_the_count_wrote_is_not_a_gesture(self):
+        quick_watch(self.user, self.episodes[0])
+        self.assertTrue(TvProgress.objects.filter(user=self.user, derived=True).exists())
+        self.assertEqual(self.rows(self.season, "progress"), [])
+
+    def test_a_standing_the_member_typed_stays_and_can_be_taken_back(self):
+        set_progress(self.user, self.season, TvProgress.DROPPED)
+        row = self.rows(self.season, "progress")[0]
+        self.assertTrue(row["typed"])
+
+    def test_the_page_offers_no_press_that_would_change_nothing(self):
+        # Clearing a counted standing deletes a row the recount writes back in
+        # the same breath, so the card refuses to offer it. The history did.
+        quick_watch(self.user, self.episodes[0])
+        self.client.force_login(self.user)
+        clear = reverse("tv_clear_progress", args=["season", self.season.id])
+        self.assertNotContains(self.client.get(self.season.get_absolute_url()), clear)
 
 
 class EveryControlAimsAtItsOwnRowTests(TestCase):
@@ -246,7 +310,7 @@ class TheHistoryNeverReadsUpwardTests(TestCase):
     def test_an_episode_swept_in_by_a_season_mark_still_has_a_history(self):
         set_watched(self.user, self.s1, episodes_watched=self.e1)
         rows = subject_history(self.e1[0], self.user)
-        self.assertEqual([row["label"] for row in rows], ["S1E1"])
+        self.assertEqual([(row["kind"], row["level"]) for row in rows], [("watch", "episode")])
 
     def test_a_run_wears_the_badge_it_actually_reached(self):
         # Two episodes of a three-episode season is a run under way, not a season

@@ -1,24 +1,72 @@
 {% load i18n tv_tags %}
 {% comment %}One mark a peer published about this subject, filed here from a note
-delivered to an account someone on this server follows. Its own server is where
-it was written, so the last line links back out to it.{% endcomment %}
-<article class="d-flex gap-3 py-3 border-bottom">
+delivered to somebody this server follows. Takes `review`, as
+`tv.views._remote_reviews` shapes it.
+
+Built like the reviews above it, and ending on the same band: a like, an answer,
+a boost, and the menu at the far edge holding the address here, the original,
+and a copy of the link. It used to end on a bare blue link reading "Read it on
+the original page" — the one sentence on the page written as prose where the
+rest of the site draws a control, offering the far side while saying nothing of
+the copy here, which is where a reply or a like of ours hangs from.
+
+The film page carries the same row — see
+`movies/components/remote_review_row.html`. What a series adds is the badge: a
+peer's mark says what it claims about the subject, and "watching" and "watched"
+are not the same statement.
+{% endcomment %}
+<article class="tv-review d-flex gap-3 py-3 border-bottom">
   {% if review.avatar_url %}
-    <img src="{{ review.avatar_url }}" class="rounded-circle flex-shrink-0" alt="" loading="lazy" width="40" height="40">
+    <img src="{{ review.avatar_url }}" class="tv-review-avatar rounded-circle flex-shrink-0" alt="" loading="lazy">
   {% else %}
-    <span class="rounded-circle flex-shrink-0 bg-body-secondary d-flex align-items-center justify-content-center" aria-hidden="true" style="width:40px;height:40px;"><i class="bi bi-person"></i></span>
+    <span class="tv-review-avatar rounded-circle flex-shrink-0 bg-body-secondary d-flex align-items-center justify-content-center" aria-hidden="true"><i class="bi bi-person"></i></span>
   {% endif %}
-  <div class="flex-grow-1 min-w-0">
-    <p class="mb-1 small d-flex flex-wrap align-items-baseline gap-2">
+  <div class="flex-grow-1">
+    <p class="mb-1 small">
       <a class="fw-semibold link-body-emphasis text-decoration-none" href="{{ review.profile_url }}">{{ review.display_name }}</a>
+      {% comment %}Two accounts can hold one name on two servers, and a section
+      that gathers several is exactly where telling them apart matters.
+      {% endcomment %}
       <span class="text-secondary">{{ review.handle }}</span>
+      {% if review.followed %}
+        {% comment %}Why this row is above the others: the reader follows whoever
+        wrote it. Said on the row because the order alone says nothing.{% endcomment %}
+        <i class="bi bi-person-check review-followed" aria-hidden="true"></i>
+        <span class="visually-hidden">{% translate "You follow them" %}</span>
+      {% endif %}
       {% include 'moviebuff/partials/state_badge.html' with state=review.state %}
       {% if review.rating is not None %}{% stars review.rating %}{% endif %}
-      {% if review.date %}<time class="text-secondary" datetime="{{ review.date|date:'c' }}">{{ review.date|date:"DATE_FORMAT" }}</time>{% endif %}
+      {% comment %}The day it was written, and the way into the copy this server
+      holds — the one thing on a row that names this post and nothing else, as
+      the moment on a card is. A post this server never received is not a link:
+      there is no page here to open.{% endcomment %}
+      {% if review.date and review.permalink %}
+        {% translate "Open on this server" as open_here %}
+        <a class="moment-link text-secondary" href="{{ review.permalink }}" title="{{ open_here }}">
+          <time datetime="{{ review.date|date:'c' }}">{{ review.date|date:"DATE_FORMAT" }}</time>
+          <span class="visually-hidden">{{ open_here }}</span>
+        </a>
+      {% elif review.date %}
+        <time class="text-secondary" datetime="{{ review.date|date:'c' }}">{{ review.date|date:"DATE_FORMAT" }}</time>
+      {% endif %}
     </p>
     {% if review.review %}<p class="mb-1">{{ review.review|linebreaksbr }}</p>{% endif %}
-    <p class="mb-0 small">
-      <a href="{{ review.permalink }}" rel="noopener nofollow" target="_blank">{% translate "Read it on the original page" %}</a>
-    </p>
+    <div class="review-acts d-flex align-items-center">
+      {% comment %}The band a post carries in a feed, under a post that happens
+      to be a mark from elsewhere. Answering leads to the copy this server holds
+      rather than opening a box here: the thread belongs with the post, and this
+      page is a list of many.
+
+      A copy this server never received has no page here, so the band offers the
+      numbers and the menu leads only to where it was written.{% endcomment %}
+      {% comment %}Only where this server holds the post: a like or a
+      boost is put on a copy we have, and a row for something we never
+      received would be offering three controls that answer nothing.
+      {% endcomment %}
+      {% if review.permalink %}
+        {% include 'moviebuff/partials/activity_actions.html' with post=review here=request.get_full_path %}
+      {% endif %}
+      {% include 'moviebuff/partials/activity_menu.html' with menu=review %}
+    </div>
   </div>
 </article>

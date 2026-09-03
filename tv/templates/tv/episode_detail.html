@@ -1,14 +1,13 @@
 {% extends 'moviebuff/base.html' %}
 {% load i18n static trail %}
 
-{% block page_title %}{{ show.title }} · S{{ season.season_number }}E{{ episode.episode_number }}{% endblock %}
+{% block page_title %}{{ show.title }} · {{ episode_code }}{% endblock %}
 
 {% block breadcrumb %}
 {% translate "Search" as search_label %}
 {% url 'search' as search_url %}
-{% blocktranslate asvar episode_label with s=season.season_number e=episode.episode_number %}S{{ s }}E{{ e }}{% endblocktranslate %}
 {% crumbs search_url search_label show.get_absolute_url show.title season.get_absolute_url season_label as ancestors %}
-{% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current=episode_label %}
+{% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current=episode_code %}
 {% endblock %}
 
 {% block head_extra %}<link href="{% static 'tv/tv.css' %}" rel="stylesheet">{% endblock %}
@@ -21,7 +20,7 @@
       {% comment %}The show and the season are both steps of the trail above;
       this line was what stood in for a trail that could hold neither.{% endcomment %}
       <h1 class="tv-title h2 mb-3">
-        <span class="tv-episode-tag text-secondary">S{{ season.season_number }}E{{ episode.episode_number }}</span>
+        <span class="tv-episode-tag text-secondary">{{ episode_code }}</span>
         {% if episode.name %}{{ episode.name }}{% else %}{% blocktranslate with number=episode.episode_number %}Episode {{ number }}{% endblocktranslate %}{% endif %}
       </h1>
 
@@ -39,26 +38,25 @@
         {% endif %}
       </ul>
 
-      {% if diary %}
-        <section class="mt-5" aria-labelledby="tv-diary-title">
-          <h2 id="tv-diary-title" class="tv-section-title mb-2">{% translate "Your viewings" %}</h2>
-          {% for entry in diary %}{% include 'tv/components/watch_row.html' %}{% endfor %}
-        </section>
-      {% endif %}
-
+      {% comment %}The reader's own review, when they wrote one, leads
+      this list rather than standing in a section of its own above it —
+      see `review_row.html`. Their viewings without words are not reviews
+      and are not here: the card beside this says where the subject stands,
+      and the history under it says every gesture that got it there.
+      {% endcomment %}
       <section class="mt-5" aria-labelledby="tv-reviews-title">
         <h2 id="tv-reviews-title" class="tv-section-title mb-2">{% translate "Reviews" %}</h2>
-        {% for review in reviews %}
-          {% include 'tv/components/review_row.html' %}
-        {% empty %}
+        {% include 'tv/components/review_rows.html' with next_page_url=reviews_next %}
+        {% if not reviews and not remote_reviews %}
           <p class="text-secondary py-3 mb-0">{% translate "No one has reviewed this episode yet." %}</p>
-        {% endfor %}
+        {% endif %}
       </section>
       {% include 'tv/components/remote_reviews.html' %}
     </div>
 
     <div class="col-12 col-lg-4">
       {% include 'tv/components/log_card.html' %}
+      {% include 'moviebuff/components/circle.html' %}
       {% include 'tv/components/rating_summary.html' %}
     </div>
   </div>

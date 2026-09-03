@@ -69,11 +69,23 @@ class ReadingAMarkTests(TestCase):
         self.assertEqual(mark_in(graded).rating, 4.0)
 
     def test_a_rescaled_grade_lands_on_a_half_star(self):
-        # Five out of ten is 2.22 out of five, which is not a grade anybody here
-        # could have given.
-        graded = self.note([piece(RATING_TYPE, value=5, best=10, worst=1)])
+        # Seventy-three out of a hundred is 3.785 out of five, which is not a
+        # grade anybody here could have given.
+        graded = self.note([piece(RATING_TYPE, value=73, best=100, worst=0)])
 
-        self.assertEqual(mark_in(graded).rating, 2.0)
+        self.assertEqual(mark_in(graded).rating, 4.0)
+
+    def test_the_bottom_of_a_peers_scale_is_the_bottom_of_ours(self):
+        # Both servers grade in ten half stars; only the words for the bottom
+        # one differ, theirs being 1 and ours half a star. Reading their floor
+        # as a zero put every grade in the bottom half of the scale half a star
+        # below what its author gave it: their 5 — two and a half stars on their
+        # own page — used to arrive here as two.
+        floor = self.note([piece(RATING_TYPE, value=1, best=10, worst=1)])
+        middle = self.note([piece(RATING_TYPE, value=5, best=10, worst=1)])
+
+        self.assertEqual(mark_in(floor).rating, 0.5)
+        self.assertEqual(mark_in(middle).rating, 2.5)
 
     def test_a_grade_declaring_no_scale_is_taken_on_ours(self):
         graded = self.note([piece(RATING_TYPE, value=3.5)])

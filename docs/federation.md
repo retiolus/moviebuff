@@ -50,7 +50,7 @@ it a mark is the extension beside it.
       "withRegardTo": "https://moviebuff.example/movies/details/123/",
       "attributedTo": "https://moviebuff.example/users/alice",
       "href": "https://moviebuff.example/notes/<uuid>", "published": "2026-08-11T09:15:00+00:00" },
-    { "id": "…#rating", "type": "Rating", "value": 4.5, "best": 5, "worst": 0, "withRegardTo": "…", "published": "…" },
+    { "id": "…#rating", "type": "Rating", "value": 4.5, "best": 5, "worst": 0.5, "withRegardTo": "…", "published": "…" },
     { "id": "…#comment", "type": "Comment", "content": "Still the slowest hour…", "withRegardTo": "…", "published": "…" }
   ],
   "likes": { "id": "…/likes", "type": "Collection" },
@@ -66,7 +66,11 @@ it a mark is the extension beside it.
 - **`relatedWith`** — the same mark in NeoDB's vocabulary, which is what a
   catalogue server reads. `Status` is always there (`wishlist`, `progress`,
   `complete`, `dropped`); `Rating` only when a grade was given, and always
-  declaring the scale it was given on; `Comment` only when something was written.
+  declaring the scale it was given on — `worst` is `0.5`, the smallest grade a
+  member can give, and not `0`, which none can: ten half stars, the same ten a
+  NeoDB peer numbers 1 to 10, so a grade converts exactly either way rather than
+  landing half a star low at the bottom of the scale; `Comment` only when
+  something was written.
   Every piece carries `id` and `published`, names the work in `withRegardTo`, and
   is attributed to the same account as the note. A piece's `id` is a fragment of
   the note's address — dereferencing it lands on the note.
@@ -142,6 +146,24 @@ rendering a page.
 every address the name resolves to has to be global, redirects refused, the reply
 size-bounded, and a document is only trusted to speak for the address it was
 fetched from.
+
+## Who a post is for
+
+Everything this server publishes is public, and says so the way every other
+implementation says it: the public collection in `to`, and in `cc` the account's
+followers plus whoever the activity names — the person an answer answers, the
+author of a post that was boosted. Written the other way round, a person in `to`
+and the public collection behind them in `cc`, a post is what Mastodon calls
+*unlisted*: peers keep it, show it under the thread it belongs to, and leave it
+out of every timeline. Nothing is published that way.
+
+A `Like` is the one thing addressed to a single account, because it is not a
+post: it goes to the author of what it marks and nowhere else.
+
+Delivery follows from the addressing rather than standing in for it. A public
+activity is fanned out to every accepted follower, and sent on top of that to
+each account it names that is not one of them: naming the public collection is
+permission to read, never a way to arrive.
 
 ## Verbs
 

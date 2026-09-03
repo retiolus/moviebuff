@@ -62,16 +62,7 @@ belongs, against the verb it qualifies.
         {% endif %}
         <p class="activity-byline-sub">
             <span class="activity-handle">{{ author.handle }}</span>
-            {% comment %}A glyph, not a word: it qualifies the post rather than
-            saying anything about it, and it is the same glyph on every card.
-            The word it stands for is left for whoever cannot see it.{% endcomment %}
-            {% if visibility == 'public' %}
-                {% translate "Public" context "who may read a post" as who %}
-                <span class="activity-reach" title="{{ who }}"><i class="bi bi-globe2" aria-hidden="true"></i><span class="visually-hidden">{{ who }}</span></span>
-            {% elif visibility == 'followers' %}
-                {% translate "Followers" context "who may read a post" as who %}
-                <span class="activity-reach" title="{{ who }}"><i class="bi bi-people-fill" aria-hidden="true"></i><span class="visually-hidden">{{ who }}</span></span>
-            {% endif %}
+            {% include 'moviebuff/partials/reach.html' with visibility=visibility %}
         </p>
     </div>
     {% comment %}The moment is the way into the post. It is the one thing on a

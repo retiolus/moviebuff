@@ -90,7 +90,7 @@ class BackfillMarkPiecesTests(TestCase):
         pieces = self.pieces(activity)
         self.assertEqual([piece["type"] for piece in pieces], ["Status", "Rating", "Comment"])
         # Their default worst is 1, so a scale left implicit is read wrong.
-        self.assertEqual(pieces[1]["worst"], 0)
+        self.assertEqual(pieces[1]["worst"], 0.5)
         self.assertEqual(pieces[1]["best"], 5)
 
     def test_a_watchlist_entry_is_filed_under_their_word_for_it(self):

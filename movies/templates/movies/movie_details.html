@@ -62,27 +62,19 @@
 
           {% include 'moviebuff/components/more_at.html' %}
 
-          {% if diary %}
-            <section class="mt-5" aria-labelledby="movie-diary-title">
-              <h2 id="movie-diary-title" class="movie-section-title mb-2">{% translate "Your viewings" %}</h2>
-              {% for review in diary %}
-                {% include 'movies/components/review_row.html' %}
-              {% endfor %}
-            </section>
-          {% endif %}
-
+          {% comment %}The reader's own review, when they wrote one, leads this
+          list rather than standing in a section of its own above it — see
+          `review_row.html`. Their viewings without words are not reviews and are
+          not here: the panel beside this says where the film stands, and the
+          history under it says every gesture that got it there.{% endcomment %}
           <section class="mt-5" aria-labelledby="movie-reviews-title">
             <h2 id="movie-reviews-title" class="movie-section-title mb-2">{% translate "Reviews" %}</h2>
-            {% for review in reviews %}
-              {% include 'movies/components/review_row.html' %}
-            {% endfor %}
-            {% for review in fedi_reviews %}
-              {% include 'movies/components/remote_review_row.html' %}
-            {% endfor %}
+            {% include 'movies/components/review_rows.html' with next_page_url=reviews_next %}
             {% if not reviews and not fedi_reviews %}
               <p class="text-secondary py-3 mb-0">{% translate "No one has reviewed this movie yet." %}</p>
             {% endif %}
           </section>
+          {% include 'movies/components/remote_reviews.html' %}
         </div>
 
         <div class="col-12 col-lg-4 order-1 order-lg-2">
@@ -192,31 +184,12 @@
             </div>
           </section>
 
+          {% include 'moviebuff/components/circle.html' %}
+
           <section class="card mt-3" aria-labelledby="movie-ratings-title">
             <div class="card-body">
               <h2 id="movie-ratings-title" class="movie-section-title mb-3">{% translate "Ratings" %}</h2>
-              {% if member_rating_count %}
-                <p class="mb-1">
-                  <span class="fs-4 fw-semibold">{{ member_rating_average|floatformat:1 }}</span>
-                  {% stars member_rating_average %}
-                </p>
-                <p class="small text-secondary mb-0">
-                  {% blocktranslate count counter=member_rating_count %}{{ counter }} member rated it{% plural %}{{ counter }} members rated it{% endblocktranslate %}
-                </p>
-              {% else %}
-                <p class="small text-secondary mb-0">{% translate "No member has rated this movie yet." %}</p>
-              {% endif %}
-
-              {% if fedi_rating_count %}
-                <div class="d-flex justify-content-between align-items-baseline border-top mt-3 pt-3">
-                  <span class="small text-secondary">{% translate "Fediverse" %}</span>
-                  <span><span class="fw-semibold">{{ fedi_rating_average|floatformat:1 }}</span><span class="small text-secondary">/5</span></span>
-                </div>
-                <p class="small text-secondary mb-0">
-                  {% blocktranslate count counter=fedi_rating_count %}{{ counter }} account elsewhere rated it{% plural %}{{ counter }} accounts elsewhere rated it{% endblocktranslate %}
-                </p>
-              {% endif %}
-
+              {% include 'moviebuff/components/rating_scopes.html' %}
               {% include 'moviebuff/components/rating_badges.html' %}
             </div>
           </section>

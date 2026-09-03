@@ -65,8 +65,8 @@ class FindATitleByItsLinkTests(TestCase):
         fetch.assert_called_once_with(WORK)
 
     def test_a_catalogues_address_opens_it_with_a_slash_on_the_end_too(self):
-        # A redirect is never followed, so the tidied spelling is asked for as
-        # well — which is the one such a document is usually served under.
+        # The tidied spelling is asked for as well, which is the one such a
+        # document is usually served under.
         with patch("fedi.services.links.fetch_ap_object") as fetch:
             fetch.side_effect = [None, catalogue_entry()]
             page = page_for_address(f"{WORK}/")

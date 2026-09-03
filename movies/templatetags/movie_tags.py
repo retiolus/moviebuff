@@ -1,12 +1,23 @@
 """Presentation helpers for movie data."""
 
 import math
+from decimal import ROUND_HALF_UP, Decimal
 
 from django import template
 
 register = template.Library()
 
 STAR_COUNT = 5
+
+
+def half_up(value, places="0.1"):
+    """Round the way ``floatformat`` does, so a figure and its label agree.
+
+    Django's filter quantizes with ROUND_HALF_UP; Python's built-in ``round``
+    goes to the even neighbour. Anywhere the two describe the same number they
+    have to agree, and on an exact half they did not.
+    """
+    return Decimal(repr(float(value))).quantize(Decimal(places), rounding=ROUND_HALF_UP)
 
 
 @register.inclusion_tag("movies/components/runtime.html")
@@ -35,5 +46,9 @@ def stars(rating, out_of=STAR_COUNT):
     full, half = divmod(math.floor(scaled * 2), 2)
     icons = ["star-fill"] * full + ["star-half"] * half
     icons += ["star"] * (STAR_COUNT - len(icons))
-    # The spoken value is the real one, not the one the stars had to round to.
-    return {"icons": icons, "rating": round(scaled, 1)}
+    # The spoken value is the real one, not the one the stars had to round to —
+    # and rounded the way the figure printed beside it is. `round` goes to the
+    # even neighbour on an exact half and `floatformat` goes up, so an average of
+    # 3.25 was drawn "3.3" and read aloud "3.2": two members grading a title is
+    # all it takes to land on one.
+    return {"icons": icons, "rating": half_up(scaled)}

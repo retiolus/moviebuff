@@ -180,14 +180,14 @@ class BothSpellingsTests(TestCase):
         # A catalogue composes the rest itself, from the numbers travelling
         # beside the title: it writes a season as "{show} Season {n}" and an
         # episode as "{season} E{n}". Handed the label, it composes on top of it,
-        # and an episode already spelling out S2E7 comes out with another E7 hung
-        # off the end. The label goes on speaking for itself in ``name``.
+        # and an episode already spelling out S02E07 comes out with another E7
+        # hung off the end. The label goes on speaking for itself in ``name``.
         season = tv_ap_object(self.season, "season")
         episode = tv_ap_object(self.episode, "episode")
 
         self.assertEqual(season["name"], "Severance — Cold Harbor")
         self.assertEqual(season["localized_title"], [{"lang": "en", "text": "Cold Harbor"}])
-        self.assertEqual(episode["name"], "Severance S2E7 — Chikhai Bardo")
+        self.assertEqual(episode["name"], "Severance S02E07 — Chikhai Bardo")
         self.assertEqual(episode["title"], "Chikhai Bardo")
 
     def test_a_season_nobody_named_falls_back_to_its_number(self):

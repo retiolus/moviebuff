@@ -21,9 +21,20 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 from django.views.decorators.vary import vary_on_headers
 
-from fedi.services.tv import WIRE_STATE_DISPLAY, tv_ap_object
+from fedi.circle import circle_on, circle_rating, followed_places, led_by
+from fedi.selectors import NO_MARKS, marks_for, note_address
+from fedi.services.tv import WIRE_STATE_DISPLAY, episode_code, tv_ap_object
 from fedi.utils import wants_activitypub
+from fedi.views import acting_actor
 from moviebuff.facts import show_facts
+from moviebuff.pagination import (
+    REVIEWS_PER_PAGE,
+    opening_slice,
+    page_of,
+    paged_render,
+)
+from moviebuff.rating_scopes import rating_scopes
+from moviebuff.viewings import SOURCE_MANUAL
 from movies.utils import tmdb_poster_url
 
 from .forms import TvMarkWatchedForm, TvProgressForm, TvWatchForm
@@ -134,7 +145,7 @@ def tv_show(request, show_id):
 
     watched, total = show_progress(request.user, show)
     state = progress_state(request.user, show)
-    rating_average, rating_graders = member_rating(show)
+    circle = _circle(request, show)
     return render(
         request,
         "tv/show_detail.html",
@@ -150,13 +161,10 @@ def tv_show(request, show_id):
             "progress_total": total,
             "own_log": _own_log(request, show),
             "own_rating": own_rating(request.user, show),
-            "diary": _diary(request, show),
             "history": subject_history(show, request.user),
-            "reviews": _reviews(request, show),
-            "remote_reviews": _remote_reviews(show),
-            **_remote_rating(show),
-            "rating_shown": rating_average,
-            "rating_graders": rating_graders,
+            **_review_slices(request, show, "show", circle["circle"]),
+            **circle,
+            **_ratings(show),
             "ratings_url": reverse("tv_ratings", args=["show", show.id]),
             "more_at": show_more_at(show),
             "facts": show_facts(show),
@@ -187,7 +195,7 @@ def tv_season(request, show_id, season_number):
 
     watched, total = season_progress(request.user, season)
     state = progress_state(request.user, season)
-    rating_average, rating_graders = member_rating(season)
+    circle = _circle(request, season)
     return render(
         request,
         "tv/season_detail.html",
@@ -205,13 +213,10 @@ def tv_season(request, show_id, season_number):
             "progress_total": total,
             "own_log": _own_log(request, season),
             "own_rating": own_rating(request.user, season),
-            "diary": _diary(request, season),
             "history": subject_history(season, request.user),
-            "reviews": _reviews(request, season),
-            "remote_reviews": _remote_reviews(season),
-            **_remote_rating(season),
-            "rating_shown": rating_average,
-            "rating_graders": rating_graders,
+            **_review_slices(request, season, "season", circle["circle"]),
+            **circle,
+            **_ratings(season),
             "ratings_url": reverse("tv_ratings", args=["season", season.id]),
             **tv_rating_strip(season, "season"),
             **_mark_context(request.user, season, state, watched, total),
@@ -227,7 +232,7 @@ def tv_episode(request, episode_id):
     if _wants_ap(request):
         return _ap_document(episode, "episode")
     episode.still_url = tmdb_poster_url(episode.tmdb_still_path, size="w300")
-    rating_average, rating_graders = member_rating(episode)
+    circle = _circle(request, episode)
     return render(
         request,
         "tv/episode_detail.html",
@@ -235,6 +240,7 @@ def tv_episode(request, episode_id):
             "episode": episode,
             "season": episode.season,
             "season_label": _season_label(episode.season),
+            "episode_code": _episode_code(episode),
             "show": episode.season.show,
             "level": "episode",
             "subject_id": episode.id,
@@ -244,13 +250,10 @@ def tv_episode(request, episode_id):
             "not_out": not has_aired(episode),
             "own_log": _own_log(request, episode),
             "own_rating": own_rating(request.user, episode),
-            "diary": list(_diary(request, episode)),
             "history": subject_history(episode, request.user),
-            "reviews": _reviews(request, episode),
-            "remote_reviews": _remote_reviews(episode),
-            **_remote_rating(episode),
-            "rating_shown": rating_average,
-            "rating_graders": rating_graders,
+            **_review_slices(request, episode, "episode", circle["circle"]),
+            **circle,
+            **_ratings(episode),
             "ratings_url": reverse("tv_ratings", args=["episode", episode.id]),
             **tv_rating_strip(episode, "episode"),
             **_mark_context(request.user, episode, None, 0, 0),
@@ -806,7 +809,7 @@ def _season_label(season):
 def _subject_label(subject):
     if isinstance(subject, TvEpisode):
         season = subject.season
-        return f"{season.show.title} · S{season.season_number}E{subject.episode_number}"
+        return f"{season.show.title} · {_episode_code(subject)}"
     if isinstance(subject, TvSeason):
         return f"{subject.show.title} · {_season_label(subject)}"
     return subject.title
@@ -818,8 +821,13 @@ def _episode_code(episode):
     Named apart because it used to be called ``_episode_label`` too, and being the
     later of the two definitions it won: every checkbox on a season's picker read
     "S2E42" where it meant to read the episode's title.
+
+    The spelling itself is not this module's to choose: an episode is written one
+    way on this site — see :func:`fedi.services.tv.episode_code` — and a page that
+    spelled it its own way is how "S2E42" and "S02E42" came to name the same
+    episode on two pages a click apart.
     """
-    return f"S{episode.season.season_number}E{episode.episode_number}"
+    return episode_code(episode.season.season_number, episode.episode_number)
 
 
 def _crumb(subject, label):
@@ -855,25 +863,169 @@ def _own_log(request, subject):
     return logged_watch(subject, request.user) if request.user.is_authenticated else None
 
 
-def _diary(request, subject):
-    return watch_diary(subject, request.user) if request.user.is_authenticated else []
+def _circle(request, subject):
+    """Return what the accounts the reader follows made of this subject.
+
+    Read once and handed to the page whole, because the same answer decides
+    three things: the card in the margin, the order the reviews are drawn in,
+    and the order the peers' marks are drawn in.
+    """
+    circle = circle_on(subject, request.user)
+    average, graders = circle_rating(circle)
+    return {"circle": circle, "circle_average": average, "circle_graders": graders}
 
 
-def _reviews(request, subject):
-    exclude = request.user if request.user.is_authenticated else None
-    return subject_reviews(subject, exclude_user=exclude)
+def _reviews(request, subject, circle):
+    """Return what has been written about a subject, the reader's own leading it.
+
+    Their review used to stand in a section above these called "Your viewings",
+    which is neither what it is nor where it belongs: a review is a review, and
+    the panel beside the list already says the day and the grade. What is theirs
+    about it is what may be done with it, and that travels on the row.
+
+    Behind their own come the accounts they follow, because a review by somebody
+    whose taste the reader knows is the one they came for and it should not be
+    somewhere down a list of strangers.
+    """
+    own = []
+    if request.user.is_authenticated:
+        own = [entry for entry in watch_diary(subject, request.user) if entry.review]
+    written = list(
+        subject_reviews(
+            subject, exclude_user=request.user if request.user.is_authenticated else None
+        )
+    )
+    # Every post in the list, marked in three queries rather than three per row:
+    # a review is a post, and the rows offer what a post offers.
+    marks = marks_for([note_address(entry) for entry in own + written], acting_actor(request))
+    here, _away = followed_places(circle)
+    return [_review_row(entry, marks, own=True) for entry in own] + led_by(
+        [_review_row(entry, marks) for entry in written],
+        here,
+        lambda row: row["user"].username,
+    )
 
 
-def _remote_rating(subject) -> dict:
-    """Return what accounts elsewhere gave this subject, as the page reads it."""
-    average, count = remote_rating(subject)
-    return {"fedi_rating_average": average, "fedi_rating_count": count}
+def _review_row(entry, marks, own=False):
+    """Shape a ``TvWatch`` as one row of a subject's reviews.
+
+    Everybody's row is the same row. The reader's own carries what only they can
+    do with it — correct it, take it back, open the post it published — which the
+    template draws as the strip and the menu every post on this site carries.
+    """
+    profile = getattr(entry.user, "userprofile", None)
+    row = {
+        "id": entry.id,
+        "user": entry.user,
+        "avatar_url": getattr(profile, "avatar_url", "") or "",
+        "watched_date": entry.watched_date,
+        "rating": entry.rating,
+        "review": entry.review,
+        "own": own,
+        **marks.get(note_address(entry), NO_MARKS),
+    }
+    if own:
+        # Where a viewing came from is the member's own business and is said on
+        # their row alone, as it was in the section this replaced.
+        row["source"] = entry.get_source_display() if entry.source != SOURCE_MANUAL else ""
+        row["label"] = _subject_label(entry.subject)
+        # Who may read it, which is a fact about the post and not about the
+        # viewing: only the reader's own row says it, because only they are
+        # deciding anything by it.
+        row["visibility"] = getattr(entry.activity, "visibility", "")
+    return row
 
 
-def _remote_reviews(subject):
-    """Return the marks peers published about ``subject`` as rows to draw."""
+def _review_slices(request, subject, level, circle):
+    """Return the first screenful of each list of reviews, and where the rest lives.
+
+    Both lists ran to whatever had ever been written about the subject. The page
+    now shows a screenful of each and ends on the address of the page holding
+    the whole of it.
+    """
+    reviews, reviews_next = opening_slice(
+        _reviews(request, subject, circle),
+        REVIEWS_PER_PAGE,
+        reverse("tv_reviews", args=[level, subject.id]),
+    )
+    remote, remote_next = opening_slice(
+        _remote_reviews(request, subject, circle),
+        REVIEWS_PER_PAGE,
+        reverse("tv_remote_reviews", args=[level, subject.id]),
+    )
+    return {
+        "reviews": reviews,
+        "reviews_next": reviews_next,
+        "remote_reviews": remote,
+        "remote_reviews_next": remote_next,
+    }
+
+
+def tv_review_page(request, level, subject_id, whose):
+    """Every review of a subject, a screenful at a time.
+
+    The subject's page draws the first screenful of each of its two lists and
+    ends on a link here for the rest. A page and not a bare slice, so that
+    somebody without script follows that link to something; and one list per
+    address, because two paginated lists on one address cannot say which of them
+    a request for more is about.
+    """
+    subject = _get_subject(level, subject_id)
+    circle = circle_on(subject, request.user)
+    mine = whose == "members"
+    rows = _reviews(request, subject, circle) if mine else _remote_reviews(request, subject, circle)
+    page_obj, next_page_url = page_of(request, rows, REVIEWS_PER_PAGE)
+    return paged_render(
+        request,
+        "tv/subject_reviews.html",
+        "tv/components/review_rows.html" if mine else "tv/components/remote_review_rows.html",
+        {
+            "subject": subject,
+            "level": level,
+            "label": _subject_label(subject),
+            "trail": _subject_trail(subject),
+            "whose": whose,
+            "page_obj": page_obj,
+            "next_page_url": next_page_url,
+            "reviews": page_obj.object_list if mine else [],
+            "remote_reviews": [] if mine else page_obj.object_list,
+        },
+    )
+
+
+def _ratings(subject) -> dict:
+    """Return every rating figure a subject's page shows, gathered once.
+
+    The two populations are read apart — members here, accounts elsewhere — and
+    handed to the card both apart and put together, which is the one place that
+    knows how many people stand behind each and so how to weigh them.
+    """
+    here = member_rating(subject)
+    elsewhere = remote_rating(subject)
+    return {
+        "rating_shown": here[0],
+        "rating_graders": here[1],
+        "fedi_rating_average": elsewhere[0],
+        "fedi_rating_count": elsewhere[1],
+        "rating_scopes": rating_scopes(here, elsewhere),
+    }
+
+
+def _remote_reviews(request, subject, circle):
+    """Return the marks peers published about ``subject`` as rows to draw.
+
+    Two addresses each, as every peer's post on this site has: the page this
+    server draws it on, where a reply or a like of ours would hang from, and the
+    original, which is where the conversation around it actually is. Both are
+    read for the whole section at once — one query for the pages and one for the
+    counts, rather than two per row.
+
+    Led, as the members' reviews are, by the accounts the reader follows.
+    """
+    reviews = list(remote_reviews(subject))
+    marks = marks_for((review.ap_id for review in reviews), acting_actor(request))
     rows = []
-    for review in remote_reviews(subject):
+    for review in reviews:
         actor = review.remote_actor
         host, username = actor.host, actor.username
         if host and username:
@@ -882,15 +1034,21 @@ def _remote_reviews(subject):
             profile_url = actor.profile_url or actor.id
         rows.append(
             {
+                # The IRI as well as the handle: a page that leads with the
+                # accounts the reader follows has to recognise one, and a handle
+                # is only unique on the server that issued it.
+                "actor_id": actor.id,
                 "display_name": actor.display_name or username,
                 "handle": f"@{username}@{host}" if host else f"@{username}",
                 "avatar_url": actor.avatar_url,
                 "profile_url": profile_url,
-                "permalink": review.url or review.ap_id,
+                "origin_url": review.url or review.ap_id,
                 "rating": review.rating,
                 "review": review.review,
                 "date": review.published,
                 "state": WIRE_STATE_DISPLAY.get(review.watch_state, ""),
+                **marks.get(review.ap_id, NO_MARKS),
             }
         )
-    return rows
+    _here, away = followed_places(circle)
+    return led_by(rows, away, lambda row: row["actor_id"])

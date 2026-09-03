@@ -13,6 +13,23 @@ from django.core.paginator import Page, Paginator
 from django.shortcuts import render
 from django.utils.cache import patch_vary_headers
 
+# How many reviews a screenful is, wherever reviews are listed. Fewer than a
+# grid of posters holds, because a review is as tall as somebody had to say.
+REVIEWS_PER_PAGE = 10
+
+
+def opening_slice(object_list, per_page, url):
+    """Return a list's first screenful, and the address of the page holding the rest.
+
+    For a list that lives inside a bigger page rather than being one. What
+    continues it is not another slice of the same address — that would redraw
+    everything around it on every screenful, and would leave a reader without
+    script looking at a fragment with no page around it — but a page of its own,
+    which is also an address the whole list can be sent at.
+    """
+    page = Paginator(object_list, per_page).get_page(1)
+    return list(page), f"{url}?page=2" if page.has_next() else ""
+
 
 def page_of(request, object_list, per_page, *, param="page") -> tuple[Page, str]:
     """Return the slice that was asked for, and the URL that continues it.
