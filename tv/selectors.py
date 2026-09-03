@@ -9,6 +9,7 @@ from django.db.models import Count, F, Max, Q
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
+from fedi.services.tv import episode_code
 from moviebuff.shelf_rows import asks_before_retracting
 
 from .models import (
@@ -222,7 +223,7 @@ def _under(subject, *, on="", episodes=True):
 def _entry_label(subject):
     """How a row names the thing it is about, read from a page one level up."""
     if isinstance(subject, TvEpisode):
-        return f"S{subject.season.season_number}E{subject.episode_number}"
+        return episode_code(subject.season.season_number, subject.episode_number)
     if isinstance(subject, TvSeason):
         return subject.name or f"Season {subject.season_number}"
     return subject.title

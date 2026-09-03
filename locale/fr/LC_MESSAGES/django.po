@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-03 07:37+0200\n"
+"POT-Creation-Date: 2026-09-03 22:15+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -2989,11 +2989,6 @@ msgstr "%(watched)s sur %(total)s vus"
 #: tv/templates/tv/components/season_row.html
 msgid "All episodes watched"
 msgstr "Tous les épisodes vus"
-
-#: tv/templates/tv/episode_detail.html
-#, python-format
-msgid "S%(s)sE%(e)s"
-msgstr "S%(s)sE%(e)s"
 
 #: tv/templates/tv/episode_detail.html
 #, python-format

@@ -266,7 +266,7 @@ def tv_subject_label(subject, level) -> str:
     if level == "season":
         name = subject.name or f"Season {subject.season_number}"
         return f"{show.title} — {name}"
-    episode_tag = f"S{subject.season.season_number}E{subject.episode_number}"
+    episode_tag = episode_code(subject.season.season_number, subject.episode_number)
     label = f"{show.title} {episode_tag}"
     return f"{label} — {subject.name}" if subject.name else label
 

@@ -149,7 +149,7 @@ class TvTrailTests(TestCase):
         )
 
     def test_an_episode_names_both_its_season_and_its_show(self):
-        # The whole fault in one page: the trail said "Season 1 › S1E1" and
+        # The whole fault in one page: the trail said "Season 1 › S01E01" and
         # nothing on it could tell you which series that was.
         response = self.client.get(self.episode.get_absolute_url())
 
@@ -159,7 +159,7 @@ class TvTrailTests(TestCase):
                 ("Search", reverse("search")),
                 ("Game of Thrones", self.show.get_absolute_url()),
                 ("Season 1", self.season.get_absolute_url()),
-                ("S1E1", None),
+                ("S01E01", None),
             ],
         )
 
@@ -189,7 +189,7 @@ class TvTrailTests(TestCase):
 
         self.assertEqual(
             [label for label, _ in trail_of(response)],
-            ["Search", "Game of Thrones", "Season 1", "S1E1", "Log"],
+            ["Search", "Game of Thrones", "Season 1", "S01E01", "Log"],
         )
 
 

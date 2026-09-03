@@ -21,7 +21,7 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 from django.views.decorators.vary import vary_on_headers
 
-from fedi.services.tv import WIRE_STATE_DISPLAY, tv_ap_object
+from fedi.services.tv import WIRE_STATE_DISPLAY, episode_code, tv_ap_object
 from fedi.utils import wants_activitypub
 from moviebuff.facts import show_facts
 from movies.utils import tmdb_poster_url
@@ -235,6 +235,7 @@ def tv_episode(request, episode_id):
             "episode": episode,
             "season": episode.season,
             "season_label": _season_label(episode.season),
+            "episode_code": _episode_code(episode),
             "show": episode.season.show,
             "level": "episode",
             "subject_id": episode.id,
@@ -806,7 +807,7 @@ def _season_label(season):
 def _subject_label(subject):
     if isinstance(subject, TvEpisode):
         season = subject.season
-        return f"{season.show.title} · S{season.season_number}E{subject.episode_number}"
+        return f"{season.show.title} · {_episode_code(subject)}"
     if isinstance(subject, TvSeason):
         return f"{subject.show.title} · {_season_label(subject)}"
     return subject.title
@@ -818,8 +819,13 @@ def _episode_code(episode):
     Named apart because it used to be called ``_episode_label`` too, and being the
     later of the two definitions it won: every checkbox on a season's picker read
     "S2E42" where it meant to read the episode's title.
+
+    The spelling itself is not this module's to choose: an episode is written one
+    way on this site — see :func:`fedi.services.tv.episode_code` — and a page that
+    spelled it its own way is how "S2E42" and "S02E42" came to name the same
+    episode on two pages a click apart.
     """
-    return f"S{episode.season.season_number}E{episode.episode_number}"
+    return episode_code(episode.season.season_number, episode.episode_number)
 
 
 def _crumb(subject, label):

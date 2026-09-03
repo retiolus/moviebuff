@@ -1,14 +1,13 @@
 {% extends 'moviebuff/base.html' %}
 {% load i18n static trail %}
 
-{% block page_title %}{{ show.title }} · S{{ season.season_number }}E{{ episode.episode_number }}{% endblock %}
+{% block page_title %}{{ show.title }} · {{ episode_code }}{% endblock %}
 
 {% block breadcrumb %}
 {% translate "Search" as search_label %}
 {% url 'search' as search_url %}
-{% blocktranslate asvar episode_label with s=season.season_number e=episode.episode_number %}S{{ s }}E{{ e }}{% endblocktranslate %}
 {% crumbs search_url search_label show.get_absolute_url show.title season.get_absolute_url season_label as ancestors %}
-{% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current=episode_label %}
+{% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current=episode_code %}
 {% endblock %}
 
 {% block head_extra %}<link href="{% static 'tv/tv.css' %}" rel="stylesheet">{% endblock %}
@@ -21,7 +20,7 @@
       {% comment %}The show and the season are both steps of the trail above;
       this line was what stood in for a trail that could hold neither.{% endcomment %}
       <h1 class="tv-title h2 mb-3">
-        <span class="tv-episode-tag text-secondary">S{{ season.season_number }}E{{ episode.episode_number }}</span>
+        <span class="tv-episode-tag text-secondary">{{ episode_code }}</span>
         {% if episode.name %}{{ episode.name }}{% else %}{% blocktranslate with number=episode.episode_number %}Episode {{ number }}{% endblocktranslate %}{% endif %}
       </h1>
 

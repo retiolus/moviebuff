@@ -69,7 +69,7 @@ class HistoryReadsDownwardsTests(TestCase):
         # The run reaches this page because one of its ticks is this episode, and
         # it is folded to that tick alone.
         self.assertEqual([row["kind"] for row in rows], ["session"])
-        self.assertEqual([child["label"] for child in rows[0]["children"]], ["S1E1"])
+        self.assertEqual([child["label"] for child in rows[0]["children"]], ["S01E01"])
 
     def test_nothing_of_another_series_ever_reaches_the_page(self):
         other = TvShow.objects.create(tmdb_id=2, title="Twin Peaks")
@@ -114,7 +114,7 @@ class GesturesNotWritesTests(TestCase):
         set_watched(self.user, self.season, episodes_watched=self.episodes)
         TvWatch.objects.filter(user=self.user, episode=self.episodes[2]).update(rating=5.0)
         rows = self.rows(self.show)
-        graded = [row for row in rows if row["label"] == "S1E3"]
+        graded = [row for row in rows if row["label"] == "S01E03"]
         self.assertEqual(len(graded), 1)
         self.assertEqual(graded[0]["rating"], 5.0)
 
@@ -123,7 +123,7 @@ class GesturesNotWritesTests(TestCase):
         TvWatch.objects.create(
             user=self.user, episode=self.episodes[0], watched_date=timezone.now()
         )
-        self.assertEqual([row["label"] for row in self.rows(self.show)], ["S1E1"])
+        self.assertEqual([row["label"] for row in self.rows(self.show)], ["S01E01"])
 
     def test_a_standing_and_an_intention_each_show_at_their_own_level(self):
         set_watchlist(self.user, self.season)
@@ -246,7 +246,7 @@ class TheHistoryNeverReadsUpwardTests(TestCase):
     def test_an_episode_swept_in_by_a_season_mark_still_has_a_history(self):
         set_watched(self.user, self.s1, episodes_watched=self.e1)
         rows = subject_history(self.e1[0], self.user)
-        self.assertEqual([row["label"] for row in rows], ["S1E1"])
+        self.assertEqual([row["label"] for row in rows], ["S01E01"])
 
     def test_a_run_wears_the_badge_it_actually_reached(self):
         # Two episodes of a three-episode season is a run under way, not a season
