@@ -97,11 +97,12 @@ class WatchSessionTests(TestCase):
         self.assertEqual(self.note()["tv"]["type"], "season")
         self.assertIn("Watched S01E01–E02 of", self.note()["content"])
 
-    def test_a_run_across_two_seasons_is_about_the_series(self):
+    def test_a_run_never_climbs_past_the_season_it_is_on(self):
         quick_watch(self.user, self.e1[0])
         quick_watch(self.user, self.e2[0])
-        self.assertEqual(self.session().level, "show")
-        self.assertEqual(self.note()["tv"]["type"], "show")
+        self.assertFalse(TvWatchSession.objects.filter(user=self.user, show__isnull=False).exists())
+        said = {note.payload["object"]["tv"]["type"] for note in self.notes()}
+        self.assertEqual(said, {"episode"})
 
     def test_finishing_a_season_inside_the_run_says_so(self):
         for episode in self.e1:
@@ -212,6 +213,82 @@ class WatchSessionTests(TestCase):
             TvWatchSession.objects.filter(user=self.user, closed_at__isnull=True).count(), 1
         )
 
+    # --- The season boundary ends a run -------------------------------------
+
+    def open_run(self):
+        return TvWatchSession.objects.get(user=self.user, closed_at__isnull=True)
+
+    def test_crossing_into_another_season_ends_the_run_there(self):
+        for episode in self.e1:
+            quick_watch(self.user, episode)
+
+        quick_watch(self.user, self.e2[0])
+
+        self.assertEqual(TvWatchSession.objects.filter(user=self.user).count(), 2)
+        self.assertEqual(self.notes().count(), 2)
+
+    def test_a_season_left_part_way_ends_its_run_just_the_same(self):
+        # The season behind was not finished and is not required to be: what was
+        # said about it was "as far as I got", and that is still a sentence the
+        # next season must not rewrite.
+        quick_watch(self.user, self.e1[0])
+
+        quick_watch(self.user, self.e2[0])
+
+        self.assertEqual(TvWatchSession.objects.filter(user=self.user).count(), 2)
+        self.assertEqual(self.notes().count(), 2)
+
+    def test_the_season_behind_keeps_the_post_that_said_so(self):
+        for episode in self.e1:
+            quick_watch(self.user, episode)
+        activity = self.notes().get()
+        said_then = activity.payload["object"]["id"]
+
+        quick_watch(self.user, self.e2[0])
+
+        activity.refresh_from_db()
+        said = activity.payload["object"]
+        self.assertEqual(said["id"], said_then)
+        self.assertEqual(said["watchState"], "complete")
+        self.assertIn("Finished", said["content"])
+        self.assertEqual(said["tv"]["type"], "season")
+        self.assertEqual(said["tv"]["season_number"], 1)
+
+    def test_the_next_season_starts_a_run_of_its_own(self):
+        for episode in self.e1:
+            quick_watch(self.user, episode)
+
+        quick_watch(self.user, self.e2[0])
+
+        run = self.open_run()
+        self.assertEqual(run.episode_id, self.e2[0].pk)
+        self.assertEqual(run.ticks.count(), 1)
+        closed = TvWatchSession.objects.get(user=self.user, closed_at__isnull=False)
+        self.assertEqual(closed.season_id, self.s1.pk)
+
+    def test_the_new_run_gathers_the_rest_of_the_evening(self):
+        for episode in self.e1 + self.e2:
+            quick_watch(self.user, episode)
+
+        self.assertEqual(self.notes().count(), 2)
+        run = self.open_run()
+        self.assertEqual(run.season_id, self.s2.pk)
+        said = run.activity.payload["object"]
+        self.assertEqual(said["watchState"], "complete")
+        self.assertIn("Finished", said["content"])
+
+    def test_going_back_to_the_season_behind_is_a_run_of_its_own_again(self):
+        # Bouncing between seasons is not one evening either. Each crossing ends
+        # what was open, whichever direction it goes in.
+        quick_watch(self.user, self.e1[0])
+        quick_watch(self.user, self.e2[0])
+
+        quick_watch(self.user, self.e1[1])
+
+        self.assertEqual(TvWatchSession.objects.filter(user=self.user).count(), 3)
+        self.assertEqual(self.notes().count(), 3)
+        self.assertEqual(self.open_run().episode_id, self.e1[1].pk)
+
     # --- Saying something about one episode --------------------------------
 
     def test_a_graded_episode_leaves_the_run_and_speaks_for_itself(self):
@@ -303,9 +380,18 @@ class WhichEpisodesTheEveningCoveredTests(TestCase):
         self.watch(self.e1[:2] + self.e1[4:9])
         self.assertIn("Watched S01E01–E02, S01E05–E09 of", self.note()["content"])
 
-    def test_a_run_that_crosses_a_season_says_which_season(self):
+    def test_a_run_stops_at_the_season_it_is_on(self):
+        # The stretches never cross a season, because a run never does: the two
+        # halves of this evening are two runs, and each says its own numbers.
         self.watch(self.e1[18:] + self.e2[:2])
-        self.assertIn("Watched S01E19–E20, S02E01–E02 of", self.note()["content"])
+        said = [
+            activity.payload["object"]["content"]
+            for activity in FediActivity.objects.filter(
+                payload__object__watchState__isnull=False
+            ).order_by("pk")
+        ]
+        self.assertIn("Watched S01E19–E20 of", said[0])
+        self.assertIn("Watched S02E01–E02 of", said[1])
 
     def test_an_evening_in_too_many_pieces_gives_the_count_instead(self):
         self.watch([self.e1[0], self.e1[2], self.e1[4], self.e1[6]])
