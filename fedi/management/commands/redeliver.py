@@ -81,7 +81,9 @@ class Command(BaseCommand):
             delivery.retry_count = 0
             delivery.next_backoff_s = None
             delivery.save(update_fields=["status", "retry_count", "next_backoff_s"])
-            deliver_activity.delay(delivery.activity_id, delivery.follower_id)
+            # This row and no other: re-driving the pile and writing the answer
+            # onto whichever row came first is what stranded these to begin with.
+            deliver_activity.delay(delivery.activity_id, delivery.follower_id, delivery.id)
             log_evt(
                 "delivery.redriven",
                 delivery_id=delivery.id,

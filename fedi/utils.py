@@ -967,11 +967,13 @@ def enqueue_fanout(activity: FediActivity) -> int:
             except Exception as exc:  # pragma: no cover - delivery errors
                 log_evt("fanout.enqueue.error", follower_id=f.id, error=str(exc))
         else:
-            FediDelivery.objects.create(activity=activity, follower=f)
+            delivery = FediDelivery.objects.create(activity=activity, follower=f)
             try:
                 from .tasks import deliver_activity
 
-                deliver_activity.delay(activity.id, f.id)
+                # Named outright, because an activity that has been rewritten
+                # has a row per fanout and only this one is about this send.
+                deliver_activity.delay(activity.id, f.id, delivery.id)
             except Exception as exc:  # pragma: no cover - delivery errors
                 log_evt("fanout.enqueue.error", follower_id=f.id, error=str(exc))
             created += 1
