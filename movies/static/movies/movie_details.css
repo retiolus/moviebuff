@@ -168,25 +168,3 @@
     height: 2.5rem;
     object-fit: cover;
 }
-
-/* The strip under one's own review: the same controls a post carries in a feed,
-   in the same glyphs and one size down, pulled back by a control's own padding
-   so the first glyph lines up with the words above it rather than sitting in
-   from them. */
-.movie-review-acts {
-    display: flex;
-    align-items: center;
-    gap: 0.15rem;
-    margin-left: -0.45rem;
-}
-
-/* Each control is its own form, so that it still works as one without script. */
-.movie-review-acts form {
-    margin: 0;
-}
-
-/* The menu is one of the controls in the strip, not a block under them. */
-.movie-review-acts .menu-disclosure {
-    display: flex;
-    margin-left: auto;
-}

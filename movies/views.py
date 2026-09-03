@@ -8,9 +8,10 @@ from django.utils import formats, timezone
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
-from fedi.selectors import posted_facts
+from fedi.selectors import NO_MARKS, marks_for, note_address
 from fedi.services.movies import movie_ap_object
 from fedi.utils import wants_activitypub
+from fedi.views import acting_actor
 from moviebuff.facts import movie_facts
 from moviebuff.pagination import page_of, paged_render
 from moviebuff.rating_scopes import rating_scopes
@@ -55,7 +56,7 @@ def movie_details(request, movie_id):
     watchlist_asks = False
     on_lists = []
     diary = []
-    own_reviews = []
+    own_written = []
     history = []
     last_rating = None
     own_log = None
@@ -76,14 +77,22 @@ def movie_details(request, movie_id):
         # second time what the panel beside it says — the day, the grade — and
         # called a review a viewing. What is actually theirs about it is the
         # handful of things they can do with it, and those travel on the row.
-        own_reviews = [_review_row(entry, own=True) for entry in diary if entry.review]
+        own_written = [entry for entry in diary if entry.review]
         history = movie_history(movie, request.user)
 
-    reviews = own_reviews + [
-        _review_row(entry)
-        for entry in movie_reviews(
-            movie, exclude_user=request.user if request.user.is_authenticated else None
-        )
+    written = list(
+        movie_reviews(movie, exclude_user=request.user if request.user.is_authenticated else None)
+    )
+    from_peers = list(federated_reviews(movie))
+    # Every post drawn on this page, marked in three queries rather than three
+    # per row: a review is a post, and the rows offer what a post offers.
+    marks = marks_for(
+        [note_address(entry) for entry in own_written + written]
+        + [entry.ap_id for entry in from_peers],
+        acting_actor(request),
+    )
+    reviews = [_review_row(entry, marks, own=True) for entry in own_written] + [
+        _review_row(entry, marks) for entry in written
     ]
 
     average, rating_count = member_rating(movie)
@@ -110,7 +119,7 @@ def movie_details(request, movie_id):
             "member_rating_average": average,
             "member_rating_count": rating_count,
             "rating_scopes": scopes,
-            "fedi_reviews": [_remote_review_row(entry) for entry in federated_reviews(movie)],
+            "fedi_reviews": _remote_review_rows(from_peers, marks),
             "fedi_rating_average": fedi_average,
             "fedi_rating_count": fedi_rating_count,
             "ratings_url": reverse("movie_ratings", args=[movie.id]),
@@ -139,13 +148,13 @@ def movie_ratings(request, movie_id):
     )
 
 
-def _review_row(entry, own=False):
+def _review_row(entry, marks, own=False):
     """Shape a ``Watched`` entry as one row of the movie's reviews.
 
-    Everybody's row is the same row. The reader's own carries what only they can
-    do with it — correct it, take it back, open the post it published — and the
-    template draws that as the strip and the menu every post on this site
-    carries, rather than as a line of federation facts.
+    Everybody's row is the same row, and every row is a post: it carries the
+    strip a post carries in a feed — a like, an answer, a boost — and the menu
+    beside it. What the reader's own adds is what only they may do with it,
+    which is correcting it and taking it back.
     """
     profile = getattr(entry.user, "userprofile", None)
     row = {
@@ -156,31 +165,45 @@ def _review_row(entry, own=False):
         "rating": entry.rating,
         "review": entry.review,
         "own": own,
+        **marks.get(note_address(entry), NO_MARKS),
     }
     if own:
         # A viewing old enough to have been read is taken back on a page that
         # asks what becomes of its post; a slip of the last hour goes in one
         # press. See :func:`moviebuff.shelf_rows.asks_before_retracting`.
         row["asks"] = asks_before_retracting(entry)
-        row.update(posted_facts(entry))
+        # Who may read it, which is a fact about the post and not about the
+        # viewing: only the reader's own row says it, because only they are
+        # deciding anything by it.
+        row["visibility"] = getattr(entry.activity, "visibility", "")
     return row
 
 
-def _remote_review_row(entry):
-    """Shape a review read from a peer for the movie page."""
-    actor = entry.remote_actor
-    return {
-        "handle": f"@{actor.username}@{actor.host}",
-        "display_name": actor.display_name or actor.username,
-        "avatar_url": actor.avatar_url,
-        "profile_url": reverse("remote_profile", args=[actor.host, actor.username]),
-        "rating": entry.rating,
-        "review": entry.review,
-        # A peer only tells us when it was watched if it says so; the date the
-        # note was published stands in, rather than showing nothing.
-        "date": entry.watched_date or entry.published,
-        "permalink": entry.url or entry.ap_id,
-    }
+def _remote_review_rows(entries, marks):
+    """Shape the reviews peers published about a movie as rows to draw.
+
+    Two addresses each, as every peer's post on this site has: the page this
+    server draws it on, where a reply or a like of ours hangs from, and the
+    original, which is where the conversation around it actually is.
+    """
+    return [
+        {
+            "handle": f"@{entry.remote_actor.username}@{entry.remote_actor.host}",
+            "display_name": entry.remote_actor.display_name or entry.remote_actor.username,
+            "avatar_url": entry.remote_actor.avatar_url,
+            "profile_url": reverse(
+                "remote_profile", args=[entry.remote_actor.host, entry.remote_actor.username]
+            ),
+            "rating": entry.rating,
+            "review": entry.review,
+            # A peer only tells us when it was watched if it says so; the date the
+            # note was published stands in, rather than showing nothing.
+            "date": entry.watched_date or entry.published,
+            "origin_url": entry.url or entry.ap_id,
+            **marks.get(entry.ap_id, NO_MARKS),
+        }
+        for entry in entries
+    ]
 
 
 @login_required

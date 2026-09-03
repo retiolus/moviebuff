@@ -1,7 +1,6 @@
 """What the movie page shows about a movie, its ratings and its reviews."""
 
 import datetime
-import uuid
 
 from django.contrib.auth.models import User
 from django.template.defaultfilters import floatformat
@@ -9,7 +8,7 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from fedi.models import FediActivity, FediRemoteActor, FediRemoteReview
+from fedi.models import FediRemoteActor, FediRemoteReview
 from fedi.utils_actor import ensure_activitypub_identity
 from moviebuff.shelf_rows import CORRECTION_WINDOW
 from movies.models import Watched, Watchlist
@@ -126,8 +125,9 @@ class MoviePageTests(TestCase):
 
     def test_a_review_that_carries_no_address_offers_no_way_into_a_conversation(self):
         # A row written before this server kept the address of what it published,
-        # or one an import wrote: the strip carries the correction and nothing
-        # else, rather than a dead link into a conversation nobody can open.
+        # or one an import wrote: there is no post to like, answer or boost, so
+        # the row offers the menu alone rather than three controls that would
+        # answer nothing.
         entry = Watched.objects.create(
             user=self.user, movie=self.movie, watched_date=timezone.now(), review="Quiet."
         )
@@ -247,52 +247,35 @@ class MovieDetailsWatchedTests(TestCase):
         self.assertContains(response, "bi-eye-fill state-ink-watched")
         self.assertContains(response, "bi-bookmark-fill state-ink-watchlist")
 
-    def publish(self, watched):
-        """Give a viewing the note it would have published, and return its address."""
-        note_id = f"https://example.com/notes/{uuid.uuid4()}"
-        payload = {
-            "@context": ["https://www.w3.org/ns/activitystreams"],
-            "id": f"https://example.com/activity/{uuid.uuid4()}",
-            "type": "Create",
-            "actor": self.actor.actor_id,
-            "object": {
-                "id": note_id,
-                "type": "Note",
-                "content": watched.review,
-                "url": f"https://example.com/movies/details/{self.movie.id}",
-            },
-        }
-        watched.activity = FediActivity.objects.create(
-            actor=self.actor, ap_id=payload["id"], type="Create", payload=payload
-        )
-        watched.ap_object_id = note_id
-        watched.save()
-        return note_id
-
-    def test_the_own_review_carries_its_reply_count(self):
+    def test_a_review_carries_the_band_a_post_carries(self):
+        # Logging publishes a note, and the row draws what a card draws under
+        # one: a like, an answer, a boost, each a glyph and a count, with the
+        # words there for whoever cannot see them. What it replaced was a line
+        # of prose — an age, a permalink, a count, the word "Public" — run
+        # together with bullets under the review.
         watched = Watched.objects.create(
             user=self.user,
             movie=self.movie,
             watched_date=timezone.now(),
             review="Nice",
         )
-        note_id = self.publish(watched)
+        watched.refresh_from_db()
+        self.assertTrue(watched.ap_object_id)
 
         response = self.client.get(reverse("movie_details", args=[self.movie.id]))
 
-        # The count is a glyph and a number, as every count on the site is, and
-        # the words are there for whoever cannot see it. What it replaced was a
-        # line of prose — an age, a permalink, a count, the word "Public" — run
-        # together with bullets under the review.
         self.assertContains(response, "0 replies")
-        self.assertContains(response, f'href="{note_id}"')
+        self.assertContains(response, 'class="activity-action activity-like')
+        self.assertContains(response, 'class="activity-action activity-boost')
+        # The day it was watched is the way into the post, as the moment on a
+        # card is, and the menu beside it offers the same address.
+        self.assertContains(response, f'href="{watched.ap_object_id}"')
         self.assertNotContains(response, "Permalink")
 
     def test_an_old_published_review_is_taken_back_on_the_page_that_asks(self):
         watched = Watched.objects.create(
             user=self.user, movie=self.movie, watched_date=timezone.now(), review="Said."
         )
-        self.publish(watched)
         Watched.objects.filter(pk=watched.pk).update(
             created_at=timezone.now() - CORRECTION_WINDOW - datetime.timedelta(minutes=1)
         )
