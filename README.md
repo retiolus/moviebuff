@@ -44,6 +44,17 @@ A viewing logged here is an ordinary post — it travels, and it stays yours.
   behind it. The last one weighs the other two by that count rather than
   averaging two averages, so one grader on a quiet server cannot outweigh a room
   full of members here.
+- **What the people you follow made of it.** Beside those figures, a card
+  naming everyone you follow who has touched this title: where it stands for
+  them, the grade they gave, and on a series how far in they have got. Their
+  reviews lead the lists below, and each such row says why it is at the top.
+  Mutual follows come first — the closest thing here to a friend. How far
+  somebody is into a series is the furthest episode they marked and never a
+  fraction: only this server's own members have every tick recorded here, and
+  an outbox is not a register.
+- **Reviews arrive a screenful at a time.** A title's page shows the first of
+  what members wrote and the first of what other servers said; the whole of
+  either is a page of its own, which is also an address worth sending.
 - **One feed, three ways to read it.** The accounts you follow, everyone
   posting on this server, or every server this one has heard from — that last
   one holding what reached us from anywhere, followed or not. Your own posts
