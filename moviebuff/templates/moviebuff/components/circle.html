@@ -1,0 +1,73 @@
+{% load i18n movie_tags %}
+{% comment %}
+Which of the accounts a reader follows have touched this title, and what they
+made of it. Takes `circle`, as `fedi.circle.circle_on` shapes it, and the pair
+`circle_average` / `circle_graders` that `circle_rating` returns. Shared, so a
+film and all three levels of a series say it the same way.
+
+One line each: the face, the name, the badge saying where the title stands for
+them, their grade, and — under a series — the furthest episode they have marked.
+Not their words. Those are a section of the page under a heading of their own,
+because a review is something to read and a badge is something to glance at, and
+saying both here would be the duplication every other panel on this page avoids.
+
+The grade at the foot is theirs alone and is deliberately not a fourth column of
+the ratings card above: those three are one population split in two and put back
+together, while these people are scattered through both halves of it. It is
+withheld below two graders — an average of one person is that person's grade
+said twice, and it is already on their row.
+
+Drawn only when somebody is on it. A reader who follows nobody, or nobody who
+has touched this title, gets no card rather than a card saying so: on a young
+server that is almost every title, and a block that is empty by default is one
+readers learn to skip before it has ever had anything to say.
+
+Mutual follows lead, and say so. It is the closest this site has to a friend,
+and an order that explains itself nowhere reads as no order at all.
+{% endcomment %}
+{% if circle %}
+<section class="card mt-3" aria-labelledby="circle-title">
+  <div class="card-body">
+    {% comment %}The feed's own name for exactly this population, so a reader
+    learns it once rather than twice.{% endcomment %}
+    <h2 id="circle-title" class="circle-title mb-3">{% translate "Accounts you follow" %}</h2>
+    <ul class="circle-list list-unstyled mb-0">
+      {% for row in circle %}
+        <li class="circle-row">
+          {% if row.avatar %}
+            <img src="{{ row.avatar }}" class="circle-avatar rounded-circle" alt=""
+                 width="32" height="32" loading="lazy">
+          {% else %}
+            <span class="circle-avatar circle-avatar-none rounded-circle" aria-hidden="true"><i class="bi bi-person"></i></span>
+          {% endif %}
+          <div class="circle-who">
+            <span class="circle-name">
+              {% if row.url %}<a href="{{ row.url }}">{{ row.name }}</a>{% else %}{{ row.name }}{% endif %}
+              {% if row.mutual %}
+                <i class="bi bi-arrow-left-right circle-mutual" aria-hidden="true"></i>
+                <span class="visually-hidden">{% translate "Follows you back" %}</span>
+              {% endif %}
+            </span>
+            {% if not row.is_local %}<span class="circle-handle">{{ row.handle }}</span>{% endif %}
+            {% if row.reached %}
+              <span class="circle-reached">{% blocktranslate with episode=row.reached %}up to {{ episode }}{% endblocktranslate %}</span>
+            {% endif %}
+          </div>
+          <div class="circle-said">
+            {% include 'moviebuff/partials/state_badge.html' with state=row.state %}
+            {% if row.rating is not None %}{% stars row.rating %}{% endif %}
+          </div>
+        </li>
+      {% endfor %}
+    </ul>
+    {% if circle_average is not None %}
+      {% comment %}No plural arm: the figure is withheld below two graders, so
+      the singular one would be a sentence nobody can reach.{% endcomment %}
+      <p class="circle-average mb-0">
+        <span class="circle-average-value">{{ circle_average|floatformat:1 }}</span><span class="circle-average-scale">/5</span>
+        <span class="circle-average-graders">{% blocktranslate with counter=circle_graders %}{{ counter }} of them rated it{% endblocktranslate %}</span>
+      </p>
+    {% endif %}
+  </div>
+</section>
+{% endif %}

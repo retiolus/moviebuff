@@ -11,8 +11,6 @@ kind on one page and as two on the next.{% endcomment %}
 {% if fedi_reviews %}
 <section class="mt-4" aria-labelledby="movie-remote-reviews-title">
   <h2 id="movie-remote-reviews-title" class="movie-section-title mb-2">{% translate "From other servers" %}</h2>
-  {% for review in fedi_reviews %}
-    {% include 'movies/components/remote_review_row.html' %}
-  {% endfor %}
+  {% include 'movies/components/remote_review_rows.html' with next_page_url=fedi_reviews_next %}
 </section>
 {% endif %}

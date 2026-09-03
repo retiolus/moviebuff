@@ -5,8 +5,6 @@ nothing extra. Takes `remote_reviews` — the list tv.views built.{% endcomment 
 {% if remote_reviews %}
 <section class="mt-4" aria-labelledby="tv-remote-reviews-title">
   <h2 id="tv-remote-reviews-title" class="tv-section-title mb-2">{% translate "From other servers" %}</h2>
-  {% for review in remote_reviews %}
-    {% include 'tv/components/remote_review_row.html' %}
-  {% endfor %}
+  {% include 'tv/components/remote_review_rows.html' with next_page_url=remote_reviews_next %}
 </section>
 {% endif %}

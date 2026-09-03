@@ -25,6 +25,12 @@ the copy here, which is where a reply or a like of ours hangs from.
       that gathers several is exactly where telling them apart matters.
       {% endcomment %}
       <span class="text-secondary">{{ review.handle }}</span>
+      {% if review.followed %}
+        {% comment %}Why this row is above the others: the reader follows whoever
+        wrote it. Said on the row because the order alone says nothing.{% endcomment %}
+        <i class="bi bi-person-check review-followed" aria-hidden="true"></i>
+        <span class="visually-hidden">{% translate "You follow them" %}</span>
+      {% endif %}
       {% if review.rating is not None %}{% stars review.rating %}{% endif %}
       {% comment %}The day it was written, and the way into the copy this server
       holds — the one thing on a row that names this post and nothing else, as

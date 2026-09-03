@@ -83,9 +83,7 @@ trail back up to here.{% endcomment %}
           {% endcomment %}
           <section class="mt-5" aria-labelledby="tv-reviews-title">
             <h2 id="tv-reviews-title" class="tv-section-title mb-2">{% translate "Reviews" %}</h2>
-            {% for review in reviews %}
-              {% include 'tv/components/review_row.html' %}
-            {% endfor %}
+            {% include 'tv/components/review_rows.html' with next_page_url=reviews_next %}
             {% if not reviews and not remote_reviews %}
               <p class="text-secondary py-3 mb-0">{% translate "No one has reviewed this yet." %}</p>
             {% endif %}
@@ -95,6 +93,7 @@ trail back up to here.{% endcomment %}
 
         <div class="col-12 col-lg-4 order-1 order-lg-2">
           {% include 'tv/components/log_card.html' %}
+          {% include 'moviebuff/components/circle.html' %}
           {% include 'tv/components/rating_summary.html' %}
           {% include 'moviebuff/components/media_facts.html' %}
         </div>

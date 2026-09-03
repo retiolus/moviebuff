@@ -8,8 +8,9 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from fedi.models import FediRemoteActor, FediRemoteReview
+from fedi.models import FediFollowing, FediRemoteActor, FediRemoteReview
 from fedi.utils_actor import ensure_activitypub_identity
+from moviebuff.pagination import REVIEWS_PER_PAGE
 from moviebuff.shelf_rows import CORRECTION_WINDOW
 from movies.models import Watched, Watchlist
 from movies.selectors import member_rating, movie_history, movie_reviews
@@ -385,3 +386,197 @@ class StarsTests(TestCase):
         for average in (3.25, 4.25, 2.15, 3.75):
             with self.subTest(average=average):
                 self.assertEqual(str(stars(average)["rating"]), floatformat(average, 1))
+
+
+class TheBlockOfAccountsYouFollowTests(TestCase):
+    """What the film's page says about the people the reader follows."""
+
+    def setUp(self):
+        self.movie = complete_movie()
+        self.url = reverse("movie_details", args=[self.movie.id])
+        self.reader = self._member("alice")
+        self.client.login(username="alice", password="pass-for-tests")
+
+    def _member(self, username):
+        user = User.objects.create_user(username, password="pass-for-tests")
+        ensure_activitypub_identity(user, expose=True)
+        return user
+
+    def _followed(self, username):
+        user = self._member(username)
+        FediFollowing.objects.create(
+            actor=self.reader.fediactor,
+            remote_actor_id=user.fediactor.actor_id,
+            state=FediFollowing.ACCEPTED,
+        )
+        return user
+
+    def _body(self):
+        return self.client.get(self.url).content.decode()
+
+    def test_the_block_names_somebody_the_reader_follows(self):
+        bob = self._followed("bob")
+        Watched.objects.create(user=bob, movie=self.movie, watched_date=timezone.now(), rating=4.0)
+
+        block = self._body().split('id="circle-title"')[1]
+
+        self.assertIn("bob", block)
+
+    def test_there_is_no_block_when_nobody_the_reader_follows_has_touched_it(self):
+        stranger = self._member("stranger")
+        Watched.objects.create(user=stranger, movie=self.movie, watched_date=timezone.now())
+
+        self.assertNotIn('id="circle-title"', self._body())
+
+    def test_a_visitor_who_is_not_signed_in_gets_no_block(self):
+        bob = self._followed("bob")
+        Watched.objects.create(user=bob, movie=self.movie, watched_date=timezone.now())
+        self.client.logout()
+
+        self.assertNotIn('id="circle-title"', self._body())
+
+    def test_a_followed_members_review_leads_the_others(self):
+        stranger = self._member("stranger")
+        Watched.objects.create(
+            user=stranger, movie=self.movie, watched_date=timezone.now(), review="By a stranger."
+        )
+        bob = self._followed("bob")
+        Watched.objects.create(
+            user=bob, movie=self.movie, watched_date=timezone.now(), review="By somebody I follow."
+        )
+
+        body = self._body()
+
+        self.assertLess(body.index("By somebody I follow."), body.index("By a stranger."))
+
+    def test_a_followed_peers_review_leads_the_other_servers(self):
+        def peer(username, review):
+            actor = FediRemoteActor.objects.create(
+                id=f"https://peer.example/users/{username}",
+                username=username,
+                host="peer.example",
+            )
+            FediRemoteReview.objects.create(
+                ap_id=f"https://peer.example/notes/{username}",
+                remote_actor=actor,
+                movie=self.movie,
+                review=review,
+                url=f"https://peer.example/notes/{username}",
+            )
+            return actor
+
+        peer("carol", "By a stranger elsewhere.")
+        followed = peer("dana", "By somebody I follow elsewhere.")
+        FediFollowing.objects.create(
+            actor=self.reader.fediactor,
+            remote_actor_id=followed.id,
+            state=FediFollowing.ACCEPTED,
+        )
+
+        body = self._body()
+
+        self.assertLess(
+            body.index("By somebody I follow elsewhere."),
+            body.index("By a stranger elsewhere."),
+        )
+
+    def test_the_reader_is_told_why_a_review_leads(self):
+        bob = self._followed("bob")
+        Watched.objects.create(
+            user=bob, movie=self.movie, watched_date=timezone.now(), review="Mine, followed."
+        )
+
+        self.assertIn("You follow them", self._body())
+
+    def test_one_grader_among_them_is_not_an_average(self):
+        bob = self._followed("bob")
+        Watched.objects.create(user=bob, movie=self.movie, watched_date=timezone.now(), rating=4.0)
+
+        block = self._body().split('id="circle-title"')[1]
+
+        self.assertNotIn("circle-average", block)
+
+    def test_two_graders_among_them_are(self):
+        for name, rating in (("bob", 4.0), ("dana", 3.0)):
+            member = self._followed(name)
+            Watched.objects.create(
+                user=member, movie=self.movie, watched_date=timezone.now(), rating=rating
+            )
+
+        block = self._body().split('id="circle-title"')[1]
+
+        self.assertIn("circle-average", block)
+        self.assertIn("3.5", block)
+
+
+class ReviewsArriveAScreenfulAtATimeTests(TestCase):
+    """The film's page held every review ever written about it."""
+
+    def setUp(self):
+        self.movie = complete_movie()
+        self.url = reverse("movie_details", args=[self.movie.id])
+        self.rest = reverse("movie_reviews", args=[self.movie.id])
+
+    def _reviews(self, count):
+        for n in range(count):
+            user = User.objects.create_user(f"member{n}", password="pass-for-tests")
+            Watched.objects.create(
+                user=user,
+                movie=self.movie,
+                watched_date=timezone.now() - datetime.timedelta(days=n),
+                review=f"Review number {n}.",
+            )
+
+    def test_the_film_page_shows_one_screenful_and_the_way_to_the_rest(self):
+        self._reviews(REVIEWS_PER_PAGE + 5)
+
+        body = self.client.get(self.url).content.decode()
+
+        self.assertEqual(body.count("Review number "), REVIEWS_PER_PAGE)
+        self.assertIn(f"{self.rest}?page=2", body)
+
+    def test_a_short_list_offers_nothing_to_continue(self):
+        self._reviews(3)
+
+        self.assertNotIn(self.rest, self.client.get(self.url).content.decode())
+
+    def test_the_rest_is_a_page_somebody_without_script_can_open(self):
+        self._reviews(REVIEWS_PER_PAGE + 5)
+
+        response = self.client.get(self.rest, {"page": 2})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "<html")
+        self.assertContains(response, "Reviews of Fight Club")
+        self.assertContains(response, "Review number 12.")
+
+    def test_the_same_address_answers_a_scroll_with_the_rows_alone(self):
+        self._reviews(REVIEWS_PER_PAGE + 5)
+
+        body = self.client.get(
+            self.rest, {"page": 2}, headers={"hx-request": "true"}
+        ).content.decode()
+
+        self.assertNotIn("<html", body)
+        self.assertIn("Review number 12.", body)
+
+    def test_what_other_servers_said_is_continued_at_its_own_address(self):
+        actor = FediRemoteActor.objects.create(
+            id="https://peer.example/users/carol", username="carol", host="peer.example"
+        )
+        for n in range(REVIEWS_PER_PAGE + 2):
+            FediRemoteReview.objects.create(
+                ap_id=f"https://peer.example/notes/{n}",
+                remote_actor=actor,
+                movie=self.movie,
+                review=f"Elsewhere number {n}.",
+                url=f"https://peer.example/notes/{n}",
+            )
+
+        body = self.client.get(self.url).content.decode()
+
+        self.assertEqual(body.count("Elsewhere number "), REVIEWS_PER_PAGE)
+        self.assertIn(
+            f"{reverse('movie_remote_reviews', args=[self.movie.id])}?page=2",
+            body,
+        )

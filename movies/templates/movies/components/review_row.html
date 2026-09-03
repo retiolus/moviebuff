@@ -30,6 +30,12 @@ the one band on it they already know.
   <div class="flex-grow-1">
     <p class="mb-1 small">
       <a class="fw-semibold link-body-emphasis text-decoration-none" href="{% url 'actor' review.user.username %}">{{ review.user }}</a>
+      {% if review.followed %}
+        {% comment %}Why this row is above the others: the reader follows whoever
+        wrote it. Said on the row because the order alone says nothing.{% endcomment %}
+        <i class="bi bi-person-check review-followed" aria-hidden="true"></i>
+        <span class="visually-hidden">{% translate "You follow them" %}</span>
+      {% endif %}
       {% if review.rating is not None %}{% stars review.rating %}{% endif %}
       {% comment %}The day the film was seen, not the moment the post was made:
       a calendar day, which is why it is written as one and not moved into the

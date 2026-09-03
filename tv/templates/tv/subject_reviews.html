@@ -1,0 +1,42 @@
+{% extends 'moviebuff/base.html' %}
+{% load i18n trail %}
+
+{% comment %}The whole of one of a subject's two lists of reviews. Its own page
+shows the first screenful of each and ends on a link here.
+
+A page rather than a slice served bare, so that "show more" is a link somebody
+without script can follow to something, and so that all the reviews of a series,
+a season or an episode are an address that can be sent.
+{% endcomment %}
+
+{% block page_title %}{% if whose == 'peers' %}{% blocktranslate with title=label %}{{ title }} elsewhere{% endblocktranslate %}{% else %}{% blocktranslate with title=label %}Reviews of {{ title }}{% endblocktranslate %}{% endif %}{% endblock %}
+
+{% block breadcrumb %}
+{% if whose == 'peers' %}
+  {% translate "From other servers" as here_label %}
+{% else %}
+  {% translate "Reviews" as here_label %}
+{% endif %}
+{% include 'moviebuff/components/breadcrumb.html' with crumbs=trail current=here_label %}
+{% endblock %}
+
+{% block content %}
+<div class="container-lg tv-page">
+  <h1 class="h3 mb-4">
+    {% if whose == 'peers' %}
+      {% blocktranslate with title=label %}What other servers said about {{ title }}{% endblocktranslate %}
+    {% else %}
+      {% blocktranslate with title=label %}Reviews of {{ title }}{% endblocktranslate %}
+    {% endif %}
+  </h1>
+  {% if page_obj.object_list %}
+    {% if whose == 'peers' %}
+      {% include 'tv/components/remote_review_rows.html' %}
+    {% else %}
+      {% include 'tv/components/review_rows.html' %}
+    {% endif %}
+  {% else %}
+    <p class="text-secondary">{% translate "No one has reviewed this yet." %}</p>
+  {% endif %}
+</div>
+{% endblock %}
