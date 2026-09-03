@@ -4,6 +4,7 @@ import datetime
 import uuid
 
 from django.contrib.auth.models import User
+from django.template.defaultfilters import floatformat
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -290,3 +291,11 @@ class StarsTests(TestCase):
 
     def test_a_full_rating_draws_five_full_stars(self):
         self.assertEqual(stars(5.0)["icons"], ["star-fill"] * 5)
+
+    def test_the_spoken_value_is_the_one_printed_beside_it(self):
+        # The page prints the average through `floatformat` and hands the same
+        # number to this; `round` went to the even neighbour on an exact half
+        # while `floatformat` went up, so a card read "3.3" and said "3.2".
+        for average in (3.25, 4.25, 2.15, 3.75):
+            with self.subTest(average=average):
+                self.assertEqual(str(stars(average)["rating"]), floatformat(average, 1))
