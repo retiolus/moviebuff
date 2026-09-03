@@ -9,6 +9,7 @@ from django.urls import reverse
 
 from fedi.models import FediActivity, FediActor, FediRemoteActivity, FediRemoteActor
 from fedi.services.replies import post_reply
+from fedi.utils import AS_PUBLIC
 
 REMOTE_HOST = "peer.example"
 REMOTE_ACTOR_ID = f"https://{REMOTE_HOST}/users/bob"
@@ -57,8 +58,9 @@ class PostReplyTests(TestCase):
         self.assertEqual(payload["type"], "Create")
         self.assertEqual(payload["object"]["inReplyTo"], self.note_id)
         self.assertIn("good film", payload["object"]["content"])
-        # Addressed to whoever wrote the post, and public so the thread reads.
-        self.assertEqual(payload["to"], [REMOTE_ACTOR_ID])
+        # Public, with whoever wrote the post named among the people it is for.
+        self.assertEqual(payload["to"], [AS_PUBLIC])
+        self.assertIn(REMOTE_ACTOR_ID, payload["cc"])
 
     def test_what_somebody_types_is_words_and_never_markup(self):
         with patch("fedi.tasks.send_to_actor.delay") as sent:
