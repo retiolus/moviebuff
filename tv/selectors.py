@@ -229,20 +229,26 @@ def _entry_label(subject):
     return subject.title
 
 
-def _row(kind, entry, subject, when, **extra):
+def _row(kind, entry, subject, when, *, page=None, **extra):
     """One thing that happened, said in the terms a page can draw and act on.
 
     Every row carries what it is about — its level, its name and its address —
     because a hierarchical history draws rows from below the page it is on, and
     a control that assumed the page's own subject would take back the wrong
     thing. ``action_level`` and ``action_id`` are what a Delete aims at.
+
+    A row names itself only where that is not the page it is drawn on. Rows from
+    below need naming or three levels are indistinguishable; a row about the page
+    itself is already named by the heading above it, and saying it again drew
+    "Season 1" three times down a season's own history — which is the film page's
+    rule too, kept there by a history that carries no name at all.
     """
     level = subject.__class__.__name__.removeprefix("Tv").lower()
     row = {
         "kind": kind,
         "id": entry.pk,
         "level": level,
-        "label": _entry_label(subject),
+        "label": "" if subject == page else _entry_label(subject),
         "url": subject.get_absolute_url(),
         # What a control on this row aims at, which is the row's own subject and
         # never the page's — the two differ on every row drawn from below.
@@ -280,7 +286,8 @@ def subject_history(subject, user):
     a season are that mark, not ten more things that happened. Both are folded into
     the row that caused them, where they can be opened but do not drown the page:
     a series marked whole would otherwise draw two hundred lines and bury the two
-    that mean anything.
+    that mean anything. A standing the count wrote is not a gesture either, and
+    is left out for the same reason.
     """
     if not user.is_authenticated:
         return []
@@ -301,6 +308,7 @@ def subject_history(subject, user):
                 entry,
                 entry.subject,
                 entry.watched_date,
+                page=subject,
                 state=TvProgress.WATCHED,
                 rating=entry.rating,
                 review=entry.review,
@@ -314,32 +322,60 @@ def subject_history(subject, user):
         .select_related("show", "season", "episode", "episode__season")
     ):
         here = run_ticks.get(run.pk, [])
+        # What the run did *on this page*. A run that reached a second season is
+        # about the series, and drawing it that way on a season page made the
+        # history read upward — the one thing it must not do. Below its own
+        # subject it is named by the page it is on.
+        drawn = _within(subject, run.subject)
         rows.append(
             _row(
                 "session",
                 run,
-                # What the run did *on this page*. A run that reached a second
-                # season is about the series, and drawing it that way on a season
-                # page made the history read upward — the one thing it must not
-                # do. Below its own subject it is named by the page it is on.
-                _within(subject, run.subject),
+                drawn,
                 run.last_tick_at,
+                page=subject,
                 state=_run_state(user, run),
-                children=_tick_rows(here),
+                children=_tick_rows(_beyond(here, drawn)),
             )
         )
 
     containers = _under(subject, episodes=False)
     if containers is not None:
-        for entry in TvProgress.objects.filter(containers, user=user).select_related(
-            "show", "season", "season__show"
+        # A standing a count put there is nobody's gesture, and it publishes
+        # nothing — the ticked episodes underneath are the statement, and they
+        # have rows of their own. It was drawn all the same, under the same badge
+        # and the same date as the run that caused it, offering a Delete that
+        # cleared a row the recount wrote straight back.
+        for entry in (
+            TvProgress.objects.filter(containers, user=user)
+            .exclude(derived=True, ap_object_id="")
+            .select_related("show", "season", "season__show")
         ):
-            rows.append(_row("progress", entry, entry.subject, entry.updated_at, state=entry.state))
+            rows.append(
+                _row(
+                    "progress",
+                    entry,
+                    entry.subject,
+                    entry.updated_at,
+                    page=subject,
+                    state=entry.state,
+                    # Only a standing the member typed is theirs to take back —
+                    # the card one panel up has said so since `progress_is_typed`.
+                    typed=not entry.derived,
+                )
+            )
         for entry in TvWatchlist.objects.filter(containers, user=user).select_related(
             "show", "season", "season__show"
         ):
             rows.append(
-                _row("watchlist", entry, entry.subject, entry.added_date, state="watchlist")
+                _row(
+                    "watchlist",
+                    entry,
+                    entry.subject,
+                    entry.added_date,
+                    page=subject,
+                    state="watchlist",
+                )
             )
 
     # Two things can land on the same moment; the rest of the key settles it, so
@@ -427,6 +463,19 @@ def session_episodes(session):
             "episode__season__season_number", "episode__episode_number"
         ).values_list("episode__season__season_number", "episode__episode_number")
     )
+
+
+def _beyond(ticks, drawn):
+    """The episodes a run's fold has left to say, once the row has said its own.
+
+    A run of one episode is drawn as that episode, and the fold under it then
+    repeats the row: "S02E01 ▸ 1 episode ▸ S02E01". Common since a run stops at
+    the season it is on — an evening walking into the next season leaves one
+    episode behind in a run of its own.
+    """
+    if isinstance(drawn, TvEpisode) and [tick.episode_id for tick in ticks] == [drawn.pk]:
+        return []
+    return ticks
 
 
 def _tick_rows(ticks):

@@ -25,7 +25,11 @@ but one. Takes `row`.{% endcomment %}
   is rewritten when they are. So it offers the way in, and nothing to delete.
   {% endcomment %}
   <a href="{{ row.url }}">{% translate "See what was watched" %}</a>
-{% elif row.kind == 'progress' and not row.removed %}
+{% elif row.kind == 'progress' and row.typed and not row.removed %}
+  {% comment %}Only a standing the member typed is theirs to take back. One a
+  count put there comes straight back from the same ticks — the card above says
+  so through `progress_is_typed`, and this offered the press that proved it.
+  {% endcomment %}
   <form method="post" action="{% url 'tv_clear_progress' row.action_level row.action_id %}">{% csrf_token %}
     <button class="btn btn-link btn-sm p-0 align-baseline link-danger">{% translate "Delete" %}</button>
   </form>
