@@ -76,9 +76,13 @@ A viewing logged here is an ordinary post — it travels, and it stays yours.
 - **Shelves worth browsing.** Watched and watchlist, ordered and filtered by
   decade or genre — the same grid for your own account, someone else's, and one
   on another server.
-- **Notifications, grouped.** Follows, likes, shares, replies and mentions —
-  wherever they came from — on a page of their own, with everything of one kind
-  about one post on a single line. Thirty people liking a review is one line,
+- **Notifications that say what they are about.** Follows, likes, shares,
+  replies and mentions — wherever they came from — on a page of their own, each
+  carrying the poster and the title of the post it concerns, the words of an
+  answer, names that open the profile behind them, and a follow-back button on
+  a line about one new follower. A rule marks where the last reading stopped.
+  Everything of one kind about one post is a single line. Thirty people liking
+  a review is one line,
   not thirty. The count keeps up while a page is open, and — where the server
   has been given a key for it — a notification reaches a device with MovieBuff
   closed, encrypted to that browser and to nothing else.

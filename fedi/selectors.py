@@ -184,6 +184,50 @@ def following_for(viewer, target_actor_id: str) -> FediFollowing | None:
     return actor.following.filter(remote_actor_id=target_actor_id).first()
 
 
+def follow_offer(viewer, actor_id: str, handle: str, *, next_url: str = "", relation=_UNKNOWN):
+    """Return the follow button for an account named only by its id and handle.
+
+    Where a page holds accounts rather than rows of a collection — the
+    notifications list — this is what turns the two strings such a row carries
+    into the three addresses the button posts to. A follow list has richer rows
+    and builds them from those; see ``_row_follow_panel`` in ``fedi/views.py``.
+
+    ``None`` when there is nobody to offer it to, or when the handle says
+    nothing this server can address.
+    """
+    if viewer is None or not getattr(viewer, "is_authenticated", False) or not actor_id:
+        return None
+    # "@name" for one of ours, "@name@host" for a peer's. The handle is what a
+    # row stores; the id is what says which of the two it is.
+    parts = (handle or "").lstrip("@").split("@")
+    username = parts[0] if parts and parts[0] else ""
+    if not username:
+        return None
+    if is_local_iri(actor_id):
+        if username == getattr(viewer, "username", ""):
+            return None
+        args, names = [username], ("follow_user", "unfollow_user", "follow_state_user")
+    else:
+        host = parts[1] if len(parts) > 1 and parts[1] else urlparse(actor_id).hostname or ""
+        if not host:
+            return None
+        args = [host, username]
+        names = ("follow_remote", "unfollow_remote", "follow_state_remote")
+    follow_url, unfollow_url, state_url = (reverse(name, args=args) for name in names)
+    return follow_panel(
+        viewer,
+        actor_id,
+        follow_url=follow_url,
+        unfollow_url=unfollow_url,
+        state_url=state_url,
+        handle=handle,
+        next_url=next_url,
+        # A list of them would otherwise be a list of polls.
+        live=False,
+        relation=relation,
+    )
+
+
 def relations_of(viewer, target_actor_ids) -> dict:
     """Return ``viewer``'s relationship with each id, in a single query."""
     if viewer is None or not viewer.is_authenticated:

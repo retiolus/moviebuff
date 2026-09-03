@@ -10,6 +10,7 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
+from fedi.selectors import follow_offer, relations_of
 from moviebuff.pagination import page_of, paged_render, wants_page_fragment
 from users.models import UserProfile
 
@@ -45,6 +46,37 @@ def _mark_as_read(request, when):
         profile.notifications_seen_at = when
 
 
+def _offer_to_follow_back(request, lines) -> None:
+    """Hang a follow button on every line that is about one person following.
+
+    Only where the pile holds one of them. Twelve hours of follows are one line
+    with three faces on it, and a button under a line naming three people would
+    be a button for whichever of them arrived last — which is not a thing a
+    reader can be asked to work out. Their names are links; the profile is
+    where a pile of them is answered.
+
+    The relationships are read for the page at once, so a screenful of new
+    followers costs one query rather than one apiece.
+    """
+    offered = [
+        line
+        for line in lines
+        if line["total"] == 1 and line["kind"] in ("follow", "accept") and line["actor_id"]
+    ]
+    if not offered:
+        return
+    relations = relations_of(request.user, [line["actor_id"] for line in offered])
+    here = request.get_full_path()
+    for line in offered:
+        line["follow"] = follow_offer(
+            request.user,
+            line["actor_id"],
+            line["actor_handle"],
+            next_url=here,
+            relation=relations.get(line["actor_id"]),
+        )
+
+
 @login_required
 def notifications(request):
     """Show what people did, newest pile first.
@@ -61,6 +93,7 @@ def notifications(request):
         request, group_stream(request.user, KINDS_BY_FILTER[chosen]), PAGE_SIZE
     )
     lines = lines_for(list(page_obj), request.user, marker=marker)
+    _offer_to_follow_back(request, lines)
 
     if page_obj.number == 1 and not wants_page_fragment(request):
         _mark_as_read(request, timezone.now())
