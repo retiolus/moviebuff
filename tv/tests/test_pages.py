@@ -2,10 +2,12 @@
 
 from unittest.mock import patch
 
+from django.contrib.auth.models import User
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
-from tv.models import TvEpisode, TvSeason, TvShow
+from tv.models import TvEpisode, TvSeason, TvShow, TvWatch
 
 
 class CataloguePageTests(TestCase):
@@ -37,6 +39,78 @@ class CataloguePageTests(TestCase):
         response = self.client.get(self.episode.get_absolute_url())
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Winter Is Coming")
+
+
+class SubjectReviewTests(TestCase):
+    """Who wrote what about a subject, and what the reader may do with their own.
+
+    It used to be two lists: "Your viewings" above the reviews, holding the
+    reader's own review filed as a viewing, repeating the day and the grade the
+    card beside it already gave.
+    """
+
+    def setUp(self):
+        self.show = TvShow.objects.create(tmdb_id=1399, title="Game of Thrones")
+        self.season = TvSeason.objects.create(show=self.show, season_number=1)
+        self.episode = TvEpisode.objects.create(
+            season=self.season, episode_number=1, name="Winter Is Coming"
+        )
+        self.user = User.objects.create_user("viewer", password="pass-for-tests")
+        self.other = User.objects.create_user("stranger", password="pass-for-tests")
+
+    def watch(self, user, subject_field, subject, **kwargs):
+        return TvWatch.objects.create(
+            user=user, watched_date=timezone.now(), **{subject_field: subject}, **kwargs
+        )
+
+    def test_the_readers_own_review_leads_the_reviews(self):
+        self.watch(self.other, "show", self.show, review="Theirs.")
+        self.watch(self.user, "show", self.show, review="Mine.")
+        self.client.force_login(self.user)
+        body = self.client.get(self.show.get_absolute_url()).content.decode()
+        self.assertNotIn("tv-diary-title", body)
+        reviews = body[body.index("tv-reviews-title") :]
+        self.assertLess(reviews.index("Mine."), reviews.index("Theirs."))
+
+    def test_a_viewing_the_reader_wrote_nothing_about_is_not_a_review(self):
+        self.watch(self.user, "episode", self.episode, rating=4.0)
+        self.client.force_login(self.user)
+        response = self.client.get(self.episode.get_absolute_url())
+        self.assertContains(response, "No one has reviewed this episode yet.")
+
+    def test_the_readers_own_review_carries_what_can_be_done_with_it(self):
+        mine = self.watch(self.user, "season", self.season, review="Mine.")
+        self.client.force_login(self.user)
+        response = self.client.get(self.season.get_absolute_url())
+        self.assertContains(response, reverse("tv_edit_watch", args=[mine.id]))
+        self.assertContains(response, reverse("tv_delete_watch", args=[mine.id]))
+
+    def test_nobody_elses_review_offers_the_controls_for_it(self):
+        theirs = self.watch(self.other, "season", self.season, review="Theirs.")
+        self.client.force_login(self.user)
+        response = self.client.get(self.season.get_absolute_url())
+        self.assertContains(response, "Theirs.")
+        self.assertNotContains(response, reverse("tv_edit_watch", args=[theirs.id]))
+        self.assertNotContains(response, reverse("tv_delete_watch", args=[theirs.id]))
+
+    def test_a_review_carries_the_band_a_post_carries(self):
+        # A review is a post, and the row draws what a card draws under one: a
+        # like, an answer, a boost, and the day it was watched as the way in.
+        mine = self.watch(self.user, "show", self.show, review="Mine.")
+        mine.refresh_from_db()
+        self.assertTrue(mine.ap_object_id)
+        self.client.force_login(self.user)
+        response = self.client.get(self.show.get_absolute_url())
+        self.assertContains(response, 'class="activity-action activity-like')
+        self.assertContains(response, 'class="activity-action activity-boost')
+        self.assertContains(response, "0 replies")
+        self.assertContains(response, f'href="{mine.ap_object_id}"')
+
+    def test_a_visitor_reads_the_reviews_and_is_offered_nothing_to_do_with_them(self):
+        theirs = self.watch(self.other, "show", self.show, review="Theirs.")
+        response = self.client.get(self.show.get_absolute_url())
+        self.assertContains(response, "Theirs.")
+        self.assertNotContains(response, reverse("tv_delete_watch", args=[theirs.id]))
 
 
 class LegacySearchTests(TestCase):

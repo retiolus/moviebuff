@@ -21,10 +21,13 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 from django.views.decorators.vary import vary_on_headers
 
+from fedi.selectors import NO_MARKS, marks_for, note_address
 from fedi.services.tv import WIRE_STATE_DISPLAY, episode_code, tv_ap_object
 from fedi.utils import wants_activitypub
+from fedi.views import acting_actor
 from moviebuff.facts import show_facts
 from moviebuff.rating_scopes import rating_scopes
+from moviebuff.viewings import SOURCE_MANUAL
 from movies.utils import tmdb_poster_url
 
 from .forms import TvMarkWatchedForm, TvProgressForm, TvWatchForm
@@ -150,10 +153,9 @@ def tv_show(request, show_id):
             "progress_total": total,
             "own_log": _own_log(request, show),
             "own_rating": own_rating(request.user, show),
-            "diary": _diary(request, show),
             "history": subject_history(show, request.user),
             "reviews": _reviews(request, show),
-            "remote_reviews": _remote_reviews(show),
+            "remote_reviews": _remote_reviews(request, show),
             **_ratings(show),
             "ratings_url": reverse("tv_ratings", args=["show", show.id]),
             "more_at": show_more_at(show),
@@ -202,10 +204,9 @@ def tv_season(request, show_id, season_number):
             "progress_total": total,
             "own_log": _own_log(request, season),
             "own_rating": own_rating(request.user, season),
-            "diary": _diary(request, season),
             "history": subject_history(season, request.user),
             "reviews": _reviews(request, season),
-            "remote_reviews": _remote_reviews(season),
+            "remote_reviews": _remote_reviews(request, season),
             **_ratings(season),
             "ratings_url": reverse("tv_ratings", args=["season", season.id]),
             **tv_rating_strip(season, "season"),
@@ -239,10 +240,9 @@ def tv_episode(request, episode_id):
             "not_out": not has_aired(episode),
             "own_log": _own_log(request, episode),
             "own_rating": own_rating(request.user, episode),
-            "diary": list(_diary(request, episode)),
             "history": subject_history(episode, request.user),
             "reviews": _reviews(request, episode),
-            "remote_reviews": _remote_reviews(episode),
+            "remote_reviews": _remote_reviews(request, episode),
             **_ratings(episode),
             "ratings_url": reverse("tv_ratings", args=["episode", episode.id]),
             **tv_rating_strip(episode, "episode"),
@@ -853,13 +853,58 @@ def _own_log(request, subject):
     return logged_watch(subject, request.user) if request.user.is_authenticated else None
 
 
-def _diary(request, subject):
-    return watch_diary(subject, request.user) if request.user.is_authenticated else []
-
-
 def _reviews(request, subject):
-    exclude = request.user if request.user.is_authenticated else None
-    return subject_reviews(subject, exclude_user=exclude)
+    """Return what has been written about a subject, the reader's own leading it.
+
+    Their review used to stand in a section above these called "Your viewings",
+    which is neither what it is nor where it belongs: a review is a review, and
+    the panel beside the list already says the day and the grade. What is theirs
+    about it is what may be done with it, and that travels on the row.
+    """
+    own = []
+    if request.user.is_authenticated:
+        own = [entry for entry in watch_diary(subject, request.user) if entry.review]
+    written = list(
+        subject_reviews(
+            subject, exclude_user=request.user if request.user.is_authenticated else None
+        )
+    )
+    # Every post in the list, marked in three queries rather than three per row:
+    # a review is a post, and the rows offer what a post offers.
+    marks = marks_for([note_address(entry) for entry in own + written], acting_actor(request))
+    return [_review_row(entry, marks, own=True) for entry in own] + [
+        _review_row(entry, marks) for entry in written
+    ]
+
+
+def _review_row(entry, marks, own=False):
+    """Shape a ``TvWatch`` as one row of a subject's reviews.
+
+    Everybody's row is the same row. The reader's own carries what only they can
+    do with it — correct it, take it back, open the post it published — which the
+    template draws as the strip and the menu every post on this site carries.
+    """
+    profile = getattr(entry.user, "userprofile", None)
+    row = {
+        "id": entry.id,
+        "user": entry.user,
+        "avatar_url": getattr(profile, "avatar_url", "") or "",
+        "watched_date": entry.watched_date,
+        "rating": entry.rating,
+        "review": entry.review,
+        "own": own,
+        **marks.get(note_address(entry), NO_MARKS),
+    }
+    if own:
+        # Where a viewing came from is the member's own business and is said on
+        # their row alone, as it was in the section this replaced.
+        row["source"] = entry.get_source_display() if entry.source != SOURCE_MANUAL else ""
+        row["label"] = _subject_label(entry.subject)
+        # Who may read it, which is a fact about the post and not about the
+        # viewing: only the reader's own row says it, because only they are
+        # deciding anything by it.
+        row["visibility"] = getattr(entry.activity, "visibility", "")
+    return row
 
 
 def _ratings(subject) -> dict:
@@ -880,10 +925,19 @@ def _ratings(subject) -> dict:
     }
 
 
-def _remote_reviews(subject):
-    """Return the marks peers published about ``subject`` as rows to draw."""
+def _remote_reviews(request, subject):
+    """Return the marks peers published about ``subject`` as rows to draw.
+
+    Two addresses each, as every peer's post on this site has: the page this
+    server draws it on, where a reply or a like of ours would hang from, and the
+    original, which is where the conversation around it actually is. Both are
+    read for the whole section at once — one query for the pages and one for the
+    counts, rather than two per row.
+    """
+    reviews = list(remote_reviews(subject))
+    marks = marks_for((review.ap_id for review in reviews), acting_actor(request))
     rows = []
-    for review in remote_reviews(subject):
+    for review in reviews:
         actor = review.remote_actor
         host, username = actor.host, actor.username
         if host and username:
@@ -896,11 +950,12 @@ def _remote_reviews(subject):
                 "handle": f"@{username}@{host}" if host else f"@{username}",
                 "avatar_url": actor.avatar_url,
                 "profile_url": profile_url,
-                "permalink": review.url or review.ap_id,
+                "origin_url": review.url or review.ap_id,
                 "rating": review.rating,
                 "review": review.review,
                 "date": review.published,
                 "state": WIRE_STATE_DISPLAY.get(review.watch_state, ""),
+                **marks.get(review.ap_id, NO_MARKS),
             }
         )
     return rows
