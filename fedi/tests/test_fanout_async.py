@@ -39,7 +39,9 @@ class FanoutAsyncTests(TestCase):
         )
         count = enqueue_fanout(activity)
         self.assertEqual(count, 1)
-        task_mock.delay.assert_called_once_with(activity.id, follower.id)
         task_mock.assert_not_called()
         delivery = FediDelivery.objects.get(activity=activity, follower=follower)
+        # The row is named: an activity that has been rewritten holds one per
+        # fanout, and the send has to answer for the one it was raised with.
+        task_mock.delay.assert_called_once_with(activity.id, follower.id, delivery.id)
         self.assertEqual(delivery.status, FediDelivery.QUEUED)

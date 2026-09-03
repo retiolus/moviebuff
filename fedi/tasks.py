@@ -536,13 +536,34 @@ def process_inbox_activity(self, inbox_activity_id):
 
 
 @shared_task(bind=True, max_retries=MAX_RETRY, **KILLED_MEANS_UNDONE)
-def deliver_activity(self, activity_id, follower_id):
-    """Livre l'activité au follower et met à jour ``FediDelivery``."""
+def deliver_activity(self, activity_id, follower_id, delivery_id=None):
+    """Livre l'activité au follower et met à jour ``FediDelivery``.
+
+    ``delivery_id`` names the row this run is answering for, and the caller
+    knows it: a fanout has just created it. Without it the row had to be looked
+    up, and the lookup took the **oldest** one for the activity and the follower
+    — which is only ever right the first time.
+
+    An edit reuses its activity row, so every rewrite of a note fans out again
+    and leaves another row for the same pair. The result of each of those went
+    onto the first row of the pile, already sent months earlier, while the row
+    the fanout had just written stayed ``queued`` for good. The post was
+    delivered; the books said it never left. A year of those had piled up,
+    and they are what made a re-drive look necessary when nothing was wrong.
+
+    The lookup stays for a caller that does not know the row — a task queued by
+    an older version of this code, still in the broker across a deploy — and it
+    takes the newest row now, which is the one such a caller would have meant.
+    """
     log_evt("delivery.start", activity_id=activity_id, follower_id=follower_id)
     try:
         act = FediActivity.objects.select_related("actor", "actor__user").get(id=activity_id)
         fol = FediFollower.objects.get(id=follower_id)
-        d = FediDelivery.objects.filter(activity=act, follower=fol).order_by("id").first()
+        d = None
+        if delivery_id is not None:
+            d = FediDelivery.objects.filter(id=delivery_id, activity=act, follower=fol).first()
+        if d is None:
+            d = FediDelivery.objects.filter(activity=act, follower=fol).order_by("-id").first()
         if d is None:
             d = FediDelivery.objects.create(activity=act, follower=fol)
 

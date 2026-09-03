@@ -3,6 +3,7 @@
 import json
 from datetime import timedelta
 from io import StringIO
+from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from celery.exceptions import Retry
@@ -13,6 +14,7 @@ from django.utils import timezone
 
 from fedi.models import FediActivity, FediDelivery, FediFollower
 from fedi.tasks import MAX_BACKOFF_S, _calc_backoff, deliver_activity
+from fedi.utils import enqueue_fanout
 
 
 class BackoffTests(TestCase):
@@ -122,7 +124,9 @@ class RedeliverCommandTests(TestCase):
         report, queued = self.run_command()
 
         self.assertEqual(report["count"], 1)
-        queued.assert_called_once_with(self.activity.id, self.follower.id)
+        # Named, so the answer lands on the row that was re-driven and not on
+        # whichever of the pair happens to be oldest.
+        queued.assert_called_once_with(self.activity.id, self.follower.id, delivery.id)
         delivery.refresh_from_db()
         self.assertEqual(delivery.status, FediDelivery.QUEUED)
         self.assertEqual(delivery.retry_count, 0)
@@ -179,3 +183,94 @@ class RedeliverCommandTests(TestCase):
 
         self.assertEqual(report["count"], 0)
         queued.assert_not_called()
+
+
+@override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
+class TheRowASendAnswersForTests(TestCase):
+    """A rewritten post fans out again, and each send answers for its own row.
+
+    An edit reuses its activity row, so a note rewritten in March and again in
+    September has three rows for the same follower. The task used to write its
+    result onto the oldest of them — sent back in January — and leave the row
+    the fanout had just created queued for ever. The post went out; the books
+    said it never did, and a year of those piled up looking like a backlog.
+    """
+
+    def setUp(self):
+        User = get_user_model()
+        self.user = User.objects.create_user(username="alice", password="pwd")
+        self.actor = self.user.fediactor
+        self.follower = FediFollower.objects.create(
+            actor=self.actor,
+            remote_actor_id="https://remote.example/users/bob",
+            inbox="https://remote.example/users/bob/inbox",
+            state=FediFollower.ACCEPTED,
+        )
+        self.activity = FediActivity.objects.create(
+            actor=self.actor,
+            ap_id="https://example.com/activities/1",
+            type="Create",
+            payload={"id": "https://example.com/activities/1", "type": "Create"},
+        )
+
+    def deliver(self, delivery_id=None):
+        """Run the task against a peer that answers, and return what it wrote."""
+        response = SimpleNamespace(status_code=202, text="")
+        with patch("fedi.tasks.post_activity", return_value=response):
+            deliver_activity(self.activity.id, self.follower.id, delivery_id)
+
+    def test_the_send_answers_for_the_row_it_was_given(self):
+        old = FediDelivery.objects.create(
+            activity=self.activity, follower=self.follower, status=FediDelivery.SENT
+        )
+        fresh = FediDelivery.objects.create(activity=self.activity, follower=self.follower)
+
+        self.deliver(fresh.id)
+
+        fresh.refresh_from_db()
+        old.refresh_from_db()
+        self.assertEqual(fresh.status, FediDelivery.SENT)
+        self.assertEqual(fresh.last_http_status, 202)
+        # The older row is somebody else's record and is left exactly as it was.
+        self.assertIsNone(old.last_http_status)
+
+    def test_a_fanout_leaves_no_row_behind_it(self):
+        FediDelivery.objects.create(
+            activity=self.activity, follower=self.follower, status=FediDelivery.SENT
+        )
+
+        with patch("fedi.tasks.deliver_activity.delay") as queued:
+            enqueue_fanout(self.activity)
+
+        fresh = FediDelivery.objects.filter(activity=self.activity).order_by("-id").first()
+        queued.assert_called_once_with(self.activity.id, self.follower.id, fresh.id)
+
+    def test_a_task_from_before_this_takes_the_newest_row(self):
+        # Still in the broker across a deploy: it names no row, and the one it
+        # would have meant is the one its fanout had just written.
+        FediDelivery.objects.create(
+            activity=self.activity, follower=self.follower, status=FediDelivery.SENT
+        )
+        fresh = FediDelivery.objects.create(activity=self.activity, follower=self.follower)
+
+        self.deliver()
+
+        fresh.refresh_from_db()
+        self.assertEqual(fresh.status, FediDelivery.SENT)
+
+    def test_a_row_naming_another_pair_is_not_taken_on_its_word(self):
+        elsewhere = FediFollower.objects.create(
+            actor=self.actor,
+            remote_actor_id="https://other.example/users/carol",
+            inbox="https://other.example/users/carol/inbox",
+            state=FediFollower.ACCEPTED,
+        )
+        theirs = FediDelivery.objects.create(activity=self.activity, follower=elsewhere)
+        mine = FediDelivery.objects.create(activity=self.activity, follower=self.follower)
+
+        self.deliver(theirs.id)
+
+        theirs.refresh_from_db()
+        mine.refresh_from_db()
+        self.assertIsNone(theirs.last_http_status)
+        self.assertEqual(mine.status, FediDelivery.SENT)
