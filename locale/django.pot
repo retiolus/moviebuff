@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-03 23:21+0200\n"
+"POT-Creation-Date: 2026-09-03 23:29+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1080,6 +1080,7 @@ msgstr ""
 #: movies/templates/movies/add_to_watched.html
 #: movies/templates/movies/add_to_watchlist.html
 #: movies/templates/movies/movie_details.html
+#: movies/templates/movies/movie_reviews.html
 #: tv/templates/tv/episode_detail.html tv/templates/tv/season_detail.html
 #: tv/templates/tv/show_detail.html tv/views.py users/templates/users/home.html
 msgid "Search"
@@ -2250,7 +2251,9 @@ msgid "Read it on the original page"
 msgstr ""
 
 #: movies/templates/movies/components/remote_reviews.html
+#: movies/templates/movies/movie_reviews.html
 #: tv/templates/tv/components/remote_reviews.html
+#: tv/templates/tv/subject_reviews.html
 msgid "From other servers"
 msgstr ""
 
@@ -2305,12 +2308,14 @@ msgid "Released %(released)s"
 msgstr ""
 
 #: movies/templates/movies/movie_details.html
+#: movies/templates/movies/movie_reviews.html
 #: tv/templates/tv/episode_detail.html tv/templates/tv/season_detail.html
-#: tv/templates/tv/show_detail.html
+#: tv/templates/tv/show_detail.html tv/templates/tv/subject_reviews.html
 msgid "Reviews"
 msgstr ""
 
 #: movies/templates/movies/movie_details.html
+#: movies/templates/movies/movie_reviews.html
 msgid "No one has reviewed this movie yet."
 msgstr ""
 
@@ -2396,6 +2401,24 @@ msgstr ""
 #: movies/templates/movies/movie_details.html
 #: tv/templates/tv/components/rating_summary.html
 msgid "Ratings"
+msgstr ""
+
+#: movies/templates/movies/movie_reviews.html
+#: tv/templates/tv/subject_reviews.html
+#, python-format
+msgid "%(title)s elsewhere"
+msgstr ""
+
+#: movies/templates/movies/movie_reviews.html
+#: tv/templates/tv/subject_reviews.html
+#, python-format
+msgid "Reviews of %(title)s"
+msgstr ""
+
+#: movies/templates/movies/movie_reviews.html
+#: tv/templates/tv/subject_reviews.html
+#, python-format
+msgid "What other servers said about %(title)s"
 msgstr ""
 
 #: movies/templates/movies/view_custom_watchlist.html
@@ -2903,7 +2926,7 @@ msgstr ""
 msgid "No seasons are catalogued yet."
 msgstr ""
 
-#: tv/templates/tv/show_detail.html
+#: tv/templates/tv/show_detail.html tv/templates/tv/subject_reviews.html
 msgid "No one has reviewed this yet."
 msgstr ""
 

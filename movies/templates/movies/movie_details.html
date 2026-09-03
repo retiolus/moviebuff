@@ -69,9 +69,7 @@
           history under it says every gesture that got it there.{% endcomment %}
           <section class="mt-5" aria-labelledby="movie-reviews-title">
             <h2 id="movie-reviews-title" class="movie-section-title mb-2">{% translate "Reviews" %}</h2>
-            {% for review in reviews %}
-              {% include 'movies/components/review_row.html' %}
-            {% endfor %}
+            {% include 'movies/components/review_rows.html' with next_page_url=reviews_next %}
             {% if not reviews and not fedi_reviews %}
               <p class="text-secondary py-3 mb-0">{% translate "No one has reviewed this movie yet." %}</p>
             {% endif %}

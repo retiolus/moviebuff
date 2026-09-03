@@ -1,0 +1,6 @@
+{% comment %}One screenful of what other servers said about a film, and the way
+to the next. The peers' half of `review_rows.html`, on the same terms.{% endcomment %}
+{% for review in fedi_reviews %}
+  {% include 'movies/components/remote_review_row.html' %}
+{% endfor %}
+{% include 'moviebuff/partials/page_sentinel.html' %}

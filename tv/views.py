@@ -25,6 +25,12 @@ from fedi.circle import circle_on, circle_rating, followed_places, led_by
 from fedi.services.tv import WIRE_STATE_DISPLAY, episode_code, tv_ap_object
 from fedi.utils import wants_activitypub
 from moviebuff.facts import show_facts
+from moviebuff.pagination import (
+    REVIEWS_PER_PAGE,
+    opening_slice,
+    page_of,
+    paged_render,
+)
 from moviebuff.rating_scopes import rating_scopes
 from movies.utils import tmdb_poster_url
 
@@ -154,8 +160,7 @@ def tv_show(request, show_id):
             "own_rating": own_rating(request.user, show),
             "diary": _diary(request, show),
             "history": subject_history(show, request.user),
-            "reviews": _reviews(request, show, circle["circle"]),
-            "remote_reviews": _remote_reviews(show, circle["circle"]),
+            **_review_slices(request, show, "show", circle["circle"]),
             **circle,
             **_ratings(show),
             "ratings_url": reverse("tv_ratings", args=["show", show.id]),
@@ -208,8 +213,7 @@ def tv_season(request, show_id, season_number):
             "own_rating": own_rating(request.user, season),
             "diary": _diary(request, season),
             "history": subject_history(season, request.user),
-            "reviews": _reviews(request, season, circle["circle"]),
-            "remote_reviews": _remote_reviews(season, circle["circle"]),
+            **_review_slices(request, season, "season", circle["circle"]),
             **circle,
             **_ratings(season),
             "ratings_url": reverse("tv_ratings", args=["season", season.id]),
@@ -247,8 +251,7 @@ def tv_episode(request, episode_id):
             "own_rating": own_rating(request.user, episode),
             "diary": list(_diary(request, episode)),
             "history": subject_history(episode, request.user),
-            "reviews": _reviews(request, episode, circle["circle"]),
-            "remote_reviews": _remote_reviews(episode, circle["circle"]),
+            **_review_slices(request, episode, "episode", circle["circle"]),
             **circle,
             **_ratings(episode),
             "ratings_url": reverse("tv_ratings", args=["episode", episode.id]),
@@ -888,6 +891,63 @@ def _reviews(request, subject, circle):
         list(subject_reviews(subject, exclude_user=exclude)),
         here,
         lambda review: review.user.username,
+    )
+
+
+def _review_slices(request, subject, level, circle):
+    """Return the first screenful of each list of reviews, and where the rest lives.
+
+    Both lists ran to whatever had ever been written about the subject. The page
+    now shows a screenful of each and ends on the address of the page holding
+    the whole of it.
+    """
+    reviews, reviews_next = opening_slice(
+        _reviews(request, subject, circle),
+        REVIEWS_PER_PAGE,
+        reverse("tv_reviews", args=[level, subject.id]),
+    )
+    remote, remote_next = opening_slice(
+        _remote_reviews(subject, circle),
+        REVIEWS_PER_PAGE,
+        reverse("tv_remote_reviews", args=[level, subject.id]),
+    )
+    return {
+        "reviews": reviews,
+        "reviews_next": reviews_next,
+        "remote_reviews": remote,
+        "remote_reviews_next": remote_next,
+    }
+
+
+def tv_review_page(request, level, subject_id, whose):
+    """Every review of a subject, a screenful at a time.
+
+    The subject's page draws the first screenful of each of its two lists and
+    ends on a link here for the rest. A page and not a bare slice, so that
+    somebody without script follows that link to something; and one list per
+    address, because two paginated lists on one address cannot say which of them
+    a request for more is about.
+    """
+    subject = _get_subject(level, subject_id)
+    circle = circle_on(subject, request.user)
+    mine = whose == "members"
+    rows = _reviews(request, subject, circle) if mine else _remote_reviews(subject, circle)
+    page_obj, next_page_url = page_of(request, rows, REVIEWS_PER_PAGE)
+    return paged_render(
+        request,
+        "tv/subject_reviews.html",
+        "tv/components/review_rows.html" if mine else "tv/components/remote_review_rows.html",
+        {
+            "subject": subject,
+            "level": level,
+            "label": _subject_label(subject),
+            "trail": _subject_trail(subject),
+            "whose": whose,
+            "page_obj": page_obj,
+            "next_page_url": next_page_url,
+            "reviews": page_obj.object_list if mine else [],
+            "remote_reviews": [] if mine else page_obj.object_list,
+        },
     )
 
 

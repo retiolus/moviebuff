@@ -1,5 +1,6 @@
 """The catalogue pages render, and search reaches TMDB without hitting it in a test."""
 
+import datetime
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -9,6 +10,7 @@ from django.utils import timezone
 
 from fedi.models import FediFollowing
 from fedi.utils_actor import ensure_activitypub_identity
+from moviebuff.pagination import REVIEWS_PER_PAGE
 from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch
 
 
@@ -148,3 +150,33 @@ class TheBlockOfAccountsYouFollowTests(TestCase):
         body = self.client.get(self.show.get_absolute_url()).content.decode()
 
         self.assertLess(body.index("By somebody I follow."), body.index("By a stranger."))
+
+
+class ReviewsArriveAScreenfulAtATimeTests(TestCase):
+    """A series' pages held every review ever written about it."""
+
+    def setUp(self):
+        self.show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
+        self.rest = reverse("tv_reviews", args=["show", self.show.id])
+        for n in range(REVIEWS_PER_PAGE + 4):
+            user = get_user_model().objects.create_user(f"member{n}", password="pwd")
+            TvWatch.objects.create(
+                user=user,
+                show=self.show,
+                watched_date=timezone.now() - datetime.timedelta(days=n),
+                review=f"Review number {n}.",
+            )
+
+    def test_the_show_page_shows_one_screenful_and_the_way_to_the_rest(self):
+        body = self.client.get(self.show.get_absolute_url()).content.decode()
+
+        self.assertEqual(body.count("Review number "), REVIEWS_PER_PAGE)
+        self.assertIn(f"{self.rest}?page=2", body)
+
+    def test_the_rest_is_a_page_somebody_without_script_can_open(self):
+        response = self.client.get(self.rest, {"page": 2})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "<html")
+        self.assertContains(response, "Reviews of Breaking Bad")
+        self.assertContains(response, "Review number 11.")

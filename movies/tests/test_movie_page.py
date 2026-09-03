@@ -11,6 +11,7 @@ from django.utils import timezone
 
 from fedi.models import FediActivity, FediFollowing, FediRemoteActor, FediRemoteReview
 from fedi.utils_actor import ensure_activitypub_identity
+from moviebuff.pagination import REVIEWS_PER_PAGE
 from moviebuff.shelf_rows import CORRECTION_WINDOW
 from movies.models import Watched, Watchlist
 from movies.selectors import member_rating, movie_history, movie_reviews
@@ -523,3 +524,76 @@ class TheBlockOfAccountsYouFollowTests(TestCase):
 
         self.assertIn("circle-average", block)
         self.assertIn("3.5", block)
+
+
+class ReviewsArriveAScreenfulAtATimeTests(TestCase):
+    """The film's page held every review ever written about it."""
+
+    def setUp(self):
+        self.movie = complete_movie()
+        self.url = reverse("movie_details", args=[self.movie.id])
+        self.rest = reverse("movie_reviews", args=[self.movie.id])
+
+    def _reviews(self, count):
+        for n in range(count):
+            user = User.objects.create_user(f"member{n}", password="pass-for-tests")
+            Watched.objects.create(
+                user=user,
+                movie=self.movie,
+                watched_date=timezone.now() - datetime.timedelta(days=n),
+                review=f"Review number {n}.",
+            )
+
+    def test_the_film_page_shows_one_screenful_and_the_way_to_the_rest(self):
+        self._reviews(REVIEWS_PER_PAGE + 5)
+
+        body = self.client.get(self.url).content.decode()
+
+        self.assertEqual(body.count("Review number "), REVIEWS_PER_PAGE)
+        self.assertIn(f"{self.rest}?page=2", body)
+
+    def test_a_short_list_offers_nothing_to_continue(self):
+        self._reviews(3)
+
+        self.assertNotIn(self.rest, self.client.get(self.url).content.decode())
+
+    def test_the_rest_is_a_page_somebody_without_script_can_open(self):
+        self._reviews(REVIEWS_PER_PAGE + 5)
+
+        response = self.client.get(self.rest, {"page": 2})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "<html")
+        self.assertContains(response, "Reviews of Fight Club")
+        self.assertContains(response, "Review number 12.")
+
+    def test_the_same_address_answers_a_scroll_with_the_rows_alone(self):
+        self._reviews(REVIEWS_PER_PAGE + 5)
+
+        body = self.client.get(
+            self.rest, {"page": 2}, headers={"hx-request": "true"}
+        ).content.decode()
+
+        self.assertNotIn("<html", body)
+        self.assertIn("Review number 12.", body)
+
+    def test_what_other_servers_said_is_continued_at_its_own_address(self):
+        actor = FediRemoteActor.objects.create(
+            id="https://peer.example/users/carol", username="carol", host="peer.example"
+        )
+        for n in range(REVIEWS_PER_PAGE + 2):
+            FediRemoteReview.objects.create(
+                ap_id=f"https://peer.example/notes/{n}",
+                remote_actor=actor,
+                movie=self.movie,
+                review=f"Elsewhere number {n}.",
+                url=f"https://peer.example/notes/{n}",
+            )
+
+        body = self.client.get(self.url).content.decode()
+
+        self.assertEqual(body.count("Elsewhere number "), REVIEWS_PER_PAGE)
+        self.assertIn(
+            f"{reverse('movie_remote_reviews', args=[self.movie.id])}?page=2",
+            body,
+        )

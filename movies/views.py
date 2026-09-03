@@ -13,7 +13,7 @@ from fedi.selectors import posted_facts
 from fedi.services.movies import movie_ap_object
 from fedi.utils import wants_activitypub
 from moviebuff.facts import movie_facts
-from moviebuff.pagination import page_of, paged_render
+from moviebuff.pagination import REVIEWS_PER_PAGE, opening_slice, page_of, paged_render
 from moviebuff.rating_scopes import rating_scopes
 from moviebuff.shelf_rows import asks_before_retracting, retract, stated_at
 
@@ -87,22 +87,14 @@ def movie_details(request, movie_id):
     # strangers.
     circle = circle_on(movie, request.user)
     circle_average, circle_graders = circle_rating(circle)
-    followed_here, followed_away = followed_places(circle)
-
-    reviews = own_reviews + led_by(
-        [
-            _review_row(entry)
-            for entry in movie_reviews(
-                movie, exclude_user=request.user if request.user.is_authenticated else None
-            )
-        ],
-        followed_here,
-        lambda row: row["user"].username,
+    members, peers = _review_lists(request, movie, circle, own=own_reviews)
+    # A screenful of each, and the address of the page holding the rest. The
+    # lists had no end at all: every review ever written about a film was on it.
+    reviews, reviews_next = opening_slice(
+        members, REVIEWS_PER_PAGE, reverse("movie_reviews", args=[movie.id])
     )
-    fedi_reviews = led_by(
-        [_remote_review_row(entry) for entry in federated_reviews(movie)],
-        followed_away,
-        lambda row: row["actor_id"],
+    fedi_reviews, fedi_reviews_next = opening_slice(
+        peers, REVIEWS_PER_PAGE, reverse("movie_remote_reviews", args=[movie.id])
     )
 
     average, rating_count = member_rating(movie)
@@ -126,6 +118,7 @@ def movie_details(request, movie_id):
             "last_rating": last_rating,
             "form": WatchedForm(instance=own_log) if request.user.is_authenticated else None,
             "reviews": reviews,
+            "reviews_next": reviews_next,
             "circle": circle,
             "circle_average": circle_average,
             "circle_graders": circle_graders,
@@ -133,6 +126,7 @@ def movie_details(request, movie_id):
             "member_rating_count": rating_count,
             "rating_scopes": scopes,
             "fedi_reviews": fedi_reviews,
+            "fedi_reviews_next": fedi_reviews_next,
             "fedi_rating_average": fedi_average,
             "fedi_rating_count": fedi_rating_count,
             "ratings_url": reverse("movie_ratings", args=[movie.id]),
@@ -143,6 +137,71 @@ def movie_details(request, movie_id):
     )
     response["Vary"] = "Accept"
     return response
+
+
+def _review_lists(request, movie, circle, *, own=()):
+    """Return the film's two lists of reviews, each led by the accounts followed.
+
+    Read the same way by the film's page and by the pages holding the whole of
+    either list, so that "show more" continues the list it was next to rather
+    than a differently ordered one.
+    """
+    here, away = followed_places(circle)
+    members = list(own) + led_by(
+        [
+            _review_row(entry)
+            for entry in movie_reviews(
+                movie, exclude_user=request.user if request.user.is_authenticated else None
+            )
+        ],
+        here,
+        lambda row: row["user"].username,
+    )
+    peers = led_by(
+        [_remote_review_row(entry) for entry in federated_reviews(movie)],
+        away,
+        lambda row: row["actor_id"],
+    )
+    return members, peers
+
+
+def movie_review_page(request, movie_id, whose):
+    """Every review of a film, a screenful at a time.
+
+    The film's page draws the first screenful of each of its two lists and ends
+    on a link here for the rest. A page and not a bare slice, for two reasons:
+    somebody without script has to be able to follow that link to something, and
+    "all the reviews of this film" is worth being an address of its own.
+
+    One list per address rather than both on one. Two paginated lists on a
+    single address cannot say which of them a request for more is about.
+    """
+    movie = get_object_or_404(Movie, id=movie_id)
+    own = []
+    if request.user.is_authenticated:
+        own = [
+            _review_row(entry, own=True)
+            for entry in movie_diary(movie, request.user)
+            if entry.review
+        ]
+    members, peers = _review_lists(request, movie, circle_on(movie, request.user), own=own)
+    mine = whose == "members"
+    page_obj, next_page_url = page_of(request, members if mine else peers, REVIEWS_PER_PAGE)
+    return paged_render(
+        request,
+        "movies/movie_reviews.html",
+        "movies/components/review_rows.html"
+        if mine
+        else "movies/components/remote_review_rows.html",
+        {
+            "movie": movie,
+            "whose": whose,
+            "page_obj": page_obj,
+            "next_page_url": next_page_url,
+            "reviews": page_obj.object_list if mine else [],
+            "fedi_reviews": [] if mine else page_obj.object_list,
+        },
+    )
 
 
 def movie_ratings(request, movie_id):

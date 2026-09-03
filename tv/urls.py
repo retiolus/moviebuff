@@ -28,6 +28,21 @@ urlpatterns = [
     ),
     path("episode/<int:episode_id>/", views.tv_episode, name="tv_episode"),
     path("ratings/<str:level>/<int:subject_id>/", views.tv_ratings, name="tv_ratings"),
+    # Every review of a subject, where its own page shows only the first
+    # screenful. Two addresses and not one with two paginated lists on it: each
+    # answers for one list, so "show more" is never ambiguous.
+    path(
+        "reviews/<str:level>/<int:subject_id>/",
+        views.tv_review_page,
+        {"whose": "members"},
+        name="tv_reviews",
+    ),
+    path(
+        "reviews/<str:level>/<int:subject_id>/elsewhere/",
+        views.tv_review_page,
+        {"whose": "peers"},
+        name="tv_remote_reviews",
+    ),
     # The two axes a member's standing is read along, each with its own routes:
     # what they mean to watch, and how far they have got. See tv.models.
     path(
