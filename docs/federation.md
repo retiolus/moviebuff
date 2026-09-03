@@ -143,6 +143,24 @@ every address the name resolves to has to be global, redirects refused, the repl
 size-bounded, and a document is only trusted to speak for the address it was
 fetched from.
 
+## Who a post is for
+
+Everything this server publishes is public, and says so the way every other
+implementation says it: the public collection in `to`, and in `cc` the account's
+followers plus whoever the activity names — the person an answer answers, the
+author of a post that was boosted. Written the other way round, a person in `to`
+and the public collection behind them in `cc`, a post is what Mastodon calls
+*unlisted*: peers keep it, show it under the thread it belongs to, and leave it
+out of every timeline. Nothing is published that way.
+
+A `Like` is the one thing addressed to a single account, because it is not a
+post: it goes to the author of what it marks and nowhere else.
+
+Delivery follows from the addressing rather than standing in for it. A public
+activity is fanned out to every accepted follower, and sent on top of that to
+each account it names that is not one of them: naming the public collection is
+permission to read, never a way to arrive.
+
 ## Verbs
 
 Outgoing:

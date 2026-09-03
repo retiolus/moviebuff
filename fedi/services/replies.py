@@ -28,7 +28,13 @@ from django.utils.html import escape
 
 from moviebuff.logs import log_evt
 
-from ..models import FediActivity, FediRemoteActivity, FediRemoteActor, FediReply
+from ..models import (
+    FediActivity,
+    FediFollower,
+    FediRemoteActivity,
+    FediRemoteActor,
+    FediReply,
+)
 from ..utils import (
     AP_CONTEXT,
     AS_PUBLIC,
@@ -326,10 +332,11 @@ def post_reply(actor, parent_note_id: str, text: str, *, parent_reply=None) -> F
     holds a thread, whoever wrote which part of it — and published as the
     ``Create`` the answer has to be to reach the server the post came from.
 
-    Addressed to whoever wrote the post, and public so that anyone reading the
-    thread can see it. Not fanned out to our followers: an answer belongs under
-    what it answers, and a feed of films is not where half a conversation
-    reads as anything.
+    Public, and said so the way every other post this server sends says it:
+    the public collection in ``to``, and in ``cc`` the followers and the people
+    the answer names. Written the other way round — the person answered in
+    ``to``, the public collection behind it — it is what Mastodon calls
+    unlisted, which no third server ever shows.
     """
     text = (text or "").strip()[:MAX_REPLY_CHARS]
     parent_note_id = normalize_ap_id(parent_note_id or "")
@@ -355,15 +362,20 @@ def post_reply(actor, parent_note_id: str, text: str, *, parent_reply=None) -> F
     # The thread's owner still hears about it, one row down: it is their post
     # the conversation hangs from.
     onlookers = [thread_author] if thread_author and thread_author != answered else []
+    # Everyone the answer names, in the order they are owed it: the person it
+    # answers first, since that is who the mentions read for.
+    named = [*audience, *onlookers]
+    to = [AS_PUBLIC]
+    cc = [actor.followers_url, *named]
     note = {
         "id": note_id,
         "type": "Note",
         "attributedTo": actor.actor_id,
         "url": note_id,
         "inReplyTo": in_reply_to,
-        "to": audience,
-        "cc": [AS_PUBLIC, *onlookers],
-        "tag": mentions_for([*audience, *onlookers]),
+        "to": to,
+        "cc": cc,
+        "tag": mentions_for(named),
         "content": _as_html(text),
         "published": now,
         # An answer is a note like any other: it can be liked, boosted, and
@@ -376,15 +388,15 @@ def post_reply(actor, parent_note_id: str, text: str, *, parent_reply=None) -> F
         "id": activity_id,
         "type": "Create",
         "actor": ap_actor(actor),
-        "to": audience,
-        "cc": [AS_PUBLIC, *onlookers],
+        "to": to,
+        "cc": cc,
         "object": note,
         "published": now,
     }
     parent = local_note_activity(parent_note_id)
     # Recorded even though nothing here reads it back: it is what the outbox
     # serves, and what a peer walking our history sees the answer in.
-    FediActivity.objects.create(
+    published = FediActivity.objects.create(
         actor=actor,
         ap_id=activity_id,
         type="Create",
@@ -425,12 +437,24 @@ def post_reply(actor, parent_note_id: str, text: str, *, parent_reply=None) -> F
     notify.replied(reply, notify.local_brief(actor.user))
 
     from ..tasks import _queue, send_to_actor
+    from ..utils import enqueue_fanout
     from ..utils_remote import is_local_iri
 
-    # Everyone the answer names. An account of ours needs no delivery: the
-    # answer is already in the table its own pages are drawn from.
-    for target in dict.fromkeys([*audience, *onlookers]):
-        if target and not is_local_iri(target):
+    # Our followers, the same way they hear about a film. A post addressed to
+    # the public collection and delivered to one account is public to that one
+    # account: the addressing above only says who may read it, and this is what
+    # puts it anywhere it can be read.
+    enqueue_fanout(published)
+    # The accounts the answer names, minus the ones the fanout has already
+    # reached: an account of ours needs no delivery either, the answer is
+    # already in the table its own pages are drawn from.
+    delivered = set(
+        actor.followers.filter(state=FediFollower.ACCEPTED).values_list(
+            "remote_actor_id", flat=True
+        )
+    )
+    for target in dict.fromkeys(named):
+        if target and target not in delivered and not is_local_iri(target):
             _queue(send_to_actor, actor.id, target, payload)
     return reply
 
@@ -469,19 +493,22 @@ def withdraw_reply(actor, reply) -> bool:
     # Told to whoever we told about the answer in the first place, read off the
     # answer itself rather than worked out a second time — the person answered
     # and the owner of the thread are not always the same account, and only one
-    # of them used to hear that the words were gone. Never fanned out: nobody's
-    # followers were shown the answer, so none are owed its withdrawal.
-    told = addressed_by(reply.raw)
+    # of them used to hear that the words were gone. Our own followers are
+    # named there too, and they are a collection rather than an inbox: the
+    # fanout below is how they hear it.
+    told = [name for name in addressed_by(reply.raw) if name != actor.followers_url]
     payload = {
         "@context": AP_CONTEXT,
         "id": absolute_url(reverse("activity", args=[uuid4()])),
         "type": "Delete",
         "actor": ap_actor(actor),
         "object": {"id": reply.ap_id, "type": "Tombstone"},
-        "to": told,
-        "cc": [AS_PUBLIC],
+        # Said as publicly as the answer it takes back, or the servers shown
+        # the words are not the servers told they are gone.
+        "to": [AS_PUBLIC],
+        "cc": [actor.followers_url, *told],
     }
-    FediActivity.objects.create(
+    withdrawal = FediActivity.objects.create(
         actor=actor,
         ap_id=payload["id"],
         type="Delete",
@@ -495,9 +522,16 @@ def withdraw_reply(actor, reply) -> bool:
     )
     forget_notifications_of(reply.ap_id)
     from ..tasks import _queue, send_to_actor
+    from ..utils import enqueue_fanout
 
+    enqueue_fanout(withdrawal)
+    delivered = set(
+        actor.followers.filter(state=FediFollower.ACCEPTED).values_list(
+            "remote_actor_id", flat=True
+        )
+    )
     for target in told:
-        if not is_local_iri(target):
+        if target not in delivered and not is_local_iri(target):
             _queue(send_to_actor, actor.id, target, payload)
     return True
 
