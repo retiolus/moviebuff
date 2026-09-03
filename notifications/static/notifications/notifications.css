@@ -143,7 +143,19 @@
     object-fit: cover;
 }
 
+/* What it is about, then what was said about it — stacked. On one line the
+   answer read as a third fact about the film, somewhere between the year and
+   the genre. */
 .notif-about-text {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    min-width: 0;
+}
+
+/* The title and its year do share a line: the year is a fact about the name
+   and belongs beside it, the way it does on every card. */
+.notif-about-named {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
@@ -166,6 +178,7 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     max-width: 100%;
+    font-size: 0.9375rem;
 }
 
 /* The one thing worth doing from a line about somebody following. */

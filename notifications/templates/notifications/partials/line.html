@@ -100,10 +100,16 @@ list of them stays a list.{% endcomment %}
             {% if preview.poster %}
             <img class="notif-poster" src="{{ preview.poster }}" alt="" width="40" height="60" loading="lazy">
             {% endif %}
+            {% comment %}Two rows and not one: what the post is about, then what
+            was said about it. Side by side they ran together — a title, a year
+            and an answer in one line reads as a film with three facts on it,
+            and the third one is somebody talking.{% endcomment %}
             <span class="notif-about-text">
                 {% if preview.title %}
-                <span class="notif-about-title">{{ preview.title }}</span>
-                {% if preview.year %}<span class="notif-about-year">{{ preview.year }}</span>{% endif %}
+                <span class="notif-about-named">
+                    <span class="notif-about-title">{{ preview.title }}</span>
+                    {% if preview.year %}<span class="notif-about-year">{{ preview.year }}</span>{% endif %}
+                </span>
                 {% endif %}
                 {% if preview.words %}<span class="notif-about-words-said">{{ preview.words }}</span>{% endif %}
             </span>
