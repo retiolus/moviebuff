@@ -802,6 +802,19 @@ def verify_http_signature(request) -> tuple[dict, str]:
 
     actor_id = key_id.split("#", 1)[0]
     actor_data, from_cache = cached_actor(actor_id)
+    # A document may only answer for the address it was fetched from. Anyone can
+    # run a server and serve, at their own address, a document carrying their own
+    # key under somebody else's `id` — and every reader of what comes back takes
+    # that `id` for who signed. Where the document was fetched from is the one
+    # thing about it a stranger cannot choose, so that is what decides.
+    if not same_actor(actor_data.get("id"), actor_id):
+        log_evt(
+            "signature.actor.disowned",
+            remote_actor=actor_id,
+            key_id=key_id,
+            claimed=actor_data.get("id"),
+        )
+        raise HttpSignatureError(f"Actor {actor_id} answers for {actor_data.get('id')}")
     if not (actor_data.get("publicKey") or {}).get("publicKeyPem"):
         raise HttpSignatureError("No public key")
 
@@ -811,6 +824,8 @@ def verify_http_signature(request) -> tuple[dict, str]:
         if not from_cache:
             raise HttpSignatureError("Bad signature")
         actor_data, _ = cached_actor(actor_id, refresh=True)
+        if not same_actor(actor_data.get("id"), actor_id):
+            raise HttpSignatureError(f"Actor {actor_id} answers for {actor_data.get('id')}")
         if not _key_signed(actor_data, signature, candidates):
             raise HttpSignatureError("Bad signature")
         log_evt("signature.key.rotated", remote_actor=actor_id, key_id=key_id)
