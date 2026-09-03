@@ -193,28 +193,7 @@
           <section class="card mt-3" aria-labelledby="movie-ratings-title">
             <div class="card-body">
               <h2 id="movie-ratings-title" class="movie-section-title mb-3">{% translate "Ratings" %}</h2>
-              {% if member_rating_count %}
-                <p class="mb-1">
-                  <span class="fs-4 fw-semibold">{{ member_rating_average|floatformat:1 }}</span>
-                  {% stars member_rating_average %}
-                </p>
-                <p class="small text-secondary mb-0">
-                  {% blocktranslate count counter=member_rating_count %}{{ counter }} member rated it{% plural %}{{ counter }} members rated it{% endblocktranslate %}
-                </p>
-              {% else %}
-                <p class="small text-secondary mb-0">{% translate "No member has rated this movie yet." %}</p>
-              {% endif %}
-
-              {% if fedi_rating_count %}
-                <div class="d-flex justify-content-between align-items-baseline border-top mt-3 pt-3">
-                  <span class="small text-secondary">{% translate "Fediverse" %}</span>
-                  <span><span class="fw-semibold">{{ fedi_rating_average|floatformat:1 }}</span><span class="small text-secondary">/5</span></span>
-                </div>
-                <p class="small text-secondary mb-0">
-                  {% blocktranslate count counter=fedi_rating_count %}{{ counter }} account elsewhere rated it{% plural %}{{ counter }} accounts elsewhere rated it{% endblocktranslate %}
-                </p>
-              {% endif %}
-
+              {% include 'moviebuff/components/rating_scopes.html' %}
               {% include 'moviebuff/components/rating_badges.html' %}
             </div>
           </section>

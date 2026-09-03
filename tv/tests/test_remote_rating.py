@@ -123,7 +123,7 @@ class RemoteRatingOnThePageTests(TestCase):
 
         self.assertEqual(response.context["fedi_rating_average"], 4.5)
         self.assertEqual(response.context["fedi_rating_count"], 1)
-        self.assertContains(response, "account elsewhere rated it")
+        self.assertContains(response, "Other servers")
 
     def test_it_is_kept_apart_from_what_members_gave(self):
         TvWatch.objects.create(user=self.user, show=self.show, rating=1.0, watched_date=moment(18))

@@ -1343,6 +1343,40 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
    list around it does not move. */
 [data-page-aside] { overflow: hidden; }
 
+/* The grade a title stands at, read three ways on one line: members here, other
+   servers, then both counted together. Equal columns, because the point of the
+   line is the comparison and unequal ones would weigh the numbers by their
+   width rather than by their graders. */
+.rating-scopes {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.75rem;
+    margin-bottom: 0;
+}
+
+/* A rule between the columns rather than around them: it separates the three
+   readings without boxing each one into a card of its own. */
+.rating-scope + .rating-scope {
+    padding-left: 0.75rem;
+    border-left: 1px solid var(--bs-border-color);
+}
+
+.rating-scope-label {
+    font-weight: 400;
+    line-height: 1.2;
+}
+
+.rating-scope-value {
+    font-size: 1.25rem;
+    /* Three figures read against each other, so their digits line up. */
+    font-variant-numeric: tabular-nums;
+}
+
+.rating-scope-graders {
+    display: block;
+    line-height: 1.2;
+}
+
 /* The external rating strip, drawn on a movie or show page: each source's mark
    beside its score, the way the sites themselves show them. Shared, so a film
    and a series read the same. The scores come from moviebuff.ratings; the strip

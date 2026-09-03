@@ -24,6 +24,7 @@ from django.views.decorators.vary import vary_on_headers
 from fedi.services.tv import WIRE_STATE_DISPLAY, episode_code, tv_ap_object
 from fedi.utils import wants_activitypub
 from moviebuff.facts import show_facts
+from moviebuff.rating_scopes import rating_scopes
 from movies.utils import tmdb_poster_url
 
 from .forms import TvMarkWatchedForm, TvProgressForm, TvWatchForm
@@ -134,7 +135,6 @@ def tv_show(request, show_id):
 
     watched, total = show_progress(request.user, show)
     state = progress_state(request.user, show)
-    rating_average, rating_graders = member_rating(show)
     return render(
         request,
         "tv/show_detail.html",
@@ -154,9 +154,7 @@ def tv_show(request, show_id):
             "history": subject_history(show, request.user),
             "reviews": _reviews(request, show),
             "remote_reviews": _remote_reviews(show),
-            **_remote_rating(show),
-            "rating_shown": rating_average,
-            "rating_graders": rating_graders,
+            **_ratings(show),
             "ratings_url": reverse("tv_ratings", args=["show", show.id]),
             "more_at": show_more_at(show),
             "facts": show_facts(show),
@@ -187,7 +185,6 @@ def tv_season(request, show_id, season_number):
 
     watched, total = season_progress(request.user, season)
     state = progress_state(request.user, season)
-    rating_average, rating_graders = member_rating(season)
     return render(
         request,
         "tv/season_detail.html",
@@ -209,9 +206,7 @@ def tv_season(request, show_id, season_number):
             "history": subject_history(season, request.user),
             "reviews": _reviews(request, season),
             "remote_reviews": _remote_reviews(season),
-            **_remote_rating(season),
-            "rating_shown": rating_average,
-            "rating_graders": rating_graders,
+            **_ratings(season),
             "ratings_url": reverse("tv_ratings", args=["season", season.id]),
             **tv_rating_strip(season, "season"),
             **_mark_context(request.user, season, state, watched, total),
@@ -227,7 +222,6 @@ def tv_episode(request, episode_id):
     if _wants_ap(request):
         return _ap_document(episode, "episode")
     episode.still_url = tmdb_poster_url(episode.tmdb_still_path, size="w300")
-    rating_average, rating_graders = member_rating(episode)
     return render(
         request,
         "tv/episode_detail.html",
@@ -249,9 +243,7 @@ def tv_episode(request, episode_id):
             "history": subject_history(episode, request.user),
             "reviews": _reviews(request, episode),
             "remote_reviews": _remote_reviews(episode),
-            **_remote_rating(episode),
-            "rating_shown": rating_average,
-            "rating_graders": rating_graders,
+            **_ratings(episode),
             "ratings_url": reverse("tv_ratings", args=["episode", episode.id]),
             **tv_rating_strip(episode, "episode"),
             **_mark_context(request.user, episode, None, 0, 0),
@@ -870,10 +862,22 @@ def _reviews(request, subject):
     return subject_reviews(subject, exclude_user=exclude)
 
 
-def _remote_rating(subject) -> dict:
-    """Return what accounts elsewhere gave this subject, as the page reads it."""
-    average, count = remote_rating(subject)
-    return {"fedi_rating_average": average, "fedi_rating_count": count}
+def _ratings(subject) -> dict:
+    """Return every rating figure a subject's page shows, gathered once.
+
+    The two populations are read apart — members here, accounts elsewhere — and
+    handed to the card both apart and put together, which is the one place that
+    knows how many people stand behind each and so how to weigh them.
+    """
+    here = member_rating(subject)
+    elsewhere = remote_rating(subject)
+    return {
+        "rating_shown": here[0],
+        "rating_graders": here[1],
+        "fedi_rating_average": elsewhere[0],
+        "fedi_rating_count": elsewhere[1],
+        "rating_scopes": rating_scopes(here, elsewhere),
+    }
 
 
 def _remote_reviews(subject):

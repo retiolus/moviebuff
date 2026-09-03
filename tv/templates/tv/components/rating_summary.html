@@ -1,41 +1,18 @@
-{% load i18n tv_tags %}
+{% load i18n %}
 {% comment %}
-Members' grade for a subject: each member's own grade for it, averaged over the
-members who have one. A member who never graded the thing itself still counts,
-with what they said underneath folded up their own tree — a season is their grade
-for it or the mean of its episodes, a series their grade for it or the mean of its
-seasons. So `rating_graders` is a count of people, not of grades, and it means the
-same thing on the members' line and on the Fediverse one. Read from context.
+A subject's grades, the three populations of them drawn by the shared component.
+What a grader means here is this app's own rule: each member's grade for the
+thing, folded up their own tree — a season is their grade for it or the mean of
+its episodes, a series their grade for it or the mean of its seasons — so
+somebody who graded nine episodes and never the season is one grader, not nine.
+Peers are folded by the same rule, which is what lets the two figures be weighed
+against each other rather than merely printed side by side. Read from context.
 {% endcomment %}
 <section class="card mt-3" aria-labelledby="tv-ratings-title">
   <div class="card-body">
     <h2 id="tv-ratings-title" class="tv-section-title mb-3">{% translate "Ratings" %}</h2>
 
-    {% if rating_shown is not None %}
-      <p class="mb-1">
-        <span class="fs-4 fw-semibold">{{ rating_shown|floatformat:1 }}</span>
-        {% stars rating_shown %}
-      </p>
-      <p class="small text-secondary mb-0">
-        {% blocktranslate count counter=rating_graders %}{{ counter }} member rated it{% plural %}{{ counter }} members rated it{% endblocktranslate %}
-      </p>
-    {% else %}
-      <p class="small text-secondary mb-0">{% translate "No member has rated this yet." %}</p>
-    {% endif %}
-
-    {% comment %}What accounts elsewhere gave it, kept apart from the members'
-    figure: the two are not the same measurement, and only what reached this
-    server is in it. Drawn exactly as a film's page draws it.{% endcomment %}
-    {% if fedi_rating_count %}
-      <div class="d-flex justify-content-between align-items-baseline border-top mt-3 pt-3">
-        <span class="small text-secondary">{% translate "Fediverse" %}</span>
-        <span><span class="fw-semibold">{{ fedi_rating_average|floatformat:1 }}</span><span class="small text-secondary">/5</span></span>
-      </div>
-      <p class="small text-secondary mb-0">
-        {% blocktranslate count counter=fedi_rating_count %}{{ counter }} account elsewhere rated it{% plural %}{{ counter }} accounts elsewhere rated it{% endblocktranslate %}
-      </p>
-    {% endif %}
-
+    {% include 'moviebuff/components/rating_scopes.html' %}
     {% include 'moviebuff/components/rating_badges.html' %}
   </div>
 </section>

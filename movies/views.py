@@ -16,6 +16,7 @@ from fedi.services.movies import movie_ap_object
 from fedi.utils import wants_activitypub
 from moviebuff.facts import movie_facts
 from moviebuff.pagination import page_of, paged_render
+from moviebuff.rating_scopes import rating_scopes
 from moviebuff.shelf_rows import asks_before_retracting, retract, stated_at
 
 from .forms import WatchedForm, WatchlistForm
@@ -86,6 +87,7 @@ def movie_details(request, movie_id):
 
     average, rating_count = member_rating(movie)
     fedi_average, fedi_rating_count = federated_rating(movie)
+    scopes = rating_scopes((average, rating_count), (fedi_average, fedi_rating_count))
 
     # This address is also the movie's identity in the Fediverse, and it answers
     # a peer with the movie itself. Two representations, so anything caching it
@@ -106,6 +108,7 @@ def movie_details(request, movie_id):
             "reviews": reviews,
             "member_rating_average": average,
             "member_rating_count": rating_count,
+            "rating_scopes": scopes,
             "fedi_reviews": [_remote_review_row(entry) for entry in federated_reviews(movie)],
             "fedi_rating_average": fedi_average,
             "fedi_rating_count": fedi_rating_count,

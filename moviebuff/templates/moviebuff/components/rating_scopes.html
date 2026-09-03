@@ -1,0 +1,45 @@
+{% load i18n %}
+{% comment %}
+The grade a title stands at, read of three populations on one line: what members
+here gave it, what accounts on other servers gave it, and where it lands once
+both are counted. Built in moviebuff.rating_scopes and read from `rating_scopes`;
+shared, so a film and a series say it the same way.
+
+Each column carries how many people stand behind its figure, because the third
+one is those two weighted by exactly that and a reader has to be able to see why
+it sits where it does. A column nobody has graded shows a dash rather than a
+zero — no grade is not a bad grade — and says nothing further to a screen reader,
+which hears the count under it. Nobody having graded it anywhere leaves the list
+empty, where a sentence says more than three dashes would.
+{% endcomment %}
+{% if rating_scopes %}
+  <dl class="rating-scopes">
+    {% for scope in rating_scopes %}
+      <div class="rating-scope">
+        <dt class="rating-scope-label small text-secondary">
+          {% if scope.scope == 'here' %}{% translate "This server" %}
+          {% elif scope.scope == 'elsewhere' %}{% translate "Other servers" %}
+          {% else %}{% translate "Every server" %}{% endif %}
+        </dt>
+        <dd class="mb-0">
+          {% if scope.average is not None %}
+            <span class="rating-scope-value fw-semibold">{{ scope.average|floatformat:1 }}</span><span class="small text-secondary">/5</span>
+          {% else %}
+            <span class="rating-scope-value text-secondary" aria-hidden="true">—</span>
+          {% endif %}
+          <span class="rating-scope-graders small text-secondary">
+            {% if scope.scope == 'here' %}
+              {% blocktranslate count counter=scope.graders %}{{ counter }} member{% plural %}{{ counter }} members{% endblocktranslate %}
+            {% elif scope.scope == 'elsewhere' %}
+              {% blocktranslate count counter=scope.graders %}{{ counter }} account{% plural %}{{ counter }} accounts{% endblocktranslate %}
+            {% else %}
+              {% blocktranslate count counter=scope.graders %}{{ counter }} in all{% plural %}{{ counter }} in all{% endblocktranslate %}
+            {% endif %}
+          </span>
+        </dd>
+      </div>
+    {% endfor %}
+  </dl>
+{% else %}
+  <p class="small text-secondary mb-0">{% translate "Nobody has rated this yet." %}</p>
+{% endif %}

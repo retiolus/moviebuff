@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-03 22:19+0200\n"
+"POT-Creation-Date: 2026-09-03 22:30+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -571,10 +571,12 @@ msgid "Follow"
 msgstr ""
 
 #: fedi/templates/fedi/feed.html
+#: moviebuff/templates/moviebuff/components/rating_scopes.html
 msgid "This server"
 msgstr ""
 
 #: fedi/templates/fedi/feed.html
+#: moviebuff/templates/moviebuff/components/rating_scopes.html
 msgid "Every server"
 msgstr ""
 
@@ -1579,6 +1581,36 @@ msgid_plural "%(counter)s votes"
 msgstr[0] ""
 msgstr[1] ""
 
+#: moviebuff/templates/moviebuff/components/rating_scopes.html
+msgid "Other servers"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/rating_scopes.html
+#, python-format
+msgid "%(counter)s member"
+msgid_plural "%(counter)s members"
+msgstr[0] ""
+msgstr[1] ""
+
+#: moviebuff/templates/moviebuff/components/rating_scopes.html
+#: users/templates/users/profile_search_results.html
+#, python-format
+msgid "%(counter)s account"
+msgid_plural "%(counter)s accounts"
+msgstr[0] ""
+msgstr[1] ""
+
+#: moviebuff/templates/moviebuff/components/rating_scopes.html
+#, python-format
+msgid "%(counter)s in all"
+msgid_plural "%(counter)s in all"
+msgstr[0] ""
+msgstr[1] ""
+
+#: moviebuff/templates/moviebuff/components/rating_scopes.html
+msgid "Nobody has rated this yet."
+msgstr ""
+
 #: moviebuff/templates/moviebuff/components/search_result_rows.html
 #, python-format
 msgid "Original title: %(original_title)s"
@@ -2344,31 +2376,6 @@ msgstr ""
 msgid "Ratings"
 msgstr ""
 
-#: movies/templates/movies/movie_details.html
-#: tv/templates/tv/components/rating_summary.html
-#, python-format
-msgid "%(counter)s member rated it"
-msgid_plural "%(counter)s members rated it"
-msgstr[0] ""
-msgstr[1] ""
-
-#: movies/templates/movies/movie_details.html
-msgid "No member has rated this movie yet."
-msgstr ""
-
-#: movies/templates/movies/movie_details.html
-#: tv/templates/tv/components/rating_summary.html
-msgid "Fediverse"
-msgstr ""
-
-#: movies/templates/movies/movie_details.html
-#: tv/templates/tv/components/rating_summary.html
-#, python-format
-msgid "%(counter)s account elsewhere rated it"
-msgid_plural "%(counter)s accounts elsewhere rated it"
-msgstr[0] ""
-msgstr[1] ""
-
 #: movies/templates/movies/view_custom_watchlist.html
 msgid "Delete this list? The movies stay on the site."
 msgstr ""
@@ -2814,10 +2821,6 @@ msgstr ""
 msgid "Specials"
 msgstr ""
 
-#: tv/templates/tv/components/rating_summary.html
-msgid "No member has rated this yet."
-msgstr ""
-
 #: tv/templates/tv/components/season_row.html
 #, python-format
 msgid "%(watched)s of %(total)s watched"
@@ -3101,13 +3104,6 @@ msgstr ""
 #: users/templates/users/login.html
 msgid "Sign in to continue to MovieBuff."
 msgstr ""
-
-#: users/templates/users/profile_search_results.html
-#, python-format
-msgid "%(counter)s account"
-msgid_plural "%(counter)s accounts"
-msgstr[0] ""
-msgstr[1] ""
 
 #: users/templates/users/profile_search_results.html
 #, python-format
