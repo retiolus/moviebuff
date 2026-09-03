@@ -9,7 +9,10 @@ must get the same page back, so it cannot vary by who arrived from where.
 
     crumbs  — the ancestors, root first, each one {url, label}; build the
               list with the crumbs tag of moviebuff/templatetags/trail.py
-    current — the page itself, named but not linked, the way a trail ends
+    current — the page itself, named but not linked, the way a trail ends. The
+              span around it is not decoration: a step is a box the height of
+              the trail, so that a click anywhere on the words counts and a
+              label too long for the line is cut — see app.css.
 {% endcomment %}
 <nav class="app-breadcrumb" aria-label="{% translate 'Breadcrumb' %}">
     <div class="container">
@@ -17,7 +20,7 @@ must get the same page back, so it cannot vary by who arrived from where.
             {% for crumb in crumbs %}
             <li class="breadcrumb-item"><a href="{{ crumb.url }}">{{ crumb.label }}</a></li>
             {% endfor %}
-            <li class="breadcrumb-item active" aria-current="page">{{ current }}</li>
+            <li class="breadcrumb-item active" aria-current="page"><span>{{ current }}</span></li>
         </ol>
     </div>
 </nav>
