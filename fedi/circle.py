@@ -171,11 +171,25 @@ def led_by(rows, places, whose):
     and the row is the only place a page can say why it is where it is.
     """
     end = len(places)
-    ranked = [
-        (places.get(whose(row), end), {**row, "followed": whose(row) in places}) for row in rows
-    ]
+    ranked = [(places.get(whose(row), end), _marked(row, whose(row) in places)) for row in rows]
     ranked.sort(key=itemgetter(0))
     return [row for _, row in ranked]
+
+
+def _marked(row, followed):
+    """Say on the row whether the reader follows whoever wrote it.
+
+    A page hands its reviews over as dicts or as the rows they were read from,
+    depending on which of the two it happens to draw; one template reads one
+    name off either, so both are told the same way. Writing it on a model
+    instance writes nothing to the database — it is a note for the page, made
+    on the copy the page is about to draw, the way a season is given its count
+    of watched episodes on the way to the template.
+    """
+    if isinstance(row, dict):
+        return {**row, "followed": followed}
+    row.followed = followed
+    return row
 
 
 def _reading_as(viewer):

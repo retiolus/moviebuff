@@ -2,10 +2,14 @@
 
 from unittest.mock import patch
 
+from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
-from tv.models import TvEpisode, TvSeason, TvShow
+from fedi.models import FediFollowing
+from fedi.utils_actor import ensure_activitypub_identity
+from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch
 
 
 class CataloguePageTests(TestCase):
@@ -63,3 +67,84 @@ class TmdbRedirectTests(TestCase):
         response = self.client.get(reverse("tv_tmdb_redirect", args=[555]))
         show = TvShow.objects.get(tmdb_id=555)
         self.assertRedirects(response, show.get_absolute_url())
+
+
+class TheBlockOfAccountsYouFollowTests(TestCase):
+    """What a series' three pages say about the people the reader follows."""
+
+    def setUp(self):
+        self.show = TvShow.objects.create(tmdb_id=95396, title="Severance")
+        self.season = TvSeason.objects.create(show=self.show, season_number=2, episode_count=10)
+        self.episodes = [
+            TvEpisode.objects.create(season=self.season, episode_number=n) for n in (1, 5)
+        ]
+        self.reader = self._member("alice")
+        self.client.login(username="alice", password="pwd")
+
+    def _member(self, username):
+        user = get_user_model().objects.create_user(username, password="pwd")
+        ensure_activitypub_identity(user, expose=True)
+        return user
+
+    def _followed(self, username):
+        user = self._member(username)
+        FediFollowing.objects.create(
+            actor=self.reader.fediactor,
+            remote_actor_id=user.fediactor.actor_id,
+            state=FediFollowing.ACCEPTED,
+        )
+        return user
+
+    def _block(self, subject):
+        body = self.client.get(subject.get_absolute_url()).content.decode()
+        return body.split('id="circle-title"')[1] if 'id="circle-title"' in body else ""
+
+    def test_the_show_page_says_how_far_they_have_got(self):
+        bob = self._followed("bob")
+        for episode in self.episodes:
+            TvWatch.objects.create(user=bob, episode=episode, watched_date=timezone.now())
+
+        block = self._block(self.show)
+
+        self.assertIn("bob", block)
+        self.assertIn("S02E05", block)
+
+    def test_the_show_page_says_who_gave_up_on_it(self):
+        bob = self._followed("bob")
+        TvProgress.objects.create(user=bob, show=self.show, state=TvProgress.DROPPED)
+
+        self.assertIn("state-dropped", self._block(self.show))
+
+    def test_the_season_page_answers_for_that_season(self):
+        bob = self._followed("bob")
+        TvWatch.objects.create(user=bob, season=self.season, watched_date=timezone.now())
+
+        self.assertIn("bob", self._block(self.season))
+
+    def test_the_episode_page_answers_for_that_episode(self):
+        bob = self._followed("bob")
+        TvWatch.objects.create(user=bob, episode=self.episodes[0], watched_date=timezone.now())
+
+        self.assertIn("bob", self._block(self.episodes[0]))
+        self.assertEqual(self._block(self.episodes[1]), "")
+
+    def test_a_visitor_who_is_not_signed_in_gets_no_block(self):
+        bob = self._followed("bob")
+        TvWatch.objects.create(user=bob, episode=self.episodes[0], watched_date=timezone.now())
+        self.client.logout()
+
+        self.assertEqual(self._block(self.show), "")
+
+    def test_a_followed_members_review_leads_the_others(self):
+        stranger = self._member("stranger")
+        TvWatch.objects.create(
+            user=stranger, show=self.show, watched_date=timezone.now(), review="By a stranger."
+        )
+        bob = self._followed("bob")
+        TvWatch.objects.create(
+            user=bob, show=self.show, watched_date=timezone.now(), review="By somebody I follow."
+        )
+
+        body = self.client.get(self.show.get_absolute_url()).content.decode()
+
+        self.assertLess(body.index("By somebody I follow."), body.index("By a stranger."))

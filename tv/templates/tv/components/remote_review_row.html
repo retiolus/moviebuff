@@ -12,6 +12,12 @@ it was written, so the last line links back out to it.{% endcomment %}
     <p class="mb-1 small d-flex flex-wrap align-items-baseline gap-2">
       <a class="fw-semibold link-body-emphasis text-decoration-none" href="{{ review.profile_url }}">{{ review.display_name }}</a>
       <span class="text-secondary">{{ review.handle }}</span>
+      {% if review.followed %}
+        {% comment %}Why this row is above the others: the reader follows whoever
+        wrote it. Said on the row because the order alone says nothing.{% endcomment %}
+        <i class="bi bi-person-check review-followed" aria-hidden="true"></i>
+        <span class="visually-hidden">{% translate "You follow them" %}</span>
+      {% endif %}
       {% include 'moviebuff/partials/state_badge.html' with state=review.state %}
       {% if review.rating is not None %}{% stars review.rating %}{% endif %}
       {% if review.date %}<time class="text-secondary" datetime="{{ review.date|date:'c' }}">{{ review.date|date:"DATE_FORMAT" }}</time>{% endif %}

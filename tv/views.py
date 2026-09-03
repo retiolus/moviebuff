@@ -21,6 +21,7 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 from django.views.decorators.vary import vary_on_headers
 
+from fedi.circle import circle_on, circle_rating, followed_places, led_by
 from fedi.services.tv import WIRE_STATE_DISPLAY, episode_code, tv_ap_object
 from fedi.utils import wants_activitypub
 from moviebuff.facts import show_facts
@@ -135,6 +136,7 @@ def tv_show(request, show_id):
 
     watched, total = show_progress(request.user, show)
     state = progress_state(request.user, show)
+    circle = _circle(request, show)
     return render(
         request,
         "tv/show_detail.html",
@@ -152,8 +154,9 @@ def tv_show(request, show_id):
             "own_rating": own_rating(request.user, show),
             "diary": _diary(request, show),
             "history": subject_history(show, request.user),
-            "reviews": _reviews(request, show),
-            "remote_reviews": _remote_reviews(show),
+            "reviews": _reviews(request, show, circle["circle"]),
+            "remote_reviews": _remote_reviews(show, circle["circle"]),
+            **circle,
             **_ratings(show),
             "ratings_url": reverse("tv_ratings", args=["show", show.id]),
             "more_at": show_more_at(show),
@@ -185,6 +188,7 @@ def tv_season(request, show_id, season_number):
 
     watched, total = season_progress(request.user, season)
     state = progress_state(request.user, season)
+    circle = _circle(request, season)
     return render(
         request,
         "tv/season_detail.html",
@@ -204,8 +208,9 @@ def tv_season(request, show_id, season_number):
             "own_rating": own_rating(request.user, season),
             "diary": _diary(request, season),
             "history": subject_history(season, request.user),
-            "reviews": _reviews(request, season),
-            "remote_reviews": _remote_reviews(season),
+            "reviews": _reviews(request, season, circle["circle"]),
+            "remote_reviews": _remote_reviews(season, circle["circle"]),
+            **circle,
             **_ratings(season),
             "ratings_url": reverse("tv_ratings", args=["season", season.id]),
             **tv_rating_strip(season, "season"),
@@ -222,6 +227,7 @@ def tv_episode(request, episode_id):
     if _wants_ap(request):
         return _ap_document(episode, "episode")
     episode.still_url = tmdb_poster_url(episode.tmdb_still_path, size="w300")
+    circle = _circle(request, episode)
     return render(
         request,
         "tv/episode_detail.html",
@@ -241,8 +247,9 @@ def tv_episode(request, episode_id):
             "own_rating": own_rating(request.user, episode),
             "diary": list(_diary(request, episode)),
             "history": subject_history(episode, request.user),
-            "reviews": _reviews(request, episode),
-            "remote_reviews": _remote_reviews(episode),
+            "reviews": _reviews(request, episode, circle["circle"]),
+            "remote_reviews": _remote_reviews(episode, circle["circle"]),
+            **circle,
             **_ratings(episode),
             "ratings_url": reverse("tv_ratings", args=["episode", episode.id]),
             **tv_rating_strip(episode, "episode"),
@@ -857,9 +864,31 @@ def _diary(request, subject):
     return watch_diary(subject, request.user) if request.user.is_authenticated else []
 
 
-def _reviews(request, subject):
+def _circle(request, subject):
+    """Return what the accounts the reader follows made of this subject.
+
+    Read once and handed to the page whole, because the same answer decides
+    three things: the card in the margin, the order the reviews are drawn in,
+    and the order the peers' marks are drawn in.
+    """
+    circle = circle_on(subject, request.user)
+    average, graders = circle_rating(circle)
+    return {"circle": circle, "circle_average": average, "circle_graders": graders}
+
+
+def _reviews(request, subject, circle):
+    """Return what members wrote about a subject, the accounts the reader follows first.
+
+    A review by somebody whose taste the reader knows is the one they came for,
+    and it should not be somewhere down a list of strangers.
+    """
     exclude = request.user if request.user.is_authenticated else None
-    return subject_reviews(subject, exclude_user=exclude)
+    here, _away = followed_places(circle)
+    return led_by(
+        list(subject_reviews(subject, exclude_user=exclude)),
+        here,
+        lambda review: review.user.username,
+    )
 
 
 def _ratings(subject) -> dict:
@@ -880,8 +909,11 @@ def _ratings(subject) -> dict:
     }
 
 
-def _remote_reviews(subject):
-    """Return the marks peers published about ``subject`` as rows to draw."""
+def _remote_reviews(subject, circle):
+    """Return the marks peers published about ``subject`` as rows to draw.
+
+    Led, as the members' reviews are, by the accounts the reader follows.
+    """
     rows = []
     for review in remote_reviews(subject):
         actor = review.remote_actor
@@ -892,6 +924,10 @@ def _remote_reviews(subject):
             profile_url = actor.profile_url or actor.id
         rows.append(
             {
+                # The IRI as well as the handle: a page that leads with the
+                # accounts the reader follows has to recognise one, and a handle
+                # is only unique on the server that issued it.
+                "actor_id": actor.id,
                 "display_name": actor.display_name or username,
                 "handle": f"@{username}@{host}" if host else f"@{username}",
                 "avatar_url": actor.avatar_url,
@@ -903,4 +939,5 @@ def _remote_reviews(subject):
                 "state": WIRE_STATE_DISPLAY.get(review.watch_state, ""),
             }
         )
-    return rows
+    _here, away = followed_places(circle)
+    return led_by(rows, away, lambda row: row["actor_id"])
