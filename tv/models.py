@@ -714,9 +714,11 @@ class TvWatchSession(SubjectMixin, models.Model):
     thing than a journal that grows.
 
     Its subject is the nearest thing that holds everything ticked: one episode is
-    itself, several in a season are the season, several across seasons are the
-    series. That is always defined, and it is what the note's link opens — so a
-    reader who follows a post about finishing season one lands on season one.
+    itself, and several in a season are the season. It never climbs past that —
+    a tick in another season opens a run of its own, because the season behind
+    has been said and what crosses is the start of something else. That is always
+    defined, and it is what the note's link opens — so a reader who follows a
+    post about finishing season one lands on season one.
 
     Only bare ticks join. A member who grades or reviews an episode has said
     something about that episode, and it leaves the run to carry its own note,

@@ -675,6 +675,10 @@ def open_watch_session(user, episode, when):
     Scoped to the series: two series watched the same evening are two runs, and
     the note each raises is about its own.
 
+    Two things end a run. The window shutting is one; the other is a tick landing
+    in another season, which makes it the start of something rather than more of
+    the same — see :func:`_left_the_season_behind`.
+
     Two ticks can arrive at once — a media server marking a season played sends an
     event per episode in the same second, and the workers reading them run side by
     side — so finding the run and opening one are not two moments a member's
@@ -687,10 +691,13 @@ def open_watch_session(user, episode, when):
     with transaction.atomic():
         session = _open_run(user, series)
         if session is not None:
-            if session.last_tick_at >= when - BINGE_WINDOW:
+            if session.last_tick_at >= when - BINGE_WINDOW and not _left_the_season_behind(
+                session, episode
+            ):
                 return session
-            # The window has shut, so the run is over and says so — which is also
-            # what frees the place the new one is about to take.
+            # The window has shut, or the evening has walked into another season.
+            # Either way the run is over and says so — which is also what frees
+            # the place the new one is about to take.
             session.closed_at = when
             session.save(update_fields=["closed_at"])
         try:
@@ -706,6 +713,25 @@ def open_watch_session(user, episode, when):
             # Theirs is the run this tick belongs to, and the constraint is the
             # only thing that was ever in a position to say so.
             return _open_run(user, series)
+
+
+def _left_the_season_behind(session, episode) -> bool:
+    """Whether this tick belongs to a season the run is not already on.
+
+    A run is an evening spent on one season. Crossing into another ends it: the
+    season behind has been said — whole, or as far as the evening got — and the
+    episode that crosses is the beginning of something else, not more of the same.
+    Carrying on would take the first sentence back, since the subject would climb
+    to the series and the note be rewritten from "Finished Season 1" into
+    "Watched S01E19–E20, S02E01–E02 of …", leaving the season nobody is told
+    about.
+
+    Read off the seasons the run actually holds rather than off its level, so
+    that a run stored at the series — one opened before a run stopped crossing —
+    keeps whatever it already covers and splits only on a season new to it.
+    """
+    seasons = set(session.ticks.values_list("episode__season_id", flat=True))
+    return bool(seasons) and episode.season_id not in seasons
 
 
 def _open_run(user, series):
@@ -726,10 +752,14 @@ def _open_run(user, series):
 def settle_watch_session(session, when):
     """Point a run at the nearest thing holding all of it, and let it speak.
 
-    One episode is itself, several within a season are the season, several across
-    seasons are the series. Saving is what raises or rewrites the note — see
-    :mod:`tv.signals` — so this is called once the ticks and the standing are both
-    in place.
+    One episode is itself and several within a season are the season, which is
+    every run there is: a tick in another season opens a run of its own rather
+    than joining this one — see :func:`_left_the_season_behind`. The series is
+    kept as the answer for a run that already spans two, which only a run opened
+    before that rule can, because a row has to name something.
+
+    Saving is what raises or rewrites the note — see :mod:`tv.signals` — so this
+    is called once the ticks and the standing are both in place.
     """
     episodes = list(session.ticks.values_list("episode_id", "episode__season_id"))
     seasons = {season for _episode, season in episodes}

@@ -21,9 +21,15 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch
+from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch, TvWatchSession
 from tv.selectors import subject_history
-from tv.services import quick_watch, set_progress, set_watched, set_watchlist
+from tv.services import (
+    quick_watch,
+    set_progress,
+    set_watched,
+    set_watchlist,
+    settle_watch_session,
+)
 
 
 class HistoryReadsDownwardsTests(TestCase):
@@ -212,10 +218,23 @@ class TheHistoryNeverReadsUpwardTests(TestCase):
             TvEpisode.objects.create(season=season, episode_number=n) for n in range(1, held + 1)
         ]
 
-    def test_a_run_that_grew_past_the_page_is_drawn_as_what_it_did_here(self):
+    def _a_run_holding_both_seasons(self):
+        """A run about the series, as one opened before runs stopped crossing.
+
+        Assembled rather than ticked: a tick in another season opens a run of its
+        own now, and the rows that predate that rule are exactly what this page
+        still has to know how to draw.
+        """
         quick_watch(self.user, self.e1[0])
+        run = TvWatchSession.objects.get(user=self.user)
         quick_watch(self.user, self.e2[0])
-        # The run is about the series now. On season one's page it must still be
+        TvWatch.objects.filter(user=self.user, episode=self.e2[0]).update(session=run)
+        TvWatchSession.objects.exclude(pk=run.pk).delete()
+        return settle_watch_session(run, run.last_tick_at)
+
+    def test_a_run_that_grew_past_the_page_is_drawn_as_what_it_did_here(self):
+        self._a_run_holding_both_seasons()
+        # The run is about the series. On season one's page it must still be
         # about season one.
         row = [r for r in subject_history(self.s1, self.user) if r["kind"] == "session"][0]
         self.assertEqual(row["level"], "season")
