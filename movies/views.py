@@ -8,6 +8,7 @@ from django.utils import formats, timezone
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
+from fedi.circle import circle_on, circle_rating, followed_places, led_by
 from fedi.selectors import posted_facts
 from fedi.services.movies import movie_ap_object
 from fedi.utils import wants_activitypub
@@ -79,12 +80,30 @@ def movie_details(request, movie_id):
         own_reviews = [_review_row(entry, own=True) for entry in diary if entry.review]
         history = movie_history(movie, request.user)
 
-    reviews = own_reviews + [
-        _review_row(entry)
-        for entry in movie_reviews(
-            movie, exclude_user=request.user if request.user.is_authenticated else None
-        )
-    ]
+    # Who among the people the reader follows has touched this film. The block
+    # in the margin says where each of them stands; here it also decides an
+    # order, because a review by somebody whose taste the reader knows is the
+    # one they came to read and it should not be somewhere down a list of
+    # strangers.
+    circle = circle_on(movie, request.user)
+    circle_average, circle_graders = circle_rating(circle)
+    followed_here, followed_away = followed_places(circle)
+
+    reviews = own_reviews + led_by(
+        [
+            _review_row(entry)
+            for entry in movie_reviews(
+                movie, exclude_user=request.user if request.user.is_authenticated else None
+            )
+        ],
+        followed_here,
+        lambda row: row["user"].username,
+    )
+    fedi_reviews = led_by(
+        [_remote_review_row(entry) for entry in federated_reviews(movie)],
+        followed_away,
+        lambda row: row["actor_id"],
+    )
 
     average, rating_count = member_rating(movie)
     fedi_average, fedi_rating_count = federated_rating(movie)
@@ -107,10 +126,13 @@ def movie_details(request, movie_id):
             "last_rating": last_rating,
             "form": WatchedForm(instance=own_log) if request.user.is_authenticated else None,
             "reviews": reviews,
+            "circle": circle,
+            "circle_average": circle_average,
+            "circle_graders": circle_graders,
             "member_rating_average": average,
             "member_rating_count": rating_count,
             "rating_scopes": scopes,
-            "fedi_reviews": [_remote_review_row(entry) for entry in federated_reviews(movie)],
+            "fedi_reviews": fedi_reviews,
             "fedi_rating_average": fedi_average,
             "fedi_rating_count": fedi_rating_count,
             "ratings_url": reverse("movie_ratings", args=[movie.id]),
@@ -170,6 +192,10 @@ def _remote_review_row(entry):
     """Shape a review read from a peer for the movie page."""
     actor = entry.remote_actor
     return {
+        # The IRI as well as the handle: a page that leads with the accounts the
+        # reader follows has to recognise one, and a handle is only unique on
+        # the server that issued it.
+        "actor_id": actor.id,
         "handle": f"@{actor.username}@{actor.host}",
         "display_name": actor.display_name or actor.username,
         "avatar_url": actor.avatar_url,

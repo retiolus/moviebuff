@@ -9,7 +9,7 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from fedi.models import FediActivity, FediRemoteActor, FediRemoteReview
+from fedi.models import FediActivity, FediFollowing, FediRemoteActor, FediRemoteReview
 from fedi.utils_actor import ensure_activitypub_identity
 from moviebuff.shelf_rows import CORRECTION_WINDOW
 from movies.models import Watched, Watchlist
@@ -402,3 +402,124 @@ class StarsTests(TestCase):
         for average in (3.25, 4.25, 2.15, 3.75):
             with self.subTest(average=average):
                 self.assertEqual(str(stars(average)["rating"]), floatformat(average, 1))
+
+
+class TheBlockOfAccountsYouFollowTests(TestCase):
+    """What the film's page says about the people the reader follows."""
+
+    def setUp(self):
+        self.movie = complete_movie()
+        self.url = reverse("movie_details", args=[self.movie.id])
+        self.reader = self._member("alice")
+        self.client.login(username="alice", password="pass-for-tests")
+
+    def _member(self, username):
+        user = User.objects.create_user(username, password="pass-for-tests")
+        ensure_activitypub_identity(user, expose=True)
+        return user
+
+    def _followed(self, username):
+        user = self._member(username)
+        FediFollowing.objects.create(
+            actor=self.reader.fediactor,
+            remote_actor_id=user.fediactor.actor_id,
+            state=FediFollowing.ACCEPTED,
+        )
+        return user
+
+    def _body(self):
+        return self.client.get(self.url).content.decode()
+
+    def test_the_block_names_somebody_the_reader_follows(self):
+        bob = self._followed("bob")
+        Watched.objects.create(user=bob, movie=self.movie, watched_date=timezone.now(), rating=4.0)
+
+        block = self._body().split('id="circle-title"')[1]
+
+        self.assertIn("bob", block)
+
+    def test_there_is_no_block_when_nobody_the_reader_follows_has_touched_it(self):
+        stranger = self._member("stranger")
+        Watched.objects.create(user=stranger, movie=self.movie, watched_date=timezone.now())
+
+        self.assertNotIn('id="circle-title"', self._body())
+
+    def test_a_visitor_who_is_not_signed_in_gets_no_block(self):
+        bob = self._followed("bob")
+        Watched.objects.create(user=bob, movie=self.movie, watched_date=timezone.now())
+        self.client.logout()
+
+        self.assertNotIn('id="circle-title"', self._body())
+
+    def test_a_followed_members_review_leads_the_others(self):
+        stranger = self._member("stranger")
+        Watched.objects.create(
+            user=stranger, movie=self.movie, watched_date=timezone.now(), review="By a stranger."
+        )
+        bob = self._followed("bob")
+        Watched.objects.create(
+            user=bob, movie=self.movie, watched_date=timezone.now(), review="By somebody I follow."
+        )
+
+        body = self._body()
+
+        self.assertLess(body.index("By somebody I follow."), body.index("By a stranger."))
+
+    def test_a_followed_peers_review_leads_the_other_servers(self):
+        def peer(username, review):
+            actor = FediRemoteActor.objects.create(
+                id=f"https://peer.example/users/{username}",
+                username=username,
+                host="peer.example",
+            )
+            FediRemoteReview.objects.create(
+                ap_id=f"https://peer.example/notes/{username}",
+                remote_actor=actor,
+                movie=self.movie,
+                review=review,
+                url=f"https://peer.example/notes/{username}",
+            )
+            return actor
+
+        peer("carol", "By a stranger elsewhere.")
+        followed = peer("dana", "By somebody I follow elsewhere.")
+        FediFollowing.objects.create(
+            actor=self.reader.fediactor,
+            remote_actor_id=followed.id,
+            state=FediFollowing.ACCEPTED,
+        )
+
+        body = self._body()
+
+        self.assertLess(
+            body.index("By somebody I follow elsewhere."),
+            body.index("By a stranger elsewhere."),
+        )
+
+    def test_the_reader_is_told_why_a_review_leads(self):
+        bob = self._followed("bob")
+        Watched.objects.create(
+            user=bob, movie=self.movie, watched_date=timezone.now(), review="Mine, followed."
+        )
+
+        self.assertIn("You follow them", self._body())
+
+    def test_one_grader_among_them_is_not_an_average(self):
+        bob = self._followed("bob")
+        Watched.objects.create(user=bob, movie=self.movie, watched_date=timezone.now(), rating=4.0)
+
+        block = self._body().split('id="circle-title"')[1]
+
+        self.assertNotIn("circle-average", block)
+
+    def test_two_graders_among_them_are(self):
+        for name, rating in (("bob", 4.0), ("dana", 3.0)):
+            member = self._followed(name)
+            Watched.objects.create(
+                user=member, movie=self.movie, watched_date=timezone.now(), rating=rating
+            )
+
+        block = self._body().split('id="circle-title"')[1]
+
+        self.assertIn("circle-average", block)
+        self.assertIn("3.5", block)

@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-03 22:30+0200\n"
+"POT-Creation-Date: 2026-09-03 23:16+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -35,7 +35,8 @@ msgstr "Le compte dont la bibliothèque sera lue"
 
 #: connections/forms.py
 msgid "Only for a key belonging to the whole server rather than to you."
-msgstr "Seulement pour une clé appartenant au serveur entier plutôt qu'à vous."
+msgstr ""
+"Seulement pour une clé appartenant au serveur entier plutôt qu'à vous."
 
 #: connections/ingest.py
 msgid ""
@@ -56,7 +57,8 @@ msgid "Season %(number)s"
 msgstr "Saison %(number)s"
 
 #: connections/ingest.py
-msgid "This event named no account on your media server, so it was left alone."
+msgid ""
+"This event named no account on your media server, so it was left alone."
 msgstr ""
 "Cet événement ne nommait aucun compte sur votre serveur multimédia : il a "
 "été laissé de côté."
@@ -133,7 +135,8 @@ msgstr ""
 
 #: connections/ingest.py
 msgid "This viewing was already recorded from your media server."
-msgstr "Ce visionnage avait déjà été consigné depuis votre serveur multimédia."
+msgstr ""
+"Ce visionnage avait déjà été consigné depuis votre serveur multimédia."
 
 #: connections/ingest.py
 msgid "Nothing this connection logged for that film is on record."
@@ -221,10 +224,12 @@ msgstr "Échec"
 
 #: connections/tasks.py
 msgid "Something went wrong here while reading that event."
-msgstr "Quelque chose s'est mal passé ici pendant la lecture de cet événement."
+msgstr ""
+"Quelque chose s'est mal passé ici pendant la lecture de cet événement."
 
 #: connections/tasks.py
-msgid "This server could not read it just now, so it is kept to be read again."
+msgid ""
+"This server could not read it just now, so it is kept to be read again."
 msgstr ""
 "Ce serveur n'a pas pu le lire à l'instant : il est gardé pour être relu."
 
@@ -269,8 +274,8 @@ msgid ""
 "type it there. Nothing else to fill in, and you do not have to administer "
 "that server."
 msgstr ""
-"Installez le plugin MovieBuff sur votre serveur multimédia, puis demandez un "
-"code et tapez-le là-bas. Rien d'autre à remplir, et vous n'avez pas besoin "
+"Installez le plugin MovieBuff sur votre serveur multimédia, puis demandez un"
+" code et tapez-le là-bas. Rien d'autre à remplir, et vous n'avez pas besoin "
 "d'administrer ce serveur."
 
 #: connections/templates/connections/components/connection.html
@@ -338,9 +343,9 @@ msgid ""
 "once, from here or from the <a href=\"%(settings_url)s?tab=import\">Import "
 "tab</a>."
 msgstr ""
-"Une connexion n'entend que ce qui arrive à partir de maintenant. Reprenez le "
-"reste une fois, d'ici ou depuis l'<a href=\"%(settings_url)s?"
-"tab=import\">onglet Import</a>."
+"Une connexion n'entend que ce qui arrive à partir de maintenant. Reprenez le"
+" reste une fois, d'ici ou depuis l'<a "
+"href=\"%(settings_url)s?tab=import\">onglet Import</a>."
 
 #: connections/templates/connections/components/connection.html
 #, python-format
@@ -348,8 +353,8 @@ msgid ""
 "Your library is being fetched. It will wait on the <a "
 "href=\"%(settings_url)s?tab=import\">Import tab</a> for you to look at."
 msgstr ""
-"Votre bibliothèque est en cours de récupération. Elle vous attendra sur l'<a "
-"href=\"%(settings_url)s?tab=import\">onglet Import</a>."
+"Votre bibliothèque est en cours de récupération. Elle vous attendra sur l'<a"
+" href=\"%(settings_url)s?tab=import\">onglet Import</a>."
 
 #: connections/templates/connections/components/connection.html
 #, python-format
@@ -381,8 +386,8 @@ msgid ""
 "It runs out in ten minutes. Nothing is written to your account until you "
 "have reviewed the import."
 msgstr ""
-"Il expire dans dix minutes. Rien n'est écrit sur votre compte avant que vous "
-"ayez relu l'import."
+"Il expire dans dix minutes. Rien n'est écrit sur votre compte avant que vous"
+" ayez relu l'import."
 
 #: connections/templates/connections/components/connection.html
 msgid "I have approved it"
@@ -489,9 +494,9 @@ msgstr "Le dépôt d'extensions à ajouter dans Jellyfin"
 #: connections/templates/connections/components/setup/jellyfin.html
 msgid ""
 "Dashboard → Plugins → Repositories, add that address, install "
-"<strong>MovieBuff</strong>, restart. An administrator does this once for the "
-"whole server — after that everyone binds their own account with a code, and "
-"nobody has to ask them for anything again."
+"<strong>MovieBuff</strong>, restart. An administrator does this once for the"
+" whole server — after that everyone binds their own account with a code, and"
+" nobody has to ask them for anything again."
 msgstr ""
 "Tableau de bord → Extensions → Dépôts, ajoutez cette adresse, installez "
 "<strong>MovieBuff</strong>, redémarrez. Un administrateur le fait une fois "
@@ -507,12 +512,13 @@ msgid ""
 "The address changed. Give the new one to your media server, or it stops "
 "being heard."
 msgstr ""
-"L'adresse a changé. Donnez la nouvelle à votre serveur multimédia, sans quoi "
-"il cessera d'être entendu."
+"L'adresse a changé. Donnez la nouvelle à votre serveur multimédia, sans quoi"
+" il cessera d'être entendu."
 
 #: connections/views.py
 msgid ""
-"Your media server is disconnected. Nothing it already wrote here was removed."
+"Your media server is disconnected. Nothing it already wrote here was "
+"removed."
 msgstr ""
 "Votre serveur multimédia est déconnecté. Rien de ce qu'il avait écrit ici "
 "n'a été retiré."
@@ -584,8 +590,8 @@ msgid ""
 "Your server has not been told yet. Type the code into it under Settings, "
 "then Quick Connect, and press this again."
 msgstr ""
-"Votre serveur n'a pas encore été prévenu. Saisissez-y le code sous Settings, "
-"puis Quick Connect, et appuyez de nouveau."
+"Votre serveur n'a pas encore été prévenu. Saisissez-y le code sous Settings,"
+" puis Quick Connect, et appuyez de nouveau."
 
 #: connections/views.py
 msgid "That code was dropped. You can ask for another one."
@@ -649,6 +655,7 @@ msgid "Every server"
 msgstr "Tous les serveurs"
 
 #: fedi/templates/fedi/feed.html
+#: moviebuff/templates/moviebuff/components/circle.html
 msgid "Accounts you follow"
 msgstr "Comptes que vous suivez"
 
@@ -783,8 +790,8 @@ msgstr ""
 
 #: fedi/templates/fedi/remote_profile.html
 msgid ""
-"Still reading this account's older posts from its server. Reload in a moment "
-"to see the rest."
+"Still reading this account's older posts from its server. Reload in a moment"
+" to see the rest."
 msgstr ""
 "Lecture des publications plus anciennes de ce compte depuis son serveur. "
 "Rechargez dans un instant pour voir la suite."
@@ -885,8 +892,8 @@ msgid ""
 "Your list calls this a film and the correspondence table places it under a "
 "series, or the other way round. Check it is the right title."
 msgstr ""
-"Votre liste appelle ceci un film et la table de correspondance le range sous "
-"une série, ou l'inverse. Vérifiez que c'est le bon titre."
+"Votre liste appelle ceci un film et la table de correspondance le range sous"
+" une série, ou l'inverse. Vérifiez que c'est le bon titre."
 
 #: imports/matching.py
 msgid "TMDB could not be reached while looking this up."
@@ -988,8 +995,8 @@ msgid ""
 "On MyAnimeList, open your profile → Export, choose the anime list, and "
 "upload the file it downloads."
 msgstr ""
-"Sur MyAnimeList, ouvrez votre profil → Export, choisissez la liste d'animes, "
-"et envoyez le fichier téléchargé."
+"Sur MyAnimeList, ouvrez votre profil → Export, choisissez la liste d'animes,"
+" et envoyez le fichier téléchargé."
 
 #: imports/sources/__init__.py
 msgid "Jellyfin"
@@ -1000,8 +1007,8 @@ msgid ""
 "Jellyfin has no export. Simplest: pair with a code on the Connections tab "
 "and this server fetches your library for you. By hand instead — open your "
 "server's address followed by this in a browser on your own network, and "
-"upload what it answers, with your key or access token in the last field: /"
-"Items?userId=YOUR-USER-"
+"upload what it answers, with your key or access token in the last field: "
+"/Items?userId=YOUR-USER-"
 "ID&recursive=true&includeItemTypes=Movie,Series,Season,Episode&fields=ProviderIds,ParentIndexNumber,IndexNumber,ProductionYear,ChildCount&enableUserData=true&api_key=YOUR-"
 "KEY"
 msgstr ""
@@ -1161,7 +1168,8 @@ msgstr "Retrouver « %(title)s »"
 #: imports/templates/imports/find.html
 msgid ""
 "Your export named this film, and this server was not sure which one it is."
-msgstr "Votre export nomme ce film, et ce serveur n'a pas su duquel il s'agit."
+msgstr ""
+"Votre export nomme ce film, et ce serveur n'a pas su duquel il s'agit."
 
 #: imports/templates/imports/find.html
 msgid ""
@@ -1172,8 +1180,8 @@ msgstr ""
 
 #: imports/templates/imports/find.html
 msgid ""
-"Films and series are both offered: an export that files everything as a film "
-"is not the last word on it."
+"Films and series are both offered: an export that files everything as a film"
+" is not the last word on it."
 msgstr ""
 "Les films et les séries vous sont proposés : un export qui range tout en "
 "film n'a pas le dernier mot là-dessus."
@@ -1186,7 +1194,8 @@ msgstr ""
 #: movies/templates/movies/add_to_watchlist.html
 #: movies/templates/movies/movie_details.html
 #: tv/templates/tv/episode_detail.html tv/templates/tv/season_detail.html
-#: tv/templates/tv/show_detail.html tv/views.py users/templates/users/home.html
+#: tv/templates/tv/show_detail.html tv/views.py
+#: users/templates/users/home.html
 msgid "Search"
 msgstr "Recherche"
 
@@ -1199,8 +1208,8 @@ msgid ""
 "Nothing came back for that. Try another spelling, or the title in its own "
 "language."
 msgstr ""
-"Rien n'est revenu. Essayez une autre orthographe, ou le titre dans sa langue "
-"d'origine."
+"Rien n'est revenu. Essayez une autre orthographe, ou le titre dans sa langue"
+" d'origine."
 
 #: imports/templates/imports/find.html
 msgid "Back to the list"
@@ -1282,8 +1291,8 @@ msgstr "À vérifier d'abord"
 #: imports/templates/imports/review.html
 #, python-format
 msgid ""
-"This server was not sure about %(counter)s title. It is left unticked — look "
-"at it, tick it if it is right, or find the right one."
+"This server was not sure about %(counter)s title. It is left unticked — look"
+" at it, tick it if it is right, or find the right one."
 msgid_plural ""
 "This server was not sure about %(counter)s titles. They are left unticked — "
 "look at them, tick the ones that are right, or find the right ones."
@@ -1307,8 +1316,8 @@ msgid_plural ""
 "%(counter)s titles were found beyond doubt and are ticked. Untick anything "
 "you would rather leave out."
 msgstr[0] ""
-"%(counter)s titre a été trouvé sans doute possible et est coché. Décochez ce "
-"que vous préférez laisser de côté."
+"%(counter)s titre a été trouvé sans doute possible et est coché. Décochez ce"
+" que vous préférez laisser de côté."
 msgstr[1] ""
 "%(counter)s titres ont été trouvés sans doute possible et sont cochés. "
 "Décochez ce que vous préférez laisser de côté."
@@ -1550,8 +1559,8 @@ msgstr "Page introuvable"
 
 #: moviebuff/templates/404.html
 msgid ""
-"Nothing lives at this address — it may have been removed, or the link may be "
-"wrong."
+"Nothing lives at this address — it may have been removed, or the link may be"
+" wrong."
 msgstr ""
 "Rien n’habite à cette adresse — elle a peut-être été supprimée, ou le lien "
 "est erroné."
@@ -1578,6 +1587,20 @@ msgstr "Fermer"
 #: moviebuff/templates/moviebuff/components/breadcrumb.html
 msgid "Breadcrumb"
 msgstr "Fil d’Ariane"
+
+#: moviebuff/templates/moviebuff/components/circle.html
+msgid "Follows you back"
+msgstr "Vous suit en retour"
+
+#: moviebuff/templates/moviebuff/components/circle.html
+#, python-format
+msgid "up to %(episode)s"
+msgstr "jusqu’à %(episode)s"
+
+#: moviebuff/templates/moviebuff/components/circle.html
+#, python-format
+msgid "%(counter)s of them rated it"
+msgstr "%(counter)s d’entre eux l’ont noté"
 
 #: moviebuff/templates/moviebuff/components/footer.html
 msgid ""
@@ -1819,11 +1842,13 @@ msgstr[1] "%(count)s j'aime"
 #: moviebuff/templates/moviebuff/partials/activity_actions.html
 #: moviebuff/templates/moviebuff/partials/activity_compose.html
 #: moviebuff/templates/moviebuff/partials/reply_actions.html
+#: movies/templates/movies/components/review_row.html
 msgid "Reply"
 msgstr "Répondre"
 
 #: moviebuff/templates/moviebuff/partials/activity_actions.html
-#: moviebuff/templates/moviebuff/partials/activity_replies.html movies/views.py
+#: moviebuff/templates/moviebuff/partials/activity_replies.html
+#: movies/templates/movies/components/review_row.html
 #, python-format
 msgid "%(count)s reply"
 msgid_plural "%(count)s replies"
@@ -1867,16 +1892,6 @@ msgstr "En réponse à un message sur %(host)s"
 #: moviebuff/templates/moviebuff/partials/activity_bar.html
 msgid "Delete this activity for everyone?"
 msgstr "Supprimer cette activité pour tout le monde ?"
-
-#: moviebuff/templates/moviebuff/partials/activity_byline.html
-msgctxt "who may read a post"
-msgid "Public"
-msgstr "Public"
-
-#: moviebuff/templates/moviebuff/partials/activity_byline.html
-msgctxt "who may read a post"
-msgid "Followers"
-msgstr "Abonnés"
 
 #: moviebuff/templates/moviebuff/partials/activity_byline.html
 #: moviebuff/templates/moviebuff/partials/activity_menu.html
@@ -1923,7 +1938,6 @@ msgstr "Copier le lien"
 
 #: moviebuff/templates/moviebuff/partials/activity_menu.html
 #: movies/templates/movies/components/log_history_actions.html
-#: movies/templates/movies/components/review_row.html
 #: tv/templates/tv/components/log_history_actions.html
 #: tv/templates/tv/components/watch_row.html
 msgid "Delete"
@@ -1934,8 +1948,8 @@ msgid ""
 "This post lives on its original server. Only the part of the conversation "
 "that reached this one is shown."
 msgstr ""
-"Ce message vit sur son serveur d'origine. Seule la partie de la conversation "
-"qui est parvenue jusqu'ici est affichée."
+"Ce message vit sur son serveur d'origine. Seule la partie de la conversation"
+" qui est parvenue jusqu'ici est affichée."
 
 #: moviebuff/templates/moviebuff/partials/activity_replies.html
 #, python-format
@@ -2051,6 +2065,16 @@ msgstr "Chargement de la suite…"
 msgid "Try again"
 msgstr "Réessayer"
 
+#: moviebuff/templates/moviebuff/partials/reach.html
+msgctxt "who may read a post"
+msgid "Public"
+msgstr "Public"
+
+#: moviebuff/templates/moviebuff/partials/reach.html
+msgctxt "who may read a post"
+msgid "Followers"
+msgstr "Abonnés"
+
 #: moviebuff/templates/moviebuff/partials/reply_actions.html
 msgid "Delete this reply for everyone?"
 msgstr "Supprimer cette réponse pour tout le monde ?"
@@ -2151,9 +2175,9 @@ msgstr "Recharger"
 #: moviebuff/templates/moviebuff/retract_confirm.html
 #, python-format
 msgid ""
-"You posted this on %(published)s. It has been in your timeline since, and on "
-"every server that received it, where people may have replied to it or shared "
-"it."
+"You posted this on %(published)s. It has been in your timeline since, and on"
+" every server that received it, where people may have replied to it or "
+"shared it."
 msgstr ""
 "Vous avez publié ceci le %(published)s. C'est dans votre fil depuis, et sur "
 "chaque serveur qui l'a reçu, où l'on a pu y répondre ou le partager."
@@ -2222,13 +2246,13 @@ msgstr "Films"
 
 #: moviebuff/templates/moviebuff/search_results.html
 msgid ""
-"A link opens a post this server has received — one written here, or one from "
-"an account somebody here follows — and it opens a film or a series that a "
+"A link opens a post this server has received — one written here, or one from"
+" an account somebody here follows — and it opens a film or a series that a "
 "catalogue's address names. This one is neither: follow the account whose "
 "posts you want, or look the title up by its name."
 msgstr ""
-"Un lien ouvre un message que ce serveur a reçu — écrit ici, ou publié par un "
-"compte que quelqu’un d’ici suit — et il ouvre le film ou la série que "
+"Un lien ouvre un message que ce serveur a reçu — écrit ici, ou publié par un"
+" compte que quelqu’un d’ici suit — et il ouvre le film ou la série que "
 "désigne l’adresse d’un catalogue. Celui-ci n’est ni l’un ni l’autre : "
 "abonnez-vous au compte dont vous voulez les messages, ou cherchez le titre "
 "par son nom."
@@ -2371,6 +2395,11 @@ msgid "No rating"
 msgstr "Aucune note"
 
 #: movies/templates/movies/components/remote_review_row.html
+#: movies/templates/movies/components/review_row.html
+msgid "You follow them"
+msgstr "Vous suivez cette personne"
+
+#: movies/templates/movies/components/remote_review_row.html
 #: tv/templates/tv/components/remote_review_row.html
 msgid "Read it on the original page"
 msgstr "Lire sur la page d'origine"
@@ -2379,6 +2408,11 @@ msgstr "Lire sur la page d'origine"
 #: tv/templates/tv/components/remote_reviews.html
 msgid "From other servers"
 msgstr "Depuis d'autres serveurs"
+
+#: movies/templates/movies/components/review_row.html movies/views.py
+#, python-format
+msgid "Take %(label)s out of your viewings?"
+msgstr "Retirer %(label)s de vos visionnages ?"
 
 #: movies/templates/movies/components/runtime.html
 #, python-format
@@ -2424,12 +2458,6 @@ msgstr "%(minutes)s min"
 #, python-format
 msgid "Released %(released)s"
 msgstr "Sorti le %(released)s"
-
-#: movies/templates/movies/movie_details.html
-#: tv/templates/tv/episode_detail.html tv/templates/tv/season_detail.html
-#: tv/templates/tv/show_detail.html
-msgid "Your viewings"
-msgstr "Vos visionnages"
 
 #: movies/templates/movies/movie_details.html
 #: tv/templates/tv/episode_detail.html tv/templates/tv/season_detail.html
@@ -2541,15 +2569,6 @@ msgstr "Aucun film sur cette liste pour l’instant."
 msgid "Find one"
 msgstr "En trouver un"
 
-#: movies/views.py
-#, python-format
-msgid "%(age)s ago"
-msgstr "il y a %(age)s"
-
-#: movies/views.py
-msgid "Permalink"
-msgstr "Permalien"
-
 #: movies/views.py tv/templates/tv/components/log_card.html tv/views.py
 msgid "Take it off your watchlist"
 msgstr "Retirer de la liste à voir"
@@ -2571,11 +2590,6 @@ msgstr "Retiré. Votre publication reste où elle a été publiée."
 #: tv/templates/tv/unmark_confirm.html
 msgid "Remove from watched"
 msgstr "Retirer des vus"
-
-#: movies/views.py
-#, python-format
-msgid "Take %(label)s out of your viewings?"
-msgstr "Retirer %(label)s de vos visionnages ?"
 
 #: movies/views.py tv/views.py
 msgid "Your log has been saved."
@@ -2752,19 +2766,19 @@ msgstr "Sur cet appareil"
 
 #: notifications/templates/notifications/settings_panel.html
 msgid ""
-"This server has no key for sending notifications to a device, so nothing can "
-"be delivered while MovieBuff is closed. Everything still turns up on the "
+"This server has no key for sending notifications to a device, so nothing can"
+" be delivered while MovieBuff is closed. Everything still turns up on the "
 "notifications page."
 msgstr ""
 "Ce serveur n'a pas de clé pour envoyer des notifications à un appareil : "
-"rien ne peut être remis pendant que MovieBuff est fermé. Tout apparaît quand "
-"même sur la page des notifications."
+"rien ne peut être remis pendant que MovieBuff est fermé. Tout apparaît quand"
+" même sur la page des notifications."
 
 #: notifications/templates/notifications/settings_panel.html
 msgid ""
 "Notifications reach this browser even with MovieBuff closed. What they say "
-"never leaves your device readable: it is encrypted to this browser before it "
-"is sent."
+"never leaves your device readable: it is encrypted to this browser before it"
+" is sent."
 msgstr ""
 "Les notifications atteignent ce navigateur même quand MovieBuff est fermé. "
 "Ce qu'elles disent ne circule jamais en clair : c'est chiffré à destination "
@@ -2773,7 +2787,8 @@ msgstr ""
 #: notifications/templates/notifications/settings_panel.html
 msgid "This browser cannot show notifications while MovieBuff is closed."
 msgstr ""
-"Ce navigateur ne sait pas afficher de notification quand MovieBuff est fermé."
+"Ce navigateur ne sait pas afficher de notification quand MovieBuff est "
+"fermé."
 
 #: notifications/templates/notifications/settings_panel.html
 msgid ""
@@ -2935,7 +2950,8 @@ msgstr "Épisodes vus"
 #, python-format
 msgid "%(counter)s new episode since you marked this watched"
 msgid_plural "%(counter)s new episodes since you marked this watched"
-msgstr[0] "%(counter)s nouvel épisode depuis que vous l’avez marquée comme vue"
+msgstr[0] ""
+"%(counter)s nouvel épisode depuis que vous l’avez marquée comme vue"
 msgstr[1] ""
 "%(counter)s nouveaux épisodes depuis que vous l’avez marquée comme vue"
 
@@ -2998,6 +3014,11 @@ msgstr "Tous les épisodes vus"
 #, python-format
 msgid "Aired %(aired)s"
 msgstr "Diffusé le %(aired)s"
+
+#: tv/templates/tv/episode_detail.html tv/templates/tv/season_detail.html
+#: tv/templates/tv/show_detail.html
+msgid "Your viewings"
+msgstr "Vos visionnages"
 
 #: tv/templates/tv/episode_detail.html
 msgid "No one has reviewed this episode yet."
@@ -3080,8 +3101,8 @@ msgstr[0] ""
 "Cela supprimera le visionnage que vous avez consigné, avec ce que vous en "
 "avez écrit et le post qui le portait."
 msgstr[1] ""
-"Cela supprimera les %(counter)s visionnages que vous avez consignés, avec ce "
-"que vous en avez écrit et les posts qui les portaient."
+"Cela supprimera les %(counter)s visionnages que vous avez consignés, avec ce"
+" que vous en avez écrit et les posts qui les portaient."
 
 #: tv/views.py
 msgid "This is not out yet."
@@ -3097,11 +3118,11 @@ msgstr "Ce changement n'a pas pu être appliqué."
 
 #: tv/views.py
 msgid ""
-"Your tracking is cleared. The episodes you ticked still count, and say where "
-"you stand."
+"Your tracking is cleared. The episodes you ticked still count, and say where"
+" you stand."
 msgstr ""
-"Votre suivi est effacé. Les épisodes que vous avez cochés comptent toujours, "
-"et disent où vous en êtes."
+"Votre suivi est effacé. Les épisodes que vous avez cochés comptent toujours,"
+" et disent où vous en êtes."
 
 #: tv/views.py
 msgid "Your tracking is cleared."
@@ -3148,7 +3169,8 @@ msgstr "Nom Gravatar"
 #: users/forms.py
 msgid "Shown instead of your handle. Leave it empty to go by your handle."
 msgstr ""
-"Affiché à la place de votre identifiant. Laissez vide pour garder ce dernier."
+"Affiché à la place de votre identifiant. Laissez vide pour garder ce "
+"dernier."
 
 #: users/forms.py
 msgid ""
@@ -3240,8 +3262,8 @@ msgstr "Découvrir"
 
 #: users/templates/users/home.html
 msgid ""
-"Find movies by title and explore details like ratings, runtime, posters, and "
-"more."
+"Find movies by title and explore details like ratings, runtime, posters, and"
+" more."
 msgstr ""
 "Trouvez des films par leur titre et explorez les notes, la durée, les "
 "affiches et le reste."
@@ -3273,8 +3295,8 @@ msgid ""
 "development commits and data may be reset or deleted at any time. Do not "
 "store critical or sensitive information."
 msgstr ""
-"Ce serveur est réservé à la démonstration et au développement. Il tourne sur "
-"les derniers commits de développement et les données peuvent être "
+"Ce serveur est réservé à la démonstration et au développement. Il tourne sur"
+" les derniers commits de développement et les données peuvent être "
 "réinitialisées ou supprimées à tout moment. N’y conservez rien de critique "
 "ni de sensible."
 
@@ -3327,7 +3349,8 @@ msgid ""
 "The account may well be there — try again in a few minutes."
 msgstr ""
 "Ce serveur n’a pas répondu : il n’y a donc rien à dire sur « %(query)s » "
-"pour l’instant. Le compte existe peut-être — réessayez dans quelques minutes."
+"pour l’instant. Le compte existe peut-être — réessayez dans quelques "
+"minutes."
 
 #: users/templates/users/profile_search_results.html
 msgid ""
@@ -3381,8 +3404,8 @@ msgstr "Suivre mon navigateur"
 #: users/templates/users/settings.html
 msgid "The language this site is shown in, on every browser you sign in from."
 msgstr ""
-"La langue d’affichage du site, sur tous les navigateurs depuis lesquels vous "
-"vous connectez."
+"La langue d’affichage du site, sur tous les navigateurs depuis lesquels vous"
+" vous connectez."
 
 #: users/templates/users/settings.html
 msgid "Tracking"
@@ -3394,8 +3417,8 @@ msgstr "Compter les épisodes spéciaux dans la progression"
 
 #: users/templates/users/settings.html
 msgid ""
-"Off by default: a show reads as complete once everything but its specials is "
-"watched."
+"Off by default: a show reads as complete once everything but its specials is"
+" watched."
 msgstr ""
 "Désactivé par défaut : une série est complète une fois tout vu sauf les "
 "épisodes spéciaux."

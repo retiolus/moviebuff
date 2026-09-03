@@ -33,6 +33,7 @@ and a page draws one of these blocks.
 from __future__ import annotations
 
 from datetime import UTC, date, datetime, time
+from operator import itemgetter
 from statistics import fmean
 
 from django.db.models import F, Max
@@ -146,6 +147,37 @@ def circle_rating(rows):
     return fmean(grades), len(grades)
 
 
+def followed_places(circle):
+    """Return where each account on the block stands in it, by how a page names one.
+
+    Two dictionaries, because a page holds its reviews in two lists that name
+    their authors two different ways: a member by the account they signed up
+    with, a peer by the IRI of theirs. The two are not interchangeable — two
+    servers may each hold a "bob" — so they are kept apart rather than merged
+    into one lookup that would answer for the wrong person.
+    """
+    return (
+        {row["username"]: n for n, row in enumerate(circle) if row["is_local"]},
+        {row["actor_id"]: n for n, row in enumerate(circle) if not row["is_local"]},
+    )
+
+
+def led_by(rows, places, whose):
+    """Return ``rows`` with the accounts on the block at their head, in its order.
+
+    What is left keeps the order it arrived in, because a stable sort is what
+    makes "these first" mean only that. Each row is also told whether it is one
+    of theirs: an order that explains itself nowhere reads as no order at all,
+    and the row is the only place a page can say why it is where it is.
+    """
+    end = len(places)
+    ranked = [
+        (places.get(whose(row), end), {**row, "followed": whose(row) in places}) for row in rows
+    ]
+    ranked.sort(key=itemgetter(0))
+    return [row for _, row in ranked]
+
+
 def _reading_as(viewer):
     """Return the identity the reader follows people with, or ``None``.
 
@@ -172,19 +204,27 @@ def _faces(ids):
         "user", "user__userprofile"
     ):
         profile = getattr(actor.user, "userprofile", None)
-        faces[actor.actor_id] = local_author(
-            actor.user.username,
-            display_name=getattr(profile, "display_name", ""),
-            avatar=getattr(profile, "avatar_url", "") or "",
-        )
+        faces[actor.actor_id] = {
+            **local_author(
+                actor.user.username,
+                display_name=getattr(profile, "display_name", ""),
+                avatar=getattr(profile, "avatar_url", "") or "",
+            ),
+            # Beside the card's own vocabulary because a page that files its
+            # reviews under a member's account needs the account back.
+            "username": actor.user.username,
+        }
         by_user[actor.user_id] = actor.actor_id
     for peer in FediRemoteActor.objects.filter(id__in=ids):
-        faces[peer.id] = remote_author(
-            peer.id,
-            peer.username,
-            display_name=peer.display_name,
-            avatar=peer.avatar_url,
-        )
+        faces[peer.id] = {
+            **remote_author(
+                peer.id,
+                peer.username,
+                display_name=peer.display_name,
+                avatar=peer.avatar_url,
+            ),
+            "username": peer.username,
+        }
     return faces, by_user
 
 
