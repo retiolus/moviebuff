@@ -576,3 +576,17 @@ class SearchingForPeopleTests(TestCase):
                 response = self.client.get(reverse("search"), {"q": query})
                 self.assertEqual(response.status_code, 200, f"{query!r} bounced")
                 self.assertContains(response, "alice")
+
+
+class TheFederationPanelSaysWhatItDecidesTests(TestCase):
+    """The three switches read like privacy and are not."""
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_user("alice", password="pwd")
+        self.client.login(username="alice", password="pwd")
+
+    def test_the_panel_says_the_switches_hide_nothing_here(self):
+        body = self.client.get(reverse("settings"), {"tab": "federation"}).content.decode()
+
+        self.assertIn("What leaves this server", body)
+        self.assertIn("None of these hides anything here", body)

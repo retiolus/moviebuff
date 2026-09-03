@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-03 23:29+0200\n"
+"POT-Creation-Date: 2026-09-03 23:31+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -3251,7 +3251,13 @@ msgid "Let other servers find my account"
 msgstr ""
 
 #: users/templates/users/settings.html
-msgid "What gets posted"
+msgid "What leaves this server"
+msgstr ""
+
+#: users/templates/users/settings.html
+msgid ""
+"None of these hides anything here: your shelves and your reviews are on your "
+"profile for anyone to read. They decide only what is sent to other servers."
 msgstr ""
 
 #: users/templates/users/settings.html

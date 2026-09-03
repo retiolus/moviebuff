@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-03 23:29+0200\n"
+"POT-Creation-Date: 2026-09-03 23:31+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -3461,8 +3461,17 @@ msgid "Let other servers find my account"
 msgstr "Laisser les autres serveurs trouver mon compte"
 
 #: users/templates/users/settings.html
-msgid "What gets posted"
-msgstr "Ce qui est publié"
+msgid "What leaves this server"
+msgstr "Ce qui quitte ce serveur"
+
+#: users/templates/users/settings.html
+msgid ""
+"None of these hides anything here: your shelves and your reviews are on your"
+" profile for anyone to read. They decide only what is sent to other servers."
+msgstr ""
+"Rien de tout cela ne cache quoi que ce soit ici : vos étagères et vos "
+"critiques sont sur votre profil, lisibles par tout le monde. Ces réglages "
+"décident seulement de ce qui part vers les autres serveurs."
 
 #: users/templates/users/settings.html
 msgid "Kept for when you switch posting back on."
