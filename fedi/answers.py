@@ -301,8 +301,9 @@ def absorb_answered_note(note_id: str) -> bool:
 
     note = note_in(fetch_ap_object(note_id))
     if note is None or normalize_ap_id(note.get("id") or "") != note_id:
-        # A document that is not the post we asked for. Redirects are not
-        # followed, so this is a server answering for something else.
+        # A document that is not the post we asked for. A walk to it stays on
+        # the host it was asked of, so this is that server answering for
+        # something else rather than another one answering in its place.
         log_evt("answer.post.unreadable", object_id=note_id)
         return False
 

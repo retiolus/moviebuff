@@ -132,8 +132,8 @@ def _asked_for(spellings: list[str]):
     games — and none of them is a film however many identifiers it carries, so
     what stands there has to say that it is a film or a series. Two spellings
     are tried at most: the address as it was pasted, and the tidiest way of
-    writing it, since a redirect is never followed and an address with a slash
-    on the end is often served only under the one without.
+    writing it, because a catalogue serves a work under one of the two and
+    answers for the other with a name rather than a redirect often enough.
     """
     for url in _worth_asking(spellings):
         data = fetch_ap_object(url)
