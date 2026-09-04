@@ -93,17 +93,36 @@ class FollowRequestTests(TestCase):
         self.assertContains(resp, "Unfollow")
         self.assertNotContains(resp, "hx-get")
 
-    def test_a_failed_delivery_is_reported_on_the_pending_button(self):
+    def pending_with(self, last_error):
         FediFollowing.objects.create(
             actor=self.actor,
             remote_actor_id=REMOTE_ID,
             state=FediFollowing.PENDING,
             follow_ap_id="https://example.com/follows/1",
-            last_error="the remote server answered 503",
+            last_error=last_error,
         )
-        resp = self.client.get(self.state_url)
-        self.assertContains(resp, "the remote server answered 503")
-        self.assertContains(resp, "retried")
+        return self.client.get(self.state_url)
+
+    def test_a_failed_delivery_is_reported_on_the_pending_button(self):
+        resp = self.pending_with(FediFollowing.SERVER_REFUSED)
+
+        self.assertContains(resp, "Their server would not take the request.")
+        self.assertContains(resp, "still being tried")
+
+    def test_a_request_nobody_is_still_trying_does_not_promise_a_retry(self):
+        resp = self.pending_with(f"{FediFollowing.GAVE_UP}{FediFollowing.NO_SUCH_ACCOUNT}")
+
+        self.assertContains(resp, "Their server says it has no account by that name.")
+        self.assertNotContains(resp, "still being tried")
+        self.assertContains(resp, "no longer being tried")
+
+    def test_a_reason_written_before_there_was_a_vocabulary_says_nothing(self):
+        # Rows already in the database hold the text of an exception, which is
+        # the one thing this stopped putting under the button.
+        resp = self.pending_with("actor unreachable: status 301")
+
+        self.assertNotContains(resp, "301")
+        self.assertContains(resp, "Waiting for the other server to accept")
 
     def test_withdrawing_a_pending_request_says_so(self):
         FediFollowing.objects.create(

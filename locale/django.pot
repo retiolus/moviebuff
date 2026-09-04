@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-03 23:51+0200\n"
+"POT-Creation-Date: 2026-09-04 08:02+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -537,6 +537,18 @@ msgstr ""
 msgid "An empty reply says nothing. Write something."
 msgstr ""
 
+#: fedi/selectors.py
+msgid "Their server says it has no account by that name."
+msgstr ""
+
+#: fedi/selectors.py
+msgid "Their server has not answered."
+msgstr ""
+
+#: fedi/selectors.py
+msgid "Their server would not take the request."
+msgstr ""
+
 #: fedi/templates/fedi/components/follow_button.html
 msgid "Following"
 msgstr ""
@@ -554,8 +566,11 @@ msgid "Cancel request"
 msgstr ""
 
 #: fedi/templates/fedi/components/follow_button.html
-#, python-format
-msgid "Not delivered yet: %(reason)s. It will be retried."
+msgid "This is still being tried."
+msgstr ""
+
+#: fedi/templates/fedi/components/follow_button.html
+msgid "It is no longer being tried. You can ask again later."
 msgstr ""
 
 #: fedi/templates/fedi/components/follow_button.html

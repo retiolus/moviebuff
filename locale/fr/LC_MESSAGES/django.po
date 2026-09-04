@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-03 23:51+0200\n"
+"POT-Creation-Date: 2026-09-04 08:01+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -603,6 +603,18 @@ msgstr "Répondez quelque chose"
 msgid "An empty reply says nothing. Write something."
 msgstr "Une réponse vide ne dit rien. Écrivez quelque chose."
 
+#: fedi/selectors.py
+msgid "Their server says it has no account by that name."
+msgstr "Leur serveur dit n'avoir aucun compte à ce nom."
+
+#: fedi/selectors.py
+msgid "Their server has not answered."
+msgstr "Leur serveur n'a pas répondu."
+
+#: fedi/selectors.py
+msgid "Their server would not take the request."
+msgstr "Leur serveur a refusé la demande."
+
 #: fedi/templates/fedi/components/follow_button.html
 msgid "Following"
 msgstr "Abonné"
@@ -620,15 +632,19 @@ msgid "Cancel request"
 msgstr "Annuler la demande"
 
 #: fedi/templates/fedi/components/follow_button.html
-#, python-format
-msgid "Not delivered yet: %(reason)s. It will be retried."
-msgstr "Pas encore transmise : %(reason)s. Une nouvelle tentative aura lieu."
+msgid "This is still being tried."
+msgstr "La tentative se poursuit."
+
+#: fedi/templates/fedi/components/follow_button.html
+msgid "It is no longer being tried. You can ask again later."
+msgstr "Les tentatives sont terminées. Vous pouvez redemander plus tard."
 
 #: fedi/templates/fedi/components/follow_button.html
 msgid "Waiting for the other server to accept. This page updates on its own."
 msgstr ""
-"En attente de l’acceptation par l’autre serveur. Cette page se met à jour "
-"toute seule."
+"En attente de l'acceptation par l'autre serveur. Cette page se met à jour "
+"toute seule.En attente de l’acceptation par l’autre serveur. Cette page se "
+"met à jour toute seule."
 
 #: fedi/templates/fedi/components/follow_button.html
 msgid "Waiting for the other server to accept."

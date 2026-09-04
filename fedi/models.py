@@ -74,6 +74,27 @@ class FediFollowing(models.Model):
         (ACCEPTED, "Accepted"),
     ]
 
+    # Why a request has not arrived, in a word the page can put into the
+    # reader's own language. What used to be stored here was the text of
+    # whichever exception the worker caught, and that went under the button as
+    # it stood: English whoever was reading, and an address with an HTTP status
+    # on the end of it for somebody who only wanted to follow an account.
+    #
+    # Three answers, because there are three different things to do about them.
+    # A server that says it has nobody by that name has been asked and has
+    # answered; a server that says nothing may be being restarted; a server that
+    # answers something unusable is a third case again — and only the first is
+    # settled for good.
+    NO_SUCH_ACCOUNT = "no_such_account"
+    SERVER_SILENT = "server_silent"
+    SERVER_REFUSED = "server_refused"
+    TROUBLE_CHOICES = [NO_SUCH_ACCOUNT, SERVER_SILENT, SERVER_REFUSED]
+
+    # A reason also has to carry whether anything further is going to happen
+    # about it. The page promised "it will be retried" under every failure,
+    # including the last one, where by definition nothing would be.
+    GAVE_UP = "gave_up:"
+
     actor = models.ForeignKey(FediActor, on_delete=models.CASCADE, related_name="following")
     remote_actor_id = models.URLField()
     state = models.CharField(max_length=10, choices=STATE_CHOICES, default=PENDING)

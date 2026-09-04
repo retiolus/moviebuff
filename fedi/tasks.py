@@ -709,10 +709,24 @@ def send_follow(self, following_id):
     try:
         target_inbox = inbox_for(fetch_actor(target))
     except HttpSignatureError as exc:
-        return _retry_follow(self, following, f"actor unreachable: {exc}")
+        log_evt(
+            "follow.send.unreachable",
+            following_id=following.id,
+            remote_actor=target,
+            status=exc.status,
+            error=str(exc),
+        )
+        if exc.status in (404, 410):
+            # The server has been asked, and says there is nobody there
+            # (RFC 9110 §15.5.5). Asking it another eight times over the next
+            # few hours is not going to change its mind.
+            return _fail_follow(following, FediFollowing.NO_SUCH_ACCOUNT)
+        if exc.status is None:
+            return _retry_follow(self, following, FediFollowing.SERVER_SILENT)
+        return _retry_follow(self, following, FediFollowing.SERVER_REFUSED)
 
     if not target_inbox:
-        return _fail_follow(following, "the remote account advertises no inbox")
+        return _fail_follow(following, FediFollowing.SERVER_REFUSED)
 
     payload = {
         "@context": AP_CONTEXT,
@@ -728,30 +742,36 @@ def send_follow(self, following_id):
         following.save(update_fields=["last_error", "updated_at"])
         log_evt("follow.send.sent", following_id=following.id, status=status)
         return True
-    return _retry_follow(self, following, f"the remote server answered {status}")
+    return _retry_follow(self, following, FediFollowing.SERVER_REFUSED, status=status)
 
 
-def _retry_follow(task, following, error):
-    """Record ``error`` on ``following`` and retry until the budget runs out."""
+def _retry_follow(task, following, trouble, *, status=None):
+    """Record ``trouble`` on ``following`` and retry until the budget runs out."""
     if task.request.retries >= MAX_RETRY:
-        return _fail_follow(following, error)
-    following.last_error = error
+        return _fail_follow(following, trouble)
+    following.last_error = trouble
     following.save(update_fields=["last_error", "updated_at"])
     countdown = _calc_backoff(task.request.retries + 1)
     log_evt(
         "follow.send.retry",
         following_id=following.id,
-        error=error,
+        error=trouble,
+        status=status,
         next_backoff_s=countdown,
     )
     raise task.retry(countdown=countdown)
 
 
-def _fail_follow(following, error):
-    """Leave the request pending but explain why it never left the server."""
-    following.last_error = error
+def _fail_follow(following, trouble):
+    """Stop trying, leave the request pending, and say why it never left.
+
+    The reason is stored marked as finished with, because the page tells a
+    reader whether to wait or to try again themselves, and until now it told
+    everyone to wait — including at the point where nothing was still running.
+    """
+    following.last_error = f"{FediFollowing.GAVE_UP}{trouble}"
     following.save(update_fields=["last_error", "updated_at"])
-    log_evt("follow.send.failed", following_id=following.id, error=error)
+    log_evt("follow.send.failed", following_id=following.id, error=trouble)
     return False
 
 

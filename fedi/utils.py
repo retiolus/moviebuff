@@ -355,7 +355,17 @@ def is_catalogue_actor(actor_id: str, data: dict) -> bool:
 
 
 class HttpSignatureError(Exception):
-    """Raised when an HTTP signature cannot be verified."""
+    """Raised when an HTTP signature cannot be verified.
+
+    ``status`` is what the peer answered, when the failure came of asking it
+    something and it answered at all. A caller that has to tell a server saying
+    "nobody by that name" from one saying nothing whatever needs the difference,
+    and the text of the exception is not somewhere to go looking for it.
+    """
+
+    def __init__(self, *args, status: int | None = None):
+        super().__init__(*args)
+        self.status = status
 
 
 @dataclass
@@ -514,10 +524,16 @@ def fetch_ap_object(url: str) -> dict | None:
     }
     try:
         response, url = _follow_to_the_document(url, headers=headers, timeout=FETCH_TIMEOUT_S)
-        if response.status_code != 200:
-            log_evt("remote.object.failed", target_url=url, status=response.status_code)
-            return None
-        body = response.raw.read(FETCH_MAX_BYTES + 1, decode_content=True)
+        # Read as a stream, so the connection stays ours until it is given back.
+        # Left open it is not returned to the pool and not closed either, and a
+        # worker that reads a few thousand documents runs out of sockets.
+        try:
+            if response.status_code != 200:
+                log_evt("remote.object.failed", target_url=url, status=response.status_code)
+                return None
+            body = response.raw.read(FETCH_MAX_BYTES + 1, decode_content=True)
+        finally:
+            response.close()
     except (requests.RequestException, OSError) as exc:
         log_evt("remote.object.failed", target_url=url, error_message=str(exc))
         return None
@@ -620,13 +636,19 @@ def fetch_actor(actor_id: str) -> dict:
         response, _read_from = _follow_to_the_document(
             actor_id, headers=headers, timeout=ACTOR_FETCH_TIMEOUT_S
         )
-        status = response.status_code
-        response.raise_for_status()
-        # `raise_for_status` lets a 3xx through, and one that reaches here is a
-        # chain that ran past its bound rather than a body meant as an actor.
-        if status != 200:
-            raise requests.HTTPError(f"status {status}", response=response)
-        body = response.raw.read(FETCH_MAX_BYTES + 1, decode_content=True)
+        # See `fetch_ap_object`: a streamed answer holds its connection until it
+        # is closed, whichever way this block is left.
+        try:
+            status = response.status_code
+            response.raise_for_status()
+            # `raise_for_status` lets a 3xx through, and one that reaches here is
+            # a chain that ran past its bound rather than a body meant as an
+            # actor.
+            if status != 200:
+                raise requests.HTTPError(f"status {status}", response=response)
+            body = response.raw.read(FETCH_MAX_BYTES + 1, decode_content=True)
+        finally:
+            response.close()
     except (requests.RequestException, OSError) as exc:
         status = getattr(getattr(exc, "response", None), "status_code", None)
         error_class = exc.__class__.__name__
@@ -642,18 +664,18 @@ def fetch_actor(actor_id: str) -> dict:
             error_message=error_msg,
         )
         msg = f"Error fetching actor {actor_id}: {exc}"
-        raise HttpSignatureError(msg) from exc
+        raise HttpSignatureError(msg, status=status) from exc
     if len(body) > FETCH_MAX_BYTES:
         log_evt("actor.fetch.too_large", remote_actor=actor_id, target_url=actor_id)
-        raise HttpSignatureError(f"Actor document too large: {actor_id}")
+        raise HttpSignatureError(f"Actor document too large: {actor_id}", status=status)
     try:
         data = json.loads(body)
     except ValueError as exc:
         log_evt("actor.fetch.unreadable", remote_actor=actor_id, target_url=actor_id)
-        raise HttpSignatureError(f"Unreadable actor {actor_id}") from exc
+        raise HttpSignatureError(f"Unreadable actor {actor_id}", status=status) from exc
     if not isinstance(data, dict):
         log_evt("actor.fetch.unreadable", remote_actor=actor_id, target_url=actor_id)
-        raise HttpSignatureError(f"Unreadable actor {actor_id}")
+        raise HttpSignatureError(f"Unreadable actor {actor_id}", status=status)
     elapsed_ms = int((time.monotonic() - start) * 1000)
     log_evt(
         "actor.fetch.result",

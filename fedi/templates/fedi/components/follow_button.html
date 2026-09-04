@@ -25,8 +25,13 @@ settling the panel refreshes itself, so an Accept lands without a page reload.
         <button type="submit" class="btn btn-outline-secondary btn-sm">{% translate "Cancel request" %}</button>
       </form>
       <p class="small text-secondary w-100 mb-0">
-        {% if follow.last_error %}
-          {% blocktranslate with reason=follow.last_error %}Not delivered yet: {{ reason }}. It will be retried.{% endblocktranslate %}
+        {% if follow.trouble %}
+          {{ follow.trouble }}
+          {% if follow.still_trying %}
+            {% translate "This is still being tried." %}
+          {% else %}
+            {% translate "It is no longer being tried. You can ask again later." %}
+          {% endif %}
         {% elif follow.is_settling %}
           {% translate "Waiting for the other server to accept. This page updates on its own." %}
         {% else %}
