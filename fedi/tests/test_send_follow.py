@@ -59,15 +59,54 @@ class SendFollowTaskTests(TestCase):
         self.assertEqual(mock_post.call_args.args[1], "https://remote.example/users/charlie/inbox")
 
     @patch("fedi.tasks.fetch_actor")
-    def test_it_records_why_an_unreachable_server_failed(self, mock_fetch):
+    def test_a_server_that_says_nothing_is_asked_again(self, mock_fetch):
         mock_fetch.side_effect = HttpSignatureError("connection refused")
 
         with self.assertRaises(Retry):
             send_follow(self.following.id)
 
         self.following.refresh_from_db()
-        self.assertIn("connection refused", self.following.last_error)
+        self.assertEqual(self.following.last_error, FediFollowing.SERVER_SILENT)
         self.assertEqual(self.following.state, FediFollowing.PENDING)
+
+    @patch("fedi.tasks.fetch_actor")
+    def test_a_server_with_nobody_by_that_name_is_not_asked_again(self, mock_fetch):
+        # It has been asked and it has answered. Eight more tries over the next
+        # few hours are eight more of the same answer.
+        mock_fetch.side_effect = HttpSignatureError("no such actor", status=404)
+
+        self.assertFalse(send_follow(self.following.id))
+
+        self.following.refresh_from_db()
+        self.assertEqual(
+            self.following.last_error,
+            f"{FediFollowing.GAVE_UP}{FediFollowing.NO_SUCH_ACCOUNT}",
+        )
+
+    @patch("fedi.tasks.fetch_actor")
+    def test_a_server_answering_something_unusable_is_asked_again(self, mock_fetch):
+        mock_fetch.side_effect = HttpSignatureError("unreadable actor", status=500)
+
+        with self.assertRaises(Retry):
+            send_follow(self.following.id)
+
+        self.following.refresh_from_db()
+        self.assertEqual(self.following.last_error, FediFollowing.SERVER_REFUSED)
+
+    @patch("fedi.tasks.fetch_actor")
+    def test_nothing_of_the_exception_reaches_the_row(self, mock_fetch):
+        # What is stored goes on the page. An address and a status code are not
+        # something a reader can read, act on, or read in their own language.
+        mock_fetch.side_effect = HttpSignatureError(
+            "Error fetching actor https://peer.example/users/x: status 301"
+        )
+
+        with self.assertRaises(Retry):
+            send_follow(self.following.id)
+
+        self.following.refresh_from_db()
+        self.assertNotIn("http", self.following.last_error)
+        self.assertNotIn("301", self.following.last_error)
 
     @patch("fedi.tasks.post_activity")
     @patch("fedi.tasks.fetch_actor")

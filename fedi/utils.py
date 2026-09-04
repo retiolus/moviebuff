@@ -355,7 +355,17 @@ def is_catalogue_actor(actor_id: str, data: dict) -> bool:
 
 
 class HttpSignatureError(Exception):
-    """Raised when an HTTP signature cannot be verified."""
+    """Raised when an HTTP signature cannot be verified.
+
+    ``status`` is what the peer answered, when the failure came of asking it
+    something and it answered at all. A caller that has to tell a server saying
+    "nobody by that name" from one saying nothing whatever needs the difference,
+    and the text of the exception is not somewhere to go looking for it.
+    """
+
+    def __init__(self, *args, status: int | None = None):
+        super().__init__(*args)
+        self.status = status
 
 
 @dataclass
@@ -654,18 +664,18 @@ def fetch_actor(actor_id: str) -> dict:
             error_message=error_msg,
         )
         msg = f"Error fetching actor {actor_id}: {exc}"
-        raise HttpSignatureError(msg) from exc
+        raise HttpSignatureError(msg, status=status) from exc
     if len(body) > FETCH_MAX_BYTES:
         log_evt("actor.fetch.too_large", remote_actor=actor_id, target_url=actor_id)
-        raise HttpSignatureError(f"Actor document too large: {actor_id}")
+        raise HttpSignatureError(f"Actor document too large: {actor_id}", status=status)
     try:
         data = json.loads(body)
     except ValueError as exc:
         log_evt("actor.fetch.unreadable", remote_actor=actor_id, target_url=actor_id)
-        raise HttpSignatureError(f"Unreadable actor {actor_id}") from exc
+        raise HttpSignatureError(f"Unreadable actor {actor_id}", status=status) from exc
     if not isinstance(data, dict):
         log_evt("actor.fetch.unreadable", remote_actor=actor_id, target_url=actor_id)
-        raise HttpSignatureError(f"Unreadable actor {actor_id}")
+        raise HttpSignatureError(f"Unreadable actor {actor_id}", status=status)
     elapsed_ms = int((time.monotonic() - start) * 1000)
     log_evt(
         "actor.fetch.result",

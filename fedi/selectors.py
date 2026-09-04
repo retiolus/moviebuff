@@ -13,6 +13,7 @@ from django.db.models import Count, F, Max, Q, Window
 from django.db.models.functions import RowNumber
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.translation import gettext_lazy as _
 
 from fedi.answers import posts_held
 from fedi.cards import NO_REACTIONS, remote_author
@@ -241,6 +242,31 @@ def relations_of(viewer, target_actor_ids) -> dict:
     }
 
 
+# What each reason a request is stuck comes to, said to the person who sent it.
+# A reader wants to know whose side the trouble is on and whether to wait, not
+# which address answered what — so nothing here names a host or a status code,
+# and none of it says "error".
+FOLLOW_TROUBLE = {
+    FediFollowing.NO_SUCH_ACCOUNT: _("Their server says it has no account by that name."),
+    FediFollowing.SERVER_SILENT: _("Their server has not answered."),
+    FediFollowing.SERVER_REFUSED: _("Their server would not take the request."),
+}
+
+
+def follow_trouble(last_error: str) -> dict:
+    """Say what is wrong with a stuck request, and whether it is still running.
+
+    Anything not in the vocabulary is nothing to show. Rows written before there
+    was one hold the text of an exception, which is precisely what a reader is
+    not being handed any more.
+    """
+    if not last_error:
+        return {"trouble": "", "still_trying": False}
+    still_trying = not last_error.startswith(FediFollowing.GAVE_UP)
+    reason = last_error.removeprefix(FediFollowing.GAVE_UP)
+    return {"trouble": FOLLOW_TROUBLE.get(reason, ""), "still_trying": still_trying}
+
+
 def follow_panel(
     viewer,
     target_actor_id: str,
@@ -275,7 +301,7 @@ def follow_panel(
         "is_following": state == FediFollowing.ACCEPTED,
         "is_pending": is_pending,
         "is_settling": settling,
-        "last_error": following.last_error if following else "",
+        **follow_trouble(following.last_error if following else ""),
         "follow_url": follow_url,
         "unfollow_url": unfollow_url,
         "state_url": state_url,
