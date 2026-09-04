@@ -514,10 +514,16 @@ def fetch_ap_object(url: str) -> dict | None:
     }
     try:
         response, url = _follow_to_the_document(url, headers=headers, timeout=FETCH_TIMEOUT_S)
-        if response.status_code != 200:
-            log_evt("remote.object.failed", target_url=url, status=response.status_code)
-            return None
-        body = response.raw.read(FETCH_MAX_BYTES + 1, decode_content=True)
+        # Read as a stream, so the connection stays ours until it is given back.
+        # Left open it is not returned to the pool and not closed either, and a
+        # worker that reads a few thousand documents runs out of sockets.
+        try:
+            if response.status_code != 200:
+                log_evt("remote.object.failed", target_url=url, status=response.status_code)
+                return None
+            body = response.raw.read(FETCH_MAX_BYTES + 1, decode_content=True)
+        finally:
+            response.close()
     except (requests.RequestException, OSError) as exc:
         log_evt("remote.object.failed", target_url=url, error_message=str(exc))
         return None
@@ -620,13 +626,19 @@ def fetch_actor(actor_id: str) -> dict:
         response, _read_from = _follow_to_the_document(
             actor_id, headers=headers, timeout=ACTOR_FETCH_TIMEOUT_S
         )
-        status = response.status_code
-        response.raise_for_status()
-        # `raise_for_status` lets a 3xx through, and one that reaches here is a
-        # chain that ran past its bound rather than a body meant as an actor.
-        if status != 200:
-            raise requests.HTTPError(f"status {status}", response=response)
-        body = response.raw.read(FETCH_MAX_BYTES + 1, decode_content=True)
+        # See `fetch_ap_object`: a streamed answer holds its connection until it
+        # is closed, whichever way this block is left.
+        try:
+            status = response.status_code
+            response.raise_for_status()
+            # `raise_for_status` lets a 3xx through, and one that reaches here is
+            # a chain that ran past its bound rather than a body meant as an
+            # actor.
+            if status != 200:
+                raise requests.HTTPError(f"status {status}", response=response)
+            body = response.raw.read(FETCH_MAX_BYTES + 1, decode_content=True)
+        finally:
+            response.close()
     except (requests.RequestException, OSError) as exc:
         status = getattr(getattr(exc, "response", None), "status_code", None)
         error_class = exc.__class__.__name__
