@@ -80,6 +80,8 @@ class EveryPageTests(TestCase):
             reverse("actor", args=["alice"]) + "?tab=watched",
             reverse("actor", args=["alice"]) + "?tab=watchlist",
             reverse("actor", args=["alice"]) + "?tab=lists",
+            reverse("actor", args=["alice"]) + "?tab=calendar",
+            reverse("actor", args=["alice"]) + "?tab=calendar&view=month",
             reverse("followers", args=["alice"]),
             reverse("following", args=["alice"]),
             reverse("settings"),

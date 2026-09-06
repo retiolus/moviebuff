@@ -85,12 +85,33 @@ rules are no use to the five that draw a grid of posters.{% endcomment %}
 {% elif active_tab == 'calendar' %}
 {% comment %}Before the shelf branches, and before the poster grid the last one
 falls through to: this tab draws neither, and `shelf` is empty here.{% endcomment %}
+{% include 'moviebuff/components/calendar_controls.html' %}
+{% if calendar.view == 'month' %}
+<nav class="d-flex align-items-center gap-2 mb-3" aria-label="{% translate 'Which month' %}">
+  <a class="btn btn-sm btn-outline-secondary" rel="prev"
+     href="?tab=calendar&amp;view=month&amp;month={{ calendar.previous_month|date:'Y-m' }}{% for scope in calendar.scopes %}&amp;scope={{ scope }}{% endfor %}">
+    <i class="bi bi-chevron-left" aria-hidden="true"></i>
+    <span class="visually-hidden">{% translate "The month before" %}</span>
+  </a>
+  <h2 class="h6 mb-0 me-auto">{{ calendar.month|date:"F Y"|capfirst }}</h2>
+  {% if not calendar.on_this_month %}
+  <a class="btn btn-sm btn-outline-secondary" href="?tab=calendar&amp;view=month{% for scope in calendar.scopes %}&amp;scope={{ scope }}{% endfor %}">{% translate "Today" %}</a>
+  {% endif %}
+  <a class="btn btn-sm btn-outline-secondary" rel="next"
+     href="?tab=calendar&amp;view=month&amp;month={{ calendar.next_month|date:'Y-m' }}{% for scope in calendar.scopes %}&amp;scope={{ scope }}{% endfor %}">
+    <i class="bi bi-chevron-right" aria-hidden="true"></i>
+    <span class="visually-hidden">{% translate "The month after" %}</span>
+  </a>
+</nav>
+{% include 'users/components/calendar_month.html' %}
+{% else %}
 <ul class="cal-agenda" data-infinite-list>
   {% include 'users/components/calendar_agenda.html' %}
 </ul>
+{% endif %}
 {% if not calendar.holds %}
 <p class="text-secondary">
-  {% translate "Nothing coming up." %}
+  {% if calendar.view == 'month' %}{% translate "Nothing this month." %}{% else %}{% translate "Nothing coming up." %}{% endif %}
   {% blocktranslate trimmed %}
   Put a film on your watchlist or start a series, and this is where you will see
   when the next one arrives.

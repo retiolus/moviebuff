@@ -1,0 +1,63 @@
+{% load i18n %}
+{% comment %}
+How the calendar is read, above what it reads: which shape, what it covers, and
+which country's dates it is counting from.
+
+The shape is two links rather than a control, the way the shelf's own bar does
+it: each is a page in its own right, with an address that says which one it is.
+The scopes are a plain GET form, so the answer ends up in the address — what
+continues the list asks for the same thing, the back button returns to the
+previous reading, and the page can be sent to somebody exactly as it is being
+read. Scripting only takes the button away.
+
+    calendar — what moviebuff.calendar.reading() worked out
+{% endcomment %}
+<div class="shelf-bar">
+<div class="btn-group btn-group-sm shelf-bar-views" role="group"
+     aria-label="{% translate 'How to show the calendar' %}">
+    {% comment %}Each link carries the scopes forward: changing shape must not
+    quietly change what the calendar covers.{% endcomment %}
+    <a class="btn btn-outline-secondary{% if calendar.view == 'agenda' %} active{% endif %}"
+       href="?tab=calendar{% for scope in calendar.scopes %}&amp;scope={{ scope }}{% endfor %}"
+       {% if calendar.view == 'agenda' %}aria-current="page"{% endif %}>
+        <i class="bi bi-list-ul me-1" aria-hidden="true"></i>{% translate "Agenda" %}
+    </a>
+    <a class="btn btn-outline-secondary{% if calendar.view == 'month' %} active{% endif %}"
+       href="?tab=calendar&amp;view=month{% for scope in calendar.scopes %}&amp;scope={{ scope }}{% endfor %}"
+       {% if calendar.view == 'month' %}aria-current="page"{% endif %}>
+        <i class="bi bi-calendar3 me-1" aria-hidden="true"></i>{% translate "Month" %}
+    </a>
+</div>
+
+<form class="shelf-controls" method="get">
+    <input type="hidden" name="tab" value="calendar">
+    {% if calendar.view == 'month' %}
+    <input type="hidden" name="view" value="month">
+    <input type="hidden" name="month" value="{{ calendar.month|date:'Y-m' }}">
+    {% endif %}
+    {% comment %}"Watching" is not among them: a calendar of what is coming that
+    left out the series somebody is in the middle of would be answering a
+    different question. These two widen it.{% endcomment %}
+    <div class="form-check form-check-inline">
+        <input class="form-check-input" type="checkbox" id="cal-watchlist" name="scope"
+               value="watchlist" {% if calendar.shows_watchlist %}checked{% endif %} data-shelf-control>
+        <label class="form-check-label" for="cal-watchlist">{% translate "All of my watchlist" %}</label>
+    </div>
+    <div class="form-check form-check-inline">
+        <input class="form-check-input" type="checkbox" id="cal-watched" name="scope"
+               value="watched" {% if calendar.shows_watched %}checked{% endif %} data-shelf-control>
+        <label class="form-check-label" for="cal-watched">{% translate "Things I have watched" %}</label>
+    </div>
+    <button class="btn btn-sm btn-primary shelf-controls-apply" type="submit">{% translate "Apply" %}</button>
+</form>
+</div>
+
+{% comment %}Where the dates come from, which is the whole point of the country
+being a setting at all. A line and not a footnote: a reader who takes an American
+opening for a French one has been misled by this page.{% endcomment %}
+<p class="small text-body-secondary mb-3">
+    {% blocktranslate with flag=calendar.flag country=calendar.country_name trimmed %}
+    Cinema, streaming and disc dates for {{ flag }} {{ country }}.
+    {% endblocktranslate %}
+    <a href="{% url 'settings' %}?tab=account">{% translate "Change" %}</a>
+</p>

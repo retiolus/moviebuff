@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-06 23:38+0200\n"
+"POT-Creation-Date: 2026-09-06 23:40+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -1713,6 +1713,41 @@ msgstr "Fermer"
 msgid "Breadcrumb"
 msgstr "Fil d’Ariane"
 
+#: moviebuff/templates/moviebuff/components/calendar_controls.html
+msgid "How to show the calendar"
+msgstr "Comment montrer le calendrier"
+
+#: moviebuff/templates/moviebuff/components/calendar_controls.html
+msgid "Agenda"
+msgstr "Agenda"
+
+#: moviebuff/templates/moviebuff/components/calendar_controls.html
+msgid "Month"
+msgstr "Mois"
+
+#: moviebuff/templates/moviebuff/components/calendar_controls.html
+msgid "All of my watchlist"
+msgstr "Toute ma liste"
+
+#: moviebuff/templates/moviebuff/components/calendar_controls.html
+msgid "Things I have watched"
+msgstr "Ce que j'ai vu"
+
+#: moviebuff/templates/moviebuff/components/calendar_controls.html
+#: moviebuff/templates/moviebuff/components/shelf_controls.html
+msgid "Apply"
+msgstr "Appliquer"
+
+#: moviebuff/templates/moviebuff/components/calendar_controls.html
+#, python-format
+msgid "Cinema, streaming and disc dates for %(flag)s %(country)s."
+msgstr "Dates de sortie en salle, en ligne et en disque pour %(flag)s %(country)s."
+
+#: moviebuff/templates/moviebuff/components/calendar_controls.html
+#: moviebuff/templates/moviebuff/components/language_switcher.html
+msgid "Change"
+msgstr "Changer"
+
 #: moviebuff/templates/moviebuff/components/circle.html
 msgid "Follows you back"
 msgstr "Vous suit aussi"
@@ -1744,10 +1779,6 @@ msgstr "Installer l'application"
 #: users/templates/users/settings.html
 msgid "Language"
 msgstr "Langue"
-
-#: moviebuff/templates/moviebuff/components/language_switcher.html
-msgid "Change"
-msgstr "Changer"
 
 #: moviebuff/templates/moviebuff/components/log_history.html
 msgid "History"
@@ -1945,10 +1976,6 @@ msgstr "Ordre décroissant. Inverser l'ordre."
 #: moviebuff/templates/moviebuff/components/shelf_controls.html
 msgid "Reading upwards. Turn the order around."
 msgstr "Ordre croissant. Inverser l'ordre."
-
-#: moviebuff/templates/moviebuff/components/shelf_controls.html
-msgid "Apply"
-msgstr "Appliquer"
 
 #: moviebuff/templates/moviebuff/partials/activity_actions.html
 #: moviebuff/templates/moviebuff/partials/reply_actions.html
@@ -3373,6 +3400,18 @@ msgstr "Le changer"
 msgid "first anywhere"
 msgstr "première mondiale"
 
+#: users/templates/users/components/calendar_month.html
+#: users/templates/users/user_profile.html
+msgid "Today"
+msgstr "Aujourd'hui"
+
+#: users/templates/users/components/calendar_month.html
+#, python-format
+msgid "%(counter)s more"
+msgid_plural "%(counter)s more"
+msgstr[0] "%(counter)s de plus"
+msgstr[1] "%(counter)s de plus"
+
 #: users/templates/users/components/custom_watchlist_rows.html
 #, python-format
 msgid "%(counter)s movie"
@@ -3667,6 +3706,22 @@ msgid "Open a movie and add it to a new list."
 msgstr "Ouvrez un film et ajoutez-le à une nouvelle liste."
 
 #: users/templates/users/user_profile.html
+msgid "Which month"
+msgstr "Quel mois"
+
+#: users/templates/users/user_profile.html
+msgid "The month before"
+msgstr "Le mois précédent"
+
+#: users/templates/users/user_profile.html
+msgid "The month after"
+msgstr "Le mois suivant"
+
+#: users/templates/users/user_profile.html
+msgid "Nothing this month."
+msgstr "Rien ce mois-ci."
+
+#: users/templates/users/user_profile.html
 msgid "Nothing coming up."
 msgstr "Rien à venir."
 
@@ -3674,7 +3729,9 @@ msgstr "Rien à venir."
 msgid ""
 "Put a film on your watchlist or start a series, and this is where you will "
 "see when the next one arrives."
-msgstr "Mettez un film dans votre liste ou commencez une série : c'est ici que vous verrez quand la suite arrive."
+msgstr ""
+"Mettez un film dans votre liste ou commencez une série : c'est ici que vous "
+"verrez quand la suite arrive."
 
 #: users/templates/users/user_profile.html
 msgid "Find something to watch"

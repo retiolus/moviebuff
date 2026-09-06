@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-06 23:38+0200\n"
+"POT-Creation-Date: 2026-09-06 23:40+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1589,6 +1589,41 @@ msgstr ""
 msgid "Breadcrumb"
 msgstr ""
 
+#: moviebuff/templates/moviebuff/components/calendar_controls.html
+msgid "How to show the calendar"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/calendar_controls.html
+msgid "Agenda"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/calendar_controls.html
+msgid "Month"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/calendar_controls.html
+msgid "All of my watchlist"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/calendar_controls.html
+msgid "Things I have watched"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/calendar_controls.html
+#: moviebuff/templates/moviebuff/components/shelf_controls.html
+msgid "Apply"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/calendar_controls.html
+#, python-format
+msgid "Cinema, streaming and disc dates for %(flag)s %(country)s."
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/calendar_controls.html
+#: moviebuff/templates/moviebuff/components/language_switcher.html
+msgid "Change"
+msgstr ""
+
 #: moviebuff/templates/moviebuff/components/circle.html
 msgid "Follows you back"
 msgstr ""
@@ -1617,10 +1652,6 @@ msgstr ""
 #: moviebuff/templates/moviebuff/components/language_switcher.html
 #: users/templates/users/settings.html
 msgid "Language"
-msgstr ""
-
-#: moviebuff/templates/moviebuff/components/language_switcher.html
-msgid "Change"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/components/log_history.html
@@ -1816,10 +1847,6 @@ msgstr ""
 
 #: moviebuff/templates/moviebuff/components/shelf_controls.html
 msgid "Reading upwards. Turn the order around."
-msgstr ""
-
-#: moviebuff/templates/moviebuff/components/shelf_controls.html
-msgid "Apply"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/partials/activity_actions.html
@@ -3194,6 +3221,18 @@ msgstr ""
 msgid "first anywhere"
 msgstr ""
 
+#: users/templates/users/components/calendar_month.html
+#: users/templates/users/user_profile.html
+msgid "Today"
+msgstr ""
+
+#: users/templates/users/components/calendar_month.html
+#, python-format
+msgid "%(counter)s more"
+msgid_plural "%(counter)s more"
+msgstr[0] ""
+msgstr[1] ""
+
 #: users/templates/users/components/custom_watchlist_rows.html
 #, python-format
 msgid "%(counter)s movie"
@@ -3456,6 +3495,22 @@ msgstr ""
 
 #: users/templates/users/user_profile.html
 msgid "Open a movie and add it to a new list."
+msgstr ""
+
+#: users/templates/users/user_profile.html
+msgid "Which month"
+msgstr ""
+
+#: users/templates/users/user_profile.html
+msgid "The month before"
+msgstr ""
+
+#: users/templates/users/user_profile.html
+msgid "The month after"
+msgstr ""
+
+#: users/templates/users/user_profile.html
+msgid "Nothing this month."
 msgstr ""
 
 #: users/templates/users/user_profile.html

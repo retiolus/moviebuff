@@ -43,7 +43,7 @@ from fedi.utils_remote import (
     local_movie_id_in,
 )
 from fedi.views import TIMELINE_PAGE_SIZE, acting_actor
-from moviebuff.calendar import agenda, entries, reading
+from moviebuff.calendar import MONTH, agenda, entries, month_grid, reading
 from moviebuff.countries import (
     COUNTRIES,
     country_name,
@@ -593,6 +593,11 @@ def _calendar_page(request, user):
     how["country_name"] = country_name(how["country"])
     found = entries(user, how=how, country=how["country"])
     how["holds"] = len(found)
+    if how["view"] == MONTH:
+        # No paging and no continuation: a month is a month, and it is reached
+        # through the three links above it rather than by scrolling.
+        how["grid"] = month_grid(found, how)
+        return "users/components/calendar_month.html", None, "", how
     page_obj, next_page_url, how["entries"] = agenda(request, found)
     return "users/components/calendar_agenda.html", page_obj, next_page_url, how
 
