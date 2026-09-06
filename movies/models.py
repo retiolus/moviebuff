@@ -74,6 +74,14 @@ class Movie(models.Model):
     tmdb_vote_average = models.FloatField(null=True, blank=True)
     tmdb_vote_count = models.IntegerField(null=True, blank=True)
     imdb_id = models.TextField(blank=True, default="")
+    # Where a subscription carries it, per country: {"FR": ["Netflix", "Max"]}.
+    # Kept the way ``studios`` is — names to read, never keys to join on — and
+    # only for the countries somebody here reads in.
+    watch_providers = models.JSONField(default=dict, blank=True)
+    # When the calendar last asked TMDB about this film's dates. A column of its
+    # own rather than ``last_updated``, which answers the different question the
+    # film's own page asks; one must not silence the other.
+    calendar_checked_at = models.DateTimeField(null=True, blank=True)
     last_updated = models.IntegerField(null=True, blank=True)
 
     def __str__(self):
@@ -125,6 +133,48 @@ class Movie(models.Model):
     @property
     def poster_url_large(self):
         return tmdb_poster_url(self.poster_path, size="w500")
+
+
+class MovieRelease(models.Model):
+    """The day a film reached one country, one kind of release at a time.
+
+    The three dates on :class:`Movie` answer "when could I see this at all,
+    anywhere", which is the only answer a page with no idea where its reader
+    sits can give. This answers the other question — when it opens *here* — and
+    the two are kept apart rather than one being made to stand for the other.
+
+    Rows exist only for the countries this server has readers in; see
+    :func:`moviebuff.countries.served_countries`.
+    """
+
+    CINEMA = "cinema"
+    DIGITAL = "digital"
+    PHYSICAL = "physical"
+    KIND_CHOICES = [
+        (CINEMA, "Cinema"),
+        (DIGITAL, "Digital"),
+        (PHYSICAL, "Physical"),
+    ]
+
+    movie = models.ForeignKey(Movie, on_delete=models.CASCADE, related_name="releases")
+    country = models.CharField(max_length=2)
+    kind = models.CharField(max_length=10, choices=KIND_CHOICES)
+    day = models.DateField()
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["day", "movie", "kind"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["movie", "country", "kind"],
+                name="uniq_movie_release_per_country_kind",
+            ),
+        ]
+        # What a calendar asks for: a window of days, narrowed to one country.
+        indexes = [models.Index(fields=["country", "day"], name="movie_release_country_day")]
+
+    def __str__(self) -> str:  # pragma: no cover - trivial
+        return f"{self.movie_id} {self.kind} {self.country} {self.day}"
 
 
 class MovieAlias(models.Model):
