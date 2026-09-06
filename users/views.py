@@ -43,7 +43,13 @@ from fedi.utils_remote import (
     local_movie_id_in,
 )
 from fedi.views import TIMELINE_PAGE_SIZE, acting_actor
-from moviebuff.countries import COUNTRIES, forget_served_countries
+from moviebuff.calendar import agenda, entries, reading
+from moviebuff.countries import (
+    COUNTRIES,
+    country_name,
+    forget_served_countries,
+    reference_country,
+)
 from moviebuff.facts import flag
 from moviebuff.pagination import page_of, paged_render
 from moviebuff.shelves import (
@@ -339,7 +345,14 @@ def my_movies(request):
 # What a page of somebody's movies is read by, in the order it is read. The same
 # four everywhere: on your own page, on another member's, and — for the three
 # a remote server can tell us about — on an account from anywhere else.
-PROFILE_TABS = ("activity", "watching", "watched", "watchlist", "lists")
+PROFILE_TABS = ("activity", "watching", "watched", "watchlist", "lists", "calendar")
+
+# The tabs only the person whose page it is may read. A list is shared with
+# other accounts and nothing on it says whether its owner meant it to be read by
+# strangers; a calendar is built from somebody's shelves and read in the country
+# they set, and both of those are theirs. Enforced here and not in the template:
+# hiding a tab is decoration, and the remote profile does not clamp ?tab= at all.
+OWNER_TABS = ("lists", "calendar")
 
 # The tabs that draw a shelf rather than a feed, and what fills each. Kept as a
 # map so that adding a fourth shelf is a line here rather than a branch in the
@@ -479,16 +492,14 @@ def user_profile(request, username):
     if tab not in PROFILE_TABS:
         tab = "activity"
     is_owner = request.user.is_authenticated and request.user == user
-    # A list can be shared with other accounts, and nothing on it says whether
-    # its owner meant it to be read by strangers. Until it can, only the person
-    # whose page this is is shown it.
-    if tab == "lists" and not is_owner:
+    if tab in OWNER_TABS and not is_owner:
         tab = "activity"
 
     activities = []
     page_obj = None
     next_page_url = ""
     shelf = None
+    calendar = None
     fragment = "users/components/poster_card_list.html"
     # What drawing this tab worked out along the way, so the strip of tabs above
     # it does not go and ask the database the same question over again.
@@ -507,6 +518,8 @@ def user_profile(request, username):
         # of it left by whatever the reader narrowed it to.
         known_counts[tab] = shelf["holds"]
         page_obj, next_page_url = page_of(request, cards, POSTERS_PER_PAGE)
+    elif tab == "calendar":
+        fragment, page_obj, next_page_url, calendar = _calendar_page(request, user)
     elif tab == "lists":
         fragment = "users/components/custom_watchlist_rows.html"
         page_obj, next_page_url = page_of(
@@ -559,6 +572,7 @@ def user_profile(request, username):
             "next_page_url": next_page_url,
             "active_tab": tab,
             "shelf": shelf,
+            "calendar": calendar,
             "counts": SimpleLazyObject(
                 lambda: _profile_counts(user, actor, include_followers=is_owner, known=known_counts)
             ),
@@ -567,6 +581,20 @@ def user_profile(request, username):
             "follow_counts": follow_counts(actor, include_pending=is_owner),
         },
     )
+
+
+def _calendar_page(request, user):
+    """One reading of a member's release calendar, and what draws it."""
+    how = reading(request, timezone.localdate())
+    how["country"] = reference_country(
+        get_or_create_profile(user), getattr(request, "LANGUAGE_CODE", "")
+    )
+    how["flag"] = flag(how["country"])
+    how["country_name"] = country_name(how["country"])
+    found = entries(user, how=how, country=how["country"])
+    how["holds"] = len(found)
+    page_obj, next_page_url, how["entries"] = agenda(request, found)
+    return "users/components/calendar_agenda.html", page_obj, next_page_url, how
 
 
 @require_POST

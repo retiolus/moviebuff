@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-06 23:35+0200\n"
+"POT-Creation-Date: 2026-09-06 23:38+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1697,6 +1697,10 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: moviebuff/templates/moviebuff/components/profile_tabs.html
+msgid "Calendar"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/profile_tabs.html
 #: movies/templates/movies/view_custom_watchlist.html
 msgid "Lists"
 msgstr ""
@@ -2083,18 +2087,21 @@ msgstr ""
 
 #: moviebuff/templates/moviebuff/partials/state_badge.html
 #: tv/templates/tv/components/log_card.html
+#: users/templates/users/components/calendar_shelf_word.html
 msgctxt "activity badge"
 msgid "Watchlist"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/partials/state_badge.html
 #: tv/templates/tv/components/log_card.html
+#: users/templates/users/components/calendar_shelf_word.html
 msgctxt "activity badge"
 msgid "Watched"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/partials/state_badge.html
 #: tv/templates/tv/components/log_card.html
+#: users/templates/users/components/calendar_shelf_word.html
 msgctxt "activity badge"
 msgid "Watching"
 msgstr ""
@@ -3183,6 +3190,10 @@ msgstr ""
 msgid "Change it"
 msgstr ""
 
+#: users/templates/users/components/calendar_entry.html
+msgid "first anywhere"
+msgstr ""
+
 #: users/templates/users/components/custom_watchlist_rows.html
 #, python-format
 msgid "%(counter)s movie"
@@ -3448,6 +3459,20 @@ msgid "Open a movie and add it to a new list."
 msgstr ""
 
 #: users/templates/users/user_profile.html
+msgid "Nothing coming up."
+msgstr ""
+
+#: users/templates/users/user_profile.html
+msgid ""
+"Put a film on your watchlist or start a series, and this is where you will "
+"see when the next one arrives."
+msgstr ""
+
+#: users/templates/users/user_profile.html
+msgid "Find something to watch"
+msgstr ""
+
+#: users/templates/users/user_profile.html
 msgid "No series under way."
 msgstr ""
 
@@ -3475,10 +3500,6 @@ msgstr ""
 
 #: users/templates/users/user_profile.html
 msgid "Nothing on your watchlist."
-msgstr ""
-
-#: users/templates/users/user_profile.html
-msgid "Find something to watch"
 msgstr ""
 
 #: users/templates/users/user_profile.html

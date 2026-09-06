@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-06 23:35+0200\n"
+"POT-Creation-Date: 2026-09-06 23:38+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -1825,6 +1825,10 @@ msgstr[0] "notification non lue"
 msgstr[1] "notifications non lues"
 
 #: moviebuff/templates/moviebuff/components/profile_tabs.html
+msgid "Calendar"
+msgstr "Calendrier"
+
+#: moviebuff/templates/moviebuff/components/profile_tabs.html
 #: movies/templates/movies/view_custom_watchlist.html
 msgid "Lists"
 msgstr "Listes"
@@ -2213,18 +2217,21 @@ msgstr "Supprimer cette réponse pour tout le monde ?"
 
 #: moviebuff/templates/moviebuff/partials/state_badge.html
 #: tv/templates/tv/components/log_card.html
+#: users/templates/users/components/calendar_shelf_word.html
 msgctxt "activity badge"
 msgid "Watchlist"
 msgstr "À voir"
 
 #: moviebuff/templates/moviebuff/partials/state_badge.html
 #: tv/templates/tv/components/log_card.html
+#: users/templates/users/components/calendar_shelf_word.html
 msgctxt "activity badge"
 msgid "Watched"
 msgstr "Vu"
 
 #: moviebuff/templates/moviebuff/partials/state_badge.html
 #: tv/templates/tv/components/log_card.html
+#: users/templates/users/components/calendar_shelf_word.html
 msgctxt "activity badge"
 msgid "Watching"
 msgstr "En cours"
@@ -3362,6 +3369,10 @@ msgstr "Mot de passe"
 msgid "Change it"
 msgstr "Le changer"
 
+#: users/templates/users/components/calendar_entry.html
+msgid "first anywhere"
+msgstr "première mondiale"
+
 #: users/templates/users/components/custom_watchlist_rows.html
 #, python-format
 msgid "%(counter)s movie"
@@ -3656,6 +3667,20 @@ msgid "Open a movie and add it to a new list."
 msgstr "Ouvrez un film et ajoutez-le à une nouvelle liste."
 
 #: users/templates/users/user_profile.html
+msgid "Nothing coming up."
+msgstr "Rien à venir."
+
+#: users/templates/users/user_profile.html
+msgid ""
+"Put a film on your watchlist or start a series, and this is where you will "
+"see when the next one arrives."
+msgstr "Mettez un film dans votre liste ou commencez une série : c'est ici que vous verrez quand la suite arrive."
+
+#: users/templates/users/user_profile.html
+msgid "Find something to watch"
+msgstr "Trouver quelque chose à voir"
+
+#: users/templates/users/user_profile.html
 msgid "No series under way."
 msgstr "Aucune série en cours."
 
@@ -3684,10 +3709,6 @@ msgstr "@%(name)s n’a encore rien visionné."
 #: users/templates/users/user_profile.html
 msgid "Nothing on your watchlist."
 msgstr "Rien dans votre liste à voir."
-
-#: users/templates/users/user_profile.html
-msgid "Find something to watch"
-msgstr "Trouver quelque chose à voir"
 
 #: users/templates/users/user_profile.html
 #, python-format

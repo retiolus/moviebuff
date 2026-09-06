@@ -1,0 +1,15 @@
+{% load i18n %}
+{% comment %}
+One screenful of the agenda, and the way past it. A flat list of lines, each
+carrying its own day, and deliberately not a list of days each carrying its
+lines: what continues the list swaps a slice in beside what is already there,
+and a repeated day heading arriving as the parent of the entries under it would
+take them away with it.
+
+The list tag is opened by the page, so this is only ever the rows — the same
+arrangement poster_card_list.html has, and for the same reason.
+{% endcomment %}
+{% for entry in calendar.entries %}
+{% include 'users/components/calendar_entry.html' %}
+{% endfor %}
+{% include 'moviebuff/partials/page_sentinel.html' with sentinel_tag="li" %}
