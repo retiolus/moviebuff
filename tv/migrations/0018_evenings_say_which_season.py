@@ -20,10 +20,13 @@ def say_which_season(apps, schema_editor):
     from tv.models import TvWatchSession
     from tv.signals import restate_watch_session
 
-    runs = TvWatchSession.objects.exclude(activity__isnull=True).select_related(
-        "user", "activity", "show", "season", "episode"
-    )
-    for run in runs.iterator():
+    runs = TvWatchSession.objects.exclude(activity__isnull=True)
+    # Asked first, on this table's own columns and with nothing joined — for the
+    # reason `0017` gives at length. A database being built from nothing must
+    # never reach a join that selects columns a later migration has not added.
+    if not runs.exists():
+        return
+    for run in runs.select_related("user", "activity", "show", "season", "episode").iterator():
         restate_watch_session(run)
 
 

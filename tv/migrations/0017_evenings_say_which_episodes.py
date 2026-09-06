@@ -18,10 +18,17 @@ def say_which_episodes(apps, schema_editor):
     from tv.models import TvWatchSession
     from tv.signals import restate_watch_session
 
-    runs = TvWatchSession.objects.exclude(activity__isnull=True).select_related(
-        "user", "activity", "show", "season", "episode"
-    )
-    for run in runs.iterator():
+    runs = TvWatchSession.objects.exclude(activity__isnull=True)
+    # Asked before anything is joined, and on this table's own columns alone.
+    # Reading a run pulls every column the *live* catalogue models declare, and
+    # on a database being built from nothing those include the ones later
+    # migrations have not added yet — so the query below cannot be allowed to
+    # run where there is nothing for it to find. A database that reaches this
+    # point with no run to restate is a new one, and a new one has no post
+    # anywhere that says the old sentence.
+    if not runs.exists():
+        return
+    for run in runs.select_related("user", "activity", "show", "season", "episode").iterator():
         restate_watch_session(run)
 
 
