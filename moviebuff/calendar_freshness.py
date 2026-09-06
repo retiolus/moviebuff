@@ -17,6 +17,8 @@ from __future__ import annotations
 import datetime
 
 from django.conf import settings
+from django.core.cache import cache
+from django.db import transaction
 from django.db.models import F, Q
 from django.utils import timezone
 
@@ -33,6 +35,12 @@ from tv.services import refresh_show_calendar
 NEAR_DAYS = 30
 NEAR_TTL = datetime.timedelta(hours=12)
 FAR_TTL = datetime.timedelta(days=7)
+
+# What opening the calendar is allowed to cost, and how often. Twenty titles is
+# a few seconds of a worker's time; half an hour is long enough that reloading
+# the page, or opening it on a phone and then on a laptop, queues nothing more.
+WARM_ON_OPEN = 20
+WARM_COOLDOWN = 30 * 60
 
 
 def due_films(limit, *, user=None, today=None):
@@ -178,3 +186,23 @@ def _stamp(model, pk):
     would say it had changed.
     """
     model.objects.filter(pk=pk).update(calendar_checked_at=timezone.now())
+
+
+def queue_warm(user) -> bool:
+    """Ask, behind the reader, about the dates their calendar just drew.
+
+    The whole of what a request cycle does. One cache write and no queries, no
+    remote call, and nothing the page waits on — a page that fetches from TMDB
+    is a page that waits on TMDB, which AGENTS forbids and a reader would feel.
+
+    Queued after the commit rather than during it, so nothing is asked for on
+    behalf of a transaction that then rolls back. Says whether it queued one.
+    """
+    if not getattr(user, "pk", None):
+        return False
+    if not cache.add(f"calendar:warm:{user.pk}", 1, WARM_COOLDOWN):
+        return False
+    from moviebuff.tasks import warm_calendar_for
+
+    transaction.on_commit(lambda: warm_calendar_for.delay(user.pk, WARM_ON_OPEN))
+    return True

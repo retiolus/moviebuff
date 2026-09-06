@@ -44,6 +44,7 @@ from fedi.utils_remote import (
 )
 from fedi.views import TIMELINE_PAGE_SIZE, acting_actor
 from moviebuff.calendar import MONTH, agenda, entries, month_grid, reading
+from moviebuff.calendar_freshness import queue_warm
 from moviebuff.countries import (
     COUNTRIES,
     country_name,
@@ -591,6 +592,9 @@ def _calendar_page(request, user):
     )
     how["flag"] = flag(how["country"])
     how["country_name"] = country_name(how["country"])
+    # Says that somebody is looking, at most twice an hour. Asking TMDB is the
+    # warmer's job and happens on a worker; this costs one cache write.
+    queue_warm(user)
     found = entries(user, how=how, country=how["country"])
     how["holds"] = len(found)
     if how["view"] == MONTH:
