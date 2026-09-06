@@ -10,6 +10,7 @@ from .models import (
     PROVIDER_TMDB,
     Movie,
     MovieExternalId,
+    MovieRelease,
     Watched,
     Watchlist,
 )
@@ -200,3 +201,36 @@ def watched_movies(user):
     return Watched.objects.filter(
         user=user, pk=_latest_entry_per("movie", user=user)
     ).select_related("movie")
+
+
+def releases_between(movie_ids, country, start, end):
+    """Every dated release of these films in one country, within a window.
+
+    One query for a whole shelf. The film is joined in because the entry drawn
+    from each row needs its title and its poster, and a query per row is what a
+    calendar of two hundred days would otherwise be.
+    """
+    if not movie_ids:
+        return []
+    return list(
+        MovieRelease.objects.filter(
+            movie_id__in=movie_ids, country=country, day__gte=start, day__lte=end
+        ).select_related("movie")
+    )
+
+
+def films_dated_in(movie_ids, country):
+    """Which of these films this server holds any date for, in one country.
+
+    Asked apart from the window, and that is the whole point of it: a film whose
+    French opening was last March has a row, just not one inside the month being
+    read, and reading "no row here" as "nothing known here" would draw its
+    worldwide date under a French flag.
+    """
+    if not movie_ids:
+        return set()
+    return set(
+        MovieRelease.objects.filter(movie_id__in=movie_ids, country=country)
+        .values_list("movie_id", flat=True)
+        .distinct()
+    )

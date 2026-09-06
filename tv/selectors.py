@@ -1160,3 +1160,35 @@ def watchlist_shows(user):
     is the member's own gesture, which the interface offers rather than performs.
     """
     return _dated(user, watchlisted_shows(user))
+
+
+def episodes_between(show_ids, start, end, *, include_specials=False):
+    """Every episode of these series airing within a window, in airing order.
+
+    One query for a whole shelf, with the season and the series joined in:
+    ``TvEpisode.show`` is a property and not a column, so a row read without
+    them is a query per episode on the way to printing its title.
+
+    An episode with no air date is left out, which is deliberately the opposite
+    of what the rest of this app does with one. Everywhere else an undated
+    episode counts as out, because somebody could have seen it; here there is
+    simply no day for it to sit on.
+    """
+    if not show_ids:
+        return []
+    episodes = TvEpisode.objects.filter(
+        season__show_id__in=show_ids, air_date__gte=start, air_date__lte=end
+    )
+    if not include_specials:
+        episodes = episodes.exclude(season__season_number=0)
+    return list(
+        episodes.select_related("season", "season__show").order_by(
+            # Spelled out, because Meta.ordering is by the season's primary key
+            # — catalogue insertion order, which looks plausible and is not the
+            # order anything aired in.
+            "air_date",
+            "season__show__title",
+            "season__season_number",
+            "episode_number",
+        )
+    )
