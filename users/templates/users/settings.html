@@ -51,6 +51,19 @@
     </select>
     <div class="form-text">{% translate "The language this site is shown in, on every browser you sign in from." %}</div>
   </div>
+  <div class="mb-3">
+    <label for="id_country" class="form-label">{% translate "Release dates for" %}</label>
+    <select class="form-select" id="id_country" name="country">
+      {% comment %}Empty is not "France": it is the absence of a choice, which is
+      what lets the language keep deciding for a member who never opened this.
+      {% endcomment %}
+      <option value=""{% if not profile.country %} selected{% endif %}>{% translate "Follow the language I read in" %}</option>
+      {% for entry in countries %}
+      <option value="{{ entry.code }}"{% if entry.code == profile.country %} selected{% endif %}>{{ entry.flag }} {{ entry.name }}</option>
+      {% endfor %}
+    </select>
+    <div class="form-text">{% translate "A film opens on a different day in each country. This is the one your calendar counts from." %}</div>
+  </div>
   <fieldset class="border-top pt-3 mt-4 mb-3">
     <legend class="h6">{% translate "Tracking" %}</legend>
     <div class="form-check form-switch">

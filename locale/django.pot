@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-04 08:02+0200\n"
+"POT-Creation-Date: 2026-09-06 23:17+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1247,6 +1247,106 @@ msgstr ""
 
 #: imports/views.py
 msgid "The import was discarded."
+msgstr ""
+
+#: moviebuff/countries.py
+msgid "France"
+msgstr ""
+
+#: moviebuff/countries.py
+msgid "Belgium"
+msgstr ""
+
+#: moviebuff/countries.py
+msgid "Switzerland"
+msgstr ""
+
+#: moviebuff/countries.py
+msgid "Canada"
+msgstr ""
+
+#: moviebuff/countries.py
+msgid "Luxembourg"
+msgstr ""
+
+#: moviebuff/countries.py
+msgid "United Kingdom"
+msgstr ""
+
+#: moviebuff/countries.py
+msgid "Ireland"
+msgstr ""
+
+#: moviebuff/countries.py
+msgid "United States"
+msgstr ""
+
+#: moviebuff/countries.py
+msgid "Australia"
+msgstr ""
+
+#: moviebuff/countries.py
+msgid "New Zealand"
+msgstr ""
+
+#: moviebuff/countries.py
+msgid "Germany"
+msgstr ""
+
+#: moviebuff/countries.py
+msgid "Austria"
+msgstr ""
+
+#: moviebuff/countries.py
+msgid "Netherlands"
+msgstr ""
+
+#: moviebuff/countries.py
+msgid "Spain"
+msgstr ""
+
+#: moviebuff/countries.py
+msgid "Portugal"
+msgstr ""
+
+#: moviebuff/countries.py
+msgid "Italy"
+msgstr ""
+
+#: moviebuff/countries.py
+msgid "Poland"
+msgstr ""
+
+#: moviebuff/countries.py
+msgid "Sweden"
+msgstr ""
+
+#: moviebuff/countries.py
+msgid "Norway"
+msgstr ""
+
+#: moviebuff/countries.py
+msgid "Denmark"
+msgstr ""
+
+#: moviebuff/countries.py
+msgid "Finland"
+msgstr ""
+
+#: moviebuff/countries.py
+msgid "Brazil"
+msgstr ""
+
+#: moviebuff/countries.py
+msgid "Mexico"
+msgstr ""
+
+#: moviebuff/countries.py
+msgid "Japan"
+msgstr ""
+
+#: moviebuff/countries.py
+msgid "South Korea"
 msgstr ""
 
 #: moviebuff/facts.py
@@ -3228,6 +3328,20 @@ msgstr ""
 
 #: users/templates/users/settings.html
 msgid "The language this site is shown in, on every browser you sign in from."
+msgstr ""
+
+#: users/templates/users/settings.html
+msgid "Release dates for"
+msgstr ""
+
+#: users/templates/users/settings.html
+msgid "Follow the language I read in"
+msgstr ""
+
+#: users/templates/users/settings.html
+msgid ""
+"A film opens on a different day in each country. This is the one your "
+"calendar counts from."
 msgstr ""
 
 #: users/templates/users/settings.html

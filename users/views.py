@@ -43,6 +43,8 @@ from fedi.utils_remote import (
     local_movie_id_in,
 )
 from fedi.views import TIMELINE_PAGE_SIZE, acting_actor
+from moviebuff.countries import COUNTRIES, forget_served_countries
+from moviebuff.facts import flag
 from moviebuff.pagination import page_of, paged_render
 from moviebuff.shelves import (
     ACTIVITY,
@@ -764,6 +766,19 @@ def settings_view(request):
                     # The confirmation below is translated as it is written, one
                     # request before the new language would otherwise take effect.
                     translation.activate(language or settings.LANGUAGE_CODE)
+            # Read the same way, and for the same reason. Kept out of
+            # ProfileForm — a blank-allowed field on that form is optional, so
+            # the partial account POSTs the suite makes would silently clear it
+            # — and out of FEDERATED_FIELDS, because where somebody reads
+            # release dates from is nobody else's business.
+            if "country" in request.POST:
+                country = request.POST["country"]
+                if (not country or country in dict(COUNTRIES)) and profile.country != country:
+                    profile.country = country
+                    updated_fields.append("country")
+                    # The set of countries this server fetches for has just
+                    # changed, and it is cached for an hour.
+                    forget_served_countries()
         if updated_fields:
             profile.save(update_fields=updated_fields)
         messages.success(request, _("Settings saved."))
@@ -775,6 +790,10 @@ def settings_view(request):
         return response
 
     context = {"profile": profile, "tab": tab, "profile_form": profile_form}
+    if tab == "account":
+        context["countries"] = [
+            {"code": code, "name": name, "flag": flag(code)} for code, name in COUNTRIES
+        ]
     if tab == "import":
         context.update(_import_panel(request.user))
     elif tab == "connections":
