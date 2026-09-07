@@ -86,3 +86,46 @@ class CalendarControlsTests(TestCase):
             Watchlist.objects.create(user=self.user, movie=movie)
 
         self.assertContains(self._page(view="month"), "more")
+
+
+class SaidInMoreThanColourTests(TestCase):
+    """Nothing on this page may be carried by an ink and nothing else."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(username="alice", password="pw")
+        self.client.force_login(self.user)
+        self.soon = timezone.localdate() + datetime.timedelta(days=3)
+        movie = Movie.objects.create(
+            tmdb_id=1, title="Dune: Part Three", overview="", release_date=self.soon
+        )
+        Watchlist.objects.create(user=self.user, movie=movie)
+
+    def _page(self, **asked):
+        return self.client.get(reverse("actor", args=["alice"]), {"tab": "calendar", **asked})
+
+    def test_a_pill_says_which_shelf_it_is_on_where_a_pointer_can_read_it(self):
+        # The agenda has a badge for this; a grid cell has no room for one, and
+        # a pill that said it only in ink would say nothing to a reader who
+        # cannot tell the three inks apart.
+        response = self._page(view="month")
+
+        self.assertContains(response, "Dune: Part Three · In cinemas · Watchlist")
+
+    def test_a_day_of_the_month_either_side_names_its_month(self):
+        # Below 576px the empty cells are gone and the grid is a column, so two
+        # cells reading the same number would sit one above the other told apart
+        # by a tint alone.
+        grid = self._page(view="month").context["calendar"]["grid"]
+        outside = [day for week in grid["weeks"] for day in week if not day["in_month"]]
+
+        self.assertTrue(outside)
+        self.assertContains(self._page(view="month"), outside[0]["day"].strftime("%b"))
+
+    def test_the_agenda_marks_today(self):
+        # It opens a week in the past, so a reader scrolling it needs somewhere
+        # to come back to.
+        Movie.objects.filter(tmdb_id=1).update(release_date=timezone.localdate())
+
+        response = self._page()
+
+        self.assertContains(response, "cal-line-today")

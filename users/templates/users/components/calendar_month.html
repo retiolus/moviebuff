@@ -23,8 +23,12 @@ a string somebody has to translate.
     {% for week in calendar.grid.weeks %}
     {% for day in week %}
     <div class="cal-cell{% if not day.entries %} cal-cell-empty{% endif %}{% if day.today %} cal-cell-today{% endif %}{% if not day.in_month %} cal-cell-outside{% endif %}">
+        {% comment %}A day of the month either side names it. Below 576px the
+        empty cells are gone and the grid is a column, so two cells reading "30"
+        would sit one above the other with a faint tint between them — and a
+        screen reader would hear the bare number twice.{% endcomment %}
         <time class="cal-cell-number" datetime="{{ day.day|date:'Y-m-d' }}">
-            {{ day.day|date:"j" }}
+            {{ day.day|date:"j" }}{% if not day.in_month %} {{ day.day|date:"M" }}{% endif %}
             {% if day.today %}<span class="visually-hidden">{% translate "Today" %}</span>{% endif %}
         </time>
         {% for entry in day.entries %}

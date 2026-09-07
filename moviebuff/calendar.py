@@ -25,6 +25,7 @@ import datetime
 from django.urls import reverse
 from django.utils.formats import get_format
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import pgettext_lazy
 
 from fedi.services.tv import episode_code
 from moviebuff.countries import country_name
@@ -72,6 +73,17 @@ RELEASE_KINDS = {
     MovieRelease.DIGITAL: ("cloud-arrow-down", _("Streaming")),
     MovieRelease.PHYSICAL: ("disc", _("On disc")),
     BROADCAST: ("broadcast", _("On air")),
+}
+
+# Where a title stands, as one word. Carried on the entry rather than looked up
+# in a template, because it has to reach places a badge cannot go — the hover
+# text of a pill in the month grid, where the shelf would otherwise be said in
+# colour and nothing else. The same three msgids the badge uses, under the same
+# context, so a pill and a badge can never come to say it differently.
+SHELF_WORDS = {
+    WATCHING: pgettext_lazy("activity badge", "Watching"),
+    WATCHLIST: pgettext_lazy("activity badge", "Watchlist"),
+    WATCHED: pgettext_lazy("activity badge", "Watched"),
 }
 
 # Which shelf a title is said to be on when it is honestly on two. Progress and
@@ -283,6 +295,7 @@ def _film_entry(movie, shelf, kind, day, *, country):
         "icon": icon,
         "note": note,
         "shelf": shelf,
+        "shelf_said": SHELF_WORDS[shelf],
         "title": movie.title,
         "href": reverse("movie_details", args=[movie.id]),
         "poster_url": movie.poster_url_card,
@@ -343,6 +356,7 @@ def _episode_entry(show, shelf, day, *, key, detail, name):
         "icon": icon,
         "note": note,
         "shelf": shelf,
+        "shelf_said": SHELF_WORDS[shelf],
         "title": show.title,
         "href": show.get_absolute_url(),
         "poster_url": show.poster_url_card,
@@ -373,7 +387,7 @@ def _first(names):
     return (names or [""])[0] or ""
 
 
-def agenda(request, found):
+def agenda(request, found, *, today):
     """One screenful of the agenda, and the address that continues it.
 
     A flat list of entries, each carrying its own day — never nested day
@@ -387,6 +401,9 @@ def agenda(request, found):
         # Blanked where it repeats the line above *within this slice*, so the
         # first entry of every continuation prints the day it starts on.
         entry["repeats_day"] = before is not None and before["day"] == entry["day"]
+        # The agenda opens a week in the past, so where today is has to be said.
+        # The grid marks its own cell; this is the list's half of that.
+        entry["today"] = entry["day"] == today
     return page_obj, next_page_url, shown
 
 

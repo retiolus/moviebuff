@@ -602,7 +602,7 @@ def _calendar_page(request, user):
         # through the three links above it rather than by scrolling.
         how["grid"] = month_grid(found, how)
         return "users/components/calendar_month.html", None, "", how
-    page_obj, next_page_url, how["entries"] = agenda(request, found)
+    page_obj, next_page_url, how["entries"] = agenda(request, found, today=how["today"])
     return "users/components/calendar_agenda.html", page_obj, next_page_url, how
 
 

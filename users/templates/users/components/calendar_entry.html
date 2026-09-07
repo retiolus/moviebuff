@@ -15,15 +15,20 @@ carries it in the text a screen reader reads and a pointer hovers.
     compact — drawn as a pill in a day of the month grid, rather than as a line
 {% endcomment %}
 {% if compact %}
-<a class="cal-pill" href="{{ entry.href }}"
-   title="{{ entry.title }} · {{ entry.note }}">
-    <i class="bi bi-{{ entry.icon }} state-ink-{{ entry.shelf }}" aria-hidden="true"></i>
+{% comment %}The shelf is in the hover text as well as in the colour: the badge
+that spells it out on an agenda line has no room here, and a pill that said it
+only in ink would say nothing at all to a reader who cannot tell the three
+apart. The glyph wears the shelf's `state-*` treatment rather than its raw ink —
+those are the shades checked against a tinted ground, and the raw watching
+yellow on this one is invisible.{% endcomment %}
+<a class="cal-pill state-{{ entry.shelf }}" href="{{ entry.href }}"
+   title="{{ entry.title }} · {{ entry.note }}{% if entry.detail %} · {{ entry.detail }}{% endif %} · {{ entry.shelf_said }}">
+    <i class="bi bi-{{ entry.icon }}" aria-hidden="true"></i>
     <span class="cal-pill-name">{{ entry.title }}</span>
     {% comment %}Everything the pill has no room to print, said in full for
     whoever is not reading it by eye.{% endcomment %}
     <span class="visually-hidden">
-        {{ entry.note }}{% if entry.detail %} · {{ entry.detail }}{% endif %} ·
-        {% include 'users/components/calendar_shelf_word.html' with shelf=entry.shelf %}
+        {{ entry.note }}{% if entry.detail %} · {{ entry.detail }}{% endif %} · {{ entry.shelf_said }}
     </span>
 </a>
 {% else %}

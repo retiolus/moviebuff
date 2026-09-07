@@ -1,5 +1,0 @@
-{% load i18n %}{% comment %}
-Where a title stands, as one word and no glyph — for the places that have room
-for neither a badge nor a colour anybody can see. Spelled from the same three
-words state_badge.html uses so a pill and a badge never say it differently.
-{% endcomment %}{% if shelf == 'watching' %}{% translate "Watching" context "activity badge" %}{% elif shelf == 'watchlist' %}{% translate "Watchlist" context "activity badge" %}{% elif shelf == 'watched' %}{% translate "Watched" context "activity badge" %}{% endif %}
