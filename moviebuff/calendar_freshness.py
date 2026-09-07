@@ -23,6 +23,7 @@ from django.db.models import F, Q
 from django.utils import timezone
 
 from connectors.tmdb_connector import TMDbConnector
+from moviebuff.logs import log_evt
 from movies.models import Movie
 from movies.services import refresh_movie
 from tv.models import TvShow
@@ -41,6 +42,7 @@ FAR_TTL = datetime.timedelta(days=7)
 # the page, or opening it on a phone and then on a laptop, queues nothing more.
 WARM_ON_OPEN = 20
 WARM_COOLDOWN = 30 * 60
+_COOLDOWN_KEY = "calendar:warm:{pk}"
 
 
 def due_films(limit, *, user=None, today=None):
@@ -200,9 +202,28 @@ def queue_warm(user) -> bool:
     """
     if not getattr(user, "pk", None):
         return False
-    if not cache.add(f"calendar:warm:{user.pk}", 1, WARM_COOLDOWN):
+    if not cache.add(_COOLDOWN_KEY.format(pk=user.pk), 1, WARM_COOLDOWN):
         return False
+    transaction.on_commit(lambda: _enqueue(user.pk))
+    return True
+
+
+def _enqueue(user_id) -> None:
+    """Hand the pass to the broker, or say in the log that there was none.
+
+    Nothing here runs on a worker yet: without ``ATOMIC_REQUESTS`` the callback
+    fires inline, still inside the request, so a broker that is down would raise
+    out of a page whose only crime was being opened. A calendar a few hours
+    stale is the right price for that; a bare 500 is not.
+
+    The cooldown is lifted again when the hand-off failed, or half an hour of a
+    reader's reloading would be suppressed on the strength of a pass that was
+    never queued.
+    """
     from moviebuff.tasks import warm_calendar_for
 
-    transaction.on_commit(lambda: warm_calendar_for.delay(user.pk, WARM_ON_OPEN))
-    return True
+    try:
+        warm_calendar_for.delay(user_id, WARM_ON_OPEN)
+    except Exception as exc:  # pragma: no cover - broker outage
+        cache.delete(_COOLDOWN_KEY.format(pk=user_id))
+        log_evt("calendar.warm.enqueue.failed", error_class=type(exc).__name__, error_msg=str(exc))

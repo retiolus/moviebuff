@@ -4,10 +4,11 @@ import datetime
 from unittest.mock import Mock, patch
 
 from django.contrib.auth.models import User
+from django.core.cache import cache
 from django.test import TestCase
 from django.utils import timezone
 
-from moviebuff.calendar_freshness import NEAR_TTL, due_films, due_shows, warm
+from moviebuff.calendar_freshness import NEAR_TTL, due_films, due_shows, queue_warm, warm
 from movies.models import Movie, Watchlist
 from tv.models import TvProgress, TvSeason, TvShow
 
@@ -198,3 +199,30 @@ class WarmingTests(TestCase):
         self.assertEqual(read["shows"], 1)
         self.assertEqual(read["seasons"], 1)
         self.assertIsNotNone(show.calendar_checked_at)
+
+
+class QueueWarmSurvivesABrokerOutageTests(TestCase):
+    """A calendar a few hours stale beats a page that will not open."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(username="alice", password="pw")
+        cache.clear()
+
+    def test_a_broker_that_is_down_costs_a_pass_and_not_the_page(self):
+        # Nothing runs on a worker here: without ATOMIC_REQUESTS the callback
+        # fires inline, still inside the request, so an unguarded .delay would
+        # raise out of a page whose only crime was being opened.
+        with patch("moviebuff.tasks.warm_calendar_for.delay", side_effect=OSError("no broker")):
+            with self.captureOnCommitCallbacks(execute=True):
+                queue_warm(self.user)
+
+    def test_a_pass_that_was_never_queued_is_not_suppressed_for_half_an_hour(self):
+        with patch("moviebuff.tasks.warm_calendar_for.delay", side_effect=OSError("no broker")):
+            with self.captureOnCommitCallbacks(execute=True):
+                queue_warm(self.user)
+
+        with patch("moviebuff.tasks.warm_calendar_for.delay") as queued:
+            with self.captureOnCommitCallbacks(execute=True):
+                self.assertTrue(queue_warm(self.user))
+
+        queued.assert_called_once()
