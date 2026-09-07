@@ -20,6 +20,7 @@ from django.utils import timezone
 
 from connectors.tmdb_connector import TMDbConnector
 from moviebuff.catalogues import SOURCE_PEER, SOURCE_TMDB, outranks
+from moviebuff.countries import served_countries
 from moviebuff.facts import tmdb_countries, tmdb_names
 from moviebuff.ratings import (
     CACHE_TTL,
@@ -40,6 +41,7 @@ from moviebuff.shelf_rows import (
     within_correction_window,  # noqa: F401
 )
 from moviebuff.viewings import SOURCE_MANUAL
+from movies.releases import tmdb_providers
 
 from .models import (
     CANONICAL_PROVIDERS,
@@ -60,9 +62,15 @@ from .selectors import logged_watch, progress_includes_specials
 # rather than fetched again, the way the movie page treats its own freshness.
 CATALOGUE_TTL = datetime.timedelta(hours=24)
 
-# All three ride along with the show itself, so the page still costs one call:
-# its ids, and the keywords that are the only place TMDB admits to anime.
-SHOW_SECTIONS = "external_ids,keywords"
+# All of them ride along with the show itself, so the page still costs one call:
+# its ids, the keywords that are the only place TMDB admits to anime, and where
+# a subscription carries it.
+SHOW_SECTIONS = "external_ids,keywords,watch/providers"
+
+# How many seasons one series may cost a calendar refresh. A show has one season
+# coming and at most one just gone; opening more is paying for a history the
+# shelves already know.
+CALENDAR_SEASONS = 2
 
 # TMDB has no type for animation out of Japan, only this keyword, which is what
 # every tool that tells anime apart from cartoons ends up reading.
@@ -182,12 +190,90 @@ def ensure_season(show, season_number, *, connector=None):
     season = TvSeason.objects.filter(show=show, season_number=season_number).first()
     if season is not None and _season_is_current(season):
         return season
+    return refresh_season_episodes(show, season_number, connector=connector) or season
+
+
+def refresh_season_episodes(show, season_number, *, connector=None):
+    """Read a season's episodes again, however complete it already looks.
+
+    :func:`ensure_season` stops asking once the rows it holds reach the count
+    TMDB gave — right for a page somebody opened, and wrong for a calendar,
+    whose whole subject is an announced date that has since moved. Returns
+    ``None`` when TMDB cannot be reached, so a caller keeps what it had.
+    """
     data = _fetch(lambda c: c.get_tv_season_details(show.tmdb_id, season_number), connector)
     if data is None:
-        return season
+        return None
     season = _upsert_season(show, season_number, data)
     _upsert_episodes(season, data.get("episodes") or [])
     return season
+
+
+def refresh_show_calendar(show, *, connector=None, today=None):
+    """Bring a series' announced episodes up to date, stale or not.
+
+    A show's own refresh writes season summaries and no episodes at all, and the
+    seasons it does hold are never read again once they look complete. So the
+    two things a calendar needs — a new episode of a season already catalogued,
+    and a date that slipped — are exactly the two nothing here would fetch.
+
+    One call for the series, then at most :data:`CALENDAR_SEASONS` for the
+    seasons that can still hold a date. Returns how many seasons were read.
+    """
+    connector = connector or TMDbConnector(api_key=settings.TMDB_API_KEY)
+    data = _fetch(lambda c: c.get_tv_details(show.tmdb_id, append=SHOW_SECTIONS), connector)
+    if data is None:
+        return 0
+    show = _upsert_show(show.tmdb_id, data)
+    _upsert_seasons(show, data.get("seasons") or [])
+    _remember_show_ids(show, data.get("external_ids") or {})
+    read = 0
+    for season_number in _calendar_seasons(data, today or timezone.localdate()):
+        if refresh_season_episodes(show, season_number, connector=connector) is not None:
+            read += 1
+    return read
+
+
+def _calendar_seasons(data, today):
+    """Which seasons of a series can still hold a date worth re-reading.
+
+    TMDB names them itself, either side of now: the season the next episode is
+    in, and the one the last aired episode was in. Short of both — a series
+    between seasons, or one TMDB has only announced — the latest season it lists
+    is the only one anything is still expected from. Specials are never read for
+    a calendar: season 0 collects everything a series ever put out beside its
+    run, and its dates are years old.
+    """
+    numbers = []
+    for key in ("next_episode_to_air", "last_episode_to_air"):
+        number = (data.get(key) or {}).get("season_number")
+        if number:
+            numbers.append(number)
+    if not numbers:
+        upcoming = [
+            season.get("season_number")
+            for season in data.get("seasons") or []
+            if season.get("season_number")
+        ]
+        latest = [
+            season.get("season_number")
+            for season in data.get("seasons") or []
+            if season.get("season_number") and _airs_from(season) >= today
+        ]
+        numbers = latest or upcoming[-1:]
+    kept = []
+    for number in numbers:
+        if number not in kept:
+            kept.append(number)
+    return kept[:CALENDAR_SEASONS]
+
+
+def _airs_from(season):
+    """The day a season starts, or the far past when TMDB has not said."""
+    try:
+        return datetime.date.fromisoformat((season.get("air_date") or "")[:10])
+    except (TypeError, ValueError):
+        return datetime.date.min
 
 
 def _season_is_current(season):
@@ -245,6 +331,7 @@ def _upsert_show(tmdb_id, data):
         "tmdb_poster_path": data.get("poster_path") or "",
         "tmdb_vote_average": data.get("vote_average"),
         "tmdb_vote_count": data.get("vote_count"),
+        "watch_providers": tmdb_providers(data, served_countries()),
     }
     # Only a payload that actually carried the keywords may speak for them: a
     # call made without that section must not quietly un-anime a show.

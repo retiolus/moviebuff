@@ -168,6 +168,14 @@ class TvShow(models.Model):
     tmdb_poster_path = models.TextField(blank=True, default="")
     tmdb_vote_average = models.FloatField(null=True, blank=True)
     tmdb_vote_count = models.IntegerField(null=True, blank=True)
+    # Where a subscription carries it, per country, the way a film's is kept.
+    # A show also carries the network that airs it in ``networks`` above; the
+    # two are different facts and a calendar shows whichever it has.
+    watch_providers = models.JSONField(default=dict, blank=True)
+    # When the calendar last asked TMDB about this series' announced episodes.
+    # It has to be a column of its own: ``updated_at`` is ``auto_now`` and any
+    # save at all resets it, which would make every write look like a check.
+    calendar_checked_at = models.DateTimeField(null=True, blank=True)
     # The unified anime profile: a flag, not a separate type. NeoDB folds anime
     # into a TV season, so a separate type would federate as one for no gain.
     is_anime = models.BooleanField(default=False)
@@ -252,6 +260,9 @@ class TvEpisode(models.Model):
                 fields=["season", "episode_number"], name="uniq_tv_episode_per_season"
             ),
         ]
+        # What a calendar asks for, and the one date in this app nothing indexed:
+        # every episode airing between two days, across a shelf of shows.
+        indexes = [models.Index(fields=["air_date"], name="tv_episode_air_date")]
 
     def __str__(self):  # pragma: no cover - trivial
         return f"{self.season_id}:E{self.episode_number}"

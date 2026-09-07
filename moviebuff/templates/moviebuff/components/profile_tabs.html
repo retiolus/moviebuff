@@ -13,9 +13,11 @@ announced episode has been seen. Films never appear on it.
 Activity comes first: it is the one tab that says what the person has been
 doing lately, and it is the only one a server that is not MovieBuff can fill.
 
-    counts      — a number per key; a tab with none is drawn without one
-    active_tab  — which of them is being read
-    show_lists  — lists are private until they can say otherwise
+    counts        — a number per key; a tab with none is drawn without one
+    active_tab    — which of them is being read
+    show_lists    — lists are private until they can say otherwise
+    show_calendar — so is a calendar: it is built from somebody's shelves and
+                    read in the country they set, and both of those are theirs
 {% endcomment %}
 <ul class="nav nav-tabs mb-4">
     <li class="nav-item">
@@ -42,6 +44,16 @@ doing lately, and it is the only one a server that is not MovieBuff can fill.
             {% if counts.watchlist %}<span class="badge text-bg-light">{{ counts.watchlist }}</span>{% endif %}
         </a>
     </li>
+    {% comment %}Last, and without a count. It holds no shelf of its own — it
+    is a reading of the four to its left — so a number here would be a number
+    for something the strip has already counted.{% endcomment %}
+    {% if show_calendar %}
+    <li class="nav-item">
+        <a class="nav-link{% if active_tab == 'calendar' %} active{% endif %}" href="?tab=calendar"{% if active_tab == 'calendar' %} aria-current="page"{% endif %}>
+            <i class="bi bi-calendar-event me-1" aria-hidden="true"></i>{% translate "Calendar" %}
+        </a>
+    </li>
+    {% endif %}
     {% if show_lists %}
     <li class="nav-item">
         <a class="nav-link{% if active_tab == 'lists' %} active{% endif %}" href="?tab=lists"{% if active_tab == 'lists' %} aria-current="page"{% endif %}>

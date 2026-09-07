@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-04 08:01+0200\n"
+"POT-Creation-Date: 2026-09-07 07:25+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -1369,6 +1369,143 @@ msgstr "Laissé de côté."
 msgid "The import was discarded."
 msgstr "L'import a été abandonné."
 
+#: moviebuff/calendar.py
+msgid "In cinemas"
+msgstr "Au cinéma"
+
+#: moviebuff/calendar.py
+msgid "Streaming"
+msgstr "En ligne"
+
+#: moviebuff/calendar.py
+msgid "On disc"
+msgstr "En disque"
+
+#: moviebuff/calendar.py
+msgid "On air"
+msgstr "À l'antenne"
+
+#: moviebuff/calendar.py
+#: moviebuff/templates/moviebuff/partials/state_badge.html
+#: tv/templates/tv/components/log_card.html
+msgctxt "activity badge"
+msgid "Watching"
+msgstr "En cours"
+
+#: moviebuff/calendar.py
+#: moviebuff/templates/moviebuff/partials/state_badge.html
+#: tv/templates/tv/components/log_card.html
+msgctxt "activity badge"
+msgid "Watchlist"
+msgstr "À voir"
+
+#: moviebuff/calendar.py
+#: moviebuff/templates/moviebuff/partials/state_badge.html
+#: tv/templates/tv/components/log_card.html
+msgctxt "activity badge"
+msgid "Watched"
+msgstr "Vu"
+
+#: moviebuff/countries.py
+msgid "France"
+msgstr "France"
+
+#: moviebuff/countries.py
+msgid "Belgium"
+msgstr "Belgique"
+
+#: moviebuff/countries.py
+msgid "Switzerland"
+msgstr "Suisse"
+
+#: moviebuff/countries.py
+msgid "Canada"
+msgstr "Canada"
+
+#: moviebuff/countries.py
+msgid "Luxembourg"
+msgstr "Luxembourg"
+
+#: moviebuff/countries.py
+msgid "United Kingdom"
+msgstr "Royaume-Uni"
+
+#: moviebuff/countries.py
+msgid "Ireland"
+msgstr "Irlande"
+
+#: moviebuff/countries.py
+msgid "United States"
+msgstr "États-Unis"
+
+#: moviebuff/countries.py
+msgid "Australia"
+msgstr "Australie"
+
+#: moviebuff/countries.py
+msgid "New Zealand"
+msgstr "Nouvelle-Zélande"
+
+#: moviebuff/countries.py
+msgid "Germany"
+msgstr "Allemagne"
+
+#: moviebuff/countries.py
+msgid "Austria"
+msgstr "Autriche"
+
+#: moviebuff/countries.py
+msgid "Netherlands"
+msgstr "Pays-Bas"
+
+#: moviebuff/countries.py
+msgid "Spain"
+msgstr "Espagne"
+
+#: moviebuff/countries.py
+msgid "Portugal"
+msgstr "Portugal"
+
+#: moviebuff/countries.py
+msgid "Italy"
+msgstr "Italie"
+
+#: moviebuff/countries.py
+msgid "Poland"
+msgstr "Pologne"
+
+#: moviebuff/countries.py
+msgid "Sweden"
+msgstr "Suède"
+
+#: moviebuff/countries.py
+msgid "Norway"
+msgstr "Norvège"
+
+#: moviebuff/countries.py
+msgid "Denmark"
+msgstr "Danemark"
+
+#: moviebuff/countries.py
+msgid "Finland"
+msgstr "Finlande"
+
+#: moviebuff/countries.py
+msgid "Brazil"
+msgstr "Brésil"
+
+#: moviebuff/countries.py
+msgid "Mexico"
+msgstr "Mexique"
+
+#: moviebuff/countries.py
+msgid "Japan"
+msgstr "Japon"
+
+#: moviebuff/countries.py
+msgid "South Korea"
+msgstr "Corée du Sud"
+
 #: moviebuff/facts.py
 msgid "Rumoured"
 msgstr "Rumeur"
@@ -1597,6 +1734,42 @@ msgstr "Fermer"
 msgid "Breadcrumb"
 msgstr "Fil d’Ariane"
 
+#: moviebuff/templates/moviebuff/components/calendar_controls.html
+msgid "How to show the calendar"
+msgstr "Comment montrer le calendrier"
+
+#: moviebuff/templates/moviebuff/components/calendar_controls.html
+msgid "Agenda"
+msgstr "Agenda"
+
+#: moviebuff/templates/moviebuff/components/calendar_controls.html
+msgid "Month"
+msgstr "Mois"
+
+#: moviebuff/templates/moviebuff/components/calendar_controls.html
+msgid "All of my watchlist"
+msgstr "Toute ma liste"
+
+#: moviebuff/templates/moviebuff/components/calendar_controls.html
+msgid "Things I have watched"
+msgstr "Ce que j'ai vu"
+
+#: moviebuff/templates/moviebuff/components/calendar_controls.html
+#: moviebuff/templates/moviebuff/components/shelf_controls.html
+msgid "Apply"
+msgstr "Appliquer"
+
+#: moviebuff/templates/moviebuff/components/calendar_controls.html
+#, python-format
+msgid "Cinema, streaming and disc dates for %(flag)s %(country)s."
+msgstr ""
+"Dates de sortie en salle, en ligne et en disque pour %(flag)s %(country)s."
+
+#: moviebuff/templates/moviebuff/components/calendar_controls.html
+#: moviebuff/templates/moviebuff/components/language_switcher.html
+msgid "Change"
+msgstr "Changer"
+
 #: moviebuff/templates/moviebuff/components/circle.html
 msgid "Follows you back"
 msgstr "Vous suit aussi"
@@ -1628,10 +1801,6 @@ msgstr "Installer l'application"
 #: users/templates/users/settings.html
 msgid "Language"
 msgstr "Langue"
-
-#: moviebuff/templates/moviebuff/components/language_switcher.html
-msgid "Change"
-msgstr "Changer"
 
 #: moviebuff/templates/moviebuff/components/log_history.html
 msgid "History"
@@ -1707,6 +1876,10 @@ msgid "unread notification"
 msgid_plural "unread notifications"
 msgstr[0] "notification non lue"
 msgstr[1] "notifications non lues"
+
+#: moviebuff/templates/moviebuff/components/profile_tabs.html
+msgid "Calendar"
+msgstr "Calendrier"
 
 #: moviebuff/templates/moviebuff/components/profile_tabs.html
 #: movies/templates/movies/view_custom_watchlist.html
@@ -1825,10 +1998,6 @@ msgstr "Ordre décroissant. Inverser l'ordre."
 #: moviebuff/templates/moviebuff/components/shelf_controls.html
 msgid "Reading upwards. Turn the order around."
 msgstr "Ordre croissant. Inverser l'ordre."
-
-#: moviebuff/templates/moviebuff/components/shelf_controls.html
-msgid "Apply"
-msgstr "Appliquer"
 
 #: moviebuff/templates/moviebuff/partials/activity_actions.html
 #: moviebuff/templates/moviebuff/partials/reply_actions.html
@@ -2094,24 +2263,6 @@ msgstr "Abonnés"
 #: moviebuff/templates/moviebuff/partials/reply_actions.html
 msgid "Delete this reply for everyone?"
 msgstr "Supprimer cette réponse pour tout le monde ?"
-
-#: moviebuff/templates/moviebuff/partials/state_badge.html
-#: tv/templates/tv/components/log_card.html
-msgctxt "activity badge"
-msgid "Watchlist"
-msgstr "À voir"
-
-#: moviebuff/templates/moviebuff/partials/state_badge.html
-#: tv/templates/tv/components/log_card.html
-msgctxt "activity badge"
-msgid "Watched"
-msgstr "Vu"
-
-#: moviebuff/templates/moviebuff/partials/state_badge.html
-#: tv/templates/tv/components/log_card.html
-msgctxt "activity badge"
-msgid "Watching"
-msgstr "En cours"
 
 #: moviebuff/templates/moviebuff/partials/state_badge.html
 #: tv/templates/tv/components/log_card.html
@@ -3246,6 +3397,22 @@ msgstr "Mot de passe"
 msgid "Change it"
 msgstr "Le changer"
 
+#: users/templates/users/components/calendar_entry.html
+msgid "first anywhere"
+msgstr "première mondiale"
+
+#: users/templates/users/components/calendar_month.html
+#: users/templates/users/user_profile.html
+msgid "Today"
+msgstr "Aujourd'hui"
+
+#: users/templates/users/components/calendar_month.html
+#, python-format
+msgid "%(counter)s more"
+msgid_plural "%(counter)s more"
+msgstr[0] "%(counter)s de plus"
+msgstr[1] "%(counter)s de plus"
+
 #: users/templates/users/components/custom_watchlist_rows.html
 #, python-format
 msgid "%(counter)s movie"
@@ -3428,6 +3595,22 @@ msgstr ""
 "vous connectez."
 
 #: users/templates/users/settings.html
+msgid "Release dates for"
+msgstr "Dates de sortie pour"
+
+#: users/templates/users/settings.html
+msgid "Follow the language I read in"
+msgstr "Suivre la langue dans laquelle je lis"
+
+#: users/templates/users/settings.html
+msgid ""
+"A film opens on a different day in each country. This is the one your "
+"calendar counts from."
+msgstr ""
+"Un film ne sort pas le même jour dans chaque pays. C'est celui-ci que votre "
+"calendrier prend pour référence."
+
+#: users/templates/users/settings.html
 msgid "Tracking"
 msgstr "Suivi"
 
@@ -3524,6 +3707,38 @@ msgid "Open a movie and add it to a new list."
 msgstr "Ouvrez un film et ajoutez-le à une nouvelle liste."
 
 #: users/templates/users/user_profile.html
+msgid "Which month"
+msgstr "Quel mois"
+
+#: users/templates/users/user_profile.html
+msgid "The month before"
+msgstr "Le mois précédent"
+
+#: users/templates/users/user_profile.html
+msgid "The month after"
+msgstr "Le mois suivant"
+
+#: users/templates/users/user_profile.html
+msgid "Nothing this month."
+msgstr "Rien ce mois-ci."
+
+#: users/templates/users/user_profile.html
+msgid "Nothing coming up."
+msgstr "Rien à venir."
+
+#: users/templates/users/user_profile.html
+msgid ""
+"Put a film on your watchlist or start a series, and this is where you will "
+"see when the next one arrives."
+msgstr ""
+"Mettez un film dans votre liste ou commencez une série : c'est ici que vous "
+"verrez quand la suite arrive."
+
+#: users/templates/users/user_profile.html
+msgid "Find something to watch"
+msgstr "Trouver quelque chose à voir"
+
+#: users/templates/users/user_profile.html
 msgid "No series under way."
 msgstr "Aucune série en cours."
 
@@ -3552,10 +3767,6 @@ msgstr "@%(name)s n’a encore rien visionné."
 #: users/templates/users/user_profile.html
 msgid "Nothing on your watchlist."
 msgstr "Rien dans votre liste à voir."
-
-#: users/templates/users/user_profile.html
-msgid "Find something to watch"
-msgstr "Trouver quelque chose à voir"
 
 #: users/templates/users/user_profile.html
 #, python-format

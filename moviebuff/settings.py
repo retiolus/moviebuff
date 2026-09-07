@@ -214,6 +214,12 @@ LANGUAGE_COOKIE_HTTPONLY = False
 
 TIME_ZONE = env("TIME_ZONE", default="Europe/Paris")
 
+# Which country's cinema, streaming and disc dates a member sees before they
+# have said. It cannot be read off the language: LANGUAGE_CODE defaults to "en"
+# and neither language carries a territory subtag, so nothing else here knows
+# where this server is. See moviebuff/countries.py.
+CALENDAR_COUNTRY = env("CALENDAR_COUNTRY", default="FR")
+
 USE_I18N = True
 
 USE_TZ = True

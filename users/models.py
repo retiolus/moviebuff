@@ -10,6 +10,17 @@ def language_choices():
     return list(settings.LANGUAGES)
 
 
+def country_choices():
+    """The countries a member may read release dates for.
+
+    A callable for the same reason ``language_choices`` is one: the list grows,
+    and growing it must not write a migration that only restates it.
+    """
+    from moviebuff.countries import COUNTRIES
+
+    return list(COUNTRIES)
+
+
 class UserProfile(models.Model):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     # Empty means "whatever the browser asks for", which is what a member who has
@@ -18,6 +29,11 @@ class UserProfile(models.Model):
     # callable so that adding a language to settings.LANGUAGES does not write a
     # migration that only restates the list.
     language = models.CharField(max_length=10, blank=True, default="", choices=language_choices)
+    # Which country's cinema, streaming and disc dates the release calendar
+    # shows. Empty means "follow the language I read in", the way the language
+    # above means "follow my browser" — and for the same reason: storing the
+    # country worked out from today's language would outlive the language.
+    country = models.CharField(max_length=2, blank=True, default="", choices=country_choices)
     fedi_enabled = models.BooleanField(default=True)
     fedi_discoverable = models.BooleanField(default=True)
     fedi_watchlist = models.BooleanField(default=True)

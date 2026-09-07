@@ -1,0 +1,45 @@
+{% load i18n %}
+{% comment %}
+The month, as the weeks it takes to hold it. Whole weeks, so the days either
+side of the month are drawn too — faded, because they are not this month, but
+present, because a grid with holes in it is not a grid.
+
+It does not page and it is not an infinite list: what grows a list here empties
+the children a reader has scrolled past and gives them a fixed height, which
+applied to day cells would blank the days behind them. It pages by month, with
+three plain links.
+
+The column heads are days rather than words, written in the reader's language by
+the date filter — so no list of weekday names is spelled here, and none becomes
+a string somebody has to translate.
+{% endcomment %}
+<div class="cal-grid">
+    <div class="cal-heads" aria-hidden="true">
+        {% for day in calendar.grid.heads %}
+        <div class="cal-head">{{ day|date:"D" }}</div>
+        {% endfor %}
+    </div>
+
+    {% for week in calendar.grid.weeks %}
+    {% for day in week %}
+    <div class="cal-cell{% if not day.entries %} cal-cell-empty{% endif %}{% if day.today %} cal-cell-today{% endif %}{% if not day.in_month %} cal-cell-outside{% endif %}">
+        {% comment %}A day of the month either side names it. Below 576px the
+        empty cells are gone and the grid is a column, so two cells reading "30"
+        would sit one above the other with a faint tint between them — and a
+        screen reader would hear the bare number twice.{% endcomment %}
+        <time class="cal-cell-number" datetime="{{ day.day|date:'Y-m-d' }}">
+            {{ day.day|date:"j" }}{% if not day.in_month %} {{ day.day|date:"M" }}{% endif %}
+            {% if day.today %}<span class="visually-hidden">{% translate "Today" %}</span>{% endif %}
+        </time>
+        {% for entry in day.entries %}
+        {% include 'users/components/calendar_entry.html' with compact=True %}
+        {% endfor %}
+        {% if day.more %}
+        {% comment %}Not a link: the agenda is where the rest is read, and it is
+        one tap away above.{% endcomment %}
+        <span class="cal-more">{% blocktranslate count counter=day.more %}{{ counter }} more{% plural %}{{ counter }} more{% endblocktranslate %}</span>
+        {% endif %}
+    </div>
+    {% endfor %}
+    {% endfor %}
+</div>

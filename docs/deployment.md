@@ -193,6 +193,21 @@ your own:
 venv/bin/python manage.py refresh_remote_batch --limit 100 --hard-ttl-days 30
 ```
 
+The release calendar is the one thing this really costs. Its whole subject is a
+date on a title nobody has opened — a film on a watchlist since March, an
+episode three weeks out — and nothing else in the catalogue is ever fetched
+except by somebody opening its page. Opening the calendar queues a small pass
+behind the reader, capped and rate-limited, which fills a shelf in over days.
+A timer is what fills it in an evening:
+
+```bash
+venv/bin/python manage.py warm_calendar --limit 200
+```
+
+One TMDB request per film and up to three per series, stamped as it goes, so an
+interrupted run carries on rather than starting over. `--dry-run` says what is
+due and asks TMDB nothing; `--user alice` walks one member's shelves.
+
 ## 9. Migrating an existing SQLite database to PostgreSQL
 
 Only for an installation that already ran on SQLite. Point `DATABASE_URL` at

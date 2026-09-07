@@ -7,7 +7,6 @@ results the names TMDB does not put in them, and reading the external rating
 strip out of cache.
 """
 
-import datetime
 import time
 from concurrent.futures import ThreadPoolExecutor
 
@@ -20,6 +19,7 @@ from connectors.tmdb_connector import TMDbConnector
 from fedi.models import FediRemoteActivity, FediRemoteReview
 from fedi.utils_remote import local_movie_url
 from moviebuff.catalogues import SOURCE_PEER, outranks
+from moviebuff.countries import served_countries
 from moviebuff.facts import tmdb_countries, tmdb_names
 from moviebuff.ratings import (
     CACHE_TTL,
@@ -42,18 +42,16 @@ from .models import (
     Watched,
     Watchlist,
 )
+from .releases import home_releases, store_providers, store_releases
 
 # A film read from TMDB within this window is served from the database, the way
 # a show is. Past it the next reader pays for one refresh.
 CATALOGUE_TTL = 24 * 60 * 60
 
-# The per-country release list rides along with the film for free, and is the
-# only place TMDB says when a film reached streaming or disc.
-DETAIL_SECTIONS = "release_dates"
-
-# TMDB numbers the kinds of release; the page shows these two beyond theatrical.
-DIGITAL_RELEASE = 4
-PHYSICAL_RELEASE = 5
+# Both ride along with the film on the one call: the per-country release list,
+# the only place TMDB says when a film reached streaming or disc, and where a
+# subscription carries it. Neither costs a request of its own.
+DETAIL_SECTIONS = "release_dates,watch/providers"
 
 
 def remember_external_id(movie, provider, value, *, source=SOURCE_PEER):
@@ -282,14 +280,18 @@ def catalogue_movie(tmdb_id, *, data=None, connector=None):
     )[0]
 
 
-def refresh_movie(movie, *, connector=None):
+def refresh_movie(movie, *, connector=None, force=False):
     """Bring a film's record up to date when it is missing something or stale.
 
     Returns the movie either way. TMDB is a third party on the far side of the
     internet: a refresh that times out leaves the page rendering what is already
     known rather than failing on it, the way a show's ingest already does.
+
+    ``force`` is for the calendar warmer, which asks about films whose dates
+    have moved rather than films whose page is being drawn. Its whole subject is
+    a date that changed under a row this server considers perfectly fresh.
     """
-    if not movie.tmdb_id or not _needs_refresh(movie):
+    if not movie.tmdb_id or (not force and not _needs_refresh(movie)):
         return movie
     connector = connector or TMDbConnector(api_key=settings.TMDB_API_KEY)
     try:
@@ -298,6 +300,9 @@ def refresh_movie(movie, *, connector=None):
         return movie
     _apply_details(movie, data)
     movie.save()
+    countries = served_countries()
+    store_releases(movie, data.get("release_dates"), countries)
+    store_providers(movie, data, countries)
     # TMDB sends dates as strings and numbers as floats. Reload so the template
     # renders them with the types the model declares, instead of the raw API
     # values that only match after a second request.
@@ -359,37 +364,10 @@ def _apply_details(movie, data):
     # holds text, so an announced film keeps an empty path rather than failing
     # the save the page depends on.
     movie.tmdb_poster_path = data.get("poster_path") or movie.tmdb_poster_path
-    digital, physical = _home_releases(data.get("release_dates"))
+    digital, physical = home_releases(data.get("release_dates"))
     movie.digital_release_date = digital or movie.digital_release_date
     movie.physical_release_date = physical or movie.physical_release_date
     movie.last_updated = int(time.time())
-
-
-def _home_releases(release_dates):
-    """The earliest digital and physical release TMDB knows of, in any country.
-
-    TMDB dates a release country by country, and this page has no idea which one
-    its reader is in. The earliest is the only answer that does not pretend to:
-    the day the film first became watchable at home, somewhere.
-    """
-    earliest = {}
-    for country in (release_dates or {}).get("results") or []:
-        for entry in country.get("release_dates") or []:
-            kind = entry.get("type")
-            if kind not in (DIGITAL_RELEASE, PHYSICAL_RELEASE):
-                continue
-            day = _day(entry.get("release_date"))
-            if day and day < earliest.get(kind, datetime.date.max):
-                earliest[kind] = day
-    return earliest.get(DIGITAL_RELEASE), earliest.get(PHYSICAL_RELEASE)
-
-
-def _day(stamp):
-    """Read the calendar day out of a TMDB timestamp."""
-    try:
-        return datetime.date.fromisoformat((stamp or "")[:10])
-    except ValueError:
-        return None
 
 
 # Neither the director of a movie nor the names it was released under change. Caching

@@ -35,6 +35,21 @@ A viewing logged here is an ordinary post — it travels, and it stays yours.
   episode and opens that; the badge says how the series is going, because the
   title is what it sits next to — an episode of a show still running is not a
   show somebody finished.
+- **A calendar of what is coming.** A tab on your own library, and the one
+  reading of your shelves rather than another shelf: the episodes of the series
+  you are in the middle of and the films you are waiting for, as an agenda of
+  days or as a month. A film carries one line per kind of release — in cinemas,
+  streaming, on disc — because "when can I watch it at home" stops being
+  answered by a film that has already left cinemas. The glyph says which of
+  those it is, and so whether it is a film or an episode; the colour says which
+  shelf it is on. Two checkboxes widen it to your whole watchlist and to what
+  you have already watched.
+- **Dates for where you are.** A film opens in one country months before
+  another. Pick a country in Settings and the calendar counts from that one,
+  naming the service that carries it there; a date this server holds for nowhere
+  in particular says so rather than flying under your flag. Those dates are the
+  one thing here nothing else ever refetches, so `manage.py warm_calendar` is
+  what keeps them true — see `docs/deployment.md` §8.
 - **Follow anyone, anywhere.** Follows, likes, boosts and replies cross server
   boundaries. Reviews from accounts you follow appear on the local page of the
   film they are about, beside the ones written here.
