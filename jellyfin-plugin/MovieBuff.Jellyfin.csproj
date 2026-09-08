@@ -1,10 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- The framework is not a preference: Jellyfin 10.11 is built on net9.0, and a
-       plugin is loaded into the server's own process, so it has to be the same. The
-       ABI it declares lives in the manifest rather than here. -->
+  <!-- The framework is not a preference: Jellyfin 12 is built on net10.0, and a
+       plugin is loaded into the server's own process, so it has to be the same. A
+       major server release moves this, and moving it is what forces a rebuild. The
+       ABI the package declares lives in the manifest rather than here. -->
   <PropertyGroup>
-    <TargetFramework>net9.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <AssemblyName>MovieBuff.Jellyfin</AssemblyName>
     <RootNamespace>MovieBuff.Jellyfin</RootNamespace>
     <Nullable>enable</Nullable>
@@ -13,9 +14,9 @@
          version, the server files the plugin under it, and the script tag in the
          web client carries it so an upgrade does not serve yesterday's cached
          copy. Raised by hand, since a release is a deliberate act. -->
-    <Version>1.1.4.0</Version>
-    <AssemblyVersion>1.1.4.0</AssemblyVersion>
-    <FileVersion>1.1.4.0</FileVersion>
+    <Version>1.2.0.0</Version>
+    <AssemblyVersion>1.2.0.0</AssemblyVersion>
+    <FileVersion>1.2.0.0</FileVersion>
     <!-- This assembly runs inside somebody else's media server, on a machine
          neither the member nor this project administers. A warning left standing
          there is a fault nobody will ever read a log to find. -->
@@ -27,7 +28,7 @@
        without shipping them is what keeps the package to this plugin's own code
        and stops a stale copy of the server's API travelling inside it. -->
   <ItemGroup>
-    <PackageReference Include="Jellyfin.Controller" Version="10.11.11">
+    <PackageReference Include="Jellyfin.Controller" Version="12.0.0">
       <PrivateAssets>all</PrivateAssets>
       <ExcludeAssets>runtime</ExcludeAssets>
     </PackageReference>
