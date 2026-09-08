@@ -117,36 +117,60 @@
 .cal-anywhere { font-style: italic; }
 
 /* ---- The month, as a grid -------------------------------------------------
-   Mobile first, and not as a compromise: seven columns on a 360px screen is
-   fifty pixels a day, which holds a coloured dot and nothing that says what it
-   is. So a phone gets the days that hold something, as a list, and the grid
-   arrives with the width to be worth drawing. */
+   A grid at every width, because a calendar that stops being a calendar on a
+   phone is not one. What gives way is the writing inside it, never the shape:
+   seven columns on a 360px screen is about fifty pixels a day, which holds a
+   glyph and a colour and no name at all. So a phone keeps the seven columns,
+   the weekday heads and every day of every week the month touches, and each
+   arrival is drawn as the dot a month grid has always used — its name still in
+   the text a pointer and a screen reader are given. The names come back at the
+   width that can print them.
+
+   The dots flow in a wrapping row under the day number rather than stacking,
+   which is what keeps a week from growing four lines tall for one busy day.
+   That is done with the cell's own flex flow and no extra element, because the
+   pills are the cell's children and grouping them would mean a wrapper that the
+   wide layout would then have to undo. */
 
 .cal-grid {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
+    display: grid;
+    /* minmax(0, 1fr) and never a bare 1fr: a column sized to its content's
+       minimum lets one long film title push the whole week sideways. */
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 2px;
 }
 
-.cal-week { display: contents; }
+/* The seven heads are grid items in their own right, not a row inside a row. */
+.cal-heads { display: contents; }
 
-.cal-heads { display: none; }
+.cal-head {
+    padding-bottom: 0.2rem;
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    text-align: center;
+    color: var(--bs-secondary-color);
+}
 
 .cal-cell {
-    padding: 0.5rem 0.6rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    justify-content: center;
+    gap: 2px;
+    min-height: 3.25rem;
+    padding: 0.15rem 0.15rem 0.25rem;
     border: 1px solid var(--bs-border-color-translucent);
-    border-radius: var(--bs-border-radius);
+    border-radius: var(--bs-border-radius-sm);
     background-color: var(--bs-body-bg);
 }
 
-/* A day with nothing arriving is not worth a line of its own on a phone. In the
-   grid it is a cell, because a grid with holes in it is not a grid. */
-.cal-cell-empty { display: none; }
-
 .cal-cell-number {
-    display: block;
-    font-size: 0.8125rem;
+    /* A line of its own, so the dots start under it and not beside it. */
+    flex: 0 0 100%;
+    font-size: 0.7rem;
     font-weight: 600;
+    line-height: 1.3;
+    text-align: center;
     color: var(--bs-secondary-color);
 }
 
@@ -158,7 +182,8 @@
 .cal-cell-today .cal-cell-number { color: var(--bs-primary); }
 
 /* A day belonging to the month either side. Drawn, because the weeks it sits in
-   belong to this month; faded, because it does not. */
+   belong to this month; faded, because it does not — and it prints its own
+   month beside the number, so the fading is never the only thing saying so. */
 .cal-cell-outside { background-color: var(--bs-tertiary-bg); }
 .cal-cell-outside .cal-cell-number { opacity: 0.6; }
 
@@ -170,14 +195,15 @@
 .cal-pill {
     display: flex;
     align-items: center;
+    justify-content: center;
     gap: 0.3rem;
-    margin-top: 0.25rem;
-    padding: 0.1rem 0.3rem;
+    padding: 0.1rem 0.2rem;
     border: 1px solid var(--state-edge, transparent);
     border-radius: var(--bs-border-radius-sm);
     background-color: var(--state-tint, var(--bs-tertiary-bg));
     color: var(--state-ink, var(--bs-emphasis-color));
-    font-size: 0.75rem;
+    font-size: 0.7rem;
+    line-height: 1;
     text-decoration: none;
 }
 
@@ -186,45 +212,63 @@
 .cal-pill:hover,
 .cal-pill:focus-visible { filter: brightness(0.96); }
 
-.cal-pill-name {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
+/* Nothing to read it with at this width. The glyph says what kind of arrival it
+   is and the colour says which shelf; the title attribute and the
+   visually-hidden text carry the rest, and a tap opens the title itself. */
+.cal-pill-name { display: none; }
 
 .cal-more {
-    display: block;
-    margin-top: 0.25rem;
-    font-size: 0.75rem;
+    flex: 0 0 100%;
+    font-size: 0.65rem;
+    line-height: 1.2;
+    text-align: center;
     color: var(--bs-secondary-color);
 }
 
 @media (min-width: 576px) {
-    .cal-grid {
-        display: grid;
-        /* minmax(0, 1fr) and never a bare 1fr: a column sized to its content's
-           minimum lets one long film title push the whole week sideways. */
-        grid-template-columns: repeat(7, minmax(0, 1fr));
-        gap: 0.35rem;
-    }
-
-    .cal-heads {
-        display: contents;
-    }
+    .cal-grid { gap: 0.35rem; }
 
     .cal-head {
         padding-bottom: 0.25rem;
         font-size: 0.75rem;
-        text-transform: uppercase;
-        text-align: center;
-        color: var(--bs-secondary-color);
     }
 
+    /* Room for names: the pills stop flowing side by side and stack, each one
+       the width of the day it belongs to. */
     .cal-cell {
+        flex-direction: column;
+        flex-wrap: nowrap;
+        justify-content: flex-start;
+        gap: 0.25rem;
         min-height: 5.5rem;
+        padding: 0.5rem 0.6rem;
     }
 
-    .cal-cell-empty { display: block; }
+    .cal-cell-number {
+        flex: 0 0 auto;
+        font-size: 0.8125rem;
+        text-align: left;
+    }
+
+    .cal-pill {
+        justify-content: flex-start;
+        padding: 0.1rem 0.3rem;
+        font-size: 0.75rem;
+        line-height: 1.4;
+    }
+
+    .cal-pill-name {
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .cal-more {
+        flex: 0 0 auto;
+        font-size: 0.75rem;
+        text-align: left;
+    }
 }
 
 /* Where the outline the browser draws is lost to a background of our own. */

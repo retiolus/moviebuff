@@ -112,9 +112,9 @@ class SaidInMoreThanColourTests(TestCase):
         self.assertContains(response, "Dune: Part Three · In cinemas · Watchlist")
 
     def test_a_day_of_the_month_either_side_names_its_month(self):
-        # Below 576px the empty cells are gone and the grid is a column, so two
-        # cells reading the same number would sit one above the other told apart
-        # by a tint alone.
+        # Otherwise the only thing separating the 30th of August from the 30th
+        # of September is a tint, and on a phone the cell is too small to spare
+        # anything else.
         grid = self._page(view="month").context["calendar"]["grid"]
         outside = [day for week in grid["weeks"] for day in week if not day["in_month"]]
 
