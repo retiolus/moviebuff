@@ -8,6 +8,7 @@ from django.utils import timezone, translation
 
 from moviebuff.calendar import (
     AGENDA,
+    AUTO,
     BROADCAST,
     MONTH,
     MONTH_CELL_PILLS,
@@ -29,14 +30,29 @@ def a_reading(**asked):
 
 
 class ReadingTheAddressTests(TestCase):
-    def test_it_opens_on_the_agenda_and_on_no_extra_shelf(self):
+    def test_it_names_no_shape_and_no_extra_shelf(self):
         how = a_reading()
 
-        self.assertEqual(how["view"], AGENDA)
+        self.assertEqual(how["view"], AUTO)
         self.assertEqual(how["scopes"], ())
 
-    def test_a_view_nobody_minted_falls_back_to_the_agenda(self):
-        self.assertEqual(a_reading(view="spiral")["view"], AGENDA)
+    def test_naming_no_shape_draws_both_for_the_width_to_pick(self):
+        how = a_reading()
+
+        self.assertTrue(how["shows_agenda"])
+        self.assertTrue(how["shows_month"])
+
+    def test_a_shape_that_was_asked_for_is_the_only_one_drawn(self):
+        for asked, other in ((AGENDA, "shows_month"), (MONTH, "shows_agenda")):
+            with self.subTest(asked=asked):
+                how = a_reading(view=asked)
+
+                self.assertEqual(how["view"], asked)
+                self.assertTrue(how[f"shows_{asked}"])
+                self.assertFalse(how[other])
+
+    def test_a_view_nobody_minted_leaves_the_width_to_decide(self):
+        self.assertEqual(a_reading(view="spiral")["view"], AUTO)
 
     def test_a_scope_nobody_offers_is_dropped_and_the_rest_kept(self):
         how = a_reading(scope=["watched", "dropped"])

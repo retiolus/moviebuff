@@ -44,6 +44,12 @@ from tv.selectors import (
 
 AGENDA = "agenda"
 MONTH = "month"
+# What an address that names no shape asks for. Not a shape of its own: both are
+# drawn and the stylesheet keeps the one the screen has room for, because the
+# server is never told how wide that screen is and the answer differs — a month
+# grid is the better overview on a desk and unreadable on a phone, where what a
+# calendar has to be is a list of days.
+AUTO = "auto"
 
 # What a member may add to the calendar beyond what it opens on. "Watching" is
 # not among them because it is not a choice: a calendar of what is coming that
@@ -100,13 +106,23 @@ def reading(request, today):
     :func:`moviebuff.shelves.arrangement` does and for the same reason: an
     address is typed, shared and kept in a bookmark long after the shelf it was
     written for has changed under it.
+
+    An address that names a shape gets that shape at every width — it was
+    chosen, and a choice a rotation undoes is not one. An address that names
+    none gets :data:`AUTO`, which is both shapes drawn once and picked between
+    by width.
     """
-    view = MONTH if request.GET.get("view") == MONTH else AGENDA
+    asked_view = request.GET.get("view", "")
+    view = asked_view if asked_view in (AGENDA, MONTH) else AUTO
     asked = set(request.GET.getlist("scope"))
     scopes = tuple(scope for scope in SCOPES if scope in asked)
     month = _asked_month(request.GET.get("month", ""), today)
     return {
         "view": view,
+        # Which shapes this reading draws. Both under AUTO, so a template asks
+        # these rather than comparing the view to a name it would get wrong.
+        "shows_agenda": view in (AUTO, AGENDA),
+        "shows_month": view in (AUTO, MONTH),
         "scopes": scopes,
         "shows_watched": WATCHED in scopes,
         "shows_watchlist": WATCHLIST in scopes,
@@ -138,14 +154,23 @@ def _shift_month(month, by):
     return datetime.date(index // 12, index % 12 + 1, 1)
 
 
-def window(how):
-    """The first and last day the reading covers.
+def window(how, *, view=None):
+    """The first and last day a shape of the reading covers.
 
     The agenda rolls with today and the grid covers the weeks it draws, so the
-    two ask for different windows out of the same reading.
+    two ask for different windows out of the same reading. Under :data:`AUTO`
+    both are drawn, so what is fetched has to cover both — and each shape is
+    then held to its own window, or an agenda would silently start five weeks
+    back because the grid sharing its page draws that far.
     """
-    if how["view"] == MONTH:
-        return month_days(how["month"])[0], month_days(how["month"])[-1]
+    view = view or how["view"]
+    if view == MONTH:
+        drawn = month_days(how["month"])
+        return drawn[0], drawn[-1]
+    if view == AUTO:
+        grid = window(how, view=MONTH)
+        rolling = window(how, view=AGENDA)
+        return min(grid[0], rolling[0]), max(grid[1], rolling[1])
     today = how["today"]
     return today - datetime.timedelta(days=PAST_DAYS), today + datetime.timedelta(days=AHEAD_DAYS)
 
@@ -412,6 +437,7 @@ def month_grid(found, how):
     by_day = {}
     for entry in found:
         by_day.setdefault(entry["day"], []).append(entry)
+    drawn = month_days(how["month"])
     days = [
         {
             "day": day,
@@ -420,10 +446,13 @@ def month_grid(found, how):
             "entries": by_day.get(day, [])[:MONTH_CELL_PILLS],
             "more": max(0, len(by_day.get(day, [])) - MONTH_CELL_PILLS),
         }
-        for day in month_days(how["month"])
+        for day in drawn
     ]
     return {
         "weeks": [days[start : start + 7] for start in range(0, len(days), 7)],
         "heads": weekday_heads(how["month"]),
-        "holds": len(found),
+        # What this month holds, not what was fetched: under AUTO the fetch
+        # covered the agenda's year as well, and "Nothing this month" has to
+        # mean this month.
+        "holds": sum(len(by_day.get(day, [])) for day in drawn),
     }

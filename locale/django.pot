@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-08 04:28+0200\n"
+"POT-Creation-Date: 2026-09-08 04:51+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1615,11 +1615,11 @@ msgid "How to show the calendar"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/components/calendar_controls.html
-msgid "Agenda"
+msgid "Month"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/components/calendar_controls.html
-msgid "Month"
+msgid "Agenda"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/components/calendar_controls.html
@@ -3514,10 +3514,6 @@ msgid "Nothing this month."
 msgstr ""
 
 #: users/templates/users/user_profile.html
-msgid "Nothing coming up."
-msgstr ""
-
-#: users/templates/users/user_profile.html
 msgid ""
 "Put a film on your watchlist or start a series, and this is where you will "
 "see when the next one arrives."
@@ -3525,6 +3521,10 @@ msgstr ""
 
 #: users/templates/users/user_profile.html
 msgid "Find something to watch"
+msgstr ""
+
+#: users/templates/users/user_profile.html
+msgid "Nothing coming up."
 msgstr ""
 
 #: users/templates/users/user_profile.html

@@ -84,41 +84,67 @@ rules are no use to the five that draw a grid of posters.{% endcomment %}
 
 {% elif active_tab == 'calendar' %}
 {% comment %}Before the shelf branches, and before the poster grid the last one
-falls through to: this tab draws neither, and `shelf` is empty here.{% endcomment %}
+falls through to: this tab draws neither, and `shelf` is empty here.
+
+Both shapes are drawn when the address names neither, and the stylesheet keeps
+the one the screen has room for — the server is never told how wide a screen is,
+and the right answer differs: a grid is the better overview on a desk and
+unreadable at fifty pixels a day. The one that is not shown is `display: none`,
+so it has no box, the agenda's sentinel never intersects, and nothing asks for a
+page nobody is reading.{% endcomment %}
+<div{% if calendar.view == 'auto' %} class="cal-auto"{% endif %}>
 {% include 'moviebuff/components/calendar_controls.html' %}
-{% if calendar.view == 'month' %}
-<nav class="d-flex align-items-center gap-2 mb-3" aria-label="{% translate 'Which month' %}">
-  <a class="btn btn-sm btn-outline-secondary" rel="prev"
-     href="?tab=calendar&amp;view=month&amp;month={{ calendar.previous_month|date:'Y-m' }}{% for scope in calendar.scopes %}&amp;scope={{ scope }}{% endfor %}">
-    <i class="bi bi-chevron-left" aria-hidden="true"></i>
-    <span class="visually-hidden">{% translate "The month before" %}</span>
-  </a>
-  <h2 class="h6 mb-0 me-auto">{{ calendar.month|date:"F Y"|capfirst }}</h2>
-  {% if not calendar.on_this_month %}
-  <a class="btn btn-sm btn-outline-secondary" href="?tab=calendar&amp;view=month{% for scope in calendar.scopes %}&amp;scope={{ scope }}{% endfor %}">{% translate "Today" %}</a>
+
+{% if calendar.shows_month %}
+<div class="cal-shape-month">
+  <nav class="d-flex align-items-center gap-2 mb-3" aria-label="{% translate 'Which month' %}">
+    <a class="btn btn-sm btn-outline-secondary" rel="prev"
+       href="?tab=calendar&amp;month={{ calendar.previous_month|date:'Y-m' }}{% for scope in calendar.scopes %}&amp;scope={{ scope }}{% endfor %}">
+      <i class="bi bi-chevron-left" aria-hidden="true"></i>
+      <span class="visually-hidden">{% translate "The month before" %}</span>
+    </a>
+    <h2 class="h6 mb-0 me-auto">{{ calendar.month|date:"F Y"|capfirst }}</h2>
+    {% if not calendar.on_this_month %}
+    <a class="btn btn-sm btn-outline-secondary" href="?tab=calendar{% for scope in calendar.scopes %}&amp;scope={{ scope }}{% endfor %}">{% translate "Today" %}</a>
+    {% endif %}
+    <a class="btn btn-sm btn-outline-secondary" rel="next"
+       href="?tab=calendar&amp;month={{ calendar.next_month|date:'Y-m' }}{% for scope in calendar.scopes %}&amp;scope={{ scope }}{% endfor %}">
+      <i class="bi bi-chevron-right" aria-hidden="true"></i>
+      <span class="visually-hidden">{% translate "The month after" %}</span>
+    </a>
+  </nav>
+  {% include 'users/components/calendar_month.html' %}
+  {% if not calendar.holds_month %}
+  <p class="text-secondary mt-3">
+    {% translate "Nothing this month." %}
+    {% blocktranslate trimmed %}
+    Put a film on your watchlist or start a series, and this is where you will see
+    when the next one arrives.
+    {% endblocktranslate %}
+    <a href="{% url 'search' %}">{% translate "Find something to watch" %}</a>
+  </p>
   {% endif %}
-  <a class="btn btn-sm btn-outline-secondary" rel="next"
-     href="?tab=calendar&amp;view=month&amp;month={{ calendar.next_month|date:'Y-m' }}{% for scope in calendar.scopes %}&amp;scope={{ scope }}{% endfor %}">
-    <i class="bi bi-chevron-right" aria-hidden="true"></i>
-    <span class="visually-hidden">{% translate "The month after" %}</span>
-  </a>
-</nav>
-{% include 'users/components/calendar_month.html' %}
-{% else %}
-<ul class="cal-agenda" data-infinite-list>
-  {% include 'users/components/calendar_agenda.html' %}
-</ul>
+</div>
 {% endif %}
-{% if not calendar.holds %}
-<p class="text-secondary">
-  {% if calendar.view == 'month' %}{% translate "Nothing this month." %}{% else %}{% translate "Nothing coming up." %}{% endif %}
-  {% blocktranslate trimmed %}
-  Put a film on your watchlist or start a series, and this is where you will see
-  when the next one arrives.
-  {% endblocktranslate %}
-  <a href="{% url 'search' %}">{% translate "Find something to watch" %}</a>
-</p>
+
+{% if calendar.shows_agenda %}
+<div class="cal-shape-agenda">
+  <ul class="cal-agenda" data-infinite-list>
+    {% include 'users/components/calendar_agenda.html' %}
+  </ul>
+  {% if not calendar.holds_agenda %}
+  <p class="text-secondary">
+    {% translate "Nothing coming up." %}
+    {% blocktranslate trimmed %}
+    Put a film on your watchlist or start a series, and this is where you will see
+    when the next one arrives.
+    {% endblocktranslate %}
+    <a href="{% url 'search' %}">{% translate "Find something to watch" %}</a>
+  </p>
+  {% endif %}
+</div>
 {% endif %}
+</div>
 
 {% elif shelf.view == 'activity' %}
 {% comment %}The marks a shelf was built from, in the order they were written.
