@@ -43,7 +43,7 @@ from fedi.utils_remote import (
     local_movie_id_in,
 )
 from fedi.views import TIMELINE_PAGE_SIZE, acting_actor
-from moviebuff.calendar import MONTH, agenda, entries, month_grid, reading
+from moviebuff.calendar import AGENDA, agenda, entries, month_grid, reading, window
 from moviebuff.calendar_freshness import queue_warm
 from moviebuff.countries import (
     COUNTRIES,
@@ -597,12 +597,21 @@ def _calendar_page(request, user):
     queue_warm(user)
     found = entries(user, how=how, country=how["country"])
     how["holds"] = len(found)
-    if how["view"] == MONTH:
+    if how["shows_month"]:
         # No paging and no continuation: a month is a month, and it is reached
         # through the three links above it rather than by scrolling.
         how["grid"] = month_grid(found, how)
+        how["holds_month"] = how["grid"]["holds"]
+    if not how["shows_agenda"]:
         return "users/components/calendar_month.html", None, "", how
-    page_obj, next_page_url, how["entries"] = agenda(request, found, today=how["today"])
+    # Held to the agenda's own window. Both shapes are drawn when the address
+    # names neither, so the fetch above covered the grid's weeks too, and some
+    # of them are further back than an agenda ever opens.
+    starts, ends = window(how, view=AGENDA)
+    rolling = [entry for entry in found if starts <= entry["day"] <= ends]
+    how["holds_agenda"] = len(rolling)
+    page_obj, next_page_url, how["entries"] = agenda(request, rolling, today=how["today"])
+    # The only shape that pages, so the only one a continuation can ask for.
     return "users/components/calendar_agenda.html", page_obj, next_page_url, how
 
 

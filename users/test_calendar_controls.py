@@ -20,14 +20,38 @@ class CalendarControlsTests(TestCase):
     def _page(self, **asked):
         return self.client.get(reverse("actor", args=["alice"]), {"tab": "calendar", **asked})
 
-    def test_it_opens_on_the_agenda(self):
-        self.assertEqual(self._page().context["calendar"]["view"], "agenda")
+    def test_it_opens_naming_no_shape_and_draws_both(self):
+        # The server is never told how wide the screen is, so both shapes go out
+        # and the stylesheet keeps the one that fits.
+        response = self._page()
 
-    def test_a_view_nobody_minted_answers_with_the_agenda(self):
-        self.assertEqual(self._page(view="spiral").context["calendar"]["view"], "agenda")
+        self.assertEqual(response.context["calendar"]["view"], "auto")
+        self.assertContains(response, "cal-auto")
+        self.assertContains(response, "cal-shape-month")
+        self.assertContains(response, "cal-shape-agenda")
+
+    def test_a_shape_that_was_asked_for_is_the_only_one_sent(self):
+        for asked, other in (("agenda", "cal-shape-month"), ("month", "cal-shape-agenda")):
+            with self.subTest(asked=asked):
+                response = self._page(view=asked)
+
+                self.assertEqual(response.context["calendar"]["view"], asked)
+                self.assertContains(response, f"cal-shape-{asked}")
+                self.assertNotContains(response, other)
+                # Nothing to pick between, so nothing for the width to pick with.
+                self.assertNotContains(response, "cal-auto")
+
+    def test_a_view_nobody_minted_leaves_the_width_to_decide(self):
+        self.assertEqual(self._page(view="spiral").context["calendar"]["view"], "auto")
+
+    def test_widening_the_scopes_keeps_the_shape_that_was_asked_for(self):
+        # And keeps "no shape asked for" too, or applying a filter on a phone
+        # would quietly pin the calendar to whichever shape the form named.
+        self.assertNotContains(self._page(), 'name="view"')
+        self.assertContains(self._page(view="agenda"), 'name="view" value="agenda"')
 
     def test_the_month_draws_a_grid_of_whole_weeks(self):
-        grid = self._page(view="month").context["calendar"]["grid"]
+        grid = self._page().context["calendar"]["grid"]
 
         self.assertEqual(len(grid["heads"]), 7)
         self.assertTrue(all(len(week) == 7 for week in grid["weeks"]))
@@ -35,7 +59,25 @@ class CalendarControlsTests(TestCase):
     def test_the_toggle_carries_the_scopes_across(self):
         response = self._page(scope="watched")
 
-        self.assertContains(response, "view=month&amp;scope=watched")
+        self.assertContains(response, "view=agenda&amp;scope=watched")
+
+    def test_the_agenda_is_not_stretched_by_the_month_beside_it(self):
+        # Both shapes share one fetch, and the grid can be walked back to a
+        # month the agenda would never reach — it only ever opens a week in the
+        # past. The list must not quietly grow to the grid's window.
+        long_ago = timezone.localdate().replace(day=1) - datetime.timedelta(days=120)
+        movie = Movie.objects.create(
+            tmdb_id=42, title="Back Then", overview="", release_date=long_ago
+        )
+        Watchlist.objects.create(user=self.user, movie=movie)
+
+        # The whole watchlist, or a film that already opened is dropped before
+        # either shape sees it and there is nothing to tell apart.
+        how = self._page(month=long_ago.strftime("%Y-%m"), scope="watchlist").context["calendar"]
+
+        self.assertEqual(how["view"], "auto")
+        self.assertEqual(how["holds_month"], 1)
+        self.assertEqual(how["holds_agenda"], 0)
 
     def test_a_scope_nobody_offers_is_dropped(self):
         self.assertEqual(self._page(scope=["dropped"]).context["calendar"]["scopes"], ())

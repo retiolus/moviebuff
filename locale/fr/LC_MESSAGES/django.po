@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-07 07:25+0200\n"
+"POT-Creation-Date: 2026-09-08 04:51+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -1738,12 +1738,12 @@ msgid "How to show the calendar"
 msgstr "Comment montrer le calendrier"
 
 #: moviebuff/templates/moviebuff/components/calendar_controls.html
-msgid "Agenda"
-msgstr "Agenda"
-
-#: moviebuff/templates/moviebuff/components/calendar_controls.html
 msgid "Month"
 msgstr "Mois"
+
+#: moviebuff/templates/moviebuff/components/calendar_controls.html
+msgid "Agenda"
+msgstr "Agenda"
 
 #: moviebuff/templates/moviebuff/components/calendar_controls.html
 msgid "All of my watchlist"
@@ -3722,10 +3722,6 @@ msgid "Nothing this month."
 msgstr "Rien ce mois-ci."
 
 #: users/templates/users/user_profile.html
-msgid "Nothing coming up."
-msgstr "Rien à venir."
-
-#: users/templates/users/user_profile.html
 msgid ""
 "Put a film on your watchlist or start a series, and this is where you will "
 "see when the next one arrives."
@@ -3736,6 +3732,10 @@ msgstr ""
 #: users/templates/users/user_profile.html
 msgid "Find something to watch"
 msgstr "Trouver quelque chose à voir"
+
+#: users/templates/users/user_profile.html
+msgid "Nothing coming up."
+msgstr "Rien à venir."
 
 #: users/templates/users/user_profile.html
 msgid "No series under way."

@@ -271,6 +271,40 @@
     }
 }
 
+/* ---- Which shape, when the address names none ------------------------------
+   Both are in the page and one is kept. It is the stylesheet that decides
+   because the server is never told how wide the screen is, and display:none is
+   the right hiding: the shape that is not shown has no box, so the agenda's
+   sentinel cannot intersect and no continuation is ever requested for a list
+   nobody is reading, and a screen reader is offered exactly one calendar. */
+
+.cal-auto .cal-shape-month { display: none; }
+
+@media (min-width: 576px) {
+    .cal-auto .cal-shape-month { display: block; }
+    .cal-auto .cal-shape-agenda { display: none; }
+}
+
+/* Which of the two links is current moves with the width, so it cannot be an
+   attribute. Bootstrap's own active tokens, so the mark is the one every other
+   toggle on this site wears. Paired ranges rather than a base rule and an undo:
+   there is nothing to unset if neither half claims the other's width. */
+@media (max-width: 575.98px) {
+    .cal-auto .cal-shape-link-agenda {
+        color: var(--bs-btn-active-color);
+        background-color: var(--bs-btn-active-bg);
+        border-color: var(--bs-btn-active-border-color);
+    }
+}
+
+@media (min-width: 576px) {
+    .cal-auto .cal-shape-link-month {
+        color: var(--bs-btn-active-color);
+        background-color: var(--bs-btn-active-bg);
+        border-color: var(--bs-btn-active-border-color);
+    }
+}
+
 /* Where the outline the browser draws is lost to a background of our own. */
 .cal-pill:focus-visible,
 .cal-title:focus-visible {
