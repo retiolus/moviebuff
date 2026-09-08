@@ -643,8 +643,7 @@ msgstr "Les tentatives sont terminées. Vous pouvez redemander plus tard."
 msgid "Waiting for the other server to accept. This page updates on its own."
 msgstr ""
 "En attente de l'acceptation par l'autre serveur. Cette page se met à jour "
-"toute seule.En attente de l’acceptation par l’autre serveur. Cette page se "
-"met à jour toute seule."
+"toute seule."
 
 #: fedi/templates/fedi/components/follow_button.html
 msgid "Waiting for the other server to accept."
