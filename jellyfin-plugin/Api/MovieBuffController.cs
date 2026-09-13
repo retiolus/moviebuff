@@ -406,6 +406,29 @@ public class MovieBuffController : ControllerBase
             : string.Empty;
     }
 
+    private string Reached()
+    {
+        // The address this request came in at, which is the one address nobody
+        // can usefully be asked to type. A member binds from their own browser,
+        // so what they are looking at right now *is* where they watch — behind a
+        // proxy, on a LAN address, through a tunnel, under a path prefix. The
+        // published address in this plugin's settings is not a substitute: it is
+        // set for clients on the outside, when it is set at all, and it is empty
+        // on most home servers.
+        //
+        // Sent so that MovieBuff can offer a link back here from a film's page.
+        // Nothing on that side dials it — a living-room server cannot be dialled
+        // — so what it is judged against there is only whether a browser can
+        // open it.
+        if (!Request.Host.HasValue)
+        {
+            return string.Empty;
+        }
+
+        var under = Request.PathBase.HasValue ? Request.PathBase.Value ?? string.Empty : string.Empty;
+        return Request.Scheme + "://" + Request.Host.Value + under;
+    }
+
     private async Task<Claimed?> Claim(string server, string code, string user)
     {
         var client = _clients.CreateClient();
@@ -416,6 +439,7 @@ public class MovieBuffController : ControllerBase
             code,
             user_id = user,
             user_name = User.Identity?.Name ?? string.Empty,
+            browse_url = Reached(),
         }).ConfigureAwait(false);
 
         // A refusal and a wrong address are two different sentences, and what

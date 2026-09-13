@@ -372,6 +372,219 @@
         menu.appendChild(link);
     }
 
+    // --- Opening what MovieBuff sent somebody here for ----------------------
+    //
+    // A member reading a film's page on MovieBuff is offered a link to their own
+    // server, and this is the half that answers it. MovieBuff cannot: it holds no
+    // identifier belonging to this server, it is never told what is in this
+    // library, and on a home network it could not ask even if it wanted to. What
+    // the link carries is what a catalogue knows — the numbers a film or a show
+    // is filed under — and the looking-up happens here, in a session the member
+    // is already signed into, at the moment they click.
+    //
+    // The parameters ride in the query rather than in the hash, and that is not a
+    // detail: the hash belongs to the web client's own router, which rewrites it
+    // as it starts up and would throw them away before anything read them. A
+    // query string is nobody's and survives.
+
+    var OPEN = 'moviebuff_open';
+
+    // How long to wait for somebody to be signed in. A link followed from
+    // another site lands on the login page as often as not, and the parameters
+    // survive that — signing in changes the hash and leaves the query alone — so
+    // what this covers is a member typing a password, or walking away. Generous,
+    // because the cost of waiting is nothing and the cost of giving up early is
+    // a click that silently did nothing.
+    var WAIT = 120 * 1000;
+    var TICK = 250;
+
+    /** What this visit was sent here to open, or null for an ordinary one. */
+    function errand() {
+        var asked;
+        try {
+            asked = new URLSearchParams(window.location.search);
+        } catch (e) {
+            return null;
+        }
+        var kind = asked.get(OPEN);
+        if (!kind) { return null; }
+        return {
+            kind: kind,
+            ids: { tmdb: asked.get('tmdb'), imdb: asked.get('imdb'), tvdb: asked.get('tvdb') },
+            season: asked.get('season'),
+            episode: asked.get('episode'),
+            title: asked.get('title') || ''
+        };
+    }
+
+    /**
+     * Take the parameters back out of the address, before anything is done with them.
+     *
+     * Early on purpose. What follows may wait two minutes for somebody to sign
+     * in, and a reload during that wait should be an ordinary visit to a media
+     * server rather than a second attempt at the same errand.
+     */
+    function forget() {
+        try {
+            window.history.replaceState({}, '', window.location.pathname + window.location.hash);
+        } catch (e) { /* an address bar that cannot be tidied is not worth stopping for */ }
+    }
+
+    /**
+     * Read one document from this server, as the member reading the page.
+     *
+     * Built on the same two methods the panel above uses — an ajax call and a
+     * URL builder — rather than on the web client's higher-level helpers for
+     * items and episodes. This script has to keep working inside whatever web
+     * client ships with the server it was installed on, and the narrower the
+     * surface it leans on, the fewer ways a client release can take it away.
+     */
+    function read(path, params) {
+        return window.ApiClient.ajax({
+            type: 'GET',
+            url: window.ApiClient.getUrl(path, params),
+            dataType: 'json'
+        });
+    }
+
+    function signedIn() {
+        try {
+            return (window.ApiClient && window.ApiClient.getCurrentUserId()) || '';
+        } catch (e) {
+            return '';
+        }
+    }
+
+    function whenSignedIn(then, since) {
+        if (signedIn()) { then(); return; }
+        if (Date.now() - since > WAIT) { return; }
+        setTimeout(function () { whenSignedIn(then, since); }, TICK);
+    }
+
+    /**
+     * Find what this library holds under any of the numbers the link carried.
+     *
+     * One number at a time rather than all three in one question, because which
+     * of them this library was built from is not something the other side can
+     * know: a library scraped from TheTVDB carries no TMDB id at all. Three small
+     * questions asked once, on a click, is a price worth paying to be right.
+     */
+    function byProvider(types, ids) {
+        var names = ['tmdb', 'imdb', 'tvdb'].filter(function (name) { return ids[name]; });
+        var found = Promise.resolve(null);
+        names.forEach(function (name) {
+            found = found.then(function (already) {
+                if (already) { return already; }
+                return read('Items', {
+                    userId: signedIn(),
+                    Recursive: true,
+                    IncludeItemTypes: types,
+                    AnyProviderIdEquals: name + '.' + ids[name],
+                    Limit: 1
+                }).then(function (answer) {
+                    return (answer && answer.Items && answer.Items[0]) || null;
+                }).catch(function () { return null; });
+            });
+        });
+        return found;
+    }
+
+    /** The one child of a series with this number, or null. */
+    function numbered(answer, number) {
+        var items = (answer && answer.Items) || [];
+        var wanted = Number(number);
+        for (var i = 0; i < items.length; i++) {
+            if (items[i].IndexNumber === wanted) { return items[i]; }
+        }
+        return null;
+    }
+
+    /**
+     * Walk down from a series to the season or episode that was asked for.
+     *
+     * By number, never by an id of the season's or the episode's own. TMDB gives
+     * a season nothing that can be dereferenced, and a media server files an
+     * episode under whichever provider its library was built from — while both
+     * sides already agree on what the fifth episode of the second season is.
+     */
+    function beneath(series, asked) {
+        var who = signedIn();
+        if (asked.kind === 'season') {
+            return read('Shows/' + series.Id + '/Seasons', { userId: who })
+                .then(function (answer) { return numbered(answer, asked.season); });
+        }
+        return read('Shows/' + series.Id + '/Episodes', {
+            userId: who,
+            season: Number(asked.season)
+        }).then(function (answer) { return numbered(answer, asked.episode); });
+    }
+
+    function show(item) {
+        var page = window.Emby && window.Emby.Page;
+        if (page && typeof page.showItem === 'function') {
+            page.showItem(item);
+            return;
+        }
+        // The route the web client uses for a title. Kept as a fallback rather
+        // than as the road, because a hash is the client's own business and this
+        // is the piece most likely to be renamed under us one day.
+        window.location.hash = '#/details?id=' + encodeURIComponent(item.Id)
+            + '&serverId=' + encodeURIComponent(item.ServerId || '');
+    }
+
+    /**
+     * Say what could not be found, where the member is already looking.
+     *
+     * Rather than sending them somewhere. A link that quietly lands on the home
+     * screen reads as a broken link; one that says the film is not here has
+     * answered the question they clicked to ask.
+     */
+    function say(said) {
+        var note = el('div', '', said);
+        note.setAttribute('role', 'status');
+        note.style.cssText = 'position:fixed;left:50%;bottom:2em;transform:translateX(-50%);'
+            + 'max-width:min(30em,90vw);padding:.75em 1.25em;border-radius:.4em;z-index:10000;'
+            + 'background:rgba(0,0,0,.85);color:#fff;text-align:center;';
+        document.body.appendChild(note);
+        setTimeout(function () {
+            if (note.parentNode) { note.parentNode.removeChild(note); }
+        }, 8000);
+    }
+
+    function missing(asked) {
+        var named = asked.title || 'That';
+        if (asked.kind === 'episode') {
+            return named + ' S' + asked.season + 'E' + asked.episode + ' is not in this library.';
+        }
+        if (asked.kind === 'season') {
+            return named + ', season ' + asked.season + ', is not in this library.';
+        }
+        return named + ' is not in this library.';
+    }
+
+    function reach(asked) {
+        var types = asked.kind === 'movie' ? 'Movie' : 'Series';
+        byProvider(types, asked.ids).then(function (found) {
+            if (!found) { return null; }
+            if (asked.kind === 'season' || asked.kind === 'episode') {
+                return beneath(found, asked);
+            }
+            return found;
+        }).then(function (item) {
+            if (item) { show(item); } else { say(missing(asked)); }
+        }).catch(function () {
+            say(missing(asked));
+        });
+    }
+
+    function run() {
+        var asked = errand();
+        if (!asked) { return; }
+        forget();
+        whenSignedIn(function () { reach(asked); }, Date.now());
+    }
+
     new MutationObserver(place).observe(document.body, { childList: true, subtree: true });
     place();
+    run();
 })();
