@@ -480,11 +480,30 @@
     }
 
     /**
+     * Hand a title this library does not hold to the client's own search.
+     *
+     * What a member wants next is rarely "oh well". Plenty of servers run
+     * something that turns a search into a request — Jellyseerr and its kin draw
+     * their own row under the results — so the useful answer to "not here" is
+     * the page where "not here" can be acted on, with the title already typed
+     * in. A member who only wanted to know sees the same sentence the client
+     * writes itself: no results for this, on Jellyfin.
+     *
+     * The address is the client's own and was read off a running one rather than
+     * remembered: `#/search?query=` is what its search box produces, and
+     * `#/search.html?query=` — the older spelling — is forwarded to it.
+     */
+    function search(asked) {
+        window.location.hash = '#/search?query=' + encodeURIComponent(asked.title);
+    }
+
+    /**
      * Say what could not be found, where the member is already looking.
      *
-     * Rather than sending them somewhere. A link that quietly lands on the home
-     * screen reads as a broken link; one that says the film is not here has
-     * answered the question they clicked to ask.
+     * The answer when there is nothing to search with: a link made before titles
+     * travelled in them, or one for a title this catalogue never named. Better
+     * than an empty search box, and better than the home screen, which reads as
+     * a broken link.
      */
     function say(said) {
         var note = el('div', '', said);
@@ -530,12 +549,17 @@
             season: asked.season || '',
             episode: asked.episode || ''
         }).then(function (found) {
-            if (found && found.id) { show(found); } else { say(missing(asked)); }
+            if (found && found.id) { show(found); } else { absent(asked); }
         }).catch(function () {
             // A refusal here is this library saying it does not hold the thing,
             // which is an answer and not a fault.
-            say(missing(asked));
+            absent(asked);
         });
+    }
+
+    /** What to do about a title this library turned out not to hold. */
+    function absent(asked) {
+        if (asked.title) { search(asked); } else { say(missing(asked)); }
     }
 
     function run() {
