@@ -23,6 +23,8 @@ from django.urls import reverse
 from connections import services
 from connections.browse import open_link, safe_browse_url
 from connections.models import MediaServerConnection
+from movies.tests.test_logging import complete_movie
+from tv.models import TvEpisode, TvSeason, TvShow
 
 PANEL = f"{reverse('settings')}?tab=connections"
 CLAIM = reverse("plugin_claim")
@@ -166,3 +168,60 @@ class SayingWhereYouWatchTests(TestCase):
         self.assertEqual(response.status_code, 404)
         theirs.refresh_from_db()
         self.assertEqual(theirs.browse_url, "")
+
+
+class TheLinkOnAPageTests(TestCase):
+    """Whose link it is, and what it says on the four pages that draw one.
+
+    The reader is the whole question. A link to a machine in somebody's living
+    room means nothing to anybody else, and drawing it for a visitor would
+    publish, on the strength of a film they logged, the fact that this member
+    runs a media server at that address.
+    """
+
+    def setUp(self):
+        self.member = get_user_model().objects.create_user(username="casey", password="secret")
+        MediaServerConnection.objects.create(user=self.member, browse_url=HOME)
+        self.movie = complete_movie()
+        self.show = TvShow.objects.create(tmdb_id=1399, title="Game of Thrones")
+        self.season = TvSeason.objects.create(show=self.show, season_number=2, name="Season 2")
+        self.episode = TvEpisode.objects.create(
+            season=self.season, episode_number=5, name="The Ghost of Harrenhal"
+        )
+
+    def test_a_film_page_offers_the_reader_their_own_server(self):
+        self.client.force_login(self.member)
+        response = self.client.get(self.movie.get_absolute_url())
+        self.assertContains(response, f"{HOME}/web/index.html?")
+        self.assertContains(response, "moviebuff_open=movie")
+
+    def test_a_season_page_names_the_season(self):
+        self.client.force_login(self.member)
+        response = self.client.get(self.season.get_absolute_url())
+        self.assertContains(response, "moviebuff_open=season")
+        self.assertContains(response, "season=2")
+
+    def test_an_episode_page_names_both_numbers(self):
+        self.client.force_login(self.member)
+        response = self.client.get(self.episode.get_absolute_url())
+        self.assertContains(response, "moviebuff_open=episode")
+        self.assertContains(response, "season=2")
+        self.assertContains(response, "episode=5")
+
+    def test_nobody_else_is_told_where_this_member_watches(self):
+        stranger = get_user_model().objects.create_user(username="alex", password="secret")
+        self.client.force_login(stranger)
+        self.assertNotContains(self.client.get(self.movie.get_absolute_url()), HOME)
+
+    def test_a_visitor_signed_in_to_nothing_sees_the_row_it_always_saw(self):
+        response = self.client.get(self.movie.get_absolute_url())
+        self.assertNotContains(response, HOME)
+        # The row itself is untouched: what was there before is still there.
+        self.assertContains(response, "themoviedb.org/movie/550")
+
+    def test_a_connection_with_no_address_offers_nothing(self):
+        # Which is every connection made with an API key: nothing is running on
+        # the far side to answer what the link asks, so no link is drawn.
+        MediaServerConnection.objects.filter(user=self.member).update(browse_url="")
+        self.client.force_login(self.member)
+        self.assertNotContains(self.client.get(self.movie.get_absolute_url()), "moviebuff_open")

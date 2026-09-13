@@ -98,6 +98,12 @@ def tmdb_episode_url(tmdb_id, season_number, episode_number):
     )
 
 
+def tmdb_season_url(tmdb_id, season_number):
+    if not tmdb_id:
+        return None
+    return f"https://www.themoviedb.org/tv/{tmdb_id}/season/{season_number}"
+
+
 def imdb_url(imdb_id):
     return f"https://www.imdb.com/title/{imdb_id}/" if imdb_id else None
 
@@ -129,6 +135,24 @@ def show_links(*, tmdb_id, imdb_id=None, tvdb_id=None):
         _link("tvdb", "TheTVDB", tvdb_url(tvdb_id)),
     ]
     return [link for link in links if link]
+
+
+def season_links(*, tmdb_id, season_number):
+    """The 'More at' row for a season, which only TMDB files as a thing of its own.
+
+    One entry and a list anyway, so the row a season page draws is the row every
+    other page draws. TheTVDB numbers seasons under a show rather than giving them
+    an address, and IMDb has no page for one at all.
+    """
+    return [
+        link for link in [_link("tmdb", "TMDB", tmdb_season_url(tmdb_id, season_number))] if link
+    ]
+
+
+def episode_links(*, tmdb_id, season_number, episode_number):
+    """The 'More at' row for an episode: TMDB, under its show and its numbers."""
+    url = tmdb_episode_url(tmdb_id, season_number, episode_number)
+    return [link for link in [_link("tmdb", "TMDB", url)] if link]
 
 
 def _link(source, name, url):

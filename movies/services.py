@@ -15,6 +15,7 @@ from django.conf import settings
 from django.core.cache import cache
 from django.db import IntegrityError, transaction
 
+from connections import browse
 from connectors.tmdb_connector import TMDbConnector
 from fedi.models import FediRemoteActivity, FediRemoteReview
 from fedi.utils_remote import local_movie_url
@@ -479,9 +480,17 @@ def movie_rating_strip(movie):
     return {"rating_badges": [placeholder] if placeholder else [], "ratings_warm": False}
 
 
-def movie_more_at(movie):
-    """The 'More at' links for a film's page — where to open it on each service."""
-    return movie_links(tmdb_id=movie.tmdb_id, imdb_id=movie.imdb_id)
+def movie_more_at(movie, viewer=None):
+    """The 'More at' links for a film's page — where to open it on each service.
+
+    The reader's own media server is one of those services, and it is the only
+    one in the row that is not the same for everybody: it is drawn from *their*
+    connection, so a page read by anybody else is the page as it always was. See
+    :func:`connections.browse.open_at`.
+    """
+    ids = {"tmdb": movie.tmdb_id, "imdb": movie.imdb_id}
+    own = browse.open_at(viewer, browse.MOVIE, title=movie.title, ids=ids)
+    return [*movie_links(tmdb_id=movie.tmdb_id, imdb_id=movie.imdb_id), *([own] if own else [])]
 
 
 def movie_ratings_fetch(movie, *, client_ip):
