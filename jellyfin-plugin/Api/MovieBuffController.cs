@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -11,8 +12,10 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using MediaBrowser.Controller.Library;
 using Microsoft.Extensions.Logging;
 using MovieBuff.Jellyfin.Configuration;
+using MovieBuff.Jellyfin.Library;
 
 namespace MovieBuff.Jellyfin.Api;
 
@@ -43,16 +46,26 @@ public class MovieBuffController : ControllerBase
 
     private readonly ILogger<MovieBuffController> _logger;
     private readonly IHttpClientFactory _clients;
+    private readonly IUserManager _users;
+    private readonly Finder _finder;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="MovieBuffController"/> class.
     /// </summary>
     /// <param name="logger">Where a refused binding is explained.</param>
     /// <param name="clients">Makes the one call this ever sends outward.</param>
-    public MovieBuffController(ILogger<MovieBuffController> logger, IHttpClientFactory clients)
+    /// <param name="users">Turns the caller's claim into the account whose library to read.</param>
+    /// <param name="library">What this server holds, for the one action that looks in it.</param>
+    public MovieBuffController(
+        ILogger<MovieBuffController> logger,
+        IHttpClientFactory clients,
+        IUserManager users,
+        ILibraryManager library)
     {
         _logger = logger;
         _clients = clients;
+        _users = users;
+        _finder = new Finder(library);
     }
 
     /// <summary>
@@ -234,6 +247,70 @@ public class MovieBuffController : ControllerBase
         }
 
         return State();
+    }
+
+    /// <summary>
+    /// Says where in this library a MovieBuff link lands, if it lands anywhere.
+    /// </summary>
+    /// <param name="kind">Film, series, season or episode.</param>
+    /// <param name="tmdb">Its TMDB number, if the catalogue holds one.</param>
+    /// <param name="imdb">Its IMDb number, if the catalogue holds one.</param>
+    /// <param name="tvdb">Its TheTVDB number, if the catalogue holds one.</param>
+    /// <param name="season">Which season, for a season or an episode.</param>
+    /// <param name="episode">Which episode of that season.</param>
+    /// <returns>What to open, or a refusal saying it is not here.</returns>
+    /// <remarks>
+    /// Asked by the script in the web client, as the member reading the page, so
+    /// nothing is answered about a library they cannot see. It is the one action
+    /// here that reads anything: everything else writes a binding.
+    ///
+    /// A <c>404</c> is an answer rather than a fault — the link was understood and
+    /// this library does not hold the thing — and the script says so where the
+    /// member is looking instead of dropping them somewhere.
+    /// </remarks>
+    [HttpGet("find")]
+    [Authorize]
+    public ActionResult<Found> Find(
+        [FromQuery] string? kind,
+        [FromQuery] string? tmdb,
+        [FromQuery] string? imdb,
+        [FromQuery] string? tvdb,
+        [FromQuery] int? season,
+        [FromQuery] int? episode)
+    {
+        var caller = CallerId();
+        if (caller.Length == 0 || !Guid.TryParse(caller, out var id))
+        {
+            return Unauthorized();
+        }
+
+        var user = _users.GetUserById(id);
+        if (user is null)
+        {
+            return Unauthorized();
+        }
+
+        // Named the way Jellyfin names them, though the comparison that matters
+        // is case-insensitive: what a member's library was scraped from decides
+        // which of the three is there, and this side has no say in it.
+        var numbers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["Tmdb"] = tmdb ?? string.Empty,
+            ["Imdb"] = imdb ?? string.Empty,
+            ["Tvdb"] = tvdb ?? string.Empty,
+        };
+
+        var found = _finder.Find(user, kind ?? string.Empty, numbers, season, episode);
+        if (found is null)
+        {
+            return NotFound(new Refusal { Reason = "This library does not hold that." });
+        }
+
+        return new Found
+        {
+            Id = found.Id.ToString("N", CultureInfo.InvariantCulture),
+            Name = found.Name ?? string.Empty,
+        };
     }
 
     /// <summary>
@@ -538,6 +615,18 @@ public class PanelState
     /// <summary>Gets or sets whether stars are sent.</summary>
     [JsonPropertyName("send_favourites")]
     public bool SendFavourites { get; set; }
+}
+
+/// <summary>Where a MovieBuff link lands in this library.</summary>
+public class Found
+{
+    /// <summary>Gets or sets the item's id here, which is what the web client opens.</summary>
+    [JsonPropertyName("id")]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets what this server calls it, which need not be what MovieBuff calls it.</summary>
+    [JsonPropertyName("name")]
+    public string Name { get; set; } = string.Empty;
 }
 
 /// <summary>Why something was refused, in a sentence a member can act on.</summary>

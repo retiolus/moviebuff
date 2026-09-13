@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Not shipped and not packaged: the release is one assembly, built from the
+       project next door, and `dotnet build` there never reaches into this
+       directory. This exists to be run, by hand or by whoever inherits the
+       plugin, before a version number is raised. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <IsPackable>false</IsPackable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <!-- Named again here, and not inherited: the plugin references Jellyfin with
+       PrivateAssets=all, so its own dependency does not flow to whoever
+       references it — and rightly, since the server supplies those assemblies at
+       runtime. A test has no server, so it needs its own copy to run against. -->
+  <ItemGroup>
+    <PackageReference Include="Jellyfin.Controller" Version="12.0.0" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../MovieBuff.Jellyfin.csproj" />
+  </ItemGroup>
+
+</Project>

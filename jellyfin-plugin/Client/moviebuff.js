@@ -379,8 +379,14 @@
     // identifier belonging to this server, it is never told what is in this
     // library, and on a home network it could not ask even if it wanted to. What
     // the link carries is what a catalogue knows — the numbers a film or a show
-    // is filed under — and the looking-up happens here, in a session the member
-    // is already signed into, at the moment they click.
+    // is filed under — and the looking-up happens here, as the signed-in member,
+    // at the moment they click.
+    //
+    // Here means this plugin's own server side, not this file. What lives in this
+    // file is the errand: read the parameters, ask once, go where the answer
+    // says, and say so when there is no answer. The library question moved out
+    // of the browser after a version of it opened the wrong series — see
+    // `reach` below, and `Library/Finder.cs`.
     //
     // The parameters ride in the query rather than in the hash, and that is not a
     // detail: the hash belongs to the web client's own router, which rewrites it
@@ -461,75 +467,16 @@
         setTimeout(function () { whenSignedIn(then, since); }, TICK);
     }
 
-    /**
-     * Find what this library holds under any of the numbers the link carried.
-     *
-     * One number at a time rather than all three in one question, because which
-     * of them this library was built from is not something the other side can
-     * know: a library scraped from TheTVDB carries no TMDB id at all. Three small
-     * questions asked once, on a click, is a price worth paying to be right.
-     */
-    function byProvider(types, ids) {
-        var names = ['tmdb', 'imdb', 'tvdb'].filter(function (name) { return ids[name]; });
-        var found = Promise.resolve(null);
-        names.forEach(function (name) {
-            found = found.then(function (already) {
-                if (already) { return already; }
-                return read('Items', {
-                    userId: signedIn(),
-                    Recursive: true,
-                    IncludeItemTypes: types,
-                    AnyProviderIdEquals: name + '.' + ids[name],
-                    Limit: 1
-                }).then(function (answer) {
-                    return (answer && answer.Items && answer.Items[0]) || null;
-                }).catch(function () { return null; });
-            });
-        });
-        return found;
-    }
-
-    /** The one child of a series with this number, or null. */
-    function numbered(answer, number) {
-        var items = (answer && answer.Items) || [];
-        var wanted = Number(number);
-        for (var i = 0; i < items.length; i++) {
-            if (items[i].IndexNumber === wanted) { return items[i]; }
-        }
-        return null;
-    }
-
-    /**
-     * Walk down from a series to the season or episode that was asked for.
-     *
-     * By number, never by an id of the season's or the episode's own. TMDB gives
-     * a season nothing that can be dereferenced, and a media server files an
-     * episode under whichever provider its library was built from — while both
-     * sides already agree on what the fifth episode of the second season is.
-     */
-    function beneath(series, asked) {
-        var who = signedIn();
-        if (asked.kind === 'season') {
-            return read('Shows/' + series.Id + '/Seasons', { userId: who })
-                .then(function (answer) { return numbered(answer, asked.season); });
-        }
-        return read('Shows/' + series.Id + '/Episodes', {
-            userId: who,
-            season: Number(asked.season)
-        }).then(function (answer) { return numbered(answer, asked.episode); });
-    }
-
-    function show(item) {
-        var page = window.Emby && window.Emby.Page;
-        if (page && typeof page.showItem === 'function') {
-            page.showItem(item);
-            return;
-        }
-        // The route the web client uses for a title. Kept as a fallback rather
-        // than as the road, because a hash is the client's own business and this
-        // is the piece most likely to be renamed under us one day.
-        window.location.hash = '#/details?id=' + encodeURIComponent(item.Id)
-            + '&serverId=' + encodeURIComponent(item.ServerId || '');
+    function show(found) {
+        var server = '';
+        try { server = window.ApiClient.serverId() || ''; } catch (e) { server = ''; }
+        // The route the web client uses for a title. It is the client's own
+        // business and the piece most likely to be renamed under us one day —
+        // but by here the item is known to exist, so the worst a rename can do
+        // is land the member on their own home screen rather than on the wrong
+        // title. Which is the whole difference from how this used to work.
+        window.location.hash = '#/details?id=' + encodeURIComponent(found.id)
+            + (server ? '&serverId=' + encodeURIComponent(server) : '');
     }
 
     /**
@@ -562,17 +509,31 @@
         return named + ' is not in this library.';
     }
 
+    /**
+     * Ask this server where the link lands, and go there.
+     *
+     * The looking-up is the plugin's own, server side, and that is the whole of
+     * what this file learned the hard way. It used to ask the library itself,
+     * over HTTP, with a filter naming the numbers — and a major release dropped
+     * that filter, so the request went out without it, came back with the first
+     * series in the library, and opened a title nobody had asked for with total
+     * confidence. A web server ignores what it does not recognise; a compiler
+     * does not. So the question moved to where it can be answered in types, and
+     * nothing comes back from it that has not been checked against the numbers.
+     */
     function reach(asked) {
-        var types = asked.kind === 'movie' ? 'Movie' : 'Series';
-        byProvider(types, asked.ids).then(function (found) {
-            if (!found) { return null; }
-            if (asked.kind === 'season' || asked.kind === 'episode') {
-                return beneath(found, asked);
-            }
-            return found;
-        }).then(function (item) {
-            if (item) { show(item); } else { say(missing(asked)); }
+        read('MovieBuff/find', {
+            kind: asked.kind,
+            tmdb: asked.ids.tmdb || '',
+            imdb: asked.ids.imdb || '',
+            tvdb: asked.ids.tvdb || '',
+            season: asked.season || '',
+            episode: asked.episode || ''
+        }).then(function (found) {
+            if (found && found.id) { show(found); } else { say(missing(asked)); }
         }).catch(function () {
+            // A refusal here is this library saying it does not hold the thing,
+            // which is an answer and not a fault.
             say(missing(asked));
         });
     }
