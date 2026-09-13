@@ -41,6 +41,7 @@ from django.utils.translation import gettext_lazy as _
 
 from connectors.jellyfin_connector import UnreachableServer, safe_base_url
 
+from .browse import safe_browse_url
 from .known_services import JELLYFIN
 
 
@@ -88,6 +89,54 @@ class JellyfinPairForm(AddressForm):
     server whose pairing needs a second answer has somewhere to put it without
     disturbing the road that does not.
     """
+
+
+class BrowseAddressForm(forms.Form):
+    """Where a member reads their own server, for the link that opens a title there.
+
+    Not a subclass of the form above, and the inheritance would have been the
+    mistake: that one judges an address this server is about to dial from a public
+    VPS, and refuses everything a home network is made of — plain http, a name no
+    resolver outside the house knows, an address in a private range. All three are
+    what a member types here, because this address is where their *browser* goes.
+    The two questions look alike and share not one answer.
+
+    Empty is a real answer rather than a mistake. It is how a member says they
+    want no such link, and how somebody who reads their server at an address that
+    has since changed clears what their plugin filled in.
+    """
+
+    browse_url = forms.CharField(
+        label=_("The address you watch at"),
+        max_length=200,
+        required=False,
+        strip=True,
+        widget=forms.TextInput(
+            attrs={
+                "class": "form-control form-control-sm",
+                "autocomplete": "off",
+                "placeholder": "http://192.168.1.10:8096",
+            }
+        ),
+        help_text=_(
+            "Your server fills this in when you type your code there. Change it if you watch "
+            "at another address, or empty it for no link at all."
+        ),
+    )
+
+    def clean_browse_url(self):
+        """Hand back the address as it will be linked to, or refuse it in one sentence."""
+        said = self.cleaned_data["browse_url"]
+        if not said:
+            return ""
+        address = safe_browse_url(said)
+        if not address:
+            raise forms.ValidationError(
+                _(
+                    "That is not something a browser can open. It has to start with http:// or https://."
+                )
+            )
+        return address
 
 
 class JellyfinPullForm(AddressForm):

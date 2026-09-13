@@ -192,6 +192,29 @@ class MediaServerConnection(models.Model):
     # When it was minted, which is what says whether it is still worth typing.
     # Cleared when it is spent or when it lapses.
     bind_code_at = models.DateTimeField(null=True, blank=True)
+    # --- Where the member reads this server themselves ----------------------
+    #
+    # The one address on this row that nothing here ever dials, which is why it
+    # is judged by a guard of its own rather than by the one above it. Those are
+    # somewhere to fetch a library from, and what travels there is a member's own
+    # token, so they are refused unless they are https and answer nowhere inside
+    # this network. This one is where a *browser* goes: a living-room address
+    # over plain http more often than not, at a name no public resolver knows.
+    # :func:`connections.browse.safe_browse_url` asks the only question that is
+    # still worth asking of it — whether it is a scheme that navigates rather
+    # than one that runs.
+    #
+    # Written by the member's own server when it spends a binding code, because
+    # that exchange happens in their browser and the plugin reads the address off
+    # the request it is answering. Nobody types what their own machine already
+    # knows. It is also the whole of what says a button may be drawn: a
+    # connection made with a key has no script on the far side to answer, so it
+    # has no address here either.
+    #
+    # A plain char field and not a URL one: the validator behind that would
+    # refuse half of what belongs here — a single-label host on a home network is
+    # not a public name, and it is exactly what a member types.
+    browse_url = models.CharField(max_length=200, blank=True, default="")
     # What the panel reads to say a fetch is on its way. Cleared by the worker's
     # ``finally`` however the fetch went, and read against a deadline for the case
     # a ``finally`` cannot cover: a worker killed outright runs nothing at all,

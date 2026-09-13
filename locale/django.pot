@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-08 04:51+0200\n"
+"POT-Creation-Date: 2026-09-13 21:39+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -20,6 +20,22 @@ msgstr ""
 
 #: connections/forms.py
 msgid "The address of your server"
+msgstr ""
+
+#: connections/forms.py
+msgid "The address you watch at"
+msgstr ""
+
+#: connections/forms.py
+msgid ""
+"Your server fills this in when you type your code there. Change it if you "
+"watch at another address, or empty it for no link at all."
+msgstr ""
+
+#: connections/forms.py
+msgid ""
+"That is not something a browser can open. It has to start with http:// or "
+"https://."
 msgstr ""
 
 #: connections/forms.py
@@ -275,6 +291,26 @@ msgid ""
 msgstr ""
 
 #: connections/templates/connections/components/connection.html
+msgid "Opening a title on your server"
+msgstr ""
+
+#: connections/templates/connections/components/connection.html
+msgid ""
+"With this filled in, your own film and series pages offer a link that opens "
+"the title on your server. Nobody else sees it, and this server never asks "
+"yours whether it has anything — your browser does, when you click."
+msgstr ""
+
+#: connections/templates/connections/components/connection.html
+#: movies/templates/movies/components/log_form.html
+#: notifications/templates/notifications/settings_panel.html
+#: tv/templates/tv/components/log_form.html
+#: tv/templates/tv/components/mark_watched_form.html
+#: users/templates/users/settings.html
+msgid "Save"
+msgstr ""
+
+#: connections/templates/connections/components/connection.html
 #, python-format
 msgid "Paired with %(name)s. Events for any other account there are refused."
 msgstr ""
@@ -292,15 +328,6 @@ msgstr ""
 
 #: connections/templates/connections/components/connection.html
 msgid "What it may write here"
-msgstr ""
-
-#: connections/templates/connections/components/connection.html
-#: movies/templates/movies/components/log_form.html
-#: notifications/templates/notifications/settings_panel.html
-#: tv/templates/tv/components/log_form.html
-#: tv/templates/tv/components/mark_watched_form.html
-#: users/templates/users/settings.html
-msgid "Save"
 msgstr ""
 
 #: connections/templates/connections/components/connection.html
@@ -453,6 +480,14 @@ msgstr ""
 
 #: connections/views.py users/views.py
 msgid "Settings saved."
+msgstr ""
+
+#: connections/views.py
+msgid "Saved."
+msgstr ""
+
+#: connections/views.py
+msgid "Forgotten. Your pages no longer offer to open anything on your server."
 msgstr ""
 
 #: connections/views.py

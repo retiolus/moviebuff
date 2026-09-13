@@ -31,6 +31,24 @@ def connections_of(user) -> list[MediaServerConnection]:
     return list(user.server_connections.all())
 
 
+def browsable_for(user) -> MediaServerConnection | None:
+    """Return the server this member can be offered a link to, or ``None``.
+
+    Asked once per film or series page a member opens, which is why it is one
+    indexed read and why it answers before touching the database for anybody
+    signed out — the overwhelming majority of those pages are read by people who
+    have connected nothing at all.
+
+    An address is the whole of the test. Only a binding writes one, and a binding
+    means a plugin of ours is running on the far side to answer the question the
+    link asks; a connection made with an API key has nothing listening, so it has
+    no address here and is never offered a link that could not work.
+    """
+    if not getattr(user, "is_authenticated", False):
+        return None
+    return user.server_connections.exclude(browse_url="").first()
+
+
 def by_secret(secret: str) -> MediaServerConnection | None:
     """Return the connection a hook URL names, or ``None`` when nothing answers.
 
