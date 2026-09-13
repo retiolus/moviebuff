@@ -9,6 +9,10 @@ urlpatterns = [
     # 404, never a row.
     path("start/<str:service>/", views.connection_start, name="connection_start"),
     path("<int:pk>/save/", views.connection_save, name="connection_save"),
+    # Where the member watches, which is the only address under this prefix that
+    # is neither dialled from here nor called from there: it is where a link on
+    # their own film and series pages points.
+    path("<int:pk>/browse/", views.connection_browse, name="connection_browse"),
     path("<int:pk>/regenerate/", views.connection_regenerate, name="connection_regenerate"),
     path("<int:pk>/delete/", views.connection_delete, name="connection_delete"),
     path("<int:pk>/pull/", views.connection_pull, name="connection_pull"),

@@ -47,6 +47,7 @@ from connectors.jellyfin_connector import (
 from imports.models import ImportJob
 from imports.services import start
 
+from .browse import safe_browse_url
 from .models import BIND_DEADLINE, JELLYFIN, MediaServerConnection, new_bind_code, new_secret
 
 # What the two Quick Connect calls made inside a member's own request are given,
@@ -404,7 +405,7 @@ def drop_binding(connection) -> None:
     connection.bind_code_at = None
 
 
-def spend_binding(code, *, remote_user_id="", remote_user_name=""):
+def spend_binding(code, *, remote_user_id="", remote_user_name="", browse_url=""):
     """Trade a code for the connection it belongs to, once and never twice.
 
     The burning is a conditional update rather than a read and a save, and that
@@ -417,6 +418,14 @@ def spend_binding(code, *, remote_user_id="", remote_user_name=""):
     media server, that this account is theirs. Every event arriving afterwards
     that names a different one is refused, which is what stops a flatmate's
     evening landing on these shelves.
+
+    So is the address the member's server was reached at, which only this road
+    ever learns: the binding is pressed in their own browser, so their server can
+    read off the request the very address they use to watch on it — one nobody
+    could be asked to type reliably, and one no address kept here for fetching is
+    a substitute for. It is judged before it is written, because what arrives
+    here arrives from a caller whose whole authentication is eight characters,
+    and what is done with it later is to draw it into a link on their page.
     """
     code = (code or "").strip().upper()
     if not code:
@@ -427,11 +436,17 @@ def spend_binding(code, *, remote_user_id="", remote_user_name=""):
     ).first()
     if connection is None:
         return None
+    # Only ever written when there is something to write. An older plugin says
+    # nothing about where it was reached, and a binding from one of those must
+    # not quietly take away an address the member corrected by hand — which is
+    # what an unconditional write of an empty string would do.
+    address = safe_browse_url(browse_url)
     burned = MediaServerConnection.objects.filter(pk=connection.pk, bind_code=code).update(
         bind_code="",
         bind_code_at=None,
         remote_user_id=str(remote_user_id or "")[:64],
         remote_user_name=str(remote_user_name or "")[:120],
+        **({"browse_url": address} if address else {}),
         updated_at=timezone.now(),
     )
     if not burned:

@@ -124,7 +124,10 @@ A viewing logged here is an ordinary post — it travels, and it stays yours.
 - **Wire up your media server.** A Jellyfin plugin of our own — it lives in
   `jellyfin-plugin/` and is served by the site — reports what you watch there as
   you watch it. One install for the server, then each member binds their own
-  account with a short code.
+  account with a short code. Afterwards, film, series, season and episode pages
+  offer that member — and nobody else — a link that opens the title on their own
+  server; the looking-up happens there, in their own session, so this server is
+  never told what their library holds.
 - **Scores from elsewhere.** Rotten Tomatoes, IMDb, Metacritic, Trakt and TMDB
   sit beside the members' own average, fetched from account-free endpoints, out
   of the page render.

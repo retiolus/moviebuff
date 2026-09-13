@@ -131,7 +131,7 @@ def movie_details(request, movie_id):
             "fedi_rating_average": fedi_average,
             "fedi_rating_count": fedi_rating_count,
             "ratings_url": reverse("movie_ratings", args=[movie.id]),
-            "more_at": movie_more_at(movie),
+            "more_at": movie_more_at(movie, request.user),
             "facts": movie_facts(movie),
             **movie_rating_strip(movie),
         },

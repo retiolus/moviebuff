@@ -18,6 +18,7 @@ from django.db import IntegrityError, connection, transaction
 from django.db.models import Count, Max
 from django.utils import timezone
 
+from connections import browse
 from connectors.tmdb_connector import TMDbConnector
 from moviebuff.catalogues import SOURCE_PEER, SOURCE_TMDB, outranks
 from moviebuff.countries import served_countries
@@ -26,7 +27,9 @@ from moviebuff.ratings import (
     CACHE_TTL,
     MISS_TTL,
     episode_badges,
+    episode_links,
     may_fetch,
+    season_links,
     show_badges,
     show_links,
     tmdb_badge,
@@ -1330,10 +1333,67 @@ def tv_rating_strip(subject, level):
     return {"rating_badges": badges, "ratings_warm": False}
 
 
-def show_more_at(show):
-    """The 'More at' links for a show — TMDB, plus IMDb or TheTVDB when known."""
+def show_more_at(show, viewer=None):
+    """The 'More at' links for a show — TMDB, plus IMDb or TheTVDB when known.
+
+    The reader's own media server joins the row when they have one, drawn from
+    their connection and nobody else's — see :func:`connections.browse.open_at`.
+    """
     ids = {e.provider: e.value for e in show.external_ids.all()}
-    return show_links(tmdb_id=show.tmdb_id, imdb_id=ids.get("imdb"), tvdb_id=ids.get("tvdb"))
+    links = show_links(tmdb_id=show.tmdb_id, imdb_id=ids.get("imdb"), tvdb_id=ids.get("tvdb"))
+    own = browse.open_at(viewer, browse.SHOW, title=show.title, ids=_show_numbers(show, ids))
+    return [*links, *([own] if own else [])]
+
+
+def season_more_at(season, viewer=None):
+    """The 'More at' links for a season.
+
+    A season is asked for on the far side by its show's numbers and its own
+    place under it, never by a number of its own: TMDB is the only catalogue that
+    files a season as a thing at all, and even there it is a path under the show.
+    """
+    show = season.show
+    own = browse.open_at(
+        viewer,
+        browse.SEASON,
+        title=show.title,
+        ids=_show_numbers(show),
+        season=season.season_number,
+    )
+    links = season_links(tmdb_id=show.tmdb_id, season_number=season.season_number)
+    return [*links, *([own] if own else [])]
+
+
+def episode_more_at(episode, viewer=None):
+    """The 'More at' links for an episode, under its show and its two numbers."""
+    season = episode.season
+    show = season.show
+    own = browse.open_at(
+        viewer,
+        browse.EPISODE,
+        title=show.title,
+        ids=_show_numbers(show),
+        season=season.season_number,
+        episode=episode.episode_number,
+    )
+    links = episode_links(
+        tmdb_id=show.tmdb_id,
+        season_number=season.season_number,
+        episode_number=episode.episode_number,
+    )
+    return [*links, *([own] if own else [])]
+
+
+def _show_numbers(show, ids=None):
+    """The numbers a show is filed under, for a catalogue that is not this one.
+
+    Three of them because a media server's library is built from whichever
+    provider its owner pointed it at, and the three that matter here are the
+    three this catalogue keeps. Which one answers is the far side's business.
+    """
+    if ids is None:
+        ids = {e.provider: e.value for e in show.external_ids.all()}
+    return {"tmdb": show.tmdb_id, "imdb": ids.get("imdb"), "tvdb": ids.get("tvdb")}
 
 
 def tv_ratings_fetch(subject, level, *, client_ip):

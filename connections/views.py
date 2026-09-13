@@ -33,7 +33,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
 from connections import ingest, known_services, selectors, services, tasks
-from connections.forms import SwitchesForm, pair_form_for, pull_form_for
+from connections.forms import BrowseAddressForm, SwitchesForm, pair_form_for, pull_form_for
 from connections.models import MediaServerConnection
 from connectors.jellyfin_connector import UnreachableServer
 from imports.selectors import unfinished_job
@@ -95,7 +95,7 @@ def _panel():
 EVENTS_SHOWN = 5
 
 
-def panel(user, *, service_key="", pull_form=None, pair_form=None) -> dict:
+def panel(user, *, service_key="", pull_form=None, pair_form=None, browse_form=None) -> dict:
     """What the Connections panel is drawn from, whoever is drawing it.
 
     It lives here rather than with the settings view that includes it because
@@ -121,6 +121,7 @@ def panel(user, *, service_key="", pull_form=None, pair_form=None) -> dict:
                 connection,
                 pull_form=pull_form if connection.service == service_key else None,
                 pair_form=pair_form if connection.service == service_key else None,
+                browse_form=browse_form if connection.service == service_key else None,
             )
             for connection in connections
         ],
@@ -145,7 +146,7 @@ def _ids(connection, road: str = "") -> str:
     return f"id_{road}%s_{connection.pk}" if road else f"id_%s_{connection.pk}"
 
 
-def _row(connection, *, pull_form=None, pair_form=None) -> dict:
+def _row(connection, *, pull_form=None, pair_form=None, browse_form=None) -> dict:
     """One connected server, with everything the panel draws for it beside it.
 
     Assembled here rather than in the template because two of the three things a
@@ -165,6 +166,10 @@ def _row(connection, *, pull_form=None, pair_form=None) -> dict:
         pull_form = pull_form_for(service, auto_id=_ids(connection))
     if pair_form is None:
         pair_form = pair_form_for(service, auto_id=_ids(connection, "pair_"))
+    if browse_form is None:
+        browse_form = BrowseAddressForm(
+            initial={"browse_url": connection.browse_url}, auto_id=_ids(connection, "browse_")
+        )
     return {
         "connection": connection,
         "service": service,
@@ -179,6 +184,7 @@ def _row(connection, *, pull_form=None, pair_form=None) -> dict:
         ],
         "pull_form": pull_form,
         "pair_form": pair_form,
+        "browse_form": browse_form,
         "unresolved_events": selectors.unresolved_events(connection, limit=EVENTS_SHOWN),
         "recent_events": selectors.recent_events(connection, limit=EVENTS_SHOWN),
     }
@@ -224,6 +230,44 @@ def connection_save(request, pk):
         setattr(connection, field, bool(form.cleaned_data.get(field)))
     connection.save(update_fields=[*switches, "updated_at"])
     messages.success(request, _("Settings saved."))
+    return _panel()
+
+
+@login_required
+@require_POST
+def connection_browse(request, pk):
+    """Keep where the member reads their own server, or forget it.
+
+    Its own address rather than a field on the switches form next door, because
+    the two say different kinds of thing. Those govern what a member's server may
+    write to their account; this one governs nothing at all — it is where a link
+    on their own pages points, and an empty one is how they say they want no
+    link.
+
+    A complaint is drawn beside the field the way the fetch form's is, and for a
+    weaker version of the same reason: nothing typed here is a credential, but a
+    redirect would still throw away the address that was wrong and leave a member
+    retyping it from memory to find out what was wrong with it.
+    """
+    connection = _own(request, pk)
+    form = BrowseAddressForm(request.POST, auto_id=_ids(connection, "browse_"))
+    if not form.is_valid():
+        return render(
+            request,
+            SETTINGS_TEMPLATE,
+            {
+                "tab": PANEL,
+                **panel(request.user, service_key=connection.service, browse_form=form),
+            },
+        )
+    connection.browse_url = form.cleaned_data["browse_url"]
+    connection.save(update_fields=["browse_url", "updated_at"])
+    messages.success(
+        request,
+        _("Saved.")
+        if connection.browse_url
+        else _("Forgotten. Your pages no longer offer to open anything on your server."),
+    )
     return _panel()
 
 
@@ -431,6 +475,10 @@ def plugin_claim(request):
         asked.get("code"),
         remote_user_id=asked.get("user_id", ""),
         remote_user_name=asked.get("user_name", ""),
+        # Where the member's browser was when it pressed Connect, which their own
+        # server reads off the request rather than asking anybody to type. Judged
+        # before it is kept, since a caller here has proved nothing but a code.
+        browse_url=asked.get("browse_url", ""),
     )
     if connection is None:
         # One answer for a code that never existed, one that lapsed, and one

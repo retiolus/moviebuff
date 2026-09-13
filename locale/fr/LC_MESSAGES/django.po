@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-08 04:51+0200\n"
+"POT-Creation-Date: 2026-09-13 21:09+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -18,6 +18,26 @@ msgstr ""
 #: connections/forms.py
 msgid "The address of your server"
 msgstr "L'adresse de votre serveur"
+
+#: connections/forms.py
+msgid "The address you watch at"
+msgstr "L'adresse à laquelle vous regardez"
+
+#: connections/forms.py
+msgid ""
+"Your server fills this in when you type your code there. Change it if you "
+"watch at another address, or empty it for no link at all."
+msgstr ""
+"Votre serveur la remplit lui-même quand vous y tapez votre code. Changez-la "
+"si vous regardez à une autre adresse, ou videz-la pour n'avoir aucun lien."
+
+#: connections/forms.py
+msgid ""
+"That is not something a browser can open. It has to start with http:// or "
+"https://."
+msgstr ""
+"Ce n'est pas quelque chose qu'un navigateur peut ouvrir. Cela doit commencer "
+"par http:// ou https://."
 
 #: connections/forms.py
 msgid "An API key, or an access token"
@@ -296,6 +316,30 @@ msgstr ""
 "comme un mot de passe, et remplacez-la ci-dessous si elle vous échappe."
 
 #: connections/templates/connections/components/connection.html
+msgid "Opening a title on your server"
+msgstr "Ouvrir un titre sur votre serveur"
+
+#: connections/templates/connections/components/connection.html
+msgid ""
+"With this filled in, your own film and series pages offer a link that opens "
+"the title on your server. Nobody else sees it, and this server never asks "
+"yours whether it has anything — your browser does, when you click."
+msgstr ""
+"Une fois remplie, vos pages de films et de séries proposent un lien qui "
+"ouvre le titre sur votre serveur. Personne d'autre ne le voit, et ce serveur "
+"ne demande jamais au vôtre ce qu'il contient — c'est votre navigateur qui le "
+"fait, au moment du clic."
+
+#: connections/templates/connections/components/connection.html
+#: movies/templates/movies/components/log_form.html
+#: notifications/templates/notifications/settings_panel.html
+#: tv/templates/tv/components/log_form.html
+#: tv/templates/tv/components/mark_watched_form.html
+#: users/templates/users/settings.html
+msgid "Save"
+msgstr "Enregistrer"
+
+#: connections/templates/connections/components/connection.html
 #, python-format
 msgid "Paired with %(name)s. Events for any other account there are refused."
 msgstr ""
@@ -317,15 +361,6 @@ msgstr "Dernières nouvelles le %(when)s."
 #: connections/templates/connections/components/connection.html
 msgid "What it may write here"
 msgstr "Ce qu'il peut écrire ici"
-
-#: connections/templates/connections/components/connection.html
-#: movies/templates/movies/components/log_form.html
-#: notifications/templates/notifications/settings_panel.html
-#: tv/templates/tv/components/log_form.html
-#: tv/templates/tv/components/mark_watched_form.html
-#: users/templates/users/settings.html
-msgid "Save"
-msgstr "Enregistrer"
 
 #: connections/templates/connections/components/connection.html
 msgid "What you watched before today"
@@ -501,6 +536,16 @@ msgstr ""
 #: connections/views.py users/views.py
 msgid "Settings saved."
 msgstr "Paramètres enregistrés."
+
+#: connections/views.py
+msgid "Saved."
+msgstr "Enregistré."
+
+#: connections/views.py
+msgid "Forgotten. Your pages no longer offer to open anything on your server."
+msgstr ""
+"Oublié. Vos pages ne proposent plus d'ouvrir quoi que ce soit sur votre "
+"serveur."
 
 #: connections/views.py
 msgid ""
