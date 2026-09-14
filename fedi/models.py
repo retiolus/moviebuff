@@ -214,6 +214,20 @@ class FediDelivery(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    class Meta:
+        constraints = [
+            # One row per pair, because the pair is the question the row
+            # answers: did this activity reach this follower. Twins made that
+            # question ambiguous and the answer wrong — an edit fans a note out
+            # again, and where the result of the second send went onto the first
+            # row, the row the fanout had just written stayed ``queued`` for
+            # good. A delivery that left with a 202 was on the books as never
+            # sent, and a re-drive would have sent it twice.
+            models.UniqueConstraint(
+                fields=["activity", "follower"], name="fedi_delivery_unique_per_follower"
+            ),
+        ]
+
     def __str__(self):
         return f"{self.status} delivery of activity {self.activity_id}"
 

@@ -9,6 +9,7 @@ from unittest.mock import Mock, patch
 from celery.exceptions import Retry
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
+from django.db import IntegrityError, transaction
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
@@ -165,17 +166,6 @@ class RedeliverCommandTests(TestCase):
         delivery.refresh_from_db()
         self.assertEqual(delivery.status, FediDelivery.FAILED)
 
-    def test_a_duplicate_of_something_already_delivered_is_left_alone(self):
-        # Fanout can leave a second row for the same activity and follower, and
-        # only the first is ever updated. Its twin looks stranded for ever.
-        self.make_delivery(FediDelivery.SENT, minutes_old=180)
-        self.make_delivery(FediDelivery.QUEUED, minutes_old=180, retry_count=0)
-
-        report, queued = self.run_command()
-
-        self.assertEqual(report["count"], 0)
-        queued.assert_not_called()
-
     def test_it_can_be_pointed_at_one_peer(self):
         self.make_delivery(FediDelivery.FAILED, minutes_old=180)
 
@@ -187,13 +177,13 @@ class RedeliverCommandTests(TestCase):
 
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
 class TheRowASendAnswersForTests(TestCase):
-    """A rewritten post fans out again, and each send answers for its own row.
+    """One row says whether an activity reached a follower, and the send writes on it.
 
     An edit reuses its activity row, so a note rewritten in March and again in
-    September has three rows for the same follower. The task used to write its
-    result onto the oldest of them — sent back in January — and leave the row
-    the fanout had just created queued for ever. The post went out; the books
-    said it never did, and a year of those piled up looking like a backlog.
+    September used to leave three rows for the same follower. The task wrote its
+    result onto the oldest of them — sent back in January — and left the row the
+    fanout had just created queued for ever. The post went out; the books said
+    it never did, and a year of those piled up looking like a backlog.
     """
 
     def setUp(self):
@@ -219,44 +209,51 @@ class TheRowASendAnswersForTests(TestCase):
         with patch("fedi.tasks.post_activity", return_value=response):
             deliver_activity(self.activity.id, self.follower.id, delivery_id)
 
+    def test_the_pair_cannot_have_a_second_row(self):
+        FediDelivery.objects.create(activity=self.activity, follower=self.follower)
+
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            FediDelivery.objects.create(activity=self.activity, follower=self.follower)
+
     def test_the_send_answers_for_the_row_it_was_given(self):
-        old = FediDelivery.objects.create(
-            activity=self.activity, follower=self.follower, status=FediDelivery.SENT
-        )
-        fresh = FediDelivery.objects.create(activity=self.activity, follower=self.follower)
+        delivery = FediDelivery.objects.create(activity=self.activity, follower=self.follower)
 
-        self.deliver(fresh.id)
+        self.deliver(delivery.id)
 
-        fresh.refresh_from_db()
-        old.refresh_from_db()
-        self.assertEqual(fresh.status, FediDelivery.SENT)
-        self.assertEqual(fresh.last_http_status, 202)
-        # The older row is somebody else's record and is left exactly as it was.
-        self.assertIsNone(old.last_http_status)
+        delivery.refresh_from_db()
+        self.assertEqual(delivery.status, FediDelivery.SENT)
+        self.assertEqual(delivery.last_http_status, 202)
 
-    def test_a_fanout_leaves_no_row_behind_it(self):
-        FediDelivery.objects.create(
-            activity=self.activity, follower=self.follower, status=FediDelivery.SENT
+    def test_a_second_fanout_puts_the_row_it_already_has_back_in_the_queue(self):
+        # What an edit does: the same activity goes out again, and the row that
+        # said the first send arrived has to say this one has not yet.
+        settled = FediDelivery.objects.create(
+            activity=self.activity,
+            follower=self.follower,
+            status=FediDelivery.SENT,
+            retry_count=3,
+            last_error="peer was down",
         )
 
         with patch("fedi.tasks.deliver_activity.delay") as queued:
             enqueue_fanout(self.activity)
 
-        fresh = FediDelivery.objects.filter(activity=self.activity).order_by("-id").first()
-        queued.assert_called_once_with(self.activity.id, self.follower.id, fresh.id)
+        self.assertEqual(FediDelivery.objects.count(), 1)
+        settled.refresh_from_db()
+        self.assertEqual(settled.status, FediDelivery.QUEUED)
+        self.assertEqual(settled.retry_count, 0)
+        self.assertEqual(settled.last_error, "")
+        queued.assert_called_once_with(self.activity.id, self.follower.id, settled.id)
 
-    def test_a_task_from_before_this_takes_the_newest_row(self):
-        # Still in the broker across a deploy: it names no row, and the one it
-        # would have meant is the one its fanout had just written.
-        FediDelivery.objects.create(
-            activity=self.activity, follower=self.follower, status=FediDelivery.SENT
-        )
-        fresh = FediDelivery.objects.create(activity=self.activity, follower=self.follower)
+    def test_a_task_from_before_this_answers_on_the_only_row(self):
+        # Still in the broker across a deploy: it names no row, and there is now
+        # exactly one it could have meant.
+        delivery = FediDelivery.objects.create(activity=self.activity, follower=self.follower)
 
         self.deliver()
 
-        fresh.refresh_from_db()
-        self.assertEqual(fresh.status, FediDelivery.SENT)
+        delivery.refresh_from_db()
+        self.assertEqual(delivery.status, FediDelivery.SENT)
 
     def test_a_row_naming_another_pair_is_not_taken_on_its_word(self):
         elsewhere = FediFollower.objects.create(
