@@ -22,6 +22,7 @@ from django.utils.translation import gettext as _
 from connectors.tmdb_connector import TMDbConnector
 from fedi.services.links import page_for_address
 from moviebuff.pagination import page_of, paged_render
+from moviebuff.throttle import within_budget
 from movies.services import attach_extras
 from movies.utils import tmdb_poster_url
 
@@ -34,6 +35,24 @@ _KEPT_KINDS = ("movie", "tv")
 # one place. A narrowed search asks TMDB the kind's own endpoint, which returns a
 # fuller list of that one kind than the blended one does.
 _FILTERS = ("movie", "tv")
+
+# How many searches one client may put to TMDB in a minute. A search for words
+# nobody here has looked for before costs a call for the list and one more for
+# each movie on the page shown, so a client sweeping words at random spends
+# something like ten times what it looks like — against a key both servers
+# share, and whose limit neither of them sets.
+SEARCH_RATELIMIT = 20
+
+
+def may_search(ip):
+    """Whether this client may put another search to TMDB this minute.
+
+    The window, and the rule that a request carrying no address is let through
+    rather than refused, are :func:`moviebuff.throttle.within_budget`'s and are
+    stated once there. What is left here is what a search is counted per and how
+    many of them a client gets.
+    """
+    return within_budget("search:tmdb", ip, SEARCH_RATELIMIT)
 
 
 def _card(result):
@@ -111,12 +130,15 @@ def search(request):
         )
 
     results = []
-    try:
-        raw = _fetch(query, kind)
-    except (requests.RequestException, ValueError):
-        messages.error(request, _("Search is unavailable right now. Please try again."))
+    if not may_search(request.META.get("REMOTE_ADDR", "")):
+        messages.error(request, _("Too many searches at once. Wait a minute and try again."))
     else:
-        results = [_card(r) for r in raw if r.get("media_type") in _KEPT_KINDS]
+        try:
+            raw = _fetch(query, kind)
+        except (requests.RequestException, ValueError):
+            messages.error(request, _("Search is unavailable right now. Please try again."))
+        else:
+            results = [_card(r) for r in raw if r.get("media_type") in _KEPT_KINDS]
 
     page_obj, next_page_url = page_of(request, results, 10)
     # Directors and other titles cost a call per movie, so they are fetched only
