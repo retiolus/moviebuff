@@ -40,6 +40,18 @@ class LanguageChoiceTests(TestCase):
         response = self.client.get(reverse("settings"), HTTP_ACCEPT_LANGUAGE="fr")
         self.assertEqual(response.context["request"].LANGUAGE_CODE, "fr")
 
+    def test_a_browser_that_asks_for_nothing_takes_the_server_s_own_language(self):
+        """The last step of the order, and the only one the server decides.
+
+        Said out loud because the suite pins English and production does not: a
+        visitor who expresses no preference is served whatever `LANGUAGE_CODE`
+        holds, which on this server is French.
+        """
+        self.client.force_login(self.user)
+        with override_settings(LANGUAGE_CODE="fr"):
+            response = self.client.get(reverse("settings"), HTTP_ACCEPT_LANGUAGE="")
+        self.assertEqual(response.context["request"].LANGUAGE_CODE, "fr")
+
     def test_language_dropped_from_settings_does_not_break_the_page(self):
         """A row can outlive the catalogue it points at."""
         UserProfile.objects.filter(user=self.user).update(language="fr")

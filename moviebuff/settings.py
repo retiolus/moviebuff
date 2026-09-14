@@ -190,8 +190,20 @@ AUTH_PASSWORD_VALIDATORS = [
 # https://docs.djangoproject.com/en/5.2/topics/i18n/
 
 # The language served when nothing else picks one: no stored choice, no cookie,
-# and no usable Accept-Language header.
-LANGUAGE_CODE = env("LANGUAGE_CODE", default="en")
+# and no usable Accept-Language header. French, because this server is read in
+# French and a visitor who says nothing is likelier to want it. English is not
+# demoted by this: it stays the language the strings are written in, it is still
+# served to a browser that asks for it, and it is still one click away in the
+# footer switcher.
+LANGUAGE_CODE = env("LANGUAGE_CODE", default="fr")
+
+# The suite reads the site in the language its strings are written in, whatever
+# this server serves. A test that renders a page and looks for a sentence is
+# asserting the source string, not asking which language a reader is handed —
+# that question is settled above and covered by users.test_language, which says
+# which language it means every time it asks.
+if DJANGO_ENV == "test":
+    LANGUAGE_CODE = "en"
 
 # Adding a language means adding it here and running
 # `manage.py makemessages -l <code>` — see docs/translations.md.
@@ -215,9 +227,9 @@ LANGUAGE_COOKIE_HTTPONLY = False
 TIME_ZONE = env("TIME_ZONE", default="Europe/Paris")
 
 # Which country's cinema, streaming and disc dates a member sees before they
-# have said. It cannot be read off the language: LANGUAGE_CODE defaults to "en"
-# and neither language carries a territory subtag, so nothing else here knows
-# where this server is. See moviebuff/countries.py.
+# have said. It cannot be read off the language: neither language carries a
+# territory subtag, so nothing else here knows where this server is. See
+# moviebuff/countries.py.
 CALENDAR_COUNTRY = env("CALENDAR_COUNTRY", default="FR")
 
 USE_I18N = True
