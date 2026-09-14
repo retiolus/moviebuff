@@ -20,7 +20,7 @@ NOTE = "https://peer.example/notes/1"
 class FetchObjectBoundsTests(TestCase):
     def test_a_note_one_door_along_is_still_read(self):
         moved = f"{NOTE}/"
-        with resolving_publicly(), patch("fedi.utils.requests.get") as get:
+        with resolving_publicly(), patch("fedi.utils.dialling.get") as get:
             get.side_effect = [
                 a_redirect_to("/notes/1/"),
                 actor_response({"id": moved, "type": "Note"}),
@@ -31,7 +31,7 @@ class FetchObjectBoundsTests(TestCase):
         self.assertEqual(get.call_args_list[1].args[0], moved)
 
     def test_a_redirect_onto_another_host_gives_nothing(self):
-        with resolving_publicly(), patch("fedi.utils.requests.get") as get:
+        with resolving_publicly(), patch("fedi.utils.dialling.get") as get:
             get.side_effect = [
                 a_redirect_to("https://elsewhere.example/notes/1"),
                 actor_response({"id": NOTE, "type": "Note"}),
@@ -41,7 +41,7 @@ class FetchObjectBoundsTests(TestCase):
             self.assertEqual(get.call_count, 1, "the second host was dialled")
 
     def test_a_chain_that_never_arrives_gives_nothing(self):
-        with resolving_publicly(), patch("fedi.utils.requests.get") as get:
+        with resolving_publicly(), patch("fedi.utils.dialling.get") as get:
             get.side_effect = [a_redirect_to(f"/notes/1/{n}") for n in range(10)]
 
             self.assertIsNone(fetch_ap_object(NOTE))

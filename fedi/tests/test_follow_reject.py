@@ -31,7 +31,7 @@ class RejectFollowTests(TestCase):
         self.remote_actor = "https://remote.example/users/bob"
         self.remote_inbox = "https://remote.example/inbox"
 
-    @patch("fedi.utils.requests.get")
+    @patch("fedi.utils.dialling.get")
     @patch("django.db.transaction.on_commit", lambda f: f())
     @patch("fedi.tasks.deliver_activity.delay")
     def test_reject_sent(self, mock_delay, mock_get):

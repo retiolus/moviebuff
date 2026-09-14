@@ -29,6 +29,7 @@ from django.urls import reverse
 from moviebuff.logs import log_evt
 from movies.models import Movie
 
+from . import dialling
 from .models import FediActivity, FediDelivery, FediFollower
 
 AP_MEDIA_TYPE = 'application/ld+json; profile="https://www.w3.org/ns/activitystreams"'
@@ -394,9 +395,17 @@ def signed_get(
     *,
     headers: dict | None = None,
     timeout: float = 10.0,
+    addresses: list[str] | None = None,
     **kwargs,
 ):
-    """Perform an HTTP GET with optional HTTP signatures."""
+    """Perform an HTTP GET with optional HTTP signatures.
+
+    ``addresses`` are the ones a caller has already checked for this url. Given
+    them, the socket goes to one of those rather than to whatever the name
+    answers at the moment of dialling — see :mod:`fedi.dialling`. Without them
+    the name is resolved again by ``requests``, which is all an address this
+    server wrote itself needs, and not enough for one out of a payload.
+    """
     headers = dict(headers or {})
     if getattr(settings, "FEDI_SIGNED_FETCH_ENABLED", False):
         host = urlparse(url).hostname
@@ -405,6 +414,8 @@ def signed_get(
             actor = _get_signed_fetch_actor()
             sig_headers, _ = build_signed_headers(actor, url, b"", method="get")
             headers.update(sig_headers)
+    if addresses:
+        return dialling.get(url, addresses, headers=headers, timeout=timeout, **kwargs)
     return requests.get(url, headers=headers, timeout=timeout, **kwargs)
 
 
@@ -435,7 +446,7 @@ MAX_REDIRECTS = 3
 REDIRECT_STATUSES = frozenset({301, 302, 303, 307, 308})
 
 
-def _follow_to_the_document(url: str, *, headers: dict, timeout: float):
+def _follow_to_the_document(url: str, *, headers: dict, timeout: float, addresses: list[str]):
     """Dial ``url``, walk any redirect it answers, and return ``(response, url)``.
 
     The chain is walked here rather than handed to ``requests`` because
@@ -448,6 +459,10 @@ def _follow_to_the_document(url: str, *, headers: dict, timeout: float):
     thing, with a slash" is the redirect this exists to follow; a server saying
     "that account is over there" is a claim about who somebody is, and only the
     server whose name is in the address gets to make it.
+
+    That one host is why ``addresses`` covers the whole walk: they were checked
+    for the address the caller was given, and every hop is that same host at a
+    path of its own.
     """
     stayed_with = urlparse(url).hostname
     walked = set()
@@ -461,6 +476,7 @@ def _follow_to_the_document(url: str, *, headers: dict, timeout: float):
             timeout=timeout,
             allow_redirects=False,
             stream=True,
+            addresses=addresses,
         )
         if response.status_code not in REDIRECT_STATUSES:
             return response, url
@@ -481,31 +497,45 @@ def _follow_to_the_document(url: str, *, headers: dict, timeout: float):
     raise requests.TooManyRedirects(f"More than {MAX_REDIRECTS} redirects from {url}")
 
 
-def is_public_https_url(url: str) -> bool:
-    """Return whether ``url`` names a host on the public internet over HTTPS.
+def checked_addresses(url: str) -> list[str]:
+    """Return the addresses ``url`` may be dialled at, or none when it is refused.
 
     Every address the name resolves to has to be public: one A record pointing
-    inside is enough to make the request useful to an attacker. This closes the
-    address, not the connection — a name that resolves differently a moment
-    later is not caught here.
+    inside is enough to make the request useful to an attacker, and a name is
+    judged on all of its records rather than on the one that happens to be tried
+    first.
+
+    What comes back is the list itself, because a check is only half of this.
+    The other half is dialling what was checked instead of asking the name again
+    on the way out — the same name can answer twice and mean it differently, and
+    the second answer is the one a connection would use. See
+    :mod:`fedi.dialling`, and hand these to :func:`signed_get`.
     """
     parsed = urlparse(url)
     if parsed.scheme != "https" or not parsed.hostname:
-        return False
+        return []
     try:
         infos = socket.getaddrinfo(parsed.hostname, parsed.port or 443, proto=socket.IPPROTO_TCP)
     except (socket.gaierror, UnicodeError, ValueError):
-        return False
+        return []
     if not infos:
-        return False
+        return []
+    checked = []
     for info in infos:
         try:
             address = ipaddress.ip_address(info[4][0])
         except ValueError:
-            return False
+            return []
         if not address.is_global or address.is_multicast:
-            return False
-    return True
+            return []
+        if str(address) not in checked:
+            checked.append(str(address))
+    return checked
+
+
+def is_public_https_url(url: str) -> bool:
+    """Return whether ``url`` names a host on the public internet over HTTPS."""
+    return bool(checked_addresses(url))
 
 
 def fetch_ap_object(url: str) -> dict | None:
@@ -515,7 +545,8 @@ def fetch_ap_object(url: str) -> dict | None:
     walked one hop at a time and each address checked in its turn — see
     :func:`_follow_to_the_document`.
     """
-    if not is_public_https_url(url):
+    addresses = checked_addresses(url)
+    if not addresses:
         log_evt("remote.object.refused", target_url=url)
         return None
     headers = {
@@ -523,7 +554,9 @@ def fetch_ap_object(url: str) -> dict | None:
         "User-Agent": settings.ACTIVITYPUB_USER_AGENT,
     }
     try:
-        response, url = _follow_to_the_document(url, headers=headers, timeout=FETCH_TIMEOUT_S)
+        response, url = _follow_to_the_document(
+            url, headers=headers, timeout=FETCH_TIMEOUT_S, addresses=addresses
+        )
         # Read as a stream, so the connection stays ours until it is given back.
         # Left open it is not returned to the pool and not closed either, and a
         # worker that reads a few thousand documents runs out of sockets.
@@ -617,7 +650,8 @@ def fetch_actor(actor_id: str) -> dict:
     checked and the answer is bounded exactly as for any other address out of a
     payload, redirects included — see :func:`_follow_to_the_document`.
     """
-    if not is_public_https_url(actor_id):
+    addresses = checked_addresses(actor_id)
+    if not addresses:
         log_evt("actor.fetch.refused", remote_actor=actor_id, target_url=actor_id)
         raise HttpSignatureError(f"Refusing to fetch actor {actor_id}")
     headers = {
@@ -634,7 +668,7 @@ def fetch_actor(actor_id: str) -> dict:
     error_class = error_msg = None
     try:
         response, _read_from = _follow_to_the_document(
-            actor_id, headers=headers, timeout=ACTOR_FETCH_TIMEOUT_S
+            actor_id, headers=headers, timeout=ACTOR_FETCH_TIMEOUT_S, addresses=addresses
         )
         # See `fetch_ap_object`: a streamed answer holds its connection until it
         # is closed, whichever way this block is left.

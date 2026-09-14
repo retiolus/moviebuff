@@ -38,7 +38,7 @@ class FollowAnswerTests(TestCase):
         )
         with (
             resolving_publicly(),
-            patch("fedi.utils.requests.get") as mock_get,
+            patch("fedi.utils.dialling.get") as mock_get,
             patch("fedi.tasks.verify_http_signature") as mock_verify,
             patch("fedi.tasks.deliver_activity.delay"),
         ):
