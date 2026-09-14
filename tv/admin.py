@@ -6,12 +6,10 @@ from .models import (
     FediRemoteTvReview,
     TvEpisode,
     TvExternalId,
-    TvInboxEvent,
     TvProgress,
     TvSeason,
     TvShow,
     TvSourceNumbering,
-    TvSyncJob,
     TvWatch,
     TvWatchlist,
 )
@@ -55,6 +53,4 @@ class TvWatchAdmin(admin.ModelAdmin):
 
 admin.site.register(TvExternalId)
 admin.site.register(TvSourceNumbering)
-admin.site.register(TvSyncJob)
-admin.site.register(TvInboxEvent)
 admin.site.register(FediRemoteTvReview)
