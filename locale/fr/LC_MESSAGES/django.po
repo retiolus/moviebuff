@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-13 21:09+0200\n"
+"POT-Creation-Date: 2026-09-14 22:19+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -1701,6 +1701,10 @@ msgid ""
 msgstr ""
 "Notez et critiquez les films que vous voyez, gardez-en la trace, et suivez "
 "des cinéphiles partout sur le Fédivers."
+
+#: moviebuff/search.py
+msgid "Too many searches at once. Wait a minute and try again."
+msgstr "Trop de recherches d'un coup. Attendez une minute et réessayez."
 
 #: moviebuff/search.py
 msgid "Search is unavailable right now. Please try again."

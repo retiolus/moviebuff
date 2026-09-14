@@ -251,15 +251,13 @@ def search_profiles(request, query=None):
             if not data.get("profile_url"):
                 data["profile_url"] = r["author_profile_url"] or act_id
 
-        for actor_id, data in remote.items():
+        for data in remote.values():
             if username and username.lower() not in data["username"].lower():
                 continue
             if host and host.lower() != data["host"].lower():
                 continue
             if data["host"].lower() == (local_domain or "").lower():
                 continue
-            followers = FediFollowing.objects.filter(remote_actor_id=actor_id).count()
-            following = FediFollower.objects.filter(remote_actor_id=actor_id).count()
             local_url = reverse("remote_profile", args=[data["host"], data["username"]])
             results.append(
                 {
@@ -267,8 +265,13 @@ def search_profiles(request, query=None):
                     "display_name": data["display_name"],
                     "avatar_url": data["avatar_url"],
                     "description": data["display_name"],
-                    "followers": followers,
-                    "following": following,
+                    # No count, because this server has no way to know one. What
+                    # stood here was how many rows here name that account, and
+                    # an account with two thousand followers on its own server
+                    # was announced as having one — which reads as a dead
+                    # account rather than as an answer we do not have. The
+                    # figure their server publishes is a walk to fetch, and a
+                    # page of results would be a walk per row.
                     "url": local_url,
                     "handle": f"@{data['username']}@{data['host']}",
                     "is_local": False,
@@ -305,8 +308,6 @@ def search_profiles(request, query=None):
                     "display_name": display_name or username,
                     "avatar_url": avatar_url,
                     "description": display_name or "",
-                    "followers": 0,
-                    "following": 0,
                     "url": reverse("remote_profile", args=[discovered_host, username]),
                     "handle": f"@{username}@{discovered_host}",
                     "is_local": False,

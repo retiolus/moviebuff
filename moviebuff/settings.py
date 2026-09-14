@@ -56,8 +56,22 @@ if DJANGO_ENV == "production":
     # is a promise about every subdomain, made now, including the ones that do
     # not exist yet; the second is close to permanent and needs the other two.
     SECURE_HSTS_SECONDS = 3600
+    # nginx answers port 80 with a 301 today, and this says the same thing from
+    # here so that it holds whatever stands in front of the application
+    # tomorrow. Nothing in this repository can check that proxy, and a request
+    # that reaches gunicorn in the clear — a rule dropped, a second vhost, a
+    # container someone points at port 8000 — would otherwise be served.
+    # Django reads the scheme off SECURE_PROXY_SSL_HEADER below, so a request
+    # the proxy already handled is not redirected back at it.
+    SECURE_SSL_REDIRECT = True
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     USE_X_FORWARDED_HOST = True
+    # Both of these are decisions, taken above, and not omissions: a promise
+    # about subdomains that do not exist yet, and a preload list entry that is
+    # close to permanent. Left to warn, they are two lines of noise on every
+    # release check, and a check nobody can read to the end is a check nobody
+    # runs. Drop them from here the day either decision changes.
+    SILENCED_SYSTEM_CHECKS = ["security.W005", "security.W021"]
     CACHES = {
         "default": {
             "BACKEND": "django.core.cache.backends.filebased.FileBasedCache",

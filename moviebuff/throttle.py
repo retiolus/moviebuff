@@ -9,8 +9,8 @@ two differences are arguments; the counting is not, and it lives here so that
 no endpoint has to hold an opinion of its own about how a minute is measured.
 
 What is counted per is the caller's to name, because the callers do not agree
-and should not. The federated inbox, the rating strips and the address lookup
-behind the search box each count per client address, since that is all an
+and should not. The federated inbox, the rating strips, the catalogue search and
+the address lookup behind it each count per client address, since that is all an
 anonymous caller is. A library pull counts per member, because a member's own
 credential and a member's own import are what it spends. The media-server hook
 counts per connection: a member's server sits behind whatever address their

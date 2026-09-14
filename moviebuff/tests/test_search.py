@@ -17,6 +17,7 @@ from django.urls import reverse
 
 from fedi.models import FediActivity, FediRemoteActivity, FediRemoteActor
 from fedi.utils_actor import ensure_activitypub_identity
+from moviebuff.search import SEARCH_RATELIMIT
 from movies.models import Movie
 from movies.services import MAX_ALTERNATIVE_TITLES
 
@@ -166,6 +167,28 @@ class SearchResultsTests(TestCase):
         _, _, second_lookup = self.search()
 
         self.assertEqual(second_lookup.call_count, 0)
+
+    def test_a_client_sweeping_words_is_stopped_before_it_spends_the_key(self):
+        # The budget is over a minute and a reader never reaches it; a robot
+        # working through a word list does so in seconds, and every search it
+        # makes is a fresh one — a call for the list, and one per movie shown.
+        for _ in range(SEARCH_RATELIMIT):
+            self.search()
+
+        response, connector, _ = self.search()
+
+        connector.return_value.search_multi.assert_not_called()
+        self.assertContains(response, "Too many searches at once")
+        self.assertEqual(list(response.context["page_obj"].object_list), [])
+
+    def test_a_reader_searching_is_never_the_one_stopped(self):
+        for _ in range(SEARCH_RATELIMIT - 1):
+            self.search()
+
+        response, connector, _ = self.search()
+
+        connector.return_value.search_multi.assert_called_once()
+        self.assertContains(response, "Fight Club")
 
     def test_a_person_hit_is_dropped(self):
         with_person = [*MULTI_RESULTS, {"media_type": "person", "id": 9, "name": "Nobody"}]

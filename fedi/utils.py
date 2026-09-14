@@ -1106,7 +1106,20 @@ def enqueue_fanout(activity: FediActivity) -> int:
             except Exception as exc:  # pragma: no cover - delivery errors
                 log_evt("fanout.enqueue.error", follower_id=f.id, error=str(exc))
         else:
-            delivery = FediDelivery.objects.create(activity=activity, follower=f)
+            # An edit fans its activity out again, and the row for the pair is
+            # already there. It is reset rather than joined by a twin: what it
+            # records is whether this note has reached this follower, and the
+            # send about to happen is what now answers that.
+            delivery, _ = FediDelivery.objects.update_or_create(
+                activity=activity,
+                follower=f,
+                defaults={
+                    "status": FediDelivery.QUEUED,
+                    "retry_count": 0,
+                    "next_backoff_s": None,
+                    "last_error": "",
+                },
+            )
             try:
                 from .tasks import deliver_activity
 
