@@ -23,6 +23,7 @@ from fedi.utils import (
     enqueue_fanout,
     should_publish_event,
 )
+from moviebuff.shelf_rows import swept_up_in_a_bigger_deletion
 
 from .models import Watched, Watchlist
 
@@ -293,13 +294,15 @@ def watchlist_added(sender, instance, created, **kwargs):
 
 
 @receiver(post_delete, sender=Watchlist)
-def watchlist_destroyed(sender, instance, **kwargs):
+def watchlist_destroyed(sender, instance, origin=None, **kwargs):
     """Take the note down with a list entry that was a slip.
 
     Only a destroyed row reaches here — the member changed their mind within the
     hour, or asked outright for the post to go. A film taken off a list they had
     really kept marks the row instead, and fires nothing.
     """
+    if swept_up_in_a_bigger_deletion(instance, origin):
+        return
     note_id = getattr(instance, "ap_object_id", "")
     if not note_id:
         return
@@ -353,7 +356,9 @@ def watched_events(sender, instance, created, **kwargs):
 
 
 @receiver(post_delete, sender=Watched)
-def watched_deleted(sender, instance, **kwargs):
+def watched_deleted(sender, instance, origin=None, **kwargs):
+    if swept_up_in_a_bigger_deletion(instance, origin):
+        return
     _delete_note(instance.user, getattr(instance, "activity", None), instance.ap_object_id)
 
 

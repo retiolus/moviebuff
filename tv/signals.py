@@ -51,6 +51,7 @@ from fedi.services.tv import (
     tv_tag,
 )
 from fedi.utils import AP_CONTEXT, absolute_url, ap_actor, enqueue_fanout
+from moviebuff.shelf_rows import swept_up_in_a_bigger_deletion
 
 from .models import TvEpisode, TvProgress, TvSeason, TvWatch, TvWatchlist, TvWatchSession
 from .selectors import session_episodes
@@ -372,18 +373,22 @@ def _progress_changed(sender, instance, created, **kwargs):
 
 
 @receiver(post_delete, sender=TvWatchlist)
-def _watchlist_destroyed(sender, instance, **kwargs):
+def _watchlist_destroyed(sender, instance, origin=None, **kwargs):
     """Take the note down with a list entry that was a slip.
 
     Only a destroyed row reaches here. Taking a series off a list one has really
     kept marks the row instead, which fires no receiver at all — see
     :func:`tv.services.retract`.
     """
+    if swept_up_in_a_bigger_deletion(instance, origin):
+        return
     _delete_tv_note(instance.user, instance)
 
 
 @receiver(post_delete, sender=TvProgress)
-def _progress_deleted(sender, instance, **kwargs):
+def _progress_deleted(sender, instance, origin=None, **kwargs):
+    if swept_up_in_a_bigger_deletion(instance, origin):
+        return
     # A counted standing going away is not a retraction — nobody said it, so
     # there is nothing to unsay. Only a member clearing a standing they set
     # themselves takes the note down with it.
@@ -620,7 +625,9 @@ def _watch_wire_state(watch):
 
 
 @receiver(post_delete, sender=TvWatch)
-def _watch_deleted(sender, instance, **kwargs):
+def _watch_deleted(sender, instance, origin=None, **kwargs):
+    if swept_up_in_a_bigger_deletion(instance, origin):
+        return
     _delete_tv_note(instance.user, instance)
     if instance.session_id:
         # The run said "Finished Season 1" to everybody holding it. Taking one of
