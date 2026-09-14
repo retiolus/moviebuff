@@ -1050,6 +1050,15 @@ def enqueue_fanout(activity: FediActivity) -> int:
     # they named.
     if activity.backfilled and activity.type not in WITHDRAWALS:
         return 0
+    # A post that has been taken down is never sent again. A withdrawal rewrites
+    # the row it withdraws — the Delete wears the ``deleted_at`` of the note it
+    # replaces — so this reads the verb and not the column alone, or nothing
+    # would ever be withdrawn at all. What it stops is a later pass over the
+    # table putting a note back on the wire months after its author took it
+    # back, which is how a note deleted on a Sunday was republished to every
+    # follower on the Wednesday, and stood on the mirror for good.
+    if activity.deleted_at and activity.type not in WITHDRAWALS:
+        return 0
     followers = activity.actor.followers.filter(state=FediFollower.ACCEPTED)
     created = 0
     log_evt("fanout.start", ap_id=activity.ap_id, followers=followers.count())
