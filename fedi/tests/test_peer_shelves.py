@@ -145,16 +145,26 @@ class PeerShelfTests(TestCase):
 class PeerTvShelfTests(PeerShelfTests):
     """A show a peer marked is read the same way, and rolls up to the show."""
 
-    def episode_mark(self, show, state, *, season=1, episode=1, day=None):
+    def episode_mark(self, show, state, *, season=1, episode=1, day=None, stands=""):
+        """One episode a peer ticked off, as the note their server publishes.
+
+        ``state`` is the episode's own standing and ``stands`` the series' —
+        two different things, and the shelf is about the second. A peer running
+        older code sends only the first, which is why it is still what a mark
+        without the second is read by.
+        """
+        mark = {
+            "type": "episode",
+            "tmdb_id": show.tmdb_id,
+            "season_number": season,
+            "episode_number": episode,
+        }
+        if stands:
+            mark["stands"] = stands
         obj = {
             "content": "Watched it.",
             "watchState": state,
-            "tv": {
-                "type": "episode",
-                "tmdb_id": show.tmdb_id,
-                "season_number": season,
-                "episode_number": episode,
-            },
+            "tv": mark,
             "tag": [{"type": "TVEpisode", "href": "https://peer.example/tv/1"}],
         }
         if day:
@@ -235,6 +245,38 @@ class PeerTvShelfTests(PeerShelfTests):
 
         self.assertEqual(shelves[WATCHED], [])
         self.assertEqual(shelves[WATCHLIST], [])
+
+    def test_an_evening_on_a_run_still_going_puts_the_series_under_way(self):
+        # The shape a peer actually sends: an episode is atomic, so its own
+        # standing is "complete" whatever the series is doing, and the series'
+        # rides beside it. Read by the episode's alone, every peer who had seen
+        # one episode of a series had that series filed among the finished.
+        show = self.series(106, "Silo")
+        self.episode_mark(show, "complete", episode=4, stands="progress")
+
+        shelves = peer_shelves(self.peer)
+
+        self.assertEqual([card["title"] for card in shelves[WATCHING]], ["Silo"])
+        self.assertEqual(shelves[WATCHED], [])
+
+    def test_an_episode_of_a_series_a_peer_gave_up_on_sits_on_neither_shelf(self):
+        show = self.series(107, "Westworld")
+        self.episode_mark(show, "complete", episode=2, stands="dropped")
+
+        shelves = peer_shelves(self.peer)
+
+        self.assertEqual(shelves[WATCHED], [])
+        self.assertEqual(shelves[WATCHING], [])
+        self.assertEqual(shelves[WATCHLIST], [])
+
+    def test_the_episode_that_finished_a_series_stands_among_what_was_seen(self):
+        show = self.series(108, "Chernobyl")
+        self.episode_mark(show, "complete", episode=5, stands="complete")
+
+        shelves = peer_shelves(self.peer)
+
+        self.assertEqual([card["title"] for card in shelves[WATCHED]], ["Chernobyl"])
+        self.assertEqual(shelves[WATCHING], [])
 
 
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")

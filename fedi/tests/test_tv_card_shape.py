@@ -14,7 +14,9 @@ from django.template.loader import render_to_string
 from django.test import TestCase, override_settings
 from django.utils import translation
 
-from fedi.cards import build_card
+from fedi.cards import NOTE, build_card, note_action
+from fedi.services.movies import WATCHED, WATCHING
+from fedi.services.tv import WIRE_STATE_DISPLAY
 from tv.models import TvEpisode, TvSeason, TvShow
 
 SHOW_TMDB = 1433
@@ -100,6 +102,16 @@ class EpisodeCardTests(TestCase):
         self.episode()
         card = build_card(episode_note(stands="halfway"))
         self.assertEqual(card["state"], "watched")
+
+    def test_the_badge_and_the_shelf_read_one_note_the_same_way(self):
+        # They used to disagree: the badge said a run was under way while the
+        # shelf the very same note filed the series on said it was finished.
+        self.episode()
+        for stands, shelf in (("progress", WATCHING), ("complete", WATCHED), ("dropped", NOTE)):
+            with self.subTest(stands=stands):
+                obj = episode_note(stands=stands)
+                self.assertEqual(build_card(obj)["state"], WIRE_STATE_DISPLAY[stands])
+                self.assertEqual(note_action(obj), shelf)
 
     # --- the chip -------------------------------------------------------------
 
