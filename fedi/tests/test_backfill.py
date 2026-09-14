@@ -133,6 +133,23 @@ class DeliveryTests(TestCase):
 
         self.assertFalse(FediDelivery.objects.exists())
 
+    def test_taking_an_imported_viewing_back_is_announced(self):
+        with backfilling():
+            entry = Watched.objects.create(
+                user=self.user, movie=self.movie, watched_date=timezone.now()
+            )
+        note_id = entry.ap_object_id
+
+        with self.captureOnCommitCallbacks(execute=True):
+            entry.delete()
+
+        # The only half of an imported note that travels. A peer never had it
+        # delivered, but it reads the outbox and holds it all the same, and
+        # nothing else will ever tell it the mark is gone.
+        delivery = FediDelivery.objects.get()
+        self.assertEqual(delivery.activity.type, "Delete")
+        self.assertEqual(delivery.activity.payload["object"], note_id)
+
 
 class TimelineTests(TestCase):
     def setUp(self):

@@ -274,3 +274,65 @@ class TheRowASendAnswersForTests(TestCase):
         mine.refresh_from_db()
         self.assertIsNone(theirs.last_http_status)
         self.assertEqual(mine.status, FediDelivery.SENT)
+
+
+class AWithdrawnPostTests(TestCase):
+    """What has been taken down goes out once, as a withdrawal, and never again.
+
+    A mark withdrawn rewrites its own activity row: the Delete that announces it
+    is the row it deletes, wearing the same ``deleted_at``. So the two facts sit
+    on one row, and anything reading the column alone either never withdraws
+    anything or republishes everything. A repair pass over the table did the
+    second, months after the fact, and the mirror took the note back.
+    """
+
+    def setUp(self):
+        User = get_user_model()
+        self.user = User.objects.create_user(username="alice", password="pwd")
+        self.actor = self.user.fediactor
+        FediFollower.objects.create(
+            actor=self.actor,
+            remote_actor_id="https://remote.example/users/bob",
+            inbox="https://remote.example/users/bob/inbox",
+            state=FediFollower.ACCEPTED,
+        )
+
+    def an_activity(self, **overrides):
+        fields = {
+            "actor": self.actor,
+            "ap_id": "https://example.com/activities/1",
+            "type": "Create",
+            "payload": {"id": "https://example.com/activities/1", "type": "Create"},
+        }
+        fields.update(overrides)
+        return FediActivity.objects.create(**fields)
+
+    def test_a_note_taken_down_is_not_sent_again(self):
+        activity = self.an_activity(deleted_at=timezone.now(), visibility="deleted")
+
+        with patch("fedi.tasks.deliver_activity.delay"):
+            sent = enqueue_fanout(activity)
+
+        self.assertEqual(sent, 0)
+        self.assertFalse(FediDelivery.objects.exists())
+
+    def test_the_withdrawal_itself_still_goes_out(self):
+        activity = self.an_activity(
+            type="Delete",
+            deleted_at=timezone.now(),
+            visibility="deleted",
+            payload={"id": "https://example.com/activities/1", "type": "Delete"},
+        )
+
+        with patch("fedi.tasks.deliver_activity.delay"):
+            sent = enqueue_fanout(activity)
+
+        self.assertEqual(sent, 1)
+
+    def test_a_post_still_standing_is_sent(self):
+        activity = self.an_activity()
+
+        with patch("fedi.tasks.deliver_activity.delay"):
+            sent = enqueue_fanout(activity)
+
+        self.assertEqual(sent, 1)
