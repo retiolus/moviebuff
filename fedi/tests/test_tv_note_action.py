@@ -13,6 +13,13 @@ SHOW_TAG = {
 }
 
 
+EPISODE_TAG = {
+    "type": "TVEpisode",
+    "href": "https://peer.example/tv/1/1/3",
+    "name": "Severance S01E03",
+}
+
+
 def mark(state, *, verb):
     """Return the Note a peer publishes for a show it has put on a shelf."""
     return {
@@ -23,6 +30,25 @@ def mark(state, *, verb):
         "tag": [SHOW_TAG],
         "watchState": state,
     }
+
+
+def episode(stands):
+    """Return the Note a peer publishes for one episode ticked off on its own.
+
+    An episode is atomic, so ``watchState`` is "complete" whatever the series is
+    doing; where the series stands is what ``tv.stands`` carries beside it.
+    """
+    obj = {
+        "id": "https://peer.example/notes/2",
+        "type": "Note",
+        "content": 'Watched <a href="https://peer.example/tv/1">Severance S01E03</a>.',
+        "tv": {"type": "episode", "tmdb_id": 95396, "season_number": 1, "episode_number": 3},
+        "tag": [EPISODE_TAG],
+        "watchState": "complete",
+    }
+    if stands:
+        obj["tv"]["stands"] = stands
+    return obj
 
 
 class TvNoteActionTests(TestCase):
@@ -58,6 +84,33 @@ class TvNoteActionTests(TestCase):
         }
 
         self.assertEqual(note_action(obj), WATCHED)
+
+
+class EpisodeMarkTests(TestCase):
+    """What a shelf holds is the series, not the half-hour of it watched."""
+
+    def test_an_episode_of_a_run_still_going_files_the_series_under_way(self):
+        # It used to land among the things they had finished. An episode's own
+        # standing is "complete" by the fact of the note existing, and that was
+        # the whole of what this read — so every peer who had seen one episode
+        # of a series had that series filed as watched.
+        self.assertEqual(note_action(episode("progress")), WATCHING)
+
+    def test_an_episode_of_a_series_they_gave_up_on_sits_on_neither_shelf(self):
+        self.assertEqual(note_action(episode("dropped")), NOTE)
+
+    def test_the_episode_that_finished_a_series_is_a_viewing(self):
+        self.assertEqual(note_action(episode("complete")), WATCHED)
+
+    def test_a_note_that_says_nothing_of_the_series_answers_for_the_episode(self):
+        # Every server that is not one of ours, and every note of ours written
+        # before the field existed: the episode's own standing is all there is.
+        self.assertEqual(note_action(episode("")), WATCHED)
+
+    def test_a_standing_this_server_does_not_know_is_ignored(self):
+        # Remote data, read as remote data — and the fallback is the same one a
+        # note carrying no standing at all gets.
+        self.assertEqual(note_action(episode("halfway")), WATCHED)
 
 
 class StoredMarkTests(TestCase):

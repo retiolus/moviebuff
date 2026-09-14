@@ -95,6 +95,20 @@ _SHELF_ACTIONS = {
 _MOVIE_SHELF_ACTIONS = {**_SHELF_ACTIONS, WIRE_PROGRESS: WATCHED}
 
 
+def tv_standing(obj: dict) -> str:
+    """Return where the series a TV mark is about stands, in the wire's words.
+
+    An episode is atomic — watched by the fact of the note existing — so its own
+    ``watchState`` is always "complete" and says nothing about the series it
+    belongs to. Both things that speak of a series rather than of its parts, the
+    shelf a mark files it on and the badge a card puts beside its name, need the
+    series' standing, and that is what a note carries in ``tv.stands``. A note
+    from a server that says no such thing answers with the subject's own, which
+    is all it ever had.
+    """
+    return stands_of(obj) or watch_state_of(obj)
+
+
 def note_action(obj: dict) -> str:
     """Return what the note records: a viewing, a watchlist entry, or neither.
 
@@ -102,9 +116,14 @@ def note_action(obj: dict) -> str:
     there rather than out of its sentence: "Want to watch Severance" contains
     neither of the words the sentence is searched for, so every show a peer
     meant to watch was filed as neither.
+
+    What lands on a shelf is the series, so it is the series' standing that
+    decides which — see :func:`tv_standing`. An evening spent on episode three
+    of a run still going puts the series among the things under way, exactly as
+    ticking that episode off here does.
     """
     if is_tv_note(obj):
-        return _SHELF_ACTIONS.get(watch_state_of(obj), NOTE)
+        return _SHELF_ACTIONS.get(tv_standing(obj), NOTE)
     declared = obj.get(ACTION_FIELD)
     if isinstance(declared, str) and declared.lower() in KNOWN_ACTIONS:
         return declared.lower()
@@ -533,10 +552,9 @@ def _tv_card(
         }
 
     # What the badge qualifies is the title on the card, and a TV card names the
-    # series at every level. An episode's own standing is beside the point there
-    # — it is watched by the fact of the note existing — so where the note says
-    # how the series is going, that is what is shown.
-    state = WIRE_STATE_DISPLAY.get(stands_of(obj) or watch_state_of(obj), "")
+    # series at every level — the same reading the shelf this mark is filed on
+    # is picked by, so the two cannot say different things about one note.
+    state = WIRE_STATE_DISPLAY.get(tv_standing(obj), "")
     rating = rating_of(obj)
     review = note_review(obj)
     watched_date = note_watched_date(obj)

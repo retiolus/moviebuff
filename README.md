@@ -34,7 +34,9 @@ A viewing logged here is an ordinary post — it travels, and it stays yours.
   series and opens the series; the chip beside it says which season or which
   episode and opens that; the badge says how the series is going, because the
   title is what it sits next to — an episode of a show still running is not a
-  show somebody finished.
+  show somebody finished. The shelf that mark files the series on says the same
+  thing: an evening spent on a run still going puts it among what somebody is
+  watching, on their page here exactly as on their page at home.
 - **A calendar of what is coming.** A tab on your own library, and the one
   reading of your shelves rather than another shelf: the episodes of the series
   you are in the middle of and the films you are waiting for, as an agenda of
