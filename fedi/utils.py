@@ -1028,13 +1028,27 @@ def save_activity(actor, type_: str, payload: dict, visibility: str = "public") 
     return rec
 
 
+# What an activity says when it takes something back rather than announces it.
+# A record written by an import is delivered to nobody, but it is served: it sits
+# in the member's outbox, and a peer that walks one holds a copy of it. These are
+# the only words that can ever tell that peer the thing is gone, so they go out
+# whatever wrote what they name.
+WITHDRAWALS = frozenset({"Delete", "Remove", "Undo"})
+
+
 def enqueue_fanout(activity: FediActivity) -> int:
     """Crée les ``FediDelivery`` pour chaque follower ``ACCEPTED`` et lance l'envoi."""
     # A note written by an import is a record, not an announcement, and a decade
     # of viewings delivered at once would flood every follower's feed. The guard
     # sits here, at the one place they all pass through, rather than at each of
     # the callers that decide whether to publish. See :mod:`fedi.backfill`.
-    if activity.backfilled:
+    #
+    # A withdrawal is not an announcement and is never held back by it. An
+    # imported mark taken back used to leave its note standing for ever on every
+    # server that had read the outbox — the one server here that mirrors another
+    # was holding four such notes, months after their films had left the shelves
+    # they named.
+    if activity.backfilled and activity.type not in WITHDRAWALS:
         return 0
     followers = activity.actor.followers.filter(state=FediFollower.ACCEPTED)
     created = 0
