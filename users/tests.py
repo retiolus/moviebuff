@@ -360,8 +360,9 @@ class ProfileSearchTests(TestCase):
         self.assertNotContains(resp, 'target="_blank"')
         self.assertTrue(FediRemoteActor.objects.filter(id=actor_id).exists())
 
+    @patch("fedi.utils.dialling.get")
     @patch("requests.get")
-    def test_search_fetches_unknown_remote_profile(self, mock_get):
+    def test_search_fetches_unknown_remote_profile(self, mock_get, mock_dial):
         jrd = {
             "links": [
                 {
@@ -390,6 +391,9 @@ class ProfileSearchTests(TestCase):
             raise AssertionError(f"unexpected url {url}")
 
         mock_get.side_effect = side_effect
+        # WebFinger is asked by name, the actor at the address that was checked
+        # for it — two doors out of this server, and the answer is the same.
+        mock_dial.side_effect = side_effect
         url = reverse("search")
         with resolving_publicly():
             resp = self.client.get(url, {"q": "@alice@remote.example"})
