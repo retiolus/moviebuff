@@ -443,6 +443,36 @@ class ProfileSearchTests(TestCase):
         self.assertNotIn("gravatar.com", resp.content.decode())
         self.assertContains(resp, "bi-person-circle")
 
+    def test_a_remote_account_is_given_no_follower_count(self):
+        # What used to be printed was how many rows here name that account —
+        # one, most often. An account with two thousand followers on its own
+        # server was announced as having one, which reads as a dead account.
+        FediFollower.objects.create(
+            actor=self.user.fediactor,
+            remote_actor_id="https://remote.example/actors/alice",
+            inbox="https://remote.example/inbox",
+        )
+
+        resp = self.client.get(reverse("search"), {"q": "@alice@remote.example"})
+
+        self.assertContains(resp, reverse("remote_profile", args=["remote.example", "alice"]))
+        self.assertNotContains(resp, "follower")
+        # The two were the wrong way round as well: this row is somebody here
+        # following alice, and it was printed as alice following somebody.
+        self.assertNotContains(resp, "1 following")
+
+    def test_an_account_held_here_still_says_how_many_it_has(self):
+        FediFollower.objects.create(
+            actor=self.user.fediactor,
+            remote_actor_id="https://remote.example/actors/alice",
+            inbox="https://remote.example/inbox",
+            state=FediFollower.ACCEPTED,
+        )
+
+        resp = self.client.get(reverse("search"), {"q": "@carol"})
+
+        self.assertContains(resp, "1 follower")
+
 
 @override_settings(
     ACTIVITYPUB_ENABLED=True,

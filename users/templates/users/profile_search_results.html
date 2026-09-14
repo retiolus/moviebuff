@@ -35,10 +35,15 @@ the tab and "Profile Results" on the page, for a link the bar called "Search".
         <div class="min-w-0">
             <a class="link-body-emphasis fw-semibold" href="{{ prof.url }}">{{ prof.display_name }}</a>
             <div class="text-secondary small">{{ prof.handle }}</div>
+            {% comment %}Counted only for an account held here. Another
+            server's figures are that server's to publish, and asking it for
+            them is a walk per row of this page.{% endcomment %}
+            {% if prof.is_local %}
             <div class="text-secondary small">
                 {% blocktranslate count counter=prof.followers %}{{ counter }} follower{% plural %}{{ counter }} followers{% endblocktranslate %} ·
                 {% blocktranslate count counter=prof.following %}{{ counter }} following{% plural %}{{ counter }} following{% endblocktranslate %}
             </div>
+            {% endif %}
         </div>
     </li>
     {% endfor %}
