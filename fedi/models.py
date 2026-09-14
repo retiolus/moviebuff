@@ -107,6 +107,16 @@ class FediFollowing(models.Model):
 
     class Meta:
         ordering = ["-created_at", "-pk"]
+        constraints = [
+            # Following somebody is a yes or a no, not a count. Two clicks
+            # landing together each read no row and each wrote one, and the
+            # second sent the peer a Follow it had already answered — with an
+            # id of its own, so the Undo that a later unfollow references names
+            # only one of the two and the peer keeps the other.
+            models.UniqueConstraint(
+                fields=["actor", "remote_actor_id"], name="fedi_following_unique_per_target"
+            ),
+        ]
 
     def __str__(self):
         return f"{self.remote_actor_id} ({self.state})"

@@ -68,11 +68,18 @@ def create_following(actor: FediActor, target_actor_id: str) -> FediFollowing | 
             pass
         return following
 
-    following, _ = FediFollowing.objects.get_or_create(actor=actor, remote_actor_id=target_actor_id)
+    # The id is minted once and reused across retries, because the Undo that may
+    # follow has to reference this exact Follow (ActivityPub §6.10). It is
+    # written as the row is born, so that two clicks landing together — one
+    # creating the row, one finding it — send the peer the same Follow rather
+    # than two bearing different ids, of which an Undo could only ever name one.
+    following, _ = FediFollowing.objects.get_or_create(
+        actor=actor,
+        remote_actor_id=target_actor_id,
+        defaults={"follow_ap_id": f"{actor.actor_id}/follows/{uuid.uuid4()}"},
+    )
     following.state = FediFollowing.PENDING
     following.last_error = ""
-    # The id is minted once and reused across retries, because the Undo that may
-    # follow has to reference this exact Follow (ActivityPub §6.10).
     if not following.follow_ap_id:
         following.follow_ap_id = f"{actor.actor_id}/follows/{uuid.uuid4()}"
     following.save(update_fields=["state", "follow_ap_id", "last_error", "updated_at"])
