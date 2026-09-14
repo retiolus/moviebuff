@@ -3,6 +3,7 @@
 import json
 from unittest.mock import patch
 
+from django.core.cache import cache
 from django.test import RequestFactory, TestCase, override_settings
 
 from fedi.models import (
@@ -23,6 +24,7 @@ AS_PUBLIC = "https://www.w3.org/ns/activitystreams#Public"
 )
 class SharedInboxRoutingTests(TestCase):
     def setUp(self):
+        cache.clear()
         from django.contrib.auth import get_user_model
 
         User = get_user_model()
@@ -223,9 +225,7 @@ class SharedInboxRoutingTests(TestCase):
         # Two accounts follow the sender, so one post reaches two inboxes. It
         # must still count once, or a peer locks itself out on its own audience.
         from django.contrib.auth import get_user_model
-        from django.core.cache import cache
 
-        cache.clear()
         User = get_user_model()
         other = User.objects.create_user(username="bea", password="pwd")
         for actor in (self.user.fediactor, other.fediactor):

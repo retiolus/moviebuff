@@ -4,6 +4,7 @@ import json
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.test import RequestFactory, TestCase, override_settings
 
 from fedi.models import (
@@ -28,6 +29,7 @@ AP_CT = 'application/ld+json; profile="https://www.w3.org/ns/activitystreams"'
 )
 class InboxActorBindingTests(TestCase):
     def setUp(self):
+        cache.clear()
         User = get_user_model()
         self.user = User.objects.create_user(username="alice", password="pwd")
         profile = self.user.userprofile
