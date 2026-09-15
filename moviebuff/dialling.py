@@ -86,21 +86,25 @@ class _CheckedAdapter(HTTPAdapter):
 def session(addresses) -> requests.Session:
     """Return a session whose every connection goes to one of ``addresses``.
 
-    For a caller making several requests of one server — a library read a page
-    at a time — where re-checking the name between pages would be asking the
-    question this module exists to stop asking twice.
+    The pinning itself, for a caller that wants to hold it: one server, several
+    requests, and the name asked about none of them.
     """
     dialling = requests.Session()
     dialling.mount("https://", _CheckedAdapter(addresses))
     return dialling
 
 
-def get(url: str, addresses, **kwargs) -> requests.Response:
-    """GET ``url``, dialling ``addresses`` rather than resolving its name again.
+def request(method: str, url: str, *, addresses, **kwargs) -> requests.Response:
+    """Make one request of any verb, dialling ``addresses`` instead of the name.
 
-    A session of its own for each fetch, the way ``requests.get`` makes one:
-    the addresses belong to this one call, and a pool kept between calls would
-    hand them to the next.
+    A session of its own for each call, the way ``requests.request`` makes one:
+    the addresses belong to this call, and a pool kept between calls would hand
+    them to whatever the name means by then.
     """
     with session(addresses) as dialling:
-        return dialling.get(url, **kwargs)
+        return dialling.request(method, url, **kwargs)
+
+
+def get(url: str, addresses, **kwargs) -> requests.Response:
+    """GET ``url``, dialling ``addresses`` rather than resolving its name again."""
+    return request("GET", url, addresses=addresses, **kwargs)

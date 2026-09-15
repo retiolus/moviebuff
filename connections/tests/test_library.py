@@ -27,6 +27,8 @@ from connectors.jellyfin_connector import (
 )
 
 AN_ADDRESS = "https://jellyfin.example.org"
+# Where that name was judged to live, which is what the connector dials.
+WHERE_IT_LIVES = ["93.184.216.34"]
 
 
 class _Raw:
@@ -66,7 +68,7 @@ def answering(*responses):
         return given[min(len(call.calls) - 1, len(given) - 1)]
 
     call.calls = []
-    return patch.object(jellyfin_connector.requests, "request", side_effect=call), call
+    return patch.object(jellyfin_connector.dialling, "request", side_effect=call), call
 
 
 def a_page(*items):
@@ -77,7 +79,9 @@ def a_page(*items):
 def a_connector():
     # The guard is pinned in test_address; what is under test here is what
     # happens after an address has already been allowed through.
-    with patch.object(jellyfin_connector, "safe_base_url", return_value=AN_ADDRESS):
+    with patch.object(
+        jellyfin_connector, "checked_base_url", return_value=(AN_ADDRESS, WHERE_IT_LIVES)
+    ):
         return JellyfinConnector(AN_ADDRESS, "a-key")
 
 

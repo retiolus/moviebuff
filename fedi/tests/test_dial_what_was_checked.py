@@ -103,7 +103,7 @@ class ANameIsAskedOnceTests(TestCase):
 
 
 @override_settings(ACTIVITYPUB_DOMAIN="https://example.com", ACTIVITYPUB_USER_AGENT="MovieBuff")
-class EveryDoorIsJudgedTests(TestCase):
+class TwoFetchesThatNeverAskedTests(TestCase):
     """The two fetches that used to dial a name nobody had judged at all.
 
     A collection page and a refreshed IRI are both addresses this server was
@@ -111,6 +111,12 @@ class EveryDoorIsJudgedTests(TestCase):
     where they came from: the host had vouched for itself. Where a host resolves
     is a separate question, and one that is only answered at the moment it is
     asked.
+
+    Not every door on this server is judged even so. WebFinger and NodeInfo are
+    still dialled by the name in a handle — and NodeInfo follows the address the
+    document it just read names — and an activity is still posted to whatever a
+    peer calls its inbox. Those are their own decisions, and none of them is
+    made here.
     """
 
     def test_a_collection_page_is_dialled_at_the_address_it_was_judged_at(self):

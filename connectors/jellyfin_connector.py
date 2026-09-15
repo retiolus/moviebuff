@@ -7,8 +7,9 @@ chosen by somebody outside it. That matters because MovieBuff runs on a public
 VPS, where the addresses worth reaching are not out on the internet at all: they
 are the machine itself, the container network beside it, and the cloud provider's
 metadata service one hop away. A url arriving here is therefore not a string, it
-is a claim, and :func:`safe_base_url` is where the claim is settled before the
-connector will carry it anywhere.
+is a claim, and :func:`checked_base_url` is where the claim is settled before the
+connector will carry it anywhere: it hands back the address as every request will
+be glued to it, and the addresses those requests will be dialled at.
 
 Settling it means refusing anything that is not ``https`` — the member's own
 access token travels with every request — and then resolving the name and
@@ -30,18 +31,19 @@ owns a name can point it at a nameserver that never replies and hold a worker pe
 press. What bounds that is :data:`RESOLVE_SECONDS`: the lookup cannot be
 cancelled, but waiting for it can be given up on.
 
-What the guard does not settle is the name being answered twice. It resolves,
-judges, and then :mod:`requests` resolves again when the request goes out, so a
-name whose records change between the two is a name the check saw one address of
-and the socket another. Two things stand behind it and are the reason this is a
-narrow hole rather than the usual one: ``https`` is required, so nothing that
-speaks plain — the metadata service among them — can be reached at all, and
-certificates are verified, so an internal listener answering in place of the
-member's server presents a name that is not the one asked for and the request
-fails. What is left is how long the failure takes, which is a way of learning
-which ports are open and nothing more, and the caller's own budget is what bounds
-that. Closing it properly means pinning the address that was judged onto the
-connection that is made, which is a transport of our own rather than a check.
+The name is asked once, and once is the point. Resolving to judge it and then
+letting :mod:`requests` resolve it again on the way out would leave the check
+holding one address and the socket another, which is the whole of DNS rebinding:
+a name is only public at the moment somebody looks. So the addresses that were
+judged are carried onto the connection itself through
+:mod:`moviebuff.dialling`, and every request made here goes to one of them, in
+the order the resolver gave them. The name stays on the request for everything
+else — the ``Host`` header a reverse proxy routes on, the SNI, and the name the
+certificate is matched against — so the two guards that already stood behind this
+still do: ``https`` is required, so nothing that speaks plain, the metadata
+service included, is reachable at all, and certificates are verified, so an
+internal listener answering in the member's place presents a name that is not the
+one asked for.
 
 What leaves here on failure is an :class:`UnreachableServer` carrying one plain
 English sentence a member can act on — the address is wrong, the token was
@@ -75,6 +77,8 @@ import time
 from urllib.parse import urlencode, urlparse
 
 import requests
+
+from moviebuff import dialling
 
 # Jellyfin is usually a small machine at the end of a domestic uplink, so it is
 # given rather more patience to answer than a commercial API would get.
@@ -287,13 +291,17 @@ def _written_address(host: str) -> _Address | None:
         return None
 
 
-def _refuse_unreachable(host: str, port: int) -> None:
-    """Refuse a host that names this machine or the network around it.
+def _reachable_addresses(host: str, port: int) -> list[str]:
+    """Return the addresses this host may be dialled at, or refuse the host.
 
     A bare address is judged as written, with no lookup to do. A name is judged
     on all of its records rather than the one that happens to be tried first,
     since a name answering with a public address and a private one is a name
     whose private answer can be served to us on the request that counts.
+
+    They come back rather than being thrown away because judging a name and then
+    dialling it are two questions, and the resolver is free to answer them
+    differently. What is dialled is what was judged — see :mod:`moviebuff.dialling`.
     """
     written = _written_address(host)
     addresses = [written] if written is not None else _resolved_addresses(host, port)
@@ -303,10 +311,19 @@ def _refuse_unreachable(host: str, port: int) -> None:
                 f"The address {host} points at a private network that this server cannot reach, "
                 "so a media server it can import from has to be one reachable from the internet."
             )
+    return [str(address) for address in addresses]
 
 
 def safe_base_url(url: str) -> str:
     """Return the address a member gave, normalised, or refuse to carry it.
+
+    For a form, which has a field to put the refusal next to and nothing to dial.
+    """
+    return checked_base_url(url)[0]
+
+
+def checked_base_url(url: str) -> tuple[str, list[str]]:
+    """Return the address a member gave, normalised, and where it may be dialled.
 
     What comes back is the scheme, the host and the port as written, keeping any
     path — Jellyfin behind a reverse proxy commonly lives under ``/jellyfin`` —
@@ -335,13 +352,13 @@ def safe_base_url(url: str) -> str:
         raise UnreachableServer(
             "That address names no server, so give the host and port of your media server."
         )
-    _refuse_unreachable(host, port or (443 if parsed.scheme == "https" else 80))
+    addresses = _reachable_addresses(host, port or (443 if parsed.scheme == "https" else 80))
     # A resolved IPv6 host comes back from urlparse without its brackets, and the
     # colons in it would be read as a port if they went back in bare.
     netloc = f"[{host}]" if ":" in host else host
     if port:
         netloc = f"{netloc}:{port}"
-    return f"{parsed.scheme}://{netloc}{parsed.path.rstrip('/')}"
+    return f"{parsed.scheme}://{netloc}{parsed.path.rstrip('/')}", addresses
 
 
 def _too_much() -> str:
@@ -411,7 +428,7 @@ class JellyfinConnector:
         version: str = CLIENT_VERSION,
         timeout=DEFAULT_TIMEOUT,
     ):
-        self.base_url = safe_base_url(base_url)
+        self.base_url, self.addresses = checked_base_url(base_url)
         self.token = (token or "").strip()
         self.device = device or CLIENT_NAME
         self.device_id = device_id or CLIENT_NAME
@@ -688,9 +705,10 @@ class JellyfinConnector:
         if deadline is None:
             deadline = time.monotonic() + TOTAL_SECONDS
         try:
-            with requests.request(
+            with dialling.request(
                 method,
                 url,
+                addresses=self.addresses,
                 headers=headers,
                 json=body,
                 timeout=self.timeout,
