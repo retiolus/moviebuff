@@ -400,6 +400,11 @@ WEBPUSH_ENABLED = bool(WEBPUSH_PUBLIC_KEY and WEBPUSH_PRIVATE_KEY)
 WEBPUSH_TTL = env.int("WEBPUSH_TTL", default=86400)
 
 # Celery configuration
+# The suite is held to AGENTS.md §10 by the runner rather than by good manners:
+# a test that reaches the network fails naming the host it wanted. See
+# moviebuff/test_runner.py.
+TEST_RUNNER = "moviebuff.test_runner.NoNetworkRunner"
+
 if DJANGO_ENV == "test":
     CELERY_BROKER_URL = env("CELERY_BROKER_URL", default="memory://")
     CELERY_RESULT_BACKEND = env("CELERY_RESULT_BACKEND", default="cache+memory://")
