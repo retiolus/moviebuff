@@ -83,6 +83,18 @@ class _CheckedAdapter(HTTPAdapter):
         return pool
 
 
+def session(addresses) -> requests.Session:
+    """Return a session whose every connection goes to one of ``addresses``.
+
+    For a caller making several requests of one server — a library read a page
+    at a time — where re-checking the name between pages would be asking the
+    question this module exists to stop asking twice.
+    """
+    dialling = requests.Session()
+    dialling.mount("https://", _CheckedAdapter(addresses))
+    return dialling
+
+
 def get(url: str, addresses, **kwargs) -> requests.Response:
     """GET ``url``, dialling ``addresses`` rather than resolving its name again.
 
@@ -90,6 +102,5 @@ def get(url: str, addresses, **kwargs) -> requests.Response:
     the addresses belong to this one call, and a pool kept between calls would
     hand them to the next.
     """
-    with requests.Session() as session:
-        session.mount("https://", _CheckedAdapter(addresses))
-        return session.get(url, **kwargs)
+    with session(addresses) as dialling:
+        return dialling.get(url, **kwargs)
