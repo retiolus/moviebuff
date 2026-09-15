@@ -242,6 +242,18 @@ class ASeriesSaysWhereTheyHaveGotToTests(CircleTestCase):
             TvEpisode.objects.create(season=self.season, episode_number=n) for n in (1, 5)
         ]
 
+    def _stood(self, peer, episode, stands, published):
+        """Store a peer's mark of an episode, carrying where the series stands."""
+        self.counter += 1
+        return FediRemoteTvReview.objects.create(
+            ap_id=f"{peer.id}/notes/{self.counter}",
+            remote_actor=peer,
+            episode=episode,
+            watch_state="complete",
+            stands=stands,
+            published=published,
+        )
+
     def test_the_furthest_episode_somebody_marked_is_the_line_beside_them(self):
         bob = self.follow(self._member("bob"))
         for episode in self.episodes:
@@ -306,6 +318,43 @@ class ASeriesSaysWhereTheyHaveGotToTests(CircleTestCase):
         # Still the furthest they got — giving up is where they stand, not how
         # far they went.
         self.assertEqual(row["reached"], "S02E05")
+
+    def test_the_mark_published_last_is_where_the_series_stands(self):
+        # A collection is read newest first, so backfilling a peer files their
+        # oldest mark under the highest id. Reading the row stored last had
+        # somebody who gave up and came back to finish still abandoning it.
+        carol = self.peer("carol")
+        now = timezone.now()
+        self._stood(carol, self.episodes[1], "complete", now)
+        self._stood(carol, self.episodes[0], "dropped", now - datetime.timedelta(days=30))
+
+        self.assertEqual(self.states(self.show), {"@carol@peer.example": "watched"})
+
+    def test_a_mark_naming_no_moment_stands_behind_one_that_does(self):
+        # Notes written before a mark carried the moment it was published: the
+        # dated one is the only one that can be placed, so it is the one read.
+        carol = self.peer("carol")
+        self._stood(carol, self.episodes[1], "complete", timezone.now())
+        self._stood(carol, self.episodes[0], "dropped", None)
+
+        self.assertEqual(self.states(self.show), {"@carol@peer.example": "watched"})
+
+    def test_marks_naming_no_moment_at_all_leave_the_last_stored_standing(self):
+        carol = self.peer("carol")
+        self._stood(carol, self.episodes[1], "complete", None)
+        self._stood(carol, self.episodes[0], "dropped", None)
+
+        self.assertEqual(self.states(self.show), {"@carol@peer.example": "dropped"})
+
+    def test_two_marks_naming_the_same_instant_leave_the_last_stored_standing(self):
+        # Neither was published after the other, so nothing but the order they
+        # were written in is left to settle it.
+        carol = self.peer("carol")
+        instant = timezone.now()
+        self._stood(carol, self.episodes[1], "complete", instant)
+        self._stood(carol, self.episodes[0], "dropped", instant)
+
+        self.assertEqual(self.states(self.show), {"@carol@peer.example": "dropped"})
 
     def test_what_a_peer_said_about_the_series_outranks_an_aside_on_an_episode(self):
         carol = self.peer("carol")

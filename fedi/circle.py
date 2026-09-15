@@ -36,8 +36,8 @@ from datetime import UTC, date, datetime, time
 from operator import itemgetter
 from statistics import fmean
 
-from django.db.models import F, Max
-from django.db.models.functions import Coalesce
+from django.db.models import F, Max, Window
+from django.db.models.functions import Coalesce, RowNumber
 
 from fedi.cards import local_author, remote_author
 from fedi.models import (
@@ -378,17 +378,26 @@ def _gave_up(standing, subject, ids):
     under = _under(subject)
     if under is None:
         return
-    # The last mark stored, one per account: the same fold every other reading of
-    # a peer makes, and the one query it costs whatever they have marked.
+    # The mark published last, one per account, and still the one query it costs
+    # whatever they have marked. Not the last one stored: a collection is read
+    # newest first, so backfilling a peer files their oldest mark under the
+    # highest id, and a series somebody gave up on and came back to finish read
+    # here as abandoned. A mark carrying no moment — a note written before marks
+    # carried one — sorts behind every dated one, and of two marks naming the
+    # same instant the row stored last settles it.
     latest = (
         FediRemoteTvReview.objects.filter(remote_actor_id__in=ids, **under)
         .exclude(stands="")
-        .order_by()
-        .values("remote_actor_id")
-        .annotate(newest=Max("id"))
-        .values("newest")
+        .annotate(
+            rank=Window(
+                expression=RowNumber(),
+                partition_by=F("remote_actor_id"),
+                order_by=(F("published").desc(nulls_last=True), F("pk").desc()),
+            )
+        )
+        .filter(rank=1)
     )
-    for row in FediRemoteTvReview.objects.filter(id__in=latest).values("remote_actor_id", "stands"):
+    for row in latest.values("remote_actor_id", "stands"):
         held = standing.setdefault(row["remote_actor_id"], _held("", None))
         if not held["state"]:
             held["state"] = WIRE_STATE_DISPLAY.get(row["stands"], "")
