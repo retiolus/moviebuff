@@ -1,4 +1,6 @@
-"""The test runner that holds the suite to its own rule: no network in tests.
+"""The test runner that holds the suite to its own rules.
+
+The first is that there is no network in tests.
 
 ``AGENTS.md`` §10 has always said it, and saying it was all that enforced it. A
 suite that reaches out fails differently on a laptop, on a server and on a
@@ -16,6 +18,20 @@ waiting out a timeout.
 
 What stays open is the loopback: the database, the live test server, and
 anything else this machine says to itself.
+
+The second is that a test begins where every other test began. The cache is
+process-wide and outlives the transaction a test is rolled back by, so a key
+written in one module is still sitting there in the next — and what reads it is
+rarely a value a test asserts on. It is a guard: the debounce deciding whether a
+mark is published a second time, the cooldown deciding whether opening a
+calendar queues a pass over the shelves, a spent rate-limit budget. Inherited,
+they say no, and nothing fails: the run simply stops exercising the branch the
+test was written for, and which branch it takes depends on what ran before it.
+
+A suite can defend itself by clearing the cache in its own ``setUp``, and
+several here do, but that is a rule kept by whoever remembers it and paid for by
+every suite that does not. So it is kept here instead, once, for every test
+written and every test yet to be written.
 """
 
 from __future__ import annotations
@@ -23,6 +39,8 @@ from __future__ import annotations
 import ipaddress
 import socket
 
+from django.core.cache import caches
+from django.test import SimpleTestCase
 from django.test.runner import DiscoverRunner
 
 # Names that mean this machine. Anything else is somebody else.
@@ -40,6 +58,12 @@ class NoNetworkError(socket.gaierror):
     """
 
 
+def _empty_caches() -> None:
+    """Throw away everything the caches this process has opened are holding."""
+    for cache in caches.all(initialized_only=True):
+        cache.clear()
+
+
 def _is_ours(host) -> bool:
     """Whether ``host`` is this machine, by name or by address."""
     name = str(host).strip("[]").lower()
@@ -52,7 +76,7 @@ def _is_ours(host) -> bool:
 
 
 class NoNetworkRunner(DiscoverRunner):
-    """The project's runner: the suite may talk to itself and to nobody else."""
+    """The project's runner: the suite talks to itself alone, and inherits nothing."""
 
     def setup_test_environment(self, **kwargs):
         super().setup_test_environment(**kwargs)
@@ -69,6 +93,20 @@ class NoNetworkRunner(DiscoverRunner):
         self._resolver = resolve
         socket.getaddrinfo = resolving
 
+        # Every Django test case is run through this one call, which is what
+        # makes the rule hold for a suite that has never heard of it. Later than
+        # setUpClass, so what a class primes once does not reach its second
+        # test; earlier than setUp, so what a test primes for itself stands.
+        run = SimpleTestCase.__call__
+
+        def running(case, result=None):
+            _empty_caches()
+            run(case, result)
+
+        self._case_call = run
+        SimpleTestCase.__call__ = running
+
     def teardown_test_environment(self, **kwargs):
+        SimpleTestCase.__call__ = self._case_call
         socket.getaddrinfo = self._resolver
         super().teardown_test_environment(**kwargs)
