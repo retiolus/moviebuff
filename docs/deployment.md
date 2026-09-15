@@ -106,12 +106,61 @@ its signature is verified. Stop it and the site keeps serving pages while
 federation stops dead, without an error anywhere: rows pile up in
 `fedi_fedidelivery` and `fedi_fediinboxactivity` and nothing is logged.
 
-Behind a reverse proxy, serve `STATIC_ROOT` at `/static/` and pass `Host` and
-`X-Forwarded-Proto` through — federation URLs are built from what the proxy
-reports. **HTTPS is required, not a hardening step to postpone**: under
+Behind a reverse proxy, serve `STATIC_ROOT` at `/static/` and pass `Host`,
+`X-Forwarded-Proto` and `X-Forwarded-For` through — federation URLs are built
+from what the proxy reports, and the rate limits count what it forwards.
+**HTTPS is required, not a hardening step to postpone**: under
 `DJANGO_ENV=production` the session and CSRF cookies are marked secure, so over
 plain HTTP nobody can sign in at all, and `ACTIVITYPUB_DOMAIN` must be an `https`
 URL or the settings module raises on import.
+
+`TRUSTED_PROXIES` names the machines a forwarded address is believed from — for
+the two services above, `127.0.0.1,::1`, the loopback gunicorn is bound behind
+written both ways, since a server bound to `localhost` rather than to
+`127.0.0.1` is reached over either. Entries are addresses or CIDR networks; a
+host name is refused rather than resolved, and so is `0.0.0.0/0`. It is empty by
+default, and **while it is empty every visitor shares one rate-limit counter**:
+searches, link lookups, rating fetches, claim attempts and inbox deliveries are
+all counted against the proxy's own address, so one busy caller throttles the
+site for a minute and thirty deliveries a minute is the whole of federation.
+Nothing is read from a header unless the request itself arrived from an address
+on the list, so a request that reached this application from anywhere else is
+counted as itself and its header is never read — which is why the sample
+configuration can carry a real value at all. Name the loopback and that line is
+drawn around the machine rather than around NGINX: a second vhost, or anything
+else on the same host that forwards to gunicorn, lands on the trusted side of
+it. **Nothing on that list may be an address a
+visitor can connect from**: what is named there is believed, and a range wide
+enough to hold a visitor is one in which any of them can pick whose budget to
+spend, a named peer's inbox included.
+
+Set it only where the proxy genuinely appends, which in NGINX is
+
+```nginx
+proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+```
+
+and nothing else. That variable adds the address NGINX saw to the end of
+whatever the caller sent, and the end is what this server reads. Passing the
+caller's own header straight through instead — `$http_x_forwarded_for`, or any
+rule that copies rather than appends — lets every visitor choose their own
+address, and nothing here can tell the difference. `X-Real-IP` and RFC 7239's
+`Forwarded` are not read at all, so a proxy that writes only one of those
+changes nothing and says nothing about it. Every instance behind the proxy needs
+its own line, a staging mirror with its own `.env` included. And bind gunicorn
+to a TCP address rather than a unix socket: over a socket there is no address
+to carry, and the limits then count nobody at all rather than counting everybody
+together.
+
+One consequence is worth knowing before a busy week. The counters live in the
+cache, and counting per visitor rather than per proxy turns a handful of entries
+into one per visitor per minute — against the `MAX_ENTRIES` ceiling in
+`moviebuff/settings.py`, on a file-backed cache that throws a third of itself
+away at random on the write that passes it. Nothing breaks when it does; what
+suffers is the cached rating fragments sharing that directory, and the counters
+themselves, which is to say a budget refills early. Raise the ceiling, or give
+the production cache the Redis already running for Celery, if the instance is
+busy enough to reach it.
 
 ## 5. Checks
 
