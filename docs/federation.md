@@ -178,13 +178,14 @@ Outgoing:
 | `Like`, `Announce`, `Undo` | a post is liked or boosted, or the mark is taken back (§7.12) |
 | `Update` of the actor | a profile is edited |
 | `Block` | a member blocks an account |
+| `Delete` of the actor | an account is erased — one activity naming the person, to every inbox holding their posts, never one withdrawal per post |
 
 Incoming, after the HTTP signature and digest are verified and never before:
 
 | Verb | Effect |
 | --- | --- |
 | `Create` / `Update` | the note is stored, **only** from an actor a local member follows, and filed against the local title |
-| `Delete` | the named note is forgotten |
+| `Delete` | the named note is forgotten; one naming the sender themselves forgets the account, its marks and reviews, the follow either way, and tombstones its replies |
 | `Follow` | a follower is recorded and an `Accept` returned, or a `Reject` if the object is not ours |
 | `Accept` / `Reject` | a pending relationship becomes accepted — and the author's outbox is queued for a first read — or is dropped |
 | `Undo` | of a `Follow`, `Like` or `Announce`; only what its own sender left is taken back |
@@ -193,6 +194,25 @@ Incoming, after the HTTP signature and digest are verified and never before:
 Anything else is acknowledged with `202` and not acted upon. `Undo` and `Delete`
 accept their object embedded or as a bare id, because implementations send both.
 Rows are keyed on the activity id, so the same delivery twice leaves one row.
+
+### Saying goodbye
+
+An account being erased is the one thing this server has to announce about
+itself, and the one announcement that cannot be made the ordinary way. The
+activity, the follower rows and the private key that signs the request are all
+destroyed by the same cascade that makes the farewell necessary, and nothing
+posts to a peer inside a request cycle.
+
+So it is written and **signed before the deletion** — one request per inbox,
+stored whole, headers included — and posted once the deletion has committed,
+from rows that carry no foreign key to anything and therefore survive it. The
+signature is what bounds the retries: a peer checks the `Date` it was signed
+with, and there is no key left to sign a fresh one, so a farewell that has not
+landed within the hour is given up on rather than retried into a refusal.
+
+Followers only. They are who the posts were delivered to, and the only peers
+whose inbox is known here without going and asking for it at the exact moment
+the account is being destroyed. A shared inbox stands in for everybody behind it.
 
 ## Reading a followed account
 

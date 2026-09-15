@@ -142,7 +142,9 @@ A viewing logged here is an ordinary post — it travels, and it stays yours.
 WebFinger, actor documents, a signed inbox and outbox, followers and following
 collections, and delivery through a worker with retries. The verbs travel both
 ways: `Create` / `Update` / `Delete`, `Follow` / `Accept` / `Reject` / `Undo`,
-`Like`, `Announce`, `Block`, and replies.
+`Like`, `Announce`, `Block`, and replies. An account that is erased says so once,
+to every server holding what it published — signed before it goes, since the key
+goes with it.
 
 Two servers agree on what a film *is* through the identifiers a mark carries and
 the catalogue addresses a title has already been paired with — never by reading
