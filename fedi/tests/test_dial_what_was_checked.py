@@ -12,9 +12,9 @@ from unittest.mock import patch
 import requests
 from django.test import TestCase, override_settings
 
-from fedi import dialling
 from fedi.tests.fakes import A_PUBLIC_ADDRESS
 from fedi.utils import fetch_ap_object
+from moviebuff import dialling
 
 NOTE = "https://peer.example/notes/1"
 ANOTHER_PUBLIC_ADDRESS = "198.51.100.9"

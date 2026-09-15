@@ -26,10 +26,10 @@ from django.core.exceptions import ImproperlyConfigured
 from django.db import IntegrityError, transaction
 from django.urls import reverse
 
+from moviebuff import dialling
 from moviebuff.logs import log_evt
 from movies.models import Movie
 
-from . import dialling
 from .models import FediActivity, FediDelivery, FediFollower
 
 AP_MEDIA_TYPE = 'application/ld+json; profile="https://www.w3.org/ns/activitystreams"'
@@ -402,7 +402,7 @@ def signed_get(
 
     ``addresses`` are the ones a caller has already checked for this url. Given
     them, the socket goes to one of those rather than to whatever the name
-    answers at the moment of dialling — see :mod:`fedi.dialling`. Without them
+    answers at the moment of dialling — see :mod:`moviebuff.dialling`. Without them
     the name is resolved again by ``requests``, which is all an address this
     server wrote itself needs, and not enough for one out of a payload.
     """
@@ -509,7 +509,7 @@ def checked_addresses(url: str) -> list[str]:
     The other half is dialling what was checked instead of asking the name again
     on the way out — the same name can answer twice and mean it differently, and
     the second answer is the one a connection would use. See
-    :mod:`fedi.dialling`, and hand these to :func:`signed_get`.
+    :mod:`moviebuff.dialling`, and hand these to :func:`signed_get`.
     """
     parsed = urlparse(url)
     if parsed.scheme != "https" or not parsed.hostname:
