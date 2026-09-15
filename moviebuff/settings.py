@@ -413,3 +413,16 @@ else:
     CELERY_RESULT_BACKEND = env("CELERY_RESULT_BACKEND", default=None)
 
 CELERY_TASK_ALWAYS_EAGER = env.bool("CELERY_TASK_ALWAYS_EAGER", default=DJANGO_ENV == "test")
+
+# The one thing here that runs on a clock, and it needs `celery beat` beside the
+# worker to run at all — see docs/deployment.md §4. A farewell is carried by a
+# single retry chain, so a broker that drops the message strands a `Delete`
+# nobody will ever be told about; this is what comes back for it. Ten minutes is
+# well inside the hour a farewell's signature stays good for, and a tick over
+# nothing reads a table that is empty except while an erasure is in flight.
+CELERY_BEAT_SCHEDULE = {
+    "sweep-farewells": {
+        "task": "fedi.tasks.sweep_farewells",
+        "schedule": 600,
+    },
+}

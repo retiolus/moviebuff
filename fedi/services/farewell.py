@@ -8,15 +8,25 @@ before the rows it is made of are destroyed — see
 
 import json
 import uuid
+from datetime import timedelta
 
 from django.conf import settings
 from django.db import transaction
+from django.db.models import Q
 from django.urls import reverse
+from django.utils import timezone
 
 from moviebuff.logs import log_evt
 
 from ..models import FediFarewell, FediFollower
 from ..utils import AP_CONTEXT, AS_PUBLIC, absolute_url, ap_actor, build_signed_headers
+
+# How long a farewell may go untouched before nothing is running for it any
+# more. A retry chain that is alive comes back at most ``MAX_BACKOFF_S`` apart —
+# thirty minutes, where the backoff is capped — so the threshold sits above it:
+# below, a worker running a few minutes behind would be read as a dead one and
+# the same inbox posted to twice.
+STRANDED_AFTER = timedelta(minutes=35)
 
 
 def inboxes_holding(actor) -> list[str]:
@@ -92,3 +102,84 @@ def deliver_when_the_account_is_gone(actor_id: str) -> None:
             deliver_farewell.delay(farewell.id)
 
     transaction.on_commit(queue)
+
+
+def stranded(now=None):
+    """The farewells nobody is holding any more, oldest first.
+
+    Pending and untouched for longer than a live retry chain ever goes quiet.
+    A row still being retried is not in here, and that is the whole point of the
+    threshold: the sweep must not post to an inbox a worker is already posting to.
+    """
+    now = now or timezone.now()
+    idle_since = now - STRANDED_AFTER
+    return (
+        FediFarewell.objects.filter(sent_at__isnull=True)
+        .filter(
+            Q(last_attempt_at__isnull=True, created_at__lt=idle_since)
+            | Q(last_attempt_at__lt=idle_since)
+        )
+        .order_by("created_at", "pk")
+    )
+
+
+def _claimed(farewell, now) -> bool:
+    """Take the row, or leave it to whoever took it first.
+
+    Two sweeps can overlap — a timer and an operator, or two ticks over a slow
+    one — and both would otherwise hand the same farewell to a worker. The stamp
+    they compete for is the one they are about to write, so exactly one wins.
+    """
+    return bool(
+        FediFarewell.objects.filter(
+            pk=farewell.pk, last_attempt_at=farewell.last_attempt_at
+        ).update(last_attempt_at=now)
+    )
+
+
+def pick_up_the_stranded() -> dict:
+    """Come back for the farewells whose delivery task never ran, and clear the rest.
+
+    A farewell travels on one Celery retry chain and on nothing else: the row
+    carries no schedule of its own. A broker that drops the message, or a worker
+    killed between two retries, therefore strands it — pending for ever, saying
+    nothing to the server it was written for, and still holding the address of
+    somebody who asked to stop existing here.
+
+    What to do about one depends only on the clock. Inside the window the
+    request is still a request a peer will take, so the row is handed to a worker
+    again. Past it there is nothing left to send and nothing here that could sign
+    a fresh one, so the row goes the same way
+    :func:`fedi.tasks.deliver_farewell` retires one: the log line survives, the
+    row does not.
+    """
+    from ..tasks import FAREWELL_WINDOW, deliver_farewell
+
+    now = timezone.now()
+    picked_up = given_up = 0
+    for farewell in stranded(now):
+        if not _claimed(farewell, now):
+            continue
+        if now - farewell.created_at >= FAREWELL_WINDOW:
+            # Read off the row first: deleting it clears the primary key, and
+            # this line is the only thing left saying which server was never told.
+            farewell_id, inbox, attempts = farewell.id, farewell.inbox, farewell.attempts
+            farewell.delete()
+            log_evt(
+                "farewell.gave_up",
+                farewell_id=farewell_id,
+                target_inbox_url=inbox,
+                attempts=attempts,
+                stranded=True,
+            )
+            given_up += 1
+            continue
+        deliver_farewell.delay(farewell.id)
+        log_evt(
+            "farewell.picked_up",
+            farewell_id=farewell.id,
+            target_inbox_url=farewell.inbox,
+            attempts=farewell.attempts,
+        )
+        picked_up += 1
+    return {"picked_up": picked_up, "given_up": given_up}

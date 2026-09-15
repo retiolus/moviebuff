@@ -25,6 +25,7 @@ from .models import (
     FediInboxActivity,
 )
 from .services.boosts import forget_boost, ingest_boost
+from .services.farewell import pick_up_the_stranded
 from .services.marks import forget_mark, record_mark
 from .services.mentions import speaks_to
 from .services.profiles import (
@@ -1065,7 +1066,8 @@ def deliver_farewell(self, farewell_id):
 
     farewell.last_http_status = status
     farewell.last_error = getattr(resp, "text", "")[:500] if resp is not None else "request failed"
-    farewell.save(update_fields=["attempts", "last_http_status", "last_error"])
+    farewell.last_attempt_at = timezone.now()
+    farewell.save(update_fields=["attempts", "last_attempt_at", "last_http_status", "last_error"])
     if timezone.now() - farewell.created_at >= FAREWELL_WINDOW:
         # Nothing would be accepted past the window, and nothing here can sign a
         # fresh request. The row goes for the same reason as above — what is left
@@ -1081,3 +1083,13 @@ def deliver_farewell(self, farewell_id):
         )
         return False
     raise self.retry(countdown=_calc_backoff(farewell.attempts))
+
+
+@shared_task(**KILLED_MEANS_UNDONE)
+def sweep_farewells():
+    """Take back the farewells no worker is holding any more.
+
+    On a timer rather than on a trigger, because what it repairs is a task that
+    was lost: nothing the loss could have taken with it may be what starts this.
+    """
+    return pick_up_the_stranded()

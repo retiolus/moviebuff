@@ -280,6 +280,14 @@ class FediFarewell(models.Model):
     farewell that has not landed inside the window is a farewell nobody will
     accept, so it is given up on rather than retried into a wall.
 
+    Nothing about that window is enforced by the row itself: what carries a
+    farewell is one Celery retry chain, and a broker that loses the message
+    leaves the row pending with nobody coming back for it — neither posted nor
+    given up on, and past the window still there naming the member. So the chain
+    is not the only thing that reads these rows. A sweep does too, on its own
+    clock, and it is the reason a lost task is a delay rather than a farewell
+    nobody ever says — see :func:`fedi.services.farewell.pick_up_the_stranded`.
+
     Said or given up on, the row then goes. It has to: it names the member —
     their actor address, in the body and again in the key the headers are signed
     with — and it exists because somebody asked to stop existing here. Keeping it
@@ -296,6 +304,11 @@ class FediFarewell(models.Model):
     body = models.TextField()
     headers = models.JSONField(default=dict, blank=True)
     attempts = models.PositiveSmallIntegerField(default=0)
+    # When something was last done about this row: posted to the inbox, or
+    # handed to a worker by the sweep. It is what tells a farewell still riding
+    # a retry chain from one whose task is never coming back — the first is
+    # touched at least every ``MAX_BACKOFF_S``, the second never again.
+    last_attempt_at = models.DateTimeField(null=True, blank=True)
     last_http_status = models.IntegerField(null=True, blank=True)
     last_error = models.TextField(blank=True, default="")
     sent_at = models.DateTimeField(null=True, blank=True)

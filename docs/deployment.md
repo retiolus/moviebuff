@@ -96,8 +96,8 @@ python manage.py runserver
 Production runs the same two under systemd — `moviebuff.service` calling
 `venv/bin/gunicorn moviebuff.wsgi:application --bind 127.0.0.1:8000 --workers 3`,
 and `moviebuff-worker.service` calling `venv/bin/celery -A moviebuff worker -l
-info` with `After=redis-server.service`. Both run as the `moviebuff` user with
-`WorkingDirectory=/home/moviebuff/moviebuff`.
+info` with `After=redis-server.service` — and a timer beside them, below. All run
+as the `moviebuff` user with `WorkingDirectory=/home/moviebuff/moviebuff`.
 
 **The worker is not optional.** Every outgoing activity leaves through it —
 follow requests, unfollows, the read of a followed account's outbox, every
@@ -105,6 +105,26 @@ delivery to a remote inbox — and every inbound activity is processed there onc
 its signature is verified. Stop it and the site keeps serving pages while
 federation stops dead, without an error anywhere: rows pile up in
 `fedi_fedidelivery` and `fedi_fediinboxactivity` and nothing is logged.
+
+**Run `celery beat` too.** One thing here is on a clock rather than on a
+trigger, and it is the only thing standing behind an actor deletion:
+
+```bash
+venv/bin/celery -A moviebuff beat -l info -s /home/moviebuff/celerybeat-schedule
+```
+
+Either as a third unit — `moviebuff-beat.service`, same user and working
+directory, `After=redis-server.service` — or, on a single-node install, by adding
+`-B` to the worker's command line and running no extra unit. Exactly one beat may
+run at a time: two of them tick the same schedule twice.
+
+What it carries is the sweep in `fedi.tasks.sweep_farewells`, every ten minutes.
+When a member is erased, the `Delete` that tells other servers is signed in
+advance and queued once, because the key that signs it is destroyed with the
+account — and a queued task is a message a broker can lose. Without beat, a
+restart at the wrong moment leaves a signed farewell in `fedi_fedifarewell` that
+nothing will ever send and nothing will ever clear: the peer goes on showing the
+posts of somebody who asked to be forgotten.
 
 Behind a reverse proxy, serve `STATIC_ROOT` at `/static/` and pass `Host` and
 `X-Forwarded-Proto` through — federation URLs are built from what the proxy
@@ -182,7 +202,19 @@ curl -s https://<host>/jellyfin/MovieBuff_<version>.zip | md5sum
 
 ## 8. Maintenance
 
-Nothing is scheduled out of the box — there is no beat schedule in the project.
+The beat schedule holds one entry, the farewell sweep of §4, and nothing else
+here runs on a timer of its own. The same sweep can be run by hand — after a
+worker was down, say, or to see what is waiting:
+
+```bash
+venv/bin/python manage.py sweep_farewells --dry-run
+```
+
+It prints what is stranded and what it would do with each: re-queue the ones
+still inside the hour their signature is good for, drop the ones past it. Without
+`--dry-run` it does both, and it is safe to run at any time — a farewell a worker
+is still retrying is left alone, and one already said is gone from the table.
+
 Remote profiles and posts are refreshed when someone opens the page, and a
 followed account's outbox is re-read at most once every six hours on the same
 trigger. On a quiet instance stale copies simply stay stale, which is harmless
