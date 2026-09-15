@@ -16,10 +16,11 @@ from fedi.views import acting_actor
 from moviebuff.facts import movie_facts
 from moviebuff.pagination import REVIEWS_PER_PAGE, opening_slice, page_of, paged_render
 from moviebuff.rating_scopes import rating_scopes
+from moviebuff.search import out_of_budget
 from moviebuff.shelf_rows import asks_before_retracting, retract, stated_at
 
 from .forms import WatchedForm, WatchlistForm
-from .models import CustomWatchlist, CustomWatchlistItem, Movie, Watched, Watchlist
+from .models import PROVIDER_TMDB, CustomWatchlist, CustomWatchlistItem, Movie, Watched, Watchlist
 from .selectors import (
     federated_rating,
     federated_reviews,
@@ -28,6 +29,7 @@ from .selectors import (
     movie_diary,
     movie_history,
     movie_reviews,
+    resolve_movie,
 )
 from .services import (
     catalogue_movie,
@@ -540,8 +542,19 @@ def view_custom_watchlist(request, watchlist_id):
 
 
 def handle_tmdb_redirect(request, tmdb_id):
-    """Take a TMDB movie id to its local page, cataloguing the film the first time."""
-    movie = catalogue_movie(tmdb_id)
+    """Take a TMDB movie id to its local page, cataloguing the film the first time.
+
+    The id is the client's to choose, so cataloguing one this server has never
+    held is an outbound call anybody can set off by counting — the same spend as
+    a search, and counted against the same budget. A film already here is found
+    without leaving the building and costs nothing, which is what keeps a reader
+    opening the same page twice out of a bound meant for a sweep.
+    """
+    movie = resolve_movie(PROVIDER_TMDB, tmdb_id)
+    if movie is None:
+        if response := out_of_budget(request):
+            return response
+        movie = catalogue_movie(tmdb_id)
     if movie is None:
         # A film out of reach is a page that cannot be shown, not a crash — the
         # same answer a show's own redirect gives.

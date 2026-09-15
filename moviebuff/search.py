@@ -55,6 +55,31 @@ def may_search(ip):
     return within_budget("search:tmdb", ip, SEARCH_RATELIMIT)
 
 
+def out_of_budget(request):
+    """Spend one of this client's questions to TMDB, or the page refusing it.
+
+    The search field is not the only address that puts a number to TMDB on a
+    client's say-so: the two that turn a TMDB id into a page here do the same,
+    off an id the client chose, so they are counted against this budget rather
+    than one of their own. Sharing the key is the point — a second counter would
+    only hand a sweep a second allowance to spend on the same key.
+
+    What answers a refusal is the search page, not a bare status: on the other
+    end is a reader who followed a link, and what they are owed is somewhere to
+    go next. Returns ``None`` when there is room left, so a caller reads
+    ``if response := out_of_budget(request)``.
+    """
+    if may_search(request.META.get("REMOTE_ADDR", "")):
+        return None
+    messages.error(request, _("Too many searches at once. Wait a minute and try again."))
+    return render(
+        request,
+        "moviebuff/search_results.html",
+        {"query": "", "active_type": "all"},
+        status=429,
+    )
+
+
 def _card(result):
     """Normalise one TMDB multi-search hit into what the row template reads.
 
