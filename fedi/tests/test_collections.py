@@ -6,6 +6,7 @@ from unittest.mock import patch
 from django.test import TestCase, override_settings
 
 from fedi.services.collections import collection_items, collection_pages, fetch_page
+from fedi.tests.fakes import A_PUBLIC_ADDRESS
 
 AP_CT = "application/activity+json"
 
@@ -19,6 +20,17 @@ class FakeResponse:
 
 @override_settings(ACTIVITYPUB_USER_AGENT="MovieBuff")
 class CollectionWalkTests(TestCase):
+    def setUp(self):
+        # A page is dialled at an address that was judged, so the names these
+        # walks are written against have to be ones this server would dial. The
+        # check is stood in for rather than the resolver, so that no test here
+        # reaches for a name at all — what it refuses is its own test, below.
+        judged = patch(
+            "fedi.services.collections.checked_addresses", return_value=[A_PUBLIC_ADDRESS]
+        )
+        judged.start()
+        self.addCleanup(judged.stop)
+
     def _pages(self, mapping):
         def fake_get(url, **kwargs):
             return FakeResponse(mapping[url])

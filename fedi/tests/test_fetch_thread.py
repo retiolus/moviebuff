@@ -16,6 +16,7 @@ from django.urls import reverse
 
 from fedi.models import FediRemoteActivity, FediRemoteActor, FediReply
 from fedi.services.threads import absorb_thread, ask_for_thread
+from fedi.tests.fakes import A_PUBLIC_ADDRESS
 
 PEER = "https://peer.example/actors/bob"
 POST = "https://peer.example/notes/the-post"
@@ -258,6 +259,7 @@ class FetchThreadTests(TestCase):
             content = json.dumps(served).encode()
 
         with (
+            patch("fedi.services.collections.checked_addresses", return_value=[A_PUBLIC_ADDRESS]),
             patch("fedi.services.collections.signed_get", return_value=Answered()),
             patch(
                 "fedi.services.threads.fetch_ap_object",
