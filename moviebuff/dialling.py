@@ -18,6 +18,8 @@ decided here.
 
 from __future__ import annotations
 
+from urllib.parse import urlparse
+
 import requests
 from requests.adapters import DEFAULT_POOLBLOCK, HTTPAdapter
 from urllib3.connection import HTTPSConnection
@@ -88,6 +90,9 @@ def session(addresses) -> requests.Session:
 
     The pinning itself, for a caller that wants to hold it: one server, several
     requests, and the name asked about none of them.
+
+    Pinned for ``https`` and only ``https``, which is why :func:`request` refuses
+    anything else rather than leaving a scheme that would be dialled by name.
     """
     dialling = requests.Session()
     dialling.mount("https://", _CheckedAdapter(addresses))
@@ -100,7 +105,22 @@ def request(method: str, url: str, *, addresses, **kwargs) -> requests.Response:
     A session of its own for each call, the way ``requests.request`` makes one:
     the addresses belong to this call, and a pool kept between calls would hand
     them to whatever the name means by then.
+
+    **A pinned call follows nothing.** A redirect is a second address, and the
+    addresses carried here were checked for the first: letting ``requests`` walk
+    it hands the walk back to the name, and a hop to ``http://`` leaves the
+    pinning altogether, since only ``https`` is mounted above. So redirects are
+    off unless a caller says otherwise, and a caller that needs to follow one
+    walks it a hop at a time, checking each — see
+    ``fedi.utils._follow_to_the_document``.
+
+    The scheme is refused for the same reason it is mounted: what this module
+    promises is that the socket goes where the check went, and it can only keep
+    that promise over ``https``.
     """
+    if urlparse(url).scheme != "https":
+        raise requests.exceptions.InvalidURL(f"A pinned call is https only: {url}")
+    kwargs.setdefault("allow_redirects", False)
     with session(addresses) as dialling:
         return dialling.request(method, url, **kwargs)
 

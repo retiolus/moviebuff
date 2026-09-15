@@ -149,7 +149,23 @@ def _upsert_review_note(user, movie, watched):
         act.ap_id = activity_id
         act.type = activity_type
         act.payload = payload
-        act.save(update_fields=["ap_id", "type", "payload", "updated_at"])
+        # A row is reused, so what a previous life did to it has to be undone
+        # here. A post taken down from the profile leaves its row marked
+        # withdrawn; saying the same thing again writes a new note into that
+        # row, and a row still wearing the mark is served nowhere and delivered
+        # to nobody — silently, and for as long as the member keeps the entry.
+        act.deleted_at = None
+        act.visibility = "public"
+        act.save(
+            update_fields=[
+                "ap_id",
+                "type",
+                "payload",
+                "deleted_at",
+                "visibility",
+                "updated_at",
+            ]
+        )
     else:
         act = FediActivity.objects.create(
             actor=actor,

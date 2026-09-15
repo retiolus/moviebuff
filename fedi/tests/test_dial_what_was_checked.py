@@ -244,3 +244,46 @@ class TheThreeDoorsThatWereLeftTests(TestCase):
 
         self.assertEqual(post.call_args.kwargs["addresses"], [A_PUBLIC_ADDRESS])
         self.assertFalse(post.call_args.kwargs["allow_redirects"])
+
+
+class APinnedCallFollowsNothingTests(TestCase):
+    """A redirect is a second address, and the pinning was checked for the first.
+
+    Letting ``requests`` walk it hands the walk back to the name — and a hop to
+    ``http://`` leaves the pinning altogether, because only ``https`` is mounted.
+    Both halves were open: the fetches that walk their own hops said so, and the
+    ones that did not were following on the library's default.
+    """
+
+    def test_a_pinned_call_does_not_follow_on_its_own(self):
+        with patch("moviebuff.dialling.session") as opened:
+            dialling.get(NOTE, [A_PUBLIC_ADDRESS], timeout=1)
+
+        sent = opened.return_value.__enter__.return_value.request
+        self.assertFalse(sent.call_args.kwargs["allow_redirects"])
+
+    def test_a_caller_that_walks_its_own_hops_still_says_so(self):
+        with patch("moviebuff.dialling.session") as opened:
+            dialling.request("GET", NOTE, addresses=[A_PUBLIC_ADDRESS], allow_redirects=True)
+
+        sent = opened.return_value.__enter__.return_value.request
+        self.assertTrue(sent.call_args.kwargs["allow_redirects"])
+
+    def test_a_scheme_the_pinning_cannot_hold_is_refused(self):
+        # Only https is mounted, so http would be dialled by name — the one
+        # thing this module exists to prevent.
+        with self.assertRaises(requests.exceptions.InvalidURL):
+            dialling.get("http://peer.example/notes/1", [A_PUBLIC_ADDRESS], timeout=1)
+
+    def test_nodeinfo_does_not_walk_off_its_own_hop(self):
+        # The document's own address is fetched as a hop of its own, judged on
+        # its own terms; what it answers with is not followed from here.
+        with _resolving(A_PUBLIC_ADDRESS), patch("moviebuff.dialling.session") as opened:
+            answer = opened.return_value.__enter__.return_value.request.return_value
+            answer.status_code = 200
+            answer.raise_for_status.return_value = None
+            answer.json.return_value = {"links": []}
+            nodeinfo_of_host("peer.example")
+
+        sent = opened.return_value.__enter__.return_value.request
+        self.assertFalse(sent.call_args.kwargs["allow_redirects"])
