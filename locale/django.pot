@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-14 22:19+0200\n"
+"POT-Creation-Date: 2026-09-15 23:24+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -106,70 +106,6 @@ msgstr ""
 msgid "This server does not act on that kind of event."
 msgstr ""
 
-#: connections/ingest.py
-msgid "Nothing in this catalogue answers to that film."
-msgstr ""
-
-#: connections/ingest.py
-msgid "Nothing in this catalogue answers to that episode."
-msgstr ""
-
-#: connections/ingest.py
-msgid "Nothing in this catalogue answers to that series."
-msgstr ""
-
-#: connections/ingest.py
-msgid "A season on its own does not say which series it belongs to."
-msgstr ""
-
-#: connections/ingest.py
-msgid "This server has no shelf for that kind of item."
-msgstr ""
-
-#: connections/ingest.py imports/services.py
-msgid "Logged as watched."
-msgstr ""
-
-#: connections/ingest.py
-msgid "This was already logged on your account."
-msgstr ""
-
-#: connections/ingest.py
-msgid "You took that viewing back here, so it was left where you put it."
-msgstr ""
-
-#: connections/ingest.py
-msgid "This viewing was already recorded from your media server."
-msgstr ""
-
-#: connections/ingest.py
-msgid "Nothing this connection logged for that film is on record."
-msgstr ""
-
-#: connections/ingest.py
-msgid "Taken back off your watched films."
-msgstr ""
-
-#: connections/ingest.py
-msgid "Nothing this connection logged for that is on record."
-msgstr ""
-
-#: connections/ingest.py
-msgid "Taken back off your watched list."
-msgstr ""
-
-#: connections/ingest.py
-msgid "There is nothing logged here to put that rating on."
-msgstr ""
-
-#: connections/ingest.py
-msgid "You had already graded that here, so your grade stands."
-msgstr ""
-
-#: connections/ingest.py imports/services.py
-msgid "Added the rating you had not recorded."
-msgstr ""
-
 #: connections/known_services.py
 msgid "A Jellyfin of your own, telling this account what you watch."
 msgstr ""
@@ -204,6 +140,70 @@ msgstr ""
 
 #: connections/known_services.py
 msgid "Unknown"
+msgstr ""
+
+#: connections/marks.py
+msgid "Nothing in this catalogue answers to that film."
+msgstr ""
+
+#: connections/marks.py
+msgid "Nothing in this catalogue answers to that episode."
+msgstr ""
+
+#: connections/marks.py
+msgid "Nothing in this catalogue answers to that series."
+msgstr ""
+
+#: connections/marks.py
+msgid "A season on its own does not say which series it belongs to."
+msgstr ""
+
+#: connections/marks.py
+msgid "This server has no shelf for that kind of item."
+msgstr ""
+
+#: connections/marks.py imports/services.py
+msgid "Logged as watched."
+msgstr ""
+
+#: connections/marks.py
+msgid "This was already logged on your account."
+msgstr ""
+
+#: connections/marks.py
+msgid "You took that viewing back here, so it was left where you put it."
+msgstr ""
+
+#: connections/marks.py
+msgid "This viewing was already recorded from your media server."
+msgstr ""
+
+#: connections/marks.py
+msgid "Nothing this connection logged for that film is on record."
+msgstr ""
+
+#: connections/marks.py
+msgid "Taken back off your watched films."
+msgstr ""
+
+#: connections/marks.py
+msgid "Nothing this connection logged for that is on record."
+msgstr ""
+
+#: connections/marks.py
+msgid "Taken back off your watched list."
+msgstr ""
+
+#: connections/marks.py
+msgid "There is nothing logged here to put that rating on."
+msgstr ""
+
+#: connections/marks.py
+msgid "You had already graded that here, so your grade stands."
+msgstr ""
+
+#: connections/marks.py imports/services.py
+msgid "Added the rating you had not recorded."
 msgstr ""
 
 #: connections/models.py

@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-14 22:19+0200\n"
+"POT-Creation-Date: 2026-09-15 23:23+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -117,72 +117,6 @@ msgstr "Rien n'est consigné ici pour un événement %(event)s."
 msgid "This server does not act on that kind of event."
 msgstr "Ce serveur n'agit pas sur ce genre d'événement."
 
-#: connections/ingest.py
-msgid "Nothing in this catalogue answers to that film."
-msgstr "Rien dans ce catalogue ne répond à ce film."
-
-#: connections/ingest.py
-msgid "Nothing in this catalogue answers to that episode."
-msgstr "Rien dans ce catalogue ne répond à cet épisode."
-
-#: connections/ingest.py
-msgid "Nothing in this catalogue answers to that series."
-msgstr "Rien dans ce catalogue ne répond à cette série."
-
-#: connections/ingest.py
-msgid "A season on its own does not say which series it belongs to."
-msgstr "Une saison seule ne dit pas à quelle série elle appartient."
-
-#: connections/ingest.py
-msgid "This server has no shelf for that kind of item."
-msgstr "Ce serveur n'a pas d'étagère pour ce genre d'élément."
-
-#: connections/ingest.py imports/services.py
-msgid "Logged as watched."
-msgstr "Consigné comme vu."
-
-#: connections/ingest.py
-msgid "This was already logged on your account."
-msgstr "Cela était déjà consigné sur votre compte."
-
-#: connections/ingest.py
-msgid "You took that viewing back here, so it was left where you put it."
-msgstr ""
-"Vous aviez retiré ce visionnage ici, il a donc été laissé tel que vous "
-"l'avez mis."
-
-#: connections/ingest.py
-msgid "This viewing was already recorded from your media server."
-msgstr "Ce visionnage avait déjà été consigné depuis votre serveur multimédia."
-
-#: connections/ingest.py
-msgid "Nothing this connection logged for that film is on record."
-msgstr "Cette connexion n'a rien consigné ici pour ce film."
-
-#: connections/ingest.py
-msgid "Taken back off your watched films."
-msgstr "Retiré de vos films vus."
-
-#: connections/ingest.py
-msgid "Nothing this connection logged for that is on record."
-msgstr "Cette connexion n'a rien consigné ici pour cela."
-
-#: connections/ingest.py
-msgid "Taken back off your watched list."
-msgstr "Retiré de votre liste des vus."
-
-#: connections/ingest.py
-msgid "There is nothing logged here to put that rating on."
-msgstr "Il n'y a rien de consigné ici sur quoi poser cette note."
-
-#: connections/ingest.py
-msgid "You had already graded that here, so your grade stands."
-msgstr "Vous aviez déjà noté cela ici : votre note reste."
-
-#: connections/ingest.py imports/services.py
-msgid "Added the rating you had not recorded."
-msgstr "La note qui manquait a été ajoutée."
-
 #: connections/known_services.py
 msgid "A Jellyfin of your own, telling this account what you watch."
 msgstr "Un Jellyfin à vous, qui dit à ce compte ce que vous regardez."
@@ -218,6 +152,72 @@ msgstr "imports seulement, pour le moment"
 #: connections/known_services.py
 msgid "Unknown"
 msgstr "Inconnu"
+
+#: connections/marks.py
+msgid "Nothing in this catalogue answers to that film."
+msgstr "Rien dans ce catalogue ne répond à ce film."
+
+#: connections/marks.py
+msgid "Nothing in this catalogue answers to that episode."
+msgstr "Rien dans ce catalogue ne répond à cet épisode."
+
+#: connections/marks.py
+msgid "Nothing in this catalogue answers to that series."
+msgstr "Rien dans ce catalogue ne répond à cette série."
+
+#: connections/marks.py
+msgid "A season on its own does not say which series it belongs to."
+msgstr "Une saison seule ne dit pas à quelle série elle appartient."
+
+#: connections/marks.py
+msgid "This server has no shelf for that kind of item."
+msgstr "Ce serveur n'a pas d'étagère pour ce genre d'élément."
+
+#: connections/marks.py imports/services.py
+msgid "Logged as watched."
+msgstr "Consigné comme vu."
+
+#: connections/marks.py
+msgid "This was already logged on your account."
+msgstr "Cela était déjà consigné sur votre compte."
+
+#: connections/marks.py
+msgid "You took that viewing back here, so it was left where you put it."
+msgstr ""
+"Vous aviez retiré ce visionnage ici, il a donc été laissé tel que vous "
+"l'avez mis."
+
+#: connections/marks.py
+msgid "This viewing was already recorded from your media server."
+msgstr "Ce visionnage avait déjà été consigné depuis votre serveur multimédia."
+
+#: connections/marks.py
+msgid "Nothing this connection logged for that film is on record."
+msgstr "Cette connexion n'a rien consigné ici pour ce film."
+
+#: connections/marks.py
+msgid "Taken back off your watched films."
+msgstr "Retiré de vos films vus."
+
+#: connections/marks.py
+msgid "Nothing this connection logged for that is on record."
+msgstr "Cette connexion n'a rien consigné ici pour cela."
+
+#: connections/marks.py
+msgid "Taken back off your watched list."
+msgstr "Retiré de votre liste des vus."
+
+#: connections/marks.py
+msgid "There is nothing logged here to put that rating on."
+msgstr "Il n'y a rien de consigné ici sur quoi poser cette note."
+
+#: connections/marks.py
+msgid "You had already graded that here, so your grade stands."
+msgstr "Vous aviez déjà noté cela ici : votre note reste."
+
+#: connections/marks.py imports/services.py
+msgid "Added the rating you had not recorded."
+msgstr "La note qui manquait a été ajoutée."
 
 #: connections/models.py
 msgid "Received"
