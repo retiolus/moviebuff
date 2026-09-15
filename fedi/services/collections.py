@@ -3,7 +3,9 @@
 A remote collection is hostile input: it can page for ever, grow without bound,
 point somewhere else halfway through, or answer with something that is not JSON
 at all. Every walk is therefore capped in pages and items, refuses a page that
-leaves the actor's own host, and reads a bounded number of bytes.
+leaves the actor's own host, reads a bounded number of bytes, and is dialled at
+an address judged to be on the public internet — the host being the one that
+vouched for the collection says nothing about where that host now resolves.
 """
 
 from __future__ import annotations
@@ -14,7 +16,7 @@ from urllib.parse import urlparse
 import requests
 from django.conf import settings
 
-from fedi.utils import AP_ACCEPT, signed_get
+from fedi.utils import AP_ACCEPT, checked_addresses, signed_get
 from moviebuff.logs import log_evt
 
 AS2_PROFILE = "https://www.w3.org/ns/activitystreams"
@@ -53,13 +55,21 @@ def fetch_page(url: str, *, reference_uri: str = "") -> dict | None:
     if not _same_host(reference_uri, url):
         log_evt("collection.fetch.foreign_host", url=url, reference=reference_uri)
         return None
+    # The host was vouched for by the document that named it; where that host
+    # lives is another question, and one nobody was asking here. A collection
+    # answering with a `next` that resolves inside this network is the plainest
+    # way there is to make this server fetch its own neighbours.
+    addresses = checked_addresses(url)
+    if not addresses:
+        log_evt("collection.fetch.refused", url=url)
+        return None
 
     headers = {
         "Accept": AP_ACCEPT,
         "User-Agent": settings.ACTIVITYPUB_USER_AGENT,
     }
     try:
-        response = signed_get(url, headers=headers, timeout=TIMEOUT_S)
+        response = signed_get(url, headers=headers, timeout=TIMEOUT_S, addresses=addresses)
     except requests.RequestException as exc:
         log_evt("collection.fetch.error", url=url, error=str(exc))
         return None

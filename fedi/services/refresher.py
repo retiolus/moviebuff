@@ -23,7 +23,7 @@ from fedi.models import FediRemoteState, FediReply
 from fedi.services.profiles import refresh_follower_records
 from fedi.services.replies import forget_notifications_of
 from fedi.sse import broadcast
-from fedi.utils import normalize_ap_id, signed_get
+from fedi.utils import checked_addresses, normalize_ap_id, signed_get
 from fedi.views import _sanitize_html
 from moviebuff.logs import log_evt
 
@@ -95,6 +95,11 @@ def _http_get_ap(
     """GET an ActivityPub object. Returns (status, json_or_none, response).
 
     Uses cached ETag/Last-Modified if provided. Does **not** raise.
+
+    The address is judged again here, and dialled as judged. These IRIs were
+    checked on the day they arrived, and this reads them back weeks later: a name
+    is only public at the moment somebody looks, and the refresher is the one
+    caller that looks a second time.
     """
     headers = {
         "Accept": AcceptHeader,
@@ -105,8 +110,13 @@ def _http_get_ap(
     if last_modified:
         headers["If-Modified-Since"] = last_modified
 
+    addresses = checked_addresses(url)
+    if not addresses:
+        log_evt("refresh.http.refused", level="WARNING", target_url=url)
+        return 0, None, None
+
     try:
-        resp = signed_get(url, headers=headers, timeout=timeout)
+        resp = signed_get(url, headers=headers, timeout=timeout, addresses=addresses)
     except Exception as exc:  # pragma: no cover
         log_evt(
             "refresh.http.error",
