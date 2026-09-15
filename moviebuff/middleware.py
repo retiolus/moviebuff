@@ -5,18 +5,6 @@ from django.conf import settings
 from moviebuff.logs import log_evt, request_id_var
 
 
-class SecurityHeadersMiddleware:
-    """Add basic security headers to each response."""
-
-    def __init__(self, get_response):
-        self.get_response = get_response
-
-    def __call__(self, request):
-        response = self.get_response(request)
-        response.setdefault("Referrer-Policy", "same-origin")
-        return response
-
-
 class CorrelationIdMiddleware:
     """Propagate a correlation id for each request and response."""
 

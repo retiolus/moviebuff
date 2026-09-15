@@ -136,6 +136,30 @@ from what the proxy reports, and the rate limits count what it forwards.
 plain HTTP nobody can sign in at all, and `ACTIVITYPUB_DOMAIN` must be an `https`
 URL or the settings module raises on import.
 
+`X-Forwarded-Proto` is neither a nicety nor something to relay: the proxy writes
+it itself, from the connection it accepted.
+
+```nginx
+proxy_set_header Host              $host;
+proxy_set_header X-Forwarded-Proto $scheme;
+```
+
+Production reads the scheme off that header and nothing else
+(`SECURE_PROXY_SSL_HEADER`), then answers whatever it has decided is insecure
+with a 301 (`SECURE_SSL_REDIRECT`). Two ways to get it wrong, one symptom each:
+
+- **Left out.** Every request reads as plain HTTP and is redirected to the
+  address it just came from. The browser stops at a redirect loop
+  (`ERR_TOO_MANY_REDIRECTS`), across the whole site, with a certificate that is
+  working perfectly.
+- **Relayed from the caller.** nginx hands the upstream any request header it
+  was not told about, so without the line above a caller sends its own
+  `X-Forwarded-Proto: https` over port 80 and is believed: the redirect stands
+  aside, and the session and CSRF cookies go out in the clear.
+
+`$scheme` rather than a literal `https` for the same reason — it is the
+connection nginx accepted, not a claim about the one it hopes for.
+
 `TRUSTED_PROXIES` names the machines a forwarded address is believed from — for
 the two services above, `127.0.0.1,::1`, the loopback gunicorn is bound behind
 written both ways, since a server bound to `localhost` rather than to
@@ -290,6 +314,25 @@ venv/bin/python manage.py warm_calendar --limit 200
 One TMDB request per film and up to three per series, stamped as it goes, so an
 interrupted run carries on rather than starting over. `--dry-run` says what is
 due and asks TMDB nothing; `--user alice` walks one member's shelves.
+
+One repair is worth knowing about on a server old enough to need it. A note an
+import wrote is served but not delivered — a decade of viewings announced at
+once is flooding — and the rule used to catch the `Delete` withdrawing such a
+note as well. Nothing here shows it: the shelf is empty on this server while the
+note goes on standing on every server that walked the outbox, and no later
+activity will ever contradict it.
+
+```bash
+venv/bin/python manage.py resend_withdrawals
+venv/bin/python manage.py resend_withdrawals --send
+```
+
+The first prints what it found and posts nothing, which is the whole default:
+these deliver activities that may be months old. `--send` hands each one back to
+the fanout. Running it again finds nothing — a withdrawal that reached somebody
+has a delivery row, and a row with deliveries is not one this looks for — so a
+repeat is a no-op rather than a second copy. `--actor alice` narrows it to one
+member, `--limit` caps the pass.
 
 ## 9. Migrating an existing SQLite database to PostgreSQL
 

@@ -173,7 +173,6 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "moviebuff.middleware.CorrelationIdMiddleware",
     "moviebuff.middleware.RequestLoggingMiddleware",
-    "moviebuff.middleware.SecurityHeadersMiddleware",
 ]
 
 ROOT_URLCONF = "moviebuff.urls"
