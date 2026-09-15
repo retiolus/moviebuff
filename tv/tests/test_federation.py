@@ -692,3 +692,80 @@ class ShelfRemovalIngestionTests(TestCase):
         self.mark()
         self.assertEqual(absorb_removal("https://peer.example/actors/eve", self.removal()), 0)
         self.assertTrue(FediRemoteTvReview.objects.exists())
+
+
+@override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
+class AnEpisodeNoteSaysWhereTheSeriesStandsTests(TestCase):
+    """Every note about an episode says how the series holding it is going.
+
+    An episode is atomic, so its own ``watchState`` is always "complete" and says
+    nothing a reader could place: a peer holding it knows somebody watched an
+    episode and not whether they are three in, done, or long since finished with
+    the thing. The series' standing is what a card puts its badge beside, and it
+    has to be on every note, whichever gesture raised it.
+
+    The gesture is what used to decide. A run of episodes counted the standing
+    before it settled and said it; the log form counted afterwards, so its note
+    went out over a count that was one viewing out of date — and on a first
+    episode, over no count at all; the picker never counted, so it never said
+    anything. Counted where the note is raised, all three say it.
+    """
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_user("alice", password="pwd")
+        self.client.force_login(self.user)
+        self.show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
+        self.season = TvSeason.objects.create(show=self.show, season_number=1)
+        self.e1 = TvEpisode.objects.create(season=self.season, episode_number=1, name="Pilot")
+        self.e2 = TvEpisode.objects.create(season=self.season, episode_number=2, name="Cat")
+
+    def log(self, episode, **over):
+        """Fill the log form on an episode, the way the page posts it."""
+        fields = {"watched_date": "2026-09-10", "rating": "", "review": ""}
+        fields.update(over)
+        return self.client.post(reverse("tv_log", args=["episode", episode.pk]), fields)
+
+    def stands_of_the_note_about(self, episode):
+        activity = FediActivity.objects.get(
+            actor=self.user.fediactor, payload__object__tv__episode_number=episode.episode_number
+        )
+        return activity.payload["object"]["tv"].get("stands", "")
+
+    def object_of_the_only_activity(self):
+        return FediActivity.objects.get(actor=self.user.fediactor).payload["object"]
+
+    def test_the_log_form_says_the_series_is_under_way(self):
+        # The first episode of a series the member holds no standing on at all:
+        # the standing this note needs is the one this very viewing creates.
+        self.log(self.e1)
+        self.assertEqual(self.stands_of_the_note_about(self.e1), "progress")
+
+    def test_the_picker_says_the_series_is_under_way(self):
+        self.client.post(
+            reverse("tv_mark_watched", args=["episode", self.e1.pk]),
+            {"watched_date": "2026-09-10", "rating": "", "review": ""},
+        )
+        self.assertEqual(self.stands_of_the_note_about(self.e1), "progress")
+
+    def test_the_episode_that_finishes_the_season_says_so(self):
+        self.log(self.e1)
+        self.log(self.e2)
+        # The second one completes the season, and its own note is where a peer
+        # reads that — not a later one it would have had to wait for.
+        self.assertEqual(self.stands_of_the_note_about(self.e2), "complete")
+
+    def test_an_episode_of_a_season_given_up_on_says_it_was_given_up_on(self):
+        set_progress(self.user, self.season, TvProgress.DROPPED)
+        self.log(self.e1)
+        # Their own word outranks the count, here as everywhere: watching one
+        # more episode of something they dropped does not undrop it. Said of the
+        # season rather than of the series because that is the standing the note
+        # reads first — the nearer of the two answers.
+        self.assertEqual(self.stands_of_the_note_about(self.e1), "dropped")
+
+    def test_a_note_about_a_season_carries_no_standing_of_its_own(self):
+        # The field answers the question an episode cannot. A season's note names
+        # the season, and its ``watchState`` already says how far in they are.
+        set_watched(self.user, self.season)
+        note = self.object_of_the_only_activity()
+        self.assertNotIn("stands", note["tv"])
