@@ -55,6 +55,7 @@ from moviebuff.shelf_rows import swept_up_in_a_bigger_deletion
 
 from .models import TvEpisode, TvProgress, TvSeason, TvWatch, TvWatchlist, TvWatchSession
 from .selectors import session_episodes
+from .services import recompute_progress
 
 PUBLIC = "https://www.w3.org/ns/activitystreams#Public"
 
@@ -453,6 +454,15 @@ def _watch_logged(sender, instance, created, **kwargs):
     # :func:`tv.services.leave_watch_session` — and it speaks again.
     if instance.session_id and instance.rating is None and not instance.review:
         return
+    if instance.episode_id:
+        # The note about to be raised says where the series stands, and the
+        # standing is counted from the viewings underneath — this one included,
+        # and it has only just been written. Counted here rather than left to
+        # whoever did the writing because the write *is* what raises the note:
+        # the log form counted afterwards and the picker never counted at all,
+        # so an episode reached a peer with nothing saying whether the series was
+        # under way, over or given up on. See :func:`_stands_on`.
+        recompute_progress(instance.user, instance.episode)
     profile = getattr(instance.user, "userprofile", None)
     _upsert_tv_note(
         instance.user,
