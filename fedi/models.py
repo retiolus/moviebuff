@@ -62,6 +62,20 @@ class FediFollower(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    class Meta:
+        constraints = [
+            # An account follows another once. Two of their requests landing
+            # together each read no row and each wrote one, and a fanout walks
+            # the rows: every post after that goes to the one inbox twice, and
+            # the profile counts one follower as two. Worse, the table poisons
+            # itself — the next Follow from that peer reaches a
+            # ``get_or_create`` whose ``get`` now matches two rows and raises,
+            # so the request cannot be answered at all.
+            models.UniqueConstraint(
+                fields=["actor", "remote_actor_id"], name="fedi_follower_unique_per_actor"
+            ),
+        ]
+
     def __str__(self):
         return f"{self.remote_actor_id} ({self.state})"
 
