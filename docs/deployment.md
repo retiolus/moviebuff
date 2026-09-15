@@ -113,6 +113,30 @@ reports. **HTTPS is required, not a hardening step to postpone**: under
 plain HTTP nobody can sign in at all, and `ACTIVITYPUB_DOMAIN` must be an `https`
 URL or the settings module raises on import.
 
+`X-Forwarded-Proto` is neither a nicety nor something to relay: the proxy writes
+it itself, from the connection it accepted.
+
+```nginx
+proxy_set_header Host              $host;
+proxy_set_header X-Forwarded-Proto $scheme;
+```
+
+Production reads the scheme off that header and nothing else
+(`SECURE_PROXY_SSL_HEADER`), then answers whatever it has decided is insecure
+with a 301 (`SECURE_SSL_REDIRECT`). Two ways to get it wrong, one symptom each:
+
+- **Left out.** Every request reads as plain HTTP and is redirected to the
+  address it just came from. The browser stops at a redirect loop
+  (`ERR_TOO_MANY_REDIRECTS`), across the whole site, with a certificate that is
+  working perfectly.
+- **Relayed from the caller.** nginx hands the upstream any request header it
+  was not told about, so without the line above a caller sends its own
+  `X-Forwarded-Proto: https` over port 80 and is believed: the redirect stands
+  aside, and the session and CSRF cookies go out in the clear.
+
+`$scheme` rather than a literal `https` for the same reason — it is the
+connection nginx accepted, not a claim about the one it hopes for.
+
 ## 5. Checks
 
 ```bash
