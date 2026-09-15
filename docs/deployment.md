@@ -124,7 +124,9 @@ advance and queued once, because the key that signs it is destroyed with the
 account — and a queued task is a message a broker can lose. Without beat, a
 restart at the wrong moment leaves a signed farewell in `fedi_fedifarewell` that
 nothing will ever send and nothing will ever clear: the peer goes on showing the
-posts of somebody who asked to be forgotten.
+posts of somebody who asked to be forgotten. Whether anything is ticking shows
+in the admin under **Fedi farewells**: on a healthy server that list is empty or
+nearly so, and a row still there an hour after it was written means it is not.
 
 Behind a reverse proxy, serve `STATIC_ROOT` at `/static/` and pass `Host` and
 `X-Forwarded-Proto` through — federation URLs are built from what the proxy
