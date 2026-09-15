@@ -18,6 +18,8 @@ from django.db.migrations.executor import MigrationExecutor
 from django.test import TransactionTestCase
 from django.utils import timezone
 
+from moviebuff.testing import put_the_schema_back
+
 BEFORE = ("tv", "0009_tvalias")
 AFTER = ("tv", "0010_tv_watchlist_and_progress")
 
@@ -25,8 +27,8 @@ AFTER = ("tv", "0010_tv_watchlist_and_progress")
 class ShelfSplitMigrationTests(TransactionTestCase):
     # The migration itself is the subject, so this walks the real history rather
     # than starting from the state the runner already migrated to. It leaves the
-    # database back at the latest migration on the way out, or every test that
-    # runs after it would meet a schema from before the split.
+    # database back at the head on the way out, or every test that runs after it
+    # would meet a schema from before the split.
     def setUp(self):
         self.executor = MigrationExecutor(connection)
         self.executor.migrate([BEFORE])
@@ -35,8 +37,7 @@ class ShelfSplitMigrationTests(TransactionTestCase):
         self.addCleanup(self._restore)
 
     def _restore(self):
-        executor = MigrationExecutor(connection)
-        executor.migrate([AFTER])
+        put_the_schema_back()
 
     def _migrate(self):
         executor = MigrationExecutor(connection)
