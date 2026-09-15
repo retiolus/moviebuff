@@ -9,7 +9,8 @@ on reading as somebody still watching it.
 The word was never lost, only unfiled — it rides in the payload of the activity
 that carried the note, which this server does keep. The two tables are tied by
 the note's id, and the word is read out of the payload by the same function the
-live path reads it with.
+live path reads it with, off the one activity per note that every page reads —
+so a note somebody edited is filled from the same activity everything else shows.
 
 Kept apart from the column it fills, as its counterparts are: adding a column
 and filling it are two things that can be applied at different times, and this
@@ -32,15 +33,23 @@ def _fill(Mark, said):
 
 
 def out_of_the_notes(apps, schema_editor):
+    from fedi.selectors import newest_per_note
     from fedi.services.tv import stands_of
 
     Activity = apps.get_model("fedi", "FediRemoteActivity")
     Mark = apps.get_model("tv", "FediRemoteTvReview")
 
     said = {}
-    carrying = Activity.objects.exclude(object_id="").filter(
-        payload__object__tv__has_key="stands"
-    )
+    # One activity per note, and the one every page already reads: an edit
+    # arrives as a second activity carrying the same note, and the word that
+    # stands is the one the later arrival brought — which is what the live path
+    # wrote over the column as it landed.
+    #
+    # Narrowed to the notes carrying a TV mark rather than to those carrying the
+    # word, because an author who edits the word away has unsaid it: reaching
+    # past that edit for the older activity that still had it would put back
+    # something nobody says any more.
+    carrying = newest_per_note(Activity.objects.filter(payload__object__has_key="tv"))
     for row in carrying.iterator():
         payload = row.payload if isinstance(row.payload, dict) else {}
         obj = payload.get("object")
