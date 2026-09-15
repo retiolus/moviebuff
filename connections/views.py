@@ -37,7 +37,7 @@ from connections.forms import BrowseAddressForm, SwitchesForm, pair_form_for, pu
 from connections.models import MediaServerConnection
 from connectors.jellyfin_connector import UnreachableServer
 from imports.selectors import unfinished_job
-from moviebuff.throttle import within_budget
+from moviebuff.throttle import client_address, within_budget
 
 # Which panel of Settings these views belong to, and so where all but one of
 # them come back to. Named once because a redirect that forgets the tab lands a
@@ -459,7 +459,7 @@ def plugin_claim(request):
     against is afterwards — every event arriving later that names a different
     account is refused.
     """
-    ip = request.META.get("REMOTE_ADDR", "")
+    ip = client_address(request)
     if not within_budget(BIND_BUDGET, ip, BIND_RATELIMIT):
         return JsonResponse({"reason": "Too many attempts. Try again in a minute."}, status=429)
     if len(request.body) > ingest.MAX_BODY_BYTES:

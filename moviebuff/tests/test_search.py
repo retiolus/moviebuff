@@ -88,7 +88,7 @@ class SearchResultsTests(TestCase):
         cache.clear()
         self.url = reverse("search")
 
-    def search(self, params=None, details=None, side_effect=None, multi=None):
+    def search(self, params=None, details=None, side_effect=None, multi=None, **meta):
         with (
             patch("moviebuff.search.TMDbConnector") as search_connector,
             patch("movies.services.TMDbConnector") as details_connector,
@@ -101,7 +101,7 @@ class SearchResultsTests(TestCase):
                 lookup.side_effect = side_effect
             else:
                 lookup.side_effect = lambda tmdb_id, append=None: (details or DETAILS)[tmdb_id]
-            response = self.client.get(self.url, {"q": "fight", **(params or {})})
+            response = self.client.get(self.url, {"q": "fight", **(params or {})}, **meta)
         return response, search_connector, lookup
 
     def test_a_movie_result_names_who_directed_it(self):
@@ -189,6 +189,42 @@ class SearchResultsTests(TestCase):
 
         connector.return_value.search_multi.assert_called_once()
         self.assertContains(response, "Fight Club")
+
+    @override_settings(TRUSTED_PROXIES=["127.0.0.1"])
+    def test_a_reader_sweeping_words_stops_only_themselves(self):
+        # Behind nginx every request reaches gunicorn from the same address, so
+        # without the forwarded address to tell readers apart this is one counter
+        # for the whole site: whoever searches first that minute refuses the rest.
+        for _ in range(SEARCH_RATELIMIT):
+            self.search(HTTP_X_FORWARDED_FOR="203.0.113.7")
+
+        response, connector, _ = self.search(HTTP_X_FORWARDED_FOR="198.51.100.9")
+
+        connector.return_value.search_multi.assert_called_once()
+        self.assertContains(response, "Fight Club")
+
+    @override_settings(TRUSTED_PROXIES=["127.0.0.1"])
+    def test_a_reader_who_has_spent_it_is_still_the_one_stopped(self):
+        for _ in range(SEARCH_RATELIMIT):
+            self.search(HTTP_X_FORWARDED_FOR="203.0.113.7")
+
+        response, connector, _ = self.search(HTTP_X_FORWARDED_FOR="203.0.113.7")
+
+        connector.return_value.search_multi.assert_not_called()
+        self.assertContains(response, "Too many searches at once")
+
+    @override_settings(TRUSTED_PROXIES=["127.0.0.1"])
+    def test_a_reader_cannot_buy_a_fresh_budget_by_writing_the_header(self):
+        # What a caller sends arrives to the left of what nginx appends, and only
+        # what nginx appended is read, so inventing an address every request
+        # gains nothing.
+        for spent in range(SEARCH_RATELIMIT):
+            self.search(HTTP_X_FORWARDED_FOR=f"192.0.2.{spent}, 203.0.113.7")
+
+        response, connector, _ = self.search(HTTP_X_FORWARDED_FOR="192.0.2.99, 203.0.113.7")
+
+        connector.return_value.search_multi.assert_not_called()
+        self.assertContains(response, "Too many searches at once")
 
     def test_a_person_hit_is_dropped(self):
         with_person = [*MULTI_RESULTS, {"media_type": "person", "id": 9, "name": "Nobody"}]

@@ -34,6 +34,7 @@ from moviebuff.pagination import (
     paged_render,
 )
 from moviebuff.rating_scopes import rating_scopes
+from moviebuff.throttle import client_address
 from moviebuff.viewings import SOURCE_MANUAL
 from movies.utils import tmdb_poster_url
 
@@ -272,7 +273,7 @@ def tv_ratings(request, level, subject_id):
     Rotten Tomatoes or TMDB; a reader without script keeps what the page showed.
     """
     subject = _get_subject(level, subject_id)
-    badges = tv_ratings_fetch(subject, level, client_ip=request.META.get("REMOTE_ADDR", ""))
+    badges = tv_ratings_fetch(subject, level, client_ip=client_address(request))
     return render(
         request,
         "moviebuff/components/rating_badges.html",

@@ -22,7 +22,7 @@ from django.utils.translation import gettext as _
 from connectors.tmdb_connector import TMDbConnector
 from fedi.services.links import page_for_address
 from moviebuff.pagination import page_of, paged_render
-from moviebuff.throttle import within_budget
+from moviebuff.throttle import client_address, within_budget
 from movies.services import attach_extras
 from movies.utils import tmdb_poster_url
 
@@ -117,7 +117,7 @@ def search(request):
     pasted_a_link = query.lower().startswith(("http://", "https://"))
     page = page_for_address(
         query,
-        client_ip=request.META.get("REMOTE_ADDR", ""),
+        client_ip=client_address(request),
         allow_fetch=pasted_a_link,
     )
     if page:
@@ -130,7 +130,7 @@ def search(request):
         )
 
     results = []
-    if not may_search(request.META.get("REMOTE_ADDR", "")):
+    if not may_search(client_address(request)):
         messages.error(request, _("Too many searches at once. Wait a minute and try again."))
     else:
         try:

@@ -13,7 +13,7 @@ from unittest.mock import patch
 from urllib.parse import unquote
 
 from django.core.cache import cache
-from django.test import SimpleTestCase, TestCase
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
 from connectors import _http
@@ -265,6 +265,20 @@ class MovieRatingsViewTests(TestCase):
         response = self.client.get(reverse("movie_ratings", args=[self.movie.id]))
         self.assertEqual(response.status_code, 200)
         rt_cls.return_value.get_movie_ratings.assert_not_called()
+
+    @override_settings(TRUSTED_PROXIES=["127.0.0.1"])
+    @patch("movies.services.may_fetch", return_value=False)
+    def test_the_reader_the_budget_is_spent_on_is_the_one_who_asked(self, may_fetch):
+        # The strip reaches Rotten Tomatoes, so this budget is what stops id
+        # enumeration fanning a burst of fetches out through this server.
+        # Counted by the address on the socket it was one budget for every
+        # reader behind nginx at once — which is every reader.
+        self.client.get(
+            reverse("movie_ratings", args=[self.movie.id]),
+            HTTP_X_FORWARDED_FOR="203.0.113.7",
+        )
+
+        may_fetch.assert_called_once_with("203.0.113.7")
 
 
 class RatingFetchThrottleTests(TestCase):
