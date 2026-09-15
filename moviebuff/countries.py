@@ -93,8 +93,9 @@ def implied_country(language=""):
 def default_country():
     """The country this server answers for when nothing else says.
 
-    Not inferred from ``LANGUAGE_CODE``: neither of the two languages carries a
-    territory subtag, so nothing in the settings knows where this server is.
+    Not inferred from ``LANGUAGE_CODE``: it falls back to ``en`` and neither of
+    the two languages carries a territory subtag, so nothing in the settings
+    knows where this server is.
     """
     country = (settings.CALENDAR_COUNTRY or "").upper()
     return country if country in dict(COUNTRIES) else "FR"

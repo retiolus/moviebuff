@@ -114,18 +114,14 @@ In order, first match wins:
 2. **The cookie** — `moviebuff_language`, set by the switcher. This is what a
    signed-out visitor gets, and what a member keeps after logging out.
 3. **`Accept-Language`** — the browser's own preference.
-4. **`LANGUAGE_CODE`** — French, and it is a fallback, not a policy: it only
-   decides for a visitor whose browser asked for nothing usable. English stays
-   the language the strings are written in, and a browser that asks for English
-   is served English at step 3 without ever reaching here.
+4. **`LANGUAGE_CODE`** — English, and it is a last resort, not a policy: it
+   only decides for a visitor whose browser asked for nothing usable. The
+   language this site is read in is the reader's own, settled at (1) to (3);
+   step 4 hands back the language the strings are written in rather than pick a
+   translation nobody asked for.
 
 A member who never opens the setting stays on (3): the empty stored value means
 *no choice*, not a language, so the browser keeps deciding for them.
-
-Under `DJANGO_ENV=test` step 4 is English instead, because a test that renders
-a page and looks for a sentence is asserting the source string rather than the
-catalogue. Tests about the choice itself say which language they mean — see
-`users/test_language.py`.
 
 `UserLanguageMiddleware` runs after `AuthenticationMiddleware`, because only
 then is there a member to read a choice from. `LocaleMiddleware` itself sits
