@@ -181,8 +181,9 @@ def say_goodbye_for(sender, instance, **kwargs):
     The counterpart of :func:`manage_fedi_actor`, which announces the identity
     when it is created.
     """
+    from fedi.models import FediActivity
     from fedi.services.farewell import deliver_when_the_account_is_gone, say_goodbye
-    from notifications import services as notify
+    from fedi.services.profiles import forget_the_person_behind
 
     actor = getattr(instance, "fediactor", None)
     if not actor:
@@ -190,11 +191,22 @@ def say_goodbye_for(sender, instance, **kwargs):
     actor_id = actor.actor_id
     if say_goodbye(instance):
         deliver_when_the_account_is_gone(actor_id)
+    # Read before the sweep and before the cascade: the marks a peer left on
+    # this member's posts are filed under the note they are about, so the notes
+    # have to still be there to name them.
+    their_notes = list(
+        FediActivity.objects.filter(actor=actor)
+        .exclude(object_id="")
+        .values_list("object_id", flat=True)
+    )
     # Their name and their picture were copied onto every line they raised in
-    # somebody else's notifications, and no cascade reaches those: the column
-    # holding them is an address, not a relation. Erasing an account that goes
-    # on being shown by name to the people it followed is not erasing it.
-    notify.forget_actor(actor_id)
+    # somebody else's notifications, onto every reply they wrote under somebody
+    # else's post, and onto the follow rows of the people who followed them. No
+    # cascade reaches any of it: the column holding them is an address, not a
+    # relation. Erasing an account that goes on being shown by name to the
+    # people it followed is not erasing it. The same sweep as for a peer whose
+    # server says it is gone — see :func:`fedi.services.profiles.forget_the_person_behind`.
+    forget_the_person_behind(actor_id, their_notes=their_notes)
 
 
 def get_or_create_profile(user):

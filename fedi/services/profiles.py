@@ -191,6 +191,54 @@ def absorb_actor_update(actor_id: str, document: dict) -> bool:
     return moved
 
 
+def forget_the_person_behind(actor_id: str, *, their_notes=()) -> dict:
+    """Take down what still names an account that nobody serves any more.
+
+    Written once for the two ways an account goes: a peer's server saying it is
+    gone, and a member erased here. Both leave the same debris, because it is
+    debris of the same shape — rows that name a person by address rather than
+    hold them by relation, which is exactly what no cascade reaches.
+
+    A reply is tombstoned rather than dropped, the way a single withdrawn reply
+    is: the same Delete arrives twice often enough. But tombstoned and emptied —
+    the name, the handle, the picture and the words were copied onto the row
+    when it arrived, and a row that is invisible while still holding all four is
+    not an erasure, it is a hidden copy.
+
+    ``their_notes`` is for the account erased here: the marks a peer left on its
+    posts are filed under the note they are about, so they can only be found
+    while the notes are still there to name. A peer's account has no notes here
+    to be marked.
+    """
+    swept = {
+        "followers": FediFollower.objects.filter(remote_actor_id=actor_id).delete()[0],
+        "following": FediFollowing.objects.filter(remote_actor_id=actor_id).delete()[0],
+        "likes": FediLike.objects.filter(actor_id=actor_id).delete()[0],
+        "shares": FediShare.objects.filter(actor_id=actor_id).delete()[0],
+    }
+    notes = [note for note in their_notes if note]
+    if notes:
+        swept["likes_on_them"] = FediLike.objects.filter(parent_note_id__in=notes).delete()[0]
+        swept["shares_on_them"] = FediShare.objects.filter(parent_note_id__in=notes).delete()[0]
+    swept["replies"] = FediReply.objects.filter(
+        author_actor_id=actor_id, deleted_at__isnull=True
+    ).update(
+        deleted_at=timezone.now(),
+        author_display_name="",
+        author_username="",
+        author_avatar_url="",
+        author_profile_url="",
+        content_html="",
+        raw={},
+        raw_last_update={},
+    )
+    forget_cached_actor(actor_id)
+    from notifications import services as notify
+
+    notify.forget_actor(actor_id)
+    return swept
+
+
 def forget_remote_actor(actor_id: str) -> bool:
     """Drop what is held for an account whose own server says it is gone.
 
@@ -204,22 +252,12 @@ def forget_remote_actor(actor_id: str) -> bool:
     if not actor_id:
         return False
     removed, _ = FediRemoteActor.objects.filter(id=actor_id).delete()
-    FediFollower.objects.filter(remote_actor_id=actor_id).delete()
-    FediFollowing.objects.filter(remote_actor_id=actor_id).delete()
-    FediLike.objects.filter(actor_id=actor_id).delete()
-    FediShare.objects.filter(actor_id=actor_id).delete()
-    tombstoned = FediReply.objects.filter(author_actor_id=actor_id, deleted_at__isnull=True).update(
-        deleted_at=timezone.now()
-    )
-    forget_cached_actor(actor_id)
-    from notifications import services as notify
-
-    notify.forget_actor(actor_id)
+    swept = forget_the_person_behind(actor_id)
     log_evt(
         "profile.deleted",
         remote_actor=actor_id,
         rows=removed,
-        replies=tombstoned,
+        replies=swept["replies"],
     )
     return True
 
