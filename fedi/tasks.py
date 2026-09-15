@@ -39,6 +39,7 @@ from .services.replies import forget_reply, ingest_reply
 from .services.standings import absorb_removal
 from .utils import (
     AP_CONTEXT,
+    WITHDRAWALS,
     HttpSignatureError,
     ap_actor,
     fetch_actor,
@@ -572,6 +573,18 @@ def deliver_activity(self, activity_id, follower_id, delivery_id=None):
             d = FediDelivery.objects.filter(id=delivery_id, activity=act, follower=fol).first()
         if d is None:
             d, _ = FediDelivery.objects.get_or_create(activity=act, follower=fol)
+
+        # The same rule the fanout keeps, kept again here because this is not
+        # only reached from there: a retry left in the broker, and
+        # `manage.py redeliver`, both arrive with a row and no idea what has
+        # happened to the post since. A post taken back between the queueing and
+        # the sending must not go out on the strength of a queue.
+        if act.deleted_at and act.type not in WITHDRAWALS:
+            d.status = FediDelivery.FAILED
+            d.last_error = "Withdrawn before it was sent"
+            d.save(update_fields=["status", "last_error"])
+            log_evt("delivery.skip.withdrawn", follower_id=fol.id, activity_id=act.id)
+            return False
 
         target = _choose_target(fol)
         if not target:

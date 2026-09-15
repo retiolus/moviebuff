@@ -326,6 +326,41 @@ class AWithdrawnPostTests(TestCase):
 
         self.assertEqual(sent, 1)
 
+    def test_a_post_taken_back_is_not_sent_by_a_queue_that_predates_it(self):
+        # The fanout is not the only way in: a retry left in the broker, and
+        # `manage.py redeliver`, both arrive holding a row and knowing nothing
+        # of what happened to the post since.
+        from fedi.tasks import deliver_activity
+
+        activity = self.an_activity(deleted_at=timezone.now(), visibility="deleted")
+        follower = FediFollower.objects.get(actor=self.actor)
+        delivery = FediDelivery.objects.create(activity=activity, follower=follower)
+
+        with patch("fedi.tasks.post_activity") as sent:
+            deliver_activity(activity.id, follower.id, delivery.id)
+
+        delivery.refresh_from_db()
+        self.assertEqual(sent.call_count, 0, "a withdrawn post went out anyway")
+        self.assertEqual(delivery.status, FediDelivery.FAILED)
+
+    def test_a_withdrawal_still_goes_out_through_the_queue(self):
+        from fedi.tasks import deliver_activity
+
+        activity = self.an_activity(
+            type="Delete",
+            deleted_at=timezone.now(),
+            visibility="deleted",
+            payload={"id": "https://example.com/activities/1", "type": "Delete"},
+        )
+        follower = FediFollower.objects.get(actor=self.actor)
+        delivery = FediDelivery.objects.create(activity=activity, follower=follower)
+
+        with patch("fedi.tasks.post_activity") as sent:
+            sent.return_value = SimpleNamespace(status_code=202, text="")
+            deliver_activity(activity.id, follower.id, delivery.id)
+
+        self.assertEqual(sent.call_count, 1, "the withdrawal was held back")
+
     def test_a_post_still_standing_is_sent(self):
         activity = self.an_activity()
 
