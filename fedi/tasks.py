@@ -19,6 +19,7 @@ from .models import (
     FediActivity,
     FediActor,
     FediDelivery,
+    FediFarewell,
     FediFollower,
     FediFollowing,
     FediInboxActivity,
@@ -43,6 +44,7 @@ from .utils import (
     fetch_actor,
     inbox_for,
     post_activity,
+    post_as_it_was_signed,
     same_actor,
     same_host_path,
     save_activity,
@@ -71,6 +73,16 @@ MAX_BACKOFF_S = 30 * 60
 # instead of taking it to the grave: a deploy, a restart or a memory limit is
 # enough, and the delivery that was in flight is the one nobody hears about.
 KILLED_MEANS_UNDONE = {"acks_late": True, "reject_on_worker_lost": True}
+
+# How long a farewell is worth retrying. It carries headers signed once, with a
+# ``Date`` a peer checks and refuses when it is too far in the past, and there is
+# no key left to sign fresh ones with — the account it belonged to is what the
+# farewell is about. So this is not a policy about how hard to try, it is the
+# shelf life of the only request that can ever be sent. An hour is a choice, not
+# a number any specification gives: Mastodon allows twelve, others are stricter,
+# and a peer stricter than an hour will have refused the farewell before this
+# gives up on it anyway. It is where the backoff below runs out.
+FAREWELL_WINDOW = timedelta(hours=1)
 
 
 def _choose_target(f: FediFollower) -> str:
@@ -1010,3 +1022,39 @@ def backfill_posts(follower_id, limit: int = 20, max_age_days: int = 90) -> int:
         time.sleep(0.2)
     log_evt("backfill.done", follower_id=fol.id, delivered=delivered)
     return delivered
+
+
+@shared_task(bind=True, max_retries=MAX_RETRY, **KILLED_MEANS_UNDONE)
+def deliver_farewell(self, farewell_id):
+    """Post one ``Delete`` of an actor to one inbox, after the account has gone.
+
+    Nothing here may rebuild the request: see
+    :class:`~fedi.models.FediFarewell`. What is left to decide is whether it
+    landed, and whether it is still worth another try.
+    """
+    farewell = FediFarewell.objects.filter(id=farewell_id, sent_at__isnull=True).first()
+    if farewell is None:
+        # Already delivered, or the operator cleared it. Either way there is
+        # nothing left to say to this inbox.
+        return False
+
+    log_evt("farewell.attempt", farewell_id=farewell.id, target_inbox_url=farewell.inbox)
+    resp = post_as_it_was_signed(farewell.inbox, farewell.body.encode(), farewell.headers)
+    farewell.attempts += 1
+    farewell.last_http_status = getattr(resp, "status_code", None)
+    if resp is not None and 200 <= resp.status_code < 300:
+        farewell.sent_at = timezone.now()
+        farewell.last_error = ""
+        farewell.save(update_fields=["attempts", "last_http_status", "sent_at", "last_error"])
+        log_evt("farewell.sent", farewell_id=farewell.id, status=farewell.last_http_status)
+        return True
+
+    farewell.last_error = getattr(resp, "text", "")[:500] if resp is not None else "request failed"
+    farewell.save(update_fields=["attempts", "last_http_status", "last_error"])
+    if timezone.now() - farewell.created_at >= FAREWELL_WINDOW:
+        # Past the window nothing would be accepted, so the row stays as it is,
+        # unsent and carrying its last error: the one trace that a server out
+        # there still believes this account exists.
+        log_evt("farewell.gave_up", farewell_id=farewell.id, attempts=farewell.attempts)
+        return False
+    raise self.retry(countdown=_calc_backoff(farewell.attempts))
