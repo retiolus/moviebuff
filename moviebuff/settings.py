@@ -10,6 +10,7 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/3.2/ref/settings/
 """
 
+import ipaddress
 import os
 from pathlib import Path
 from urllib.parse import urlparse, urlunparse
@@ -38,6 +39,42 @@ DEBUG = DJANGO_ENV != "production"
 
 ALLOWED_HOSTS = env.list("ALLOWED_HOSTS")
 CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS")
+
+# Which machines this server believes a forwarded address from. Not whether a
+# proxy stands in front of it — that is said where SECURE_PROXY_SSL_HEADER is
+# set, in Django's own words, about the scheme. This is the other half of the same fact, and unlike
+# that half it is a per-host one only the operator knows: the address gunicorn is
+# bound behind, which for the deployment in docs/deployment.md is 127.0.0.1 and
+# ::1, the two ends of one loopback.
+#
+# Empty — and it is empty unless somebody says otherwise — nothing reads a
+# forwarded header at all and every rate limit in this project counts against
+# whatever address the socket reports. Behind a proxy that is one address for the
+# whole internet, so the first busy caller of the minute spends the search, the
+# inbox and the claim budget for everyone else behind it. Nothing is ever read
+# from a header unless the request itself arrived from one of these, which is
+# what bounds what a caller may claim about itself: a request reaching this
+# application from anywhere else is counted as itself, header and all.
+#
+# What is named here is believed, so nothing here may be an address a visitor can
+# connect from. A range wide enough to hold one is a range in which any of them
+# may choose whose counter to spend. See moviebuff/throttle.py.
+TRUSTED_PROXIES = [
+    entry.strip() for entry in env.list("TRUSTED_PROXIES", default=[]) if entry.strip()
+]
+for declared_proxy in TRUSTED_PROXIES:
+    try:
+        declared_network = ipaddress.ip_network(declared_proxy)
+    except ValueError as unreadable:
+        raise ImproperlyConfigured(
+            f"TRUSTED_PROXIES entry {declared_proxy!r} is not an address or a CIDR "
+            "network: name one proxy, as 127.0.0.1, ::1 or 10.1.2.0/24"
+        ) from unreadable
+    if declared_network.prefixlen == 0:
+        raise ImproperlyConfigured(
+            f"TRUSTED_PROXIES entry {declared_proxy!r} names every address there is: "
+            "name the proxy instead"
+        )
 
 if DJANGO_ENV == "production":
     CSRF_COOKIE_SECURE = True

@@ -36,12 +36,13 @@ class SharedInboxRoutingTests(TestCase):
         self.remote_actor = "https://remote.example/users/bob"
         self.factory = RequestFactory()
 
-    def post(self, activity):
+    def post(self, activity, **meta):
         return self.factory.post(
             "/inbox",
             json.dumps(activity),
             content_type=AP_CT,
             HTTP_SIGNATURE="sig",
+            **meta,
         )
 
     def test_follow_without_addressing_reaches_its_target(self):
@@ -248,3 +249,27 @@ class SharedInboxRoutingTests(TestCase):
         self.assertEqual((first.status_code, second.status_code), (202, 202))
         self.assertEqual(third.status_code, 429)
         self.assertEqual(FediInboxActivity.objects.count(), 4)
+
+    @override_settings(FEDI_INBOX_RATELIMIT=2, TRUSTED_PROXIES=["127.0.0.1"])
+    def test_one_peer_spending_its_turn_does_not_cost_another(self):
+        # Every delivery reaches gunicorn from nginx, so counted by the address
+        # on the socket the whole Fediverse shares thirty deliveries a minute and
+        # one chatty server stops every other one from reaching this inbox.
+        def delivery(number):
+            return {
+                "type": "Create",
+                "id": f"https://remote.example/notes/{number}/activity",
+                "actor": self.remote_actor,
+                "to": [AS_PUBLIC],
+                "object": {"type": "Note", "id": f"https://remote.example/notes/{number}"},
+            }
+
+        with patch("fedi.views.process_inbox_activity.delay"):
+            busy = [
+                shared_inbox(self.post(delivery(number), HTTP_X_FORWARDED_FOR="203.0.113.7"))
+                for number in range(3)
+            ]
+            other = shared_inbox(self.post(delivery(3), HTTP_X_FORWARDED_FOR="198.51.100.9"))
+
+        self.assertEqual([answer.status_code for answer in busy], [202, 202, 429])
+        self.assertEqual(other.status_code, 202)

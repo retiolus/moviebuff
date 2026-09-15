@@ -17,6 +17,7 @@ from moviebuff.facts import movie_facts
 from moviebuff.pagination import REVIEWS_PER_PAGE, opening_slice, page_of, paged_render
 from moviebuff.rating_scopes import rating_scopes
 from moviebuff.shelf_rows import asks_before_retracting, retract, stated_at
+from moviebuff.throttle import client_address
 
 from .forms import WatchedForm, WatchlistForm
 from .models import CustomWatchlist, CustomWatchlistItem, Movie, Watched, Watchlist
@@ -218,7 +219,7 @@ def movie_ratings(request, movie_id):
     TMDB score the page already showed.
     """
     movie = get_object_or_404(Movie, id=movie_id)
-    badges = movie_ratings_fetch(movie, client_ip=request.META.get("REMOTE_ADDR", ""))
+    badges = movie_ratings_fetch(movie, client_ip=client_address(request))
     return render(
         request,
         "moviebuff/components/rating_badges.html",

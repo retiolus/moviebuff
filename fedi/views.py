@@ -62,7 +62,7 @@ from moviebuff.shelves import (
     read_shelf,
     shelf_view,
 )
-from moviebuff.throttle import within_budget
+from moviebuff.throttle import client_address, within_budget
 from movies.models import Movie
 from users.models import get_or_create_profile
 
@@ -1987,7 +1987,7 @@ def _inbox_refusal(request):
         return HttpResponse(status=415)
     if len(request.body) > settings.FEDI_INBOX_MAX_BODY:
         return HttpResponse(status=413)
-    ip = request.META.get("REMOTE_ADDR", "")
+    ip = client_address(request)
     if not within_budget("fedi:inbox", ip, settings.FEDI_INBOX_RATELIMIT):
         return HttpResponse(status=429)
     if "Signature" not in request.headers:

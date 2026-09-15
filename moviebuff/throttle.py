@@ -11,11 +11,13 @@ no endpoint has to hold an opinion of its own about how a minute is measured.
 What is counted per is the caller's to name, because the callers do not agree
 and should not. The federated inbox, the rating strips, the catalogue search and
 the address lookup behind it each count per client address, since that is all an
-anonymous caller is. A library pull counts per member, because a member's own
-credential and a member's own import are what it spends. The media-server hook
-counts per connection: a member's server sits behind whatever address their
-home connection happens to have that week, and the connection is the thing
-whose rows and tasks a burst actually costs.
+anonymous caller is — and which address that is, once something in front of this
+server has written it down, is one question rather than four, so
+:func:`client_address` answers it here. A library pull counts per member, because
+a member's own credential and a member's own import are what it spends. The
+media-server hook counts per connection: a member's server sits behind whatever
+address their home connection happens to have that week, and the connection is
+the thing whose rows and tasks a burst actually costs.
 
 The counter is deliberately not atomic. Django's ``incr`` would be, on a backend
 that implements it natively, but this server runs a file-backed cache in
@@ -31,11 +33,133 @@ stands.
 
 from __future__ import annotations
 
+import ipaddress
+
+from django.conf import settings
 from django.core.cache import cache
 
 # Long enough that a burst is what it catches rather than ordinary use, short
 # enough that a client throttled by mistake is not shut out for an afternoon.
 WINDOW = 60
+
+# How far back along a forwarded chain this reads before giving up. Nobody puts
+# eight proxies in front of a Django server, and a run longer than that is not
+# one anybody here could have declared. How long the header itself may be is
+# already gunicorn's business and nginx's, so this bounds the parsing and not the
+# request, and a second ceiling on the request does not belong here.
+MAX_FORWARDED_HOPS = 8
+
+
+def _address(written: str):
+    """Return the address ``written`` spells, or ``None`` if it spells none."""
+    text = written.strip()
+    if text.startswith("["):
+        # RFC 7239 brackets an IPv6 node so that its own colons cannot be read as
+        # a port, and the proxies that know the shape write it into
+        # X-Forwarded-For too. A bracket never closed is a chain that cannot be
+        # read, not an address to guess the rest of.
+        closing = text.find("]")
+        if closing == -1:
+            return None
+        text = text[1:closing]
+    try:
+        found = ipaddress.ip_address(text)
+    except ValueError:
+        # A bare IPv6 address has already parsed above, so whatever is left
+        # holding a colon is host:port, which some gateways write. The port is
+        # not identity: counted, one caller would be handed a fresh budget on
+        # every connection, which is on every request.
+        host, separator, port = text.rpartition(":")
+        if not separator or ":" in host or not port.isdigit():
+            return None
+        try:
+            found = ipaddress.ip_address(host)
+        except ValueError:
+            return None
+    # One caller reaching a dual-stack socket is reported one way or the other
+    # depending on which end is speaking, and two spellings of one caller are two
+    # budgets. Worse, an address written ::ffff:127.0.0.1 is in no network
+    # anybody declared as 127.0.0.1, so without this a server configured
+    # correctly reads no header at all and says nothing about it.
+    return getattr(found, "ipv4_mapped", None) or found
+
+
+def _declared_networks():
+    """Return the networks a forwarded address is believed from, if any."""
+    networks = []
+    for declared in settings.TRUSTED_PROXIES:
+        try:
+            network = ipaddress.ip_network(declared.strip())
+        except ValueError:
+            # The settings module refuses to start on an entry it cannot read, so
+            # arriving here means something wrote one by hand. Dropping it
+            # narrows what is trusted, which is the safe direction of the two;
+            # raising would turn one typo into a 500 on six endpoints, and a
+            # request being served is not where a configuration error belongs.
+            continue
+        if network.prefixlen == 0:
+            continue
+        networks.append(network)
+    return networks
+
+
+def client_address(request) -> str:
+    """Return the address this request's budgets are counted against.
+
+    The socket is the answer unless a proxy has been named, and it is handed back
+    exactly as it arrived — unparsed, uncanonicalised, empty if the request
+    carried none. A server with nothing in front of it therefore counts what it
+    has always counted, and a server that has not been told about its proxy keeps
+    the one shared counter it has had all along rather than quietly believing a
+    field a caller filled in.
+
+    Where a proxy is named, the socket is checked against it *first*, before any
+    header is looked at, and that check is the whole of the security here. A
+    request that did not come from a declared proxy is counted against itself and
+    its header is never read, so what a caller may claim about itself is bounded
+    by where it can make a connection appear to come from. Name the loopback and
+    that line is drawn around the machine rather than around the proxy: whatever
+    else on the same host forwards to this application is on the trusted side of
+    it, which is the reason the list is the operator's to keep narrow.
+
+    From a declared proxy the chain is read from the right. Each proxy appends
+    the address it took the connection from, so the rightmost entry was written
+    by the one that opened this connection and everything left of it is whatever
+    the caller sent before the chain reached anybody we know. Walking leftwards
+    while the entries are proxies we named, and stopping at the first that is
+    not, gives back the nearest address the declared chain vouches for. An entry
+    spelling no address stops the walk rather than being stepped over: at that
+    position it was written by our own proxy, which is declining to name the
+    caller, and stepping over it would read an entry the caller could have
+    written.
+
+    Every path that finds no address falls back to the socket, never to the empty
+    string. :func:`within_budget` lets a subject it cannot count through, so a
+    caller able to garble a header into no answer at all would lift every limit
+    here at once; the worst a broken chain may cost is the counter this server
+    had yesterday.
+
+    An IPv6 caller holds a prefix rather than an address and rotates within it
+    for nothing; this counts the address presented, which is a bound on a
+    careless caller and not on a determined one.
+    """
+    peer = request.META.get("REMOTE_ADDR", "")
+    networks = _declared_networks()
+    if not networks:
+        return peer
+    known = _address(peer)
+    if known is None:
+        return peer
+    if not any(known in network for network in networks):
+        return str(known)
+    chain = request.META.get("HTTP_X_FORWARDED_FOR", "").split(",")
+    for written in reversed(chain[-MAX_FORWARDED_HOPS:]):
+        hop = _address(written)
+        if hop is None:
+            return str(known)
+        if not any(hop in network for network in networks):
+            return str(hop)
+    return str(known)
 
 
 def within_budget(namespace: str, subject, budget: int, *, window: int = WINDOW) -> bool:

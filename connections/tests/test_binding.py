@@ -23,7 +23,7 @@ from datetime import timedelta
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
-from django.test import SimpleTestCase, TestCase
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -35,11 +35,16 @@ CLAIM = reverse("plugin_claim")
 THEIR_ACCOUNT = "3f2a1c9d4b5e6f708192a3b4c5d6e7f8"
 
 
-def claiming(client, code, **named):
+def claiming(client, code, meta=None, **named):
     """Spend a code the way a member's own media server spends one."""
     body = {"code": code, "user_id": THEIR_ACCOUNT, "user_name": "casey"}
     body.update(named)
-    return client.post(CLAIM, data=json.dumps(body), content_type="application/json")
+    return client.post(
+        CLAIM,
+        data=json.dumps(body),
+        content_type="application/json",
+        **(meta or {}),
+    )
 
 
 class TheCodeItselfTests(SimpleTestCase):
@@ -186,6 +191,23 @@ class SayingNothingTests(TestCase):
             claiming(self.client, "ZZZZZZZZ")
 
         self.assertEqual(claiming(self.client, "ZZZZZZZZ").status_code, 429)
+
+    @override_settings(TRUSTED_PROXIES=["127.0.0.1"])
+    def test_a_guessing_server_does_not_spend_the_budget_of_the_next_one(self):
+        # This is the only address here a stranger may call with nothing but a
+        # code, and behind nginx its budget was one for the whole internet: a
+        # member plugging in their Jellyfin could be refused because somebody
+        # else on the network had already tried.
+        from connections.views import BIND_RATELIMIT
+
+        proxied = {"HTTP_X_FORWARDED_FOR": "203.0.113.7"}
+        for _attempt in range(BIND_RATELIMIT):
+            claiming(self.client, "ZZZZZZZZ", meta=proxied)
+
+        elsewhere = claiming(self.client, "ZZZZZZZZ", meta={"HTTP_X_FORWARDED_FOR": "198.51.100.9"})
+
+        self.assertEqual(claiming(self.client, "ZZZZZZZZ", meta=proxied).status_code, 429)
+        self.assertEqual(elsewhere.status_code, 404)
 
 
 class OwnershipTests(TestCase):
