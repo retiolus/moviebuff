@@ -10,6 +10,8 @@ from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TransactionTestCase
 
+from moviebuff.testing import put_the_schema_back
+
 BEFORE = [("fedi", "0042_one_delivery_per_follower")]
 AFTER = [("fedi", "0043_one_following_per_target")]
 
@@ -24,10 +26,7 @@ class OneFollowingPerTargetTests(TransactionTestCase):
         self.target = "https://remote.example/users/bob"
 
     def tearDown(self):
-        # Leave the database where every other test expects to find it.
-        executor = MigrationExecutor(connection)
-        executor.loader.build_graph()
-        executor.migrate(executor.loader.graph.leaf_nodes())
+        put_the_schema_back()
 
     def run_migration(self):
         executor = MigrationExecutor(connection)

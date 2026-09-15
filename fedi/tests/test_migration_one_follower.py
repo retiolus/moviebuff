@@ -11,6 +11,8 @@ from django.db.migrations.executor import MigrationExecutor
 from django.test import TransactionTestCase
 from django.utils import timezone
 
+from moviebuff.testing import put_the_schema_back
+
 BEFORE = [("fedi", "0044_a_farewell_that_outlives_the_account")]
 AFTER = [("fedi", "0045_one_follower_per_actor")]
 
@@ -26,10 +28,7 @@ class OneFollowerPerActorTests(TransactionTestCase):
         self.actor = self.make_actor()
 
     def tearDown(self):
-        # Leave the database where every other test expects to find it.
-        executor = MigrationExecutor(connection)
-        executor.loader.build_graph()
-        executor.migrate(executor.loader.graph.leaf_nodes())
+        put_the_schema_back()
 
     def run_migration(self):
         executor = MigrationExecutor(connection)
