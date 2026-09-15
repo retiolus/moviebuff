@@ -174,10 +174,15 @@ def say_goodbye_for(sender, instance, **kwargs):
     message itself goes out once the deletion has committed, so that no peer
     acting on it arrives to find the account still standing.
 
+    What is swept up here is what no cascade reaches: a line in somebody else's
+    notifications keeps the member's name and picture, and keeps them by address
+    rather than by relation.
+
     The counterpart of :func:`manage_fedi_actor`, which announces the identity
     when it is created.
     """
     from fedi.services.farewell import deliver_when_the_account_is_gone, say_goodbye
+    from notifications import services as notify
 
     actor = getattr(instance, "fediactor", None)
     if not actor:
@@ -185,6 +190,11 @@ def say_goodbye_for(sender, instance, **kwargs):
     actor_id = actor.actor_id
     if say_goodbye(instance):
         deliver_when_the_account_is_gone(actor_id)
+    # Their name and their picture were copied onto every line they raised in
+    # somebody else's notifications, and no cascade reaches those: the column
+    # holding them is an address, not a relation. Erasing an account that goes
+    # on being shown by name to the people it followed is not erasing it.
+    notify.forget_actor(actor_id)
 
 
 def get_or_create_profile(user):

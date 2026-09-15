@@ -1038,23 +1038,33 @@ def deliver_farewell(self, farewell_id):
         # nothing left to say to this inbox.
         return False
 
-    log_evt("farewell.attempt", farewell_id=farewell.id, target_inbox_url=farewell.inbox)
-    resp = post_as_it_was_signed(farewell.inbox, farewell.body.encode(), farewell.headers)
+    inbox = farewell.inbox
+    log_evt("farewell.attempt", farewell_id=farewell.id, target_inbox_url=inbox)
+    resp = post_as_it_was_signed(inbox, farewell.body.encode(), farewell.headers)
     farewell.attempts += 1
-    farewell.last_http_status = getattr(resp, "status_code", None)
+    status = getattr(resp, "status_code", None)
     if resp is not None and 200 <= resp.status_code < 300:
-        farewell.sent_at = timezone.now()
-        farewell.last_error = ""
-        farewell.save(update_fields=["attempts", "last_http_status", "sent_at", "last_error"])
-        log_evt("farewell.sent", farewell_id=farewell.id, status=farewell.last_http_status)
+        # Said, so it goes: the row names the member who asked to stop existing
+        # here, and the log line is what a server was told about.
+        farewell.delete()
+        log_evt("farewell.sent", farewell_id=farewell_id, target_inbox_url=inbox, status=status)
         return True
 
+    farewell.last_http_status = status
     farewell.last_error = getattr(resp, "text", "")[:500] if resp is not None else "request failed"
     farewell.save(update_fields=["attempts", "last_http_status", "last_error"])
     if timezone.now() - farewell.created_at >= FAREWELL_WINDOW:
-        # Past the window nothing would be accepted, so the row stays as it is,
-        # unsent and carrying its last error: the one trace that a server out
-        # there still believes this account exists.
-        log_evt("farewell.gave_up", farewell_id=farewell.id, attempts=farewell.attempts)
+        # Nothing would be accepted past the window, and nothing here can sign a
+        # fresh request. The row goes for the same reason as above — what is left
+        # of it is this line, saying which server still believes the account is
+        # there.
+        attempts = farewell.attempts
+        farewell.delete()
+        log_evt(
+            "farewell.gave_up",
+            farewell_id=farewell_id,
+            target_inbox_url=inbox,
+            attempts=attempts,
+        )
         return False
     raise self.retry(countdown=_calc_backoff(farewell.attempts))

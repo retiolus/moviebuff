@@ -210,6 +210,13 @@ signature is what bounds the retries: a peer checks the `Date` it was signed
 with, and there is no key left to sign a fresh one, so a farewell that has not
 landed within the hour is given up on rather than retried into a refusal.
 
+Said or given up on, the row is destroyed. It holds the member's own address, in
+the body and again in the key its headers are signed with, and it exists because
+somebody asked to stop existing here; what is kept as the record of which server
+was told, and which never was, is the log line. The same reasoning sweeps the
+notification lines the member raised in other people's lists, which no cascade
+reaches — the column naming them there is an address, not a relation.
+
 Followers only. They are who the posts were delivered to, and the only peers
 whose inbox is known here without going and asking for it at the exact moment
 the account is being destroyed. A shared inbox stands in for everybody behind it.

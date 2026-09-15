@@ -21,6 +21,7 @@ from django.utils import timezone
 from fedi.models import FediActor, FediFarewell, FediFollower
 from fedi.services.farewell import say_goodbye
 from fedi.tasks import FAREWELL_WINDOW, deliver_farewell
+from notifications.models import Notification
 
 PUBLIC = "https://www.w3.org/ns/activitystreams#Public"
 
@@ -160,6 +161,30 @@ class AFarewellOutlivesTheAccountTests(TestCase):
             hashes.SHA256(),
         )
 
+    def test_a_line_somebody_else_holds_about_them_goes_too(self):
+        """No cascade reaches it: the column naming them is an address, not a relation."""
+        reader = get_user_model().objects.create_user(username="bob", password="pwd")
+        kept = Notification.objects.create(
+            recipient=reader,
+            kind=Notification.LIKE,
+            ap_id="https://example.com/activities/1",
+            actor_id="https://remote.example/users/stranger",
+            group_key="stranger",
+            group_opened_at=timezone.now(),
+        )
+        Notification.objects.create(
+            recipient=reader,
+            kind=Notification.LIKE,
+            ap_id="https://example.com/activities/2",
+            actor_id=self.actor.actor_id,
+            group_key="alice",
+            group_opened_at=timezone.now(),
+        )
+
+        self.erase()
+
+        self.assertCountEqual(Notification.objects.values_list("pk", flat=True), [kept.pk])
+
     def test_a_member_erased_without_federation_on_says_nothing(self):
         with (
             override_settings(ACTIVITYPUB_ENABLED=False),
@@ -194,13 +219,16 @@ class DeliveringAFarewellTests(TestCase):
         with self.sending(202):
             self.assertIs(deliver_farewell(self.farewell.id), True)
 
-        self.farewell.refresh_from_db()
-        self.assertIsNotNone(self.farewell.sent_at)
-        self.assertEqual(self.farewell.attempts, 1)
-
         with self.sending(202) as sent:
             deliver_farewell(self.farewell.id)
         sent.assert_not_called()
+
+    def test_nothing_naming_the_member_is_left_once_it_has_been_said(self):
+        """The row is the last thing here holding the address of somebody erased."""
+        with self.sending(202):
+            deliver_farewell(self.farewell.id)
+
+        self.assertFalse(FediFarewell.objects.exists())
 
     def test_the_bytes_go_out_exactly_as_they_were_signed(self):
         with self.sending(202) as sent:
@@ -221,7 +249,7 @@ class DeliveringAFarewellTests(TestCase):
         retry.assert_called_once()
         self.farewell.refresh_from_db()
         self.assertEqual(self.farewell.attempts, 1)
-        self.assertIsNone(self.farewell.sent_at)
+        self.assertEqual(self.farewell.last_error, "no")
 
     def test_past_the_window_it_is_given_up_on_rather_than_retried(self):
         """Nothing here can re-sign, so a stale signature is not worth another POST."""
@@ -236,6 +264,4 @@ class DeliveringAFarewellTests(TestCase):
             self.assertIs(deliver_farewell(self.farewell.id), False)
 
         retry.assert_not_called()
-        self.farewell.refresh_from_db()
-        self.assertIsNone(self.farewell.sent_at)
-        self.assertEqual(self.farewell.last_error, "no")
+        self.assertFalse(FediFarewell.objects.exists())
