@@ -742,6 +742,11 @@ def upsert_remote_tv_review(remote_actor, obj: dict, *, allow_fetch: bool = True
         "rating": rating,
         "review": review,
         "watch_state": wire_state,
+        # Where the series stands, when the note says it — kept beside the
+        # subject's own standing rather than in place of it, so an episode mark
+        # still reads as an episode watched while saying what the series is
+        # doing. See :func:`stands_of`.
+        "stands": stands_of(obj),
         "watched_date": watched_date_of(obj),
         "published": parse_datetime(published) if isinstance(published, str) else None,
         "url": url if isinstance(url, str) else "",

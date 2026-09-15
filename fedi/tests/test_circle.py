@@ -269,9 +269,10 @@ class ASeriesSaysWhereTheyHaveGotToTests(CircleTestCase):
 
         self.assertEqual(self.states(self.show), {"@carol@peer.example": "dropped"})
 
-    def test_a_peer_who_only_ever_marked_episodes_is_watching_it_and_says_where(self):
-        # Their standing on the series is not something a peer publishes, so it
-        # is not claimed: what is drawn is the episode they actually marked.
+    def test_a_peer_whose_marks_say_nothing_of_the_series_is_watching_it(self):
+        # Every server that is not one of ours, and every note of ours written
+        # before an episode said how its series was going: the episode marked is
+        # all there is, and nothing more is claimed than that they marked it.
         carol = self.peer("carol")
         FediRemoteTvReview.objects.create(
             ap_id="https://peer.example/notes/4",
@@ -284,6 +285,75 @@ class ASeriesSaysWhereTheyHaveGotToTests(CircleTestCase):
 
         self.assertEqual(row["state"], "watching")
         self.assertEqual(row["reached"], "S02E05")
+
+    def test_a_peer_who_gave_up_after_marking_episodes_says_so(self):
+        # It used to read as somebody still watching: an episode is atomic, so
+        # its own standing is "complete" whatever the series is doing, and the
+        # series' rode in the note unread. They marked two and stopped.
+        carol = self.peer("carol")
+        for n, episode in enumerate(self.episodes):
+            FediRemoteTvReview.objects.create(
+                ap_id=f"https://peer.example/notes/5{n}",
+                remote_actor=carol,
+                episode=episode,
+                watch_state="complete",
+                stands="dropped",
+            )
+
+        (row,) = circle_on(self.show, self.reader)
+
+        self.assertEqual(row["state"], "dropped")
+        # Still the furthest they got — giving up is where they stand, not how
+        # far they went.
+        self.assertEqual(row["reached"], "S02E05")
+
+    def test_what_a_peer_said_about_the_series_outranks_an_aside_on_an_episode(self):
+        carol = self.peer("carol")
+        FediRemoteTvReview.objects.create(
+            ap_id="https://peer.example/notes/60",
+            remote_actor=carol,
+            episode=self.episodes[0],
+            watch_state="complete",
+            stands="dropped",
+        )
+        FediRemoteTvReview.objects.create(
+            ap_id="https://peer.example/notes/61",
+            remote_actor=carol,
+            show=self.show,
+            watch_state="complete",
+        )
+
+        self.assertEqual(self.states(self.show), {"@carol@peer.example": "watched"})
+
+    def test_a_series_standing_this_server_does_not_know_is_ignored(self):
+        # Remote data, read as remote data — and what is left is the reading the
+        # marked episodes support on their own.
+        carol = self.peer("carol")
+        FediRemoteTvReview.objects.create(
+            ap_id="https://peer.example/notes/70",
+            remote_actor=carol,
+            episode=self.episodes[0],
+            watch_state="complete",
+            stands="halfway",
+        )
+
+        (row,) = circle_on(self.show, self.reader)
+
+        self.assertEqual(row["state"], "watching")
+
+    def test_an_episode_page_is_not_told_how_the_series_is_going(self):
+        # The question an episode's page asks is about that episode. The series
+        # has a page of its own, and that is where its standing belongs.
+        carol = self.peer("carol")
+        FediRemoteTvReview.objects.create(
+            ap_id="https://peer.example/notes/80",
+            remote_actor=carol,
+            episode=self.episodes[0],
+            watch_state="complete",
+            stands="dropped",
+        )
+
+        self.assertEqual(self.states(self.episodes[0]), {"@carol@peer.example": "watched"})
 
     def test_a_series_only_meant_to_be_watched_says_so(self):
         bob = self.follow(self._member("bob"))
