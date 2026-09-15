@@ -16,10 +16,9 @@ from __future__ import annotations
 from typing import Any
 
 import requests
-from django.conf import settings
 from django.http import Http404
 
-from fedi.utils import fetch_actor
+from fedi.utils import fetch_actor, webfinger_document
 
 ActorInfo = dict[str, Any]
 
@@ -59,28 +58,18 @@ def discover_actor(username: str, host: str) -> tuple[str, ActorInfo, str, str]:
     """
     resource = f"acct:{username}@{host}"
     try:
-        resp = requests.get(
-            f"https://{host}/.well-known/webfinger",
-            params={"resource": resource},
-            headers={
-                "Accept": "application/jrd+json",
-                "User-Agent": settings.ACTIVITYPUB_USER_AGENT,
-            },
-            timeout=10,
-        )
+        status, data = webfinger_document(host, resource)
     except requests.RequestException as exc:
         raise ServerUnreachable from exc
     # A WebFinger 404 is the one answer that is about the account rather than
     # about the server: it has been asked, and it says it has nobody by that
     # name (RFC7033 §4.2). Anything else it answers is about itself.
-    if resp.status_code in (404, 410):
+    if status in (404, 410):
         raise Http404
-    if resp.status_code != 200:
+    if status != 200:
         raise ServerUnreachable
-    try:
-        data = resp.json()
-    except ValueError as exc:
-        raise ServerUnreachable from exc
+    if not data:
+        raise ServerUnreachable
     actor_id = None
     for link in data.get("links", []):
         if link.get("rel") == "self" and link.get("type") in (

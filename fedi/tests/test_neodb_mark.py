@@ -16,6 +16,7 @@ from fedi.cards import build_card, note_action, note_movie
 from fedi.services.movies import WATCHED, ensure_movie_from_note
 from fedi.services.pieces import mark_in
 from fedi.services.tv import ensure_subject_from_note
+from fedi.tests.fakes import resolving_publicly
 from fedi.utils import AP_ACCEPT, fetch_ap_object
 from movies.models import Movie, MovieAlias
 from tv.models import TvEpisode, TvSeason, TvShow
@@ -182,8 +183,12 @@ class CatalogueFetchTests(TestCase):
         # strings. ``application/activity+json`` is answered with a catalogue
         # entry; the same thing carrying ``profile=`` is answered with a web
         # page, so every film we went to look at came back as HTML.
+        # The name is answered here rather than by the resolver: this test used
+        # to pass only on a machine where neodb.social really resolves, and the
+        # patch it carried for that — of a function this fetch stopped calling —
+        # had been doing nothing for a while.
         with (
-            patch("fedi.utils.is_public_https_url", return_value=True),
+            resolving_publicly(),
             patch("fedi.utils.signed_get") as get,
         ):
             get.return_value.status_code = 200

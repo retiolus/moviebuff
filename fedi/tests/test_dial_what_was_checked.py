@@ -10,11 +10,13 @@ import socket
 from unittest.mock import Mock, patch
 
 import requests
+from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.test import TestCase, override_settings
 
 from fedi.services import collections, refresher
 from fedi.tests.fakes import A_PUBLIC_ADDRESS
-from fedi.utils import fetch_ap_object
+from fedi.utils import fetch_ap_object, nodeinfo_of_host, post_activity, webfinger_discover
 from moviebuff import dialling
 
 NOTE = "https://peer.example/notes/1"
@@ -112,11 +114,8 @@ class TwoFetchesThatNeverAskedTests(TestCase):
     is a separate question, and one that is only answered at the moment it is
     asked.
 
-    Not every door on this server is judged even so. WebFinger and NodeInfo are
-    still dialled by the name in a handle — and NodeInfo follows the address the
-    document it just read names — and an activity is still posted to whatever a
-    peer calls its inbox. Those are their own decisions, and none of them is
-    made here.
+    The three that were left — WebFinger, NodeInfo and delivery — are judged
+    now too, each in the class below.
     """
 
     def test_a_collection_page_is_dialled_at_the_address_it_was_judged_at(self):
@@ -149,3 +148,99 @@ class TwoFetchesThatNeverAskedTests(TestCase):
             self.assertEqual(refresher._http_get_ap(NOTE), (0, None, None))
 
         self.assertEqual(get.call_count, 0, "the address was read anyway")
+
+
+def _a_descriptor():
+    """The answer a WebFinger question gets when the account is there."""
+    jrd = Mock()
+    jrd.status_code = 200
+    jrd.headers = {}
+    jrd.json.return_value = {
+        "links": [{"rel": "self", "type": "application/activity+json", "href": PEER}]
+    }
+    return jrd
+
+
+def _naming(href):
+    """A NodeInfo well-known document pointing at ``href``."""
+    document = Mock()
+    document.status_code = 200
+    document.headers = {}
+    document.raise_for_status.return_value = None
+    document.json.return_value = {
+        "links": [{"rel": "http://nodeinfo.diaspora.software/ns/schema/2.1", "href": href}]
+    }
+    return document
+
+
+@override_settings(ACTIVITYPUB_DOMAIN="https://example.com", ACTIVITYPUB_USER_AGENT="MovieBuff")
+class TheThreeDoorsThatWereLeftTests(TestCase):
+    """Discovery, self-description and delivery, judged like everything else.
+
+    Each is a name this server did not write: one typed into a search box, one
+    lifted out of a peer's own document, one a peer calls its inbox. They were
+    dialled as names for as long as there was no tool to do better, and the last
+    of them writes — a signed request, delivered wherever the name led.
+    """
+
+    def setUp(self):
+        cache.clear()
+
+    def test_a_webfinger_question_goes_to_the_address_it_was_checked_at(self):
+        with _resolving(A_PUBLIC_ADDRESS), patch("fedi.utils.dialling.get") as get:
+            get.return_value = _a_descriptor()
+            self.assertEqual(webfinger_discover("alice", "peer.example"), PEER)
+
+        self.assertEqual(get.call_args.args[1], [A_PUBLIC_ADDRESS])
+
+    def test_a_handle_that_resolves_inside_this_network_is_not_asked(self):
+        # The name comes from a search box, so this is the one door a stranger
+        # can aim without being a peer at all.
+        with _resolving("127.0.0.1"), patch("fedi.utils.dialling.get") as get:
+            self.assertIsNone(webfinger_discover("alice", "peer.example"))
+
+        self.assertEqual(get.call_count, 0, "the handle was dialled anyway")
+
+    def test_the_address_a_nodeinfo_document_names_is_judged_on_its_own(self):
+        # The first hop is this server's own address for a host; the second is
+        # whatever that host wrote down, and it is the interesting one.
+        with (
+            _resolving(A_PUBLIC_ADDRESS, "169.254.169.254"),
+            patch("fedi.utils.dialling.get") as get,
+        ):
+            get.return_value = _naming("https://peer.example/nodeinfo/2.1")
+            self.assertEqual(nodeinfo_of_host("peer.example"), {})
+
+        self.assertEqual(get.call_count, 1, "the address the document named was fetched")
+
+    def test_a_nodeinfo_document_that_stays_public_is_read(self):
+        with _resolving(A_PUBLIC_ADDRESS), patch("fedi.utils.dialling.get") as get:
+            read = Mock()
+            read.status_code = 200
+            read.headers = {}
+            read.raise_for_status.return_value = None
+            read.json.return_value = {"software": {"name": "moviebuff"}}
+            get.side_effect = [_naming("https://peer.example/nodeinfo/2.1"), read]
+            self.assertEqual(nodeinfo_of_host("peer.example"), {"software": {"name": "moviebuff"}})
+
+        self.assertEqual(get.call_count, 2)
+
+    def test_an_inbox_that_resolves_inside_this_network_is_not_delivered_to(self):
+        actor = get_user_model().objects.create_user("alice", password="x").fediactor
+        with _resolving("127.0.0.1"), patch("fedi.utils.dialling.request") as post:
+            self.assertIsNone(
+                post_activity(actor, "https://peer.example/inbox", {"type": "Create"})
+            )
+
+        self.assertEqual(post.call_count, 0, "the activity went out anyway")
+
+    def test_a_delivery_follows_no_redirect(self):
+        # A signature is made for one host and one path. Following "put it over
+        # there" is handing a peer this server's signed request to replay.
+        actor = get_user_model().objects.create_user("bob", password="x").fediactor
+        with _resolving(A_PUBLIC_ADDRESS), patch("fedi.utils.dialling.request") as post:
+            post.return_value = Mock(status_code=202)
+            post_activity(actor, "https://peer.example/inbox", {"type": "Create"})
+
+        self.assertEqual(post.call_args.kwargs["addresses"], [A_PUBLIC_ADDRESS])
+        self.assertFalse(post.call_args.kwargs["allow_redirects"])

@@ -384,7 +384,10 @@ class ProfileSearchTests(TestCase):
         actor_resp = actor_response(actor)
 
         def side_effect(url, *args, **kwargs):
-            if url == "https://remote.example/.well-known/webfinger":
+            # Matched on the path, because the question a WebFinger asks now
+            # travels in the address itself rather than beside it: the request
+            # is built once, checked, and dialled at what was checked.
+            if url.startswith("https://remote.example/.well-known/webfinger"):
                 return jrd_resp
             if url == actor["id"]:
                 return actor_resp
