@@ -8,6 +8,8 @@ from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TransactionTestCase
 
+from moviebuff.testing import put_the_schema_back
+
 BEFORE = [("movies", "0025_watchlist_ap_object_id")]
 AFTER = [("movies", "0026_backfill_watchlist_note_addresses")]
 
@@ -35,10 +37,7 @@ class BackfillWatchlistNoteAddressesTests(TransactionTestCase):
         )
 
     def tearDown(self):
-        # Leave the database where every other test expects to find it.
-        executor = MigrationExecutor(connection)
-        executor.loader.build_graph()
-        executor.migrate(AFTER)
+        put_the_schema_back()
 
     def run_migration(self):
         executor = MigrationExecutor(connection)

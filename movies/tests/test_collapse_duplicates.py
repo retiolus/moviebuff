@@ -8,6 +8,8 @@ from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TransactionTestCase
 
+from moviebuff.testing import put_the_schema_back
+
 BEFORE = [("movies", "0019_movie_genres")]
 AFTER = [("movies", "0021_alter_movie_tmdb_id_movieexternalid")]
 
@@ -20,10 +22,7 @@ class CollapseDuplicateTmdbIdsTests(TransactionTestCase):
         self.old_apps = executor.loader.project_state(BEFORE).apps
 
     def tearDown(self):
-        # Leave the database where every other test expects to find it.
-        executor = MigrationExecutor(connection)
-        executor.loader.build_graph()
-        executor.migrate(AFTER)
+        put_the_schema_back()
 
     def run_migration(self):
         executor = MigrationExecutor(connection)
