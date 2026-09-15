@@ -164,7 +164,8 @@ TMDB is the only catalogue source.
 ## Documentation
 
 - [Running a server](docs/deployment.md) — what is specific to MovieBuff:
-  configuration, the database sentinel, the worker, updating a live instance
+  configuration, the database sentinel, the worker and its timer, updating a
+  live instance
 - [Federation](docs/federation.md) — the wire format, the verbs, how two servers
   agree on which film they mean
 - [What it does, in detail](docs/features.md)

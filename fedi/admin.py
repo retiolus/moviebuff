@@ -4,6 +4,7 @@ from .models import (
     FediActivity,
     FediActor,
     FediDelivery,
+    FediFarewell,
     FediFollower,
     FediFollowing,
     FediLike,
@@ -46,6 +47,42 @@ class FediDeliveryAdmin(admin.ModelAdmin):
         "next_backoff_s",
     )
     list_filter = ("status",)
+
+
+@admin.register(FediFarewell)
+class FediFarewellAdmin(admin.ModelAdmin):
+    """The one queue here whose rows belong to nobody: read them, or drop them.
+
+    A farewell outlives the account it is about, so it is the only trace left of
+    a delivery still owed to a peer — and nothing else on this server can show
+    that one is stuck. Editing is not offered because every field is part of what
+    was signed, and there is no key left to sign a changed one with.
+    """
+
+    list_display = (
+        "actor_id",
+        "inbox",
+        "attempts",
+        "last_attempt_at",
+        "last_http_status",
+        "created_at",
+    )
+    search_fields = ("actor_id", "inbox")
+    readonly_fields = (
+        "actor_id",
+        "inbox",
+        "body",
+        "headers",
+        "attempts",
+        "last_attempt_at",
+        "last_http_status",
+        "last_error",
+        "sent_at",
+        "created_at",
+    )
+
+    def has_add_permission(self, request):
+        return False
 
 
 @admin.register(FediReply)
