@@ -34,12 +34,13 @@ from moviebuff.pagination import (
     paged_render,
 )
 from moviebuff.rating_scopes import rating_scopes
+from moviebuff.search import out_of_budget
 from moviebuff.throttle import client_address
 from moviebuff.viewings import SOURCE_MANUAL
 from movies.utils import tmdb_poster_url
 
 from .forms import TvMarkWatchedForm, TvProgressForm, TvWatchForm
-from .models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch, subject_field
+from .models import PROVIDER_TMDB, TvEpisode, TvProgress, TvSeason, TvShow, TvWatch, subject_field
 from .selectors import (
     episode_logs,
     in_watchlist,
@@ -51,6 +52,7 @@ from .selectors import (
     progress_state,
     remote_rating,
     remote_reviews,
+    resolve_subject,
     season_progress,
     show_progress,
     subject_history,
@@ -120,8 +122,20 @@ def _ap_document(subject, level):
 
 
 def tv_tmdb_redirect(request, tmdb_id):
-    """Take a TMDB show id to its local page, ingesting the show the first time."""
-    show = ensure_show(tmdb_id)
+    """Take a TMDB show id to its local page, ingesting the show the first time.
+
+    The id is the client's to choose, so ingesting one this server has never held
+    is an outbound call anybody can set off by counting — the same spend as a
+    search, and counted against the same budget. A show already here is found
+    without leaving the building and costs nothing; it is handed on however stale
+    it looks, because the page it lands on refreshes what it shows anyway, and a
+    refresh nobody is reading is not worth a client's say-so.
+    """
+    show = resolve_subject(PROVIDER_TMDB, tmdb_id)
+    if show is None:
+        if response := out_of_budget(request):
+            return response
+        show = ensure_show(tmdb_id)
     if show is None:
         raise Http404(_("That show could not be found."))
     return redirect("tv_show", show_id=show.id)
