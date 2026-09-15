@@ -232,6 +232,25 @@ One TMDB request per film and up to three per series, stamped as it goes, so an
 interrupted run carries on rather than starting over. `--dry-run` says what is
 due and asks TMDB nothing; `--user alice` walks one member's shelves.
 
+One repair is worth knowing about on a server old enough to need it. A note an
+import wrote is served but not delivered — a decade of viewings announced at
+once is flooding — and the rule used to catch the `Delete` withdrawing such a
+note as well. Nothing here shows it: the shelf is empty on this server while the
+note goes on standing on every server that walked the outbox, and no later
+activity will ever contradict it.
+
+```bash
+venv/bin/python manage.py resend_withdrawals
+venv/bin/python manage.py resend_withdrawals --send
+```
+
+The first prints what it found and posts nothing, which is the whole default:
+these deliver activities that may be months old. `--send` hands each one back to
+the fanout. Running it again finds nothing — a withdrawal that reached somebody
+has a delivery row, and a row with deliveries is not one this looks for — so a
+repeat is a no-op rather than a second copy. `--actor alice` narrows it to one
+member, `--limit` caps the pass.
+
 ## 9. Migrating an existing SQLite database to PostgreSQL
 
 Only for an installation that already ran on SQLite. Point `DATABASE_URL` at
