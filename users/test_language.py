@@ -40,12 +40,12 @@ class LanguageChoiceTests(TestCase):
         response = self.client.get(reverse("settings"), HTTP_ACCEPT_LANGUAGE="fr")
         self.assertEqual(response.context["request"].LANGUAGE_CODE, "fr")
 
-    def test_a_browser_that_asks_for_nothing_takes_the_server_s_own_language(self):
+    def test_a_browser_that_asks_for_nothing_falls_back_to_the_settings(self):
         """The last step of the order, and the only one the server decides.
 
-        Said out loud because the suite pins English and production does not: a
-        visitor who expresses no preference is served whatever `LANGUAGE_CODE`
-        holds, which on this server is French.
+        Asserted through an override rather than against the shipped value: what
+        is being tested is that the chain ends here at all, not which language
+        this particular server ends it with.
         """
         self.client.force_login(self.user)
         with override_settings(LANGUAGE_CODE="fr"):
