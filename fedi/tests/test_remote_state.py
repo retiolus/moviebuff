@@ -1,52 +1,35 @@
+"""What this server remembers about a remote object outlives the request that read it.
+
+``FediRemoteState`` is the single row saying when a peer's note was last asked
+about, which validators it answered with, and whether asking again is worth the
+call. Three things have to hold for that row to be trustworthy: it is keyed on
+the IRI as normalised rather than as the peer spelled it, the objects stored
+before the table existed were backfilled into it, and every status a peer can
+answer with moves it exactly one way — a fresh copy, an unchanged one, or a
+deletion this server has to mirror.
+
+The last of those is the one that matters most: a reply whose author took it
+back answers ``404`` or ``410``, and that is not a failure to be retried with
+backoff. It is the peer's final answer, so the row counts a success and the
+reply stops being shown here.
+"""
+
 import importlib
 from datetime import timedelta
+from unittest.mock import patch
 
-import pytest
+from django.apps import apps
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
+from django.test import TestCase
 from django.utils import timezone
 
 from fedi import remote_state
-from fedi.models import (
-    FediFollower,
-    FediRemoteState,
-    FediReply,
-)
+from fedi.models import FediFollower, FediRemoteState, FediReply
 from fedi.services import refresher
 from fedi.utils import normalize_ap_id
 
-
-@pytest.mark.django_db
-def test_get_or_create_normalizes():
-    iri = "https://EXAMPLE.com/foo/"
-    state = remote_state.get_or_create(iri, FediRemoteState.NOTE)
-    assert state.ap_id == "https://example.com/foo"
-    assert state.host == "example.com"
-
-
-@pytest.mark.django_db
-def test_backfill_creates_states(settings):
-    User = get_user_model()
-    user = User.objects.create_user(username="bob", password="pwd")
-    actor = user.fediactor
-    reply = FediReply.objects.create(
-        parent_note_id="https://example.com/notes/1",
-        ap_id="https://remote.example/notes/1",
-        author_actor_id="https://remote.example/users/a",
-        published=timezone.now(),
-    )
-    FediFollower.objects.create(
-        actor=actor,
-        remote_actor_id="https://remote.example/users/a",
-        inbox="https://remote.example/inbox",
-    )
-
-    m = importlib.import_module("fedi.migrations.0011_backfill_remote_state")
-    m.backfill(importlib.import_module("django.apps").apps, None)
-
-    assert FediRemoteState.objects.filter(ap_id=normalize_ap_id(reply.ap_id), kind="reply").exists()
-    assert FediRemoteState.objects.filter(
-        ap_id=normalize_ap_id("https://remote.example/users/a"), kind="actor"
-    ).exists()
+REMOTE_ACTOR = "https://remote.example/users/a"
 
 
 class DummyResp:
@@ -61,49 +44,106 @@ def _fake_get(status, data=None, headers=None):
     return inner
 
 
-@pytest.mark.django_db
-def test_refresh_reply_transitions(monkeypatch):
-    reply = FediReply.objects.create(
-        parent_note_id="https://example.com/notes/1",
-        ap_id="https://remote.example/notes/42",
-        author_actor_id="https://remote.example/users/a",
-        published=timezone.now() - timedelta(days=1),
-    )
+class RemoteStateIdentityTests(TestCase):
+    def setUp(self):
+        cache.clear()
 
-    # 200
-    data = {"content": "<p>hi</p>"}
-    headers = {"ETag": 'W/"1"', "Last-Modified": "Mon, 01 Jan 2024 00:00:00 GMT"}
-    monkeypatch.setattr(refresher, "_http_get_ap", _fake_get(200, data, headers))
-    res = refresher.refresh_reply(reply.ap_id)
-    assert res["ok"] and res["updated"]
-    state = FediRemoteState.objects.get(ap_id=normalize_ap_id(reply.ap_id), kind="reply")
-    assert state.etag == 'W/"1"'
-    assert state.last_modified == "Mon, 01 Jan 2024 00:00:00 GMT"
-    assert state.content_fingerprint
+    def test_get_or_create_normalizes(self):
+        state = remote_state.get_or_create("https://EXAMPLE.com/foo/", FediRemoteState.NOTE)
 
-    # 304
-    prev_checked = state.last_checked_at
-    monkeypatch.setattr(refresher, "_http_get_ap", _fake_get(304, None, {}))
-    refresher.refresh_reply(reply.ap_id)
-    state.refresh_from_db()
-    assert state.last_checked_at > prev_checked
+        self.assertEqual(state.ap_id, "https://example.com/foo")
+        self.assertEqual(state.host, "example.com")
 
-    # 404
-    monkeypatch.setattr(refresher, "_http_get_ap", _fake_get(404, None, {}))
-    refresher.refresh_reply(reply.ap_id)
-    state.refresh_from_db()
-    assert state.error_count == 0
-    assert reply.__class__.objects.get(pk=reply.pk).deleted_at is not None
 
-    # 410
-    reply2 = FediReply.objects.create(
-        parent_note_id="https://example.com/notes/2",
-        ap_id="https://remote.example/notes/43",
-        author_actor_id="https://remote.example/users/a",
-        published=timezone.now() - timedelta(days=1),
-    )
-    monkeypatch.setattr(refresher, "_http_get_ap", _fake_get(410, None, {}))
-    refresher.refresh_reply(reply2.ap_id)
-    state2 = FediRemoteState.objects.get(ap_id=normalize_ap_id(reply2.ap_id), kind="reply")
-    assert reply2.__class__.objects.get(pk=reply2.pk).deleted_at is not None
-    assert state2.error_count == 0
+class RemoteStateBackfillTests(TestCase):
+    """Migration 0011 has to find the remote things already stored."""
+
+    def setUp(self):
+        cache.clear()
+        user = get_user_model().objects.create_user(username="bob", password="pwd")
+        self.reply = FediReply.objects.create(
+            parent_note_id="https://example.com/notes/1",
+            ap_id="https://remote.example/notes/1",
+            author_actor_id=REMOTE_ACTOR,
+            published=timezone.now(),
+        )
+        FediFollower.objects.create(
+            actor=user.fediactor,
+            remote_actor_id=REMOTE_ACTOR,
+            inbox="https://remote.example/inbox",
+        )
+
+    def test_backfill_creates_states(self):
+        migration = importlib.import_module("fedi.migrations.0011_backfill_remote_state")
+
+        # Called against the live registry rather than a historical one, so the
+        # claim is about the backfill itself and not about walking the migration
+        # graph — which would cost a TransactionTestCase.
+        migration.backfill(apps, None)
+
+        self.assertTrue(
+            FediRemoteState.objects.filter(
+                ap_id=normalize_ap_id(self.reply.ap_id), kind="reply"
+            ).exists()
+        )
+        self.assertTrue(
+            FediRemoteState.objects.filter(
+                ap_id=normalize_ap_id(REMOTE_ACTOR), kind="actor"
+            ).exists()
+        )
+
+
+class RefreshReplyTransitionTests(TestCase):
+    """One walk, because each status is read against what the one before it left."""
+
+    def setUp(self):
+        cache.clear()
+
+    def test_refresh_reply_transitions(self):
+        reply = FediReply.objects.create(
+            parent_note_id="https://example.com/notes/1",
+            ap_id="https://remote.example/notes/42",
+            author_actor_id=REMOTE_ACTOR,
+            published=timezone.now() - timedelta(days=1),
+        )
+
+        data = {"content": "<p>hi</p>"}
+        headers = {"ETag": 'W/"1"', "Last-Modified": "Mon, 01 Jan 2024 00:00:00 GMT"}
+        with patch.object(refresher, "_http_get_ap", _fake_get(200, data, headers)):
+            result = refresher.refresh_reply(reply.ap_id)
+
+        self.assertTrue(result["ok"])
+        self.assertTrue(result["updated"])
+        state = FediRemoteState.objects.get(ap_id=normalize_ap_id(reply.ap_id), kind="reply")
+        # Kept so the next call can offer them and be told nothing changed.
+        self.assertEqual(state.etag, 'W/"1"')
+        self.assertEqual(state.last_modified, "Mon, 01 Jan 2024 00:00:00 GMT")
+        self.assertTrue(state.content_fingerprint)
+
+        prev_checked = state.last_checked_at
+        with patch.object(refresher, "_http_get_ap", _fake_get(304, None, {})):
+            refresher.refresh_reply(reply.ap_id)
+
+        state.refresh_from_db()
+        self.assertGreater(state.last_checked_at, prev_checked)
+
+        with patch.object(refresher, "_http_get_ap", _fake_get(404, None, {})):
+            refresher.refresh_reply(reply.ap_id)
+
+        state.refresh_from_db()
+        # Gone is an answer, not an error: nothing is scheduled for a retry.
+        self.assertEqual(state.error_count, 0)
+        self.assertIsNotNone(FediReply.objects.get(pk=reply.pk).deleted_at)
+
+        gone = FediReply.objects.create(
+            parent_note_id="https://example.com/notes/2",
+            ap_id="https://remote.example/notes/43",
+            author_actor_id=REMOTE_ACTOR,
+            published=timezone.now() - timedelta(days=1),
+        )
+        with patch.object(refresher, "_http_get_ap", _fake_get(410, None, {})):
+            refresher.refresh_reply(gone.ap_id)
+
+        self.assertIsNotNone(FediReply.objects.get(pk=gone.pk).deleted_at)
+        gone_state = FediRemoteState.objects.get(ap_id=normalize_ap_id(gone.ap_id), kind="reply")
+        self.assertEqual(gone_state.error_count, 0)
