@@ -1,7 +1,7 @@
 import requests
 from django.conf import settings
 from django.db import models
-from django.db.models.signals import post_save
+from django.db.models.signals import post_save, pre_delete
 from django.dispatch import receiver
 
 
@@ -161,6 +161,30 @@ def announce_profile_change(sender, instance, created, update_fields=None, **kwa
     if update_fields is not None and not (set(update_fields) & FEDERATED_FIELDS):
         return
     publish_profile_update(instance.user, profile=instance)
+
+
+@receiver(pre_delete, sender=settings.AUTH_USER_MODEL)
+def say_goodbye_for(sender, instance, **kwargs):
+    """Tell the servers holding this member's posts that the account is going.
+
+    Here rather than in a view, because there is no view: an erasure is done
+    from the admin or from a shell, and this is the one place both pass through.
+    Before the cascade rather than after it, because the actor, its followers and
+    the key that signs the message are all about to be destroyed — and the
+    message itself goes out once the deletion has committed, so that no peer
+    acting on it arrives to find the account still standing.
+
+    The counterpart of :func:`manage_fedi_actor`, which announces the identity
+    when it is created.
+    """
+    from fedi.services.farewell import deliver_when_the_account_is_gone, say_goodbye
+
+    actor = getattr(instance, "fediactor", None)
+    if not actor:
+        return
+    actor_id = actor.actor_id
+    if say_goodbye(instance):
+        deliver_when_the_account_is_gone(actor_id)
 
 
 def get_or_create_profile(user):

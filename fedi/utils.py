@@ -1006,6 +1006,39 @@ def post_activity(actor, url: str, activity: dict):
     return resp
 
 
+def post_as_it_was_signed(url: str, body: bytes, headers: dict):
+    """POST bytes that were signed earlier, exactly as they were signed.
+
+    The counterpart to :func:`post_activity` for the one activity that cannot be
+    signed at the moment it is sent: a farewell, whose key went with the account
+    it is about. Neither the body nor the headers may be touched here — the
+    digest in the headers is of these bytes, and the signature is of that digest.
+    """
+    logger = logging.getLogger("fedi.http")
+    parsed = urlparse(url)
+    start = time.monotonic()
+    error_class = error_msg = None
+    try:
+        resp = requests.post(url, data=body, headers=headers, timeout=10)
+        status = resp.status_code
+    except Exception as exc:  # pragma: no cover - network errors
+        resp = None
+        status = None
+        error_class = exc.__class__.__name__
+        error_msg = str(exc)
+    log_evt(
+        "http.post",
+        logger=logger,
+        target_host=parsed.netloc,
+        target_url=url,
+        http_status=status,
+        elapsed_ms=int((time.monotonic() - start) * 1000),
+        error_class=error_class,
+        error_msg=error_msg,
+    )
+    return resp
+
+
 # --- Activity publishing helpers -------------------------------------------------
 
 AS_PUBLIC = "https://www.w3.org/ns/activitystreams#Public"

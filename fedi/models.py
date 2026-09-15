@@ -242,6 +242,60 @@ class FediDelivery(models.Model):
         return f"{self.status} delivery of activity {self.activity_id}"
 
 
+class FediFarewell(models.Model):
+    """A ``Delete`` of an actor, signed before the account went, waiting to be posted.
+
+    A server that holds somebody's posts only learns they are gone from a
+    ``Delete`` naming the **actor** — one activity, not one per post — and that
+    is what every other Fediverse implementation sends when an account is
+    erased. ActivityPub §6.4 leaves the shape to the vocabulary; Mastodon reads
+    this one and purges everything the actor ever published.
+
+    It cannot go out the way anything else does. What a delivery normally leans
+    on — the activity row, the follower row, and above all the private key that
+    signs the request — is destroyed by the very cascade that makes the farewell
+    necessary, and a queue is not drained inside a request cycle. So a farewell
+    carries its own: the exact bytes to post, and the headers that were signed
+    while there was still a key to sign with. No foreign key anywhere on it,
+    deliberately — this row has to outlive the account it is about, and a
+    foreign key is exactly the thing that would take it down with it.
+
+    The signature is the reason it does not wait for ever. A peer verifies the
+    ``Date`` these headers were signed with, and rejects one too far in the past;
+    nothing here can re-sign, because there is nothing left to sign with. A
+    farewell that has not landed inside the window is a farewell nobody will
+    accept, so it is given up on and kept, with its error, rather than retried
+    into a wall.
+    """
+
+    # Whose farewell. Kept as the address it was, not as a relation: the row it
+    # would point at is gone by the time anybody reads this.
+    actor_id = models.URLField()
+    inbox = models.URLField(max_length=500)
+    # The JSON exactly as it was signed. Re-serializing it would change the
+    # bytes, and the digest in the headers is of these ones.
+    body = models.TextField()
+    headers = models.JSONField(default=dict, blank=True)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    last_http_status = models.IntegerField(null=True, blank=True)
+    last_error = models.TextField(blank=True, default="")
+    sent_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        constraints = [
+            # One farewell per inbox per actor. Two servers sharing an inbox are
+            # told once, and a deletion replayed does not double the post.
+            models.UniqueConstraint(
+                fields=["actor_id", "inbox"], name="fedi_farewell_unique_per_inbox"
+            ),
+        ]
+
+    def __str__(self):
+        return f"Farewell for {self.actor_id} to {self.inbox}"
+
+
 class FediInboxActivity(models.Model):
     """Inbound ActivityPub message awaiting processing."""
 
