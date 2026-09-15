@@ -504,6 +504,36 @@ class TvRemoteIngestionTests(TestCase):
         self.assertEqual(review.watch_state, "complete")
         self.assertEqual(review.review, "Great")
 
+    def test_a_mark_about_the_series_itself_keeps_no_second_standing(self):
+        # ``watch_state`` already says where the series stands; a second copy of
+        # it is two fields free to disagree about one thing.
+        upsert_remote_tv_review(self.actor, self._tv_note())
+
+        review = FediRemoteTvReview.objects.get(ap_id="https://peer.example/notes/1")
+        self.assertEqual(review.stands, "")
+
+    def test_an_episode_mark_keeps_what_it_said_about_the_series(self):
+        # The episode is watched by the fact of the note existing, so its own
+        # standing says nothing about the series it is part of. Dropped on
+        # arrival, a peer who gave a series up read as one still watching it.
+        season = TvSeason.objects.create(show=self.show, season_number=5, episode_count=16)
+        TvEpisode.objects.create(season=season, episode_number=3)
+        note = self._tv_note(
+            tv={
+                "type": "episode",
+                "tmdb_id": 1396,
+                "season_number": 5,
+                "episode_number": 3,
+                "stands": "dropped",
+            }
+        )
+
+        upsert_remote_tv_review(self.actor, note)
+
+        review = FediRemoteTvReview.objects.get(ap_id="https://peer.example/notes/1")
+        self.assertEqual(review.watch_state, "complete")
+        self.assertEqual(review.stands, "dropped")
+
     def test_an_edit_replaces_the_same_row(self):
         upsert_remote_tv_review(self.actor, self._tv_note())
         upsert_remote_tv_review(self.actor, self._tv_note(rating=2.0, review="Changed"))

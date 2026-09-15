@@ -356,8 +356,42 @@ def _on_series(subject, by_user, ids):
         held["state"] = WIRE_STATE_DISPLAY.get(row["watch_state"]) or WATCHED
         _peer_said(held, row)
 
+    _gave_up(standing, subject, ids)
     _reached(standing, subject, by_user, ids)
     return standing
+
+
+def _gave_up(standing, subject, ids):
+    """Say where a peer stands on a series they only ever marked episodes of.
+
+    Their episode marks carry it — an episode is atomic, so its own standing is
+    "complete" whatever the series is doing, and what the series is doing rides
+    beside it. Without reading that, somebody who watched three episodes and gave
+    up read here as somebody still watching, because marked episodes was all this
+    had to go on.
+
+    A mark about the series itself is the more direct statement and keeps its
+    say; this only answers where nothing else did. The episodes are the ones
+    under the subject, so a season's page is told about that season and a
+    series' page about the series.
+    """
+    under = _under(subject)
+    if under is None:
+        return
+    # The last mark stored, one per account: the same fold every other reading of
+    # a peer makes, and the one query it costs whatever they have marked.
+    latest = (
+        FediRemoteTvReview.objects.filter(remote_actor_id__in=ids, **under)
+        .exclude(stands="")
+        .order_by()
+        .values("remote_actor_id")
+        .annotate(newest=Max("id"))
+        .values("newest")
+    )
+    for row in FediRemoteTvReview.objects.filter(id__in=latest).values("remote_actor_id", "stands"):
+        held = standing.setdefault(row["remote_actor_id"], _held("", None))
+        if not held["state"]:
+            held["state"] = WIRE_STATE_DISPLAY.get(row["stands"], "")
 
 
 def _seen_by(standing, who, when, row):
@@ -430,10 +464,10 @@ def _reached(standing, subject, by_user, ids):
     every tick recorded here, and quoting a proportion for a peer would turn the
     part of their history that happens to have arrived into the whole of it.
 
-    An account that has marked episodes and never said it finished the series is
-    watching it. Said of a peer this is a reading rather than a record — the
-    series-level standing they publish is not kept — but it is a reading the
-    line beside it shows its working for.
+    An account that has marked episodes and said nothing about the series is
+    watching it. Said of a peer that is a reading rather than a record, and the
+    line beside it shows its working; where their marks do say how the series is
+    going, :func:`_gave_up` has already said it and this leaves it alone.
     """
     under = _under(subject)
     if under is None:

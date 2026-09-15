@@ -882,6 +882,13 @@ class FediRemoteTvReview(SubjectMixin, models.Model):
     review = models.TextField(blank=True, default="")
     # {wishlist, progress, complete, dropped} — the watchState the mark carried.
     watch_state = models.CharField(max_length=10, blank=True, default="")
+    # The same four words, but about the series rather than about the subject —
+    # the ``tv.stands`` a note carries. An episode is atomic, so its own
+    # ``watchState`` is "complete" whatever the series is doing, and without this
+    # a peer who only ever marked episodes could not be told apart from one who
+    # had given the series up. Empty on a mark about the series itself, whose
+    # ``watch_state`` already says it, and on every note that does not carry it.
+    stands = models.CharField(max_length=10, blank=True, default="")
     watched_date = models.DateField(null=True, blank=True)
     published = models.DateTimeField(null=True, blank=True)
     url = models.URLField(blank=True)
