@@ -16,9 +16,11 @@ import socket
 import threading
 from unittest.mock import patch
 
+import requests
 from django.test import SimpleTestCase
 
-from connectors.jellyfin_connector import UnreachableServer, safe_base_url
+from connectors import jellyfin_connector
+from connectors.jellyfin_connector import JellyfinConnector, UnreachableServer, safe_base_url
 
 
 def resolving_to(*addresses):
@@ -119,3 +121,31 @@ class NormaliseTests(SimpleTestCase):
                 safe_base_url("https://media.example.org:8920/jellyfin/?x=1#top"),
                 "https://media.example.org:8920/jellyfin",
             )
+
+
+class DialledWhereItWasJudgedTests(SimpleTestCase):
+    """Judging the name and dialling it are two questions, asked once between them.
+
+    A member's server is judged while they are looking at the form, and read from
+    minutes later on a worker. A name is free to answer differently in between —
+    that is DNS rebinding, and it is the reason the addresses travel with the
+    connector instead of being thrown away once they have been approved.
+    """
+
+    def test_every_call_is_dialled_at_the_addresses_that_were_judged(self):
+        with resolving_to("93.184.216.34", "93.184.216.35"):
+            connector = JellyfinConnector("https://jellyfin.example.org", "a-key")
+
+        self.assertEqual(connector.addresses, ["93.184.216.34", "93.184.216.35"])
+        refused = requests.RequestException("nobody home")
+        with (
+            patch.object(jellyfin_connector.dialling, "request", side_effect=refused) as dialled,
+            self.assertRaises(UnreachableServer),
+        ):
+            connector.whoami()
+
+        self.assertEqual(dialled.call_args.kwargs["addresses"], connector.addresses)
+
+    def test_a_name_nobody_judged_is_never_dialled(self):
+        with resolving_to("127.0.0.1"), self.assertRaises(UnreachableServer):
+            JellyfinConnector("https://jellyfin.example.org", "a-key")

@@ -70,7 +70,9 @@ class WhoIsCallingTests(SimpleTestCase):
     """What this server says about itself, which Quick Connect refuses to do without."""
 
     def a_connector(self, token="", **named):
-        with patch.object(jellyfin_connector, "safe_base_url", return_value=AN_ADDRESS):
+        with patch.object(
+            jellyfin_connector, "checked_base_url", return_value=(AN_ADDRESS, ["93.184.216.34"])
+        ):
             return JellyfinConnector(AN_ADDRESS, token, **named)
 
     def test_every_call_says_who_is_asking_and_from_where(self):
@@ -330,7 +332,9 @@ class RefusalTests(SimpleTestCase):
     """Which refusals from a member's server are worth a sentence of their own."""
 
     def a_connector(self):
-        with patch.object(jellyfin_connector, "safe_base_url", return_value=AN_ADDRESS):
+        with patch.object(
+            jellyfin_connector, "checked_base_url", return_value=(AN_ADDRESS, ["93.184.216.34"])
+        ):
             return JellyfinConnector(AN_ADDRESS)
 
     def refusing(self, status):
