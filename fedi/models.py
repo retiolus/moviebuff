@@ -264,8 +264,13 @@ class FediFarewell(models.Model):
     ``Date`` these headers were signed with, and rejects one too far in the past;
     nothing here can re-sign, because there is nothing left to sign with. A
     farewell that has not landed inside the window is a farewell nobody will
-    accept, so it is given up on and kept, with its error, rather than retried
-    into a wall.
+    accept, so it is given up on rather than retried into a wall.
+
+    Said or given up on, the row then goes. It has to: it names the member —
+    their actor address, in the body and again in the key the headers are signed
+    with — and it exists because somebody asked to stop existing here. Keeping it
+    as a record of which server was never told would be keeping exactly what was
+    asked to be destroyed, so what survives is the log line and not the row.
     """
 
     # Whose farewell. Kept as the address it was, not as a relation: the row it
