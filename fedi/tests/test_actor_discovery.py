@@ -14,6 +14,7 @@ from django.http import Http404
 from django.test import SimpleTestCase
 
 from fedi.services.webfinger import ServerUnreachable, discover_actor
+from fedi.tests.fakes import resolving_publicly
 
 ACTOR = "https://peer.example/users/alice"
 FOUND = {"links": [{"rel": "self", "type": "application/activity+json", "href": ACTOR}]}
@@ -28,15 +29,23 @@ def answered(status=200, payload=None):
 
 
 class ActorDiscoveryTests(SimpleTestCase):
+    def setUp(self):
+        # The question now travels to an address that has been checked, so a
+        # name in a test has to look like one on the public internet before any
+        # of these answers is reached at all.
+        resolver = resolving_publicly()
+        resolver.start()
+        self.addCleanup(resolver.stop)
+
     def assert_not_found(self, **patches):
-        with patch("requests.get", **patches), self.assertRaises(Http404) as raised:
+        with patch("fedi.utils.dialling.get", **patches), self.assertRaises(Http404) as raised:
             discover_actor("alice", "peer.example")
         # The unreachable case is a not-found too, so that a page which only
         # needs to stop still stops. This asserts the other one.
         self.assertNotIsInstance(raised.exception, ServerUnreachable)
 
     def assert_unreachable(self, **patches):
-        with patch("requests.get", **patches), self.assertRaises(ServerUnreachable):
+        with patch("fedi.utils.dialling.get", **patches), self.assertRaises(ServerUnreachable):
             discover_actor("alice", "peer.example")
 
     def test_a_server_saying_it_has_nobody_by_that_name(self):
@@ -63,7 +72,7 @@ class ActorDiscoveryTests(SimpleTestCase):
     def test_an_actor_document_that_cannot_be_read(self):
         """They said the account is there, then would not hand it over."""
         with (
-            patch("requests.get", return_value=answered(200, FOUND)),
+            patch("fedi.utils.dialling.get", return_value=answered(200, FOUND)),
             patch("fedi.services.webfinger.fetch_actor", side_effect=requests.Timeout),
             self.assertRaises(ServerUnreachable),
         ):
@@ -77,7 +86,7 @@ class ActorDiscoveryTests(SimpleTestCase):
             "icon": {"url": "https://peer.example/alice.jpg"},
         }
         with (
-            patch("requests.get", return_value=answered(200, FOUND)),
+            patch("fedi.utils.dialling.get", return_value=answered(200, FOUND)),
             patch("fedi.services.webfinger.fetch_actor", return_value=document),
         ):
             actor_id, data, display_name, avatar_url = discover_actor("alice", "peer.example")

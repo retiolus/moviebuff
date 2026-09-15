@@ -7,6 +7,7 @@ from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import RequestFactory, TestCase, override_settings
 
+from fedi.tests.fakes import resolving_publicly
 from fedi.utils import is_moviebuff_host
 from fedi.views import nodeinfo_2_0, nodeinfo_2_1, nodeinfo_wellknown
 
@@ -147,6 +148,11 @@ class NodeInfoTests(TestCase):
 class MovieBuffHostTests(TestCase):
     def setUp(self):
         cache.clear()
+        # Both hops are dialled at checked addresses now, and a name that
+        # resolves to nothing is not asked at all.
+        resolver = resolving_publicly()
+        resolver.start()
+        self.addCleanup(resolver.stop)
 
     def _resp(self, data, status=200):
         class _Resp:
@@ -163,7 +169,7 @@ class MovieBuffHostTests(TestCase):
 
         return _Resp(data, status)
 
-    @patch("fedi.utils.requests.get")
+    @patch("fedi.utils.dialling.get")
     def test_detects_moviebuff(self, mock_get):
         mock_get.side_effect = [
             self._resp(
@@ -182,7 +188,7 @@ class MovieBuffHostTests(TestCase):
         mock_get.side_effect = RuntimeError("should not be called")
         self.assertTrue(is_moviebuff_host("remote"))
 
-    @patch("fedi.utils.requests.get")
+    @patch("fedi.utils.dialling.get")
     def test_detects_moviebuff_whatever_the_casing(self, mock_get):
         """Peers on either side of the lowercasing must still recognise us."""
         for name in ("moviebuff", "MovieBuff"):
@@ -203,7 +209,7 @@ class MovieBuffHostTests(TestCase):
                 ]
                 self.assertTrue(is_moviebuff_host("remote"))
 
-    @patch("fedi.utils.requests.get")
+    @patch("fedi.utils.dialling.get")
     def test_returns_false_for_other_software(self, mock_get):
         mock_get.side_effect = [
             self._resp(
@@ -222,6 +228,6 @@ class MovieBuffHostTests(TestCase):
         mock_get.side_effect = RuntimeError("should not be called")
         self.assertFalse(is_moviebuff_host("remote"))
 
-    @patch("fedi.utils.requests.get", side_effect=requests.RequestException)
+    @patch("fedi.utils.dialling.get", side_effect=requests.RequestException)
     def test_returns_false_on_error(self, mock_get):
         self.assertFalse(is_moviebuff_host("remote"))

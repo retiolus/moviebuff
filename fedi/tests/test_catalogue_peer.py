@@ -19,6 +19,7 @@ from django.utils import timezone
 
 from fedi.models import FediRemoteActivity, FediRemoteActor
 from fedi.services.remote_sync import sync_remote_actor
+from fedi.tests.fakes import resolving_publicly
 from fedi.utils import advertises_catalogue, nodeinfo_of_host
 from movies.models import Movie
 
@@ -123,6 +124,13 @@ class CataloguePeerSyncTests(TestCase):
 class CatalogueDetectionTests(TestCase):
     """What a server has to say about itself to have its marks read."""
 
+    def setUp(self):
+        # NodeInfo is fetched at an address that has been checked, so the names
+        # here have to look like they are on the public internet.
+        resolver = resolving_publicly()
+        resolver.start()
+        self.addCleanup(resolver.stop)
+
     def _resp(self, payload):
         class Response:
             def raise_for_status(self):
@@ -138,7 +146,7 @@ class CatalogueDetectionTests(TestCase):
         self.assertFalse(advertises_catalogue({"protocols": ["activitypub"]}))
         self.assertFalse(advertises_catalogue({}))
 
-    @patch("fedi.utils.requests.get")
+    @patch("fedi.utils.dialling.get")
     def test_a_server_offering_only_the_older_schema_is_still_read(self, get):
         # NeoDB advertises NodeInfo 2.0 and nothing else. Looking only for 2.1
         # decided that a running catalogue was not one.

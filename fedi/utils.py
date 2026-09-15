@@ -9,7 +9,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from email.utils import formatdate, parsedate_to_datetime
-from urllib.parse import urljoin, urlparse, urlunparse
+from urllib.parse import urlencode, urljoin, urlparse, urlunparse
 
 import bleach
 import requests
@@ -299,6 +299,21 @@ def _nodeinfo_href(links) -> str:
     return found.get("2.1") or found.get("2.0", "")
 
 
+def _dialled_get(url: str, *, headers: dict, timeout: float) -> requests.Response:
+    """GET ``url`` at an address it has been checked at, or refuse to ask.
+
+    The short way to the rule for a caller with no redirects to walk: judge the
+    name, then dial what was judged rather than ask the name again on the way
+    out (:mod:`moviebuff.dialling`). A url whose addresses cannot all be checked
+    is not fetched at all, and says so the way a fetch says anything — by
+    raising, so a caller that already handles an unreachable peer handles this.
+    """
+    addresses = checked_addresses(url)
+    if not addresses:
+        raise requests.exceptions.InvalidURL(f"Refusing to fetch {url}")
+    return dialling.get(url, addresses, headers=headers, timeout=timeout)
+
+
 def nodeinfo_of_host(host: str, endpoint: str = "") -> dict:
     """Return a server's NodeInfo document, or an empty one when it has none.
 
@@ -319,11 +334,17 @@ def nodeinfo_of_host(host: str, endpoint: str = "") -> dict:
     document = {}
     try:
         if not endpoint:
-            resp = requests.get(f"https://{host}/.well-known/nodeinfo", headers=headers, timeout=3)
+            well_known = f"https://{host}/.well-known/nodeinfo"
+            resp = _dialled_get(well_known, headers=headers, timeout=3)
             resp.raise_for_status()
             endpoint = _nodeinfo_href(resp.json().get("links"))
         if endpoint:
-            resp = requests.get(endpoint, headers=headers, timeout=3)
+            # The second hop is an address the peer wrote, in its own document or
+            # in its actor, and it is the reason this function is on the list of
+            # doors out of here. It is checked on its own terms — scheme and
+            # every address it resolves to — rather than on the strength of the
+            # host that named it.
+            resp = _dialled_get(endpoint, headers=headers, timeout=3)
             resp.raise_for_status()
             read = resp.json()
             document = read if isinstance(read, dict) else {}
@@ -446,7 +467,14 @@ MAX_REDIRECTS = 3
 REDIRECT_STATUSES = frozenset({301, 302, 303, 307, 308})
 
 
-def _follow_to_the_document(url: str, *, headers: dict, timeout: float, addresses: list[str]):
+def _follow_to_the_document(
+    url: str,
+    *,
+    headers: dict,
+    timeout: float,
+    addresses: list[str],
+    across_hosts: bool = False,
+):
     """Dial ``url``, walk any redirect it answers, and return ``(response, url)``.
 
     The chain is walked here rather than handed to ``requests`` because
@@ -463,6 +491,13 @@ def _follow_to_the_document(url: str, *, headers: dict, timeout: float, addresse
     That one host is why ``addresses`` covers the whole walk: they were checked
     for the address the caller was given, and every hop is that same host at a
     path of its own.
+
+    ``across_hosts`` is for the one question where handing it on *is* the answer
+    rather than a claim: WebFinger, where a domain's whole reply can be "the
+    account you are asking about is kept over there" (RFC7033 §3.1, and how a
+    split-domain setup works). The hop is still not taken on trust — the new host
+    is checked in its own right and dialled at its own addresses, because nothing
+    the first host said about the second is worth anything.
     """
     stayed_with = urlparse(url).hostname
     walked = set()
@@ -490,8 +525,13 @@ def _follow_to_the_document(url: str, *, headers: dict, timeout: float, addresse
         except ValueError as exc:
             raise requests.exceptions.InvalidURL(f"Unreadable redirect from {url}") from exc
         if urlparse(moved_to).hostname != stayed_with:
-            raise requests.TooManyRedirects(f"{url} points off its own host")
-        if not is_public_https_url(moved_to):
+            if not across_hosts:
+                raise requests.TooManyRedirects(f"{url} points off its own host")
+            addresses = checked_addresses(moved_to)
+            if not addresses:
+                raise requests.exceptions.InvalidURL(f"Refusing to follow {url} to {moved_to}")
+            stayed_with = urlparse(moved_to).hostname
+        elif not is_public_https_url(moved_to):
             raise requests.exceptions.InvalidURL(f"Refusing to follow {url} to {moved_to}")
         url = moved_to
     raise requests.TooManyRedirects(f"More than {MAX_REDIRECTS} redirects from {url}")
@@ -608,6 +648,52 @@ def wants_activitypub(request) -> bool:
     return False
 
 
+def webfinger_document(host: str, resource: str, *, timeout: float = 10.0) -> tuple[int, dict]:
+    """Ask ``host`` about ``resource`` and return ``(status, document)``.
+
+    The one place a WebFinger question is put on the wire, because there were two
+    and only one of them could be fixed at a time. A host is asked at addresses
+    that have been checked and dialled as checked (:mod:`moviebuff.dialling`):
+    the name here is typed by a member into a search box, so it is exactly the
+    kind of name that can be made to answer about somebody else's network.
+
+    A redirect is walked rather than handed to ``requests``, and it may leave the
+    host — that is what a delegating domain answers — but the host it leaves for
+    is checked in its own right first.
+
+    The document comes back empty when the answer was not one. Transport
+    failures, and a refusal to ask at all, are raised as ``requests`` exceptions,
+    which is what both callers already turn into their own way of saying the
+    server could not be asked.
+
+    What comes back is read whole, as it was before this: how much a peer may
+    hand back is a separate question from where it is dialled, and it is open
+    here as it is on every other document this server reads.
+    """
+    url = f"https://{host}/.well-known/webfinger?{urlencode({'resource': resource})}"
+    addresses = checked_addresses(url)
+    if not addresses:
+        raise requests.exceptions.InvalidURL(f"Refusing to ask {host} about {resource}")
+    headers = {
+        "Accept": "application/jrd+json",
+        "User-Agent": settings.ACTIVITYPUB_USER_AGENT,
+    }
+    response, _ = _follow_to_the_document(
+        url, headers=headers, timeout=timeout, addresses=addresses, across_hosts=True
+    )
+    status = response.status_code
+    try:
+        if status != 200:
+            return status, {}
+        try:
+            document = response.json()
+        except ValueError:
+            return status, {}
+    finally:
+        response.close()
+    return status, document if isinstance(document, dict) else {}
+
+
 def webfinger_discover(username: str, host: str) -> str | None:
     """Return the actor IRI discovered via WebFinger.
 
@@ -615,25 +701,17 @@ def webfinger_discover(username: str, host: str) -> str | None:
     with ``resource=acct:username@host`` as defined by WebFinger (RFC7033 §3.1).
     The JSON Resource Descriptor is inspected for a link where ``rel="self"`` and
     ``type`` is ``application/activity+json`` or ``application/ld+json`` per
-    ActivityPub and WebFinger §3.1. HTTPS redirects are followed automatically.
+    ActivityPub and WebFinger §3.1. A redirect is walked by
+    :func:`webfinger_document`, one checked hop at a time.
     """
 
     resource = f"acct:{username}@{host}"
     try:
-        resp = requests.get(
-            f"https://{host}/.well-known/webfinger",
-            params={"resource": resource},
-            headers={
-                "Accept": "application/jrd+json",
-                "User-Agent": settings.ACTIVITYPUB_USER_AGENT,
-            },
-            timeout=10,
-        )
+        status, data = webfinger_document(host, resource)
     except requests.RequestException:
         return None
-    if resp.status_code != 200:
+    if status != 200:
         return None
-    data = resp.json()
     for link in data.get("links", []):
         if link.get("rel") == "self" and link.get("type") in (
             "application/activity+json",
@@ -963,6 +1041,33 @@ def build_signed_headers(actor, url: str, body: bytes, method: str = "post") -> 
     return headers, signed_string
 
 
+def _dialled_post(url: str, *, body: bytes, headers: dict) -> requests.Response:
+    """POST ``body`` to an address ``url`` has been checked at, following nothing.
+
+    The delivery door, and the only one of these that writes: what goes through
+    it is signed, and a signature is made for one host and one path. So a
+    redirect is not followed — a peer answering "put it over there" is asking for
+    this server's signed request to be replayed at an address of its choosing,
+    and a delivery that does not land is a delivery that will be tried again
+    anyway.
+
+    An inbox comes out of a peer's own actor document, which is exactly the kind
+    of address that should never be dialled by name.
+    """
+    addresses = checked_addresses(url)
+    if not addresses:
+        raise requests.exceptions.InvalidURL(f"Refusing to deliver to {url}")
+    return dialling.request(
+        "POST",
+        url,
+        addresses=addresses,
+        data=body,
+        headers=headers,
+        timeout=10,
+        allow_redirects=False,
+    )
+
+
 def post_activity(actor, url: str, activity: dict):
     """Send ``activity`` to ``url`` signed as ``actor``.
 
@@ -984,7 +1089,7 @@ def post_activity(actor, url: str, activity: dict):
     start = time.monotonic()
     error_class = error_msg = None
     try:
-        resp = requests.post(url, data=body, headers=headers, timeout=10)
+        resp = _dialled_post(url, body=body, headers=headers)
         status = resp.status_code
     except Exception as exc:  # pragma: no cover - network errors
         resp = None
@@ -1019,7 +1124,7 @@ def post_as_it_was_signed(url: str, body: bytes, headers: dict):
     start = time.monotonic()
     error_class = error_msg = None
     try:
-        resp = requests.post(url, data=body, headers=headers, timeout=10)
+        resp = _dialled_post(url, body=body, headers=headers)
         status = resp.status_code
     except Exception as exc:  # pragma: no cover - network errors
         resp = None
