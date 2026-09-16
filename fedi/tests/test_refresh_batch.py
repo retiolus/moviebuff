@@ -64,7 +64,7 @@ class RefreshBatchTests(TestCase):
     def only_recording(self, seen):
         """Stand in for ``refresh_reply``, writing down each IRI instead of dialling it."""
 
-        def refresh(iri):
+        def refresh(iri, *, budget_remaining=None):
             seen.append(iri)
             return {"ok": True}
 
@@ -104,10 +104,10 @@ class RefreshBatchTests(TestCase):
         calls = []
 
         # One token a minute, so the second entity on that host waits its turn
-        # however much has fallen due. The stand-in takes the IRI alone on
-        # purpose: the batch offers ``budget_remaining`` first and retries
-        # without it on TypeError (fedi/services/refresher.py:578-582), so only
-        # the second of the two calls ever reaches the body.
+        # however much has fallen due. The stand-in takes ``budget_remaining``
+        # because the real one does: a double that refuses it used to be caught
+        # and called again without it, which is how a batch came to dial twice
+        # for any error raised inside a refresh.
         with (
             patch.object(refresher, "_HOST_BUDGET", refresher.HostBudget(1, 60)),
             patch.object(refresher, "_acquire_lock", lambda iri: True),
@@ -117,6 +117,32 @@ class RefreshBatchTests(TestCase):
 
         self.assertEqual(len(calls), 1)
         self.assertEqual(result["throttled"], 1)
+
+    def test_a_type_error_inside_a_refresh_does_not_dial_the_peer_again(self):
+        """A batch offers the budget once, and an error from the body is not a retry.
+
+        What stood here caught ``TypeError`` around the call and dialled again
+        without the budget — for a signature that does not take it. Both of them
+        do, so the only error that could ever reach it came from *inside* the
+        refresh, and the answer to that was a second fetch the peer had not
+        agreed to, with the error swallowed.
+        """
+        FediRemoteState.objects.create(ap_id="https://h/one", kind=FediRemoteState.REPLY, host="h")
+        calls = []
+
+        def raising(iri, *, budget_remaining=None):
+            calls.append(iri)
+            raise TypeError("something inside went wrong")
+
+        with (
+            patch.object(refresher, "_HOST_BUDGET", refresher.HostBudget(10, 60)),
+            patch.object(refresher, "_acquire_lock", lambda iri: True),
+            patch.object(refresher, "refresh_reply", raising),
+        ):
+            with self.assertRaises(TypeError):
+                refresher.refresh_remote_batch(limit=10)
+
+        self.assertEqual(calls, ["https://h/one"])
 
     def test_priority_order(self):
         now = timezone.now()

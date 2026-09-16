@@ -570,16 +570,15 @@ def refresh_remote_batch(limit: int = 100, hard_ttl_days: int = 30) -> dict:
             )
             throttled += 1
             continue
+        # Called with the budget, and nothing catches a refusal to take it. What
+        # stood here caught TypeError and dialled again without it — but both of
+        # them take it, so the only TypeError that fallback could ever catch was
+        # one raised *inside* the refresh: the peer was then dialled a second
+        # time, off budget, and the error went unseen.
         if state.kind == FediRemoteState.ACTOR:
-            try:
-                res = refresh_actor(state.ap_id, budget_remaining=tokens)
-            except TypeError:
-                res = refresh_actor(state.ap_id)
+            res = refresh_actor(state.ap_id, budget_remaining=tokens)
         else:
-            try:
-                res = refresh_reply(state.ap_id, budget_remaining=tokens)
-            except TypeError:
-                res = refresh_reply(state.ap_id)
+            res = refresh_reply(state.ap_id, budget_remaining=tokens)
         processed += 1
         if res.get("deleted"):
             deleted += 1
