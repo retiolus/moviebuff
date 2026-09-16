@@ -28,19 +28,18 @@ class Command(BaseCommand):
             connections["default"].ensure_connection()
         except OperationalError as exc:
             raise CommandError(
-                "Impossible de se connecter à PostgreSQL — vérifier utilisateur/mot de passe"
+                "Could not reach PostgreSQL — check the user and the password"
             ) from exc
 
         table_names = connections["default"].introspection.table_names()
         if "django_migrations" not in table_names:
             msg = (
-                "La base PostgreSQL doit être migrée avant l'import — "
-                "exécuter 'python manage.py migrate' sur PostgreSQL."
+                "The PostgreSQL database must be migrated before anything is imported — "
+                "run 'python manage.py migrate' against it."
             )
             try:
                 proceed = input(
-                    "La table 'django_migrations' est absente. "
-                    "Exécuter les migrations maintenant ? [y/N] "
+                    "There is no 'django_migrations' table. Run the migrations now? [y/N] "
                 )
             except EOFError:
                 proceed = "n"
@@ -129,12 +128,12 @@ class Command(BaseCommand):
                     cursor.execute(sql)
 
         if counts:
-            self.stdout.write("\nRésumé de la migration :")
-            self.stdout.write("Modèle\tObjets migrés")
+            self.stdout.write("\nWhat was migrated:")
+            self.stdout.write("Model\tRows")
             for model_name, migrated in counts.items():
                 self.stdout.write(f"{model_name}\t{migrated}")
         else:
-            self.stdout.write(self.style.WARNING("Aucun objet migré."))
+            self.stdout.write(self.style.WARNING("Nothing was migrated."))
 
         backup = sqlite_path.with_suffix(".bak")
         sqlite_path.rename(backup)

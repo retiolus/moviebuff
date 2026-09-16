@@ -50,8 +50,8 @@ class RemoteStateAdminTests(TestCase):
         answer = self.client.get(self.url)
 
         self.assertEqual(answer.status_code, 200)
-        # The action's label is the one string on this page gettext never sees —
-        # the `description` given to `@admin.action` in fedi/admin.py is a bare
-        # Python string — so it reads the same whichever language is served, and
-        # under test that is English.
-        self.assertIn("Rafraîchir maintenant", answer.content.decode())
+        # The action's label goes through gettext like everything else on the
+        # page, so it follows the language served — English under test. It used
+        # to be a bare Python string, which read as French whatever was asked
+        # for, including on a server serving nothing but English.
+        self.assertIn("Refresh now", answer.content.decode())

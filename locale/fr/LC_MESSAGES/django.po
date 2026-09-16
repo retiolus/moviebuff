@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-15 23:23+0200\n"
+"POT-Creation-Date: 2026-09-16 07:36+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -635,6 +635,10 @@ msgstr ""
 #: connections/views.py
 msgid "That code was dropped. You can ask for another one."
 msgstr "Ce code a été abandonné. Vous pouvez en demander un autre."
+
+#: fedi/admin.py
+msgid "Refresh now"
+msgstr "Rafraîchir maintenant"
 
 #: fedi/forms.py
 msgid "Your reply"

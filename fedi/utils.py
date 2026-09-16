@@ -1209,7 +1209,7 @@ WITHDRAWALS = frozenset({"Delete", "Remove", "Undo"})
 
 
 def enqueue_fanout(activity: FediActivity) -> int:
-    """Crée les ``FediDelivery`` pour chaque follower ``ACCEPTED`` et lance l'envoi."""
+    """Write one ``FediDelivery`` per ``ACCEPTED`` follower, and start the sending."""
     # A note written by an import is a record, not an announcement, and a decade
     # of viewings delivered at once would flood every follower's feed. The guard
     # sits here, at the one place they all pass through, rather than at each of

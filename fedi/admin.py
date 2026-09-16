@@ -1,4 +1,5 @@
 from django.contrib import admin
+from django.utils.translation import gettext_lazy as _
 
 from .models import (
     FediActivity,
@@ -127,7 +128,7 @@ class HasErrorsFilter(admin.SimpleListFilter):
         return queryset
 
 
-@admin.action(description="Rafraîchir maintenant")
+@admin.action(description=_("Refresh now"))
 def refresh_now(modeladmin, request, queryset):
     from fedi.services.refresher import refresh_actor, refresh_reply
 

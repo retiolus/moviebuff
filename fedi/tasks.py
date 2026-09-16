@@ -551,7 +551,7 @@ def process_inbox_activity(self, inbox_activity_id):
 
 @shared_task(bind=True, max_retries=MAX_RETRY, **KILLED_MEANS_UNDONE)
 def deliver_activity(self, activity_id, follower_id, delivery_id=None):
-    """Livre l'activité au follower et met à jour ``FediDelivery``.
+    """Deliver the activity to one follower, and write down how it went.
 
     ``delivery_id`` names the row this run is answering for, and the caller
     knows it: a fanout has just written it. The lookup below stays for a caller
