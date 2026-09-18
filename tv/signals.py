@@ -32,7 +32,7 @@ from django.dispatch import receiver
 from django.urls import reverse
 from django.utils import timezone
 
-from activities.utils import build_tv_activity_content, hashtags_for
+from activities.utils import build_tv_activity_content
 from fedi.models import FediActivity
 from fedi.services.notes import note_collections
 from fedi.services.pieces import attach_pieces

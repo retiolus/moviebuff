@@ -9,7 +9,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import escape
 
-from activities.utils import build_activity_content, hashtags_for
+from activities.utils import build_activity_content
 from fedi.models import FediActivity
 from fedi.services.movies import ACTION_FIELD, ACTION_TO_WIRE, WATCHED, WATCHLIST, movie_tag
 from fedi.services.notes import note_collections
