@@ -32,9 +32,9 @@ from django.dispatch import receiver
 from django.urls import reverse
 from django.utils import timezone
 
-from activities.utils import build_tv_activity_content
+from activities.utils import build_tv_activity_content, hashtags_for
 from fedi.models import FediActivity
-from fedi.services.notes import note_collections
+from fedi.services.notes import hashtag_tags, note_collections
 from fedi.services.pieces import attach_pieces
 from fedi.services.standings import publish_removal
 from fedi.services.tv import (
@@ -153,7 +153,10 @@ def _upsert_tv_note(user, row, *, wire_state, verb, watched_date, publish, watch
         "tv": tv_identity(subject, level, watched, _stands_on(user, subject, level)),
         # The subject, and the words the sentence ends on: a hashtag is what a
         # note declares, not what its text happens to spell.
-        "tag": [tv_tag(subject, level)],
+        "tag": [
+            tv_tag(subject, level),
+            *hashtag_tags(hashtags_for("TV", watched_date=watched_date, rating=rating)),
+        ],
         WATCH_STATE_FIELD: wire_state,
     }
     if watched_date:

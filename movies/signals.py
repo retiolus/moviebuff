@@ -9,10 +9,10 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import escape
 
-from activities.utils import build_activity_content
+from activities.utils import build_activity_content, hashtags_for
 from fedi.models import FediActivity
 from fedi.services.movies import ACTION_FIELD, ACTION_TO_WIRE, WATCHED, WATCHLIST, movie_tag
-from fedi.services.notes import note_collections
+from fedi.services.notes import hashtag_tags, note_collections
 from fedi.services.pieces import attach_pieces
 from fedi.services.standings import publish_removal
 from fedi.services.tv import WIRE_COMPLETE, WIRE_WISHLIST
@@ -87,7 +87,12 @@ def _upsert_review_note(user, movie, watched):
         # catalogues; this points at the movie itself, which anyone can fetch.
         # The words the sentence ends on are declared beside it, or a server
         # that files posts by word has nothing to file this one under.
-        note["tag"] = [movie_tag(movie)]
+        note["tag"] = [
+            movie_tag(movie),
+            *hashtag_tags(
+                hashtags_for("Movie", watched_date=watched.watched_date, rating=watched.rating)
+            ),
+        ]
     # What the note is a record of, said outright. The sentence in ``content``
     # says it too, but only in English and only to a reader, and a peer should
     # not have to parse prose to know it is looking at a viewing.
