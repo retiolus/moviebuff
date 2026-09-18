@@ -28,6 +28,7 @@ from .services.boosts import forget_boost, ingest_boost
 from .services.farewell import pick_up_the_stranded
 from .services.marks import forget_mark, record_mark
 from .services.mentions import speaks_to
+from .services.notes import as_first_sight
 from .services.profiles import (
     absorb_actor_update,
     forget_remote_actor,
@@ -550,7 +551,7 @@ def process_inbox_activity(self, inbox_activity_id):
 
 
 @shared_task(bind=True, max_retries=MAX_RETRY, **KILLED_MEANS_UNDONE)
-def deliver_activity(self, activity_id, follower_id, delivery_id=None):
+def deliver_activity(self, activity_id, follower_id, delivery_id=None, first_sight=False):
     """Deliver the activity to one follower, and write down how it went.
 
     ``delivery_id`` names the row this run is answering for, and the caller
@@ -625,7 +626,8 @@ def deliver_activity(self, activity_id, follower_id, delivery_id=None):
                 timeout_s=10,
             )
         start = time.monotonic()
-        resp = post_activity(act.actor, target, act.payload)
+        payload = as_first_sight(act.payload) if first_sight else act.payload
+        resp = post_activity(act.actor, target, payload)
         elapsed_ms = int((time.monotonic() - start) * 1000)
         ok = bool(resp and 200 <= resp.status_code < 300)
         d.last_http_status = getattr(resp, "status_code", None)
@@ -974,8 +976,13 @@ def _queue(task, *args):
         log_evt("task.enqueue.failed", task=task.name, error=str(exc))
 
 
-def deliver_activity_locally(activity_id, follower_id):
-    """Record a delivery for a local follower without HTTP."""
+def deliver_activity_locally(activity_id, follower_id, first_sight=False):
+    """Record a delivery for a local follower without HTTP.
+
+    ``first_sight`` is accepted for the same reason the HTTP path takes it —
+    a caller should not have to know which of the two it is talking to — and
+    means nothing here, where no envelope is written.
+    """
     try:
         act = FediActivity.objects.get(id=activity_id)
         fol = FediFollower.objects.get(id=follower_id)
@@ -1011,9 +1018,16 @@ def backfill_posts(follower_id, limit: int = 20, max_age_days: int = 90) -> int:
     if fol.state != FediFollower.ACCEPTED:
         return 0
 
+    # An edit rewrites a note's activity in place, so a mark that has been
+    # touched since it was first published is stored as an ``Update`` for good.
+    # Filtering on ``Create`` alone therefore hid exactly the marks a member is
+    # keeping up — every season of a series watched episode by episode — from
+    # every follower who arrived after the first tick. They go out under
+    # ``Create``, which is what they are to somebody seeing them now; see
+    # ``as_first_sight``.
     qs = FediActivity.objects.filter(
         actor=fol.actor,
-        type="Create",
+        type__in=("Create", "Update"),
         payload__object__type="Note",
         visibility__in=["public", "followers"],
         deleted_at__isnull=True,
@@ -1029,9 +1043,9 @@ def backfill_posts(follower_id, limit: int = 20, max_age_days: int = 90) -> int:
     for act in reversed(activities):
         local_domain = urlparse(settings.ACTIVITYPUB_DOMAIN).hostname
         if urlparse(fol.remote_actor_id).hostname == local_domain:
-            deliver_activity_locally(act.id, fol.id)
+            deliver_activity_locally(act.id, fol.id, first_sight=True)
         else:
-            deliver_activity.delay(act.id, fol.id)
+            deliver_activity.delay(act.id, fol.id, first_sight=True)
         delivered += 1
         time.sleep(0.2)
     log_evt("backfill.done", follower_id=fol.id, delivered=delivered)

@@ -70,3 +70,28 @@ def note_collections(note_uuid) -> dict:
             ("replies", "note_replies"),
         )
     }
+
+
+def as_first_sight(payload: dict) -> dict:
+    """Return an activity as it should read to a peer that has never seen it.
+
+    An edit rewrites a note's activity in place, so the row that was a ``Create``
+    becomes an ``Update`` and stays one. That is the right verb on the wire while
+    it is being delivered to peers that already hold the note, and the wrong one
+    everywhere it is offered to somebody who does not: Takahe answers an ``Update``
+    naming a post it has never seen with ``by_ap(create=False)``, catches the
+    ``DoesNotExist`` and moves on, so the note is dropped without a word. Mastodon
+    does the same, and neither is being difficult — an update to nothing is not an
+    edit, and the object carries its own ``updated`` for whoever wants the edit.
+
+    So the outbox and the catch-up a new follower is sent both say ``Create``, and
+    ``Update`` is kept for the live delivery that has a copy to correct. Anything
+    that is not an edit of a note — a boost, a like, a farewell — is handed back
+    untouched.
+    """
+    if not isinstance(payload, dict) or payload.get("type") != "Update":
+        return payload
+    obj = payload.get("object")
+    if not isinstance(obj, dict) or obj.get("type") != "Note":
+        return payload
+    return {**payload, "type": "Create"}

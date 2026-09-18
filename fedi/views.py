@@ -46,6 +46,7 @@ from fedi.selectors import (
     shared_rows,
 )
 from fedi.services.addressing import recipients
+from fedi.services.notes import as_first_sight
 from fedi.services.webfinger import discover_actor
 from fedi.sse import event_stream
 from fedi.swr import schedule_revalidation
@@ -1100,7 +1101,7 @@ def outbox(request, username):
         last_page = max(1, ceil(total / PAGE_SIZE)) if total else 1
         start = (page - 1) * PAGE_SIZE
         end = start + PAGE_SIZE
-        items = [a.payload for a in activities[start:end]]
+        items = [as_first_sight(a.payload) for a in activities[start:end]]
         data = {
             "@context": ["https://www.w3.org/ns/activitystreams"],
             "id": f"{outbox_url}?page={page}",
