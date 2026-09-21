@@ -30,7 +30,7 @@ from fedi.models import (
     FediReply,
     FediShare,
 )
-from fedi.utils import absolute_url
+from fedi.utils import absolute_url, normalize_ap_id
 from fedi.utils_remote import address_spellings, is_local_iri
 
 # How long a pending request keeps refreshing itself before the page gives up
@@ -564,21 +564,25 @@ def marks_for(note_ids, viewer_actor=None) -> dict[str, dict]:
     offers, which is where this is wanted: the film page and a series' page draw
     the same strip the feed does, without building the whole card.
     """
-    ids = [note_id for note_id in dict.fromkeys(note_ids) if note_id]
+    # Asked under whatever spelling the caller holds — a review row keeps the
+    # id as the peer minted it, slash and all — and read under the one every
+    # table is keyed on. Answered under the caller's, so the row finds its strip.
+    asked = {note_id: normalize_ap_id(note_id) for note_id in dict.fromkeys(note_ids) if note_id}
+    ids = list(dict.fromkeys(asked.values()))
     if not ids:
         return {}
     reactions = reactions_for(ids, viewer_actor)
     answers = reply_counts(ids)
     pages = post_pages(ids)
     return {
-        note_id: {
+        given: {
             **NO_MARKS,
             **reactions.get(note_id, {}),
             "note_id": note_id,
             "replies": answers.get(note_id, 0),
             "permalink": pages.get(note_id, ""),
         }
-        for note_id in ids
+        for given, note_id in asked.items()
     }
 
 

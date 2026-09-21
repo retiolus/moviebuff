@@ -16,7 +16,7 @@ from django.urls import reverse
 
 from fedi.cards import build_card
 from fedi.models import FediActor, FediMark, FediRemoteActivity, FediRemoteActor, FediReply
-from fedi.selectors import post_pages, reactions_for
+from fedi.selectors import marks_for, post_pages, reactions_for
 from fedi.services.reactions import known_post, put_mark, take_mark
 from fedi.services.replies import post_reply
 
@@ -154,3 +154,13 @@ class SlashSpelledNoteTests(TestCase):
         self.assertEqual(reply.parent_reply_id, answer.id)
         _actor_id, _target, payload = sent.call_args.args
         self.assertEqual(payload["object"]["inReplyTo"], minted_answer)
+
+    def test_a_review_row_holding_the_minted_id_still_gets_its_strip(self):
+        # A film page keys its rows on the id the peer minted, slash and all.
+        with patch("fedi.tasks.send_to_actor.delay"):
+            put_mark(self.actor, FediMark.LIKE, self.minted)
+        strip = marks_for([self.minted], self.actor)[self.minted]
+        self.assertEqual(strip["note_id"], self.note_id)
+        self.assertEqual(strip["permalink"], reverse("remote_note", args=[self.row.id]))
+        self.assertTrue(strip["liked"])
+        self.assertEqual(strip["likes"], 1)
