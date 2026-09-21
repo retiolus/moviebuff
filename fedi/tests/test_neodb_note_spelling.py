@@ -1,0 +1,156 @@
+"""A post whose server spells its id with a slash on the end can still be acted on.
+
+NeoDB mints ``https://host/@user/posts/123/``. Every table that files something
+under a post (a reply, a peer's Like, a mark of ours) is keyed on the normalized
+spelling, so the copy of the post has to be filed that way too, or nothing
+asked about it ever finds it — while what goes back to that server has to name
+the post exactly as it minted it.
+"""
+
+import uuid
+from unittest.mock import patch
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase, override_settings
+from django.urls import reverse
+
+from fedi.cards import build_card
+from fedi.models import FediActor, FediMark, FediRemoteActivity, FediRemoteActor, FediReply
+from fedi.selectors import post_pages, reactions_for
+from fedi.services.reactions import known_post, put_mark, take_mark
+from fedi.services.replies import post_reply
+
+REMOTE_HOST = "eggplant.example"
+REMOTE_ACTOR_ID = f"https://{REMOTE_HOST}/@bob@{REMOTE_HOST}/"
+
+
+@override_settings(
+    ACTIVITYPUB_ENABLED=True,
+    ACTIVITYPUB_DOMAIN="https://example.com",
+    ROOT_URLCONF="moviebuff.urls",
+    CELERY_TASK_ALWAYS_EAGER=False,
+)
+class SlashSpelledNoteTests(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.user = User.objects.create_user(username="alice", password="pwd")
+        self.actor = FediActor.objects.get(user=self.user)
+        self.peer = FediRemoteActor.objects.create(
+            id=REMOTE_ACTOR_ID, username="bob", host=REMOTE_HOST, is_moviebuff=False
+        )
+        self.minted = f"https://{REMOTE_HOST}/@bob@{REMOTE_HOST}/posts/{uuid.uuid4().int}/"
+        self.note_id = self.minted.rstrip("/")
+        self.note = {
+            "id": self.minted,
+            "type": "Note",
+            "content": "two stars",
+            "attributedTo": REMOTE_ACTOR_ID,
+            "url": f"https://{REMOTE_HOST}/@bob/posts/1/",
+        }
+        self.row = FediRemoteActivity.objects.create(
+            remote_actor=self.peer,
+            ap_id=f"{self.minted}#create",
+            type="Create",
+            payload={"type": "Create", "actor": REMOTE_ACTOR_ID, "object": self.note},
+        )
+
+    def test_the_copy_is_filed_under_the_normalized_spelling(self):
+        self.row.refresh_from_db()
+        self.assertEqual(self.row.object_id, self.note_id)
+        # The payload keeps what the peer minted: it is what goes on the wire.
+        self.assertEqual(self.row.payload["object"]["id"], self.minted)
+
+    def test_the_post_is_known_under_either_spelling(self):
+        self.assertIsNotNone(known_post(self.minted))
+        self.assertIsNotNone(known_post(self.note_id))
+
+    def test_a_like_is_filed_normalized_and_sent_as_minted(self):
+        with patch("fedi.tasks.send_to_actor.delay") as sent:
+            mark = put_mark(self.actor, FediMark.LIKE, self.minted)
+        self.assertIsNotNone(mark)
+        self.assertEqual(mark.object_id, self.note_id)
+        _actor_id, target, payload = sent.call_args.args
+        self.assertEqual(target, REMOTE_ACTOR_ID)
+        self.assertEqual(payload["object"], self.minted)
+
+        with patch("fedi.tasks.send_to_actor.delay") as sent:
+            self.assertTrue(take_mark(self.actor, FediMark.LIKE, self.minted))
+        _actor_id, _target, undo = sent.call_args.args
+        self.assertEqual(undo["type"], "Undo")
+        self.assertEqual(undo["object"]["object"], self.minted)
+
+    def test_a_boost_names_the_post_as_minted(self):
+        with (
+            patch("fedi.tasks.send_to_actor.delay") as sent,
+            patch("fedi.services.reactions._fanout"),
+        ):
+            mark = put_mark(self.actor, FediMark.ANNOUNCE, self.minted)
+        self.assertEqual(mark.object_id, self.note_id)
+        self.assertEqual(mark.activity.payload["object"], self.minted)
+        _actor_id, _target, payload = sent.call_args.args
+        self.assertEqual(payload["object"], self.minted)
+
+    def test_the_card_reads_the_like_back_under_its_own_address(self):
+        with patch("fedi.tasks.send_to_actor.delay"):
+            put_mark(self.actor, FediMark.LIKE, self.minted)
+        card = build_card(
+            self.note,
+            reactions=reactions_for([self.note_id], self.actor).get(self.note_id),
+        )
+        self.assertEqual(card["note_id"], self.note_id)
+        self.assertTrue(card["liked"])
+        self.assertEqual(card["likes"], 1)
+        # A reader is still sent to the address the peer publishes.
+        self.assertEqual(card["origin_url"], self.note["url"])
+
+    def test_the_page_here_is_found_under_the_normalized_address(self):
+        self.assertEqual(
+            post_pages([self.note_id]).get(self.note_id),
+            reverse("remote_note", args=[self.row.id]),
+        )
+
+    def test_the_like_button_on_the_page_works(self):
+        self.client.login(username="alice", password="pwd")
+        with patch("fedi.tasks.send_to_actor.delay"):
+            response = self.client.post(
+                reverse("like_post"),
+                {"note_id": self.minted},
+                headers={"hx-request": "true"},
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "is-on")
+        self.assertEqual(FediMark.objects.count(), 1)
+
+        page = self.client.get(reverse("remote_note", args=[self.row.id]))
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, 'aria-pressed="true"')
+
+    def test_an_answer_is_filed_normalized_and_names_the_post_as_minted(self):
+        with patch("fedi.tasks.send_to_actor.delay") as sent, patch("fedi.utils.enqueue_fanout"):
+            reply = post_reply(self.actor, self.minted, "agreed")
+        self.assertIsNotNone(reply)
+        self.assertEqual(reply.parent_note_id, self.note_id)
+        _actor_id, target, payload = sent.call_args.args
+        self.assertEqual(target, REMOTE_ACTOR_ID)
+        self.assertEqual(payload["object"]["inReplyTo"], self.minted)
+
+        page = self.client.get(reverse("remote_note", args=[self.row.id]))
+        self.assertContains(page, "agreed")
+
+    def test_answering_a_peers_answer_names_it_as_minted(self):
+        minted_answer = f"{self.minted}replies/{uuid.uuid4().int}/"
+        answer = FediReply.objects.create(
+            parent_note_id=self.note_id,
+            ap_id=minted_answer.rstrip("/"),
+            author_actor_id=REMOTE_ACTOR_ID,
+            author_username="bob",
+            content_html="<p>hm</p>",
+            in_reply_to=self.note_id,
+            published="2026-09-01T00:00:00Z",
+            raw={"id": minted_answer, "type": "Note", "attributedTo": REMOTE_ACTOR_ID},
+        )
+        with patch("fedi.tasks.send_to_actor.delay") as sent, patch("fedi.utils.enqueue_fanout"):
+            reply = post_reply(self.actor, self.minted, "why?", parent_reply=answer)
+        self.assertEqual(reply.parent_reply_id, answer.id)
+        _actor_id, _target, payload = sent.call_args.args
+        self.assertEqual(payload["object"]["inReplyTo"], minted_answer)

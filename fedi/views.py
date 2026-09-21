@@ -235,15 +235,18 @@ def _feed_cards(request, rows) -> list:
         obj = act["payload"].get("object", {})
         notes.append(obj)
         movie = ensure_movie_from_note(obj)
+        # Keyed the way the tables are — see ``note_id_of`` in fedi/models.py —
+        # rather than as the peer spelled it, or nothing counted under a NeoDB
+        # post would ever find its card.
+        note_id = normalize_ap_id(obj.get("id") or "")
         if movie:
             movie_ids.append(movie.id)
-            note_movies[obj.get("id", "")] = movie.id
+            note_movies[note_id] = movie.id
         else:
             mid = _movie_id_from_links(obj)
             if mid:
                 movie_ids.append(mid)
-                note_movies[obj.get("id", "")] = mid
-        note_id = obj.get("id")
+                note_movies[note_id] = mid
         if note_id:
             note_ids.append(note_id)
     movies = Movie.objects.in_bulk(movie_ids)
@@ -260,7 +263,8 @@ def _feed_cards(request, rows) -> list:
     activities = []
     for act in rows:
         obj = act["payload"].get("object", {})
-        mid = note_movies.get(obj.get("id"))
+        note_id = normalize_ap_id(obj.get("id") or "")
+        mid = note_movies.get(note_id)
         # A post of ours is at home under its own id; a peer's is drawn on a
         # page of this server's own, and that is the address the card carries.
         local_url = ""
@@ -293,14 +297,14 @@ def _feed_cards(request, rows) -> list:
                 obj,
                 movie=movies.get(mid) if mid else None,
                 created=act["at"],
-                replies=reply_counts.get(obj.get("id"), 0),
-                thread=threads.get(obj.get("id")),
+                replies=reply_counts.get(note_id, 0),
+                thread=threads.get(note_id),
                 visibility=visibility,
                 author=author,
                 local_url=local_url,
-                reactions=reactions.get(obj.get("id")),
+                reactions=reactions.get(note_id),
                 shared_by=shared_by,
-                answering=answered.get(obj.get("id")),
+                answering=answered.get(note_id),
             )
         )
     return activities
@@ -482,15 +486,18 @@ def remote_profile(request, actor_host, username):
     for act in page_obj.object_list:
         obj = act["payload"].get("object", {})
         movie = ensure_movie_from_note(obj)
+        # Keyed the way the tables are — see ``note_id_of`` in fedi/models.py —
+        # rather than as the peer spelled it, or nothing counted under a NeoDB
+        # post would ever find its card.
+        note_id = normalize_ap_id(obj.get("id") or "")
         if movie:
             movie_ids.append(movie.id)
-            note_movies[obj.get("id", "")] = movie.id
+            note_movies[note_id] = movie.id
         else:
             mid = _movie_id_from_links(obj)
             if mid:
                 movie_ids.append(mid)
-                note_movies[obj.get("id", "")] = mid
-        note_id = obj.get("id")
+                note_movies[note_id] = mid
         if note_id:
             note_ids.append(note_id)
 
@@ -515,19 +522,20 @@ def remote_profile(request, actor_host, username):
     activities = []
     for act in page_obj.object_list:
         obj = act["payload"].get("object", {})
-        mid = note_movies.get(obj.get("id"))
+        note_id = normalize_ap_id(obj.get("id") or "")
+        mid = note_movies.get(note_id)
         activities.append(
             build_card(
                 obj,
                 movie=movies.get(mid) if mid else None,
                 created=act["at"],
-                replies=reply_counts.get(obj.get("id"), 0),
-                thread=threads.get(obj.get("id")),
+                replies=reply_counts.get(note_id, 0),
+                thread=threads.get(note_id),
                 author=author,
                 local_url=act.get("local_url")
                 or (reverse("remote_note", args=[act["id"]]) if act.get("id") else ""),
-                reactions=reactions.get(obj.get("id")),
-                answering=answered.get(obj.get("id")),
+                reactions=reactions.get(note_id),
+                answering=answered.get(note_id),
             )
         )
 
@@ -1761,7 +1769,8 @@ def remote_note(request, activity_id):
         )
 
     obj = act.payload.get("object") or {}
-    note_id = obj.get("id") or ""
+    # The column, not the payload: it is the spelling every count is filed under.
+    note_id = act.object_id or normalize_ap_id(obj.get("id") or "")
     ask_for_thread(note_id)
     movie = ensure_movie_from_note(obj)
     if not movie:

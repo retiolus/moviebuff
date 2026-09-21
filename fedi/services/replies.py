@@ -343,7 +343,7 @@ def post_reply(actor, parent_note_id: str, text: str, *, parent_reply=None) -> F
     if not text or not parent_note_id:
         return None
 
-    from .reactions import author_of, known_post
+    from .reactions import author_of, known_post, minted_id
 
     post = known_post(parent_note_id)
     if post is None:
@@ -357,7 +357,14 @@ def post_reply(actor, parent_note_id: str, text: str, *, parent_reply=None) -> F
     now = timezone.now().isoformat()
     note_uuid = uuid4()
     note_id = absolute_url(reverse("note_object", args=[note_uuid]))
-    in_reply_to = parent_reply.ap_id if parent_reply else parent_note_id
+    # As the peer spelled it: their server looks the post up by that string,
+    # and an answer's row is keyed the normalized way too, with the note it
+    # came in as kept beside it.
+    in_reply_to = (
+        minted_id(parent_reply.raw or {}, parent_reply.ap_id)
+        if parent_reply
+        else minted_id(post, parent_note_id)
+    )
     audience = [answered] if answered else []
     # The thread's owner still hears about it, one row down: it is their post
     # the conversation hangs from.

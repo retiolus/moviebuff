@@ -94,7 +94,10 @@ class CataloguePeerSyncTests(TestCase):
         stored = FediRemoteActivity.objects.get()
 
         self.assertEqual(stored.type, "Create")
-        self.assertEqual(stored.object_id, "https://catalogue.example/posts/1/")
+        # Filed without the slash the catalogue minted it with: the spelling
+        # every table joined to this column uses (see ``note_id_of``).
+        self.assertEqual(stored.object_id, "https://catalogue.example/posts/1")
+        self.assertEqual(stored.payload["object"]["id"], "https://catalogue.example/posts/1/")
 
     def test_what_it_logged_of_a_book_stays_on_its_own_server(self):
         self.sync(
@@ -106,7 +109,7 @@ class CataloguePeerSyncTests(TestCase):
         )
 
         kept = [a.object_id for a in FediRemoteActivity.objects.all()]
-        self.assertEqual(kept, ["https://catalogue.example/posts/1/"])
+        self.assertEqual(kept, ["https://catalogue.example/posts/1"])
 
     def test_a_post_about_nothing_this_server_catalogues_is_not_kept(self):
         chatter = {

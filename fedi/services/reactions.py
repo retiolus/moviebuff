@@ -50,6 +50,19 @@ def known_post(note_id: str) -> dict | None:
     return obj if isinstance(obj, dict) else None
 
 
+def minted_id(post: dict, note_id: str) -> str:
+    """Return the address a post was published under, as its server spelled it.
+
+    What goes back on the wire. The tables are keyed on the normalized spelling
+    (``note_id_of`` in fedi/models.py), but a Like or an answer is read by the
+    server that minted the post, which looks its post up by the exact string it
+    minted — a NeoDB server spells its ids with a slash on the end, and one
+    without it names nothing there.
+    """
+    found = post.get("id")
+    return found if isinstance(found, str) and found else note_id
+
+
 def author_of(post: dict) -> str:
     """Return the account a post is attributed to, as its IRI."""
     attributed = post.get("attributedTo")
@@ -137,6 +150,7 @@ def put_mark(actor, kind: str, note_id: str) -> FediMark | None:
         return None
     note_id = normalize_ap_id(note_id)
     author = author_of(post)
+    wire_id = minted_id(post, note_id)
 
     standing = FediMark.objects.filter(actor=actor, kind=kind, object_id=note_id).first()
     if standing is not None:
@@ -146,7 +160,7 @@ def put_mark(actor, kind: str, note_id: str) -> FediMark | None:
         if kind == FediMark.ANNOUNCE:
             # A boost is published, so it goes out the way every post does and
             # reaches the followers through the same retrying delivery.
-            activity = save_activity(actor, "Announce", _announce_payload(actor, note_id, author))
+            activity = save_activity(actor, "Announce", _announce_payload(actor, wire_id, author))
             mark_ap_id = activity.ap_id
         else:
             activity = None
@@ -179,7 +193,7 @@ def put_mark(actor, kind: str, note_id: str) -> FediMark | None:
         # boost nobody tells them about is one they never hear of.
         _tell(actor, author, activity.payload)
     else:
-        _tell(actor, author, _like_payload(actor, mark_ap_id, note_id, author))
+        _tell(actor, author, _like_payload(actor, mark_ap_id, wire_id, author))
     return mark
 
 
@@ -190,8 +204,9 @@ def take_mark(actor, kind: str, note_id: str) -> bool:
     if mark is None:
         return False
 
-    author = author_of(known_post(note_id) or {})
-    payload = _undo_payload(actor, kind, mark.ap_id, note_id, author)
+    post = known_post(note_id) or {}
+    author = author_of(post)
+    payload = _undo_payload(actor, kind, mark.ap_id, minted_id(post, note_id), author)
     boosted = mark.activity
 
     mark.delete()

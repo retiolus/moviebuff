@@ -151,7 +151,18 @@ def note_id_of(payload) -> str:
     activity carrying the first one's object (ActivityPub §6.3), so this is what
     says the two belong together — and being a column, it is something the
     database can group by.
+
+    Spelled the one way every other table spells a note's address — host in
+    lower case, no slash on the end — and not the way the peer minted it. A
+    reply, a peer's Like and a mark of ours are all filed under the normalized
+    spelling, and this column is what each of them is joined to: NeoDB mints
+    its ids with a slash on the end, and kept as minted, none of its posts could
+    be liked, answered or have its thread walked, because the address asked for
+    never matched the one stored. The payload keeps the spelling as minted, and
+    is where anything that goes back on the wire reads it from.
     """
+    from fedi.utils import normalize_ap_id
+
     obj = payload.get("object") if isinstance(payload, dict) else None
     if isinstance(obj, dict):
         found = obj.get("id")
@@ -160,7 +171,7 @@ def note_id_of(payload) -> str:
         found = obj
     else:
         found = None
-    return found[:NOTE_ID_MAX] if isinstance(found, str) else ""
+    return normalize_ap_id(found)[:NOTE_ID_MAX] if isinstance(found, str) else ""
 
 
 class FediActivity(models.Model):

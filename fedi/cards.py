@@ -56,7 +56,7 @@ from .services.tv import (
     watch_state_of,
     watched_spans_of,
 )
-from .utils import sanitize_remote_html
+from .utils import normalize_ap_id, sanitize_remote_html
 from .utils_remote import is_local_iri, localize_movie_links
 
 # What a note that records nothing we understand is: a note, and only that.
@@ -334,14 +334,17 @@ def note_addresses(obj: dict, local_url: str = "") -> dict:
     reply or a like of ours would hang from, and the original, which is where
     the whole conversation around it actually is.
     """
-    note_id = obj.get("id") or ""
+    # The address the card carries is the one the tables are keyed on; the
+    # spelling the peer minted is kept only as somewhere to send a reader.
+    minted = obj.get("id") or ""
+    note_id = normalize_ap_id(minted)
     if is_local_iri(note_id):
         return {"note_id": note_id, "permalink": note_id, "origin_url": ""}
     url = obj.get("url")
     return {
         "note_id": note_id,
         "permalink": local_url,
-        "origin_url": (url if isinstance(url, str) and url else note_id),
+        "origin_url": (url if isinstance(url, str) and url else minted),
     }
 
 
@@ -406,7 +409,7 @@ def build_card(
         }
 
     action = note_action(obj)
-    note_id = obj.get("id") or ""
+    note_id = normalize_ap_id(obj.get("id") or "")
     movie_page = reverse("movie_details", args=[movie.id]) if movie else ""
 
     tag_name, tag_href = note_movie(obj)
@@ -495,7 +498,7 @@ def _tv_card(
     to our page and shows our poster — and otherwise from the ``tag`` the note
     carries, the same fallback a movie card makes.
     """
-    note_id = obj.get("id") or ""
+    note_id = normalize_ap_id(obj.get("id") or "")
     subject = ensure_subject_from_note(obj)
     tag_href, tag_name = tv_reference(obj)
     if subject is not None:
