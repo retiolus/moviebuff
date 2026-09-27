@@ -399,17 +399,18 @@ def network_timeline(request):
     here — along with the strangers that account answered, whose posts are
     fetched to say what it was answering. Whoever follows it still reads it all
     in the feed they follow. See :mod:`fedi.services.topic`.
+
+    Open to guests, like the feed of this server: both hold only what was
+    written for everyone. Public on this side, and listed on the other — a
+    peer's post is here because somebody follows its author, and one written
+    for that author's followers, or kept off the timelines, is not ours to
+    widen (:mod:`fedi.audience`).
     """
-    if not request.user.is_authenticated:
-        return redirect("login")
-    # Public only on this side. What a member addressed to their followers is
-    # theirs to hand out, and a feed named after every server is the last place
-    # to widen the audience of a post that named one.
     return _feed_response(
         request,
         (
             _local_stream(visibility="public").filter(about_a_title=True),
-            _remote_stream().filter(about_a_title=True),
+            _remote_stream(listed=True).filter(about_a_title=True),
         ),
         "network",
     )
@@ -418,10 +419,10 @@ def network_timeline(request):
 def tag_timeline(request, name):
     """What is filed under one hashtag — the address every hashtag we publish names.
 
-    Our own public posts to anyone, like the feed of this server. A member also
-    reads what other servers sent under the same word, held to posts about a
-    film or a series for the reason the widest feed is: a word as common as
-    ``#movie`` is used by accounts that talk about everything.
+    Read the way the feed of every server is, by anyone: our own public posts,
+    and what other servers sent under the same word — listed by their author,
+    and about a film or a series, since a word as common as ``#movie`` is used
+    by accounts that talk about everything.
 
     A word spelled another way (``#Movie``) is sent on to the one spelling it is
     filed under, so a page has one address to be kept and shared under.
@@ -432,9 +433,10 @@ def tag_timeline(request, name):
     if key != name:
         return redirect("tag_timeline", name=key, permanent=True)
     filed = {"hashtags__contains": f" {key} "}
-    streams = [_local_stream(visibility="public", **filed)]
-    if request.user.is_authenticated:
-        streams.append(_remote_stream(about_a_title=True, **filed))
+    streams = (
+        _local_stream(visibility="public", **filed),
+        _remote_stream(listed=True, about_a_title=True, **filed),
+    )
     return _feed_response(request, streams, "tag", tag=key)
 
 

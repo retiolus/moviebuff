@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-27 22:44+0200\n"
+"POT-Creation-Date: 2026-09-27 22:50+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -646,10 +646,6 @@ msgid ""
 msgstr ""
 
 #: fedi/templates/fedi/feed.html
-msgid "Posts filed under this word on this server."
-msgstr ""
-
-#: fedi/templates/fedi/feed.html
 msgid "Your posts are in this feed. Leave them out."
 msgstr ""
 
@@ -659,10 +655,6 @@ msgstr ""
 
 #: fedi/templates/fedi/feed.html
 msgid "My posts"
-msgstr ""
-
-#: fedi/templates/fedi/feed.html
-msgid "What people here are watching"
 msgstr ""
 
 #: fedi/templates/fedi/feed.html

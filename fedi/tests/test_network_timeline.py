@@ -30,6 +30,7 @@ from fedi.models import (
 
 PEER = "https://peer.example/actors/bob"
 STRANGER = "https://third.example/actors/carol"
+PUBLIC = "https://www.w3.org/ns/activitystreams#Public"
 
 
 def gladiator():
@@ -121,6 +122,7 @@ class NetworkTimelineTests(TestCase):
             "type": "Note",
             "content": content,
             "attributedTo": remote_actor.id,
+            "to": [PUBLIC],
             **(extra or {}),
         }
         if titled:
@@ -292,10 +294,49 @@ class NetworkTimelineTests(TestCase):
             self.assertIn(f'href="{url}"', html)
         self.assertIn('aria-current="page"', html)
 
-    def test_a_guest_is_asked_to_sign_in(self):
+    def test_a_guest_reads_it_too(self):
+        note_id = self.write(self.other_actor, "watched by somebody here")
+        _, remote_id = self.arrives_from(self.stranger, "watched by a stranger")
         self.client.logout()
 
-        self.assertRedirects(self.client.get(reverse("network_timeline")), f"{reverse('login')}")
+        html = self.feed()
+
+        self.assertIn(self.card(note_id), html)
+        self.assertIn(self.card(remote_id), html)
+
+    def test_a_guest_is_offered_the_two_feeds_a_guest_can_read(self):
+        self.client.logout()
+
+        html = self.feed()
+
+        self.assertIn(f'href="{reverse("local_timeline")}"', html)
+        self.assertIn(f'href="{reverse("network_timeline")}"', html)
+        self.assertNotIn(f'href="{reverse("subscribed_timeline")}"', html)
+
+    def test_a_post_for_its_author_s_followers_stays_off_it(self):
+        """Here because somebody follows its author: theirs to read, not everyone's."""
+        _, note_id = self.arrives_from(
+            self.peer, "for my followers", extra={"to": [f"{PEER}/followers"]}
+        )
+
+        self.assertNotIn(self.card(note_id), self.feed())
+
+    def test_a_post_its_author_kept_off_the_timelines_stays_off_it(self):
+        """Unlisted, as Mastodon writes it: public, but named in ``cc`` only."""
+        _, note_id = self.arrives_from(
+            self.peer,
+            "unlisted",
+            extra={"to": [f"{PEER}/followers"], "cc": [PUBLIC]},
+        )
+
+        self.assertNotIn(self.card(note_id), self.feed())
+
+    def test_the_audience_may_be_named_on_the_activity_alone(self):
+        activity, note_id = self.arrives_from(self.peer, "addressed outside", extra={"to": []})
+        activity.payload["to"] = [PUBLIC]
+        activity.save(update_fields=["payload"])
+
+        self.assertIn(self.card(note_id), self.feed())
 
     def test_the_feed_says_when_it_holds_nothing(self):
         self.assertIn("no other server has sent anything", self.feed())
