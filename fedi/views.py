@@ -391,6 +391,13 @@ def network_timeline(request):
     Boosts are left out, and not by omission: a boost is read for the post it
     carries, that post is a row in the stream below whoever passed it on, and
     reading both would put it on the page twice.
+
+    And it is kept to films and series: a post naming one, or an answer anywhere
+    down a conversation that started from one. One member following an account
+    that talks about everything would otherwise hand everything to everyone
+    here — along with the strangers that account answered, whose posts are
+    fetched to say what it was answering. Whoever follows it still reads it all
+    in the feed they follow. See :mod:`fedi.services.topic`.
     """
     if not request.user.is_authenticated:
         return redirect("login")
@@ -398,7 +405,12 @@ def network_timeline(request):
     # theirs to hand out, and a feed named after every server is the last place
     # to widen the audience of a post that named one.
     return _feed_response(
-        request, (_local_stream(visibility="public"), _remote_stream()), "network"
+        request,
+        (
+            _local_stream(visibility="public").filter(about_a_title=True),
+            _remote_stream().filter(about_a_title=True),
+        ),
+        "network",
     )
 
 

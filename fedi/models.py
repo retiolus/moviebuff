@@ -174,6 +174,27 @@ def note_id_of(payload) -> str:
     return normalize_ap_id(found)[:NOTE_ID_MAX] if isinstance(found, str) else ""
 
 
+def settle_topic(row, obj) -> None:
+    """Fill ``answers`` and ``about_a_title`` on an activity about to be saved."""
+    from fedi.answers import answered_id
+    from fedi.services.topic import names_a_title, thread_about_a_title
+
+    obj = obj if isinstance(obj, dict) else {}
+    row.answers = answered_id(obj)[:NOTE_ID_MAX]
+    # A peer's post filed under one of our titles is about it, whatever its
+    # payload spells: an older note linked to the film and said nothing else.
+    filed = bool(getattr(row, "movie_id", None) or getattr(row, "show_id", None))
+    row.about_a_title = filed or names_a_title(obj) or thread_about_a_title(row.answers)
+
+
+def carry_topic_down(row, adding: bool) -> None:
+    """Tell the answers already held under a post just stored that it is about a title."""
+    if adding and row.about_a_title and row.type in ("Create", "Update"):
+        from fedi.services.topic import spread_to_answers
+
+        spread_to_answers(row.object_id)
+
+
 class FediActivity(models.Model):
     actor = models.ForeignKey(FediActor, on_delete=models.CASCADE, related_name="activities")
     ap_id = models.URLField(unique=True)
@@ -194,6 +215,12 @@ class FediActivity(models.Model):
     # See :mod:`fedi.backfill`. Not a visibility: this is public, and hiding it
     # behind a fourth value of that column would take it out of the outbox too.
     backfilled = models.BooleanField(default=False)
+    # What the note answers, and whether it is about a film or a series — see
+    # ``FediRemoteActivity``, which carries the same pair for the same reason.
+    answers = models.CharField(
+        max_length=NOTE_ID_MAX, blank=True, default="", db_default="", db_index=True
+    )
+    about_a_title = models.BooleanField(default=False, db_default=False)
     deleted_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -215,18 +242,21 @@ class FediActivity(models.Model):
         self.object_id = note_id_of(self.payload)
         obj = self.payload.get("object") if isinstance(self.payload, dict) else None
         self.action = note_action(obj) if isinstance(obj, dict) else ""
+        adding = self._state.adding
         # Settled once, here, rather than at each of the half-dozen places a
         # signal decides whether to publish: a note written during a backfill is
         # one whatever built it, and the next signal to be written gets the rule
         # without having to know about it.
-        if self._state.adding and is_backfilling():
+        if adding and is_backfilling():
             self.backfilled = True
+        settle_topic(self, obj)
         fields = kwargs.get("update_fields")
         # An edit rewrites the payload in place and says which columns it
         # touched; what the note now carries is one of them.
         if fields is not None and "payload" in fields:
-            kwargs["update_fields"] = [*fields, "object_id", "action"]
+            kwargs["update_fields"] = [*fields, "object_id", "action", "answers", "about_a_title"]
         super().save(*args, **kwargs)
+        carry_topic_down(self, adding)
 
 
 class FediDelivery(models.Model):
@@ -459,6 +489,15 @@ class FediRemoteActivity(models.Model):
     # from 2023 belongs among the things of 2023.
     marked_at = models.DateTimeField(null=True, blank=True)
     rating = models.FloatField(null=True, blank=True)
+    # The post this note answers, spelled as ``object_id`` is, so that a post
+    # arriving after its answers can find them.
+    answers = models.CharField(
+        max_length=NOTE_ID_MAX, blank=True, default="", db_default="", db_index=True
+    )
+    # Whether the note names a film or a series, or answers — however far up —
+    # a post that does. What the feed of every server is kept to; see
+    # :mod:`fedi.services.topic`.
+    about_a_title = models.BooleanField(default=False, db_default=False)
     # When the note says it was written. ``created_at`` says when this server
     # stored the row, which is not the same thing and is not even in the same
     # order: an outbox is served newest first, so a walk that reads one stores
@@ -500,6 +539,8 @@ class FediRemoteActivity(models.Model):
         # names and we have never seen is filed by the ingestion that fetches it,
         # once it exists — see fedi.services.remote_sync.
         self.movie, self.show = title_named_by(obj) if obj else (None, None)
+        adding = self._state.adding
+        settle_topic(self, obj)
         fields = kwargs.get("update_fields")
         if fields is not None and "payload" in fields:
             kwargs["update_fields"] = [
@@ -511,8 +552,11 @@ class FediRemoteActivity(models.Model):
                 "rating",
                 "movie",
                 "show",
+                "answers",
+                "about_a_title",
             ]
         super().save(*args, **kwargs)
+        carry_topic_down(self, adding)
 
 
 class FediBoost(models.Model):

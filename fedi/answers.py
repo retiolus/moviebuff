@@ -42,6 +42,11 @@ from .utils_remote import is_local_iri
 # and is not the post it took down.
 CARRIES_A_POST = ("Create", "Update")
 
+# How far up a conversation the post an answer hangs from is looked for. Most
+# threads that start from a film are an answer or two deep; a stranger's thread
+# is walked this far and no further. See :func:`absorb_answered_note`.
+ANCESTORS_MAX = 5
+
 
 def answered_id(obj: dict) -> str:
     """Return the address of the post a note answers, or "" when it answers none."""
@@ -258,7 +263,7 @@ def held(note_id: str) -> bool:
     )
 
 
-def chase_answered_note(obj: dict) -> bool:
+def chase_answered_note(obj: dict, *, height: int = 1) -> bool:
     """Ask for the post a note answers, when this server does not hold it.
 
     Out of band, always. This is called where a note is stored — inside a task
@@ -269,6 +274,9 @@ def chase_answered_note(obj: dict) -> bool:
     the reply is stored: a reply that arrived before this server could fetch
     what it answers would otherwise stay contextless for good, and the check
     above costs nothing once the post is in.
+
+    ``height`` is how far above the answer that came in the post asked for sits:
+    1 for the post it answers, 2 for the one that post answers, and so on.
     """
     target = answered_id(obj)
     # One of ours would already be here, and a post nobody can be sure of is
@@ -278,11 +286,11 @@ def chase_answered_note(obj: dict) -> bool:
 
     from .tasks import _queue, fetch_answered_note_task
 
-    _queue(fetch_answered_note_task, target)
+    _queue(fetch_answered_note_task, target, height)
     return True
 
 
-def absorb_answered_note(note_id: str) -> bool:
+def absorb_answered_note(note_id: str, height: int = 1) -> bool:
     """Fetch the post a reply answers and keep it, so the reply can name it.
 
     Kept the way any other peer's post is, under the account that wrote it, so
@@ -290,10 +298,14 @@ def absorb_answered_note(note_id: str) -> bool:
     when a reader goes looking. Nothing about it is special except why it is
     here.
 
-    One post, and only the one asked for. A post that turns out to answer
-    something in its turn is not chased any further: a reader needs the post a
-    reply is about, not the thread it came out of, and walking up a conversation
-    of unknown depth is somebody else's server paying for our reading.
+    And up the conversation from there, a post at a time, for as long as none
+    of them is about a film or a series: an answer belongs in the feed of every
+    server when the conversation it is part of started from one, and that is
+    only learnt at the top (see :mod:`fedi.services.topic`). The walk stops at
+    the first post that is, at the top of the thread, at a post this server
+    already holds, and in any case ``ANCESTORS_MAX`` posts up — past that it is
+    somebody else's server paying for a conversation of unknown depth, and a
+    film that far up is no longer what the answer is about.
     """
     note_id = normalize_ap_id(note_id or "")
     if not note_id or is_local_iri(note_id) or held(note_id):
@@ -321,9 +333,11 @@ def absorb_answered_note(note_id: str) -> bool:
 
     from .services.remote_sync import record_remote_activity
 
-    stored = record_remote_activity(author, note, chase_answers=False) is not None
-    log_evt("answer.post.stored", object_id=note_id, remote_actor=author, stored=stored)
-    return stored
+    row = record_remote_activity(author, note, chase_answers=False)
+    log_evt("answer.post.stored", object_id=note_id, remote_actor=author, stored=row is not None)
+    if row is not None and not row.about_a_title and height < ANCESTORS_MAX:
+        chase_answered_note(note, height=height + 1)
+    return row is not None
 
 
 def note_in(document) -> dict | None:

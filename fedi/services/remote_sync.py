@@ -24,6 +24,7 @@ from fedi.services.movies import (
 )
 from fedi.services.pieces import catalogue_tag
 from fedi.services.replies import keep_answer_in_thread
+from fedi.services.topic import spread_to_answers
 from fedi.services.tv import (
     ensure_subject_from_note,
     forget_remote_tv_review,
@@ -180,7 +181,11 @@ def _file_under_title(activity, obj: dict) -> None:
         show = show_of(subject, level_of(subject)) if subject is not None else None
     if movie is None and show is None:
         return
-    FediRemoteActivity.objects.filter(pk=activity.pk).update(movie=movie, show=show)
+    FediRemoteActivity.objects.filter(pk=activity.pk).update(
+        movie=movie, show=show, about_a_title=True
+    )
+    if not activity.about_a_title:
+        spread_to_answers(activity.object_id)
 
 
 class _Read(NamedTuple):

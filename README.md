@@ -74,13 +74,17 @@ A viewing logged here is an ordinary post — it travels, and it stays yours.
   either is a page of its own, which is also an address worth sending.
 - **One feed, three ways to read it.** The accounts you follow, everyone
   posting on this server, or every server this one has heard from — that last
-  one holding what reached us from anywhere, followed or not. Your own posts
-  are in it; the feed of accounts you follow leaves them out until you ask.
+  one holding what reached us from anywhere, followed or not, as long as it is
+  about a film or a series: a post naming one, or an answer somewhere down a
+  conversation that started from one. What else a followed account says stays
+  in the feed of whoever follows it. Your own posts are in it; the feed of
+  accounts you follow leaves them out until you ask.
 - **An answer says what it is answering.** A reply in a feed carries a line
   above it naming whoever was answered and the film or series the conversation
   was about, and opening the post itself. When the post is on a server this one
-  has never held anything from, it is fetched — one post, out of band — so the
-  line has something to say. The answer is read under that post as well, so a
+  has never held anything from, it is fetched — out of band — so the line has
+  something to say, and so is the one above it, up to five posts up the
+  conversation, until one of them is about a film or a series. The answer is read under that post as well, so a
   conversation this server holds both halves of is not shown as two strangers
   talking past each other.
 - **A peer's account is read here, not there.** Their page, their posts, their
