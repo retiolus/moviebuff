@@ -79,6 +79,7 @@ from .cards import (
     remote_author,
 )
 from .forms import ReplyDeleteForm, ReplyForm
+from .hashtags import hashtag_key
 from .models import (
     FediActivity,
     FediFollower,
@@ -412,6 +413,29 @@ def network_timeline(request):
         ),
         "network",
     )
+
+
+def tag_timeline(request, name):
+    """What is filed under one hashtag — the address every hashtag we publish names.
+
+    Our own public posts to anyone, like the feed of this server. A member also
+    reads what other servers sent under the same word, held to posts about a
+    film or a series for the reason the widest feed is: a word as common as
+    ``#movie`` is used by accounts that talk about everything.
+
+    A word spelled another way (``#Movie``) is sent on to the one spelling it is
+    filed under, so a page has one address to be kept and shared under.
+    """
+    key = hashtag_key(name)
+    if not key or any(ch.isspace() for ch in key):
+        raise Http404
+    if key != name:
+        return redirect("tag_timeline", name=key, permanent=True)
+    filed = {"hashtags__contains": f" {key} "}
+    streams = [_local_stream(visibility="public", **filed)]
+    if request.user.is_authenticated:
+        streams.append(_remote_stream(about_a_title=True, **filed))
+    return _feed_response(request, streams, "tag", tag=key)
 
 
 def remote_profile(request, actor_host, username):

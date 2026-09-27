@@ -15,14 +15,27 @@ fediverse uses among itself.
 {% comment %}The tab names the scope being read, not the section it lives
 under: "Feed" is what the bar already says, and a browser tab saying it back
 locates nothing.{% endcomment %}
-{% block page_title %}{% if scope == 'local' %}{% translate "This server" %}{% elif scope == 'network' %}{% translate "Every server" %}{% else %}{% translate "Accounts you follow" %}{% endif %}{% endblock %}
+{% block page_title %}{% if scope == 'tag' %}#{{ tag }}{% elif scope == 'local' %}{% translate "This server" %}{% elif scope == 'network' %}{% translate "Every server" %}{% else %}{% translate "Accounts you follow" %}{% endif %}{% endblock %}
 
 {% block content %}
 {% comment %}
 A guest has one scope to read, and a strip offering a choice of one is not a
 choice — so they get the heading a page with nothing above it needs instead.
 {% endcomment %}
-{% if user.is_authenticated %}
+{% if scope == 'tag' %}
+{% comment %}
+A word, not one of the three feeds: no tab of the strip is what is being read,
+so the strip stays off and the page says what it holds instead.
+{% endcomment %}
+<h1 class="h4 mb-1">#{{ tag }}</h1>
+<p class="text-secondary small mb-4">
+  {% if user.is_authenticated %}
+    {% translate "Posts about films and series filed under this word, from this server and the ones it has heard from." %}
+  {% else %}
+    {% translate "Posts filed under this word on this server." %}
+  {% endif %}
+</p>
+{% elif user.is_authenticated %}
 {% comment %}The strip below says which of the three is being read, so the name
 of the page is here for whoever cannot see which tab is lit.{% endcomment %}
 <h1 class="visually-hidden">{% if scope == 'local' %}{% translate "This server" %}{% elif scope == 'network' %}{% translate "Every server" %}{% else %}{% translate "Accounts you follow" %}{% endif %}</h1>
@@ -83,7 +96,10 @@ of the page is here for whoever cannot see which tab is lit.{% endcomment %}
 <div role="feed" data-infinite-list>
 {% if not activities %}
   <p class="text-secondary">
-    {% if scope == 'local' %}
+    {% if scope == 'tag' %}
+      {% translate "Nothing has been filed under this word yet." %}
+      <a href="{% url 'local_timeline' %}">{% translate "See what people here are watching" %}</a>
+    {% elif scope == 'local' %}
       {% translate "Nobody here has logged a movie yet." %}
       <a href="{% url 'search' %}">{% translate "Be the first" %}</a>
     {% elif scope == 'network' %}

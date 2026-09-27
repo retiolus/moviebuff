@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-27 12:15+0200\n"
+"POT-Creation-Date: 2026-09-27 22:44+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -718,6 +718,18 @@ msgid "Accounts you follow"
 msgstr "Comptes que vous suivez"
 
 #: fedi/templates/fedi/feed.html
+msgid ""
+"Posts about films and series filed under this word, from this server and the "
+"ones it has heard from."
+msgstr ""
+"Les publications sur des films et des séries classées sous ce mot, sur ce "
+"serveur et sur ceux dont il a reçu des nouvelles."
+
+#: fedi/templates/fedi/feed.html
+msgid "Posts filed under this word on this server."
+msgstr "Les publications classées sous ce mot sur ce serveur."
+
+#: fedi/templates/fedi/feed.html
 msgid "Your posts are in this feed. Leave them out."
 msgstr "Vos publications sont dans ce fil. Les retirer."
 
@@ -732,6 +744,14 @@ msgstr "Mes publications"
 #: fedi/templates/fedi/feed.html
 msgid "What people here are watching"
 msgstr "Ce qu’on regarde sur ce serveur"
+
+#: fedi/templates/fedi/feed.html
+msgid "Nothing has been filed under this word yet."
+msgstr "Rien n’est encore classé sous ce mot."
+
+#: fedi/templates/fedi/feed.html
+msgid "See what people here are watching"
+msgstr "Voir ce qu’on regarde sur ce serveur"
 
 #: fedi/templates/fedi/feed.html
 msgid "Nobody here has logged a movie yet."
