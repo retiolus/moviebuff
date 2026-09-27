@@ -311,6 +311,22 @@ A timer is what fills it in an evening:
 venv/bin/python manage.py warm_calendar --limit 200
 ```
 
+Other servers' posts come in for a reason — somebody follows the author, a
+followed account answered them, a profile was opened — and stay when the reason
+goes. Nothing takes them down on its own. This does, the way Mastodon's
+`tootctl statuses remove` does:
+
+```bash
+venv/bin/python manage.py prune_remote_posts --dry-run
+venv/bin/python manage.py prune_remote_posts
+```
+
+A post goes when nobody here follows its author (or has asked to), no member
+liked, shared or answered it, no account somebody follows passed it on, no kept
+post answers it however far up, and it came in more than `--days` ago (90 by
+default). Its reviews on a title's page and the lines of its thread go with it.
+The dry run prints how many would go, by author, and deletes nothing.
+
 One TMDB request per film and up to three per series, stamped as it goes, so an
 interrupted run carries on rather than starting over. `--dry-run` says what is
 due and asks TMDB nothing; `--user alice` walks one member's shelves.
