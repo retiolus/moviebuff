@@ -82,8 +82,9 @@ A viewing logged here is an ordinary post — it travels, and it stays yours.
 - **An answer says what it is answering.** A reply in a feed carries a line
   above it naming whoever was answered and the film or series the conversation
   was about, and opening the post itself. When the post is on a server this one
-  has never held anything from, it is fetched — one post, out of band — so the
-  line has something to say. The answer is read under that post as well, so a
+  has never held anything from, it is fetched — out of band — so the line has
+  something to say, and so is the one above it, up to five posts up the
+  conversation, until one of them is about a film or a series. The answer is read under that post as well, so a
   conversation this server holds both halves of is not shown as two strangers
   talking past each other.
 - **A peer's account is read here, not there.** Their page, their posts, their

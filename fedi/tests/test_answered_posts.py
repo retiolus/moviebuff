@@ -13,7 +13,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from fedi.answers import absorb_answered_note, answering, chase_answered_note
+from fedi.answers import ANCESTORS_MAX, absorb_answered_note, answering, chase_answered_note
 from fedi.models import (
     FediActivity,
     FediFollowing,
@@ -262,7 +262,7 @@ class ChaseAnsweredPostTests(TestCase):
         with patch("fedi.tasks._queue") as queued:
             chase_answered_note(self.answer())
 
-        self.assertEqual(queued.call_args.args[1:], (STRANGER_NOTE,))
+        self.assertEqual(queued.call_args.args[1:], (STRANGER_NOTE, 1))
 
     def test_nothing_is_fetched_for_a_post_already_here(self):
         FediRemoteActivity.objects.create(
@@ -295,7 +295,7 @@ class ChaseAnsweredPostTests(TestCase):
                 },
             )
 
-        self.assertEqual(queued.call_args.args[1:], (STRANGER_NOTE,))
+        self.assertEqual(queued.call_args.args[1:], (STRANGER_NOTE, 1))
 
     # --- keeping what came back ----------------------------------------------
 
@@ -316,12 +316,12 @@ class ChaseAnsweredPostTests(TestCase):
             "url": f"{STRANGER}/page",
         }
 
-    def absorb(self, document, actor=None):
+    def absorb(self, document, actor=None, height=1):
         with (
             patch("fedi.answers.fetch_ap_object", return_value=document),
             patch("fedi.answers.fetch_actor", return_value=actor or self.stranger_actor()),
         ):
-            return absorb_answered_note(STRANGER_NOTE)
+            return absorb_answered_note(STRANGER_NOTE, height)
 
     def test_the_post_comes_back_and_is_kept_under_whoever_wrote_it(self):
         self.assertTrue(self.absorb(self.stranger_note()))
@@ -351,14 +351,34 @@ class ChaseAnsweredPostTests(TestCase):
     def test_a_server_that_says_nothing_leaves_the_card_as_it_was(self):
         self.assertFalse(self.absorb(None))
 
-    def test_the_post_fetched_does_not_send_anybody_after_its_own(self):
-        """One hop. Walking up a thread is somebody else's server paying for us."""
+    def test_a_post_about_a_film_ends_the_walk_up_its_thread(self):
+        """What the conversation is about is known: nothing above it is needed."""
         answered_answer = {**self.stranger_note(), "inReplyTo": "https://mamot.example/notes/top"}
 
         with patch("fedi.tasks._queue") as queued:
             self.absorb(answered_answer)
 
         queued.assert_not_called()
+
+    def test_a_post_about_nothing_sends_somebody_after_the_one_it_answers(self):
+        """The film a conversation is about is at its top, and that is further up."""
+        top = "https://mamot.example/notes/top"
+        chatter = {**self.stranger_note(), "tag": [], "inReplyTo": top}
+
+        with patch("fedi.tasks._queue") as queued:
+            self.absorb(chatter)
+
+        self.assertEqual(queued.call_args.args[1:], (top, 2))
+
+    def test_the_walk_up_a_thread_stops_at_its_bound(self):
+        """Past that it is somebody else's server paying for a thread of any depth."""
+        chatter = {**self.stranger_note(), "tag": [], "inReplyTo": "https://mamot.example/notes/1"}
+
+        with patch("fedi.tasks._queue") as queued:
+            self.absorb(chatter, height=ANCESTORS_MAX)
+
+        queued.assert_not_called()
+        self.assertTrue(FediRemoteActivity.objects.filter(object_id=STRANGER_NOTE).exists())
 
 
 @override_settings(
