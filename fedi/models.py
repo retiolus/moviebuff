@@ -4,6 +4,8 @@ from django.contrib.auth import get_user_model
 from django.db import models
 from django.utils import timezone
 
+from fedi.hashtags import HASHTAGS_MAX, filed_under
+
 
 class FediActor(models.Model):
     user = models.OneToOneField(get_user_model(), on_delete=models.CASCADE)
@@ -221,6 +223,9 @@ class FediActivity(models.Model):
         max_length=NOTE_ID_MAX, blank=True, default="", db_default="", db_index=True
     )
     about_a_title = models.BooleanField(default=False, db_default=False)
+    # The hashtags the note declares, which is what ``/tags/<word>`` reads.
+    # See ``fedi.services.notes.filed_under`` for the spelling.
+    hashtags = models.CharField(max_length=HASHTAGS_MAX, blank=True, default="", db_default="")
     deleted_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -250,11 +255,19 @@ class FediActivity(models.Model):
         if adding and is_backfilling():
             self.backfilled = True
         settle_topic(self, obj)
+        self.hashtags = filed_under(obj)
         fields = kwargs.get("update_fields")
         # An edit rewrites the payload in place and says which columns it
         # touched; what the note now carries is one of them.
         if fields is not None and "payload" in fields:
-            kwargs["update_fields"] = [*fields, "object_id", "action", "answers", "about_a_title"]
+            kwargs["update_fields"] = [
+                *fields,
+                "object_id",
+                "action",
+                "answers",
+                "about_a_title",
+                "hashtags",
+            ]
         super().save(*args, **kwargs)
         carry_topic_down(self, adding)
 
@@ -498,6 +511,8 @@ class FediRemoteActivity(models.Model):
     # a post that does. What the feed of every server is kept to; see
     # :mod:`fedi.services.topic`.
     about_a_title = models.BooleanField(default=False, db_default=False)
+    # The hashtags the note declares; see ``FediActivity.hashtags``.
+    hashtags = models.CharField(max_length=HASHTAGS_MAX, blank=True, default="", db_default="")
     # When the note says it was written. ``created_at`` says when this server
     # stored the row, which is not the same thing and is not even in the same
     # order: an outbox is served newest first, so a walk that reads one stores
@@ -541,6 +556,7 @@ class FediRemoteActivity(models.Model):
         self.movie, self.show = title_named_by(obj) if obj else (None, None)
         adding = self._state.adding
         settle_topic(self, obj)
+        self.hashtags = filed_under(obj)
         fields = kwargs.get("update_fields")
         if fields is not None and "payload" in fields:
             kwargs["update_fields"] = [
@@ -554,6 +570,7 @@ class FediRemoteActivity(models.Model):
                 "show",
                 "answers",
                 "about_a_title",
+                "hashtags",
             ]
         super().save(*args, **kwargs)
         carry_topic_down(self, adding)
