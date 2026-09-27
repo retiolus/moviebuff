@@ -8,7 +8,10 @@
 const CONFIG = {{ config|safe }};
 
 const SHELL_CACHE = 'moviebuff-shell-' + CONFIG.version;
-const PAGE_CACHE = 'moviebuff-pages-' + CONFIG.version;
+/* Pages outlive a release too. Tied to the version, they were thrown away at
+ * every deployment, and "pages you have already opened" were almost never there
+ * when the connection went. The session boundary still empties them. */
+const PAGE_CACHE = CONFIG.pageCache;
 /* Posters outlive a release: they are addressed by content and never change. */
 const IMAGE_CACHE = 'moviebuff-images';
 const CURRENT = [SHELL_CACHE, PAGE_CACHE, IMAGE_CACHE];
@@ -125,12 +128,31 @@ function isCacheablePage(url, response) {
     return control.indexOf('no-store') === -1 && control.indexOf('private') === -1;
 }
 
-async function offlineResponse(request) {
+async function cachedPage(request) {
     const pages = await caches.open(PAGE_CACHE);
     /* The session cookie moves on its own (a CSRF token is enough); matching on
      * it would throw away the page the reader is asking for. Emptying the cache
      * at every sign-in and sign-out is what keeps one session out of another. */
     const cached = await pages.match(request, { ignoreVary: true });
+    if (cached) {
+        return cached;
+    }
+    /* "/" sends a signed-in reader on to their feed, and a redirect is never
+     * kept: without this the installed app, launched offline, could only ever
+     * open on the offline page, and its "home page" link led back to it. */
+    const url = new URL(request.url);
+    const standIns = CONFIG.standIns[url.pathname] || [];
+    for (const path of standIns) {
+        const found = await pages.match(path, { ignoreVary: true });
+        if (found) {
+            return found;
+        }
+    }
+    return undefined;
+}
+
+async function offlineResponse(request) {
+    const cached = await cachedPage(request);
     if (cached) {
         return cached;
     }
@@ -142,20 +164,38 @@ async function offlineResponse(request) {
     return new Response('', { status: 503, statusText: 'Offline' });
 }
 
-async function handleNavigation(event) {
+async function fromNetwork(event) {
     const request = event.request;
     const url = new URL(request.url);
-    try {
-        const preloaded = await event.preloadResponse;
-        const response = preloaded || await fetch(request);
-        if (isCacheablePage(url, response)) {
-            const copy = response.clone();
-            event.waitUntil(caches.open(PAGE_CACHE).then((cache) => cache.put(request, copy)));
-        }
-        return response;
-    } catch (error) {
-        return offlineResponse(request);
+    const preloaded = await event.preloadResponse;
+    const response = preloaded || await fetch(request);
+    if (isCacheablePage(url, response)) {
+        const copy = response.clone();
+        event.waitUntil(caches.open(PAGE_CACHE).then(async (cache) => {
+            /* Taken out first so a page read again moves to the end, and the
+             * trim takes the ones nobody has opened for longest. */
+            await cache.delete(request, { ignoreVary: true });
+            await cache.put(request, copy);
+            await trimCache(cache, CONFIG.pageLimit);
+        }));
     }
+    return response;
+}
+
+async function handleNavigation(event) {
+    const network = fromNetwork(event);
+    /* A phone with bars but no internet does not fail a request, it hangs on
+     * it. When a copy is kept, the reader gets it after a few seconds rather
+     * than a blank screen; the network answer, if it comes, still refreshes it. */
+    const cached = await cachedPage(event.request);
+    if (!cached) {
+        return network.catch(() => offlineResponse(event.request));
+    }
+    event.waitUntil(network.catch(() => undefined));
+    const late = new Promise((resolve) => {
+        setTimeout(() => resolve(cached), CONFIG.networkPatience);
+    });
+    return Promise.race([network.catch(() => cached), late]);
 }
 
 async function staleWhileRevalidate(request) {
