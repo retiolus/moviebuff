@@ -15,7 +15,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from fedi.models import FediRemoteActivity, FediRemoteActor, FediReply
-from fedi.services.threads import absorb_thread, ask_for_thread
+from fedi.services.threads import absorb_thread, ask_for_thread, thread_walked, thread_walking
 from fedi.tests.fakes import A_PUBLIC_ADDRESS
 
 PEER = "https://peer.example/actors/bob"
@@ -101,6 +101,35 @@ class FetchThreadTests(TestCase):
             self.client.get(reverse("remote_note", args=[self.post.id]))
 
         self.assertEqual(queued.call_count, 1)
+
+    def test_the_page_that_started_a_walk_redraws_the_thread_until_it_is_over(self):
+        """Answers come back while the reader is on the page, and are drawn as they do."""
+        page = reverse("remote_note", args=[self.post.id])
+        with patch("fedi.tasks._queue"):
+            during = self.client.get(page).content.decode()
+            thread_walked(POST)
+            after = self.client.get(page).content.decode()
+
+        self.assertIn('hx-trigger="every 2s', during)
+        self.assertIn("Fetching the rest of the conversation", during)
+        self.assertNotIn('hx-trigger="every 2s', after)
+        self.assertIn("Nobody has replied yet.", after)
+
+    def test_a_walk_says_it_is_over_even_when_it_fails(self):
+        """Or the page would go on asking for a thread that is never coming."""
+        from fedi.tasks import fetch_thread_task
+
+        with patch("fedi.tasks._queue"):
+            ask_for_thread(POST)
+        self.assertTrue(thread_walking(POST))
+
+        with (
+            patch("fedi.services.threads.absorb_thread", side_effect=RuntimeError),
+            self.assertRaises(RuntimeError),
+        ):
+            fetch_thread_task(POST)
+
+        self.assertFalse(thread_walking(POST))
 
     def test_a_post_of_our_own_is_asked_about_too(self):
         # Its own answers all came here; what was said back to one of those was

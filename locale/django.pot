@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-16 07:36+0200\n"
+"POT-Creation-Date: 2026-09-27 04:11+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2054,6 +2054,10 @@ msgid "See the one reply"
 msgid_plural "See all %(count)s replies"
 msgstr[0] ""
 msgstr[1] ""
+
+#: moviebuff/templates/moviebuff/partials/activity_replies.html
+msgid "Fetching the rest of the conversation from the servers that hold it…"
+msgstr ""
 
 #: moviebuff/templates/moviebuff/partials/activity_replies.html
 msgid "Nobody has replied yet."

@@ -16,7 +16,15 @@ Drawn even when nobody has answered, and hidden by a class rather than left
 out: it is what a sent answer is put into, and an element that is not there is
 one a scripted send cannot find.
 {% endcomment %}
-<div class="activity-thread{% if not card.thread and not full %} is-empty{% endif %}">
+{% comment %}While the conversation is being fetched from the servers that hold
+it, the page asks for itself again every two seconds and puts in the thread it
+gets back — which stops asking once the walk is over, because the thread it gets
+back then carries none of this. Not while the reader is writing an answer or has
+a box open to write one: redrawing would throw away what they typed.{% endcomment %}
+<div class="activity-thread{% if not card.thread and not full %} is-empty{% endif %}"
+     {% if full and card.thread_walking %}aria-busy="true"
+     hx-get="{{ request.get_full_path }}" hx-select=".activity-thread" hx-target="this" hx-swap="outerHTML"
+     hx-trigger="every 2s [document.visibilityState === 'visible' && !this.querySelector(':focus, input[type=checkbox]:checked')]"{% endif %}>
     {% if full %}
         {% if card.replies %}
         <h2 class="activity-thread-count">
@@ -38,7 +46,11 @@ one a scripted send cannot find.
         </a>
     {% endif %}
 
-    {% if full and not card.thread %}
+    {% if full and card.thread_walking %}
+    <p class="activity-thread-partial" role="status">
+        {% translate "Fetching the rest of the conversation from the servers that hold it…" %}
+    </p>
+    {% elif full and not card.thread %}
     {% comment %}Said on the post's own page and nowhere else: a card in a feed
     that says nothing about answers is already saying there are none.{% endcomment %}
     <p class="activity-thread-partial">{% translate "Nobody has replied yet." %}</p>

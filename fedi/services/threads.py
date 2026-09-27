@@ -60,6 +60,12 @@ MAX_DEPTH = getattr(settings, "FEDI_THREAD_MAX_DEPTH", 3)
 # everyone is fetching at once.
 COOLDOWN_S = getattr(settings, "FEDI_THREAD_COOLDOWN", 15 * 60)
 
+# How long the page that started a walk goes on asking whether it has come
+# back. A walk ends well inside this; one still unfinished past it died with its
+# worker, and a page polling for it would poll for nothing.
+WALKING_S = 2 * 60
+WALKING = "fedi:thread:walking:"
+
 
 def ask_for_thread(note_id: str) -> bool:
     """Ask for the conversation under a post, at most once a cooldown.
@@ -81,14 +87,35 @@ def ask_for_thread(note_id: str) -> bool:
     note_id = normalize_ap_id(note_id or "")
     if not note_id:
         return False
-    key = "fedi:thread:" + hashlib.sha1(note_id.encode("utf-8")).hexdigest()
-    if not cache.add(key, 1, COOLDOWN_S):
+    if not cache.add(_key("fedi:thread:", note_id), 1, COOLDOWN_S):
         return False
 
     from ..tasks import _queue, fetch_thread_task
 
+    # Said before the task is queued, since the task is what unsays it: run
+    # inline, it has finished by the time ``_queue`` returns.
+    cache.set(_key(WALKING, note_id), 1, WALKING_S)
     _queue(fetch_thread_task, note_id)
     return True
+
+
+def thread_walking(note_id: str) -> bool:
+    """Whether a walk of the conversation under that post is still under way.
+
+    What the page of the post asks, so that answers coming back are drawn as
+    they come rather than on the next visit.
+    """
+    note_id = normalize_ap_id(note_id or "")
+    return bool(note_id) and cache.get(_key(WALKING, note_id)) is not None
+
+
+def thread_walked(note_id: str) -> None:
+    """Say the walk under that post is over, however it went."""
+    cache.delete(_key(WALKING, normalize_ap_id(note_id or "")))
+
+
+def _key(prefix: str, note_id: str) -> str:
+    return prefix + hashlib.sha1(note_id.encode("utf-8")).hexdigest()
 
 
 def absorb_thread(note_id: str) -> dict:
