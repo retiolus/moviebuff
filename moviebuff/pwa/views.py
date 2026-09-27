@@ -34,6 +34,15 @@ BACKGROUND_COLOUR = "#ffffff"
 REMOTE_IMAGE_HOSTS = ("image.tmdb.org", "gravatar.com", "secure.gravatar.com")
 REMOTE_IMAGE_LIMIT = 120
 
+# Pages kept for reading offline. Not tied to the release, so a deployment does
+# not take them away; signing in or out still does. The offline page reads the
+# same cache to list them, hence one name for both.
+PAGE_CACHE = "moviebuff-pages"
+PAGE_LIMIT = 80
+
+# How long a page with a copy kept waits on the network before showing the copy.
+NETWORK_PATIENCE_MS = 5000
+
 # What a system notification is drawn beside. The app's own icon, because that
 # is what a reader recognises in a tray of them.
 NOTIFICATION_ICON = "img/pwa/icon-192.png"
@@ -126,6 +135,10 @@ def manifest(request):
     return response
 
 
+def _stand_ins() -> dict[str, list[str]]:
+    return {reverse("home"): [reverse("subscribed_timeline")]}
+
+
 def service_worker(request):
     """Serve the service worker from the root, so it can control the whole site."""
     config = {
@@ -149,6 +162,13 @@ def service_worker(request):
         # Crossing one of these empties the page cache: what it holds belonged to
         # the session that just ended, or to nobody yet.
         "sessionBoundary": [reverse("login"), reverse("logout")],
+        # A page that never lands in the cache under its own address, and what
+        # to show in its place. "/" only ever answers a signed-in reader with a
+        # redirect to the feed.
+        "standIns": _stand_ins(),
+        "pageCache": PAGE_CACHE,
+        "pageLimit": PAGE_LIMIT,
+        "networkPatience": NETWORK_PATIENCE_MS,
         "imageHosts": list(REMOTE_IMAGE_HOSTS),
         "imageLimit": REMOTE_IMAGE_LIMIT,
         # Where a notification the worker draws leads when nothing else says.
@@ -169,4 +189,13 @@ def service_worker(request):
 
 def offline(request):
     """Render the page the service worker falls back to with no network."""
-    return render(request, "moviebuff/pwa/offline.html")
+    home = reverse("home")
+    return render(
+        request,
+        "moviebuff/pwa/offline.html",
+        {
+            "page_cache_json": json.dumps(PAGE_CACHE),
+            "home_url": home,
+            "home_candidates": json.dumps([home, *_stand_ins()[home]]),
+        },
+    )

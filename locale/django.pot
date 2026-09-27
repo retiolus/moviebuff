@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-27 04:11+0200\n"
+"POT-Creation-Date: 2026-09-27 12:15+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2208,6 +2208,10 @@ msgstr ""
 
 #: moviebuff/templates/moviebuff/pwa/offline.html
 msgid "Go to the home page"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/pwa/offline.html
+msgid "Available offline"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/pwa/prompts.html

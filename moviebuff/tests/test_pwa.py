@@ -103,6 +103,18 @@ class ServiceWorkerTests(SimpleTestCase):
         self.assertIn(reverse("login"), config["sessionBoundary"])
         self.assertIn(reverse("logout"), config["sessionBoundary"])
 
+    def test_worker_keeps_pages_across_releases(self):
+        config = self._config()
+        # A versioned name was emptied by every deployment.
+        self.assertNotIn(config["version"], config["pageCache"])
+        self.assertIn("'moviebuff-shell-' + CONFIG.version", self.response.content.decode())
+        self.assertGreater(config["pageLimit"], 0)
+
+    def test_home_falls_back_on_the_feed_it_redirects_to(self):
+        # "/" answers a signed-in reader with a redirect, which is never kept.
+        config = self._config()
+        self.assertEqual(config["standIns"][reverse("home")], [reverse("subscribed_timeline")])
+
 
 class OfflinePageTests(SimpleTestCase):
     def test_offline_page_stands_on_its_own(self):
@@ -112,6 +124,11 @@ class OfflinePageTests(SimpleTestCase):
         self.assertIn("<style>", body)
         # It must not depend on the shell it replaces.
         self.assertNotIn("bootstrap.min.css", body)
+
+    def test_offline_page_lists_what_the_worker_kept(self):
+        body = self.client.get(reverse("offline")).content.decode()
+        self.assertIn('caches.open("moviebuff-pages")', body)
+        self.assertIn(reverse("subscribed_timeline"), body)
 
 
 class AssetVersionTests(SimpleTestCase):
