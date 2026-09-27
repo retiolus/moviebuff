@@ -6,6 +6,10 @@ reader's included, and every post any other server has sent it, whether or not
 anybody here follows whoever wrote it. What it cannot hold is the rest of the
 Fediverse: nothing walks out to fetch a stranger's post while a page is drawn,
 so the limit of the feed is the limit of what has arrived.
+
+And of what the server is about: a post naming a film or a series, or an answer
+somewhere down a conversation that started from one. Everything else a followed
+account says stays in the feed of whoever follows it.
 """
 
 import uuid
@@ -13,6 +17,7 @@ import uuid
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from fedi.models import (
     FediActivity,
@@ -20,10 +25,15 @@ from fedi.models import (
     FediFollowing,
     FediRemoteActivity,
     FediRemoteActor,
+    FediReply,
 )
 
 PEER = "https://peer.example/actors/bob"
 STRANGER = "https://third.example/actors/carol"
+
+
+def gladiator():
+    return [{"type": "Movie", "name": "Gladiator (2000)", "href": "https://example.com/movies/1"}]
 
 
 @override_settings(
@@ -65,7 +75,16 @@ class NetworkTimelineTests(TestCase):
         )
         self.client.force_login(self.user)
 
-    def write(self, actor, content, *, visibility="public", backfilled=False, in_reply_to=None):
+    def write(
+        self,
+        actor,
+        content,
+        *,
+        visibility="public",
+        backfilled=False,
+        in_reply_to=None,
+        titled=True,
+    ):
         note_id = f"https://example.com/notes/{uuid.uuid4()}"
         payload = {
             "id": f"https://example.com/activity/{uuid.uuid4()}",
@@ -77,6 +96,8 @@ class NetworkTimelineTests(TestCase):
                 "content": content,
             },
         }
+        if titled:
+            payload["object"]["tag"] = gladiator()
         if in_reply_to:
             # Written only when there is one: a payload carrying the key with
             # nothing in it is not a post that answers nothing, and the feed
@@ -92,9 +113,20 @@ class NetworkTimelineTests(TestCase):
         )
         return note_id
 
-    def arrives_from(self, remote_actor, content):
+    def arrives_from(self, remote_actor, content, *, titled=True, in_reply_to=None, extra=None):
         note_id = f"https://{remote_actor.host}/notes/{uuid.uuid4()}"
         activity_id = f"https://{remote_actor.host}/act/{uuid.uuid4()}"
+        note = {
+            "id": note_id,
+            "type": "Note",
+            "content": content,
+            "attributedTo": remote_actor.id,
+            **(extra or {}),
+        }
+        if titled:
+            note["tag"] = gladiator()
+        if in_reply_to:
+            note["inReplyTo"] = in_reply_to
         activity = FediRemoteActivity.objects.create(
             remote_actor=remote_actor,
             ap_id=activity_id,
@@ -104,12 +136,7 @@ class NetworkTimelineTests(TestCase):
                 "id": activity_id,
                 "type": "Create",
                 "actor": remote_actor.id,
-                "object": {
-                    "id": note_id,
-                    "type": "Note",
-                    "content": content,
-                    "attributedTo": remote_actor.id,
-                },
+                "object": note,
             },
         )
         return activity, note_id
@@ -117,34 +144,39 @@ class NetworkTimelineTests(TestCase):
     def feed(self):
         return self.client.get(reverse("network_timeline")).content.decode()
 
-    def test_what_was_written_here_is_in_it(self):
-        self.write(self.other_actor, "watched by somebody here")
+    @staticmethod
+    def card(note_id):
+        """What a post on the page is found by: a card about a film prints its title."""
+        return f'data-item-key="{note_id}"'
 
-        self.assertIn("watched by somebody here", self.feed())
+    def test_what_was_written_here_is_in_it(self):
+        note_id = self.write(self.other_actor, "watched by somebody here")
+
+        self.assertIn(self.card(note_id), self.feed())
 
     def test_the_reader_s_own_posts_are_in_it_without_asking(self):
         """No switch on this tab: a feed of every server holds this one whole."""
-        self.write(self.actor, "watched by the reader")
+        note_id = self.write(self.actor, "watched by the reader")
 
-        self.assertIn("watched by the reader", self.feed())
+        self.assertIn(self.card(note_id), self.feed())
 
     def test_a_followed_account_elsewhere_is_in_it(self):
-        self.arrives_from(self.peer, "watched on a server we follow")
+        _, note_id = self.arrives_from(self.peer, "watched on a server we follow")
 
-        self.assertIn("watched on a server we follow", self.feed())
+        self.assertIn(self.card(note_id), self.feed())
 
     def test_a_server_nobody_here_follows_is_in_it_too(self):
         """The one thing this feed does that the other two cannot."""
-        self.arrives_from(self.stranger, "watched by a stranger")
+        _, note_id = self.arrives_from(self.stranger, "watched by a stranger")
 
         html = self.feed()
 
-        self.assertIn("watched by a stranger", html)
+        self.assertIn(self.card(note_id), html)
         self.assertNotIn(
-            "watched by a stranger", self.client.get(reverse("local_timeline")).content.decode()
+            self.card(note_id), self.client.get(reverse("local_timeline")).content.decode()
         )
         self.assertNotIn(
-            "watched by a stranger",
+            self.card(note_id),
             self.client.get(reverse("subscribed_timeline")).content.decode(),
         )
 
@@ -157,7 +189,7 @@ class NetworkTimelineTests(TestCase):
             activity=activity,
         )
 
-        self.assertEqual(self.feed().count(f'data-item-key="{note_id}"'), 1)
+        self.assertEqual(self.feed().count(self.card(note_id)), 1)
 
     def test_a_post_addressed_to_followers_stays_off_it(self):
         self.write(self.other_actor, "said to followers only", visibility="followers")
@@ -177,6 +209,77 @@ class NetworkTimelineTests(TestCase):
         html = self.feed()
         self.assertIn("my answer to them", html)
         self.assertIn("activity-answering", html)
+
+    # --- kept to films and series ------------------------------------------
+
+    def test_a_post_about_nothing_stays_off_it_and_in_the_feed_of_who_follows(self):
+        self.arrives_from(self.peer, "italian, english, a bit of romanian", titled=False)
+
+        self.assertNotIn("a bit of romanian", self.feed())
+        self.assertIn(
+            "a bit of romanian",
+            self.client.get(reverse("subscribed_timeline")).content.decode(),
+        )
+
+    def test_an_older_note_naming_its_film_only_in_its_extension_is_in_it(self):
+        self.arrives_from(
+            self.peer, "watched the old way", titled=False, extra={"movie": {"tmdb_id": 98}}
+        )
+
+        self.assertIn("watched the old way", self.feed())
+
+    def test_an_answer_under_a_post_about_a_film_is_in_it(self):
+        _, film = self.arrives_from(self.stranger, "Gladiator was worth it")
+        self.arrives_from(self.peer, "OUI !", titled=False, in_reply_to=film)
+
+        self.assertIn("OUI !", self.feed())
+
+    def test_an_answer_that_came_before_its_post_is_in_it_once_the_post_is(self):
+        """The usual order: the post is fetched because the answer came in."""
+        film = f"https://third.example/notes/{uuid.uuid4()}"
+        self.arrives_from(self.peer, "OUI !", titled=False, in_reply_to=film)
+        self.assertNotIn("OUI !", self.feed())
+
+        FediRemoteActivity.objects.create(
+            remote_actor=self.stranger,
+            ap_id=f"https://third.example/act/{uuid.uuid4()}",
+            type="Create",
+            payload={
+                "type": "Create",
+                "object": {"id": film, "type": "Note", "content": "a film", "tag": gladiator()},
+            },
+        )
+
+        self.assertIn("OUI !", self.feed())
+
+    def test_an_answer_far_down_a_conversation_about_a_film_is_in_it(self):
+        _, film = self.arrives_from(self.stranger, "Gladiator was worth it")
+        _, aside = self.arrives_from(self.stranger, "was it though", titled=False, in_reply_to=film)
+        self.arrives_from(self.peer, "it was", titled=False, in_reply_to=aside)
+
+        html = self.feed()
+        self.assertIn("was it though", html)
+        self.assertIn("it was", html)
+
+    def test_an_answer_to_a_line_in_a_thread_about_a_film_is_in_it(self):
+        _, film = self.arrives_from(self.stranger, "Gladiator was worth it")
+        line = "https://fourth.example/notes/line"
+        FediReply.objects.create(
+            parent_note_id=film,
+            ap_id=line,
+            author_actor_id="https://fourth.example/users/dan",
+            published=timezone.now(),
+        )
+        self.arrives_from(self.peer, "agreed with dan", titled=False, in_reply_to=line)
+
+        self.assertIn("agreed with dan", self.feed())
+
+    def test_an_answer_in_a_conversation_about_nothing_stays_off_it(self):
+        _, chatter = self.arrives_from(self.peer, "how many languages", titled=False)
+        self.write(self.actor, "three of them", in_reply_to=chatter, titled=False)
+
+        self.assertNotIn("three of them", self.feed())
+        self.assertIn("three of them", self.client.get(reverse("local_timeline")).content.decode())
 
     def test_the_page_offers_the_three_ways_of_reading_it(self):
         html = self.feed()
