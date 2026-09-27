@@ -22,14 +22,8 @@ from urllib.parse import urlparse
 from django.conf import settings
 from django.db.models import Q
 
+from fedi.audience import PUBLIC
 from fedi.models import FediActivity, FediFollowing
-
-# The public collection, plus the compact forms older servers still write.
-PUBLIC = {
-    "https://www.w3.org/ns/activitystreams#Public",
-    "as:Public",
-    "Public",
-}
 
 # ``bto`` and ``bcc`` are stripped before delivery, but a peer that leaves them
 # in is naming a recipient all the same.

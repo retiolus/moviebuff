@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-27 12:15+0200\n"
+"POT-Creation-Date: 2026-09-27 22:50+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -640,6 +640,12 @@ msgid "Accounts you follow"
 msgstr ""
 
 #: fedi/templates/fedi/feed.html
+msgid ""
+"Posts about films and series filed under this word, from this server and the "
+"ones it has heard from."
+msgstr ""
+
+#: fedi/templates/fedi/feed.html
 msgid "Your posts are in this feed. Leave them out."
 msgstr ""
 
@@ -652,7 +658,11 @@ msgid "My posts"
 msgstr ""
 
 #: fedi/templates/fedi/feed.html
-msgid "What people here are watching"
+msgid "Nothing has been filed under this word yet."
+msgstr ""
+
+#: fedi/templates/fedi/feed.html
+msgid "See what people here are watching"
 msgstr ""
 
 #: fedi/templates/fedi/feed.html

@@ -15,23 +15,34 @@ fediverse uses among itself.
 {% comment %}The tab names the scope being read, not the section it lives
 under: "Feed" is what the bar already says, and a browser tab saying it back
 locates nothing.{% endcomment %}
-{% block page_title %}{% if scope == 'local' %}{% translate "This server" %}{% elif scope == 'network' %}{% translate "Every server" %}{% else %}{% translate "Accounts you follow" %}{% endif %}{% endblock %}
+{% block page_title %}{% if scope == 'tag' %}#{{ tag }}{% elif scope == 'local' %}{% translate "This server" %}{% elif scope == 'network' %}{% translate "Every server" %}{% else %}{% translate "Accounts you follow" %}{% endif %}{% endblock %}
 
 {% block content %}
+{% if scope == 'tag' %}
 {% comment %}
-A guest has one scope to read, and a strip offering a choice of one is not a
-choice — so they get the heading a page with nothing above it needs instead.
+A word, not one of the three feeds: no tab of the strip is what is being read,
+so the strip stays off and the page says what it holds instead.
 {% endcomment %}
-{% if user.is_authenticated %}
+<h1 class="h4 mb-1">#{{ tag }}</h1>
+<p class="text-secondary small mb-4">
+  {% translate "Posts about films and series filed under this word, from this server and the ones it has heard from." %}
+</p>
+{% else %}
 {% comment %}The strip below says which of the three is being read, so the name
 of the page is here for whoever cannot see which tab is lit.{% endcomment %}
 <h1 class="visually-hidden">{% if scope == 'local' %}{% translate "This server" %}{% elif scope == 'network' %}{% translate "Every server" %}{% else %}{% translate "Accounts you follow" %}{% endif %}</h1>
 <ul class="nav nav-tabs mb-4">
+    {% comment %}
+    A guest follows nobody, so of the three they are offered the two that hold
+    only what was written for everyone.
+    {% endcomment %}
+    {% if user.is_authenticated %}
     <li class="nav-item">
         <a class="nav-link{% if scope == 'subscribed' %} active{% endif %}" href="{% url 'subscribed_timeline' %}"{% if scope == 'subscribed' %} aria-current="page"{% endif %}>
             <i class="bi bi-people me-1" aria-hidden="true"></i>{% translate "Accounts you follow" %}
         </a>
     </li>
+    {% endif %}
     <li class="nav-item">
         <a class="nav-link{% if scope == 'local' %} active{% endif %}" href="{% url 'local_timeline' %}"{% if scope == 'local' %} aria-current="page"{% endif %}>
             <i class="bi bi-house me-1" aria-hidden="true"></i>{% translate "This server" %}
@@ -76,14 +87,15 @@ of the page is here for whoever cannot see which tab is lit.{% endcomment %}
     </li>
     {% endif %}
 </ul>
-{% else %}
-<h1 class="h4 mb-4">{% translate "What people here are watching" %}</h1>
 {% endif %}
 
 <div role="feed" data-infinite-list>
 {% if not activities %}
   <p class="text-secondary">
-    {% if scope == 'local' %}
+    {% if scope == 'tag' %}
+      {% translate "Nothing has been filed under this word yet." %}
+      <a href="{% url 'local_timeline' %}">{% translate "See what people here are watching" %}</a>
+    {% elif scope == 'local' %}
       {% translate "Nobody here has logged a movie yet." %}
       <a href="{% url 'search' %}">{% translate "Be the first" %}</a>
     {% elif scope == 'network' %}

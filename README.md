@@ -151,6 +151,16 @@ ways: `Create` / `Update` / `Delete`, `Follow` / `Accept` / `Reject` / `Undo`,
 to every server holding what it published — signed before it goes, since the key
 goes with it.
 
+A mark ends on hashtags (`#Movie`, `#TV`, `#Watched`, `#Rated`), declared in the
+note's `tag` array and linked to `/tags/<word>` here. That page lists what is
+filed under the word: this server's public posts, and what other servers sent
+under it about a film or a series.
+
+The feed of this server and the feed of every server are open to guests. A
+peer's post is on a public feed only when its author put it there — the public
+collection in `to`. One addressed to followers, or unlisted (public in `cc`
+only), is read by whoever here follows its author, and nobody else.
+
 Two servers agree on what a film *is* through the identifiers a mark carries and
 the catalogue addresses a title has already been paired with — never by reading
 an id out of a foreign URL. Interoperability is treated as part of the product:
