@@ -98,7 +98,7 @@ from .services.reactions import known_post, put_mark, take_mark
 from .services.remote_sync import actor_defaults, sync_is_due
 from .services.replies import local_note_activity, post_reply, withdraw_reply
 from .services.standings import shelf_items
-from .services.threads import ask_for_thread
+from .services.threads import ask_for_thread, thread_walking
 from .services.tv import WIRE_TO_SHELF_STATE
 from .shelves import peer_shelves
 from .tasks import (
@@ -1761,8 +1761,8 @@ def remote_note(request, activity_id):
 
     Opening it is also what asks its server for the rest of the conversation:
     the answers were written to an audience that did not include us, so they
-    reach this one only by being fetched. Asked for and not waited on — what
-    comes back is under the post the next time it is opened.
+    reach this one only by being fetched. Asked for and not waited on — the
+    page draws what it holds, and redraws the thread as the rest comes in.
     """
     if not settings.ACTIVITYPUB_ENABLED:
         raise Http404
@@ -1809,6 +1809,9 @@ def remote_note(request, activity_id):
     rows, next_page = _thread_page(note_id, acting_actor(request), _thread_asked_for(request))
     card["thread"] = rows
     card["thread_next"] = next_page
+    # The walk asked for above is out fetching; the page redraws the thread as
+    # the answers come in rather than leaving them for the next visit.
+    card["thread_walking"] = thread_walking(note_id)
     return render(
         request,
         "fedi/note.html",
@@ -1874,6 +1877,7 @@ def note_object(request, note_uuid):
         "answered_card": _answered_card(obj),
     }
     context["card"]["thread_next"] = next_page
+    context["card"]["thread_walking"] = thread_walking(note_id)
 
     response = render(request, "fedi/note.html", context)
     response["Vary"] = "Accept"

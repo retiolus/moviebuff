@@ -97,7 +97,8 @@ A viewing logged here is an ordinary post — it travels, and it stays yours.
   not include this server. Opening a post asks for the rest of the conversation
   and walks the `replies` collections under it — out of band, once every fifteen
   minutes per post, and under caps on depth, pages and how much one page view
-  may bring in. A post of your own is walked too: its own answers were addressed
+  may bring in. The page does not wait for it: it says the conversation is being
+  fetched and puts the answers in as they arrive, holding off while you write. A post of your own is walked too: its own answers were addressed
   here, but what somebody said back to one of those was not. Every answer is
   fetched from the server that published it rather than believed from the
   collection that named it.

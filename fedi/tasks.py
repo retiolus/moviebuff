@@ -963,9 +963,12 @@ def fetch_thread_task(self, note_id):
     server already holds rather than waiting on the one that holds the rest.
     See :mod:`fedi.services.threads` for what bounds the walk.
     """
-    from fedi.services.threads import absorb_thread
+    from fedi.services.threads import absorb_thread, thread_walked
 
-    return absorb_thread(note_id)
+    try:
+        return absorb_thread(note_id)
+    finally:
+        thread_walked(note_id)
 
 
 def _queue(task, *args):

@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-16 07:36+0200\n"
+"POT-Creation-Date: 2026-09-27 04:11+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -2194,6 +2194,10 @@ msgid "See the one reply"
 msgid_plural "See all %(count)s replies"
 msgstr[0] "Voir la seule réponse"
 msgstr[1] "Voir les %(count)s réponses"
+
+#: moviebuff/templates/moviebuff/partials/activity_replies.html
+msgid "Fetching the rest of the conversation from the servers that hold it…"
+msgstr "Récupération du reste de la conversation auprès des serveurs qui la détiennent…"
 
 #: moviebuff/templates/moviebuff/partials/activity_replies.html
 msgid "Nobody has replied yet."
