@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+import unicodedata
 from dataclasses import dataclass, field
 from datetime import date
 
@@ -201,3 +202,66 @@ def find(query, kind=None, *, wanted, spend, language=None) -> Found:
             page += 1
     found.total = len(found.hits)
     return found
+
+
+# How much of a search is put in an order of our own: TMDB's first page, which
+# is always the same twenty for the same words, so reordering it never moves a
+# hit from one screenful to another as the reader scrolls.
+RANKED_WINDOW = 20
+
+
+def _plain(text) -> str:
+    """Return a title as it is typed from memory: no accents, case or punctuation."""
+    letters = unicodedata.normalize("NFKD", text or "")
+    letters = "".join(ch for ch in letters if not unicodedata.combining(ch)).casefold()
+    return " ".join("".join(ch if ch.isalnum() else " " for ch in letters).split())
+
+
+def _names(hit) -> list[str]:
+    names = (hit.get("title"), hit.get("original_title"), hit.get("name"), hit.get("original_name"))
+    return [_plain(name) for name in names if name]
+
+
+# How popular a hit must be, against the most popular of the window, to be put
+# ahead of TMDB's order for matching the words. Without it the one obscure short
+# called exactly "Amélie" went ahead of the film everybody means by it.
+RAISED_POPULARITY_SHARE = 0.1
+
+
+def rank(hits, query, held=frozenset()) -> list:
+    """Put first the hits the words most plainly name, within TMDB's first page.
+
+    TMDB orders by popularity, so a word that is a whole title can come after
+    films that merely contain it, and "amelie" put a film about a mountain
+    fourth. A title that is the words — if popular enough to be what the reader
+    means — then one already in this server's catalogue, somebody here having
+    opened it, go first; TMDB's order settles the rest. ``held`` holds
+    ``(kind, tmdb_id)`` pairs.
+
+    A title merely starting with the words is not raised: TMDB already weighs
+    that, and knows names this search does not see — asked in French, it gives
+    no English title, so raising prefixes put "Amélie et la métaphysique des
+    tubes" ahead of the film everybody means by "amelie".
+    """
+    words = _plain(split_year(query)[0])
+    window = list(hits[:RANKED_WINDOW])
+    if not words or not window:
+        return list(hits)
+    floor = RAISED_POPULARITY_SHARE * max(_popularity(hit) for hit in window)
+
+    def standing(hit):
+        names = _names(hit)
+        weighty = _popularity(hit) >= floor
+        return (
+            not (weighty and words in names),
+            (hit.get("media_type"), hit.get("id")) not in held,
+        )
+
+    return sorted(window, key=standing) + list(hits[RANKED_WINDOW:])
+
+
+def _popularity(hit) -> float:
+    try:
+        return float(hit.get("popularity") or 0)
+    except (TypeError, ValueError):
+        return 0.0

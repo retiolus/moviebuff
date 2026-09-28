@@ -25,8 +25,10 @@ from fedi.services.links import page_for_address
 from moviebuff import catalogue_search
 from moviebuff.pagination import continuation, page_number, page_of, paged_render
 from moviebuff.throttle import client_address, within_budget
+from movies.models import Movie
 from movies.services import attach_extras
 from movies.utils import tmdb_poster_url
+from tv.models import TvShow
 
 # A screenful of results.
 RESULTS_PER_PAGE = 10
@@ -156,7 +158,8 @@ def search(request):
         )
 
     found = _find(request, query, kind)
-    results = [_card(hit) for hit in found.hits]
+    hits = catalogue_search.rank(found.hits, query, held=_held(found.hits))
+    results = [_card(hit) for hit in hits]
     page_obj, next_page_url = page_of(request, results, RESULTS_PER_PAGE)
     if not next_page_url and found.more and page_obj.number * RESULTS_PER_PAGE == len(results):
         # The screenful ends where what has been read ends, and TMDB has more:
@@ -207,6 +210,23 @@ def _find(request, query, kind) -> catalogue_search.Found:
     if found.cut_short:
         messages.error(request, _("Too many searches at once. Wait a minute and try again."))
     return found
+
+
+def _held(hits) -> set[tuple[str, int]]:
+    """Say which of the hits this server already holds, as ``(kind, tmdb_id)`` pairs."""
+    window = hits[: catalogue_search.RANKED_WINDOW]
+    ids = {
+        kind: [h["id"] for h in window if h.get("media_type") == kind] for kind in ("movie", "tv")
+    }
+    held = {
+        ("movie", i)
+        for i in Movie.objects.filter(tmdb_id__in=ids["movie"]).values_list("tmdb_id", flat=True)
+    }
+    held |= {
+        ("tv", i)
+        for i in TvShow.objects.filter(tmdb_id__in=ids["tv"]).values_list("tmdb_id", flat=True)
+    }
+    return held
 
 
 def _attach_movie_extras(cards):
