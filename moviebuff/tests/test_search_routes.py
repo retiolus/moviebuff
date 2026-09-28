@@ -4,8 +4,10 @@ from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
+
+from fedi.models import FediRemoteActor
 
 
 class HashtagSearchTests(TestCase):
@@ -39,8 +41,9 @@ class HashtagSearchTests(TestCase):
         self.assertEqual(response.status_code, 200)
 
 
-class MemberByNameTests(TestCase):
-    """A member typed without the @ is named beside the titles."""
+@override_settings(ACTIVITYPUB_DOMAIN="https://example.com")
+class AccountByNameTests(TestCase):
+    """An account typed without the @ is named beside the titles."""
 
     def setUp(self):
         cache.clear()
@@ -56,18 +59,18 @@ class MemberByNameTests(TestCase):
 
     def members(self, q, **params):
         response = self.client.get(reverse("search"), {"q": q, **params})
-        return [member.username for member in response.context["members"]], response
+        return [account["handle"] for account in response.context["accounts"]], response
 
     def test_a_member_is_found_by_handle(self):
         found, response = self.members("alicewon")
 
-        self.assertEqual(found, ["alicewonder"])
+        self.assertEqual(found, ["@alicewonder@example.com"])
         self.assertContains(response, reverse("user_profile_legacy", args=["alicewonder"]))
 
     def test_a_member_is_found_by_name(self):
         found, _ = self.members("liddell")
 
-        self.assertEqual(found, ["alicewonder"])
+        self.assertEqual(found, ["@alicewonder@example.com"])
 
     def test_a_member_who_asked_not_to_be_found_is_not_offered(self):
         profile = self.alice.userprofile
@@ -100,3 +103,37 @@ class MemberByNameTests(TestCase):
         _, response = self.members("liddell")
 
         self.assertContains(response, f"{reverse('search')}?q=@liddell")
+
+    def known_elsewhere(self, username, host="peer.example", name=""):
+        return FediRemoteActor.objects.create(
+            id=f"https://{host}/users/{username}",
+            username=username,
+            display_name=name,
+            host=host,
+        )
+
+    def test_an_account_elsewhere_this_server_knows_is_named(self):
+        self.known_elsewhere("thelazymoviegoer", host="moviebuff.social")
+
+        found, response = self.members("thelazymoviegoer")
+
+        self.assertEqual(found, ["@thelazymoviegoer@moviebuff.social"])
+        self.assertContains(
+            response, reverse("remote_profile", args=["moviebuff.social", "thelazymoviegoer"])
+        )
+
+    def test_an_account_elsewhere_is_found_by_its_name(self):
+        self.known_elsewhere("bob", name="Robert Liddell")
+
+        found, _ = self.members("liddell")
+
+        self.assertEqual(found, ["@alicewonder@example.com", "@bob@peer.example"])
+
+    def test_members_here_come_before_accounts_elsewhere_and_three_at_most(self):
+        for n in range(4):
+            self.known_elsewhere(f"liddell{n}")
+
+        found, _ = self.members("liddell")
+
+        self.assertEqual(found[0], "@alicewonder@example.com")
+        self.assertEqual(len(found), 3)
