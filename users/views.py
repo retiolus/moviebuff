@@ -453,7 +453,8 @@ def _activity_page(request, actor, *, include_followers: bool, shelf: str = ""):
     movies = Movie.objects.in_bulk(movie_ids)
     reply_counts = {
         r["parent_note_id"]: r["c"]
-        for r in FediReply.objects.filter(parent_note_id__in=note_ids, deleted_at__isnull=True)
+        for r in FediReply.objects.readable_by(acting_actor(request))
+        .filter(parent_note_id__in=note_ids, deleted_at__isnull=True)
         .values("parent_note_id")
         .annotate(c=Count("id"))
     }

@@ -4,7 +4,16 @@ from django.contrib.auth import get_user_model
 from django.db import models
 from django.utils import timezone
 
-from fedi.audience import AUDIENCES, DIRECT_AUDIENCE, audience_of, is_listed
+from fedi.audience import (
+    AUDIENCES,
+    DIRECT_AUDIENCE,
+    FOLLOWERS_AUDIENCE,
+    PUBLIC,
+    PUBLIC_AUDIENCE,
+    addressed,
+    audience_of,
+    is_listed,
+)
 from fedi.hashtags import HASHTAGS_MAX, filed_under
 
 
@@ -708,6 +717,27 @@ class FediRemoteState(models.Model):
 # --- Replies -----------------------------------------------------------------
 
 
+class FediReplyQuerySet(models.QuerySet):
+    def readable_by(self, actor=None):
+        """The answers ``actor`` may read — everyone's, when there is no actor.
+
+        Public answers to anyone. Beyond those, an account reads what it wrote,
+        what names it, and what was written for the followers of an account it
+        follows. ``actor`` is this server's :class:`FediActor` for the reader.
+        """
+        readable = models.Q(audience=PUBLIC_AUDIENCE)
+        if actor is not None:
+            followed = FediFollowing.objects.filter(
+                actor=actor, state=FediFollowing.ACCEPTED
+            ).values("remote_actor_id")
+            readable |= (
+                models.Q(author_actor_id=actor.actor_id)
+                | models.Q(addressees__contains=f" {actor.actor_id} ")
+                | models.Q(audience=FOLLOWERS_AUDIENCE, author_actor_id__in=followed)
+            )
+        return self.filter(readable)
+
+
 class FediReply(models.Model):
     """
     Réponse (remote) à une Note locale.
@@ -765,8 +795,21 @@ class FediReply(models.Model):
 
     raw = models.JSONField(default=dict, blank=True)
 
+    # Who it was written for, read off ``raw`` — see :mod:`fedi.audience` — and
+    # every address it names, space-framed so one is found without matching a
+    # longer one. What :meth:`FediReplyQuerySet.readable_by` decides on.
+    audience = models.CharField(
+        max_length=10,
+        choices=[(value, value) for value in AUDIENCES],
+        default=DIRECT_AUDIENCE,
+        db_default=DIRECT_AUDIENCE,
+    )
+    addressees = models.TextField(blank=True, default="", db_default="")
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    objects = FediReplyQuerySet.as_manager()
 
     class Meta:
         indexes = [
@@ -776,6 +819,18 @@ class FediReply(models.Model):
 
     def __str__(self):
         return f"Reply<{self.ap_id}> → {self.parent_note_id}"
+
+    def save(self, *args, **kwargs):
+        # Settled here, where every path that stores an answer passes: the
+        # inbox, the outbox walk, and an answer written on this server.
+        note = {"type": "Create", "object": self.raw if isinstance(self.raw, dict) else {}}
+        self.audience = audience_of(note)
+        named = sorted(addressed(note) - PUBLIC)
+        self.addressees = f" {' '.join(named)} " if named else ""
+        fields = kwargs.get("update_fields")
+        if fields is not None and "raw" in fields:
+            kwargs["update_fields"] = [*fields, "audience", "addressees"]
+        super().save(*args, **kwargs)
 
 
 # --- Likes & Shares ---------------------------------------------------------

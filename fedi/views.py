@@ -256,7 +256,8 @@ def _feed_cards(request, rows) -> list:
     movies = Movie.objects.in_bulk(movie_ids)
     reply_counts = {
         r["parent_note_id"]: r["c"]
-        for r in FediReply.objects.filter(parent_note_id__in=note_ids, deleted_at__isnull=True)
+        for r in FediReply.objects.readable_by(acting_actor(request))
+        .filter(parent_note_id__in=note_ids, deleted_at__isnull=True)
         .values("parent_note_id")
         .annotate(c=Count("id"))
     }
@@ -496,9 +497,11 @@ def remote_profile(request, actor_host, username):
 
     # What they said back, which puts nothing on a shelf and so belongs to the
     # activity tab alone.
-    counts["activity"] += FediReply.objects.filter(
-        author_actor_id=remote_actor.id, deleted_at__isnull=True
-    ).count()
+    counts["activity"] += (
+        FediReply.objects.readable_by(acting_actor(request))
+        .filter(author_actor_id=remote_actor.id, deleted_at__isnull=True)
+        .count()
+    )
 
     on_shelf = desired_action and remote_actor.publishes_marks
     shelf = shelf_view(request, tab) if on_shelf else None
@@ -518,7 +521,14 @@ def remote_profile(request, actor_host, username):
     streams = (
         (posts,)
         if desired_action
-        else (posts, answer_rows(remote_actor.id, page_window(request, TIMELINE_PAGE_SIZE)))
+        else (
+            posts,
+            answer_rows(
+                remote_actor.id,
+                page_window(request, TIMELINE_PAGE_SIZE),
+                acting_actor(request),
+            ),
+        )
     )
     page_obj, next_page_url = page_of(
         request,
@@ -550,7 +560,8 @@ def remote_profile(request, actor_host, username):
     movies = Movie.objects.in_bulk(movie_ids)
     reply_counts = {
         r["parent_note_id"]: r["c"]
-        for r in FediReply.objects.filter(parent_note_id__in=note_ids, deleted_at__isnull=True)
+        for r in FediReply.objects.readable_by(acting_actor(request))
+        .filter(parent_note_id__in=note_ids, deleted_at__isnull=True)
         .values("parent_note_id")
         .annotate(c=Count("id"))
     }
@@ -1468,9 +1479,9 @@ def _action_bar(request, note_id: str, actor, *, oob: bool = False):
     post = {
         "note_id": note_id,
         "permalink": _page_here_for(note_id),
-        "replies": FediReply.objects.filter(
-            parent_note_id=note_id, deleted_at__isnull=True
-        ).count(),
+        "replies": FediReply.objects.readable_by(actor)
+        .filter(parent_note_id=note_id, deleted_at__isnull=True)
+        .count(),
         **tally,
     }
     return render(
@@ -1625,9 +1636,9 @@ def _thread_swap(request, note_id: str, actor, reply):
         **note_addresses(post, _page_here_for(note_id)),
         "thread": shown,
         "thread_next": next_page,
-        "replies": FediReply.objects.filter(
-            parent_note_id=note_id, deleted_at__isnull=True
-        ).count(),
+        "replies": FediReply.objects.readable_by(actor)
+        .filter(parent_note_id=note_id, deleted_at__isnull=True)
+        .count(),
     }
     thread = render_to_string(
         "moviebuff/partials/activity_replies.html",
@@ -1702,7 +1713,8 @@ def _reply_tree(note_id: str, viewer=None) -> list:
     dropped, because it is still something somebody said about this post.
     """
     replies = list(
-        FediReply.objects.filter(parent_note_id=note_id, deleted_at__isnull=True)
+        FediReply.objects.readable_by(viewer)
+        .filter(parent_note_id=note_id, deleted_at__isnull=True)
         .select_related("parent_reply")
         .order_by("published", "id")
     )
@@ -1836,7 +1848,9 @@ def remote_note(request, activity_id):
         obj,
         movie=movie,
         created=act.created_at,
-        replies=FediReply.objects.filter(parent_note_id=note_id, deleted_at__isnull=True).count(),
+        replies=FediReply.objects.readable_by(acting_actor(request))
+        .filter(parent_note_id=note_id, deleted_at__isnull=True)
+        .count(),
         visibility="public",
         author=remote_author(
             peer.id,
@@ -1893,7 +1907,11 @@ def note_object(request, note_uuid):
     if not movie:
         mid = _movie_id_from_links(obj)
         movie = Movie.objects.filter(id=mid).first() if mid else None
-    reply_count = FediReply.objects.filter(parent_note_id=note_id, deleted_at__isnull=True).count()
+    reply_count = (
+        FediReply.objects.readable_by(acting_actor(request))
+        .filter(parent_note_id=note_id, deleted_at__isnull=True)
+        .count()
+    )
     rows, next_page = _thread_page(note_id, acting_actor(request), _thread_asked_for(request))
 
     owner = getattr(act.actor, "user", None)
@@ -2007,8 +2025,10 @@ def note_replies(request, note_uuid):
 
     # What answers this note, rather than everything in its thread: an answer to
     # an answer belongs to the collection of the answer it names.
+    # Served to anyone who asks, so public answers only.
     answers = (
-        FediReply.objects.filter(in_reply_to=note_id, deleted_at__isnull=True)
+        FediReply.objects.readable_by(None)
+        .filter(in_reply_to=note_id, deleted_at__isnull=True)
         .order_by("published", "pk")
         .values_list("ap_id", flat=True)
     )

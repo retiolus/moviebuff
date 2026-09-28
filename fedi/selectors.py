@@ -450,7 +450,8 @@ def replies_under(note_ids, viewer_actor=None, limit: int = REPLY_PREVIEW) -> di
         order_by=[F("published").desc(), F("id").desc()],
     )
     rows = list(
-        FediReply.objects.filter(parent_note_id__in=ids, deleted_at__isnull=True)
+        FediReply.objects.readable_by(viewer_actor)
+        .filter(parent_note_id__in=ids, deleted_at__isnull=True)
         .exclude(ap_id__in=ids)
         .annotate(rank=newest)
         .filter(rank__lte=limit)
@@ -530,8 +531,8 @@ def post_pages(note_ids) -> dict[str, str]:
     return pages
 
 
-def reply_counts(note_ids) -> dict[str, int]:
-    """Return how many live answers hang from each of those posts.
+def reply_counts(note_ids, viewer_actor=None) -> dict[str, int]:
+    """Return how many live answers hang from each of those posts, that the viewer may read.
 
     One query for a whole page of them. A count per row is a query per row, and
     a film with a dozen marks from elsewhere draws a dozen rows.
@@ -540,7 +541,8 @@ def reply_counts(note_ids) -> dict[str, int]:
     if not wanted:
         return {}
     counted = (
-        FediReply.objects.filter(parent_note_id__in=wanted, deleted_at__isnull=True)
+        FediReply.objects.readable_by(viewer_actor)
+        .filter(parent_note_id__in=wanted, deleted_at__isnull=True)
         .values("parent_note_id")
         .annotate(n=Count("id"))
     )
@@ -573,7 +575,7 @@ def marks_for(note_ids, viewer_actor=None) -> dict[str, dict]:
     if not ids:
         return {}
     reactions = reactions_for(ids, viewer_actor)
-    answers = reply_counts(ids)
+    answers = reply_counts(ids, viewer_actor)
     pages = post_pages(ids)
     return {
         given: {
@@ -740,7 +742,7 @@ def reactions_for(note_ids, viewer_actor=None) -> dict:
     return tally
 
 
-def answer_rows(actor_id: str, limit: int) -> list[dict]:
+def answer_rows(actor_id: str, limit: int, viewer_actor=None) -> list[dict]:
     """Return a peer's answers, shaped like the posts on their page.
 
     An answer is not a post and is not kept as one — see
@@ -755,9 +757,9 @@ def answer_rows(actor_id: str, limit: int) -> list[dict]:
     right one.
     """
     answers = list(
-        FediReply.objects.filter(author_actor_id=actor_id, deleted_at__isnull=True).order_by(
-            "-published", "-id"
-        )[:limit]
+        FediReply.objects.readable_by(viewer_actor)
+        .filter(author_actor_id=actor_id, deleted_at__isnull=True)
+        .order_by("-published", "-id")[:limit]
     )
     if not answers:
         return []
