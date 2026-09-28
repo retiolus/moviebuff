@@ -1,12 +1,14 @@
 """The one search that spans the whole catalogue: movies and shows together.
 
-A single field at the top of every page reaches here. It asks TMDB once, over
-the ``/search/multi`` endpoint, so a title the reader half-remembers turns up
+A single field at the top of every page reaches here. It asks TMDB's
+``/search/multi`` endpoint, so a title the reader half-remembers turns up
 whether it was a film or a series, in a single list ranked the same way for
-both. A query that begins with ``@`` is about people, not the catalogue, and is
-handed to the account search instead. A query that is a web address is about
-whatever stands at it — a post, a film, a series — and opens that. Those two are
-the only things this view forwards on.
+both — read as far as the reader scrolls, and kept a while for whoever asks the
+same thing next (:mod:`moviebuff.catalogue_search`). A query that begins with
+``@`` is about people, not the catalogue, and is handed to the account search
+instead. A query that is a web address is about whatever stands at it — a post,
+a film, a series — and opens that. Those two are the only things this view
+forwards on.
 
 The view stays thin: it resolves the words, asks the connector, normalises each
 hit into the one shape the row template reads, and renders. The movies app fills
@@ -14,21 +16,19 @@ in a movie's directors and other titles; a show carries neither.
 """
 
 import requests
-from django.conf import settings
 from django.contrib import messages
 from django.shortcuts import redirect, render
 from django.utils.translation import gettext as _
 
-from connectors.tmdb_connector import TMDbConnector
 from fedi.services.links import page_for_address
-from moviebuff.pagination import page_of, paged_render
+from moviebuff import catalogue_search
+from moviebuff.pagination import continuation, page_number, page_of, paged_render
 from moviebuff.throttle import client_address, within_budget
 from movies.services import attach_extras
 from movies.utils import tmdb_poster_url
 
-# TMDB tags every multi-search hit with the kind of thing it found. People are
-# reached the other way — the @ prefix — so only these two are kept here.
-_KEPT_KINDS = ("movie", "tv")
+# A screenful of results.
+RESULTS_PER_PAGE = 10
 
 # The reader may narrow a search to one kind. Unset means both, which is the
 # default: a title is looked for wherever it might be before it is looked for in
@@ -154,18 +154,13 @@ def search(request):
             {"query": query, "active_type": kind or "all", "asked_for_a_link": True},
         )
 
-    results = []
-    if not may_search(client_address(request)):
-        messages.error(request, _("Too many searches at once. Wait a minute and try again."))
-    else:
-        try:
-            raw = _fetch(query, kind)
-        except (requests.RequestException, ValueError):
-            messages.error(request, _("Search is unavailable right now. Please try again."))
-        else:
-            results = [_card(r) for r in raw if r.get("media_type") in _KEPT_KINDS]
-
-    page_obj, next_page_url = page_of(request, results, 10)
+    found = _find(request, query, kind)
+    results = [_card(hit) for hit in found.hits]
+    page_obj, next_page_url = page_of(request, results, RESULTS_PER_PAGE)
+    if not next_page_url and found.more and page_obj.number * RESULTS_PER_PAGE == len(results):
+        # The screenful ends where what has been read ends, and TMDB has more:
+        # the next one is read when it is asked for, not now to prove it exists.
+        next_page_url = continuation(request, page_obj.number + 1)
     # Directors and other titles cost a call per movie, so they are fetched only
     # for the movies on the ten results about to be shown — never for a page
     # nobody has scrolled to, and never for a show, which has neither to give.
@@ -179,28 +174,33 @@ def search(request):
             "next_page_url": next_page_url,
             "query": query,
             "active_type": kind or "all",
+            "result_count": found.total,
         },
     )
 
 
-def _fetch(query, kind):
-    """Ask TMDB for ``query``, blended across kinds or narrowed to one of them.
+def _find(request, query, kind) -> catalogue_search.Found:
+    """Read the search as far as the screenful asked for, and say what stopped it.
 
     The kind's own endpoint is asked when the reader has narrowed the search,
-    because it returns a fuller list of that one kind than the blended
-    ``multi`` does; each hit is tagged with the kind it came from so the rest of
-    the view reads the two paths the same way.
+    because it returns a fuller list of that one kind than the blended ``multi``
+    does. Only a page nobody has asked for lately costs a search from this
+    client's budget, and a search that reads several pages costs one.
     """
-    connector = TMDbConnector(api_key=settings.TMDB_API_KEY)
-    if kind == "movie":
-        raw = connector.search_movie(query)
-    elif kind == "tv":
-        raw = connector.search_tv(query)
-    else:
-        return connector.search_multi(query)
-    for result in raw:
-        result["media_type"] = kind
-    return raw
+    spend = catalogue_search.budget_of(lambda: may_search(client_address(request)))
+    try:
+        found = catalogue_search.find(
+            query,
+            kind,
+            wanted=page_number(request) * RESULTS_PER_PAGE,
+            spend=spend,
+        )
+    except (requests.RequestException, ValueError):
+        messages.error(request, _("Search is unavailable right now. Please try again."))
+        return catalogue_search.Found()
+    if found.cut_short:
+        messages.error(request, _("Too many searches at once. Wait a minute and try again."))
+    return found
 
 
 def _attach_movie_extras(cards):

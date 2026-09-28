@@ -39,6 +39,23 @@ class TMDbConnector:
             search.tv(query=query)
         return search.results
 
+    def search_page(self, kind, query, *, page=1, year=None, language=None):
+        """Return one page of a search as TMDB sent it: results, and how many there are.
+
+        ``kind`` is ``multi``, ``movie`` or ``tv``, the three endpoints a reader's
+        search can reach. The whole response is returned rather than its results
+        alone, because what a caller reading further than the first page needs is
+        ``total_pages`` — how far it may go — and ``total_results``.
+        """
+        params = {"query": query, "page": page}
+        if language:
+            params["language"] = language
+        if year and kind == "movie":
+            params["year"] = year
+        elif year and kind == "tv":
+            params["first_air_date_year"] = year
+        return getattr(tmdb.Search(), kind)(**params)
+
     def search_multi(self, query):
         # One ranked list across movies, shows and people, so a single search box
         # need not guess which of the three it was handed. Each result carries a

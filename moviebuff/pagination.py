@@ -41,12 +41,17 @@ def page_of(request, object_list, per_page, *, param="page") -> tuple[Page, str]
     page = Paginator(object_list, per_page).get_page(request.GET.get(param))
     if not page.has_next():
         return page, ""
+    return page, continuation(request, page.next_page_number(), param=param)
+
+
+def continuation(request, number, *, param="page") -> str:
+    """Return this address with ``number`` as the page, everything else it carried kept."""
     query = request.GET.copy()
-    query[param] = page.next_page_number()
-    return page, f"{request.path}?{query.urlencode()}"
+    query[param] = number
+    return f"{request.path}?{query.urlencode()}"
 
 
-def _page_number(request, param: str) -> int:
+def page_number(request, param: str = "page") -> int:
     """Return the page being asked for, however the address spells it."""
     try:
         asked = int(request.GET.get(param, 1))
@@ -61,7 +66,7 @@ def page_window(request, per_page, *, param="page") -> int:
     What a caller shaping its rows in Python needs in order to read no more of
     them than the merge below is going to keep.
     """
-    return per_page * _page_number(request, param) + 1
+    return per_page * page_number(request, param) + 1
 
 
 def merge_newest_first(streams, request, per_page, *, key, param="page") -> list:

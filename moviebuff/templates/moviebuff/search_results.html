@@ -29,7 +29,7 @@ the heading here counts what came back rather than repeating them.
 <div class="d-flex flex-wrap align-items-center gap-3 mb-4">
     <h1 class="h4 mb-0">
         {% if page_obj.paginator.count %}
-            {% blocktranslate count counter=page_obj.paginator.count %}{{ counter }} result{% plural %}{{ counter }} results{% endblocktranslate %}
+            {% blocktranslate count counter=result_count %}{{ counter }} result{% plural %}{{ counter }} results{% endblocktranslate %}
         {% elif asked_for_a_link %}
             {% translate "Nothing here answers that link" %}
         {% else %}
