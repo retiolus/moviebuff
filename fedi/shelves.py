@@ -33,6 +33,7 @@ from movies.models import Movie
 from tv.models import TvShow
 from tv.selectors import episode_totals, remote_ratings
 
+from .audience import PUBLIC_AUDIENCE
 from .models import FediRemoteActivity
 from .selectors import newest_per_note
 from .utils_remote import local_movie, local_movie_id, local_movie_id_in
@@ -59,17 +60,19 @@ def title_named_by(obj):
     return local_movie(ours), None
 
 
-def peer_shelves(remote_actor):
+def peer_shelves(remote_actor, audiences=(PUBLIC_AUDIENCE,)):
     """Return a peer's three shelves, read in one pass over what they marked.
 
     Only the notes that put a title on a shelf are read — a reply, or anything
     this server could not classify, is not a shelf entry — and which shelf that
-    is was settled when the note arrived.
+    is was settled when the note arrived. Only the marks written for one of
+    ``audiences`` count: a title marked for the peer's followers is on no shelf
+    a stranger is shown.
     """
     standing = {}
     # Oldest first, so the last thing a peer said about a title is what stands:
     # a film wished for and then watched has left the watchlist.
-    for mark in _marks(remote_actor):
+    for mark in _marks(remote_actor, audiences):
         held = (mark["movie_id"], mark["show_id"])
         current = standing.setdefault(held, {"when": None, "rating": None, "shelf": ""})
         current["shelf"] = mark["action"]
@@ -82,11 +85,12 @@ def peer_shelves(remote_actor):
     return _cards(standing, remote_actor)
 
 
-def _marks(remote_actor):
+def _marks(remote_actor, audiences):
     """Return one row per mark the peer posted about a title this server holds."""
     rows = newest_per_note(
         FediRemoteActivity.objects.filter(
             remote_actor=remote_actor,
+            audience__in=audiences,
             type__in=["Create", "Update"],
             payload__object__type="Note",
             action__in=[WATCHED, WATCHING, WATCHLIST],
