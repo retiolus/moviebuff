@@ -6,9 +6,11 @@ Amélie was shown "Amélie" and an English summary, not the title they know.
 
 from unittest.mock import patch
 
+from django.conf import settings
 from django.core.cache import cache
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import translation
 
 AMELIE_FR = {
     "media_type": "movie",
@@ -21,6 +23,9 @@ AMELIE_FR = {
 
 class SearchLanguageTests(TestCase):
     def setUp(self):
+        # A request in French leaves French active in this thread; hand the
+        # next test the language it expects.
+        self.addCleanup(translation.activate, settings.LANGUAGE_CODE)
         cache.clear()
         patcher = patch("moviebuff.catalogue_search.TMDbConnector")
         self.connector = patcher.start().return_value

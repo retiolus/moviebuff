@@ -66,8 +66,19 @@ def translations_from(payload) -> dict:
     return kept
 
 
-def in_language(translations, field, fallback, language=None) -> str:
-    """Return ``field`` in the reader's language, or ``fallback`` when TMDB has none."""
+def in_language(translations, field, fallback, *, native=None, language=None) -> str:
+    """Return ``field`` in the reader's language, or ``fallback`` when TMDB has none.
+
+    ``native`` is ``(original_language, original_text)``. TMDB leaves a
+    translation's title empty when it is the original one, so a French reader of
+    a French film found no French title and was handed the English "Amélie" for
+    *Le Fabuleux Destin d'Amélie Poulain*: a work read in its own language is
+    read under its own title.
+    """
     language = (language or get_language() or "").split("-")[0]
     found = (translations or {}).get(language) or {}
-    return found.get(field) or fallback
+    if found.get(field):
+        return found[field]
+    if native and native[0] == language and native[1]:
+        return native[1]
+    return fallback

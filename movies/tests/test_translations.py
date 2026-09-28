@@ -141,3 +141,15 @@ class FilmInTheReaderLanguageTests(TestCase):
 
         self.assertEqual(self.movie.translations, {})
         self.assertIsNotNone(self.movie.translations)
+
+    def test_a_film_in_the_reader_s_own_language_is_read_under_its_own_title(self):
+        """TMDB leaves the French title of a French film empty: it is the original."""
+        self.movie.original_language = "fr"
+        self.movie.original_title = "Le Fabuleux Destin d'Amélie Poulain"
+        self.movie.translations = {"fr": {"overview": "Amélie, une jeune serveuse…"}}
+        self.movie.save()
+
+        with translation.override("fr"):
+            self.assertEqual(self.movie.display_title, "Le Fabuleux Destin d'Amélie Poulain")
+        with translation.override("en"):
+            self.assertEqual(self.movie.display_title, "Amélie")
