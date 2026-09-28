@@ -7,10 +7,11 @@ never one the server imposes: English stays what an English reader gets.
 import time
 from unittest.mock import patch
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
-from django.utils import timezone
+from django.utils import timezone, translation
 
 from moviebuff.shelves import movie_card
 from movies.models import Movie
@@ -40,6 +41,9 @@ AMELIE_FR = {
 
 class FilmPageLanguageTests(TestCase):
     def setUp(self):
+        # A request in French leaves French active in this thread; hand the
+        # next test the language it expects.
+        self.addCleanup(translation.activate, settings.LANGUAGE_CODE)
         self.movie = Movie.objects.create(
             tmdb_id=194,
             title="Amélie",
@@ -81,6 +85,9 @@ class FilmPageLanguageTests(TestCase):
 
 class SeriesPageLanguageTests(TestCase):
     def setUp(self):
+        # A request in French leaves French active in this thread; hand the
+        # next test the language it expects.
+        self.addCleanup(translation.activate, settings.LANGUAGE_CODE)
         self.show = TvShow.objects.create(
             tmdb_id=64439,
             title="The Bureau",
@@ -107,11 +114,13 @@ class SeriesPageLanguageTests(TestCase):
 
 
 class ShelfLanguageTests(TestCase):
+    def setUp(self):
+        self.addCleanup(translation.activate, settings.LANGUAGE_CODE)
+
     def test_a_shelf_card_is_titled_in_the_reader_s_language(self):
         movie = Movie.objects.create(
             tmdb_id=194, title="Amélie", translations=AMELIE_FR, overview=""
         )
-        from django.utils import translation
 
         with translation.override("fr"):
             self.assertEqual(movie_card(movie, None)["title"], AMELIE_FR["fr"]["title"])
