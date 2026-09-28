@@ -801,6 +801,11 @@ def settings_view(request):
             if profile.progress_includes_specials != specials:
                 profile.progress_includes_specials = specials
                 updated_fields.append("progress_includes_specials")
+            if "hides_spoilers_shown" in request.POST:
+                hides = "hides_spoilers" in request.POST
+                if profile.hides_spoilers != hides:
+                    profile.hides_spoilers = hides
+                    updated_fields.append("hides_spoilers")
             # A select always submits, so an absent key is a form that does not
             # carry the field at all — not a member clearing their choice, which
             # arrives as the empty string.

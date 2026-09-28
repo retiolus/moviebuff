@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-28 09:08+0200\n"
+"POT-Creation-Date: 2026-09-28 21:58+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -3530,6 +3530,16 @@ msgstr ""
 msgid ""
 "Off by default: a show reads as complete once everything but its specials is "
 "watched."
+msgstr ""
+
+#: users/templates/users/settings.html
+msgid "Hide spoilers about series"
+msgstr ""
+
+#: users/templates/users/settings.html
+msgid ""
+"What people say about an episode you have not reached yet stays folded until "
+"you open it, on the series you are watching or mean to watch."
 msgstr ""
 
 #: users/templates/users/settings.html

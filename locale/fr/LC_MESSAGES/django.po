@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-28 09:08+0200\n"
+"POT-Creation-Date: 2026-09-28 21:58+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -3752,6 +3752,19 @@ msgid ""
 msgstr ""
 "Désactivé par défaut : une série est complète une fois tout vu sauf les "
 "épisodes spéciaux."
+
+#: users/templates/users/settings.html
+msgid "Hide spoilers about series"
+msgstr "Masquer les spoilers de séries"
+
+#: users/templates/users/settings.html
+msgid ""
+"What people say about an episode you have not reached yet stays folded until "
+"you open it, on the series you are watching or mean to watch."
+msgstr ""
+"Ce qui se dit sur un épisode que vous n'avez pas encore atteint reste replié "
+"jusqu'à ce que vous l'ouvriez, pour les séries en cours ou que vous comptez "
+"regarder."
 
 #: users/templates/users/settings.html
 msgid "Change password"
