@@ -20,6 +20,7 @@ from django.utils import timezone
 
 from connections import browse
 from connectors.tmdb_connector import TMDbConnector
+from moviebuff.catalogue_language import translations_from
 from moviebuff.catalogues import SOURCE_PEER, SOURCE_TMDB, outranks
 from moviebuff.countries import served_countries
 from moviebuff.facts import tmdb_countries, tmdb_names
@@ -68,7 +69,9 @@ CATALOGUE_TTL = datetime.timedelta(hours=24)
 # All of them ride along with the show itself, so the page still costs one call:
 # its ids, the keywords that are the only place TMDB admits to anime, and where
 # a subscription carries it.
-SHOW_SECTIONS = "external_ids,keywords,watch/providers"
+# The translations ride along too, so a page can show the series' title and
+# summary in the reader's language (moviebuff.catalogue_language).
+SHOW_SECTIONS = "external_ids,keywords,watch/providers,translations"
 
 # How many seasons one series may cost a calendar refresh. A show has one season
 # coming and at most one just gone; opening more is paying for a history the
@@ -301,7 +304,13 @@ def ensure_episode(show, season_number, episode_number, *, connector=None):
 
 
 def _show_is_stale(show):
-    return not show.title or timezone.now() - show.updated_at > CATALOGUE_TTL
+    # A series held since before translations were kept fills them in the next
+    # time it is opened, with nothing to run by hand.
+    return (
+        not show.title
+        or show.translations is None
+        or timezone.now() - show.updated_at > CATALOGUE_TTL
+    )
 
 
 def _fetch(call, connector):
@@ -341,6 +350,10 @@ def _upsert_show(tmdb_id, data):
     keywords = data.get("keywords")
     if keywords is not None:
         defaults["is_anime"] = _is_anime(keywords)
+    # Asked for with the show (SHOW_SECTIONS); an answer without them has none
+    # to give, stored as {} rather than null so it is not asked again each visit.
+    translations = translations_from(data)
+    defaults["translations"] = translations if translations is not None else {}
     show, _ = TvShow.objects.update_or_create(tmdb_id=tmdb_id, defaults=defaults)
     # TMDB sends its dates as strings, and update_or_create hands back the row
     # holding exactly what it was given. Reload so the request that ingests a

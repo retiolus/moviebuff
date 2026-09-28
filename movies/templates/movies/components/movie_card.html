@@ -1,2 +1,2 @@
 {% url 'movie_details' movie.movie.id as movie_url %}
-{% include 'partials/poster_card.html' with poster_url=movie.movie.poster_url_card title=movie.movie.title year=movie.movie.release_date|date:'Y' href=movie_url %}
+{% include 'partials/poster_card.html' with poster_url=movie.movie.poster_url_card title=movie.movie.display_title year=movie.movie.release_date|date:'Y' href=movie_url %}

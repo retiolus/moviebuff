@@ -19,6 +19,7 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.urls import reverse
 
+from moviebuff.catalogue_language import in_language
 from moviebuff.catalogues import SOURCE_CHOICES as ID_SOURCE_CHOICES
 from moviebuff.catalogues import SOURCE_PEER as ID_SOURCE_PEER
 
@@ -154,6 +155,9 @@ class TvShow(models.Model):
     title = models.CharField(max_length=255, blank=True, default="")
     original_title = models.CharField(max_length=255, blank=True, default="")
     overview = models.TextField(blank=True, default="")
+    # Title and summary in each language the site speaks — see
+    # ``Movie.translations``, which this is the series' side of.
+    translations = models.JSONField(null=True, blank=True, default=None)
     first_air_date = models.DateField(null=True, blank=True)
     # What TMDB says is coming, not what is catalogued: a returning show has a
     # next episode dated long before its season is opened here.
@@ -196,6 +200,16 @@ class TvShow(models.Model):
 
     def get_absolute_url(self):
         return reverse("tv_show", args=[self.pk])
+
+    @property
+    def display_title(self):
+        """The title in the reader's language, or the stored one when TMDB has none."""
+        return in_language(self.translations, "title", self.title)
+
+    @property
+    def display_overview(self):
+        """The summary in the reader's language, or the stored one when TMDB has none."""
+        return in_language(self.translations, "overview", self.overview)
 
     @property
     def poster_url_card(self):

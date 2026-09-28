@@ -1,14 +1,14 @@
 {% extends 'moviebuff/base.html' %}
 {% load i18n static trail %}
 
-{% block page_title %}{% blocktranslate with title=movie.title %}Log {{ title }}{% endblocktranslate %}{% endblock %}
+{% block page_title %}{% blocktranslate with title=movie.display_title %}Log {{ title }}{% endblocktranslate %}{% endblock %}
 
 {% block breadcrumb %}
 {% url 'movie_details' movie.id as movie_url %}
 {% translate "Log this movie" as here %}
 {% translate "Search" as search_label %}
 {% url 'search' as search_url %}
-{% crumbs search_url search_label movie_url movie.title as ancestors %}
+{% crumbs search_url search_label movie_url movie.display_title as ancestors %}
 {% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current=here %}
 {% endblock %}
 
@@ -28,7 +28,7 @@
             <img src="{{ movie.poster_url_small }}" width="72" class="rounded flex-shrink-0" alt="" loading="lazy">
           {% endif %}
           <p class="mb-0 fw-semibold">
-            <a href="{% url 'movie_details' movie.id %}">{{ movie.title }}</a>{% if movie.release_date %}
+            <a href="{% url 'movie_details' movie.id %}">{{ movie.display_title }}</a>{% if movie.release_date %}
               <span class="movie-title-year">({{ movie.release_date|date:'Y' }})</span>
             {% endif %}
           </p>

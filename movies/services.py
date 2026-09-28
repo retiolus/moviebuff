@@ -19,6 +19,7 @@ from connections import browse
 from connectors.tmdb_connector import TMDbConnector
 from fedi.models import FediRemoteActivity, FediRemoteReview
 from fedi.utils_remote import local_movie_url
+from moviebuff.catalogue_language import translations_from
 from moviebuff.catalogues import SOURCE_PEER, outranks
 from moviebuff.countries import served_countries
 from moviebuff.facts import tmdb_countries, tmdb_names
@@ -52,7 +53,9 @@ CATALOGUE_TTL = 24 * 60 * 60
 # Both ride along with the film on the one call: the per-country release list,
 # the only place TMDB says when a film reached streaming or disc, and where a
 # subscription carries it. Neither costs a request of its own.
-DETAIL_SECTIONS = "release_dates,watch/providers"
+# The translations too, so a page can show a title and its summary in the
+# language of whoever reads it (moviebuff.catalogue_language).
+DETAIL_SECTIONS = "release_dates,watch/providers,translations"
 
 
 def remember_external_id(movie, provider, value, *, source=SOURCE_PEER):
@@ -325,6 +328,9 @@ def _needs_refresh(movie):
         or not movie.tmdb_vote_count
         or not movie.imdb_id
         or not movie.tmdb_poster_path
+        # A film held since before translations were kept fills them in the
+        # next time its page is opened, with nothing to run by hand.
+        or movie.translations is None
         or movie.last_updated is None
         or int(time.time()) - movie.last_updated > CATALOGUE_TTL
     )
@@ -368,6 +374,14 @@ def _apply_details(movie, data):
     digital, physical = home_releases(data.get("release_dates"))
     movie.digital_release_date = digital or movie.digital_release_date
     movie.physical_release_date = physical or movie.physical_release_date
+    # Asked for on every refresh (DETAIL_SECTIONS), so an answer without them
+    # has none to give: that is {} and not null, or the film would be asked
+    # again at every visit.
+    translations = translations_from(data)
+    if translations is not None:
+        movie.translations = translations
+    elif movie.translations is None:
+        movie.translations = {}
     movie.last_updated = int(time.time())
 
 

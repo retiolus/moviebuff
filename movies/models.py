@@ -10,6 +10,7 @@ from fedi.models import FediActivity
 # Two questions with the same word for an answer: where the pairing of an *id*
 # came from, and where a *viewing* came from. Aliased apart here so neither can
 # be read for the other — the tv app spells the distinction the same way.
+from moviebuff.catalogue_language import in_language
 from moviebuff.catalogues import SOURCE_CHOICES as ID_SOURCE_CHOICES
 from moviebuff.catalogues import SOURCE_PEER as ID_SOURCE_PEER
 from moviebuff.facts import language_name
@@ -83,6 +84,12 @@ class Movie(models.Model):
     # film's own page asks; one must not silence the other.
     calendar_checked_at = models.DateTimeField(null=True, blank=True)
     last_updated = models.IntegerField(null=True, blank=True)
+    # Title and summary in each language the site speaks, as TMDB translates
+    # them: ``{"fr": {"title": …, "overview": …}}``. ``title`` and ``overview``
+    # stay what TMDB gives in English, and are what travels to other servers;
+    # a page reads :attr:`display_title` and :attr:`display_overview`. Null
+    # until TMDB has been asked; ``{}`` when it was and had none to give.
+    translations = models.JSONField(null=True, blank=True, default=None)
 
     def __str__(self):
         year = self.release_date.year if self.release_date else None
@@ -90,6 +97,16 @@ class Movie(models.Model):
 
     def get_absolute_url(self):
         return reverse("movie_details", args=[self.pk])
+
+    @property
+    def display_title(self):
+        """The title in the reader's language, or the stored one when TMDB has none."""
+        return in_language(self.translations, "title", self.title)
+
+    @property
+    def display_overview(self):
+        """The summary in the reader's language, or the stored one when TMDB has none."""
+        return in_language(self.translations, "overview", self.overview)
 
     @property
     def poster_path(self):

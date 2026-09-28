@@ -45,7 +45,7 @@ MAX_VALUES = 8
 def movie_facts(movie):
     """The rows a film's panel shows, in reading order, minus the empty ones."""
     return _rows(
-        ("original_title", _("Original title"), _original_title(movie, movie.title)),
+        ("original_title", _("Original title"), _original_title(movie, movie.display_title)),
         ("status", _("Status"), _status(movie.status)),
         ("release_dates", _("Release dates"), _release_dates(movie)),
         ("revenue", _("Revenue"), _text(money(movie.revenue))),
@@ -59,7 +59,7 @@ def movie_facts(movie):
 def show_facts(show):
     """The rows a series' panel shows — the same idea, asked of a show."""
     return _rows(
-        ("original_title", _("Original title"), _original_title(show, show.title)),
+        ("original_title", _("Original title"), _original_title(show, show.display_title)),
         ("series_type", _("Series type"), _text(_("Anime") if show.is_anime else "")),
         ("status", _("Status"), _status(show.status)),
         ("first_air_date", _("First air date"), _date(show.first_air_date)),
