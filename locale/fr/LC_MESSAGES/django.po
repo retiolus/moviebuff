@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-28 06:45+0200\n"
+"POT-Creation-Date: 2026-09-28 06:46+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -2473,8 +2473,8 @@ msgid ""
 "Begin with # to read what is filed under a word — <code>#movie</code>, "
 "<code>#watched</code>."
 msgstr ""
-"Commencez par # pour lire ce qui est classé sous un mot — <code>#movie</code>, "
-"<code>#watched</code>."
+"Commencez par # pour lire ce qui est classé sous un mot — <code>#movie</"
+"code>, <code>#watched</code>."
 
 #: moviebuff/templates/moviebuff/search_results.html
 #, python-format
@@ -2503,6 +2503,14 @@ msgstr "Tous"
 #: moviebuff/templates/moviebuff/search_results.html
 msgid "Movies"
 msgstr "Films"
+
+#: moviebuff/templates/moviebuff/search_results.html
+msgid "Accounts on this server"
+msgstr "Comptes sur ce serveur"
+
+#: moviebuff/templates/moviebuff/search_results.html
+msgid "Look for every account instead"
+msgstr "Chercher plutôt parmi tous les comptes"
 
 #: moviebuff/templates/moviebuff/search_results.html
 msgid ""

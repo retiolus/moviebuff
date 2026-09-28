@@ -54,6 +54,25 @@ the heading here counts what came back rather than repeating them.
     </div>
     {% endif %}
 </div>
+{% if members %}
+{% comment %}Members here whose name the words also match, for a reader who
+typed a friend's name without the @. Above the titles because it is short, and
+closed by the way to every account the words match.{% endcomment %}
+<section class="mb-4" aria-labelledby="search-members">
+    <h2 id="search-members" class="h6 text-secondary mb-2">{% translate "Accounts on this server" %}</h2>
+    <ul class="list-unstyled d-flex flex-wrap gap-3 mb-1">
+        {% for member in members %}
+        <li>
+            <a href="{% url 'user_profile_legacy' member.username %}" class="text-decoration-none">
+                <strong>{{ member.userprofile.name }}</strong>
+                <span class="text-secondary">@{{ member.username }}</span>
+            </a>
+        </li>
+        {% endfor %}
+    </ul>
+    <a class="small" href="{% url 'search' %}?q=@{{ query|urlencode }}">{% translate "Look for every account instead" %}</a>
+</section>
+{% endif %}
 {% if page_obj.paginator.count %}
 <ul id="search-grid" class="list-unstyled mb-0 border-top" data-infinite-list>
     {% include 'moviebuff/components/search_result_rows.html' %}

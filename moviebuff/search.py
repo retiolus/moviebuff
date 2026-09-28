@@ -24,13 +24,20 @@ from django.utils.translation import gettext as _
 from fedi.hashtags import hashtag_key
 from fedi.services.links import page_for_address
 from moviebuff import catalogue_search
-from moviebuff.pagination import continuation, page_number, page_of, paged_render
+from moviebuff.pagination import (
+    continuation,
+    page_number,
+    page_of,
+    paged_render,
+    wants_page_fragment,
+)
 from moviebuff.shelves import marks_on
 from moviebuff.throttle import client_address, within_budget
 from movies.models import Movie
 from movies.services import attach_extras
 from movies.utils import tmdb_poster_url
 from tv.models import TvShow
+from users.selectors import members_named
 
 # A screenful of results.
 RESULTS_PER_PAGE = 10
@@ -192,8 +199,21 @@ def search(request):
             "query": query,
             "active_type": kind or "all",
             "result_count": found.total,
+            "members": _members(request, query, kind, page_obj.number),
         },
     )
+
+
+def _members(request, query, kind, number) -> list:
+    """Name the members here the words also match, above the first screenful.
+
+    Somebody looking for a friend by name typed it without the @ and was shown
+    films. Only on the first page of an unnarrowed search: a reader who asked
+    for films, or who is scrolling, has already said what they are after.
+    """
+    if kind or number != 1 or wants_page_fragment(request):
+        return []
+    return members_named(query)
 
 
 def _find(request, query, kind) -> catalogue_search.Found:
