@@ -754,7 +754,7 @@ def _mark_initial(user, subject):
 
 def _episode_label(episode):
     number = _("Episode %(number)s") % {"number": episode.episode_number}
-    return f"{number} · {episode.name}" if episode.name else number
+    return f"{number} · {episode.display_name}" if episode.display_name else number
 
 
 def _log_viewing(request, subject, entry):
@@ -818,8 +818,8 @@ def _subject_url(subject):
 
 def _season_label(season):
     """Return a season's display name: its own, else 'Specials' or 'Season N'."""
-    if season.name:
-        return season.name
+    if season.display_name:
+        return season.display_name
     if season.season_number == 0:
         return _("Specials")
     return _("Season %(number)s") % {"number": season.season_number}

@@ -21,7 +21,7 @@
       this line was what stood in for a trail that could hold neither.{% endcomment %}
       <h1 class="tv-title h2 mb-3">
         <span class="tv-episode-tag text-secondary">{{ episode_code }}</span>
-        {% if episode.name %}{{ episode.name }}{% else %}{% blocktranslate with number=episode.episode_number %}Episode {{ number }}{% endblocktranslate %}{% endif %}
+        {% if episode.display_name %}{{ episode.display_name }}{% else %}{% blocktranslate with number=episode.episode_number %}Episode {{ number }}{% endblocktranslate %}{% endif %}
       </h1>
 
       {% if episode.still_url %}
@@ -30,7 +30,7 @@
         </div>
       {% endif %}
 
-      {% if episode.overview %}<p class="tv-synopsis mb-0">{{ episode.overview }}</p>{% endif %}
+      {% if episode.display_overview %}<p class="tv-synopsis mb-0">{{ episode.display_overview }}</p>{% endif %}
 
       <ul class="tv-meta list-inline small text-secondary border-top pt-3 mt-4 mb-0">
         {% if episode.air_date %}

@@ -12,7 +12,7 @@ reader. Takes `episode` (with own_log set) from context.{% endcomment %}
   <div class="tv-episode-number text-secondary flex-shrink-0">{{ episode.episode_number }}</div>
   <div class="flex-grow-1">
     <a href="{{ episode.get_absolute_url }}" class="text-decoration-none fw-semibold">
-      {% if episode.name %}{{ episode.name }}{% else %}{% blocktranslate with number=episode.episode_number %}Episode {{ number }}{% endblocktranslate %}{% endif %}
+      {% if episode.display_name %}{{ episode.display_name }}{% else %}{% blocktranslate with number=episode.episode_number %}Episode {{ number }}{% endblocktranslate %}{% endif %}
     </a>
     {% if episode.air_date %}<span class="small text-secondary ms-1">{{ episode.air_date|date:"DATE_FORMAT" }}</span>{% endif %}
     {% if episode.own_log %}

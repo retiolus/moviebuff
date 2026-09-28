@@ -226,8 +226,8 @@ def _entry_label(subject):
     if isinstance(subject, TvEpisode):
         return episode_code(subject.season.season_number, subject.episode_number)
     if isinstance(subject, TvSeason):
-        return subject.name or f"Season {subject.season_number}"
-    return subject.title
+        return subject.display_name or f"Season {subject.season_number}"
+    return subject.display_title
 
 
 def _row(kind, entry, subject, when, *, page=None, **extra):
@@ -484,7 +484,7 @@ def _tick_rows(ticks):
     return [
         {
             "label": _entry_label(tick.episode),
-            "name": tick.episode.name,
+            "name": tick.episode.display_name,
             "url": tick.episode.get_absolute_url(),
             "id": tick.pk,
             "when": tick.watched_date,
