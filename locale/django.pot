@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-28 06:43+0200\n"
+"POT-Creation-Date: 2026-09-28 06:46+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2312,6 +2312,12 @@ msgid ""
 msgstr ""
 
 #: moviebuff/templates/moviebuff/search_results.html
+msgid ""
+"Begin with # to read what is filed under a word — <code>#movie</code>, "
+"<code>#watched</code>."
+msgstr ""
+
+#: moviebuff/templates/moviebuff/search_results.html
 #, python-format
 msgid "%(counter)s result"
 msgid_plural "%(counter)s results"
@@ -2337,6 +2343,14 @@ msgstr ""
 
 #: moviebuff/templates/moviebuff/search_results.html
 msgid "Movies"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/search_results.html
+msgid "Accounts on this server"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/search_results.html
+msgid "Look for every account instead"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/search_results.html

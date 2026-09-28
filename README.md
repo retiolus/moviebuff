@@ -23,6 +23,13 @@ A viewing logged here is an ordinary post — it travels, and it stays yours.
 - **Films and series in one place.** Shows, seasons and episodes are catalogued
   from TMDB the way films are, and progress is derived from what you ticked off.
   There is no separate TV section: one search, one profile, one set of shelves.
+- **One search box for everything.** A title is looked up on TMDB in the
+  reader's language, read as far as they scroll and kept ten minutes for the
+  next person asking; "dune 2021" narrows to that year, the title the words
+  name goes first, and each result says whether the reader has already watched
+  it or means to. `@name` looks for accounts, `#word` opens what is filed under
+  that word, a pasted link opens what it points at, and a member typed by name
+  is offered above the titles.
 - **An evening says which episodes.** Ticking episodes off one at a time is one
   post for the sitting, and that post says what the sitting was — "watched
   S01E10–E11, S01E15–E19", not a season that happens to be under way. Season and

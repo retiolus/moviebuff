@@ -6,9 +6,9 @@ whether it was a film or a series, in a single list ranked the same way for
 both — read as far as the reader scrolls, and kept a while for whoever asks the
 same thing next (:mod:`moviebuff.catalogue_search`). A query that begins with
 ``@`` is about people, not the catalogue, and is handed to the account search
-instead. A query that is a web address is about whatever stands at it — a post,
-a film, a series — and opens that. Those two are the only things this view
-forwards on.
+instead. A ``#word`` opens what is filed under that word. A query that is a web
+address is about whatever stands at it — a post, a film, a series — and opens
+that. Those three are the only things this view forwards on.
 
 The view stays thin: it resolves the words, asks the connector, normalises each
 hit into the one shape the row template reads, and renders. The movies app fills
@@ -21,15 +21,23 @@ from django.shortcuts import redirect, render
 from django.utils.translation import get_language
 from django.utils.translation import gettext as _
 
+from fedi.hashtags import hashtag_key
 from fedi.services.links import page_for_address
 from moviebuff import catalogue_search
-from moviebuff.pagination import continuation, page_number, page_of, paged_render
+from moviebuff.pagination import (
+    continuation,
+    page_number,
+    page_of,
+    paged_render,
+    wants_page_fragment,
+)
 from moviebuff.shelves import marks_on
 from moviebuff.throttle import client_address, within_budget
 from movies.models import Movie
 from movies.services import attach_extras
 from movies.utils import tmdb_poster_url
 from tv.models import TvShow
+from users.selectors import members_named
 
 # A screenful of results.
 RESULTS_PER_PAGE = 10
@@ -126,6 +134,12 @@ def search(request):
         # looking at the same query, or a handle pasted with a space in front of
         # it is read as a handle here and as something else over there.
         return search_profiles(request, query)
+    if query.startswith("#"):
+        # A hashtag is a word posts are filed under, not a title: it opens the
+        # page of what is filed there, the one every hashtag we publish links to.
+        key = hashtag_key(query)
+        if key and not any(ch.isspace() for ch in key):
+            return redirect("tag_timeline", name=key)
     kind = request.GET.get("type")
     if kind not in _FILTERS:
         kind = None
@@ -185,8 +199,21 @@ def search(request):
             "query": query,
             "active_type": kind or "all",
             "result_count": found.total,
+            "members": _members(request, query, kind, page_obj.number),
         },
     )
+
+
+def _members(request, query, kind, number) -> list:
+    """Name the members here the words also match, above the first screenful.
+
+    Somebody looking for a friend by name typed it without the @ and was shown
+    films. Only on the first page of an unnarrowed search: a reader who asked
+    for films, or who is scrolling, has already said what they are after.
+    """
+    if kind or number != 1 or wants_page_fragment(request):
+        return []
+    return members_named(query)
 
 
 def _find(request, query, kind) -> catalogue_search.Found:
