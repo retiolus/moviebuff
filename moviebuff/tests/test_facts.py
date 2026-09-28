@@ -96,7 +96,10 @@ class MovieFactsTests(TestCase):
         self.assertIsNone(_row(movie_facts(self.movie), "original_title"))
 
     def test_an_original_title_that_differs_is_worth_the_row(self):
+        # An original title in another language than the title is read in: a
+        # reader in the film's own language is shown that title as the title.
         self.movie.original_title = "Le Gladiateur"
+        self.movie.original_language = "fr"
 
         self.assertEqual(_texts(movie_facts(self.movie), "original_title"), ["Le Gladiateur"])
 

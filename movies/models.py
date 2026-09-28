@@ -101,7 +101,12 @@ class Movie(models.Model):
     @property
     def display_title(self):
         """The title in the reader's language, or the stored one when TMDB has none."""
-        return in_language(self.translations, "title", self.title)
+        return in_language(
+            self.translations,
+            "title",
+            self.title,
+            native=(self.original_language, self.original_title),
+        )
 
     @property
     def display_overview(self):
