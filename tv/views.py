@@ -515,6 +515,7 @@ def tv_mark_watched(request, level, subject_id):
                 watched_date=form.cleaned_data["watched_date"],
                 rating=form.cleaned_data["rating"],
                 review=form.cleaned_data["review"],
+                spoiler=form.cleaned_data["spoiler"],
             )
             # What the standing came to, not what the button was called: a
             # member who cleared most of the boxes was told "Marked as watched"
@@ -746,6 +747,7 @@ def _mark_initial(user, subject):
     initial = {
         "watched_date": timezone.localtime(entry.watched_date).date(),
         "review": entry.review,
+        "spoiler": entry.spoiler,
     }
     if entry.rating is not None:
         half_star = min(max(round(entry.rating * 2) / 2, 0.5), 5.0)

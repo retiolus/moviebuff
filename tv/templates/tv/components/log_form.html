@@ -22,6 +22,12 @@ entry, tv_edit_watch for a correction — so it needs no action of its own.{% en
     {% for error in form.review.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
   </div>
 
+  <div class="form-check mb-3">
+    {{ form.spoiler }}
+    <label class="form-check-label" for="{{ form.spoiler.id_for_label }}">{{ form.spoiler.label }}</label>
+    <div class="form-text" id="{{ form.spoiler.auto_id }}_helptext">{{ form.spoiler.help_text }}</div>
+  </div>
+
   <div class="d-flex justify-content-end gap-2">
     <a class="btn btn-outline-secondary" href="{{ back_url }}">{% translate "Cancel" %}</a>
     <button type="submit" class="btn btn-primary">{% translate "Save" %}</button>

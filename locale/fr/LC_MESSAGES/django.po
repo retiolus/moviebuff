@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-28 22:01+0200\n"
+"POT-Creation-Date: 2026-09-28 22:11+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -3182,6 +3182,18 @@ msgstr "Cet appareil n'est pas l'un des vôtres."
 #: notifications/views.py
 msgid "That device will not be notified again."
 msgstr "Cet appareil ne sera plus notifié."
+
+#: tv/forms.py
+msgid "This review contains spoilers"
+msgstr "Cette critique contient des spoilers"
+
+#: tv/forms.py
+msgid ""
+"Readers here and on other servers see a warning first, and open it if they "
+"want to."
+msgstr ""
+"Les lecteurs d'ici et des autres serveurs voient d'abord un avertissement, "
+"et l'ouvrent s'ils le souhaitent."
 
 #: tv/templates/tv/components/episode_dialog.html
 msgid "Log this episode"

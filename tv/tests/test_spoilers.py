@@ -5,6 +5,7 @@ from datetime import timedelta
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
 from django.test import TestCase
+from django.urls import reverse
 from django.utils import timezone
 
 from tv.models import TvEpisode, TvSeason, TvShow, TvWatch
@@ -134,3 +135,48 @@ class SubjectPageSpoilerTests(TestCase):
 
     def test_a_reader_who_follows_nothing_of_the_series_reads_it_open(self):
         self.assertNotContains(self.page(), "activity-spoiler")
+
+
+class ReviewMarkedAsSpoilerTests(TestCase):
+    """An author can say their own review gives the episode away."""
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_user("alice", password="pwd")
+        self.client.force_login(self.user)
+        self.show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
+        self.season = TvSeason.objects.create(show=self.show, season_number=1, episode_count=1)
+        self.episode = TvEpisode.objects.create(season=self.season, episode_number=1)
+
+    def mark(self, **fields):
+        return self.client.post(
+            reverse("tv_mark_watched", args=["season", self.season.id]),
+            {"watched_date": "2026-08-13", "episode": [self.episode.id], **fields},
+        )
+
+    def log(self, **fields):
+        return self.client.post(
+            reverse("tv_log", args=["episode", self.episode.id]),
+            {"watched_date": "2026-08-13", **fields},
+        )
+
+    def test_marking_a_season_keeps_the_spoiler_box(self):
+        self.mark(review="Walt!", spoiler="on")
+
+        self.assertTrue(TvWatch.objects.get(user=self.user, season=self.season).spoiler)
+
+    def test_logging_an_episode_keeps_the_spoiler_box(self):
+        self.log(review="Walt!", spoiler="on")
+
+        self.assertTrue(TvWatch.objects.get(user=self.user, episode=self.episode).spoiler)
+
+    def test_a_spoiler_with_no_words_is_no_spoiler(self):
+        self.log(review="", spoiler="on")
+
+        self.assertFalse(TvWatch.objects.get(user=self.user, episode=self.episode).spoiler)
+
+    def test_the_box_is_offered_ticked_when_it_was(self):
+        self.mark(review="Walt!", spoiler="on")
+
+        response = self.client.get(reverse("tv_log", args=["season", self.season.id]))
+
+        self.assertRegex(response.content.decode(), r'<input[^>]*name="spoiler"[^>]*checked')
