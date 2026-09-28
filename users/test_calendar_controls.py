@@ -30,16 +30,26 @@ class CalendarControlsTests(TestCase):
         self.assertContains(response, "cal-shape-month")
         self.assertContains(response, "cal-shape-agenda")
 
-    def test_a_shape_that_was_asked_for_is_the_only_one_sent(self):
-        for asked, other in (("agenda", "cal-shape-month"), ("month", "cal-shape-agenda")):
-            with self.subTest(asked=asked):
-                response = self._page(view=asked)
+    def test_the_agenda_asked_for_is_the_only_shape_sent(self):
+        response = self._page(view="agenda")
 
-                self.assertEqual(response.context["calendar"]["view"], asked)
-                self.assertContains(response, f"cal-shape-{asked}")
-                self.assertNotContains(response, other)
-                # Nothing to pick between, so nothing for the width to pick with.
-                self.assertNotContains(response, "cal-auto")
+        self.assertEqual(response.context["calendar"]["view"], "agenda")
+        self.assertContains(response, "cal-shape-agenda")
+        self.assertNotContains(response, "cal-shape-month")
+        # Nothing to pick between, so nothing for the width to pick with.
+        self.assertNotContains(response, "cal-auto")
+
+    def test_the_month_asked_for_is_still_the_agenda_on_a_phone(self):
+        """A phone reads the calendar as the agenda: asking for the month is
+        asking for what a desk shows anyway, and the width still decides."""
+        response = self._page(view="month")
+
+        self.assertEqual(response.context["calendar"]["view"], "auto")
+        self.assertContains(response, "cal-auto")
+        self.assertContains(response, "cal-shape-agenda")
+
+    def test_a_phone_is_not_offered_a_shape_to_switch_to(self):
+        self.assertContains(self._page(), "cal-shape-toggle")
 
     def test_a_view_nobody_minted_leaves_the_width_to_decide(self):
         self.assertEqual(self._page(view="spiral").context["calendar"]["view"], "auto")
@@ -61,20 +71,7 @@ class CalendarControlsTests(TestCase):
 
         self.assertContains(response, "view=agenda&amp;scope=watched")
 
-    def test_the_month_link_asks_for_the_month(self):
-        """On a phone, an address naming no shape is the agenda: a "Month" link
-        naming none reloaded the agenda it was already showing."""
-        response = self._page(scope="watched")
-
-        self.assertContains(response, 'href="?tab=calendar&amp;view=month&amp;scope=watched"')
-
-    def test_walking_the_months_keeps_the_month_that_was_asked_for(self):
-        response = self._page(view="month")
-        following = response.context["calendar"]["next_month"].strftime("%Y-%m")
-
-        self.assertContains(response, f"?tab=calendar&amp;view=month&amp;month={following}")
-
-    def test_walking_the_months_leaves_the_width_to_decide_when_nothing_was_asked(self):
+    def test_walking_the_months_leaves_the_width_to_decide(self):
         response = self._page()
         following = response.context["calendar"]["next_month"].strftime("%Y-%m")
 
@@ -136,8 +133,9 @@ class CalendarControlsTests(TestCase):
         )
         Watchlist.objects.create(user=self.user, movie=movie)
 
-        self.assertContains(self._page(), "Later")
-        self.assertNotContains(self._page(view="month"), ">Later<")
+        how = self._page().context["calendar"]
+        self.assertEqual(how["holds_agenda"], 1)
+        self.assertEqual(how["holds_month"], 0)
 
     def test_a_crowded_day_says_how_many_more_it_holds(self):
         for number in range(6):

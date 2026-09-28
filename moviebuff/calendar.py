@@ -107,13 +107,15 @@ def reading(request, today):
     address is typed, shared and kept in a bookmark long after the shelf it was
     written for has changed under it.
 
-    An address that names a shape gets that shape at every width — it was
-    chosen, and a choice a rotation undoes is not one. An address that names
-    none gets :data:`AUTO`, which is both shapes drawn once and picked between
-    by width.
+    An address that names none gets :data:`AUTO`, which is both shapes drawn
+    once and picked between by width. So does one that names the month: a phone
+    reads the calendar as the agenda and nothing else — seven columns of fifty
+    pixels drew a dot per day and said nothing about what the dot was — so the
+    month is a desk's shape, and asking for it is asking for what a desk shows
+    anyway. The agenda, asked for, is the agenda at every width.
     """
     asked_view = request.GET.get("view", "")
-    view = asked_view if asked_view in (AGENDA, MONTH) else AUTO
+    view = AGENDA if asked_view == AGENDA else AUTO
     asked = set(request.GET.getlist("scope"))
     scopes = tuple(scope for scope in SCOPES if scope in asked)
     month = _asked_month(request.GET.get("month", ""), today)

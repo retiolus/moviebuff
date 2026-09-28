@@ -5,10 +5,8 @@ which country's dates it is counting from.
 
 The shape is two links rather than a control, the way the shelf's own bar does
 it: each is a page in its own right, with an address that says which one it is.
-Both name their shape. The month used to name none, on the grounds that the tab
-opens on the month — which it does only on a desk: an address naming no shape
-lets the width pick, a phone picks the agenda, and a tap on "Month" there
-reloaded the agenda it was already showing.
+The month names no shape: it is what a desk opens on, and a phone, which reads
+the calendar as the agenda alone, is not offered the choice at all.
 The scopes are a plain GET form, so the answer ends up in the address — what
 continues the list asks for the same thing, the back button returns to the
 previous reading, and the page can be sent to somebody exactly as it is being
@@ -17,7 +15,9 @@ read. Scripting only takes the button away.
     calendar — what moviebuff.calendar.reading() worked out
 {% endcomment %}
 <div class="shelf-bar">
-<div class="btn-group btn-group-sm shelf-bar-views" role="group"
+{% comment %}Hidden on a phone, where the calendar is the agenda and there is no
+other shape to switch to.{% endcomment %}
+<div class="btn-group btn-group-sm shelf-bar-views cal-shape-toggle" role="group"
      aria-label="{% translate 'How to show the calendar' %}">
     {% comment %}Each link carries the scopes forward: changing shape must not
     quietly change what the calendar covers. And while the address names no
@@ -25,9 +25,8 @@ read. Scripting only takes the button away.
     is showing is then a matter of width and no attribute can say that;
     `aria-current` stays off rather than claiming the wrong one, the shape that
     is not drawn being display:none and so offered to nobody.{% endcomment %}
-    <a class="btn btn-outline-secondary cal-shape-link-month{% if calendar.view == 'month' %} active{% endif %}"
-       href="?tab=calendar&amp;view=month{% for scope in calendar.scopes %}&amp;scope={{ scope }}{% endfor %}"
-       {% if calendar.view == 'month' %}aria-current="page"{% endif %}>
+    <a class="btn btn-outline-secondary cal-shape-link-month"
+       href="?tab=calendar{% for scope in calendar.scopes %}&amp;scope={{ scope }}{% endfor %}">
         <i class="bi bi-calendar3 me-1" aria-hidden="true"></i>{% translate "Month" %}
     </a>
     <a class="btn btn-outline-secondary cal-shape-link-agenda{% if calendar.view == 'agenda' %} active{% endif %}"
