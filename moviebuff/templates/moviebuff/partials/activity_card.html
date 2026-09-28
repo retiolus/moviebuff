@@ -94,19 +94,22 @@ a frame with the post rather than sitting under it.
             </p>
             {% endif %}
 
-            {% comment %}Past the episode the reader has reached, the words are
-            folded under a line saying so, and where they are. A disclosure and
-            not a script: it opens with scripting off, and from the keyboard.
-            See fedi/spoilers.py for who is spared what.{% endcomment %}
-            {% if card.spoiler and card.review or card.spoiler and card.content_html %}
+            {% comment %}Past the episode the reader has reached, or under a
+            warning its author wrote, the words are folded behind a line saying
+            why. A disclosure and not a script: it opens with scripting off, and
+            from the keyboard. See fedi/spoilers.py for who is spared what.
+            {% endcomment %}
+            {% if card.review or card.content_html %}
+            {% if card.spoiler or card.warning %}
             <details class="activity-spoiler">
-                {% include 'moviebuff/partials/spoiler_summary.html' with spoiler=card.spoiler %}
+                {% include 'moviebuff/partials/spoiler_summary.html' with spoiler=card.spoiler warning=card.warning %}
             {% endif %}
             {% if card.review %}<p class="activity-review">{{ card.review|linebreaksbr }}</p>{% endif %}
 
             {% if card.content_html %}<div class="activity-review">{{ card.content_html }}</div>{% endif %}
-            {% if card.spoiler and card.review or card.spoiler and card.content_html %}
+            {% if card.spoiler or card.warning %}
             </details>
+            {% endif %}
             {% endif %}
         </div>
     </div>

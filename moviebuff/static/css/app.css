@@ -496,7 +496,9 @@ a.activity-chip:focus-visible {
 .activity-spoiler[open] > .spoiler-summary .spoiler-show { display: none; }
 .activity-spoiler[open] > .spoiler-summary .spoiler-hide { display: inline; }
 .activity-spoiler[open] > .spoiler-summary { margin-bottom: .5rem; }
-.activity-thread .activity-spoiler { margin: .5rem .75rem; }
+.activity-thread > .activity-spoiler { margin: .5rem .75rem; }
+/* The author's own line is theirs to be read, not a caption of ours. */
+.spoiler-summary .spoiler-warning { color: var(--bs-body-color); overflow-wrap: anywhere; }
 
 /* A post and the conversation under it are one entry in a feed, so the space
    between entries belongs to the pair rather than to the card. */

@@ -55,6 +55,7 @@ from .services.tv import (
     watch_state_of,
     watched_spans_of,
 )
+from .spoilers import content_warning
 from .utils import normalize_ap_id, sanitize_remote_html
 from .utils_remote import is_local_iri, localize_movie_links
 
@@ -484,6 +485,7 @@ def build_card(
         "review": review,
         "watched_date": watched_date,
         "content_html": content_html,
+        "warning": content_warning(obj),
         **note_addresses(obj, local_url),
         **NO_REACTIONS,
         **(reactions or {}),
@@ -609,6 +611,7 @@ def _tv_card(
         "review": review,
         "watched_date": watched_date,
         "content_html": content_html,
+        "warning": content_warning(obj),
         **note_addresses(obj, local_url),
         **NO_REACTIONS,
         **(reactions or {}),

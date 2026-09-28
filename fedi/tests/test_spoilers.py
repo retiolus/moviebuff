@@ -148,3 +148,62 @@ class SpoilerGuardTests(TestCase):
             )
 
         self.assertIn('<details class="activity-spoiler">', drawn)
+
+
+@override_settings(
+    ACTIVITYPUB_ENABLED=True,
+    ACTIVITYPUB_DOMAIN="https://example.com",
+    ROOT_URLCONF="moviebuff.urls",
+)
+class ContentWarningTests(TestCase):
+    """A peer's content warning folds their words here as it does at home."""
+
+    def note(self, **extra):
+        return {
+            "id": "https://mastodon.example/notes/1",
+            "type": "Note",
+            "content": "<p>Bruce Willis was dead all along</p>",
+            **extra,
+        }
+
+    def drawn(self, obj):
+        with translation.override("en"):
+            return render_to_string(
+                "moviebuff/partials/activity_card.html", {"card": build_card(obj), "quiet": True}
+            )
+
+    def test_the_words_under_a_warning_are_folded_behind_it(self):
+        drawn = self.drawn(self.note(summary="The Sixth Sense, ending", sensitive=True))
+
+        self.assertIn('<details class="activity-spoiler">', drawn)
+        self.assertIn("The Sixth Sense, ending", drawn)
+
+    def test_a_note_without_a_warning_is_drawn_open(self):
+        self.assertNotIn("<details", self.drawn(self.note()))
+
+    def test_a_warning_is_read_as_plain_text(self):
+        card = build_card(self.note(summary="<b>ending</b> &amp; <script>x()</script>more"))
+
+        self.assertEqual(card["warning"], "ending & x()more")
+
+    def test_a_warning_that_is_not_text_is_none(self):
+        self.assertEqual(build_card(self.note(summary=["x"]))["warning"], "")
+
+    def test_an_answer_under_a_warning_is_folded(self):
+        reply = {
+            "id": 1,
+            "content_html": "<p>He was dead</p>",
+            "warning": "ending",
+            "author": {"name": "bob"},
+            "marks": {},
+            "level": 1,
+            "published": timezone.now(),
+        }
+
+        with translation.override("en"):
+            drawn = render_to_string(
+                "moviebuff/partials/activity_reply.html", {"reply": reply, "reply_to": "/x"}
+            )
+
+        self.assertIn('<details class="activity-spoiler">', drawn)
+        self.assertIn("ending", drawn)
