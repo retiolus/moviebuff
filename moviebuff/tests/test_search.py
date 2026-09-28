@@ -81,6 +81,11 @@ DETAILS = {
 }
 
 
+def answer(results):
+    """One page of TMDB's answer, shaped as ``/search/*`` sends it."""
+    return {"results": list(results), "total_pages": 1, "total_results": len(results)}
+
+
 class SearchResultsTests(TestCase):
     """A result carries what it takes to tell a title apart, and which kind it is."""
 
@@ -90,10 +95,10 @@ class SearchResultsTests(TestCase):
 
     def search(self, params=None, details=None, side_effect=None, multi=None, **meta):
         with (
-            patch("moviebuff.search.TMDbConnector") as search_connector,
+            patch("moviebuff.catalogue_search.TMDbConnector") as search_connector,
             patch("movies.services.TMDbConnector") as details_connector,
         ):
-            search_connector.return_value.search_multi.return_value = (
+            search_connector.return_value.search_page.return_value = answer(
                 MULTI_RESULTS if multi is None else multi
             )
             lookup = details_connector.return_value.get_movie_details
@@ -172,22 +177,22 @@ class SearchResultsTests(TestCase):
         # The budget is over a minute and a reader never reaches it; a robot
         # working through a word list does so in seconds, and every search it
         # makes is a fresh one — a call for the list, and one per movie shown.
-        for _ in range(SEARCH_RATELIMIT):
-            self.search()
+        for word in range(SEARCH_RATELIMIT):
+            self.search({"q": f"word {word}"})
 
         response, connector, _ = self.search()
 
-        connector.return_value.search_multi.assert_not_called()
+        connector.return_value.search_page.assert_not_called()
         self.assertContains(response, "Too many searches at once")
         self.assertEqual(list(response.context["page_obj"].object_list), [])
 
     def test_a_reader_searching_is_never_the_one_stopped(self):
-        for _ in range(SEARCH_RATELIMIT - 1):
-            self.search()
+        for word in range(SEARCH_RATELIMIT - 1):
+            self.search({"q": f"word {word}"})
 
         response, connector, _ = self.search()
 
-        connector.return_value.search_multi.assert_called_once()
+        connector.return_value.search_page.assert_called_once()
         self.assertContains(response, "Fight Club")
 
     @override_settings(TRUSTED_PROXIES=["127.0.0.1"])
@@ -195,22 +200,22 @@ class SearchResultsTests(TestCase):
         # Behind nginx every request reaches gunicorn from the same address, so
         # without the forwarded address to tell readers apart this is one counter
         # for the whole site: whoever searches first that minute refuses the rest.
-        for _ in range(SEARCH_RATELIMIT):
-            self.search(HTTP_X_FORWARDED_FOR="203.0.113.7")
+        for word in range(SEARCH_RATELIMIT):
+            self.search({"q": f"word {word}"}, HTTP_X_FORWARDED_FOR="203.0.113.7")
 
         response, connector, _ = self.search(HTTP_X_FORWARDED_FOR="198.51.100.9")
 
-        connector.return_value.search_multi.assert_called_once()
+        connector.return_value.search_page.assert_called_once()
         self.assertContains(response, "Fight Club")
 
     @override_settings(TRUSTED_PROXIES=["127.0.0.1"])
     def test_a_reader_who_has_spent_it_is_still_the_one_stopped(self):
-        for _ in range(SEARCH_RATELIMIT):
-            self.search(HTTP_X_FORWARDED_FOR="203.0.113.7")
+        for word in range(SEARCH_RATELIMIT):
+            self.search({"q": f"word {word}"}, HTTP_X_FORWARDED_FOR="203.0.113.7")
 
         response, connector, _ = self.search(HTTP_X_FORWARDED_FOR="203.0.113.7")
 
-        connector.return_value.search_multi.assert_not_called()
+        connector.return_value.search_page.assert_not_called()
         self.assertContains(response, "Too many searches at once")
 
     @override_settings(TRUSTED_PROXIES=["127.0.0.1"])
@@ -219,11 +224,13 @@ class SearchResultsTests(TestCase):
         # what nginx appended is read, so inventing an address every request
         # gains nothing.
         for spent in range(SEARCH_RATELIMIT):
-            self.search(HTTP_X_FORWARDED_FOR=f"192.0.2.{spent}, 203.0.113.7")
+            self.search(
+                {"q": f"word {spent}"}, HTTP_X_FORWARDED_FOR=f"192.0.2.{spent}, 203.0.113.7"
+            )
 
         response, connector, _ = self.search(HTTP_X_FORWARDED_FOR="192.0.2.99, 203.0.113.7")
 
-        connector.return_value.search_multi.assert_not_called()
+        connector.return_value.search_page.assert_not_called()
         self.assertContains(response, "Too many searches at once")
 
     def test_a_person_hit_is_dropped(self):
@@ -255,44 +262,41 @@ class SearchFilterTests(TestCase):
         self.url = reverse("search")
 
     def connector(self):
-        patcher = patch("moviebuff.search.TMDbConnector")
+        patcher = patch("moviebuff.catalogue_search.TMDbConnector")
         mock = patcher.start()
         self.addCleanup(patcher.stop)
         instance = mock.return_value
-        instance.search_multi.return_value = []
-        instance.search_movie.return_value = []
-        instance.search_tv.return_value = []
+        instance.search_page.return_value = answer([])
         return instance
+
+    def endpoints(self, instance):
+        return [call.args[0] for call in instance.search_page.call_args_list]
 
     def test_the_default_asks_the_blended_endpoint(self):
         instance = self.connector()
         self.client.get(self.url, {"q": "dune"})
-        instance.search_multi.assert_called_once()
-        instance.search_movie.assert_not_called()
-        instance.search_tv.assert_not_called()
+        self.assertEqual(self.endpoints(instance), ["multi"])
 
     def test_the_movies_filter_asks_only_for_movies(self):
         instance = self.connector()
         self.client.get(self.url, {"q": "dune", "type": "movie"})
-        instance.search_movie.assert_called_once()
-        instance.search_multi.assert_not_called()
+        self.assertEqual(self.endpoints(instance), ["movie"])
 
     def test_the_series_filter_asks_only_for_series(self):
         instance = self.connector()
         self.client.get(self.url, {"q": "dune", "type": "tv"})
-        instance.search_tv.assert_called_once()
-        instance.search_multi.assert_not_called()
+        self.assertEqual(self.endpoints(instance), ["tv"])
 
     def test_an_unknown_filter_falls_back_to_unified(self):
         instance = self.connector()
         self.client.get(self.url, {"q": "dune", "type": "bogus"})
-        instance.search_multi.assert_called_once()
+        self.assertEqual(self.endpoints(instance), ["multi"])
 
     def test_the_narrowed_hits_carry_their_kind(self):
         instance = self.connector()
-        instance.search_tv.return_value = [
-            {"id": 1396, "name": "Breaking Bad", "first_air_date": "2008-01-20"}
-        ]
+        instance.search_page.return_value = answer(
+            [{"id": 1396, "name": "Breaking Bad", "first_air_date": "2008-01-20"}]
+        )
         response = self.client.get(self.url, {"q": "breaking", "type": "tv"})
         self.assertContains(response, reverse("tv_tmdb_redirect", args=[1396]))
 
@@ -302,8 +306,8 @@ class SearchUnavailableTests(TestCase):
         cache.clear()
 
     def test_a_failing_search_says_so_and_finds_nothing(self):
-        with patch("moviebuff.search.TMDbConnector") as connector:
-            connector.return_value.search_multi.side_effect = requests.Timeout("slow")
+        with patch("moviebuff.catalogue_search.TMDbConnector") as connector:
+            connector.return_value.search_page.side_effect = requests.Timeout("slow")
             response = self.client.get(reverse("search"), {"q": "dune"})
         self.assertContains(response, "Nothing found")
 
@@ -320,7 +324,7 @@ class SearchByLinkTests(TestCase):
         self.actor = user.fediactor
 
     def ask(self, query):
-        with patch("moviebuff.search.TMDbConnector") as connector:
+        with patch("moviebuff.catalogue_search.TMDbConnector") as connector:
             response = self.client.get(self.url, {"q": query})
         return response, connector
 
@@ -393,18 +397,19 @@ class SearchByLinkTests(TestCase):
         connector.assert_not_called()
 
     def test_a_title_is_still_a_title(self):
-        with patch("moviebuff.search.TMDbConnector") as connector:
-            connector.return_value.search_multi.return_value = []
+        with patch("moviebuff.catalogue_search.TMDbConnector") as connector:
+            connector.return_value.search_page.return_value = answer([])
             response = self.client.get(self.url, {"q": "https anniversary"})
         self.assertContains(response, "Nothing found")
-        connector.return_value.search_multi.assert_called_once()
+        connector.return_value.search_page.assert_called_once()
 
     def test_a_title_that_looks_like_an_address_is_still_searched_for(self):
         # Reading a query generously may gain a reader a post; it may never cost
         # them a search.
-        with patch("moviebuff.search.TMDbConnector") as connector:
-            connector.return_value.search_multi.return_value = []
+        with patch("moviebuff.catalogue_search.TMDbConnector") as connector:
+            connector.return_value.search_page.return_value = answer([])
             response = self.client.get(self.url, {"q": "S.W.A.T."})
 
         self.assertContains(response, "Nothing found")
-        connector.return_value.search_multi.assert_called_once_with("S.W.A.T.")
+        asked = connector.return_value.search_page.call_args.args[:2]
+        self.assertEqual(asked, ("multi", "S.W.A.T."))

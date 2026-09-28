@@ -105,13 +105,13 @@ class TmdbDoorBudgetTests(TestCase):
 
         with patch("tv.services.TMDbConnector") as tv_connector:
             show_door = self.client.get(reverse("tv_tmdb_redirect", args=[555]))
-        with patch("moviebuff.search.TMDbConnector") as search_connector:
+        with patch("moviebuff.catalogue_search.TMDbConnector") as search_connector:
             search = self.client.get(reverse("search"), {"q": "fight"})
 
         self.assertEqual(show_door.status_code, 429)
         tv_connector.assert_not_called()
         self.assertContains(search, "Too many searches at once")
-        search_connector.return_value.search_multi.assert_not_called()
+        search_connector.return_value.search_page.assert_not_called()
 
     def test_a_show_too_old_to_be_fresh_is_still_handed_on_without_a_call(self):
         # The door's job is to find the page, and the page refreshes what it
