@@ -23,9 +23,10 @@ A viewing logged here is an ordinary post — it travels, and it stays yours.
 - **Films and series in one place.** Shows, seasons and episodes are catalogued
   from TMDB the way films are, and progress is derived from what you ticked off.
   There is no separate TV section: one search, one profile, one set of shelves.
-- **One search box for everything.** A title is looked up on TMDB in the
-  reader's language, read as far as they scroll and kept ten minutes for the
-  next person asking; "dune 2021" narrows to that year, the title the words
+- **One search box for everything.** It suggests titles as you type. A title
+  is looked up on TMDB in the reader's language — films and series asked apart
+  and merged — read as far as they scroll and kept ten minutes for the next
+  person asking; "dune 2021" narrows to that year, the title the words
   name goes first, and each result says whether the reader has already watched
   it or means to. `@name` looks for accounts, `#word` opens what is filed under
   that word, a pasted link opens what it points at, and an account typed by
@@ -167,6 +168,15 @@ The feed of this server and the feed of every server are open to guests. A
 peer's post is on a public feed only when its author put it there — the public
 collection in `to`. One addressed to followers, or unlisted (public in `cc`
 only), is read by whoever here follows its author, and nobody else.
+
+Outside the feeds too, what a peer wrote is shown to whoever it was written
+for: a post, an answer or a review written for its author's followers is read
+by a member who follows them (or whom it names), never by a guest, and never
+counted in a title's average; a direct one only by the accounts it names.
+
+Titles, summaries, seasons and episodes are shown in the reader's language
+when TMDB translates them; what a note carries to other servers does not
+change with who reads the page.
 
 Two servers agree on what a film *is* through the identifiers a mark carries and
 the catalogue addresses a title has already been paired with — never by reading
