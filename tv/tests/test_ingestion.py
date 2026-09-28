@@ -137,7 +137,13 @@ class EnsureSeasonTests(TestCase):
         }
         self.connector.get_tv_season_details.reset_mock()
         refreshed = ensure_season(self.show, 1, connector=self.connector)
-        self.connector.get_tv_season_details.assert_called_once()
+        # Once as TMDB tells it, and once more in each other language the site
+        # speaks — never once per episode.
+        asked = [
+            call.kwargs.get("language")
+            for call in self.connector.get_tv_season_details.call_args_list
+        ]
+        self.assertEqual(asked, [None, "fr"])
         self.assertEqual(refreshed.episodes.count(), 4)
 
 

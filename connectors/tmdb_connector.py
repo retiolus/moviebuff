@@ -70,11 +70,16 @@ class TMDbConnector:
             return show.info(append_to_response=append)
         return show.info()
 
-    def get_tv_season_details(self, tv_id, season_number, append=None):
+    def get_tv_season_details(self, tv_id, season_number, append=None, language=None):
+        # ``language`` asks for the season as TMDB translates it, episodes and
+        # all: one call per language rather than one per episode.
         season = tmdb.TV_Seasons(tv_id, season_number)
+        params = {}
         if append:
-            return season.info(append_to_response=append)
-        return season.info()
+            params["append_to_response"] = append
+        if language:
+            params["language"] = language
+        return season.info(**params)
 
     def get_tv_episode_details(self, tv_id, season_number, episode_number, append=None):
         episode = tmdb.TV_Episodes(tv_id, season_number, episode_number)

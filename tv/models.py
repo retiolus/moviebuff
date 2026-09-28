@@ -242,6 +242,10 @@ class TvSeason(models.Model):
     # opened while more exist; progress must count against this, not the rows, or
     # a half-browsed show reads as complete. Zero when TMDB has not said.
     episode_count = models.PositiveIntegerField(default=0)
+    # Name and summary in each other language the site speaks —
+    # ``{"fr": {"title": …, "overview": …}}``, null until TMDB has been asked.
+    # See ``TvShow.translations``; a page reads :attr:`display_name`.
+    translations = models.JSONField(null=True, blank=True, default=None)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -259,6 +263,16 @@ class TvSeason(models.Model):
     def get_absolute_url(self):
         return reverse("tv_season", args=[self.show_id, self.season_number])
 
+    @property
+    def display_name(self):
+        """The name in the reader's language, or the stored one when TMDB has none."""
+        return in_language(self.translations, "title", self.name)
+
+    @property
+    def display_overview(self):
+        """The summary in the reader's language, or the stored one when TMDB has none."""
+        return in_language(self.translations, "overview", self.overview)
+
 
 class TvEpisode(models.Model):
     """An episode, the canonical unit a viewing is tracked against."""
@@ -270,6 +284,10 @@ class TvEpisode(models.Model):
     overview = models.TextField(blank=True, default="")
     air_date = models.DateField(null=True, blank=True)
     tmdb_still_path = models.TextField(blank=True, default="")
+    # Name and summary in each other language the site speaks —
+    # ``{"fr": {"title": …, "overview": …}}``, null until TMDB has been asked.
+    # See ``TvShow.translations``; a page reads :attr:`display_name`.
+    translations = models.JSONField(null=True, blank=True, default=None)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -289,6 +307,16 @@ class TvEpisode(models.Model):
 
     def get_absolute_url(self):
         return reverse("tv_episode", args=[self.pk])
+
+    @property
+    def display_name(self):
+        """The name in the reader's language, or the stored one when TMDB has none."""
+        return in_language(self.translations, "title", self.name)
+
+    @property
+    def display_overview(self):
+        """The summary in the reader's language, or the stored one when TMDB has none."""
+        return in_language(self.translations, "overview", self.overview)
 
     @property
     def show(self):

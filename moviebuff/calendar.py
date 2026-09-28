@@ -356,7 +356,7 @@ def _episode_entries(user, shows, show_shelf, *, start, end):
                 episode.air_date,
                 key=f"tv-{episode.pk}",
                 detail=episode_code(episode.season.season_number, episode.episode_number),
-                name=episode.name,
+                name=episode.display_name,
             )
         )
     for show_id, show in shows.items():

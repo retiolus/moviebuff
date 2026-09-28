@@ -10,6 +10,7 @@ design leans on for the scrobble bridge is a Phase 3 Celery job, not this.
 from __future__ import annotations
 
 import datetime
+import re
 
 import requests
 from django.conf import settings
@@ -20,7 +21,7 @@ from django.utils import timezone
 
 from connections import browse
 from connectors.tmdb_connector import TMDbConnector
-from moviebuff.catalogue_language import translations_from
+from moviebuff.catalogue_language import spoken, translations_from
 from moviebuff.catalogues import SOURCE_PEER, SOURCE_TMDB, outranks
 from moviebuff.countries import served_countries
 from moviebuff.facts import tmdb_countries, tmdb_names
@@ -210,9 +211,75 @@ def refresh_season_episodes(show, season_number, *, connector=None):
     data = _fetch(lambda c: c.get_tv_season_details(show.tmdb_id, season_number), connector)
     if data is None:
         return None
-    season = _upsert_season(show, season_number, data)
-    _upsert_episodes(season, data.get("episodes") or [])
+    translated = _season_translations(show, season_number, data, connector)
+    season = _upsert_season(show, season_number, data, translated["season"])
+    _upsert_episodes(season, data.get("episodes") or [], translated["episodes"])
     return season
+
+
+# A name TMDB makes up for an episode it has no title for in that language:
+# "Épisode 5". Shown only when the stored one is made up too, or a French
+# reader of Severance would read "Épisode 1" for "Good News About Hell".
+_MADE_UP_NAME = re.compile(r"\w+ \d+")
+
+
+def _season_translations(show, season_number, data, connector):
+    """Read the season again in each other language the site speaks.
+
+    One call per language brings the season and every episode in it, where
+    TMDB's own translations would take one call per episode. The stored text is
+    TMDB's English, so English is not asked twice. A language TMDB could not be
+    reached for is left out rather than asked again at every visit.
+    """
+    season: dict = {}
+    episodes: dict = {}
+    for language in spoken():
+        if language == "en":
+            continue
+        localized = _fetch(
+            lambda c, lang=language: c.get_tv_season_details(
+                show.tmdb_id, season_number, language=lang
+            ),
+            connector,
+        )
+        if not isinstance(localized, dict):
+            continue
+        words = _words(localized, data)
+        if words:
+            season[language] = words
+        stored = {
+            entry.get("episode_number"): entry
+            for entry in data.get("episodes") or []
+            if isinstance(entry, dict)
+        }
+        for entry in localized.get("episodes") or []:
+            if not isinstance(entry, dict):
+                continue
+            number = entry.get("episode_number")
+            words = _words(entry, stored.get(number) or {})
+            if number is not None and words:
+                episodes.setdefault(number, {})[language] = words
+    return {"season": season, "episodes": episodes}
+
+
+def _words(localized, stored) -> dict:
+    """Keep what a translation says that is worth showing over the stored text."""
+    words = {}
+    name = _text(localized.get("name"))
+    made_up = _MADE_UP_NAME.fullmatch(name) and not _MADE_UP_NAME.fullmatch(
+        _text(stored.get("name"))
+    )
+    if name and not made_up:
+        words["title"] = name
+    overview = _text(localized.get("overview"))
+    if overview:
+        words["overview"] = overview
+    return words
+
+
+def _text(value) -> str:
+    """Return a field TMDB sent as text, or nothing for whatever else it sent."""
+    return value.strip() if isinstance(value, str) else ""
 
 
 def refresh_show_calendar(show, *, connector=None, today=None):
@@ -289,6 +356,10 @@ def _season_is_current(season):
     fewer rows than TMDB says it has is fetched again — which is how a still-airing
     show picks up newly aired episodes once a show refresh has bumped the count.
     """
+    # A season held since before translations were kept is read again, episodes
+    # and all, the next time it is opened.
+    if season.translations is None:
+        return False
     catalogued = season.episodes.count()
     if catalogued == 0:
         return False
@@ -396,7 +467,7 @@ def _upsert_seasons(show, seasons):
         )
 
 
-def _upsert_season(show, season_number, data):
+def _upsert_season(show, season_number, data, translations=None):
     defaults = {
         "name": data.get("name") or "",
         "overview": data.get("overview") or "",
@@ -408,6 +479,8 @@ def _upsert_season(show, season_number, data):
     episodes = data.get("episodes") or []
     if episodes:
         defaults["episode_count"] = len(episodes)
+    if translations is not None:
+        defaults["translations"] = translations
     season, _ = TvSeason.objects.update_or_create(
         show=show, season_number=season_number, defaults=defaults
     )
@@ -417,7 +490,7 @@ def _upsert_season(show, season_number, data):
     return season
 
 
-def _upsert_episodes(season, episodes):
+def _upsert_episodes(season, episodes, translations=None):
     for entry in episodes:
         number = entry.get("episode_number")
         if number is None:
@@ -439,6 +512,11 @@ def _upsert_episodes(season, episodes):
                         "overview": entry.get("overview") or "",
                         "air_date": entry.get("air_date") or None,
                         "tmdb_still_path": entry.get("still_path") or "",
+                        **(
+                            {"translations": translations.get(entry["episode_number"], {})}
+                            if translations is not None
+                            else {}
+                        ),
                     },
                 )
         except IntegrityError:

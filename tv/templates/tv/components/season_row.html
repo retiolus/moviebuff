@@ -12,7 +12,7 @@ through it. Takes `season` (annotated with episode_total and watched_count) and
   </a>
   <div class="flex-grow-1">
     <a href="{{ season.get_absolute_url }}" class="text-decoration-none fw-semibold">
-      {% if season.name %}{{ season.name }}{% elif season.season_number == 0 %}{% translate "Specials" %}{% else %}{% blocktranslate with number=season.season_number %}Season {{ number }}{% endblocktranslate %}{% endif %}
+      {% if season.display_name %}{{ season.display_name }}{% elif season.season_number == 0 %}{% translate "Specials" %}{% else %}{% blocktranslate with number=season.season_number %}Season {{ number }}{% endblocktranslate %}{% endif %}
     </a>
     <div class="small text-secondary">
       {% if season.episode_total %}
