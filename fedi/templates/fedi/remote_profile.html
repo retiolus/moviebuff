@@ -40,7 +40,7 @@ opposite orders, with the counts on this page only.
 
 {% if not remote_actor.publishes_marks %}
   <div class="alert alert-light border" role="note">
-    {% blocktranslate with host=remote_actor.host %}{{ host }} does not run MovieBuff, so this page only shows the account's profile. You can still follow it, and it will receive what you post.{% endblocktranslate %}
+    {% blocktranslate with host=remote_actor.host %}{{ host }} does not run MovieBuff, so this page only shows what this account said here about films and series: its posts naming one, and its answers in conversations about one. The rest stays on its server. You can still follow it, and it will receive what you post.{% endblocktranslate %}
     {% if remote_actor.profile_url %}
       <a href="{{ remote_actor.profile_url }}" target="_blank" rel="noopener">{% translate "Open the original profile" %}</a>
     {% endif %}
@@ -122,5 +122,14 @@ read — and the account's whole feed when it is not.{% endcomment %}
   {% include 'moviebuff/partials/activity_feed.html' %}
 </div>
 {% endif %}
+{% else %}
+{% comment %}An account that keeps no shelves has no tabs: only what it said
+here about a title, which the view has already narrowed to.{% endcomment %}
+<div role="feed" data-infinite-list>
+  {% if not activities %}
+  <p class="text-secondary py-3">{% translate "Nothing from this account about a film or a series has reached this server yet." %}</p>
+  {% endif %}
+  {% include 'moviebuff/partials/activity_feed.html' %}
+</div>
 {% endif %}
 {% endblock %}

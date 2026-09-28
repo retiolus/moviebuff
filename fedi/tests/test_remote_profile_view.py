@@ -186,12 +186,15 @@ class RemoteProfileViewTests(TestCase):
         url = reverse("remote_profile", args=["remote.example", "bob"])
         resp = self.client.get(url)
         # The button stays live: a Follow is plain ActivityPub, not a MovieBuff
-        # extension. Only the posts below it are out of reach.
+        # extension. Below it, what the account said here about a film still
+        # shows — these posts each name one — without the shelves a MovieBuff
+        # account has.
         self.assertContains(resp, "btn btn-primary")
         self.assertContains(resp, "does not run MovieBuff")
         self.assertContains(resp, "Movie critic")
         self.assertContains(resp, "https://remote.example/@bob")
-        self.assertNotContains(resp, "I watched this")
+        self.assertContains(resp, "I watched this")
+        self.assertNotContains(resp, 'href="?tab=watched"')
 
     @patch("fedi.views.discover_actor")
     def test_a_remote_bio_is_sanitized_before_it_is_stored(self, mock_discover):

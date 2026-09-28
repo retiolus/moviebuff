@@ -742,7 +742,7 @@ def reactions_for(note_ids, viewer_actor=None) -> dict:
     return tally
 
 
-def answer_rows(actor_id: str, limit: int, viewer_actor=None) -> list[dict]:
+def answer_rows(actor_id: str, limit: int, viewer_actor=None, *, about_titles=False) -> list[dict]:
     """Return a peer's answers, shaped like the posts on their page.
 
     An answer is not a post and is not kept as one — see
@@ -756,11 +756,12 @@ def answer_rows(actor_id: str, limit: int, viewer_actor=None) -> list[dict]:
     posts they answer, they were readable only by whoever thought to open the
     right one.
     """
-    answers = list(
-        FediReply.objects.readable_by(viewer_actor)
-        .filter(author_actor_id=actor_id, deleted_at__isnull=True)
-        .order_by("-published", "-id")[:limit]
+    held = FediReply.objects.readable_by(viewer_actor).filter(
+        author_actor_id=actor_id, deleted_at__isnull=True
     )
+    if about_titles:
+        held = held.filter(under_a_post_about_a_title())
+    answers = list(held.order_by("-published", "-id")[:limit])
     if not answers:
         return []
     pages = posts_held({reply.parent_note_id for reply in answers})
@@ -778,6 +779,19 @@ def answer_rows(actor_id: str, limit: int, viewer_actor=None) -> list[dict]:
         }
         for reply in answers
     ]
+
+
+def under_a_post_about_a_title() -> Q:
+    """Answers in a conversation that began from a post naming a film or a series.
+
+    An answer is kept under the post its thread hangs from, and that post —
+    ours or a peer's — already says whether it is about a title.
+    """
+    return Q(
+        parent_note_id__in=FediActivity.objects.filter(about_a_title=True).values("object_id")
+    ) | Q(
+        parent_note_id__in=FediRemoteActivity.objects.filter(about_a_title=True).values("object_id")
+    )
 
 
 def _anchor_in(post: dict | None, reply_id: int) -> str:
