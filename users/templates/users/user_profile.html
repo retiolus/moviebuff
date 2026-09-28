@@ -99,16 +99,16 @@ page nobody is reading.{% endcomment %}
 <div class="cal-shape-month">
   <nav class="d-flex align-items-center gap-2 mb-3" aria-label="{% translate 'Which month' %}">
     <a class="btn btn-sm btn-outline-secondary" rel="prev"
-       href="?tab=calendar&amp;month={{ calendar.previous_month|date:'Y-m' }}{% for scope in calendar.scopes %}&amp;scope={{ scope }}{% endfor %}">
+       href="?tab=calendar{% if calendar.view != 'auto' %}&amp;view={{ calendar.view }}{% endif %}&amp;month={{ calendar.previous_month|date:'Y-m' }}{% for scope in calendar.scopes %}&amp;scope={{ scope }}{% endfor %}">
       <i class="bi bi-chevron-left" aria-hidden="true"></i>
       <span class="visually-hidden">{% translate "The month before" %}</span>
     </a>
     <h2 class="h6 mb-0 me-auto">{{ calendar.month|date:"F Y"|capfirst }}</h2>
     {% if not calendar.on_this_month %}
-    <a class="btn btn-sm btn-outline-secondary" href="?tab=calendar{% for scope in calendar.scopes %}&amp;scope={{ scope }}{% endfor %}">{% translate "Today" %}</a>
+    <a class="btn btn-sm btn-outline-secondary" href="?tab=calendar{% if calendar.view != 'auto' %}&amp;view={{ calendar.view }}{% endif %}{% for scope in calendar.scopes %}&amp;scope={{ scope }}{% endfor %}">{% translate "Today" %}</a>
     {% endif %}
     <a class="btn btn-sm btn-outline-secondary" rel="next"
-       href="?tab=calendar&amp;month={{ calendar.next_month|date:'Y-m' }}{% for scope in calendar.scopes %}&amp;scope={{ scope }}{% endfor %}">
+       href="?tab=calendar{% if calendar.view != 'auto' %}&amp;view={{ calendar.view }}{% endif %}&amp;month={{ calendar.next_month|date:'Y-m' }}{% for scope in calendar.scopes %}&amp;scope={{ scope }}{% endfor %}">
       <i class="bi bi-chevron-right" aria-hidden="true"></i>
       <span class="visually-hidden">{% translate "The month after" %}</span>
     </a>

@@ -5,8 +5,10 @@ which country's dates it is counting from.
 
 The shape is two links rather than a control, the way the shelf's own bar does
 it: each is a page in its own right, with an address that says which one it is.
-The month comes first and needs no parameter; an address naming no shape at
-all lets the width pick, which is what the tab opens on.
+Both name their shape. The month used to name none, on the grounds that the tab
+opens on the month — which it does only on a desk: an address naming no shape
+lets the width pick, a phone picks the agenda, and a tap on "Month" there
+reloaded the agenda it was already showing.
 The scopes are a plain GET form, so the answer ends up in the address — what
 continues the list asks for the same thing, the back button returns to the
 previous reading, and the page can be sent to somebody exactly as it is being
@@ -24,7 +26,7 @@ read. Scripting only takes the button away.
     `aria-current` stays off rather than claiming the wrong one, the shape that
     is not drawn being display:none and so offered to nobody.{% endcomment %}
     <a class="btn btn-outline-secondary cal-shape-link-month{% if calendar.view == 'month' %} active{% endif %}"
-       href="?tab=calendar{% for scope in calendar.scopes %}&amp;scope={{ scope }}{% endfor %}"
+       href="?tab=calendar&amp;view=month{% for scope in calendar.scopes %}&amp;scope={{ scope }}{% endfor %}"
        {% if calendar.view == 'month' %}aria-current="page"{% endif %}>
         <i class="bi bi-calendar3 me-1" aria-hidden="true"></i>{% translate "Month" %}
     </a>

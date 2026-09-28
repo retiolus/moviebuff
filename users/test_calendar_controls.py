@@ -61,6 +61,25 @@ class CalendarControlsTests(TestCase):
 
         self.assertContains(response, "view=agenda&amp;scope=watched")
 
+    def test_the_month_link_asks_for_the_month(self):
+        """On a phone, an address naming no shape is the agenda: a "Month" link
+        naming none reloaded the agenda it was already showing."""
+        response = self._page(scope="watched")
+
+        self.assertContains(response, 'href="?tab=calendar&amp;view=month&amp;scope=watched"')
+
+    def test_walking_the_months_keeps_the_month_that_was_asked_for(self):
+        response = self._page(view="month")
+        following = response.context["calendar"]["next_month"].strftime("%Y-%m")
+
+        self.assertContains(response, f"?tab=calendar&amp;view=month&amp;month={following}")
+
+    def test_walking_the_months_leaves_the_width_to_decide_when_nothing_was_asked(self):
+        response = self._page()
+        following = response.context["calendar"]["next_month"].strftime("%Y-%m")
+
+        self.assertContains(response, f'href="?tab=calendar&amp;month={following}"')
+
     def test_the_agenda_is_not_stretched_by_the_month_beside_it(self):
         # Both shapes share one fetch, and the grid can be walked back to a
         # month the agenda would never reach — it only ever opens a week in the
