@@ -1,13 +1,13 @@
 {% extends 'moviebuff/base.html' %}
 {% load i18n static movie_tags trail %}
 
-{% block page_title %}{{ movie.title }}{% endblock %}
+{% block page_title %}{{ movie.display_title }}{% endblock %}
 
 {% block breadcrumb %}
 {% translate "Search" as search_label %}
 {% url 'search' as search_url %}
 {% crumbs search_url search_label as ancestors %}
-{% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current=movie.title %}
+{% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current=movie.display_title %}
 {% endblock %}
 
 {% block head_extra %}<link href="{% static 'movies/movie_details.css' %}" rel="stylesheet">{% endblock %}
@@ -21,7 +21,7 @@
         <div class="ratio ratio-2x3">
           {% if movie.poster_url_large %}
             <img src="{{ movie.poster_url_large }}" class="img-fluid w-100 h-100 object-fit-cover rounded shadow-sm"
-                 alt="{% blocktranslate with title=movie.title %}Poster of {{ title }}{% endblocktranslate %}">
+                 alt="{% blocktranslate with title=movie.display_title %}Poster of {{ title }}{% endblocktranslate %}">
           {% else %}
             <div class="bg-body-secondary d-flex align-items-center justify-content-center rounded">
               <span class="small text-secondary px-2 text-center">{% translate "No poster" %}</span>
@@ -33,7 +33,7 @@
 
     <div class="col-12 col-md-8 col-lg-9">
       <h1 class="movie-title mb-4">
-        {{ movie.title }}{% if movie.release_date %}
+        {{ movie.display_title }}{% if movie.release_date %}
           <span class="movie-title-year">({{ movie.release_date|date:'Y' }})</span>
         {% endif %}
       </h1>
@@ -41,8 +41,8 @@
       <div class="row g-4 g-lg-5">
 
         <div class="col-12 col-lg-8 order-2 order-lg-1">
-          {% if movie.overview %}
-            <p class="movie-synopsis mb-0">{{ movie.overview }}</p>
+          {% if movie.display_overview %}
+            <p class="movie-synopsis mb-0">{{ movie.display_overview }}</p>
           {% else %}
             <p class="movie-synopsis text-secondary mb-0">{% translate "No synopsis available yet." %}</p>
           {% endif %}
@@ -218,7 +218,7 @@
               <img src="{{ movie.poster_url_small }}" width="72" class="rounded flex-shrink-0" alt="" loading="lazy">
             {% endif %}
             <p class="mb-0 fw-semibold">
-              {{ movie.title }}{% if movie.release_date %}
+              {{ movie.display_title }}{% if movie.release_date %}
                 <span class="movie-title-year">({{ movie.release_date|date:'Y' }})</span>
               {% endif %}
             </p>

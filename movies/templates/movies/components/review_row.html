@@ -75,7 +75,7 @@ the one band on it they already know.
         be undone, and it does not belong beside the three that can.{% endcomment %}
         {% if review.asks %}{% url 'retract_watched' review.id as review_ask_url %}{% else %}{% url 'remove_watched' review.id as review_delete_url %}{% endif %}
         {% url 'edit_watched' review.id as review_edit_url %}
-        {% blocktranslate with label=movie.title asvar confirm_viewing %}Take {{ label }} out of your viewings?{% endblocktranslate %}
+        {% blocktranslate with label=movie.display_title asvar confirm_viewing %}Take {{ label }} out of your viewings?{% endblocktranslate %}
         {% include 'moviebuff/partials/activity_menu.html' with menu=review edit_url=review_edit_url delete_href=review_ask_url delete_url=review_delete_url delete_by_address=True confirm=confirm_viewing %}
       {% else %}
         {% include 'moviebuff/partials/activity_menu.html' with menu=review %}

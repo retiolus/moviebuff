@@ -1,14 +1,14 @@
 {% extends 'moviebuff/base.html' %}
 {% load i18n trail %}
 
-{% block page_title %}{% blocktranslate with title=movie.title %}Add {{ title }} to a list{% endblocktranslate %}{% endblock %}
+{% block page_title %}{% blocktranslate with title=movie.display_title %}Add {{ title }} to a list{% endblocktranslate %}{% endblock %}
 
 {% block breadcrumb %}
 {% url 'movie_details' movie.id as movie_url %}
 {% translate "Add to a list" as here %}
 {% translate "Search" as search_label %}
 {% url 'search' as search_url %}
-{% crumbs search_url search_label movie_url movie.title as ancestors %}
+{% crumbs search_url search_label movie_url movie.display_title as ancestors %}
 {% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current=here %}
 {% endblock %}
 
@@ -16,7 +16,7 @@
 <div class="row">
     <div class="col-12 col-md-7 col-lg-5">
         <h1 class="h4 mb-4">
-            {% blocktranslate with title=movie.title %}Add {{ title }} to a list{% endblocktranslate %}
+            {% blocktranslate with title=movie.display_title %}Add {{ title }} to a list{% endblocktranslate %}
         </h1>
         <form method="post">
             {% csrf_token %}

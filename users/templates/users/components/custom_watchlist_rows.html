@@ -26,7 +26,7 @@ apart without opening either.
     {% for item in watchlist.first_movies %}
     <div class="col">
       {% url 'movie_details' item.movie.id as movie_url %}
-      {% include 'partials/poster_card.html' with poster_url=item.movie.poster_url_card title=item.movie.title year=item.movie.release_date|date:'Y' href=movie_url %}
+      {% include 'partials/poster_card.html' with poster_url=item.movie.poster_url_card title=item.movie.display_title year=item.movie.release_date|date:'Y' href=movie_url %}
     </div>
     {% endfor %}
   </div>

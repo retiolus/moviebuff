@@ -328,7 +328,8 @@ def retract_watchlist(request, movie_id):
                 "action": reverse("retract_watchlist", args=[movie.id]),
                 "stylesheet": "movies/movie_details.css",
                 "title": _("Take it off your watchlist"),
-                "question": _("Take %(label)s off your watchlist?") % {"label": movie.title},
+                "question": _("Take %(label)s off your watchlist?")
+                % {"label": movie.display_title},
                 "published_on": formats.date_format(
                     timezone.localtime(stated_at(entry)), "DATE_FORMAT"
                 ),
@@ -387,7 +388,7 @@ def retract_watched(request, entry_id):
                 "stylesheet": "movies/movie_details.css",
                 "title": _("Remove from watched"),
                 "question": _("Take %(label)s out of your viewings?")
-                % {"label": entry.movie.title},
+                % {"label": entry.movie.display_title},
                 "published_on": formats.date_format(
                     timezone.localtime(stated_at(entry)), "DATE_FORMAT"
                 ),
