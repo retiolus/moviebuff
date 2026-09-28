@@ -32,6 +32,12 @@ A suite can defend itself by clearing the cache in its own ``setUp``, and
 several here do, but that is a rule kept by whoever remembers it and paid for by
 every suite that does not. So it is kept here instead, once, for every test
 written and every test yet to be written.
+
+The language is the same kind of inheritance. A request in French activates
+French for the thread, and nothing puts it back: the next test to draw anything
+without a request of its own read it in French, and the facts panel printed
+"Japonais" and "465 516 248 $" or not depending on which test ran before it. So
+every test begins in the site's default language too.
 """
 
 from __future__ import annotations
@@ -39,9 +45,11 @@ from __future__ import annotations
 import ipaddress
 import socket
 
+from django.conf import settings
 from django.core.cache import caches
 from django.test import SimpleTestCase
 from django.test.runner import DiscoverRunner
+from django.utils import translation
 
 # Names that mean this machine. Anything else is somebody else.
 OURSELVES = {"localhost", "localhost.localdomain", "testserver", ""}
@@ -101,6 +109,7 @@ class NoNetworkRunner(DiscoverRunner):
 
         def running(case, result=None):
             _empty_caches()
+            translation.activate(settings.LANGUAGE_CODE)
             run(case, result)
 
         self._case_call = run
