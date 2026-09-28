@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-27 22:50+0200\n"
+"POT-Creation-Date: 2026-09-28 06:43+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -1137,6 +1137,7 @@ msgstr "À voir"
 
 #: imports/templates/imports/components/item_row.html
 #: moviebuff/templates/moviebuff/components/profile_tabs.html
+#: moviebuff/templates/moviebuff/components/search_result_rows.html
 msgid "Watching"
 msgstr "En cours"
 
@@ -2008,6 +2009,16 @@ msgid "Nobody has rated this yet."
 msgstr "Personne n'a encore donné de note."
 
 #: moviebuff/templates/moviebuff/components/search_result_rows.html
+msgctxt "search result mark"
+msgid "Watched"
+msgstr "Vu"
+
+#: moviebuff/templates/moviebuff/components/search_result_rows.html
+#: movies/templates/movies/movie_details.html
+msgid "In your watchlist"
+msgstr "Dans votre liste à voir"
+
+#: moviebuff/templates/moviebuff/components/search_result_rows.html
 #, python-format
 msgid "Original title: %(original_title)s"
 msgstr "Titre original : %(original_title)s"
@@ -2724,10 +2735,6 @@ msgstr[1] "%(times)s visionnages au total"
 #: movies/templates/movies/movie_details.html
 msgid "You have not logged this movie"
 msgstr "Vous n'avez pas encore vu ce film"
-
-#: movies/templates/movies/movie_details.html
-msgid "In your watchlist"
-msgstr "Dans votre liste à voir"
 
 #: movies/templates/movies/movie_details.html
 msgid "Not in your watchlist"

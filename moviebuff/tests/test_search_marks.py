@@ -1,0 +1,112 @@
+"""A search result says where the reader already has it.
+
+A film logged last year read, in a search, exactly like one never heard of.
+Each result now carries the reader's own shelves for it, in the words those
+shelves use.
+"""
+
+from unittest.mock import patch
+
+from django.contrib.auth import get_user_model
+from django.core.cache import cache
+from django.db import connection
+from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
+from django.utils import timezone
+
+from movies.models import Movie, Watched, Watchlist
+from tv.models import TvShow, TvWatchlist
+
+RESULTS = [
+    {"media_type": "movie", "id": 550, "title": "Fight Club"},
+    {"media_type": "movie", "id": 551, "title": "Fight Night"},
+    {"media_type": "tv", "id": 1396, "name": "Fight Series"},
+]
+
+
+class SearchMarksTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        patcher = patch("moviebuff.catalogue_search.TMDbConnector")
+        connector = patcher.start().return_value
+        self.addCleanup(patcher.stop)
+        extras = patch("moviebuff.search._attach_movie_extras")
+        extras.start()
+        self.addCleanup(extras.stop)
+        connector.search_page.return_value = {
+            "results": RESULTS,
+            "total_pages": 1,
+            "total_results": len(RESULTS),
+        }
+        self.user = get_user_model().objects.create_user("alice", password="pwd")
+        self.other = get_user_model().objects.create_user("bob", password="pwd")
+        self.fight_club = Movie.objects.create(tmdb_id=550, title="Fight Club")
+        self.fight_night = Movie.objects.create(tmdb_id=551, title="Fight Night")
+        self.series = TvShow.objects.create(tmdb_id=1396, title="Fight Series")
+
+    def marks(self, user=None):
+        if user:
+            self.client.force_login(user)
+        response = self.client.get(reverse("search"), {"q": "fight"})
+        return {card["tmdb_id"]: card["marks"] for card in response.context["page_obj"]}, response
+
+    def test_a_film_the_reader_watched_says_so(self):
+        Watched.objects.create(user=self.user, movie=self.fight_club, watched_date=timezone.now())
+
+        marks, response = self.marks(self.user)
+
+        self.assertEqual(marks[550], {"watched"})
+        self.assertContains(response, "bi-check2")
+
+    def test_a_film_on_the_reader_s_list_says_so(self):
+        Watchlist.objects.create(user=self.user, movie=self.fight_night)
+
+        marks, response = self.marks(self.user)
+
+        self.assertEqual(marks[551], {"watchlist"})
+        self.assertContains(response, "In your watchlist")
+
+    def test_a_film_taken_off_the_list_is_no_longer_on_it(self):
+        Watchlist.objects.create(user=self.user, movie=self.fight_night, removed_at=timezone.now())
+
+        marks, _ = self.marks(self.user)
+
+        self.assertEqual(marks[551], set())
+
+    def test_a_series_on_the_reader_s_list_says_so(self):
+        TvWatchlist.objects.create(user=self.user, show=self.series)
+
+        marks, _ = self.marks(self.user)
+
+        self.assertEqual(marks[1396], {"watchlist"})
+
+    def test_somebody_else_s_shelves_are_not_the_reader_s(self):
+        Watched.objects.create(user=self.other, movie=self.fight_club, watched_date=timezone.now())
+
+        marks, _ = self.marks(self.user)
+
+        self.assertEqual(marks[550], set())
+
+    def test_a_guest_sees_no_marks(self):
+        Watched.objects.create(user=self.user, movie=self.fight_club, watched_date=timezone.now())
+
+        marks, response = self.marks()
+
+        self.assertEqual(marks[550], set())
+        self.assertNotContains(response, "bi-check2")
+
+    def test_the_marks_cost_the_same_however_many_are_marked(self):
+        self.client.force_login(self.user)
+        Watched.objects.create(user=self.user, movie=self.fight_club, watched_date=timezone.now())
+        one = self.queries()
+        cache.clear()
+        Watched.objects.create(user=self.user, movie=self.fight_night, watched_date=timezone.now())
+        Watchlist.objects.create(user=self.user, movie=self.fight_night)
+
+        self.assertEqual(self.queries(), one)
+
+    def queries(self):
+        with CaptureQueriesContext(connection) as context:
+            self.client.get(reverse("search"), {"q": "fight"})
+        return len(context.captured_queries)
