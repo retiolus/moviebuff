@@ -16,6 +16,7 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from fedi.answers import posts_held
+from fedi.audience import FOLLOWERS_AUDIENCE, PUBLIC_AUDIENCE, addressed
 from fedi.cards import NO_REACTIONS, remote_author
 from fedi.models import (
     FediActivity,
@@ -830,3 +831,28 @@ def shared_rows(following_ids, limit: int) -> list[dict]:
         }
         for boost in boosts
     ]
+
+
+def audiences_readable_by(user, remote_actor_id: str) -> tuple[str, ...]:
+    """Say which of a peer's posts ``user`` may read outside a feed.
+
+    Everyone reads what was written for everyone. What was written for the
+    author's followers is read here by a member who follows them — it reached
+    this server for that member — and by nobody else. A post naming its readers
+    one by one is not in either; see :func:`may_read_direct`.
+    """
+    actor = getattr(user, "fediactor", None) if user.is_authenticated else None
+    if (
+        actor is not None
+        and FediFollowing.objects.filter(
+            actor=actor, remote_actor_id=remote_actor_id, state=FediFollowing.ACCEPTED
+        ).exists()
+    ):
+        return (PUBLIC_AUDIENCE, FOLLOWERS_AUDIENCE)
+    return (PUBLIC_AUDIENCE,)
+
+
+def may_read_direct(user, payload) -> bool:
+    """Whether a post naming its readers one by one names ``user`` among them."""
+    actor = getattr(user, "fediactor", None) if user.is_authenticated else None
+    return actor is not None and actor.actor_id in addressed(payload)

@@ -27,17 +27,20 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
 from fedi.actors.services import create_following, delete_following
+from fedi.audience import DIRECT_AUDIENCE
 from fedi.selectors import (
     FOLLOW_LIST_PAGE_SIZE,
     FOLLOWERS,
     FOLLOWING,
     THREAD_PAGE_SIZE,
     answer_rows,
+    audiences_readable_by,
     flatten_thread,
     follow_counts,
     follow_panel,
     follow_rows,
     mark_replies,
+    may_read_direct,
     newest_per_note,
     post_pages,
     reactions_for,
@@ -471,9 +474,14 @@ def remote_profile(request, actor_host, username):
     tab = request.GET.get("tab", "activity")
     desired_action = {"watching": WATCHING, "watched": WATCHED, "watchlist": WATCHLIST}.get(tab)
 
+    # Held here is not readable by all: a post for the peer's followers reached
+    # this server for the member who follows them, and a stranger reading this
+    # page is not that member.
+    audiences = audiences_readable_by(request.user, remote_actor.id)
     notes = newest_per_note(
         FediRemoteActivity.objects.filter(
             remote_actor=remote_actor,
+            audience__in=audiences,
             type__in=["Create", "Update"],
             payload__object__type="Note",
         )
@@ -481,7 +489,7 @@ def remote_profile(request, actor_host, username):
     # A peer's shelves are what their marks came to, so each tab counts the
     # titles on it rather than the notes about them — the same number the grid
     # below draws, and the same thing a member's own page counts.
-    shelves = peer_shelves(remote_actor) if remote_actor.publishes_marks else {}
+    shelves = peer_shelves(remote_actor, audiences) if remote_actor.publishes_marks else {}
     counts = notes.aggregate(activity=Count("id"))
     for shelf_name in (WATCHING, WATCHED, WATCHLIST):
         counts[shelf_name] = len(shelves.get(shelf_name, ()))
@@ -1805,6 +1813,14 @@ def remote_note(request, activity_id):
             .first()
             or asked_for
         )
+
+    # An address is not a key: a post for its author's followers, or one naming
+    # its readers, answers here only to whoever it was written for, and as
+    # though it were not held to anyone else.
+    if act.audience not in audiences_readable_by(request.user, act.remote_actor_id) and not (
+        act.audience == DIRECT_AUDIENCE and may_read_direct(request.user, act.payload)
+    ):
+        raise Http404
 
     obj = act.payload.get("object") or {}
     # The column, not the payload: it is the spelling every count is filed under.

@@ -4,7 +4,7 @@ from django.contrib.auth import get_user_model
 from django.db import models
 from django.utils import timezone
 
-from fedi.audience import is_listed
+from fedi.audience import AUDIENCES, DIRECT_AUDIENCE, audience_of, is_listed
 from fedi.hashtags import HASHTAGS_MAX, filed_under
 
 
@@ -518,6 +518,16 @@ class FediRemoteActivity(models.Model):
     # A post held here only because somebody follows its author, or one kept
     # off the timelines by its author, is read by that follower and nobody else.
     listed = models.BooleanField(default=False, db_default=False)
+    # Who it was written for: everyone, its author's followers, or the accounts
+    # it names — see :mod:`fedi.audience`. What decides who here may read it
+    # outside a feed: on its author's page, and under its own address. A row
+    # written by code that predates the column is taken for the narrowest.
+    audience = models.CharField(
+        max_length=10,
+        choices=[(value, value) for value in AUDIENCES],
+        default=DIRECT_AUDIENCE,
+        db_default=DIRECT_AUDIENCE,
+    )
     # When the note says it was written. ``created_at`` says when this server
     # stored the row, which is not the same thing and is not even in the same
     # order: an outbox is served newest first, so a walk that reads one stores
@@ -563,6 +573,7 @@ class FediRemoteActivity(models.Model):
         settle_topic(self, obj)
         self.hashtags = filed_under(obj)
         self.listed = is_listed(self.payload)
+        self.audience = audience_of(self.payload)
         fields = kwargs.get("update_fields")
         if fields is not None and "payload" in fields:
             kwargs["update_fields"] = [
@@ -578,6 +589,7 @@ class FediRemoteActivity(models.Model):
                 "about_a_title",
                 "hashtags",
                 "listed",
+                "audience",
             ]
         super().save(*args, **kwargs)
         carry_topic_down(self, adding)
