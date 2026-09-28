@@ -93,10 +93,15 @@ def budget_of(allowed) -> callable:
 
 @dataclass
 class Found:
-    """The hits read so far, and what is known of how many there are in all."""
+    """The hits read so far, and whether there are more within reach.
+
+    No count of what has not been read is kept. TMDB's own ``total_results``
+    counts the people the blended search leaves out, and they can be most of
+    it: "amelie" was 820 answers there, 15 of them titles within reach, and the
+    page announced a hundred results while showing fifteen.
+    """
 
     hits: list = field(default_factory=list)
-    total: int = 0
     # TMDB holds more than has been read, within the depth a search is read to.
     more: bool = False
     # A page this client could not pay for: the hits stop short of what was asked.
@@ -157,13 +162,10 @@ def find(query, kind=None, *, wanted, spend, language=None) -> Found:
     """Read the search until ``wanted`` hits are in hand, or there are no more.
 
     A narrowed endpoint's hits are tagged with the kind they came from, so that
-    every path hands back the same shape. ``total`` is exact once everything
-    within reach has been read, and TMDB's own counts until then — which, over
-    the blended endpoint, still count the people this search leaves out.
+    every path hands back the same shape.
     """
     found = Found()
     seen = set()
-    counted = 0
     streams = _streams(query, kind)
     for index, stream in enumerate(streams):
         page = 1
@@ -179,7 +181,6 @@ def find(query, kind=None, *, wanted, spend, language=None) -> Found:
                 )
             except OutOfBudget:
                 found.cut_short = True
-                found.total = len(found.hits)
                 return found
             for hit in answer["results"]:
                 if stream.endpoint != "multi":
@@ -188,19 +189,13 @@ def find(query, kind=None, *, wanted, spend, language=None) -> Found:
                 if key[0] in KEPT_KINDS and key not in seen:
                     seen.add(key)
                     found.hits.append(hit)
-            last = min(answer["total_pages"], MAX_TMDB_PAGES)
-            exhausted = page >= last
-            if exhausted:
-                counted = len(found.hits)
-            estimate = counted + min(answer["total_results"], last * 20)
-            found.total = max(len(found.hits), estimate if not exhausted else counted)
+            exhausted = page >= min(answer["total_pages"], MAX_TMDB_PAGES)
             if len(found.hits) >= wanted and not (exhausted and index == len(streams) - 1):
                 found.more = True
                 return found
             if exhausted:
                 break
             page += 1
-    found.total = len(found.hits)
     return found
 
 
