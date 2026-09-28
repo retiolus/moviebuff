@@ -117,20 +117,13 @@
 .cal-anywhere { font-style: italic; }
 
 /* ---- The month, as a grid -------------------------------------------------
-   A grid at every width, because a calendar that stops being a calendar on a
-   phone is not one. What gives way is the writing inside it, never the shape:
-   seven columns on a 360px screen is about fifty pixels a day, which holds a
-   glyph and a colour and no name at all. So a phone keeps the seven columns,
-   the weekday heads and every day of every week the month touches, and each
-   arrival is drawn as the dot a month grid has always used — its name still in
-   the text a pointer and a screen reader are given. The names come back at the
-   width that can print them.
+   A desk's shape. A phone reads the calendar as the agenda: seven columns of
+   fifty pixels held a dot per day and nothing about what the dot was, so below
+   576px the grid is never shown (see "Which shape" below). The rules for that
+   width remain for a desk window made that narrow, which gets the agenda too.
 
    The dots flow in a wrapping row under the day number rather than stacking,
-   which is what keeps a week from growing four lines tall for one busy day.
-   That is done with the cell's own flex flow and no extra element, because the
-   pills are the cell's children and grouping them would mean a wrapper that the
-   wide layout would then have to undo. */
+   which is what keeps a week from growing four lines tall for one busy day. */
 
 .cal-grid {
     display: grid;
@@ -279,6 +272,11 @@
    nobody is reading, and a screen reader is offered exactly one calendar. */
 
 .cal-auto .cal-shape-month { display: none; }
+
+/* A phone has one shape, so nothing to switch between. */
+@media (max-width: 575.98px) {
+    .cal-shape-toggle { display: none; }
+}
 
 @media (min-width: 576px) {
     .cal-auto .cal-shape-month { display: block; }

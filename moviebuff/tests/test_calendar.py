@@ -16,6 +16,7 @@ from moviebuff.calendar import (
     month_days,
     month_grid,
     reading,
+    window,
 )
 from moviebuff.shelves import WATCHED, WATCHING, WATCHLIST
 from movies.models import Movie, MovieRelease, Watched, Watchlist
@@ -42,14 +43,21 @@ class ReadingTheAddressTests(TestCase):
         self.assertTrue(how["shows_agenda"])
         self.assertTrue(how["shows_month"])
 
-    def test_a_shape_that_was_asked_for_is_the_only_one_drawn(self):
-        for asked, other in ((AGENDA, "shows_month"), (MONTH, "shows_agenda")):
-            with self.subTest(asked=asked):
-                how = a_reading(view=asked)
+    def test_the_agenda_asked_for_is_the_only_shape_drawn(self):
+        how = a_reading(view=AGENDA)
 
-                self.assertEqual(how["view"], asked)
-                self.assertTrue(how[f"shows_{asked}"])
-                self.assertFalse(how[other])
+        self.assertEqual(how["view"], AGENDA)
+        self.assertTrue(how["shows_agenda"])
+        self.assertFalse(how["shows_month"])
+
+    def test_the_month_asked_for_leaves_the_width_to_decide(self):
+        """A phone reads the calendar as the agenda, so the month is only ever
+        what a desk shows of both."""
+        how = a_reading(view=MONTH)
+
+        self.assertEqual(how["view"], AUTO)
+        self.assertTrue(how["shows_month"])
+        self.assertTrue(how["shows_agenda"])
 
     def test_a_view_nobody_minted_leaves_the_width_to_decide(self):
         self.assertEqual(a_reading(view="spiral")["view"], AUTO)
@@ -338,5 +346,9 @@ class MonthGridTests(TestCase):
         )
         Watchlist.objects.create(user=self.user, movie=movie)
 
-        self.assertTrue(entries(self.user, how=a_reading(), country="FR"))
-        self.assertEqual(entries(self.user, how=a_reading(view=MONTH), country="FR"), [])
+        how = a_reading()
+        self.assertTrue(entries(self.user, how=how, country="FR"))
+        grid_ends = window(how, view=MONTH)[1]
+        agenda_ends = window(how, view=AGENDA)[1]
+        self.assertLess(grid_ends, datetime.date(2026, 11, 20))
+        self.assertGreater(agenda_ends, datetime.date(2026, 11, 20))
