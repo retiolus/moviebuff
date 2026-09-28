@@ -1,0 +1,26 @@
+{% load i18n %}
+{% comment %}
+What the search field suggests while a reader types — swapped in under the field
+by htmx, and nothing but an addition to it: without it, the field is a form that
+submits to the full search. Links and nothing else, so the keyboard reaches them
+the way it reaches any link, and Enter in the field still means "search".
+Empty when there is nothing to suggest, which is what hides the list.
+{% endcomment %}
+{% if suggestions %}
+<ul class="list-unstyled mb-0" aria-label="{% translate 'Suggestions' %}">
+    {% for card in suggestions %}
+    <li>
+        <a class="app-suggestion" href="{% if card.kind == 'tv' %}{% url 'tv_tmdb_redirect' card.tmdb_id %}{% else %}{% url 'handle_movie_redirect' card.tmdb_id %}{% endif %}">
+            <span class="app-suggestion-title">{{ card.title }}</span>
+            {% if card.year %}<span class="text-secondary">{{ card.year }}</span>{% endif %}
+            <span class="app-suggestion-kind text-secondary">{% if card.kind == 'tv' %}{% translate "Series" %}{% else %}{% translate "Movie" %}{% endif %}</span>
+        </a>
+    </li>
+    {% endfor %}
+    <li>
+        <a class="app-suggestion app-suggestion-all" href="{% url 'search' %}?q={{ query|urlencode }}">
+            {% blocktranslate %}All results for “{{ query }}”{% endblocktranslate %}
+        </a>
+    </li>
+</ul>
+{% endif %}

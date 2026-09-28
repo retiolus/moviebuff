@@ -1018,6 +1018,68 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
     box-shadow: none;
 }
 
+/* What the field suggests hangs under it, over the page, as wide as the form.
+   Shown only while the form holds the focus — the field, or one of the
+   suggestions a keyboard moved to — and only when there is something in it. */
+.app-navbar-search {
+    position: relative;
+}
+
+.app-search-suggestions {
+    position: absolute;
+    top: calc(100% + 0.25rem);
+    left: 0;
+    right: 0;
+    z-index: 1050;
+    background-color: var(--bs-body-bg);
+    border: var(--bs-border-width) solid var(--bs-border-color);
+    border-radius: var(--bs-border-radius);
+    box-shadow: var(--bs-box-shadow);
+    overflow: hidden;
+}
+
+.app-search-suggestions:empty,
+.app-navbar-search:not(:focus-within) .app-search-suggestions {
+    display: none;
+}
+
+.app-suggestion {
+    display: flex;
+    gap: 0.5rem;
+    align-items: baseline;
+    padding: 0.4rem 0.75rem;
+    color: var(--bs-body-color);
+    text-decoration: none;
+}
+
+.app-suggestion:hover,
+.app-suggestion:focus-visible {
+    background-color: var(--bs-tertiary-bg);
+}
+
+.app-suggestion:focus-visible {
+    outline: 2px solid var(--bs-primary);
+    outline-offset: -2px;
+}
+
+.app-suggestion-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+}
+
+.app-suggestion-kind {
+    margin-left: auto;
+    font-size: 0.8em;
+    white-space: nowrap;
+}
+
+.app-suggestion-all {
+    border-top: var(--bs-border-width) solid var(--bs-border-color);
+    font-size: 0.9em;
+}
+
 .app-navbar-search .input-group:focus-within {
     outline: 2px solid var(--bs-primary);
     outline-offset: 1px;

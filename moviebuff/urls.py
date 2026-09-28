@@ -15,6 +15,7 @@ urlpatterns = [
     # people behind the @ prefix. The movie- and show-only addresses that came
     # before it redirect here (see movies/urls.py and tv/urls.py).
     path("search/", search_views.search, name="search"),
+    path("search/suggest/", search_views.suggest, name="search_suggest"),
     # The worker is served from the root: nothing below it may fall outside its scope.
     path("sw.js", pwa_views.service_worker, name="service_worker"),
     path("manifest.webmanifest", pwa_views.manifest, name="manifest"),

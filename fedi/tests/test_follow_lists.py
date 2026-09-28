@@ -149,9 +149,10 @@ class FollowListTests(TestCase):
         self.client.force_login(self.alice)
         resp = self.client.get(self.following_url)
         self.assertContains(resp, "Follow requested", count=2)
-        # Exactly one, and it is the bar's count — one per page, whoever is
-        # looking at whatever. Two rows waiting must not be two more.
-        self.assertContains(resp, "hx-trigger", count=1)
+        # Exactly one poll, and it is the bar's count — one per page, whoever
+        # is looking at whatever. Two rows waiting must not be two more. (The
+        # search field's trigger answers typing, and polls nothing.)
+        self.assertContains(resp, 'hx-trigger="every ', count=1)
         self.assertNotContains(resp, 'hx-trigger="every 5s"')
 
     # --- privacy and cost ----------------------------------------------------

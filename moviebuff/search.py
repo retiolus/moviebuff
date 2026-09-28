@@ -18,6 +18,7 @@ in a movie's directors and other titles; a show carries neither.
 import requests
 from django.contrib import messages
 from django.shortcuts import redirect, render
+from django.utils.cache import patch_vary_headers
 from django.utils.translation import get_language
 from django.utils.translation import gettext as _
 
@@ -277,3 +278,47 @@ def _attach_movie_extras(cards):
     for card, extra in zip(movies, proxies, strict=True):
         card["directors"] = extra["directors"]
         card["alternative_titles"] = extra["alternative_titles"]
+
+
+# How many suggestions the field offers, and how many letters it waits for:
+# two letters match half the catalogue, and a list longer than a screen's top
+# is a search results page, which the field already leads to.
+SUGGESTIONS = 6
+SUGGEST_MIN_LENGTH = 3
+
+# A budget of its own. Typing asks once a pause, not once a search, and a
+# reader's suggestions must not spend the searches they are about to make.
+SUGGEST_RATELIMIT = 40
+
+
+def suggest(request):
+    """A handful of titles for the words in the search field, as they are typed.
+
+    Asked by the field itself while a reader types (htmx, after a pause), and
+    only ever an addition: the field is a form that submits to the full search
+    with or without it. It answers from the same kept TMDB pages as the search,
+    so a suggestion typed twice, or followed by the search, costs nothing more.
+    Words that are not a title — a handle, a hashtag, a link — or too few of
+    them get no suggestions, and neither does a client past its budget: an
+    empty list is all a pause needs.
+    """
+    query = " ".join((request.GET.get("q") or "").split())
+    hits = []
+    if len(query) >= SUGGEST_MIN_LENGTH and not query.startswith(("@", "#", "http://", "https://")):
+        spend = catalogue_search.budget_of(
+            lambda: within_budget("search:suggest", client_address(request), SUGGEST_RATELIMIT)
+        )
+        try:
+            found = catalogue_search.find(
+                query, wanted=SUGGESTIONS, spend=spend, language=get_language()
+            )
+        except (requests.RequestException, ValueError):
+            found = catalogue_search.Found()
+        hits = catalogue_search.rank(found.hits, query, held=_held(found.hits))[:SUGGESTIONS]
+    response = render(
+        request,
+        "moviebuff/components/search_suggestions.html",
+        {"suggestions": [_card(hit) for hit in hits], "query": query},
+    )
+    patch_vary_headers(response, ["Accept-Language", "Cookie"])
+    return response

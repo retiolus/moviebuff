@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-28 06:53+0200\n"
+"POT-Creation-Date: 2026-09-28 08:51+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -1097,6 +1097,7 @@ msgstr "Ce serveur n'a pas pu lancer le travail. Réessayez dans un instant."
 #: imports/templates/imports/components/find_result_rows.html
 #: imports/templates/imports/components/half.html
 #: moviebuff/templates/moviebuff/components/search_result_rows.html
+#: moviebuff/templates/moviebuff/components/search_suggestions.html
 #: moviebuff/templates/moviebuff/search_results.html
 #: users/templates/users/components/poster_card_list.html
 msgid "Series"
@@ -1104,6 +1105,7 @@ msgstr "Séries"
 
 #: imports/templates/imports/components/find_result_rows.html
 #: moviebuff/templates/moviebuff/components/search_result_rows.html
+#: moviebuff/templates/moviebuff/components/search_suggestions.html
 #: users/templates/users/components/poster_card_list.html
 msgid "Movie"
 msgstr "Film"
@@ -2032,6 +2034,15 @@ msgstr "Autres titres : %(titles)s"
 #, python-format
 msgid "Directed by %(directors)s"
 msgstr "Réalisé par %(directors)s"
+
+#: moviebuff/templates/moviebuff/components/search_suggestions.html
+msgid "Suggestions"
+msgstr "Suggestions"
+
+#: moviebuff/templates/moviebuff/components/search_suggestions.html
+#, python-format
+msgid "All results for “%(query)s”"
+msgstr "Tous les résultats pour « %(query)s »"
 
 #: moviebuff/templates/moviebuff/components/shelf_controls.html
 msgid "How to show this shelf"
