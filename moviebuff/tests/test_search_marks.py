@@ -15,6 +15,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
+from moviebuff.tests.tmdb_answers import by_endpoint
 from movies.models import Movie, Watched, Watchlist
 from tv.models import TvShow, TvWatchlist
 
@@ -34,11 +35,7 @@ class SearchMarksTests(TestCase):
         extras = patch("moviebuff.search._attach_movie_extras")
         extras.start()
         self.addCleanup(extras.stop)
-        connector.search_page.return_value = {
-            "results": RESULTS,
-            "total_pages": 1,
-            "total_results": len(RESULTS),
-        }
+        connector.search_page.side_effect = by_endpoint(RESULTS)
         self.user = get_user_model().objects.create_user("alice", password="pwd")
         self.other = get_user_model().objects.create_user("bob", password="pwd")
         self.fight_club = Movie.objects.create(tmdb_id=550, title="Fight Club")

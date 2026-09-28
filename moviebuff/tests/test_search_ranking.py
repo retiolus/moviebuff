@@ -13,6 +13,7 @@ from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 
 from moviebuff.catalogue_search import RANKED_WINDOW, rank
+from moviebuff.tests.tmdb_answers import by_endpoint
 from movies.models import Movie
 
 
@@ -89,11 +90,7 @@ class SearchRankingTests(TestCase):
     def test_a_title_in_the_catalogue_here_is_raised(self):
         Movie.objects.create(tmdb_id=2, title="Space Two")
         results = [movie(1, "Space One"), movie(2, "Space Two")]
-        self.connector.search_page.return_value = {
-            "results": results,
-            "total_pages": 1,
-            "total_results": 2,
-        }
+        self.connector.search_page.side_effect = by_endpoint(results)
 
         response = self.client.get(reverse("search"), {"q": "galaxy"})
         cards = [card["tmdb_id"] for card in response.context["page_obj"]]

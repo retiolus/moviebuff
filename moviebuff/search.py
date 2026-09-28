@@ -1,7 +1,7 @@
 """The one search that spans the whole catalogue: movies and shows together.
 
-A single field at the top of every page reaches here. It asks TMDB's
-``/search/multi`` endpoint, so a title the reader half-remembers turns up
+A single field at the top of every page reaches here. It asks TMDB's films and
+series endpoints and merges them, so a title the reader half-remembers turns up
 whether it was a film or a series, in a single list ranked the same way for
 both — read as far as the reader scrolls, and kept a while for whoever asks the
 same thing next (:mod:`moviebuff.catalogue_search`). A query that begins with
@@ -93,7 +93,7 @@ def out_of_budget(request):
 
 
 def _card(result):
-    """Normalise one TMDB multi-search hit into what the row template reads.
+    """Normalise one TMDB search hit into what the row template reads.
 
     A movie and a show name the same things differently — ``title`` against
     ``name``, ``release_date`` against ``first_air_date`` — so the difference is
@@ -222,9 +222,8 @@ def _accounts(request, query, kind, number) -> list:
 def _find(request, query, kind) -> catalogue_search.Found:
     """Read the search as far as the screenful asked for, and say what stopped it.
 
-    The kind's own endpoint is asked when the reader has narrowed the search,
-    because it returns a fuller list of that one kind than the blended ``multi``
-    does. Only a page nobody has asked for lately costs a search from this
+    Films and series are asked apart and merged, or only the kind the reader
+    narrowed the search to. Only a page nobody has asked for lately costs a search from this
     client's budget, and a search that reads several pages costs one.
     """
     spend = catalogue_search.budget_of(lambda: may_search(client_address(request)))

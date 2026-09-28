@@ -18,6 +18,7 @@ from django.urls import reverse
 from fedi.models import FediActivity, FediRemoteActivity, FediRemoteActor
 from fedi.utils_actor import ensure_activitypub_identity
 from moviebuff.search import SEARCH_RATELIMIT
+from moviebuff.tests.tmdb_answers import by_endpoint
 from movies.models import Movie
 from movies.services import MAX_ALTERNATIVE_TITLES
 
@@ -98,7 +99,7 @@ class SearchResultsTests(TestCase):
             patch("moviebuff.catalogue_search.TMDbConnector") as search_connector,
             patch("movies.services.TMDbConnector") as details_connector,
         ):
-            search_connector.return_value.search_page.return_value = answer(
+            search_connector.return_value.search_page.side_effect = by_endpoint(
                 MULTI_RESULTS if multi is None else multi
             )
             lookup = details_connector.return_value.get_movie_details
@@ -192,7 +193,7 @@ class SearchResultsTests(TestCase):
 
         response, connector, _ = self.search()
 
-        connector.return_value.search_page.assert_called_once()
+        connector.return_value.search_page.assert_called()
         self.assertContains(response, "Fight Club")
 
     @override_settings(TRUSTED_PROXIES=["127.0.0.1"])
@@ -205,7 +206,7 @@ class SearchResultsTests(TestCase):
 
         response, connector, _ = self.search(HTTP_X_FORWARDED_FOR="198.51.100.9")
 
-        connector.return_value.search_page.assert_called_once()
+        connector.return_value.search_page.assert_called()
         self.assertContains(response, "Fight Club")
 
     @override_settings(TRUSTED_PROXIES=["127.0.0.1"])
@@ -272,10 +273,11 @@ class SearchFilterTests(TestCase):
     def endpoints(self, instance):
         return [call.args[0] for call in instance.search_page.call_args_list]
 
-    def test_the_default_asks_the_blended_endpoint(self):
+    def test_the_default_asks_films_and_series_apart(self):
+        """Not the blended endpoint: it answers with people too, and they crowd out titles."""
         instance = self.connector()
         self.client.get(self.url, {"q": "dune"})
-        self.assertEqual(self.endpoints(instance), ["multi"])
+        self.assertEqual(self.endpoints(instance), ["movie", "tv"])
 
     def test_the_movies_filter_asks_only_for_movies(self):
         instance = self.connector()
@@ -290,7 +292,7 @@ class SearchFilterTests(TestCase):
     def test_an_unknown_filter_falls_back_to_unified(self):
         instance = self.connector()
         self.client.get(self.url, {"q": "dune", "type": "bogus"})
-        self.assertEqual(self.endpoints(instance), ["multi"])
+        self.assertEqual(self.endpoints(instance), ["movie", "tv"])
 
     def test_the_narrowed_hits_carry_their_kind(self):
         instance = self.connector()
@@ -401,7 +403,7 @@ class SearchByLinkTests(TestCase):
             connector.return_value.search_page.return_value = answer([])
             response = self.client.get(self.url, {"q": "https anniversary"})
         self.assertContains(response, "Nothing found")
-        connector.return_value.search_page.assert_called_once()
+        connector.return_value.search_page.assert_called()
 
     def test_a_title_that_looks_like_an_address_is_still_searched_for(self):
         # Reading a query generously may gain a reader a post; it may never cost
@@ -411,5 +413,5 @@ class SearchByLinkTests(TestCase):
             response = self.client.get(self.url, {"q": "S.W.A.T."})
 
         self.assertContains(response, "Nothing found")
-        asked = connector.return_value.search_page.call_args.args[:2]
-        self.assertEqual(asked, ("multi", "S.W.A.T."))
+        asked = [call.args[:2] for call in connector.return_value.search_page.call_args_list]
+        self.assertEqual(asked, [("movie", "S.W.A.T."), ("tv", "S.W.A.T.")])

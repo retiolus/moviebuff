@@ -11,7 +11,7 @@ from django.core.cache import cache
 from django.test import TestCase
 from django.urls import reverse
 
-from moviebuff.catalogue_search import MAX_TMDB_PAGES
+from moviebuff.catalogue_search import MAX_TMDB_PAGES, find
 from moviebuff.search import SEARCH_RATELIMIT
 
 
@@ -38,6 +38,9 @@ class SearchDepthTests(TestCase):
         self.connector.search_page.side_effect = self.answer
 
     def answer(self, endpoint, query, page=1, year=None, language=None):
+        # Films only: the depth is the subject here, and one kind reads it plainly.
+        if endpoint != "movie":
+            return {"results": [], "total_pages": 0, "total_results": 0}
         return {
             "results": hits(page),
             "total_pages": self.total_pages,
@@ -45,7 +48,11 @@ class SearchDepthTests(TestCase):
         }
 
     def pages_asked(self):
-        return [call.kwargs["page"] for call in self.connector.search_page.call_args_list]
+        return [
+            call.kwargs["page"]
+            for call in self.connector.search_page.call_args_list
+            if call.args[0] == "movie"
+        ]
 
     def get(self, page=None, q="dune"):
         params = {"q": q}
@@ -117,19 +124,13 @@ class SearchDepthTests(TestCase):
         self.assertContains(response, "At least 20 results")
         self.assertNotContains(response, f"{MAX_TMDB_PAGES * 20} results")
 
-    def test_people_tmdb_counts_are_never_announced_as_results(self):
-        """ "amelie" announced a hundred results and showed fifteen."""
-        self.connector.search_page.side_effect = lambda endpoint, query, page=1, **_: {
-            "results": [{"media_type": "person", "id": page * 100 + n} for n in range(19)]
-            + [{"media_type": "movie", "id": page, "title": f"Amelie {page}"}],
-            "total_pages": 41,
-            "total_results": 820,
-        }
+    def test_people_never_crowd_out_titles(self):
+        """ "amelie" read a hundred answers over the blended search and found fifteen
+        titles among the people. Films and series are asked apart instead."""
+        self.get()
 
-        response = self.get()
-
-        self.assertContains(response, "5 results")
-        self.assertNotContains(response, "At least")
+        endpoints = {call.args[0] for call in self.connector.search_page.call_args_list}
+        self.assertEqual(endpoints, {"movie", "tv"})
 
     def test_a_short_answer_is_counted_exactly(self):
         self.total_pages = 1
@@ -138,3 +139,41 @@ class SearchDepthTests(TestCase):
 
         self.assertContains(response, "20 results")
         self.assertNotContains(response, "data-page-sentinel")
+
+
+class FilmsAndSeriesMergedTests(TestCase):
+    """Films and series are asked apart and merged a page at a time, by popularity."""
+
+    def setUp(self):
+        cache.clear()
+        patcher = patch("moviebuff.catalogue_search.TMDbConnector")
+        self.connector = patcher.start().return_value
+        self.addCleanup(patcher.stop)
+        extras = patch("moviebuff.search._attach_movie_extras")
+        extras.start()
+        self.addCleanup(extras.stop)
+        self.pages = {
+            ("movie", 1): [{"id": 1, "title": "Film A", "popularity": 5.0}],
+            ("tv", 1): [{"id": 2, "name": "Series B", "popularity": 50.0}],
+            ("movie", 2): [{"id": 3, "title": "Film C", "popularity": 900.0}],
+            ("tv", 2): [],
+        }
+        self.connector.search_page.side_effect = lambda endpoint, query, page=1, **_: {
+            "results": self.pages.get((endpoint, page), []),
+            "total_pages": 2,
+            "total_results": 2,
+        }
+
+    def order(self):
+        found = find("x", wanted=100, spend=lambda: True)
+        return [(hit["media_type"], hit["id"]) for hit in found.hits]
+
+    def test_a_more_popular_series_comes_before_a_film_of_the_same_page(self):
+        self.assertEqual(self.order()[:2], [("tv", 2), ("movie", 1)])
+
+    def test_a_later_page_never_goes_ahead_of_an_earlier_one(self):
+        """However popular: what a screenful shows must not change as more is read."""
+        self.assertEqual(self.order()[-1], ("movie", 3))
+
+    def test_every_hit_says_which_kind_it_is(self):
+        self.assertEqual({kind for kind, _id in self.order()}, {"movie", "tv"})

@@ -12,6 +12,8 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import translation
 
+from moviebuff.tests.tmdb_answers import by_endpoint
+
 AMELIE_FR = {
     "media_type": "movie",
     "id": 194,
@@ -33,11 +35,7 @@ class SearchLanguageTests(TestCase):
         extras = patch("moviebuff.search._attach_movie_extras")
         extras.start()
         self.addCleanup(extras.stop)
-        self.connector.search_page.return_value = {
-            "results": [AMELIE_FR],
-            "total_pages": 1,
-            "total_results": 1,
-        }
+        self.connector.search_page.side_effect = by_endpoint([AMELIE_FR])
 
     def search(self, language):
         return self.client.get(reverse("search"), {"q": "amelie"}, HTTP_ACCEPT_LANGUAGE=language)
@@ -58,6 +56,7 @@ class SearchLanguageTests(TestCase):
 
     def test_one_language_s_answer_is_not_served_to_another(self):
         self.search("fr")
+        asked_once = self.connector.search_page.call_count
         self.search("en")
 
-        self.assertEqual(self.connector.search_page.call_count, 2)
+        self.assertEqual(self.connector.search_page.call_count, 2 * asked_once)
