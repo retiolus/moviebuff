@@ -111,10 +111,25 @@ class SearchDepthTests(TestCase):
         self.assertContains(response, "data-page-sentinel")
         self.assertEqual(self.pages_asked(), [1])
 
-    def test_the_heading_counts_what_tmdb_holds_within_reach(self):
+    def test_the_heading_counts_only_what_has_been_read_while_more_remains(self):
         response = self.get()
 
-        self.assertContains(response, f"{MAX_TMDB_PAGES * 20} results")
+        self.assertContains(response, "At least 20 results")
+        self.assertNotContains(response, f"{MAX_TMDB_PAGES * 20} results")
+
+    def test_people_tmdb_counts_are_never_announced_as_results(self):
+        """ "amelie" announced a hundred results and showed fifteen."""
+        self.connector.search_page.side_effect = lambda endpoint, query, page=1, **_: {
+            "results": [{"media_type": "person", "id": page * 100 + n} for n in range(19)]
+            + [{"media_type": "movie", "id": page, "title": f"Amelie {page}"}],
+            "total_pages": 41,
+            "total_results": 820,
+        }
+
+        response = self.get()
+
+        self.assertContains(response, "5 results")
+        self.assertNotContains(response, "At least")
 
     def test_a_short_answer_is_counted_exactly(self):
         self.total_pages = 1

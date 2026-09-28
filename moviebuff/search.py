@@ -198,7 +198,10 @@ def search(request):
             "next_page_url": next_page_url,
             "query": query,
             "active_type": kind or "all",
-            "result_count": found.total,
+            # Exact once everything within reach has been read; until then, only
+            # what has been — never a figure TMDB counts people into.
+            "result_count": len(results),
+            "result_count_is_exact": not found.more,
             "members": _members(request, query, kind, page_obj.number),
         },
     )

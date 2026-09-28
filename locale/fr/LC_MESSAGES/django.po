@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-28 06:46+0200\n"
+"POT-Creation-Date: 2026-09-28 06:51+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -2475,6 +2475,13 @@ msgid ""
 msgstr ""
 "Commencez par # pour lire ce qui est classé sous un mot — <code>#movie</"
 "code>, <code>#watched</code>."
+
+#: moviebuff/templates/moviebuff/search_results.html
+#, python-format
+msgid "At least %(counter)s result"
+msgid_plural "At least %(counter)s results"
+msgstr[0] "Au moins %(counter)s résultat"
+msgstr[1] "Au moins %(counter)s résultats"
 
 #: moviebuff/templates/moviebuff/search_results.html
 #, python-format
