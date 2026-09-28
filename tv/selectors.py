@@ -9,6 +9,7 @@ from django.db.models import Count, F, Max, Q
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
+from fedi.audience import PUBLIC_AUDIENCE
 from fedi.services.tv import episode_code
 from moviebuff.shelf_rows import asks_before_retracting
 
@@ -693,7 +694,8 @@ def remote_rating(subject):
     """
     return _average(
         _values_per_grader(
-            FediRemoteTvReview.objects.all(),
+            # Public grades only, as on a film's page.
+            FediRemoteTvReview.objects.filter(audience=PUBLIC_AUDIENCE),
             subject,
             grader="remote_actor_id",
             recency=("published", "pk"),
@@ -1026,7 +1028,9 @@ def remote_reviews(subject):
     grade weighs on :func:`remote_rating`, which is where a page says grades.
     """
     return (
-        FediRemoteTvReview.objects.filter(**{subject_field(subject): subject})
+        FediRemoteTvReview.objects.filter(
+            audience=PUBLIC_AUDIENCE, **{subject_field(subject): subject}
+        )
         .exclude(review="")
         .select_related("remote_actor")
     )
@@ -1044,7 +1048,7 @@ def remote_ratings(actor, show_ids):
     if not show_ids:
         return {}
     rows = _graded_rows(
-        FediRemoteTvReview.objects.filter(remote_actor=actor).filter(
+        FediRemoteTvReview.objects.filter(remote_actor=actor, audience=PUBLIC_AUDIENCE).filter(
             Q(show_id__in=show_ids)
             | Q(season__show_id__in=show_ids)
             | Q(episode__season__show_id__in=show_ids)

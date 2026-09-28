@@ -149,6 +149,7 @@ class PeersAreFoldedTheSameWayTests(TestCase):
     def mark(self, subject, rating, ap_id, *, published=NOW):
         field = "episode" if isinstance(subject, TvEpisode) else "season"
         FediRemoteTvReview.objects.create(
+            audience="public",
             ap_id=ap_id,
             remote_actor=self.actor,
             rating=rating,
@@ -264,6 +265,7 @@ class APeersCardAndPageAgreeTests(TestCase):
             else "show"
         )
         FediRemoteTvReview.objects.create(
+            audience="public",
             ap_id=ap_id,
             remote_actor=self.actor,
             rating=rating,
