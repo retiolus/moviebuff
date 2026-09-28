@@ -20,11 +20,12 @@ one a scripted send cannot find.
 it, the page asks for itself again every two seconds and puts in the thread it
 gets back — which stops asking once the walk is over, because the thread it gets
 back then carries none of this. Not while the reader is writing an answer or has
-a box open to write one: redrawing would throw away what they typed.{% endcomment %}
+a box open to write one: redrawing would throw away what they typed. Nor while
+a folded spoiler is open, which a redraw would fold shut again.{% endcomment %}
 <div class="activity-thread{% if not card.thread and not full %} is-empty{% endif %}"
      {% if full and card.thread_walking %}aria-busy="true"
      hx-get="{{ request.get_full_path }}" hx-select=".activity-thread" hx-target="this" hx-swap="outerHTML"
-     hx-trigger="every 2s [document.visibilityState === 'visible' && !this.querySelector(':focus, input[type=checkbox]:checked')]"{% endif %}>
+     hx-trigger="every 2s [document.visibilityState === 'visible' && !this.querySelector(':focus, input[type=checkbox]:checked, details[open]')]"{% endif %}>
     {% if full %}
         {% if card.replies %}
         <h2 class="activity-thread-count">
@@ -57,6 +58,12 @@ a box open to write one: redrawing would throw away what they typed.{% endcommen
     {% endif %}
 
     {% if card.thread %}
+    {% comment %}Answers to a post past the reader's episode talk about the same
+    episode, so they are folded with it, under one line for the lot.{% endcomment %}
+    {% if card.spoiler %}
+    <details class="activity-spoiler">
+        {% include 'moviebuff/partials/spoiler_summary.html' with spoiler=card.spoiler %}
+    {% endif %}
     <ol class="activity-thread-list">
         {% for reply in card.thread %}
             {% if full %}
@@ -66,6 +73,9 @@ a box open to write one: redrawing would throw away what they typed.{% endcommen
             {% endif %}
         {% endfor %}
     </ol>
+    {% if card.spoiler %}
+    </details>
+    {% endif %}
     {% endif %}
 
     {% if full and card.thread_next %}

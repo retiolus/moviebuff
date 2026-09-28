@@ -37,6 +37,7 @@ from fedi.selectors import (
     replies_under,
 )
 from fedi.services.webfinger import ServerUnreachable, discover_actor
+from fedi.spoilers import guard
 from fedi.utils import AP_CONTEXT, ap_actor, enqueue_fanout
 from fedi.utils_remote import (
     local_movie_id,
@@ -485,6 +486,7 @@ def _activity_page(request, actor, *, include_followers: bool, shelf: str = ""):
                 reactions=reactions.get(obj.get("id")),
             )
         )
+    guard(activities, request.user)
     return page_obj, next_page_url, activities
 
 

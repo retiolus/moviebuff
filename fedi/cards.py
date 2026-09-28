@@ -538,6 +538,7 @@ def _tv_card(
         # episode.
         show_href = show.get_absolute_url()
         poster = show.poster_url_card
+        show_id = show.id
     else:
         said = note_subject(obj)
         level = said["level"]
@@ -554,6 +555,7 @@ def _tv_card(
         # A series this server does not hold has no page here for its name to
         # open; the one address the note gives serves for both.
         show_href = ""
+        show_id = None
         # As a film's card does it: a catalogue hangs the cover on the work its
         # ``tag`` names rather than attaching it to the post.
         poster = _attachment_url(obj) or tag_image(obj)
@@ -598,6 +600,10 @@ def _tv_card(
         "href": href,
         # Where the name goes, when that is not where the subject goes.
         "show_href": show_href,
+        # Which of this server's series it is about, for the spoiler guard to
+        # read the reader's place in; none when the series is not held here,
+        # since nobody here can be watching one we do not have.
+        "show_id": show_id,
         "poster": poster,
         "rating": rating,
         "review": review,

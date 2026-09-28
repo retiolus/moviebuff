@@ -1,0 +1,19 @@
+{% load i18n %}
+{% comment %}
+The line a folded spoiler is read behind. Takes `spoiler`, as `fedi.spoilers.guard`
+puts it on a card: where the reader is in the series, or nothing when they have
+not started it.
+
+It says why the words are hidden and how far the reader got, so they can tell
+at a glance whether the post is one episode ahead or a whole season.
+{% endcomment %}
+<summary class="spoiler-summary">
+    <i class="bi bi-eye-slash" aria-hidden="true"></i>
+    {% if spoiler.at %}
+        {% blocktranslate with at=spoiler.at trimmed %}Spoiler — you are at {{ at }}{% endblocktranslate %}
+    {% else %}
+        {% translate "Spoiler — you have not started this series" %}
+    {% endif %}
+    <span class="spoiler-show">{% translate "Show" %}</span>
+    <span class="spoiler-hide">{% translate "Hide" %}</span>
+</summary>

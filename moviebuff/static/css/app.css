@@ -470,6 +470,34 @@ a.activity-chip:focus-visible {
    would otherwise hang a margin off the bottom of the card. */
 .activity-review > :last-child { margin-bottom: 0; }
 
+/* Words past the episode the reader has reached, folded under one line. The
+   line is a control and looks like one; the words, once shown, read as they
+   would have unfolded. */
+.activity-spoiler > .spoiler-summary {
+    display: flex;
+    align-items: center;
+    gap: .4rem;
+    padding: .35rem .6rem;
+    border: 1px dashed var(--bs-border-color);
+    border-radius: var(--bs-border-radius);
+    color: var(--bs-secondary-color);
+    font-size: .875rem;
+    cursor: pointer;
+    list-style: none;
+}
+.activity-spoiler > .spoiler-summary::-webkit-details-marker { display: none; }
+.activity-spoiler > .spoiler-summary:focus-visible {
+    outline: 2px solid var(--bs-primary);
+    outline-offset: 2px;
+}
+.spoiler-summary .spoiler-show,
+.spoiler-summary .spoiler-hide { margin-left: auto; color: var(--bs-link-color); }
+.spoiler-summary .spoiler-hide,
+.activity-spoiler[open] > .spoiler-summary .spoiler-show { display: none; }
+.activity-spoiler[open] > .spoiler-summary .spoiler-hide { display: inline; }
+.activity-spoiler[open] > .spoiler-summary { margin-bottom: .5rem; }
+.activity-thread .activity-spoiler { margin: .5rem .75rem; }
+
 /* A post and the conversation under it are one entry in a feed, so the space
    between entries belongs to the pair rather than to the card. */
 .activity-entry { margin-bottom: 1rem; }

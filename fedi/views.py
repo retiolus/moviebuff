@@ -106,6 +106,7 @@ from .services.standings import shelf_items
 from .services.threads import ask_for_thread, thread_walking
 from .services.tv import WIRE_TO_SHELF_STATE
 from .shelves import peer_shelves
+from .spoilers import guard
 from .tasks import (
     _queue,
     process_inbox_activity,
@@ -313,6 +314,7 @@ def _feed_cards(request, rows) -> list:
                 answering=answered.get(note_id),
             )
         )
+    guard(activities, request.user)
     return activities
 
 
@@ -605,6 +607,7 @@ def remote_profile(request, actor_host, username):
                 answering=answered.get(note_id),
             )
         )
+    guard(activities, request.user)
 
     context = {
         "remote_actor": remote_actor,
@@ -1878,13 +1881,15 @@ def remote_note(request, activity_id):
     # The walk asked for above is out fetching; the page redraws the thread as
     # the answers come in rather than leaving them for the next visit.
     card["thread_walking"] = thread_walking(note_id)
+    answered_card = _answered_card(obj)
+    guard([card, answered_card], request.user)
     return render(
         request,
         "fedi/note.html",
         {
             "card": card,
             "note_id": note_id,
-            "answered_card": _answered_card(obj),
+            "answered_card": answered_card,
         },
     )
 
@@ -1948,6 +1953,7 @@ def note_object(request, note_uuid):
     }
     context["card"]["thread_next"] = next_page
     context["card"]["thread_walking"] = thread_walking(note_id)
+    guard([context["card"], context["answered_card"]], request.user)
 
     response = render(request, "fedi/note.html", context)
     response["Vary"] = "Accept"

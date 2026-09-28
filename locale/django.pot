@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-28 21:58+0200\n"
+"POT-Creation-Date: 2026-09-28 22:03+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2218,6 +2218,23 @@ msgstr ""
 
 #: moviebuff/templates/moviebuff/partials/reply_actions.html
 msgid "Delete this reply for everyone?"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/partials/spoiler_summary.html
+#, python-format
+msgid "Spoiler — you are at %(at)s"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/partials/spoiler_summary.html
+msgid "Spoiler — you have not started this series"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/partials/spoiler_summary.html
+msgid "Show"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/partials/spoiler_summary.html
+msgid "Hide"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/partials/state_badge.html
