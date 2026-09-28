@@ -828,10 +828,10 @@ def _season_label(season):
 def _subject_label(subject):
     if isinstance(subject, TvEpisode):
         season = subject.season
-        return f"{season.show.title} · {_episode_code(subject)}"
+        return f"{season.show.display_title} · {_episode_code(subject)}"
     if isinstance(subject, TvSeason):
-        return f"{subject.show.title} · {_season_label(subject)}"
-    return subject.title
+        return f"{subject.show.display_title} · {_season_label(subject)}"
+    return subject.display_title
 
 
 def _episode_code(episode):
@@ -864,13 +864,13 @@ def _subject_trail(subject):
     if isinstance(subject, TvEpisode):
         season = subject.season
         trail += [
-            _crumb(season.show, season.show.title),
+            _crumb(season.show, season.show.display_title),
             _crumb(season, _season_label(season)),
             _crumb(subject, _episode_code(subject)),
         ]
     elif isinstance(subject, TvSeason):
         trail += [
-            _crumb(subject.show, subject.show.title),
+            _crumb(subject.show, subject.show.display_title),
             _crumb(subject, _season_label(subject)),
         ]
     else:

@@ -1,7 +1,7 @@
 {% extends 'moviebuff/base.html' %}
 {% load i18n static trail %}
 
-{% block page_title %}{{ show.title }}{% endblock %}
+{% block page_title %}{{ show.display_title }}{% endblock %}
 
 {% comment %}A show is a top-level catalogue page, and hangs off the one search
 the way a movie does — the seasons and episodes below it carry the rest of the
@@ -10,7 +10,7 @@ trail back up to here.{% endcomment %}
 {% translate "Search" as search_label %}
 {% url 'search' as search_url %}
 {% crumbs search_url search_label as ancestors %}
-{% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current=show.title %}
+{% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current=show.display_title %}
 {% endblock %}
 
 {% block head_extra %}<link href="{% static 'tv/tv.css' %}" rel="stylesheet">{% endblock %}
@@ -24,7 +24,7 @@ trail back up to here.{% endcomment %}
         <div class="ratio ratio-2x3">
           {% if show.poster_url_large %}
             <img src="{{ show.poster_url_large }}" class="img-fluid w-100 h-100 object-fit-cover rounded shadow-sm"
-                 alt="{% blocktranslate with title=show.title %}Poster of {{ title }}{% endblocktranslate %}">
+                 alt="{% blocktranslate with title=show.display_title %}Poster of {{ title }}{% endblocktranslate %}">
           {% else %}
             <div class="bg-body-secondary d-flex align-items-center justify-content-center rounded">
               <span class="small text-secondary px-2 text-center">{% translate "No poster" %}</span>
@@ -36,7 +36,7 @@ trail back up to here.{% endcomment %}
 
     <div class="col-12 col-md-8 col-lg-9">
       <h1 class="tv-title mb-3">
-        {{ show.title }}{% if show.first_air_date %}
+        {{ show.display_title }}{% if show.first_air_date %}
           <span class="tv-title-year">({{ show.first_air_date|date:'Y' }})</span>
         {% endif %}
       </h1>
@@ -44,8 +44,8 @@ trail back up to here.{% endcomment %}
       <div class="row g-4 g-lg-5">
 
         <div class="col-12 col-lg-8 order-2 order-lg-1">
-          {% if show.overview %}
-            <p class="tv-synopsis mb-0">{{ show.overview }}</p>
+          {% if show.display_overview %}
+            <p class="tv-synopsis mb-0">{{ show.display_overview }}</p>
           {% else %}
             <p class="tv-synopsis text-secondary mb-0">{% translate "No synopsis available yet." %}</p>
           {% endif %}
