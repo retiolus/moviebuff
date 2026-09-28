@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-28 22:11+0200\n"
+"POT-Creation-Date: 2026-09-28 22:14+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -3478,6 +3478,10 @@ msgstr "Votre visionnage a été enregistré."
 msgid "Your mark could not be saved, please check the form."
 msgstr ""
 "Votre marquage n'a pas pu être enregistré, veuillez vérifier le formulaire."
+
+#: tv/views.py
+msgid "Marked as a spoiler by its author"
+msgstr "Signalé comme spoiler par son auteur"
 
 #: users/forms.py
 msgid "Display name"

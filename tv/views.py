@@ -944,6 +944,9 @@ def _review_row(entry, marks, own=False):
         "watched_date": entry.watched_date,
         "rating": entry.rating,
         "review": entry.review,
+        # The author's own word that it gives the episode away, which folds it
+        # for everybody else whatever they have seen.
+        "warning": _("Marked as a spoiler by its author") if entry.spoiler and not own else "",
         "own": own,
         **marks.get(note_address(entry), NO_MARKS),
     }

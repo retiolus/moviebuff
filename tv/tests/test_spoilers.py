@@ -4,12 +4,13 @@ from datetime import timedelta
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
+from fedi.models import FediActivity
 from tv.models import TvEpisode, TvSeason, TvShow, TvWatch
-from tv.services import quick_watch, set_progress, set_watchlist
+from tv.services import quick_watch, set_progress, set_watched, set_watchlist
 from tv.spoilers import positions
 
 
@@ -180,3 +181,61 @@ class ReviewMarkedAsSpoilerTests(TestCase):
         response = self.client.get(reverse("tv_log", args=["season", self.season.id]))
 
         self.assertRegex(response.content.decode(), r'<input[^>]*name="spoiler"[^>]*checked')
+
+
+@override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
+class SpoilerOnTheWireTests(TestCase):
+    """A review its author marked as a spoiler travels under a content warning."""
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_user("alice", password="pwd")
+        self.show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
+        self.season = TvSeason.objects.create(show=self.show, season_number=1)
+        self.episode = TvEpisode.objects.create(season=self.season, episode_number=9)
+
+    def note(self):
+        activity = FediActivity.objects.filter(actor=self.user.fediactor).latest("created_at")
+        return activity.payload["object"], activity
+
+    def test_the_note_is_folded_under_what_it_spoils(self):
+        set_watched(self.user, self.episode, review="Walt!", spoiler=True)
+
+        note, activity = self.note()
+        self.assertEqual(note["summary"], "Spoiler: Breaking Bad S01E09")
+        self.assertIs(note["sensitive"], True)
+        self.assertEqual(activity.payload["@context"][1]["sensitive"], "as:sensitive")
+
+    def test_a_review_not_marked_carries_no_warning(self):
+        set_watched(self.user, self.episode, review="Walt!")
+
+        note, _activity = self.note()
+        self.assertNotIn("summary", note)
+        self.assertNotIn("sensitive", note)
+
+    def test_unticking_the_box_updates_the_note_without_its_warning(self):
+        set_watched(self.user, self.episode, review="Walt!", spoiler=True)
+        watch = TvWatch.objects.get(user=self.user, episode=self.episode)
+
+        watch.spoiler = False
+        watch.save()
+
+        note, activity = self.note()
+        self.assertEqual(activity.type, "Update")
+        self.assertNotIn("summary", note)
+
+    def test_other_readers_see_it_folded_on_the_episode_page(self):
+        set_watched(self.user, self.episode, review="Walt!", spoiler=True)
+        get_user_model().objects.create_user("bob", password="pwd")
+        self.client.login(username="bob", password="pwd")
+
+        response = self.client.get(self.episode.get_absolute_url())
+
+        self.assertContains(response, "Marked as a spoiler by its author")
+
+    def test_the_author_reads_their_own_review_open(self):
+        set_watched(self.user, self.episode, review="Walt!", spoiler=True)
+        self.client.login(username="alice", password="pwd")
+
+        response = self.client.get(self.episode.get_absolute_url())
+
+        self.assertNotContains(response, "Marked as a spoiler by its author")

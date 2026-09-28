@@ -23,6 +23,11 @@ A viewing logged here is an ordinary post — it travels, and it stays yours.
 - **Films and series in one place.** Shows, seasons and episodes are catalogued
   from TMDB the way films are, and progress is derived from what you ticked off.
   There is no separate TV section: one search, one profile, one set of shelves.
+- **Series without spoilers.** What people say about an episode past the one
+  you reached — on a series you are watching or mean to watch — is folded under a
+  line saying where you are, with the episode's name and the replies under it.
+  One click opens it; a switch in Settings turns the guard off. An author can
+  mark their own review as a spoiler, and it travels as a content warning.
 - **One search box for everything.** It suggests titles as you type. A title
   is looked up on TMDB in the reader's language — films and series asked apart
   and merged — read as far as they scroll and kept ten minutes for the next
