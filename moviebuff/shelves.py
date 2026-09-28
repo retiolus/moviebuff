@@ -20,7 +20,7 @@ from operator import itemgetter
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
-from movies.models import Watchlist
+from movies.models import Watched, Watchlist
 from movies.selectors import watched_movies
 from tv.selectors import (
     episode_totals,
@@ -360,3 +360,39 @@ def watchlist_cards(user):
         for show, when in marks
     ]
     return _newest_first(cards)
+
+
+def marks_on(user, cards) -> dict[tuple[str, int], set[str]]:
+    """Say which of a member's shelves each catalogue hit already sits on.
+
+    Keyed ``(kind, tmdb_id)``, the way a search result names a title before it
+    has ever been opened here, so a hit this server has never held is simply on
+    none. A series reads the same shelves its member's page does — given up is
+    on neither of the first two — and a film has no middle, so no "watching".
+    """
+    marks: dict[tuple[str, int], set[str]] = {}
+    if not user.is_authenticated:
+        return marks
+    movie_ids = [card["tmdb_id"] for card in cards if card["kind"] == "movie"]
+    if movie_ids:
+        for tmdb_id in Watched.objects.filter(user=user, movie__tmdb_id__in=movie_ids).values_list(
+            "movie__tmdb_id", flat=True
+        ):
+            marks.setdefault(("movie", tmdb_id), set()).add(WATCHED)
+        for tmdb_id in (
+            Watchlist.objects.live()
+            .filter(user=user, movie__tmdb_id__in=movie_ids)
+            .values_list("movie__tmdb_id", flat=True)
+        ):
+            marks.setdefault(("movie", tmdb_id), set()).add(WATCHLIST)
+    show_ids = {card["tmdb_id"] for card in cards if card["kind"] == "tv"}
+    if show_ids:
+        for shelf, shows in (
+            (WATCHED, watched_shows(user)),
+            (WATCHING, watching_shows(user)),
+            (WATCHLIST, watchlist_shows(user)),
+        ):
+            for show, _when in shows:
+                if show.tmdb_id in show_ids:
+                    marks.setdefault(("tv", show.tmdb_id), set()).add(shelf)
+    return marks

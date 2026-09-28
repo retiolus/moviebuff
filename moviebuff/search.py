@@ -24,6 +24,7 @@ from django.utils.translation import gettext as _
 from fedi.services.links import page_for_address
 from moviebuff import catalogue_search
 from moviebuff.pagination import continuation, page_number, page_of, paged_render
+from moviebuff.shelves import marks_on
 from moviebuff.throttle import client_address, within_budget
 from movies.models import Movie
 from movies.services import attach_extras
@@ -169,6 +170,11 @@ def search(request):
     # for the movies on the ten results about to be shown — never for a page
     # nobody has scrolled to, and never for a show, which has neither to give.
     _attach_movie_extras(page_obj.object_list)
+    # Where the reader already has each one, so a title they logged last year
+    # does not read as a stranger in the list.
+    marks = marks_on(request.user, page_obj.object_list)
+    for card in page_obj.object_list:
+        card["marks"] = marks.get((card["kind"], card["tmdb_id"]), set())
     return paged_render(
         request,
         "moviebuff/search_results.html",

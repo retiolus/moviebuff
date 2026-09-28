@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-27 22:50+0200\n"
+"POT-Creation-Date: 2026-09-28 06:43+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1028,6 +1028,7 @@ msgstr ""
 
 #: imports/templates/imports/components/item_row.html
 #: moviebuff/templates/moviebuff/components/profile_tabs.html
+#: moviebuff/templates/moviebuff/components/search_result_rows.html
 msgid "Watching"
 msgstr ""
 
@@ -1868,6 +1869,16 @@ msgid "Nobody has rated this yet."
 msgstr ""
 
 #: moviebuff/templates/moviebuff/components/search_result_rows.html
+msgctxt "search result mark"
+msgid "Watched"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/search_result_rows.html
+#: movies/templates/movies/movie_details.html
+msgid "In your watchlist"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/search_result_rows.html
 #, python-format
 msgid "Original title: %(original_title)s"
 msgstr ""
@@ -2559,10 +2570,6 @@ msgstr[1] ""
 
 #: movies/templates/movies/movie_details.html
 msgid "You have not logged this movie"
-msgstr ""
-
-#: movies/templates/movies/movie_details.html
-msgid "In your watchlist"
 msgstr ""
 
 #: movies/templates/movies/movie_details.html
