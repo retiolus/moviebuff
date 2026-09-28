@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 
 from fedi.services.tv import episode_code
 
-from .models import TvProgress, TvWatch, TvWatchlist
+from .models import TvEpisode, TvProgress, TvSeason, TvWatch, TvWatchlist
 
 SPECIALS = 0
 
@@ -100,3 +100,26 @@ def positions(user) -> dict[int, Position]:
     for show_id, season in done:
         found[show_id].seasons_done.add(season)
     return found
+
+
+def spoiler_on(user, subject) -> dict:
+    """Return where ``user`` stands, when what is said about ``subject`` is past them.
+
+    Empty when it is not, when the subject is a whole series, or when they asked
+    to read everything. The shape a card's ``spoiler`` has, so the line above
+    folded words is drawn from one template wherever it is.
+    """
+    profile = getattr(user, "userprofile", None) if user.is_authenticated else None
+    if not getattr(profile, "hides_spoilers", False):
+        return {}
+    if isinstance(subject, TvEpisode):
+        show_id = subject.season.show_id
+        season, episode = subject.season.season_number, subject.episode_number
+    elif isinstance(subject, TvSeason):
+        show_id, season, episode = subject.show_id, subject.season_number, None
+    else:
+        return {}
+    position = positions(user).get(show_id)
+    if position is None or not position.is_behind(season, episode):
+        return {}
+    return {"at": position.label}

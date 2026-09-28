@@ -84,6 +84,7 @@ from .services import (
     tv_ratings_fetch,
     unmark_watched,
 )
+from .spoilers import spoiler_on
 
 _LEVELS = {"show": TvShow, "season": TvSeason, "episode": TvEpisode}
 
@@ -918,8 +919,9 @@ def _reviews(request, subject, circle):
     # a review is a post, and the rows offer what a post offers.
     marks = marks_for([note_address(entry) for entry in own + written], acting_actor(request))
     here, _away = followed_places(circle)
+    spoiler = spoiler_on(request.user, subject)
     return [_review_row(entry, marks, own=True) for entry in own] + led_by(
-        [_review_row(entry, marks) for entry in written],
+        [{**_review_row(entry, marks), "spoiler": spoiler} for entry in written],
         here,
         lambda row: row["user"].username,
     )
@@ -1043,6 +1045,7 @@ def _remote_reviews(request, subject, circle):
     """
     reviews = list(remote_reviews(subject))
     marks = marks_for((review.ap_id for review in reviews), acting_actor(request))
+    spoiler = spoiler_on(request.user, subject)
     rows = []
     for review in reviews:
         actor = review.remote_actor
@@ -1066,6 +1069,7 @@ def _remote_reviews(request, subject, circle):
                 "review": review.review,
                 "date": review.published,
                 "state": WIRE_STATE_DISPLAY.get(review.watch_state, ""),
+                "spoiler": spoiler,
                 **marks.get(review.ap_id, NO_MARKS),
             }
         )

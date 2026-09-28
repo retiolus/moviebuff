@@ -7,7 +7,7 @@ from django.contrib.auth.models import AnonymousUser
 from django.test import TestCase
 from django.utils import timezone
 
-from tv.models import TvEpisode, TvSeason, TvShow
+from tv.models import TvEpisode, TvSeason, TvShow, TvWatch
 from tv.services import quick_watch, set_progress, set_watchlist
 from tv.spoilers import positions
 
@@ -99,3 +99,38 @@ class PositionsTests(TestCase):
 
     def test_a_guest_is_guarded_on_nothing(self):
         self.assertEqual(positions(AnonymousUser()), {})
+
+
+class SubjectPageSpoilerTests(TestCase):
+    """The reviews on an episode's own page are folded for a reader not there yet."""
+
+    def setUp(self):
+        self.reader = get_user_model().objects.create_user("alice", password="pwd")
+        self.writer = get_user_model().objects.create_user("bob", password="pwd")
+        self.show = TvShow.objects.create(tmdb_id=1399, title="Game of Thrones")
+        self.season = TvSeason.objects.create(show=self.show, season_number=1, episode_count=10)
+        self.first = TvEpisode.objects.create(season=self.season, episode_number=1)
+        self.ninth = TvEpisode.objects.create(season=self.season, episode_number=9)
+        TvWatch.objects.create(
+            user=self.writer, episode=self.ninth, watched_date=timezone.now(), review="Ned!"
+        )
+        self.client.login(username="alice", password="pwd")
+
+    def page(self):
+        return self.client.get(self.ninth.get_absolute_url())
+
+    def test_a_review_of_an_episode_ahead_is_folded(self):
+        quick_watch(self.reader, self.first)
+
+        response = self.page()
+
+        self.assertContains(response, '<details class="activity-spoiler mb-1">')
+        self.assertContains(response, "S01E01")
+
+    def test_a_review_of_an_episode_behind_is_open(self):
+        quick_watch(self.reader, self.ninth)
+
+        self.assertNotContains(self.page(), "activity-spoiler")
+
+    def test_a_reader_who_follows_nothing_of_the_series_reads_it_open(self):
+        self.assertNotContains(self.page(), "activity-spoiler")
