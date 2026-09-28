@@ -1008,9 +1008,20 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
     .app-navbar > .container { flex-wrap: nowrap; }
 }
 
+/* Bootstrap's glow would ring the field and leave out the icon joined to it, so
+   it goes, and the ring is drawn around the pair instead. It has to be drawn:
+   without it, the only sign a keyboard had reached the field was its border
+   turning a pale blue, well under the 3:1 a focus indicator needs (WCAG
+   1.4.11). The primary colour on the bar clears it in both themes. */
 .app-navbar-search .form-control:focus,
 .app-navbar-search .form-control:focus + .input-group-text {
     box-shadow: none;
+}
+
+.app-navbar-search .input-group:focus-within {
+    outline: 2px solid var(--bs-primary);
+    outline-offset: 1px;
+    border-radius: var(--bs-border-radius-sm);
 }
 
 .app-avatar { object-fit: cover; }
