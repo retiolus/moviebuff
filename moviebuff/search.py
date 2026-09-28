@@ -18,6 +18,7 @@ in a movie's directors and other titles; a show carries neither.
 import requests
 from django.contrib import messages
 from django.shortcuts import redirect, render
+from django.utils.translation import get_language
 from django.utils.translation import gettext as _
 
 from fedi.services.links import page_for_address
@@ -194,6 +195,11 @@ def _find(request, query, kind) -> catalogue_search.Found:
             kind,
             wanted=page_number(request) * RESULTS_PER_PAGE,
             spend=spend,
+            # TMDB answers in English unless told otherwise, so a French reader
+            # was shown "Amélie" and an English summary for a film they know by
+            # its French title. It searches every translation either way; this
+            # only says which one to show.
+            language=get_language(),
         )
     except (requests.RequestException, ValueError):
         messages.error(request, _("Search is unavailable right now. Please try again."))
