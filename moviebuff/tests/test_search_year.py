@@ -80,7 +80,12 @@ class SearchByYearTests(TestCase):
 
         self.assertEqual(
             self.asked(),
-            [("movie", "dune", 2021), ("tv", "dune", 2021), ("multi", "dune 2021", None)],
+            [
+                ("movie", "dune", 2021),
+                ("tv", "dune", 2021),
+                ("movie", "dune 2021", None),
+                ("tv", "dune 2021", None),
+            ],
         )
 
     def test_a_series_is_found_by_the_year_it_started(self):
@@ -91,7 +96,7 @@ class SearchByYearTests(TestCase):
         self.assertContains(response, reverse("tv_tmdb_redirect", args=[90228]))
 
     def test_a_year_that_belongs_to_the_title_still_finds_it(self):
-        self.answers[("multi", "wonder woman 1984", None)] = [WONDER_WOMAN_1984]
+        self.answers[("movie", "wonder woman 1984", None)] = [WONDER_WOMAN_1984]
 
         response = self.search("wonder woman 1984")
 
@@ -99,7 +104,7 @@ class SearchByYearTests(TestCase):
 
     def test_what_both_questions_find_is_shown_once(self):
         self.answers[("movie", "dune", 2021)] = [DUNE_2021]
-        self.answers[("multi", "dune 2021", None)] = [{**DUNE_2021, "media_type": "movie"}]
+        self.answers[("movie", "dune 2021", None)] = [DUNE_2021]
 
         response = self.search("dune 2021")
 

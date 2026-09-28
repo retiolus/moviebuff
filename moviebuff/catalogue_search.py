@@ -135,9 +135,15 @@ def split_year(query) -> tuple[str, int | None]:
 
 @dataclass(frozen=True)
 class _Stream:
-    """One endpoint asked one question, read a page at a time."""
+    """One question, asked of one or more endpoints and read a round at a time.
 
-    endpoint: str
+    A round is the same page of every endpoint the stream asks, merged by
+    popularity: page 1 of the films and page 1 of the series, then both page
+    2s. Each round is always the same for the same words, so a hit never moves
+    from one screenful to another as the reader scrolls on.
+    """
+
+    endpoints: tuple[str, ...]
     query: str
     year: int | None = None
 
@@ -145,56 +151,63 @@ class _Stream:
 def _streams(query, kind) -> list[_Stream]:
     """Say which questions answer a search, in the order their hits are shown.
 
+    An unnarrowed search asks the films and the series endpoints apart rather
+    than the blended one: the blended one also answers with people, which this
+    search leaves out, and they could be most of what it read — "amelie" was
+    fifteen titles in a hundred answers. Asked apart, every answer is a title.
+
     A query ending on a year is first asked as the title it names, narrowed to
-    that year — over the films and the series endpoints, since the blended one
-    takes no year — and then as it was typed, because the number may belong to
-    the title ("Wonder Woman 1984"). Whatever both find is shown once.
+    that year, and then as it was typed, because the number may belong to the
+    title ("Wonder Woman 1984"). Whatever both find is shown once.
     """
-    typed = _Stream(kind or "multi", query)
+    endpoints = (kind,) if kind else KEPT_KINDS
+    typed = _Stream(endpoints, query)
     words, year = split_year(query)
     if year is None:
         return [typed]
-    kinds = [kind] if kind else list(KEPT_KINDS)
-    return [*(_Stream(k, words, year) for k in kinds), typed]
+    return [_Stream(endpoints, words, year), typed]
 
 
 def find(query, kind=None, *, wanted, spend, language=None) -> Found:
     """Read the search until ``wanted`` hits are in hand, or there are no more.
 
-    A narrowed endpoint's hits are tagged with the kind they came from, so that
+    Each hit is tagged with the kind of the endpoint it came from, so that
     every path hands back the same shape.
     """
     found = Found()
     seen = set()
     streams = _streams(query, kind)
     for index, stream in enumerate(streams):
+        last_round = index == len(streams) - 1
         page = 1
-        while True:
-            try:
-                answer = tmdb_page(
-                    stream.endpoint,
-                    stream.query,
-                    page,
-                    year=stream.year,
-                    language=language,
-                    spend=spend,
-                )
-            except OutOfBudget:
-                found.cut_short = True
-                return found
-            for hit in answer["results"]:
-                if stream.endpoint != "multi":
-                    hit = {**hit, "media_type": stream.endpoint}
-                key = (hit.get("media_type"), hit.get("id"))
-                if key[0] in KEPT_KINDS and key not in seen:
+        open_endpoints = list(stream.endpoints)
+        while open_endpoints:
+            this_round = []
+            for endpoint in list(open_endpoints):
+                try:
+                    answer = tmdb_page(
+                        endpoint,
+                        stream.query,
+                        page,
+                        year=stream.year,
+                        language=language,
+                        spend=spend,
+                    )
+                except OutOfBudget:
+                    found.cut_short = True
+                    return found
+                this_round += [{**hit, "media_type": endpoint} for hit in answer["results"]]
+                if page >= min(answer["total_pages"], MAX_TMDB_PAGES):
+                    open_endpoints.remove(endpoint)
+            # Sorted is stable: hits as popular as each other keep TMDB's order.
+            for hit in sorted(this_round, key=_popularity, reverse=True):
+                key = (hit["media_type"], hit.get("id"))
+                if key not in seen:
                     seen.add(key)
                     found.hits.append(hit)
-            exhausted = page >= min(answer["total_pages"], MAX_TMDB_PAGES)
-            if len(found.hits) >= wanted and not (exhausted and index == len(streams) - 1):
+            if len(found.hits) >= wanted and (open_endpoints or not last_round):
                 found.more = True
                 return found
-            if exhausted:
-                break
             page += 1
     return found
 
