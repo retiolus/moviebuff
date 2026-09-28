@@ -286,7 +286,9 @@ class EpisodeTests(IngestTestCase):
         self.show = TvShow.objects.create(tmdb_id=1399, title="Game of Thrones")
         # Two episodes and a count that matches them, so that nothing here goes
         # looking for a season TMDB would have to answer for.
-        self.season = TvSeason.objects.create(show=self.show, season_number=1, episode_count=2)
+        self.season = TvSeason.objects.create(
+            show=self.show, season_number=1, episode_count=2, translations={}
+        )
         self.first = TvEpisode.objects.create(season=self.season, episode_number=1)
         self.second = TvEpisode.objects.create(season=self.season, episode_number=2)
 
@@ -324,7 +326,9 @@ class SeriesTakeBackTests(IngestTestCase):
     def setUp(self):
         super().setUp()
         self.show = TvShow.objects.create(tmdb_id=1399, title="Game of Thrones")
-        self.season = TvSeason.objects.create(show=self.show, season_number=1, episode_count=2)
+        self.season = TvSeason.objects.create(
+            show=self.show, season_number=1, episode_count=2, translations={}
+        )
         self.first = TvEpisode.objects.create(season=self.season, episode_number=1)
         self.second = TvEpisode.objects.create(season=self.season, episode_number=2)
 
