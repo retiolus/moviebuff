@@ -52,7 +52,6 @@ from .services.tv import (
     show_of,
     stands_of,
     tv_reference,
-    tv_subject_label,
     watch_state_of,
     watched_spans_of,
 )
@@ -359,6 +358,22 @@ def _attachment_url(obj: dict) -> str:
     return ""
 
 
+def _display_label(subject, level, show) -> str:
+    """Return the one-line name of a TV subject in the reader's language.
+
+    The page's twin of :func:`fedi.services.tv.tv_subject_label`, which names
+    the subject on the wire and must not change with whoever reads it.
+    """
+    if level == "show":
+        return show.display_title
+    if level == "season":
+        name = subject.display_name or f"Season {subject.season_number}"
+        return f"{show.display_title} — {name}"
+    episode_tag = episode_code(subject.season.season_number, subject.episode_number)
+    label = f"{show.display_title} {episode_tag}"
+    return f"{label} — {subject.display_name}" if subject.display_name else label
+
+
 def build_card(
     obj: dict,
     *,
@@ -416,12 +431,15 @@ def build_card(
     if movie:
         released = release_date_of(movie)
         year = released.year if released else None
-        titled = f"{movie.title} ({year})" if year else movie.title
+        # Named as this server's catalogue names it, in the reader's language —
+        # not in whatever language the note was written in.
+        name = movie.display_title
+        titled = f"{name} ({year})" if year else name
         # A movie held but not yet enriched carries no title of its own; the
         # peer's name for it keeps the card's link to our page from rendering
         # blank, which is the only thing that would send the reader off-site.
         headline = titled or tag_name
-        title = movie.title or tag_name
+        title = name or tag_name
         details = _movie_details(movie)
         href = movie_page
     else:
@@ -506,11 +524,11 @@ def _tv_card(
         show = show_of(subject, level)
         # A subject held but not yet enriched carries no title; fall back to the
         # peer's name so the card's link to our page is never blank.
-        headline = tv_subject_label(subject, level) or tag_name
+        headline = _display_label(subject, level, show) or tag_name
         # The series is what the card names, at every level: a season of
         # Severance is Severance, and which season it was is stated beside the
         # title rather than folded into it.
-        title = show.title or tag_name
+        title = show.display_title or tag_name
         year = show.first_air_date.year if show.first_air_date else None
         details = _tv_details(subject, level, show)
         href = local_href = subject.get_absolute_url()
