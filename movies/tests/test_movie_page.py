@@ -158,6 +158,7 @@ class MoviePageTests(TestCase):
             host="peer.example",
         )
         FediRemoteReview.objects.create(
+            audience="public",
             ap_id="https://peer.example/notes/1",
             remote_actor=actor,
             movie=self.movie,
@@ -178,6 +179,7 @@ class MoviePageTests(TestCase):
             id="https://peer.example/users/dana", username="dana", host="peer.example"
         )
         FediRemoteReview.objects.create(
+            audience="public",
             ap_id="https://peer.example/notes/2",
             remote_actor=actor,
             movie=self.movie,
@@ -457,6 +459,7 @@ class TheBlockOfAccountsYouFollowTests(TestCase):
                 host="peer.example",
             )
             FediRemoteReview.objects.create(
+                audience="public",
                 ap_id=f"https://peer.example/notes/{username}",
                 remote_actor=actor,
                 movie=self.movie,
@@ -566,6 +569,7 @@ class ReviewsArriveAScreenfulAtATimeTests(TestCase):
         )
         for n in range(REVIEWS_PER_PAGE + 2):
             FediRemoteReview.objects.create(
+                audience="public",
                 ap_id=f"https://peer.example/notes/{n}",
                 remote_actor=actor,
                 movie=self.movie,

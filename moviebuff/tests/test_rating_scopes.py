@@ -74,6 +74,7 @@ class RatingScopesOnAFilmTests(TestCase):
     def test_the_page_carries_the_three_figures(self):
         Watched.objects.create(user=self.alice, movie=self.movie, rating=3.0, watched_date=WHEN)
         FediRemoteReview.objects.create(
+            audience="public",
             ap_id="https://peer.example/notes/1",
             remote_actor=self.actor,
             movie=self.movie,

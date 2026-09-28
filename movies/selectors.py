@@ -2,6 +2,7 @@
 
 from django.db.models import Avg, Count, F, OuterRef, Subquery
 
+from fedi.audience import PUBLIC_AUDIENCE
 from fedi.models import FediRemoteReview
 from moviebuff.shelf_rows import asks_before_retracting
 
@@ -108,6 +109,7 @@ def _latest_remote_per_actor(movie):
             movie=movie,
             rating__isnull=False,
             remote_actor=OuterRef("remote_actor"),
+            audience=PUBLIC_AUDIENCE,
         )
         # A note without a published date sorts last rather than winning by
         # default, which is what a NULL does in a plain descending order.
@@ -121,10 +123,12 @@ def federated_reviews(movie):
 
     Held to the rule :func:`movie_reviews` holds members to: a review is
     something written. A note carrying nothing but a grade is a rating, and the
-    page already says it where it says ratings — in the peers' average.
+    page already says it where it says ratings — in the peers' average. Public
+    ones only: a film's page is read by anyone, and a review written for its
+    author's followers reached this server for them.
     """
     return (
-        FediRemoteReview.objects.filter(movie=movie)
+        FediRemoteReview.objects.filter(movie=movie, audience=PUBLIC_AUDIENCE)
         .exclude(review="")
         .select_related("remote_actor")
     )
@@ -138,7 +142,10 @@ def federated_rating(movie):
     server — accounts nobody here follows are not in it.
     """
     stats = FediRemoteReview.objects.filter(
-        movie=movie, rating__isnull=False, pk=_latest_remote_per_actor(movie)
+        movie=movie,
+        rating__isnull=False,
+        audience=PUBLIC_AUDIENCE,
+        pk=_latest_remote_per_actor(movie),
     ).aggregate(average=Avg("rating"), count=Count("rating"))
     return stats["average"], stats["count"]
 

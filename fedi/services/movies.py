@@ -14,6 +14,7 @@ from django.urls import reverse
 from django.utils.dateparse import parse_date, parse_datetime
 
 from connectors.tmdb_connector import TMDbConnector
+from fedi.audience import audience_of
 from fedi.models import FediRemoteActor, FediRemoteReview
 from fedi.services.pieces import (
     MOVIE_TYPE,
@@ -536,6 +537,7 @@ def upsert_remote_review(
             "watched_date": watched_date_of(obj),
             "published": parse_datetime(published) if isinstance(published, str) else None,
             "url": url if isinstance(url, str) else "",
+            "audience": audience_of({"object": obj}),
         },
     )
     return remote_review
