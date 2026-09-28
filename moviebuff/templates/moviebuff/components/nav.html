@@ -24,11 +24,21 @@ anything first.
             <div class="input-group input-group-sm flex-nowrap">
                 <span class="input-group-text bg-body border-end-0" aria-hidden="true"><i class="bi bi-search"></i></span>
                 {# The @ prefix is the only way to reach people search, so the field is where it has to be said. #}
+                {% comment %}Suggestions are asked after a pause in the typing and swapped in
+                below; an answer overtaken by a newer one is dropped. Without script
+                none of this happens and the field is the form it always was.{% endcomment %}
                 <input id="navbar-search" class="form-control border-start-0 ps-0" type="search" name="q"
                        value="{{ request.GET.q|default:'' }}"
                        placeholder="{% translate 'a movie or series, or @someone' %}"
-                       aria-describedby="navbar-search-hint">
+                       aria-describedby="navbar-search-hint"
+                       autocomplete="off"
+                       aria-controls="search-suggestions"
+                       hx-get="{% url 'search_suggest' %}"
+                       hx-trigger="input changed delay:300ms, search"
+                       hx-target="#search-suggestions"
+                       hx-sync="this:replace">
             </div>
+            <div id="search-suggestions" class="app-search-suggestions" aria-live="polite"></div>
             <span id="navbar-search-hint" class="visually-hidden">{% translate "Type a movie or series title, or a handle beginning with @ to find people." %}</span>
         </form>
 
