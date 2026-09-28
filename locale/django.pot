@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-28 06:43+0200\n"
+"POT-Creation-Date: 2026-09-28 06:45+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2309,6 +2309,12 @@ msgid ""
 "<code>@alice</code> on this server, <code>@alice@example.social</code> "
 "anywhere else. Paste a link to open the post, the film or the series it "
 "names."
+msgstr ""
+
+#: moviebuff/templates/moviebuff/search_results.html
+msgid ""
+"Begin with # to read what is filed under a word — <code>#movie</code>, "
+"<code>#watched</code>."
 msgstr ""
 
 #: moviebuff/templates/moviebuff/search_results.html

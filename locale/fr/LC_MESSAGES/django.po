@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-28 06:43+0200\n"
+"POT-Creation-Date: 2026-09-28 06:45+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -2467,6 +2467,14 @@ msgstr ""
 "plutôt par @ — <code>@alice</code> sur ce serveur, "
 "<code>@alice@example.social</code> ailleurs. Collez un lien pour ouvrir le "
 "message, le film ou la série qu’il désigne."
+
+#: moviebuff/templates/moviebuff/search_results.html
+msgid ""
+"Begin with # to read what is filed under a word — <code>#movie</code>, "
+"<code>#watched</code>."
+msgstr ""
+"Commencez par # pour lire ce qui est classé sous un mot — <code>#movie</code>, "
+"<code>#watched</code>."
 
 #: moviebuff/templates/moviebuff/search_results.html
 #, python-format
