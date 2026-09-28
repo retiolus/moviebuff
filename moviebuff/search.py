@@ -37,7 +37,7 @@ from movies.models import Movie
 from movies.services import attach_extras
 from movies.utils import tmdb_poster_url
 from tv.models import TvShow
-from users.selectors import members_named
+from users.selectors import accounts_named
 
 # A screenful of results.
 RESULTS_PER_PAGE = 10
@@ -202,13 +202,13 @@ def search(request):
             # what has been — never a figure TMDB counts people into.
             "result_count": len(results),
             "result_count_is_exact": not found.more,
-            "members": _members(request, query, kind, page_obj.number),
+            "accounts": _accounts(request, query, kind, page_obj.number),
         },
     )
 
 
-def _members(request, query, kind, number) -> list:
-    """Name the members here the words also match, above the first screenful.
+def _accounts(request, query, kind, number) -> list:
+    """Name the accounts the words also match, above the first screenful.
 
     Somebody looking for a friend by name typed it without the @ and was shown
     films. Only on the first page of an unnarrowed search: a reader who asked
@@ -216,7 +216,7 @@ def _members(request, query, kind, number) -> list:
     """
     if kind or number != 1 or wants_page_fragment(request):
         return []
-    return members_named(query)
+    return accounts_named(query)
 
 
 def _find(request, query, kind) -> catalogue_search.Found:

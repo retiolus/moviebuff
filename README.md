@@ -28,8 +28,8 @@ A viewing logged here is an ordinary post — it travels, and it stays yours.
   next person asking; "dune 2021" narrows to that year, the title the words
   name goes first, and each result says whether the reader has already watched
   it or means to. `@name` looks for accounts, `#word` opens what is filed under
-  that word, a pasted link opens what it points at, and a member typed by name
-  is offered above the titles.
+  that word, a pasted link opens what it points at, and an account typed by
+  name — here, or elsewhere and already known here — is offered above the titles.
 - **An evening says which episodes.** Ticking episodes off one at a time is one
   post for the sitting, and that post says what the sitting was — "watched
   S01E10–E11, S01E15–E19", not a season that happens to be under way. Season and
