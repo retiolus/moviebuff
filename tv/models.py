@@ -19,6 +19,7 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.urls import reverse
 
+from fedi.audience import AUDIENCES, DIRECT_AUDIENCE
 from moviebuff.catalogue_language import in_language
 from moviebuff.catalogues import SOURCE_CHOICES as ID_SOURCE_CHOICES
 from moviebuff.catalogues import SOURCE_PEER as ID_SOURCE_PEER
@@ -911,6 +912,14 @@ class FediRemoteTvReview(SubjectMixin, models.Model):
     watched_date = models.DateField(null=True, blank=True)
     published = models.DateTimeField(null=True, blank=True)
     url = models.URLField(blank=True)
+    # Who the note it was read from was written for — see :mod:`fedi.audience`.
+    # Only a public one is shown on a title's page or counted in its average.
+    audience = models.CharField(
+        max_length=10,
+        choices=[(value, value) for value in AUDIENCES],
+        default=DIRECT_AUDIENCE,
+        db_default=DIRECT_AUDIENCE,
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

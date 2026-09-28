@@ -35,6 +35,7 @@ class RemoteRatingTests(TestCase):
 
     def mark(self, actor, subject_field, subject, rating, *, day=18, ap_id=None):
         return FediRemoteTvReview.objects.create(
+            audience="public",
             ap_id=ap_id or f"https://{actor.host}/notes/{FediRemoteTvReview.objects.count() + 1}",
             remote_actor=actor,
             rating=rating,
@@ -86,6 +87,7 @@ class RemoteRatingTests(TestCase):
 
     def test_a_shelf_mark_with_no_grade_is_not_a_grade(self):
         FediRemoteTvReview.objects.create(
+            audience="public",
             ap_id="https://catalogue.example/notes/9",
             remote_actor=self.bob,
             show=self.show,
@@ -110,6 +112,7 @@ class RemoteRatingOnThePageTests(TestCase):
             id="https://catalogue.example/users/bob", username="bob", host="catalogue.example"
         )
         FediRemoteTvReview.objects.create(
+            audience="public",
             ap_id="https://catalogue.example/notes/1",
             remote_actor=self.actor,
             show=self.show,

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from django.utils.dateparse import parse_datetime
 
+from fedi.audience import audience_of
 from fedi.services.movies import _as_int, rating_of, review_of, watched_date_of
 from fedi.services.pieces import (
     TVEPISODE_TYPE,
@@ -750,6 +751,7 @@ def upsert_remote_tv_review(remote_actor, obj: dict, *, allow_fetch: bool = True
         "watched_date": watched_date_of(obj),
         "published": parse_datetime(published) if isinstance(published, str) else None,
         "url": url if isinstance(url, str) else "",
+        "audience": audience_of({"object": obj}),
     }
     defaults[subject_field(subject)] = subject
     remote_review, _ = FediRemoteTvReview.objects.update_or_create(ap_id=ap_id, defaults=defaults)
