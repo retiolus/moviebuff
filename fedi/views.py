@@ -47,6 +47,7 @@ from fedi.selectors import (
     relations_of,
     replies_under,
     shared_rows,
+    under_a_post_about_a_title,
 )
 from fedi.services.addressing import recipients
 from fedi.services.notes import as_first_sight
@@ -472,7 +473,13 @@ def remote_profile(request, actor_host, username):
         # happens inline.
         _queue(sync_remote_actor_task, remote_actor.id)
 
-    tab = request.GET.get("tab", "activity")
+    # An account elsewhere that keeps no shelves — a Mastodon account, say — has
+    # no tabs here, but what it said on this server about a film or a series is
+    # still worth reading: its posts naming one, and its answers in the
+    # conversations that began from one. The rest of what it says stays on its
+    # own server, as it did.
+    about_titles_only = not remote_actor.publishes_marks
+    tab = "activity" if about_titles_only else request.GET.get("tab", "activity")
     desired_action = {"watching": WATCHING, "watched": WATCHED, "watchlist": WATCHLIST}.get(tab)
 
     # Held here is not readable by all: a post for the peer's followers reached
@@ -485,6 +492,7 @@ def remote_profile(request, actor_host, username):
             audience__in=audiences,
             type__in=["Create", "Update"],
             payload__object__type="Note",
+            **({"about_a_title": True} if about_titles_only else {}),
         )
     )
     # A peer's shelves are what their marks came to, so each tab counts the
@@ -497,11 +505,12 @@ def remote_profile(request, actor_host, username):
 
     # What they said back, which puts nothing on a shelf and so belongs to the
     # activity tab alone.
-    counts["activity"] += (
-        FediReply.objects.readable_by(acting_actor(request))
-        .filter(author_actor_id=remote_actor.id, deleted_at__isnull=True)
-        .count()
+    answered = FediReply.objects.readable_by(acting_actor(request)).filter(
+        author_actor_id=remote_actor.id, deleted_at__isnull=True
     )
+    if about_titles_only:
+        answered = answered.filter(under_a_post_about_a_title())
+    counts["activity"] += answered.count()
 
     on_shelf = desired_action and remote_actor.publishes_marks
     shelf = shelf_view(request, tab) if on_shelf else None
@@ -527,6 +536,7 @@ def remote_profile(request, actor_host, username):
                 remote_actor.id,
                 page_window(request, TIMELINE_PAGE_SIZE),
                 acting_actor(request),
+                about_titles=about_titles_only,
             ),
         )
     )
