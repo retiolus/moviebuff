@@ -24,7 +24,13 @@ from django.utils.text import Truncator
 
 from tv.spoilers import positions
 
-from .services.tv import ensure_subject_from_note, level_of, show_of, watched_spans_of
+from .services.tv import (
+    ensure_subject_from_note,
+    level_of,
+    show_of,
+    tv_spoiler_label,
+    watched_spans_of,
+)
 
 # How much of a warning is drawn. It is a line above folded words, not a post.
 WARNING_CHARS = 200
@@ -120,8 +126,10 @@ def _unname(card):
 
     A name can give an episode away on its own, and it is written beside the
     number on the chip and after it in the headline, which titles the post's
-    own page and labels the poster.
+    own page and labels the poster — and, on an answer, in the line above it
+    naming what the conversation is about.
     """
+    _unname_answered(card)
     details = card.get("details") or {}
     if card.get("kind") != "episode" or not details.get("episode_code"):
         return
@@ -129,3 +137,14 @@ def _unname(card):
     # Written again rather than cut: the headline names the episode in the
     # reader's language, which is not always the name the chip carries.
     card["headline"] = f"{card.get('title') or ''} {details['episode_code']}".strip()
+
+
+def _unname_answered(card):
+    answering = card.get("answering") or {}
+    note = answering.get("note")
+    subject = ensure_subject_from_note(note) if note and answering.get("title") else None
+    if subject is not None:
+        card["answering"] = {
+            **answering,
+            "title": tv_spoiler_label(subject, level_of(subject)),
+        }
