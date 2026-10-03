@@ -35,9 +35,28 @@ class Position:
     specials_seen: set[int] = field(default_factory=set)
 
     @property
+    def finished_through(self) -> int:
+        """The last season of the run the member's standing says they finished."""
+        return max(self.seasons_done - {SPECIALS}, default=0)
+
+    @property
     def label(self) -> str:
         """Say where the member is, the way an episode is written everywhere."""
         return episode_code(*self.furthest) if self.furthest else ""
+
+    def where(self) -> dict:
+        """Say where the member is, for the line folded words are read behind.
+
+        The furthest episode logged, or the last season finished when that is
+        further — a season marked watched ticks nothing, and reading that as
+        "not started" would be telling somebody three seasons in that they are
+        at the beginning.
+        """
+        if self.furthest and self.furthest[0] > self.finished_through:
+            return {"at": self.label}
+        if self.finished_through:
+            return {"season": self.finished_through}
+        return {"at": self.label}
 
     def is_behind(self, season, episode=None) -> bool:
         """Whether a post about this season or episode is ahead of the member.
@@ -49,6 +68,8 @@ class Position:
             return False
         if season == SPECIALS:
             return episode is None or episode not in self.specials_seen
+        if season <= self.finished_through:
+            return False
         if self.furthest is None:
             return True
         if episode is None:
@@ -122,4 +143,4 @@ def spoiler_on(user, subject) -> dict:
     position = positions(user).get(show_id)
     if position is None or not position.is_behind(season, episode):
         return {}
-    return {"at": position.label}
+    return position.where()

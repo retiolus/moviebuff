@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-28 22:14+0200\n"
+"POT-Creation-Date: 2026-09-28 22:22+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -2372,6 +2372,11 @@ msgstr "Supprimer cette réponse pour tout le monde ?"
 #, python-format
 msgid "Spoiler — you are at %(at)s"
 msgstr "Spoiler — vous en êtes à %(at)s"
+
+#: moviebuff/templates/moviebuff/partials/spoiler_summary.html
+#, python-format
+msgid "Spoiler — you have seen up to season %(season)s"
+msgstr "Spoiler — vous avez vu jusqu'à la saison %(season)s"
 
 #: moviebuff/templates/moviebuff/partials/spoiler_summary.html
 msgid "Spoiler — you have not started this series"

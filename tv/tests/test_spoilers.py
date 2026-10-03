@@ -99,6 +99,22 @@ class PositionsTests(TestCase):
 
         self.assertIsNone(self.position())
 
+    def test_a_season_marked_watched_without_ticks_is_where_the_member_is(self):
+        set_watchlist(self.user, self.show)
+        set_progress(self.user, self.seasons[2], "watched")
+
+        position = self.position()
+        self.assertFalse(position.is_behind(1, 2))
+        self.assertFalse(position.is_behind(2, 3))
+        self.assertTrue(position.is_behind(3, 1))
+        self.assertEqual(position.where(), {"season": 2})
+
+    def test_an_episode_logged_past_the_last_season_finished_is_where_they_are(self):
+        set_progress(self.user, self.seasons[1], "watched")
+        quick_watch(self.user, self.episode(2, 2))
+
+        self.assertEqual(self.position().where(), {"at": "S02E02"})
+
     def test_a_guest_is_guarded_on_nothing(self):
         self.assertEqual(positions(AnonymousUser()), {})
 
@@ -124,10 +140,12 @@ class SubjectPageSpoilerTests(TestCase):
     def test_a_review_of_an_episode_ahead_is_folded(self):
         quick_watch(self.reader, self.first)
 
-        response = self.page()
+        page = self.page().content.decode()
 
-        self.assertContains(response, '<details class="activity-spoiler mb-1">')
-        self.assertContains(response, "S01E01")
+        folded = page.index('<details class="activity-spoiler mb-1">')
+        self.assertIn("you are at S01E01", page[folded:])
+        self.assertLess(folded, page.index("Ned!"))
+        self.assertLess(page.index("Ned!"), page.index("</details>", folded))
 
     def test_a_review_of_an_episode_behind_is_open(self):
         quick_watch(self.reader, self.ninth)
@@ -191,7 +209,9 @@ class SpoilerOnTheWireTests(TestCase):
         self.user = get_user_model().objects.create_user("alice", password="pwd")
         self.show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
         self.season = TvSeason.objects.create(show=self.show, season_number=1)
-        self.episode = TvEpisode.objects.create(season=self.season, episode_number=9)
+        self.episode = TvEpisode.objects.create(
+            season=self.season, episode_number=9, name="Ozymandias"
+        )
 
     def note(self):
         activity = FediActivity.objects.filter(actor=self.user.fediactor).latest("created_at")
@@ -201,6 +221,8 @@ class SpoilerOnTheWireTests(TestCase):
         set_watched(self.user, self.episode, review="Walt!", spoiler=True)
 
         note, activity = self.note()
+        # By number: the warning is read before the note is opened, and an
+        # episode's title can give it away on its own.
         self.assertEqual(note["summary"], "Spoiler: Breaking Bad S01E09")
         self.assertIs(note["sensitive"], True)
         self.assertEqual(activity.payload["@context"][1]["sensitive"], "as:sensitive")

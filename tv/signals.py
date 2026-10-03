@@ -47,6 +47,7 @@ from fedi.services.tv import (
     episode_spans,
     show_of,
     tv_identity,
+    tv_spoiler_label,
     tv_subject_label,
     tv_tag,
 )
@@ -169,8 +170,9 @@ def _upsert_tv_note(user, row, *, wire_state, verb, watched_date, publish, watch
         note["review"] = review
         if getattr(row, "spoiler", False):
             # The content warning every Mastodon-like server folds a post under,
-            # naming what it spoils so a reader who has seen it can open it.
-            note["summary"] = f"Spoiler: {tv_subject_label(subject, level)}"
+            # naming what it spoils — by number, never by the episode's title —
+            # so a reader who has seen it can open it.
+            note["summary"] = f"Spoiler: {tv_spoiler_label(subject, level)}"
             note["sensitive"] = True
     poster = show_of(subject, level).poster_url_card
     if poster:

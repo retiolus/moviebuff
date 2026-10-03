@@ -272,6 +272,18 @@ def tv_subject_label(subject, level) -> str:
     return f"{label} — {subject.name}" if subject.name else label
 
 
+def tv_spoiler_label(subject, level) -> str:
+    """Name what a spoiler is about without the episode's own title.
+
+    The warning a note is folded under is read before the note is opened, and
+    an episode's title can give it away on its own.
+    """
+    if level == "episode":
+        show = show_of(subject, level)
+        return f"{show.title} {episode_code(subject.season.season_number, subject.episode_number)}"
+    return tv_subject_label(subject, level)
+
+
 def tv_subject_title(subject, level) -> str:
     """The subject's own title, as against the one-line name a reader is shown.
 
