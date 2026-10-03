@@ -59,9 +59,11 @@ a folded spoiler is open, which a redraw would fold shut again.{% endcomment %}
 
     {% if card.thread %}
     {% comment %}Answers to a post past the reader's episode talk about the same
-    episode, so they are folded with it, under one line for the lot.{% endcomment %}
+    episode, so they are folded with it, under one line for the lot. Drawn open
+    when `unfolded`: the thread sent back to somebody who has just answered in it.
+    {% endcomment %}
     {% if card.spoiler %}
-    <details class="activity-spoiler">
+    <details class="activity-spoiler"{% if unfolded %} open{% endif %}>
         {% include 'moviebuff/partials/spoiler_summary.html' with spoiler=card.spoiler %}
     {% endif %}
     <ol class="activity-thread-list">

@@ -1653,9 +1653,14 @@ def _thread_swap(request, note_id: str, actor, reply):
         .filter(parent_note_id=note_id, deleted_at__isnull=True)
         .count(),
     }
+    # The thread stays folded over a post past the reader, as it was drawn —
+    # but open, since they have just answered in it and want to see where.
+    about = build_card(post)
+    guard([about], request.user)
+    card["spoiler"] = about["spoiler"]
     thread = render_to_string(
         "moviebuff/partials/activity_replies.html",
-        {"card": card, "here": request.POST.get("next", ""), "full": full},
+        {"card": card, "here": request.POST.get("next", ""), "full": full, "unfolded": True},
         request=request,
     )
     counts = _action_bar(request, note_id, actor, oob=True)

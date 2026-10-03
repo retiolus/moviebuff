@@ -5,12 +5,13 @@ from datetime import timedelta
 from django.contrib.auth import get_user_model
 from django.template.loader import render_to_string
 from django.test import TestCase, override_settings
+from django.urls import reverse
 from django.utils import timezone, translation
 
 from fedi.cards import build_card, local_author
 from fedi.spoilers import guard
-from tv.models import TvEpisode, TvSeason, TvShow
-from tv.services import quick_watch, set_watchlist
+from tv.models import TvEpisode, TvSeason, TvShow, TvWatch
+from tv.services import quick_watch, set_watched, set_watchlist
 
 
 def episode_note(episode_number, *, review="The twist at the end!", spans=None):
@@ -121,12 +122,73 @@ class SpoilerGuardTests(TestCase):
 
         self.assertEqual(card["spoiler"], {"at": "S01E03"})
 
+    def test_a_long_sitting_at_the_series_level_is_folded_by_its_last_episode(self):
+        """Past a few stretches the card stops spelling them out; it still knows the last."""
+        self.reach(1)
+        note = {
+            **episode_note(
+                None, spans=[{"season_number": 1, "first": n, "last": n} for n in (2, 4, 6, 8)]
+            ),
+        }
+        note["tv"] = {**note["tv"], "type": "show"}
+        note["tag"] = [{"type": "TVShow", "href": "https://peer.example/tv/1", "name": "Severance"}]
+
+        card = self.card(note)
+
+        self.assertEqual(card["details"]["episode_spans"], [])
+        self.assertEqual(card["spoiler"], {"at": "S01E01"})
+
+    def test_the_thread_sent_back_after_answering_is_folded_but_open(self):
+        self.reach(1)
+        card = self.card(episode_note(3))
+        card["thread"] = [
+            {
+                "id": 1,
+                "content_html": "Mine",
+                "author": {"name": "alice"},
+                "marks": {},
+                "level": 1,
+                "published": timezone.now(),
+            }
+        ]
+
+        drawn = render_to_string(
+            "moviebuff/partials/activity_replies.html",
+            {"card": card, "full": False, "unfolded": True},
+        )
+
+        self.assertIn('<details class="activity-spoiler" open>', drawn)
+
     def test_a_grade_alone_has_nothing_to_fold(self):
         self.reach(1)
 
         drawn = self.drawn(self.card(episode_note(3, review="")))
 
         self.assertNotIn("<details", drawn)
+
+    def test_an_answer_drawn_as_a_card_is_folded_with_the_post_it_hangs_from(self):
+        self.reach(1)
+        answer = {
+            "id": "https://example.com/notes/answer",
+            "type": "Note",
+            "content": "<p>Frank at the worst moment, of course.</p>",
+            "inReplyTo": "https://peer.example/notes/1",
+        }
+
+        card = self.card(answer, author=local_author("bob"), answering={"note": episode_note(3)})
+
+        self.assertEqual(card["spoiler"], {"at": "S01E01"})
+        self.assertIn('<details class="activity-spoiler">', self.drawn(card))
+
+    def test_an_answer_about_nothing_the_reader_follows_is_open(self):
+        self.reach(1)
+
+        card = self.card(
+            {"id": "https://example.com/notes/answer", "type": "Note", "content": "<p>Hi</p>"},
+            answering={"note": {"id": "https://peer.example/notes/2", "type": "Note"}},
+        )
+
+        self.assertEqual(card["spoiler"], {})
 
     def test_the_answers_under_a_folded_post_are_folded_with_it(self):
         self.reach(1)
@@ -207,3 +269,42 @@ class ContentWarningTests(TestCase):
 
         self.assertIn('<details class="activity-spoiler">', drawn)
         self.assertIn("ending", drawn)
+
+
+@override_settings(
+    ACTIVITYPUB_ENABLED=True,
+    ACTIVITYPUB_DOMAIN="https://example.com",
+    ROOT_URLCONF="moviebuff.urls",
+)
+class SpoilerGuardOnThePagesTests(TestCase):
+    """The pages that draw cards go through the guard."""
+
+    def setUp(self):
+        self.reader = get_user_model().objects.create_user("alice", password="pwd")
+        writer = get_user_model().objects.create_user("bob", password="pwd")
+        show = TvShow.objects.create(tmdb_id=95396, title="Severance")
+        season = TvSeason.objects.create(show=show, season_number=1, episode_count=9)
+        aired = timezone.localdate() - timedelta(days=30)
+        first = TvEpisode.objects.create(season=season, episode_number=1, air_date=aired)
+        ninth = TvEpisode.objects.create(season=season, episode_number=9, air_date=aired)
+        quick_watch(self.reader, first)
+        set_watched(writer, ninth, review="The end of the season!")
+        self.note_id = TvWatch.objects.get(user=writer, episode=ninth).activity.payload["object"][
+            "id"
+        ]
+        self.client.login(username="alice", password="pwd")
+
+    def test_the_local_feed_folds_it(self):
+        response = self.client.get(reverse("local_timeline"))
+
+        self.assertContains(response, 'class="activity-spoiler"')
+
+    def test_the_post_s_own_page_folds_it(self):
+        response = self.client.get(self.note_id.removeprefix("https://example.com"))
+
+        self.assertContains(response, 'class="activity-spoiler"')
+
+    def test_the_writer_s_profile_folds_it(self):
+        response = self.client.get(reverse("actor", args=["bob"]))
+
+        self.assertContains(response, 'class="activity-spoiler"')

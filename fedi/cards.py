@@ -254,6 +254,9 @@ NO_DETAILS = {
     # subject: a season is as long as it is whoever watched what of it.
     "episode_spans": [],
     "episodes_watched": None,
+    # The last episode a sitting reached, as (season, episode), however many
+    # stretches it ran in — ``episode_spans`` is emptied past a few of them.
+    "furthest_episode": None,
 }
 
 
@@ -574,6 +577,7 @@ def _tv_card(
             # makes, so a card and the sentence it was built from agree.
             "episode_spans": spans if len(spans) <= SPELLED_OUT_SPANS else [],
             "episodes_watched": episodes_in(spans),
+            "furthest_episode": max((span["season_number"], span["last"]) for span in spans),
         }
 
     # What the badge qualifies is the title on the card, and a TV card names the

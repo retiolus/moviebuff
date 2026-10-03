@@ -24,6 +24,8 @@ from django.utils.text import Truncator
 
 from tv.spoilers import positions
 
+from .services.tv import ensure_subject_from_note, level_of, show_of, watched_spans_of
+
 # How much of a warning is drawn. It is a line above folded words, not a post.
 WARNING_CHARS = 200
 
@@ -41,18 +43,46 @@ def content_warning(obj) -> str:
     return Truncator(text).chars(WARNING_CHARS)
 
 
-def _about(card) -> tuple[int | None, int | None]:
-    """Return the season and episode a card is about, the furthest when it spans several."""
+def _furthest(spans) -> tuple[int, int]:
+    last = max(spans, key=lambda span: (span["season_number"], span["last"]))
+    return last["season_number"], last["last"]
+
+
+def _about(card) -> tuple[int | None, int | None, int | None]:
+    """Return the series, season and episode a card is about.
+
+    The furthest episode when a sitting spans several. An answer is about what
+    the post it hangs from is about: a reply under a finale, drawn in a feed as
+    a card of its own, talks about the finale.
+    """
+    if card.get("show_id") is None:
+        return _about_answered(card)
     details = card.get("details") or {}
-    spans = details.get("episode_spans") or []
-    if spans:
-        last = max(spans, key=lambda span: (span["season_number"], span["last"]))
-        return last["season_number"], last["last"]
+    if details.get("furthest_episode"):
+        return card["show_id"], *details["furthest_episode"]
     if card.get("kind") == "episode":
-        return details.get("season_number"), details.get("episode_number")
+        return card["show_id"], details.get("season_number"), details.get("episode_number")
     if card.get("kind") == "season":
-        return details.get("season_number"), None
-    return None, None
+        return card["show_id"], details.get("season_number"), None
+    return None, None, None
+
+
+def _about_answered(card) -> tuple[int | None, int | None, int | None]:
+    note = (card.get("answering") or {}).get("note")
+    # Resolved from what is held, never fetched: this is a page being drawn.
+    subject = ensure_subject_from_note(note) if note else None
+    if subject is None:
+        return None, None, None
+    level = level_of(subject)
+    show = show_of(subject, level)
+    spans = watched_spans_of(note)
+    if spans:
+        return show.id, *_furthest(spans)
+    if level == "episode":
+        return show.id, subject.season.season_number, subject.episode_number
+    if level == "season":
+        return show.id, subject.season_number, None
+    return None, None, None
 
 
 def _written_by(card, user) -> bool:
@@ -76,12 +106,12 @@ def guard(cards, user):
     if not reached:
         return
     for card in cards:
-        position = reached.get(card.get("show_id"))
-        if position is None or _written_by(card, user):
+        if _written_by(card, user):
             continue
-        season, episode = _about(card)
-        if position.is_behind(season, episode):
-            card["spoiler"] = {"at": position.label}
+        show_id, season, episode = _about(card)
+        position = reached.get(show_id)
+        if position is not None and position.is_behind(season, episode):
+            card["spoiler"] = position.where()
             _unname(card)
 
 
