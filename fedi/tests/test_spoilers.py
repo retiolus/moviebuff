@@ -180,6 +180,16 @@ class SpoilerGuardTests(TestCase):
         self.assertEqual(card["spoiler"], {"at": "S01E01"})
         self.assertIn('<details class="activity-spoiler">', self.drawn(card))
 
+    def test_the_line_above_a_folded_answer_names_the_episode_by_number(self):
+        self.reach(1)
+
+        card = self.card(
+            {"id": "https://example.com/notes/answer", "type": "Note", "content": "<p>!</p>"},
+            answering={"note": episode_note(3), "title": "Severance S01E03 — Chapter 3"},
+        )
+
+        self.assertEqual(card["answering"]["title"], "Severance S01E03")
+
     def test_an_answer_about_nothing_the_reader_follows_is_open(self):
         self.reach(1)
 
