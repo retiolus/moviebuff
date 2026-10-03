@@ -70,6 +70,9 @@ AP_CONTEXT = [
         "review": "moviebuff:review",
         "tv": "moviebuff:tv",
         "watchState": "moviebuff:watchState",
+        # Mastodon's term for a note folded under its summary; not in the
+        # ActivityStreams context, so declared where it is used.
+        "sensitive": "as:sensitive",
         # The mark broken into the pieces a catalogue files it under, and what
         # each piece says. The words are a catalogue's rather than this
         # server's, and no peer resolves them through a context — they are

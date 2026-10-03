@@ -1,0 +1,24 @@
+{% load i18n %}
+{% comment %}
+The line folded words are read behind. Takes `spoiler`, as `fedi.spoilers.guard`
+puts it on a card — the episode the reader is at, the last season they finished,
+or neither when they have not started — and `warning`, the line the author put over their own words.
+
+The author's words come first: they know what they wrote. Otherwise it says how
+far the reader got, so they can tell at a glance whether the post is one episode
+ahead or a whole season.
+{% endcomment %}
+<summary class="spoiler-summary">
+    <i class="bi bi-eye-slash" aria-hidden="true"></i>
+    {% if warning %}
+        <span class="spoiler-warning">{{ warning }}</span>
+    {% elif spoiler.at %}
+        {% blocktranslate with at=spoiler.at trimmed %}Spoiler — you are at {{ at }}{% endblocktranslate %}
+    {% elif spoiler.season %}
+        {% blocktranslate with season=spoiler.season trimmed %}Spoiler — you have seen up to season {{ season }}{% endblocktranslate %}
+    {% else %}
+        {% translate "Spoiler — you have not started this series" %}
+    {% endif %}
+    <span class="spoiler-show">{% translate "Show" %}</span>
+    <span class="spoiler-hide">{% translate "Hide" %}</span>
+</summary>

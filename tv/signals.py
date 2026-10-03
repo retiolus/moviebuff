@@ -47,6 +47,7 @@ from fedi.services.tv import (
     episode_spans,
     show_of,
     tv_identity,
+    tv_spoiler_label,
     tv_subject_label,
     tv_tag,
 )
@@ -167,6 +168,12 @@ def _upsert_tv_note(user, row, *, wire_state, verb, watched_date, publish, watch
         note["rating"] = rating
     if review:
         note["review"] = review
+        if getattr(row, "spoiler", False):
+            # The content warning every Mastodon-like server folds a post under,
+            # naming what it spoils — by number, never by the episode's title —
+            # so a reader who has seen it can open it.
+            note["summary"] = f"Spoiler: {tv_spoiler_label(subject, level)}"
+            note["sensitive"] = True
     poster = show_of(subject, level).poster_url_card
     if poster:
         note["attachment"] = _build_attachment(poster)
@@ -421,15 +428,16 @@ def _progress_deleted(sender, instance, origin=None, **kwargs):
 def _store_previous_watch(sender, instance, **kwargs):
     # The date belongs here with the grade and the words: the note says when the
     # thing was watched, both in its sentence and in its startTime, so a viewing
-    # moved to another day is a viewing whose note no longer tells the truth.
+    # moved to another day is a viewing whose note no longer tells the truth. So
+    # does the spoiler box, which is the warning the note is folded under.
     if not instance.pk:
-        instance._prev = (None, "", None)
+        instance._prev = (None, "", None, False)
         return
     try:
         prev = TvWatch.objects.get(pk=instance.pk)
-        instance._prev = (prev.rating, prev.review, prev.watched_date)
+        instance._prev = (prev.rating, prev.review, prev.watched_date, prev.spoiler)
     except TvWatch.DoesNotExist:
-        instance._prev = (None, "", None)
+        instance._prev = (None, "", None, False)
 
 
 @receiver(post_save, sender=TvWatch)
@@ -445,8 +453,9 @@ def _watch_logged(sender, instance, created, **kwargs):
             wire_state=_watch_wire_state(instance),
         )
         return
-    prev = getattr(instance, "_prev", (None, "", None))
-    if not created and prev == (instance.rating, instance.review, instance.watched_date):
+    prev = getattr(instance, "_prev", (None, "", None, False))
+    said = (instance.rating, instance.review, instance.watched_date, instance.spoiler)
+    if not created and prev == said:
         return
     # A bare tick inside a run says nothing on its own: the run's note speaks for
     # every episode in it, which is the whole reason a run exists. Grading or

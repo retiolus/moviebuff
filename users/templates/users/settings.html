@@ -71,6 +71,15 @@
       <label class="form-check-label" for="id_progress_includes_specials">{% translate "Count specials in a show's progress" %}</label>
       <div class="form-text">{% translate "Off by default: a show reads as complete once everything but its specials is watched." %}</div>
     </div>
+    {% comment %}The hidden field says the form carries this switch at all: an
+    unchecked box sends nothing, and a switch that is on by default must not be
+    turned off by a form that never showed it.{% endcomment %}
+    <input type="hidden" name="hides_spoilers_shown" value="1">
+    <div class="form-check form-switch mt-2">
+      <input class="form-check-input" type="checkbox" id="id_hides_spoilers" name="hides_spoilers" {% if profile.hides_spoilers %}checked{% endif %}>
+      <label class="form-check-label" for="id_hides_spoilers">{% translate "Hide spoilers about series" %}</label>
+      <div class="form-text">{% translate "What people say about an episode you have not reached yet stays folded until you open it, on the series you are watching or mean to watch." %}</div>
+    </div>
   </fieldset>
   <div class="d-flex flex-wrap gap-2 align-items-center">
     <button type="submit" class="btn btn-primary">{% translate "Save" %}</button>

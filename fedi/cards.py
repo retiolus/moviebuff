@@ -55,6 +55,7 @@ from .services.tv import (
     watch_state_of,
     watched_spans_of,
 )
+from .spoilers import content_warning
 from .utils import normalize_ap_id, sanitize_remote_html
 from .utils_remote import is_local_iri, localize_movie_links
 
@@ -253,6 +254,9 @@ NO_DETAILS = {
     # subject: a season is as long as it is whoever watched what of it.
     "episode_spans": [],
     "episodes_watched": None,
+    # The last episode a sitting reached, as (season, episode), however many
+    # stretches it ran in — ``episode_spans`` is emptied past a few of them.
+    "furthest_episode": None,
 }
 
 
@@ -484,6 +488,7 @@ def build_card(
         "review": review,
         "watched_date": watched_date,
         "content_html": content_html,
+        "warning": content_warning(obj),
         **note_addresses(obj, local_url),
         **NO_REACTIONS,
         **(reactions or {}),
@@ -538,6 +543,7 @@ def _tv_card(
         # episode.
         show_href = show.get_absolute_url()
         poster = show.poster_url_card
+        show_id = show.id
     else:
         said = note_subject(obj)
         level = said["level"]
@@ -554,6 +560,7 @@ def _tv_card(
         # A series this server does not hold has no page here for its name to
         # open; the one address the note gives serves for both.
         show_href = ""
+        show_id = None
         # As a film's card does it: a catalogue hangs the cover on the work its
         # ``tag`` names rather than attaching it to the post.
         poster = _attachment_url(obj) or tag_image(obj)
@@ -570,6 +577,7 @@ def _tv_card(
             # makes, so a card and the sentence it was built from agree.
             "episode_spans": spans if len(spans) <= SPELLED_OUT_SPANS else [],
             "episodes_watched": episodes_in(spans),
+            "furthest_episode": max((span["season_number"], span["last"]) for span in spans),
         }
 
     # What the badge qualifies is the title on the card, and a TV card names the
@@ -598,11 +606,16 @@ def _tv_card(
         "href": href,
         # Where the name goes, when that is not where the subject goes.
         "show_href": show_href,
+        # Which of this server's series it is about, for the spoiler guard to
+        # read the reader's place in; none when the series is not held here,
+        # since nobody here can be watching one we do not have.
+        "show_id": show_id,
         "poster": poster,
         "rating": rating,
         "review": review,
         "watched_date": watched_date,
         "content_html": content_html,
+        "warning": content_warning(obj),
         **note_addresses(obj, local_url),
         **NO_REACTIONS,
         **(reactions or {}),

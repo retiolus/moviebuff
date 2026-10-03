@@ -681,6 +681,9 @@ class TvWatch(SubjectMixin, models.Model):
         validators=[MinValueValidator(0.0), MaxValueValidator(5.0)],
     )
     review = models.TextField(blank=True, default="", max_length=2000)
+    # The author saying the review gives the episode away. It travels as a
+    # content warning, and folds the words here for every reader but them.
+    spoiler = models.BooleanField(default=False)
     source = models.CharField(
         max_length=SOURCE_MAX_LENGTH, choices=SOURCE_CHOICES, default=SOURCE_MANUAL
     )

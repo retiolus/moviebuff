@@ -39,10 +39,18 @@ class TvWatchForm(forms.ModelForm):
         help_text=_("Optional, 500 characters at most."),
         widget=forms.Textarea(attrs={"class": "form-control", "rows": 4, "maxlength": 500}),
     )
+    spoiler = forms.BooleanField(
+        label=_("This review contains spoilers"),
+        required=False,
+        help_text=_(
+            "Readers here and on other servers see a warning first, and open it if they want to."
+        ),
+        widget=forms.CheckboxInput(attrs={"class": "form-check-input"}),
+    )
 
     class Meta:
         model = TvWatch
-        fields = ["watched_date", "rating", "review"]
+        fields = ["watched_date", "rating", "review", "spoiler"]
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -69,6 +77,8 @@ class TvWatchForm(forms.ModelForm):
                 else datetime.time()
             )
             cleaned["watched_date"] = timezone.make_aware(datetime.datetime.combine(watched_on, at))
+        # A warning over no words would fold nothing, and say so to every server.
+        cleaned["spoiler"] = bool(cleaned.get("spoiler") and cleaned.get("review"))
         return cleaned
 
 
@@ -101,6 +111,14 @@ class TvMarkWatchedForm(forms.Form):
         required=False,
         help_text=_("Optional, 500 characters at most."),
         widget=forms.Textarea(attrs={"class": "form-control", "rows": 4, "maxlength": 500}),
+    )
+    spoiler = forms.BooleanField(
+        label=_("This review contains spoilers"),
+        required=False,
+        help_text=_(
+            "Readers here and on other servers see a warning first, and open it if they want to."
+        ),
+        widget=forms.CheckboxInput(attrs={"class": "form-check-input"}),
     )
 
     def clean(self):

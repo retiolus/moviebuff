@@ -1050,6 +1050,7 @@ def set_watched(
     watched_date=None,
     rating=None,
     review="",
+    spoiler=False,
     fill_only=False,
 ):
     """Mark ``subject`` watched: one viewing federates, its episodes tick off quietly.
@@ -1098,7 +1099,9 @@ def set_watched(
             # that is them saying they have not seen it, and it used to be met
             # with "watched", declared over nothing at all.
             set_progress(user, subject, TvProgress.WATCHED)
-    watch = _upsert_subject_watch(user, subject, watched_date, rating, review, fill_only=fill_only)
+    watch = _upsert_subject_watch(
+        user, subject, watched_date, rating, review, spoiler=spoiler, fill_only=fill_only
+    )
     _record_the_sweep(user, watch, episodes_watched)
     if isinstance(subject, TvEpisode) and (watch.rating is not None or watch.review):
         # Said here rather than in the view: the pencil on an episode row, the
@@ -1353,7 +1356,9 @@ def clear_ticks_from(user, subject, source):
     _bare_ticks_under(user, subject).filter(source=source, source_ref="").delete()
 
 
-def _upsert_subject_watch(user, subject, watched_date, rating, review, *, fill_only=False):
+def _upsert_subject_watch(
+    user, subject, watched_date, rating, review, *, spoiler=False, fill_only=False
+):
     """Create or update the one viewing that carries a subject's federated mark."""
     field = subject_field(subject)
     entries = TvWatch.objects.filter(user=user, **{field: subject})
@@ -1371,6 +1376,7 @@ def _upsert_subject_watch(user, subject, watched_date, rating, review, *, fill_o
     entry.watched_date = watched_date
     entry.rating = rating
     entry.review = review or ""
+    entry.spoiler = bool(spoiler and entry.review)
     entry.save()
     if was is not None and was != entry.watched_date:
         _carry_the_sweep(user, entry)

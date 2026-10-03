@@ -31,6 +31,7 @@ from fedi.models import (
     FediReply,
     FediShare,
 )
+from fedi.spoilers import content_warning
 from fedi.utils import absolute_url, normalize_ap_id
 from fedi.utils_remote import address_spellings, is_local_iri
 
@@ -620,6 +621,7 @@ def mark_replies(replies, viewer_actor=None) -> None:
         # :func:`flatten_thread` says otherwise for the pages that have one.
         reply.level = 1
         reply.answers = ""
+        reply.warning = content_warning(reply.raw)
 
 
 # How deep a thread is drawn before it comes back to the margin. Past two, the

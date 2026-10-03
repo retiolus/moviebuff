@@ -50,7 +50,14 @@ are not the same statement.
         <time class="text-secondary" datetime="{{ review.date|date:'c' }}">{{ review.date|date:"DATE_FORMAT" }}</time>
       {% endif %}
     </p>
-    {% if review.review %}<p class="mb-1">{{ review.review|linebreaksbr }}</p>{% endif %}
+    {% comment %}Folded when the subject is past the episode the reader has
+    reached — see tv/spoilers.py.{% endcomment %}
+    {% if review.review and review.spoiler %}
+    <details class="activity-spoiler mb-1">
+      {% include 'moviebuff/partials/spoiler_summary.html' with spoiler=review.spoiler %}
+      <p class="mb-1">{{ review.review|linebreaksbr }}</p>
+    </details>
+    {% elif review.review %}<p class="mb-1">{{ review.review|linebreaksbr }}</p>{% endif %}
     <div class="review-acts d-flex align-items-center">
       {% comment %}The band a post carries in a feed, under a post that happens
       to be a mark from elsewhere. Answering leads to the copy this server holds

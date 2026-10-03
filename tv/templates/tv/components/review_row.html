@@ -54,7 +54,15 @@ band on it they already know. The film page carries the same row — see
       {% if review.source %}<span class="badge text-bg-light">{{ review.source }}</span>{% endif %}
       {% include 'moviebuff/partials/reach.html' with visibility=review.visibility %}
     </p>
-    {% if review.review %}<p class="mb-1">{{ review.review|linebreaksbr }}</p>{% endif %}
+    {% comment %}Folded when the subject is past the episode the reader has
+    reached — see tv/spoilers.py — or when its author said it spoils it.
+    {% endcomment %}
+    {% if review.review and review.spoiler or review.review and review.warning %}
+    <details class="activity-spoiler mb-1">
+      {% include 'moviebuff/partials/spoiler_summary.html' with spoiler=review.spoiler warning=review.warning %}
+      <p class="mb-1">{{ review.review|linebreaksbr }}</p>
+    </details>
+    {% elif review.review %}<p class="mb-1">{{ review.review|linebreaksbr }}</p>{% endif %}
     <div class="review-acts d-flex align-items-center">
       {% comment %}The band a post carries in a feed, under a post that happens
       to be a review. Answering leads to the post's own page rather than opening

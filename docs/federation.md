@@ -100,6 +100,11 @@ it a mark is the extension beside it.
   the standing that belongs beside that name. Carried **only** on an episode's
   note — at every other level `watchState` is already about the thing the card
   names — and left off when the member has no standing on either container.
+- A television review its author marked as a spoiler carries **`summary`**
+  (`"Spoiler: Severance S01E09"`) and **`sensitive: true`** — the content warning
+  Mastodon, Pleroma and their kin fold a post under. Both go when the box is
+  unticked, in the `Update` that says so. A peer's `summary` is read the same way
+  here: its words are folded behind it, on cards and in threads.
 
 Films and shows are broken into pieces by one module (`fedi/services/pieces.py`),
 so the two cannot drift apart. The older `movieAction` (`watched` / `watchlist`)

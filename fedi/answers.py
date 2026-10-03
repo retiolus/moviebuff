@@ -201,6 +201,10 @@ def _reference(obj: dict, target: str, answer, posts: dict) -> dict:
         # What is left when there is neither: the reader still learns that the
         # conversation is happening, and on which server.
         "host": urlparse(target).hostname or "",
+        # The post the conversation hangs from, as its author wrote it: an
+        # answer is about whatever that post is about, which is what tells the
+        # spoiler guard an answer in a feed talks about an episode.
+        "note": post["note"] if post else {},
     }
 
 

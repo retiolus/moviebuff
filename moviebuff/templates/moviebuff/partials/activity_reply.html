@@ -73,7 +73,16 @@ indent stops being able to say — see `fedi/selectors.py`.
                     <span title="{% translate 'Edited' %}">{% translate "edited" %}</span>
                 {% endif %}
             </p>
+            {% comment %}Under the warning its author put over it, as their own
+            server would have drawn it.{% endcomment %}
+            {% if reply.warning %}
+            <details class="activity-spoiler">
+                {% include 'moviebuff/partials/spoiler_summary.html' with warning=reply.warning %}
+                <div class="activity-reply-text">{{ reply.content_html|safe }}</div>
+            </details>
+            {% else %}
             <div class="activity-reply-text">{{ reply.content_html|safe }}</div>
+            {% endif %}
         </div>
 
         {% include 'moviebuff/partials/reply_actions.html' with reply=reply here=here reply_to=reply_to %}

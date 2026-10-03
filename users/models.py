@@ -43,6 +43,10 @@ class UserProfile(models.Model):
     # so by default they are left out of a show's progress: everything but the
     # specials watched reads as complete. A completionist turns them back in.
     progress_includes_specials = models.BooleanField(default=False)
+    # A post about an episode past the one a member has reached is folded shut
+    # until they open it. On by default, since the harm is done before anyone
+    # could think to turn it on; some would rather read everything, and can.
+    hides_spoilers = models.BooleanField(default=True)
     # A member follows other people, not themselves, so the feed of accounts
     # they follow holds everything except what they wrote. Some want to read
     # their own posts beside the rest — as everybody else reads them — and say

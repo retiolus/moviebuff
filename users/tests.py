@@ -87,6 +87,32 @@ class ProfileToggleTests(TestCase):
         profile.refresh_from_db()
         self.assertFalse(profile.progress_includes_specials)
 
+    def test_spoilers_are_hidden_until_a_member_says_otherwise(self):
+        self.assertTrue(self.user.userprofile.hides_spoilers)
+
+    def test_turning_the_spoiler_switch_off_and_on(self):
+        self.client.login(username="alice", password="pwd")
+        url = reverse("settings")
+        shown = {"tab": "account", "gravatar_slug": "", "hides_spoilers_shown": "1"}
+        profile = self.user.userprofile
+
+        self.client.post(url, shown)
+        profile.refresh_from_db()
+        self.assertFalse(profile.hides_spoilers)
+
+        self.client.post(url, {**shown, "hides_spoilers": "on"})
+        profile.refresh_from_db()
+        self.assertTrue(profile.hides_spoilers)
+
+    def test_a_form_without_the_spoiler_switch_leaves_it_on(self):
+        self.client.login(username="alice", password="pwd")
+
+        self.client.post(reverse("settings"), {"tab": "account", "gravatar_slug": ""})
+
+        profile = self.user.userprofile
+        profile.refresh_from_db()
+        self.assertTrue(profile.hides_spoilers)
+
 
 @override_settings(
     ACTIVITYPUB_ENABLED=True,

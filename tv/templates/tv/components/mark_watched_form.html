@@ -61,6 +61,12 @@ level, subject_id, children, back_url and in_dialog.
     {% for error in form.review.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
   </div>
 
+  <div class="form-check mb-3">
+    {{ form.spoiler }}
+    <label class="form-check-label" for="{{ form.spoiler.id_for_label }}">{{ form.spoiler.label }}</label>
+    <div class="form-text" id="{{ form.spoiler.auto_id }}_helptext">{{ form.spoiler.help_text }}</div>
+  </div>
+
   <div class="d-flex justify-content-end gap-2">
     {% if in_dialog %}
       <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">{% translate "Cancel" %}</button>

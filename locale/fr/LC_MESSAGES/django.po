@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-28 09:08+0200\n"
+"POT-Creation-Date: 2026-09-28 22:22+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -2368,6 +2368,28 @@ msgstr "Abonnés"
 msgid "Delete this reply for everyone?"
 msgstr "Supprimer cette réponse pour tout le monde ?"
 
+#: moviebuff/templates/moviebuff/partials/spoiler_summary.html
+#, python-format
+msgid "Spoiler — you are at %(at)s"
+msgstr "Spoiler — vous en êtes à %(at)s"
+
+#: moviebuff/templates/moviebuff/partials/spoiler_summary.html
+#, python-format
+msgid "Spoiler — you have seen up to season %(season)s"
+msgstr "Spoiler — vous avez vu jusqu'à la saison %(season)s"
+
+#: moviebuff/templates/moviebuff/partials/spoiler_summary.html
+msgid "Spoiler — you have not started this series"
+msgstr "Spoiler — vous n'avez pas commencé cette série"
+
+#: moviebuff/templates/moviebuff/partials/spoiler_summary.html
+msgid "Show"
+msgstr "Afficher"
+
+#: moviebuff/templates/moviebuff/partials/spoiler_summary.html
+msgid "Hide"
+msgstr "Masquer"
+
 #: moviebuff/templates/moviebuff/partials/state_badge.html
 #: tv/templates/tv/components/log_card.html
 msgctxt "activity badge"
@@ -3166,6 +3188,18 @@ msgstr "Cet appareil n'est pas l'un des vôtres."
 msgid "That device will not be notified again."
 msgstr "Cet appareil ne sera plus notifié."
 
+#: tv/forms.py
+msgid "This review contains spoilers"
+msgstr "Cette critique contient des spoilers"
+
+#: tv/forms.py
+msgid ""
+"Readers here and on other servers see a warning first, and open it if they "
+"want to."
+msgstr ""
+"Les lecteurs d'ici et des autres serveurs voient d'abord un avertissement, "
+"et l'ouvrent s'ils le souhaitent."
+
 #: tv/templates/tv/components/episode_dialog.html
 msgid "Log this episode"
 msgstr "Enregistrer cet épisode"
@@ -3449,6 +3483,10 @@ msgstr "Votre visionnage a été enregistré."
 msgid "Your mark could not be saved, please check the form."
 msgstr ""
 "Votre marquage n'a pas pu être enregistré, veuillez vérifier le formulaire."
+
+#: tv/views.py
+msgid "Marked as a spoiler by its author"
+msgstr "Signalé comme spoiler par son auteur"
 
 #: users/forms.py
 msgid "Display name"
@@ -3752,6 +3790,19 @@ msgid ""
 msgstr ""
 "Désactivé par défaut : une série est complète une fois tout vu sauf les "
 "épisodes spéciaux."
+
+#: users/templates/users/settings.html
+msgid "Hide spoilers about series"
+msgstr "Masquer les spoilers de séries"
+
+#: users/templates/users/settings.html
+msgid ""
+"What people say about an episode you have not reached yet stays folded until "
+"you open it, on the series you are watching or mean to watch."
+msgstr ""
+"Ce qui se dit sur un épisode que vous n'avez pas encore atteint reste replié "
+"jusqu'à ce que vous l'ouvriez, pour les séries en cours ou que vous comptez "
+"regarder."
 
 #: users/templates/users/settings.html
 msgid "Change password"
