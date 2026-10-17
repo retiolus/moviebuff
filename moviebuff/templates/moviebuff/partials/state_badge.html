@@ -15,6 +15,8 @@ title — unlike the tab labels that share their wording.
 "untracked" is the tracking card's alone, and is the absence of the others: a
 control that says where a member stands has to say something when they stand
 nowhere, rather than vanishing in the one state where it is most needed.
+"unwatched" is the same absence for a film, which is seen or not and never
+started.
 {% endcomment %}
 {% comment %}
 The word is wrapped so that somewhere too narrow to hold it can drop it and keep
@@ -30,4 +32,6 @@ the glyph, without dropping what the glyph means for whoever cannot see it.
     <span class="state-badge state-dropped"><i class="bi bi-x-circle" aria-hidden="true"></i><span class="state-badge-label">{% translate "Dropped" context "activity badge" %}</span></span>
 {% elif state == 'untracked' %}
     <span class="state-badge state-untracked"><i class="bi bi-circle" aria-hidden="true"></i><span class="state-badge-label">{% translate "Not started" context "activity badge" %}</span></span>
+{% elif state == 'unwatched' %}
+    <span class="state-badge state-untracked"><i class="bi bi-circle" aria-hidden="true"></i><span class="state-badge-label">{% translate "Not watched" context "activity badge" %}</span></span>
 {% endif %}

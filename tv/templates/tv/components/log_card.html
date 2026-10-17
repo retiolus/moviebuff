@@ -1,7 +1,7 @@
 {% load i18n tv_tags %}
 {% comment %}
 A member's standing on a subject and the ways to change it, shaped like the film
-log card.
+tracking card.
 
 Two axes, and one control each, side by side on a single line so that the card
 says what it is about before it says what can be done: where the member stands
@@ -35,7 +35,7 @@ flags `_retract_flags` works out: `watchlist_asks`, `progress_asks`,
       {% comment %}An episode has neither axis: it is watched or it is not, which
       the button below says on its own.{% endcomment %}
       {% if level != 'episode' %}
-        <div class="tv-standing mb-3">
+        <div class="standing mb-3">
           {% if is_watched %}{% translate "Watched" context "activity badge" as standing_label %}
           {% elif state == 'watching' %}{% translate "Watching" context "activity badge" as standing_label %}
           {% elif state == 'dropped' %}{% translate "Dropped" context "activity badge" as standing_label %}
@@ -46,18 +46,18 @@ flags `_retract_flags` works out: `watchlist_asks`, `progress_asks`,
           alone. It still says where the member stands, which is the half of the
           control that is never wrong.{% endcomment %}
           {% if not_out %}
-            <span class="tv-standing-chip">
+            <span class="standing-chip">
               {% if is_watched %}{% include 'moviebuff/partials/state_badge.html' with state='watched' %}
               {% else %}{% include 'moviebuff/partials/state_badge.html' with state='untracked' %}{% endif %}
             </span>
           {% else %}
-            <details class="menu-disclosure tv-standing-menu">
-              <summary class="tv-standing-chip" title="{% translate 'Change where you stand' %}">
+            <details class="menu-disclosure standing-menu">
+              <summary class="standing-chip" title="{% translate 'Change where you stand' %}">
                 {% if is_watched %}{% include 'moviebuff/partials/state_badge.html' with state='watched' %}
                 {% elif state == 'watching' %}{% include 'moviebuff/partials/state_badge.html' with state='watching' %}
                 {% elif state == 'dropped' %}{% include 'moviebuff/partials/state_badge.html' with state='dropped' %}
                 {% else %}{% include 'moviebuff/partials/state_badge.html' with state='untracked' %}{% endif %}
-                <i class="bi bi-chevron-down tv-standing-caret" aria-hidden="true"></i>
+                <i class="bi bi-chevron-down standing-caret" aria-hidden="true"></i>
                 <span class="visually-hidden">{% blocktranslate %}Where you stand: {{ standing_label }}. Change it{% endblocktranslate %}</span>
               </summary>
               <div class="dropdown-menu">
@@ -136,40 +136,10 @@ flags `_retract_flags` works out: `watchlist_asks`, `progress_asks`,
           rather than a button under it: a series can sit on the list and be under
           way at once — right for a rewatch, baffling as a sentence — and two
           chips side by side say so without a paragraph explaining it.{% endcomment %}
-          {% if in_watchlist %}
-            {% translate "Take it off your watchlist" as watchlist_label %}
-            {% if watchlist_asks %}
-              <a class="tv-standing-chip" href="{% url 'tv_retract' 'watchlist' level subject_id %}" title="{{ watchlist_label }}">
-                <span class="state-badge state-watchlist">
-                  <i class="bi bi-bookmark-fill" aria-hidden="true"></i>
-                  <span class="state-badge-label">{% translate "Watchlist" context "activity badge" %}</span>
-                </span>
-                <span class="visually-hidden">{{ watchlist_label }}</span>
-              </a>
-            {% else %}
-              <form method="post" action="{% url 'tv_watchlist_remove' level subject_id %}">{% csrf_token %}
-                <button class="tv-standing-chip" aria-pressed="true" title="{{ watchlist_label }}">
-                  <span class="state-badge state-watchlist">
-                    <i class="bi bi-bookmark-fill" aria-hidden="true"></i>
-                    <span class="state-badge-label">{% translate "Watchlist" context "activity badge" %}</span>
-                  </span>
-                  <span class="visually-hidden">{{ watchlist_label }}</span>
-                </button>
-              </form>
-            {% endif %}
-          {% else %}
-            {% if is_watched %}{% translate "Watch it again" as watchlist_label %}
-            {% else %}{% translate "Add to watchlist" as watchlist_label %}{% endif %}
-            <form method="post" action="{% url 'tv_watchlist_add' level subject_id %}">{% csrf_token %}
-              <button class="tv-standing-chip" aria-pressed="false" title="{{ watchlist_label }}">
-                <span class="state-badge state-untracked">
-                  <i class="bi bi-bookmark" aria-hidden="true"></i>
-                  <span class="state-badge-label">{% translate "Watchlist" context "activity badge" %}</span>
-                </span>
-                <span class="visually-hidden">{{ watchlist_label }}</span>
-              </button>
-            </form>
-          {% endif %}
+          {% url 'tv_watchlist_add' level subject_id as add_url %}
+          {% url 'tv_watchlist_remove' level subject_id as remove_url %}
+          {% url 'tv_retract' 'watchlist' level subject_id as retract_url %}
+          {% include 'moviebuff/components/watchlist_chip.html' %}
         </div>
       {% endif %}
 
@@ -200,17 +170,10 @@ flags `_retract_flags` works out: `watchlist_asks`, `progress_asks`,
         </div>
       {% endif %}
 
-      <div class="d-flex align-items-center justify-content-between border-top pt-3 mt-3 mb-3">
-        {% comment %}Their own grade folded up their own tree, not the one viewing
-        on this subject: somebody who graded every episode of a series had rated
-        it, and was told otherwise here while their poster card said 4.0.{% endcomment %}
-        <span class="small text-secondary">{% translate "Your rating" %}</span>
-        {% if own_rating is not None %}
-          <span>{% stars own_rating %} <span class="fw-semibold">{{ own_rating|floatformat:"-1" }}</span></span>
-        {% else %}
-          <span class="small text-secondary">{% translate "Not rated" %}</span>
-        {% endif %}
-      </div>
+      {% comment %}Their own grade folded up their own tree, not the one viewing
+      on this subject: somebody who graded every episode of a series had rated
+      it, and was told otherwise here while their poster card said 4.0.{% endcomment %}
+      {% include 'moviebuff/components/own_rating_row.html' with rating=own_rating %}
 
       <div class="d-grid gap-2">
         {% comment %}Nothing the catalogue has not released yet can be marked

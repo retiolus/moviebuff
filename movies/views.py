@@ -119,6 +119,9 @@ def movie_details(request, movie_id):
             "diary": diary,
             "history": history,
             "last_watched": diary[0] if diary else None,
+            # The card offers to take a lone viewing back; several come off one
+            # at a time from the history.
+            "watched_asks": len(diary) == 1 and asks_before_retracting(diary[0]),
             "last_rating": last_rating,
             "form": WatchedForm(instance=own_log) if request.user.is_authenticated else None,
             "reviews": reviews,

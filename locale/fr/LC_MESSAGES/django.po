@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-17 21:37+0200\n"
+"POT-Creation-Date: 2026-10-17 22:05+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -1468,14 +1468,15 @@ msgid "Watching"
 msgstr "En cours"
 
 #: moviebuff/calendar.py
+#: moviebuff/templates/moviebuff/components/watchlist_chip.html
 #: moviebuff/templates/moviebuff/partials/state_badge.html
-#: tv/templates/tv/components/log_card.html
 msgctxt "activity badge"
 msgid "Watchlist"
 msgstr "À voir"
 
 #: moviebuff/calendar.py
 #: moviebuff/templates/moviebuff/partials/state_badge.html
+#: movies/templates/movies/movie_details.html
 #: tv/templates/tv/components/log_card.html
 msgctxt "activity badge"
 msgid "Watched"
@@ -1956,6 +1957,14 @@ msgid_plural "unread notifications"
 msgstr[0] "notification non lue"
 msgstr[1] "notifications non lues"
 
+#: moviebuff/templates/moviebuff/components/own_rating_row.html
+msgid "Your rating"
+msgstr "Votre note"
+
+#: moviebuff/templates/moviebuff/components/own_rating_row.html
+msgid "Not rated"
+msgstr "Pas de note"
+
 #: moviebuff/templates/moviebuff/components/profile_tabs.html
 msgid "Calendar"
 msgstr "Calendrier"
@@ -2028,7 +2037,6 @@ msgid "Watched"
 msgstr "Vu"
 
 #: moviebuff/templates/moviebuff/components/search_result_rows.html
-#: movies/templates/movies/movie_details.html
 msgid "In your watchlist"
 msgstr "Dans votre liste à voir"
 
@@ -2096,6 +2104,19 @@ msgstr "Ordre décroissant. Inverser l'ordre."
 #: moviebuff/templates/moviebuff/components/shelf_controls.html
 msgid "Reading upwards. Turn the order around."
 msgstr "Ordre croissant. Inverser l'ordre."
+
+#: moviebuff/templates/moviebuff/components/watchlist_chip.html movies/views.py
+#: tv/views.py
+msgid "Take it off your watchlist"
+msgstr "Retirer de la liste à voir"
+
+#: moviebuff/templates/moviebuff/components/watchlist_chip.html
+msgid "Watch it again"
+msgstr "Ajouter à revoir"
+
+#: moviebuff/templates/moviebuff/components/watchlist_chip.html
+msgid "Add to watchlist"
+msgstr "Ajouter à la liste à voir"
 
 #: moviebuff/templates/moviebuff/partials/activity_actions.html
 #: moviebuff/templates/moviebuff/partials/reply_actions.html
@@ -2402,6 +2423,12 @@ msgctxt "activity badge"
 msgid "Not started"
 msgstr "Pas commencé"
 
+#: moviebuff/templates/moviebuff/partials/state_badge.html
+#: movies/templates/movies/movie_details.html
+msgctxt "activity badge"
+msgid "Not watched"
+msgstr "Pas vu"
+
 #: moviebuff/templates/moviebuff/pwa/offline.html
 msgid "Offline"
 msgstr "Hors connexion"
@@ -2624,7 +2651,7 @@ msgstr "j b"
 msgid "Logged here"
 msgstr "Consigné ici"
 
-#: movies/forms.py tv/forms.py
+#: movies/forms.py movies/templates/movies/movie_details.html tv/forms.py
 msgid "Watched on"
 msgstr "Vu le"
 
@@ -2785,56 +2812,48 @@ msgid "No one has reviewed this movie yet."
 msgstr "Personne n'a encore écrit de critique sur ce film."
 
 #: movies/templates/movies/movie_details.html
-msgid "Your log"
-msgstr "Votre visionnage"
+#: tv/templates/tv/components/log_card.html
+msgid "Your tracking"
+msgstr "Votre suivi"
 
 #: movies/templates/movies/movie_details.html
+#: tv/templates/tv/components/log_card.html
+msgid "Change where you stand"
+msgstr "Changer où vous en êtes"
+
+#: movies/templates/movies/movie_details.html
+#: tv/templates/tv/components/log_card.html
 #, python-format
-msgid "Watched on %(watched_on)s"
-msgstr "Vu le %(watched_on)s"
-
-#: movies/templates/movies/movie_details.html
-#, python-format
-msgid "%(times)s viewing in all"
-msgid_plural "%(times)s viewings in all"
-msgstr[0] "%(times)s visionnage au total"
-msgstr[1] "%(times)s visionnages au total"
-
-#: movies/templates/movies/movie_details.html
-msgid "You have not logged this movie"
-msgstr "Vous n'avez pas encore vu ce film"
-
-#: movies/templates/movies/movie_details.html
-msgid "Not in your watchlist"
-msgstr "Pas dans votre liste à voir"
+msgid "Where you stand: %(standing_label)s. Change it"
+msgstr "Où vous en êtes : %(standing_label)s. Changer"
 
 #: movies/templates/movies/movie_details.html
 #: tv/templates/tv/components/log_card.html
-msgid "Your rating"
-msgstr "Votre note"
+msgid "Mark watched today"
+msgstr "Marquer comme vu aujourd'hui"
+
+#: movies/templates/movies/movie_details.html movies/views.py
+#: tv/templates/tv/components/log_card.html tv/templates/tv/unmark_confirm.html
+msgid "Remove from watched"
+msgstr "Retirer des vus"
+
+#: movies/templates/movies/movie_details.html
+msgid "Last watched"
+msgstr "Dernière fois"
+
+#: movies/templates/movies/movie_details.html
+msgid "Viewings"
+msgstr "Visionnages"
 
 #: movies/templates/movies/movie_details.html
 #: tv/templates/tv/components/log_card.html
-msgid "Not rated"
-msgstr "Pas de note"
-
-#: movies/templates/movies/movie_details.html tv/templates/tv/log_watch.html
-msgid "Log, rate or review"
-msgstr "Enregistrer, noter ou commenter"
-
-#: movies/templates/movies/movie_details.html
-msgid "Just mark as watched today"
-msgstr "Marquer simplement comme vu aujourd'hui"
-
-#: movies/templates/movies/movie_details.html
-#: tv/templates/tv/components/log_history_actions.html
-msgid "Remove from watchlist"
-msgstr "Retirer de la liste à voir"
+msgid "Edit what you watched"
+msgstr "Modifier ce que vous avez vu"
 
 #: movies/templates/movies/movie_details.html
 #: tv/templates/tv/components/log_card.html
-msgid "Add to watchlist"
-msgstr "Ajouter à la liste à voir"
+msgid "Mark as watched…"
+msgstr "Marquer comme vu…"
 
 #: movies/templates/movies/movie_details.html
 msgid "Add to a list…"
@@ -2898,10 +2917,6 @@ msgstr "Aucun film sur cette liste pour l’instant."
 msgid "Find one"
 msgstr "En trouver un"
 
-#: movies/views.py tv/templates/tv/components/log_card.html tv/views.py
-msgid "Take it off your watchlist"
-msgstr "Retirer de la liste à voir"
-
 #: movies/views.py tv/views.py
 #, python-format
 msgid "Take %(label)s off your watchlist?"
@@ -2914,11 +2929,6 @@ msgstr "Retiré, et la publication supprimée."
 #: movies/views.py tv/views.py
 msgid "Taken off. Your post stays where it was published."
 msgstr "Retiré. Votre publication reste où elle a été publiée."
-
-#: movies/views.py tv/templates/tv/components/log_card.html
-#: tv/templates/tv/unmark_confirm.html
-msgid "Remove from watched"
-msgstr "Retirer des vus"
 
 #: movies/views.py tv/views.py
 msgid "Your log has been saved."
@@ -3241,19 +3251,6 @@ msgid "Log episode %(number)s"
 msgstr "Enregistrer l'épisode %(number)s"
 
 #: tv/templates/tv/components/log_card.html
-msgid "Your tracking"
-msgstr "Votre suivi"
-
-#: tv/templates/tv/components/log_card.html
-msgid "Change where you stand"
-msgstr "Changer où vous en êtes"
-
-#: tv/templates/tv/components/log_card.html
-#, python-format
-msgid "Where you stand: %(standing_label)s. Change it"
-msgstr "Où vous en êtes : %(standing_label)s. Changer"
-
-#: tv/templates/tv/components/log_card.html
 msgid "Resume watching"
 msgstr "Reprendre"
 
@@ -3268,10 +3265,6 @@ msgstr "Abandonner"
 #: tv/templates/tv/components/log_card.html tv/views.py
 msgid "Clear your tracking"
 msgstr "Effacer votre suivi"
-
-#: tv/templates/tv/components/log_card.html
-msgid "Watch it again"
-msgstr "Ajouter à revoir"
 
 #: tv/templates/tv/components/log_card.html
 msgid "Progress"
@@ -3303,20 +3296,12 @@ msgid "This is not out yet, so there is nothing to mark watched."
 msgstr "Ce n'est pas encore sorti, il n'y a donc rien à marquer comme vu."
 
 #: tv/templates/tv/components/log_card.html
-msgid "Edit what you watched"
-msgstr "Modifier ce que vous avez vu"
-
-#: tv/templates/tv/components/log_card.html
-msgid "Mark as watched…"
-msgstr "Marquer comme vu…"
-
-#: tv/templates/tv/components/log_card.html
-msgid "Mark watched today"
-msgstr "Marquer comme vu aujourd'hui"
-
-#: tv/templates/tv/components/log_card.html
 msgid "Log in to track this, rate it and write a review."
 msgstr "Connectez-vous pour le suivre, le noter et écrire une critique."
+
+#: tv/templates/tv/components/log_history_actions.html
+msgid "Remove from watchlist"
+msgstr "Retirer de la liste à voir"
 
 #: tv/templates/tv/components/log_history_actions.html
 msgid "See what was watched"
@@ -3366,6 +3351,10 @@ msgstr "Journaliser %(subject)s"
 #: tv/templates/tv/log_watch.html
 msgid "Log"
 msgstr "Journaliser"
+
+#: tv/templates/tv/log_watch.html
+msgid "Log, rate or review"
+msgstr "Enregistrer, noter ou commenter"
 
 #: tv/templates/tv/mark_watched.html
 #, python-format

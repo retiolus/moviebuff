@@ -1832,6 +1832,72 @@ a.rating-badge:focus-visible {
     color: var(--mb-ink-muted);
 }
 
+/* Where a member stands, and whether they mean to watch it: the two axes as two
+   chips on one line, at opposite ends of it, because they are independent and a
+   column of buttons says the opposite. They wrap rather than shrink on a narrow
+   card — a chip that has lost its word is a chip that has lost its point. */
+.standing {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.standing form {
+    display: flex;
+}
+
+/* Whatever draws the second axis goes to the far end — a form when it comes off
+   in one press, a link when it asks about its post first. */
+.standing > :last-child {
+    margin-left: auto;
+}
+
+/* A chip is the badge with a hand on it. The colour, the glyph and the wording
+   stay the badge's, so a standing reads here exactly as it does on a card in a
+   feed; this adds the room a finger needs and the answer to a hover, and nothing
+   else. No second fill behind a shape that already has one. */
+.standing-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.3rem 0.15rem;
+    border: 0;
+    background: none;
+    color: var(--mb-ink-muted);
+    line-height: 1;
+}
+
+button.standing-chip,
+summary.standing-chip {
+    cursor: pointer;
+}
+
+.standing-chip .state-badge {
+    font-size: 0.8125rem;
+    padding: 0.3em 0.6em;
+    transition: border-color 0.12s ease-in-out;
+}
+
+button.standing-chip:hover .state-badge,
+[open] > .standing-chip .state-badge {
+    border-color: var(--state-icon);
+}
+
+.standing-chip:focus-visible {
+    outline: 2px solid var(--mb-accent);
+    outline-offset: 2px;
+    border-radius: var(--mb-radius-sm);
+}
+
+.standing-caret {
+    font-size: 0.65rem;
+}
+
+[open] > .standing-chip .standing-caret {
+    transform: rotate(180deg);
+}
+
 /* Who among the people a reader follows has touched this title. A sidebar card
    like the facts panel beside it, so it borrows that panel's quiet rules rather
    than inventing a second look for the same slot. */

@@ -1,0 +1,12 @@
+{% load i18n movie_tags %}
+{% comment %}The member's own grade on the tracking card, or that there is none.
+Takes `rating`. Shared by the film and the series cards so the line reads the
+same on both.{% endcomment %}
+<div class="d-flex align-items-center justify-content-between border-top pt-3 mt-3 mb-3">
+  <span class="small text-secondary">{% translate "Your rating" %}</span>
+  {% if rating is not None %}
+    <span>{% stars rating %} <span class="fw-semibold">{{ rating|floatformat:"-1" }}</span></span>
+  {% else %}
+    <span class="small text-secondary">{% translate "Not rated" %}</span>
+  {% endif %}
+</div>

@@ -218,7 +218,7 @@ class CountedStandingTests(TestCase):
         whole document whether it holds one answers yes before the card has said
         anything.
         """
-        return self.card().split("tv-standing-menu", 1)[1].split("</details>", 1)[0]
+        return self.card().split("standing-menu", 1)[1].split("</details>", 1)[0]
 
     def test_a_counted_standing_is_offered_no_way_to_be_cleared(self):
         quick_watch(self.user, self.episodes[0])

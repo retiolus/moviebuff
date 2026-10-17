@@ -80,75 +80,83 @@
         <div class="col-12 col-lg-5 col-xl-4 order-1 order-lg-2">
           <section class="card" aria-labelledby="movie-log-title">
             <div class="card-body">
-              <h2 id="movie-log-title" class="section-label mb-3">{% translate "Your log" %}</h2>
+              <h2 id="movie-log-title" class="section-label mb-3">{% translate "Your tracking" %}</h2>
 
               {% if user.is_authenticated %}
-                <ul class="list-unstyled small mb-3">
-                  <li class="d-flex gap-2 mb-2">
-                    {% if last_watched %}
-                      <i class="bi bi-eye-fill state-ink-watched" aria-hidden="true"></i>
-                      <span>
-                        {% blocktranslate with watched_on=last_watched.watched_date|date:"DATE_FORMAT" %}Watched on {{ watched_on }}{% endblocktranslate %}
-                        {% if diary|length > 1 %}
-                          <span class="d-block text-secondary">{% blocktranslate count times=diary|length %}{{ times }} viewing in all{% plural %}{{ times }} viewings in all{% endblocktranslate %}</span>
-                        {% endif %}
-                      </span>
-                    {% else %}
-                      <i class="bi bi-eye text-secondary" aria-hidden="true"></i>
-                      <span class="text-secondary">{% translate "You have not logged this movie" %}</span>
-                    {% endif %}
-                  </li>
-                  <li class="d-flex gap-2 mb-0">
-                    {% if in_watchlist %}
-                      <i class="bi bi-bookmark-fill state-ink-watchlist" aria-hidden="true"></i>
-                      <span>{% translate "In your watchlist" %}</span>
-                    {% else %}
-                      <i class="bi bi-bookmark text-secondary" aria-hidden="true"></i>
-                      <span class="text-secondary">{% translate "Not in your watchlist" %}</span>
-                    {% endif %}
-                  </li>
-                </ul>
-
-                <div class="d-flex align-items-center justify-content-between border-top pt-2 mb-3">
-                  <span class="small text-secondary">{% translate "Your rating" %}</span>
-                  {% if last_rating is not None %}
-                    <span>{% stars last_rating %}
-                      <span class="fw-semibold">{{ last_rating|floatformat:"-1" }}</span>
-                    </span>
+                {% comment %}The series card's shape, so a reader moving between a
+                film and a show finds the same controls in the same places: where
+                they stand and whether they mean to watch it as two chips, the
+                grade, then the one button that logs.{% endcomment %}
+                <div class="standing mb-3">
+                  {% if diary %}{% translate "Watched" context "activity badge" as standing_label %}
+                  {% else %}{% translate "Not watched" context "activity badge" as standing_label %}{% endif %}
+                  {% comment %}A film is seen or not, so the menu holds one way
+                  across: in, a viewing of today; out, the one viewing there is.
+                  Several viewings come off one at a time, from the history, which
+                  is where they can be told apart.{% endcomment %}
+                  {% if diary|length > 1 %}
+                    <span class="standing-chip">{% include 'moviebuff/partials/state_badge.html' with state='watched' %}</span>
                   {% else %}
-                    <span class="small text-secondary">{% translate "Not rated" %}</span>
+                    <details class="menu-disclosure standing-menu">
+                      <summary class="standing-chip" title="{% translate 'Change where you stand' %}">
+                        {% if diary %}{% include 'moviebuff/partials/state_badge.html' with state='watched' %}
+                        {% else %}{% include 'moviebuff/partials/state_badge.html' with state='unwatched' %}{% endif %}
+                        <i class="bi bi-chevron-down standing-caret" aria-hidden="true"></i>
+                        <span class="visually-hidden">{% blocktranslate %}Where you stand: {{ standing_label }}. Change it{% endblocktranslate %}</span>
+                      </summary>
+                      <div class="dropdown-menu">
+                        {% if not diary %}
+                          <form method="post" action="{% url 'add_watched' movie.id %}">{% csrf_token %}
+                            <button class="dropdown-item">
+                              <i class="bi bi-eye state-ink-watched" aria-hidden="true"></i>{% translate "Mark watched today" %}
+                            </button>
+                          </form>
+                        {% elif watched_asks %}
+                          <a class="dropdown-item text-danger" href="{% url 'retract_watched' last_watched.id %}">
+                            <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>{% translate "Remove from watched" %}…
+                          </a>
+                        {% else %}
+                          <form method="post" action="{% url 'remove_watched' last_watched.id %}">{% csrf_token %}
+                            <button class="dropdown-item text-danger">
+                              <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>{% translate "Remove from watched" %}
+                            </button>
+                          </form>
+                        {% endif %}
+                      </div>
+                    </details>
                   {% endif %}
+
+                  {% url 'add_watchlist' movie.id as add_url %}
+                  {% url 'remove_watchlist' movie.id as remove_url %}
+                  {% url 'retract_watchlist' movie.id as retract_url %}
+                  {% include 'moviebuff/components/watchlist_chip.html' with is_watched=diary %}
                 </div>
+
+                {% comment %}Where a series shows how far the run has got, a film
+                shows when it was seen.{% endcomment %}
+                {% if last_watched %}
+                  <dl class="small mb-0">
+                    <div class="d-flex justify-content-between gap-2">
+                      <dt class="fw-normal text-secondary">{% if diary|length > 1 %}{% translate "Last watched" %}{% else %}{% translate "Watched on" %}{% endif %}</dt>
+                      <dd class="mb-0">{{ last_watched.watched_date|date:"DATE_FORMAT" }}</dd>
+                    </div>
+                    {% if diary|length > 1 %}
+                      <div class="d-flex justify-content-between gap-2 mt-1">
+                        <dt class="fw-normal text-secondary">{% translate "Viewings" %}</dt>
+                        <dd class="mb-0">{{ diary|length }}</dd>
+                      </div>
+                    {% endif %}
+                  </dl>
+                {% endif %}
+
+                {% include 'moviebuff/components/own_rating_row.html' with rating=last_rating %}
 
                 <div class="d-grid gap-2">
                   <a class="btn btn-primary" href="{% url 'add_to_watched' movie.id %}"
                      data-bs-toggle="modal" data-bs-target="#movie-log-dialog">
-                    <i class="bi bi-pencil-square me-1" aria-hidden="true"></i>
-                    {% if diary %}{% translate "Edit your log" %}{% else %}{% translate "Log, rate or review" %}{% endif %}
+                    <i class="bi bi-check2-circle me-1" aria-hidden="true"></i>
+                    {% if diary %}{% translate "Edit what you watched" %}{% else %}{% translate "Mark as watched…" %}{% endif %}
                   </a>
-
-                  {% if not diary %}
-                    <form method="post" action="{% url 'add_watched' movie.id %}">{% csrf_token %}
-                      <button class="btn btn-outline-secondary btn-sm w-100">{% translate "Just mark as watched today" %}</button>
-                    </form>
-                  {% endif %}
-
-                  {% if in_watchlist %}
-                    {% comment %}A list entry old enough to have been read asks
-                    what becomes of its post before it goes; a slip of the last
-                    hour takes its post with it in one press.{% endcomment %}
-                    {% if watchlist_asks %}
-                      <a class="btn btn-outline-secondary btn-sm w-100" href="{% url 'retract_watchlist' movie.id %}">{% translate "Remove from watchlist" %}…</a>
-                    {% else %}
-                      <form method="post" action="{% url 'remove_watchlist' movie.id %}">{% csrf_token %}
-                        <button class="btn btn-outline-secondary btn-sm w-100">{% translate "Remove from watchlist" %}</button>
-                      </form>
-                    {% endif %}
-                  {% else %}
-                    <form method="post" action="{% url 'add_watchlist' movie.id %}">{% csrf_token %}
-                      <button class="btn btn-outline-secondary btn-sm w-100">{% translate "Add to watchlist" %}</button>
-                    </form>
-                  {% endif %}
 
                   {% comment %}A list is made by putting a movie on one, so this
                   is where a list is born as well as where it grows.{% endcomment %}
