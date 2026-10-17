@@ -40,7 +40,7 @@
 
       <div class="row g-4 g-lg-5">
 
-        <div class="col-12 col-lg-7 col-xl-8 order-2 order-lg-1">
+        <div class="col-12 col-lg-7 order-2 order-lg-1">
           {% if movie.display_overview %}
             <p class="movie-synopsis mb-0">{{ movie.display_overview }}</p>
           {% else %}
@@ -77,7 +77,7 @@
           {% include 'movies/components/remote_reviews.html' %}
         </div>
 
-        <div class="col-12 col-lg-5 col-xl-4 order-1 order-lg-2">
+        <div class="col-12 col-lg-5 order-1 order-lg-2">
           <section class="card" aria-labelledby="movie-log-title">
             <div class="card-body">
               <h2 id="movie-log-title" class="section-label mb-3">{% translate "Your tracking" %}</h2>

@@ -42,13 +42,13 @@ and an order that explains itself nowhere reads as no order at all.
           {% endif %}
           <div class="circle-who">
             <span class="circle-name">
-              {% if row.url %}<a href="{{ row.url }}">{{ row.name }}</a>{% else %}{{ row.name }}{% endif %}
+              {% if row.url %}<a href="{{ row.url }}" title="{{ row.name }}">{{ row.name }}</a>{% else %}<span class="circle-name-text" title="{{ row.name }}">{{ row.name }}</span>{% endif %}
               {% if row.mutual %}
                 <i class="bi bi-arrow-left-right circle-mutual" aria-hidden="true"></i>
                 <span class="visually-hidden">{% translate "Follows you back" %}</span>
               {% endif %}
             </span>
-            {% if not row.is_local %}<span class="circle-handle">{{ row.handle }}</span>{% endif %}
+            {% if not row.is_local %}<span class="circle-handle" title="{{ row.handle }}">{{ row.handle }}</span>{% endif %}
             {% if row.reached %}
               <span class="circle-reached">{% blocktranslate with episode=row.reached %}up to {{ episode }}{% endblocktranslate %}</span>
             {% endif %}

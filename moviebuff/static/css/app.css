@@ -1901,10 +1901,16 @@ button.standing-chip:hover .state-badge,
 /* Who among the people a reader follows has touched this title. A sidebar card
    like the facts panel beside it, so it borrows that panel's quiet rules rather
    than inventing a second look for the same slot. */
+.circle-list {
+    container-type: inline-size;
+}
+
 .circle-row {
-    display: flex;
+    display: grid;
+    grid-template-columns: 2rem minmax(0, 1fr) auto;
+    grid-template-areas: "face who said";
     align-items: center;
-    gap: 0.6rem;
+    column-gap: 0.6rem;
     padding: 0.5rem 0;
     border-bottom: 1px solid var(--mb-border);
     font-size: 0.875rem;
@@ -1917,7 +1923,7 @@ button.standing-chip:hover .state-badge,
 }
 
 .circle-avatar {
-    flex-shrink: 0;
+    grid-area: face;
     width: 2rem;
     height: 2rem;
     object-fit: cover;
@@ -1931,18 +1937,27 @@ button.standing-chip:hover .state-badge,
     color: var(--mb-ink-muted);
 }
 
-/* The name and what hangs off it stack, and the badge stays at the far edge
-   however long the name is — a handle from a server with a long name is what
-   would otherwise push the one thing the row is read for off the card. */
+/* A name and a handle hold one line each and end in an ellipsis, with the whole
+   of it on hover: broken mid-word over three lines, a handle reads as nothing at
+   all, and pushes the badge the row is read for into a column of its own. */
 .circle-who {
+    grid-area: who;
     min-width: 0;
-    margin-right: auto;
 }
 
 .circle-name {
-    display: block;
+    display: flex;
+    align-items: baseline;
+    gap: 0.3rem;
     font-weight: 600;
-    overflow-wrap: anywhere;
+}
+
+.circle-name a,
+.circle-name-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .circle-name a {
@@ -1958,6 +1973,7 @@ button.standing-chip:hover .state-badge,
    others. Kept to the weight of punctuation: it explains an order, it is not a
    thing about the person. */
 .circle-mutual {
+    flex-shrink: 0;
     color: var(--mb-ink-faint);
     font-size: 0.8em;
 }
@@ -1967,15 +1983,41 @@ button.standing-chip:hover .state-badge,
     display: block;
     font-size: 0.8125rem;
     color: var(--mb-ink-muted);
-    overflow-wrap: anywhere;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .circle-said {
+    grid-area: said;
     display: flex;
     flex-direction: column;
     align-items: flex-end;
     gap: 0.2rem;
-    flex-shrink: 0;
+}
+
+/* In a sidebar or on a phone the badge goes under the name rather than beside
+   it, so the name keeps the width of the card. */
+@container (max-width: 24rem) {
+    .circle-row {
+        grid-template-columns: 2rem minmax(0, 1fr);
+        grid-template-areas:
+            "face who"
+            ". said";
+    }
+
+    .circle-avatar {
+        align-self: start;
+        margin-top: 0.1rem;
+    }
+
+    .circle-said {
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+        margin-top: 0.35rem;
+    }
 }
 
 .circle-average {
