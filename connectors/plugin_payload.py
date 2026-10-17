@@ -44,8 +44,6 @@ MARK_PLAYED = "markplayed"
 MARK_UNPLAYED = "markunplayed"
 RATE = "rate"
 
-EVENTS = frozenset({SCROBBLE, MARK_PLAYED, MARK_UNPLAYED, RATE})
-
 # What it was done to. A film and an episode are what this catalogue can act on;
 # a season and a series arrive when a member marks a whole thing at once, and are
 # named so that the panel can say so rather than call them an unknown item.
@@ -53,8 +51,6 @@ MOVIE_ITEM = "movie"
 EPISODE_ITEM = "episode"
 SEASON_ITEM = "season"
 SERIES_ITEM = "series"
-
-ITEM_KINDS = frozenset({MOVIE_ITEM, EPISODE_ITEM, SEASON_ITEM, SERIES_ITEM})
 
 # Jellyfin grades out of ten, this project out of five.
 RATING_SCALE = 2

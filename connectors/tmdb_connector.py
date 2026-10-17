@@ -56,14 +56,6 @@ class TMDbConnector:
             params["first_air_date_year"] = year
         return getattr(tmdb.Search(), kind)(**params)
 
-    def search_multi(self, query):
-        # One ranked list across movies, shows and people, so a single search box
-        # need not guess which of the three it was handed. Each result carries a
-        # ``media_type`` saying which it is; the caller keeps the kinds it wants.
-        search = tmdb.Search()
-        search.multi(query=query)
-        return search.results
-
     def get_tv_details(self, tv_id, append=None):
         show = tmdb.TV(tv_id)
         if append:
@@ -86,9 +78,3 @@ class TMDbConnector:
         if append:
             return episode.info(append_to_response=append)
         return episode.info()
-
-    def get_tv_episode_external_ids(self, tv_id, season_number, episode_number):
-        # TMDB folds each episode's TheTVDB and IMDb ids into external_ids, the
-        # free bridge to a library a PVR numbered the TheTVDB way.
-        episode = tmdb.TV_Episodes(tv_id, season_number, episode_number)
-        return episode.external_ids()

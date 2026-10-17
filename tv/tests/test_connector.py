@@ -28,9 +28,3 @@ class TmdbTvConnectorTests(SimpleTestCase):
         connector.get_tv_episode_details(1399, 1, 2)
         tmdb.TV_Episodes.assert_called_once_with(1399, 1, 2)
         tmdb.TV_Episodes.return_value.info.assert_called_once_with()
-
-    @patch("connectors.tmdb_connector.tmdb")
-    def test_episode_external_ids_reach_the_bridge_endpoint(self, tmdb):
-        connector = TMDbConnector(api_key="k")
-        connector.get_tv_episode_external_ids(1399, 1, 2)
-        tmdb.TV_Episodes.return_value.external_ids.assert_called_once_with()
