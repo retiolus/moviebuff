@@ -1,4 +1,4 @@
-{% load i18n tv_tags %}
+{% load i18n lists_tags tv_tags %}
 {% comment %}
 A member's standing on a subject and the ways to change it, shaped like the film
 tracking card.
@@ -203,6 +203,9 @@ flags `_retract_flags` works out: `watchlist_asks`, `progress_asks`,
           {% endif %}
         {% endif %}
       </div>
+      {% comment %}A list holds a whole series, never a season or an episode of
+      one, so the way onto a list is on the series' own card only.{% endcomment %}
+      {% if level == 'show' %}{% lists_card show 'show' %}{% endif %}
 
       {% include 'moviebuff/components/log_history.html' with actions='tv/components/log_history_actions.html' %}
     {% else %}

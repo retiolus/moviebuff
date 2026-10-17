@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-17 22:05+0200\n"
+"POT-Creation-Date: 2026-10-17 22:59+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -302,6 +302,7 @@ msgid ""
 msgstr ""
 
 #: connections/templates/connections/components/connection.html
+#: lists/templates/lists/edit.html
 #: movies/templates/movies/components/log_form.html
 #: notifications/templates/notifications/settings_panel.html
 #: tv/templates/tv/components/log_form.html
@@ -933,7 +934,7 @@ msgstr ""
 msgid "Already on your account."
 msgstr ""
 
-#: imports/services.py movies/views.py
+#: imports/services.py
 msgid "Added to your watchlist."
 msgstr ""
 
@@ -995,6 +996,7 @@ msgstr ""
 
 #: imports/templates/imports/components/find_result_rows.html
 #: imports/templates/imports/components/half.html
+#: lists/templates/lists/components/entry_rows.html
 #: moviebuff/templates/moviebuff/components/search_result_rows.html
 #: moviebuff/templates/moviebuff/components/search_suggestions.html
 #: moviebuff/templates/moviebuff/search_results.html
@@ -1003,6 +1005,7 @@ msgid "Series"
 msgstr ""
 
 #: imports/templates/imports/components/find_result_rows.html
+#: lists/templates/lists/components/entry_rows.html
 #: moviebuff/templates/moviebuff/components/search_result_rows.html
 #: moviebuff/templates/moviebuff/components/search_suggestions.html
 #: users/templates/users/components/poster_card_list.html
@@ -1094,6 +1097,8 @@ msgid "An import is waiting for you"
 msgstr ""
 
 #: imports/templates/imports/components/settings_panel.html
+#: lists/templates/lists/components/list_row.html
+#: lists/templates/lists/detail.html
 #, python-format
 msgid "%(counter)s title"
 msgid_plural "%(counter)s titles"
@@ -1148,12 +1153,11 @@ msgid ""
 "is not the last word on it."
 msgstr ""
 
-#: imports/templates/imports/find.html moviebuff/pwa/views.py
-#: moviebuff/templates/404.html
+#: imports/templates/imports/find.html lists/templates/lists/add.html
+#: moviebuff/pwa/views.py moviebuff/templates/404.html
 #: moviebuff/templates/moviebuff/components/nav.html
 #: moviebuff/templates/moviebuff/search_results.html
 #: movies/templates/movies/add_to_watched.html
-#: movies/templates/movies/add_to_watchlist.html
 #: movies/templates/movies/movie_details.html
 #: movies/templates/movies/movie_reviews.html
 #: tv/templates/tv/episode_detail.html tv/templates/tv/season_detail.html
@@ -1171,7 +1175,7 @@ msgid ""
 "language."
 msgstr ""
 
-#: imports/templates/imports/find.html
+#: imports/templates/imports/find.html lists/templates/lists/share.html
 msgid "Back to the list"
 msgstr ""
 
@@ -1307,6 +1311,391 @@ msgstr ""
 
 #: imports/views.py
 msgid "The import was discarded."
+msgstr ""
+
+#: lists/forms.py
+msgid "Anyone, on your profile and wherever lists are shown."
+msgstr ""
+
+#: lists/forms.py
+msgid "Anyone with the link and on your profile, never in discovery."
+msgstr ""
+
+#: lists/forms.py
+msgid "The accounts that follow you."
+msgstr ""
+
+#: lists/forms.py
+msgid "Only you and the people you share it with."
+msgstr ""
+
+#: lists/forms.py
+msgid "Who can see it"
+msgstr ""
+
+#: lists/forms.py moviebuff/shelves.py
+msgid "Name"
+msgstr ""
+
+#: lists/forms.py
+msgid "What it is for"
+msgstr ""
+
+#: lists/forms.py
+msgid "Put it on"
+msgstr ""
+
+#: lists/forms.py
+msgid "Name of the new list"
+msgstr ""
+
+#: lists/forms.py
+msgid "Christmas movies"
+msgstr ""
+
+#: lists/forms.py
+msgid "Optional."
+msgstr ""
+
+#: lists/forms.py
+msgid "A new list…"
+msgstr ""
+
+#: lists/forms.py
+msgid "Give the new list a name."
+msgstr ""
+
+#: lists/forms.py users/templates/users/settings.html
+msgid "Account"
+msgstr ""
+
+#: lists/forms.py
+msgid "Their username on this server, like @alex."
+msgstr ""
+
+#: lists/forms.py
+msgid "They"
+msgstr ""
+
+#: lists/forms.py
+msgid "Only accounts on this server can be added for now."
+msgstr ""
+
+#: lists/forms.py
+#, python-format
+msgid "No account here is called @%(name)s."
+msgstr ""
+
+#: lists/forms.py
+msgid "This list is already yours."
+msgstr ""
+
+#: lists/forms.py
+msgid "Note"
+msgstr ""
+
+#: lists/models.py lists/templates/lists/components/visibility.html
+msgid "Public"
+msgstr ""
+
+#: lists/models.py lists/templates/lists/components/visibility.html
+msgid "Unlisted"
+msgstr ""
+
+#: lists/models.py lists/templates/lists/components/visibility.html
+msgid "Followers only"
+msgstr ""
+
+#: lists/models.py lists/templates/lists/components/visibility.html
+msgid "Private"
+msgstr ""
+
+#: lists/models.py lists/templates/lists/share.html
+msgid "Can view"
+msgstr ""
+
+#: lists/models.py lists/templates/lists/share.html
+msgid "Can edit"
+msgstr ""
+
+#: lists/templates/lists/add.html
+#, python-format
+msgid "Add %(title)s to a list"
+msgstr ""
+
+#: lists/templates/lists/add.html
+msgid "Add to a list"
+msgstr ""
+
+#: lists/templates/lists/add.html
+msgid "Already on:"
+msgstr ""
+
+#: lists/templates/lists/add.html
+#: lists/templates/lists/components/list_row.html
+#, python-format
+msgid "By @%(name)s"
+msgstr ""
+
+#: lists/templates/lists/add.html
+msgid "Add"
+msgstr ""
+
+#: lists/templates/lists/add.html lists/templates/lists/edit.html
+#: moviebuff/templates/moviebuff/partials/activity_compose.html
+#: movies/templates/movies/components/log_form.html
+#: tv/templates/tv/components/log_form.html
+#: tv/templates/tv/components/mark_watched_form.html
+#: users/templates/registration/password_change_form.html
+msgid "Cancel"
+msgstr ""
+
+#: lists/templates/lists/components/entry_rows.html
+#, python-format
+msgid "seen %(day)s"
+msgstr ""
+
+#: lists/templates/lists/components/entry_rows.html
+#, python-format
+msgid "added by @%(name)s"
+msgstr ""
+
+#: lists/templates/lists/components/entry_rows.html
+msgid "Edit the note"
+msgstr ""
+
+#: lists/templates/lists/components/entry_rows.html
+msgid "Add a note"
+msgstr ""
+
+#: lists/templates/lists/components/entry_rows.html
+#, python-format
+msgid "Note about %(title)s"
+msgstr ""
+
+#: lists/templates/lists/components/entry_rows.html
+msgid "Save the note"
+msgstr ""
+
+#: lists/templates/lists/components/entry_rows.html
+msgid "Move up"
+msgstr ""
+
+#: lists/templates/lists/components/entry_rows.html
+#, python-format
+msgid "Move %(title)s up"
+msgstr ""
+
+#: lists/templates/lists/components/entry_rows.html
+msgid "Move down"
+msgstr ""
+
+#: lists/templates/lists/components/entry_rows.html
+#, python-format
+msgid "Move %(title)s down"
+msgstr ""
+
+#: lists/templates/lists/components/entry_rows.html
+msgid "Take it off the list"
+msgstr ""
+
+#: lists/templates/lists/components/entry_rows.html
+#, python-format
+msgid "Take %(title)s off the list"
+msgstr ""
+
+#: lists/templates/lists/components/list_fields.html
+msgid "Only the owner decides who can see this list."
+msgstr ""
+
+#: lists/templates/lists/components/on_lists.html
+msgid "Add to a list…"
+msgstr ""
+
+#: lists/templates/lists/components/on_lists.html
+msgid "On your lists"
+msgstr ""
+
+#: lists/templates/lists/components/on_lists.html
+#, python-format
+msgid "Take it off %(name)s"
+msgstr ""
+
+#: lists/templates/lists/detail.html
+#: moviebuff/templates/moviebuff/components/profile_tabs.html
+msgid "Lists"
+msgstr ""
+
+#: lists/templates/lists/detail.html
+#, python-format
+msgid "By <a href=\"%(url)s\">@%(name)s</a>"
+msgstr ""
+
+#: lists/templates/lists/detail.html
+#, python-format
+msgid "Shared with %(counter)s account"
+msgid_plural "Shared with %(counter)s accounts"
+msgstr[0] ""
+msgstr[1] ""
+
+#: lists/templates/lists/detail.html
+msgid "You can edit it"
+msgstr ""
+
+#: lists/templates/lists/detail.html users/templates/users/user_profile.html
+msgid "Shared with you"
+msgstr ""
+
+#: lists/templates/lists/detail.html lists/templates/lists/edit.html
+#: moviebuff/templates/moviebuff/partials/activity_menu.html
+#: movies/templates/movies/components/log_history_actions.html
+#: tv/templates/tv/components/log_history_actions.html
+msgid "Edit"
+msgstr ""
+
+#: lists/templates/lists/detail.html lists/templates/lists/share.html
+msgid "Share"
+msgstr ""
+
+#: lists/templates/lists/detail.html
+msgid "Delete this list? The movies and series stay on the site."
+msgstr ""
+
+#: lists/templates/lists/detail.html
+#: moviebuff/templates/moviebuff/partials/activity_menu.html
+#: movies/templates/movies/components/log_history_actions.html
+#: tv/templates/tv/components/log_history_actions.html
+msgid "Delete"
+msgstr ""
+
+#: lists/templates/lists/detail.html
+msgid "Leave this list"
+msgstr ""
+
+#: lists/templates/lists/detail.html
+msgid "Nothing on this list matches."
+msgstr ""
+
+#: lists/templates/lists/detail.html
+msgid "Show the whole list"
+msgstr ""
+
+#: lists/templates/lists/detail.html
+msgid "Nothing on this list yet."
+msgstr ""
+
+#: lists/templates/lists/detail.html users/templates/users/user_profile.html
+msgid "Find a movie or series"
+msgstr ""
+
+#: lists/templates/lists/edit.html
+#, python-format
+msgid "Edit %(name)s"
+msgstr ""
+
+#: lists/templates/lists/share.html
+#, python-format
+msgid "Share %(name)s"
+msgstr ""
+
+#: lists/templates/lists/share.html
+msgid ""
+"Anyone can already see it. Sharing lets someone edit it, or keeps them on it "
+"if you make it private later."
+msgstr ""
+
+#: lists/templates/lists/share.html
+msgid ""
+"People you share it with can see it whatever its visibility. Those who can "
+"edit change its titles, order, notes and name; only you decide who sees it "
+"and who is on it."
+msgstr ""
+
+#: lists/templates/lists/share.html
+msgid "People on this list"
+msgstr ""
+
+#: lists/templates/lists/share.html
+#, python-format
+msgid "What @%(name)s can do"
+msgstr ""
+
+#: lists/templates/lists/share.html
+#: moviebuff/templates/moviebuff/components/calendar_controls.html
+#: moviebuff/templates/moviebuff/components/language_switcher.html
+msgid "Change"
+msgstr ""
+
+#: lists/templates/lists/share.html
+#: notifications/templates/notifications/settings_panel.html
+msgid "Remove"
+msgstr ""
+
+#: lists/templates/lists/share.html
+#, python-format
+msgid "Remove @%(name)s"
+msgstr ""
+
+#: lists/templates/lists/share.html
+msgid "Nobody yet."
+msgstr ""
+
+#: lists/views.py
+msgid "List saved."
+msgstr ""
+
+#: lists/views.py
+#, python-format
+msgid "“%(name)s” deleted."
+msgstr ""
+
+#: lists/views.py
+#, python-format
+msgid "Shared with @%(name)s."
+msgstr ""
+
+#: lists/views.py
+#, python-format
+msgid "@%(name)s’s access changed."
+msgstr ""
+
+#: lists/views.py
+msgid "That access could not be given."
+msgstr ""
+
+#: lists/views.py
+#, python-format
+msgid "You left “%(name)s”."
+msgstr ""
+
+#: lists/views.py
+#, python-format
+msgid "@%(name)s removed."
+msgstr ""
+
+#: lists/views.py
+#, python-format
+msgid "“%(title)s” taken off the list."
+msgstr ""
+
+#: lists/views.py
+#, python-format
+msgid "A note is at most %(limit)d characters."
+msgstr ""
+
+#: lists/views.py
+#, python-format
+msgid "“%(name)s” created, with “%(title)s” on it."
+msgstr ""
+
+#: lists/views.py
+#, python-format
+msgid "Added to “%(name)s”."
+msgstr ""
+
+#: lists/views.py
+#, python-format
+msgid "Taken off “%(name)s”."
 msgstr ""
 
 #: moviebuff/calendar.py
@@ -1614,10 +2003,6 @@ msgid "French"
 msgstr ""
 
 #: moviebuff/shelves.py
-msgid "Name"
-msgstr ""
-
-#: moviebuff/shelves.py
 msgid "Release date"
 msgstr ""
 
@@ -1635,11 +2020,24 @@ msgid "Length"
 msgstr ""
 
 #: moviebuff/shelves.py
+msgid "List order"
+msgstr ""
+
+#: moviebuff/shelves.py
+msgid "Recently watched by you"
+msgstr ""
+
+#: moviebuff/shelves.py
 msgid "Recently watched"
 msgstr ""
 
 #: moviebuff/shelves.py
 msgid "Recently added"
+msgstr ""
+
+#: moviebuff/shelves.py
+#: moviebuff/templates/moviebuff/components/own_rating_row.html
+msgid "Your rating"
 msgstr ""
 
 #: moviebuff/templates/404.html
@@ -1703,11 +2101,6 @@ msgstr ""
 #: moviebuff/templates/moviebuff/components/calendar_controls.html
 #, python-format
 msgid "Cinema, streaming and disc dates for %(flag)s %(country)s."
-msgstr ""
-
-#: moviebuff/templates/moviebuff/components/calendar_controls.html
-#: moviebuff/templates/moviebuff/components/language_switcher.html
-msgid "Change"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/components/circle.html
@@ -1814,20 +2207,11 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: moviebuff/templates/moviebuff/components/own_rating_row.html
-msgid "Your rating"
-msgstr ""
-
-#: moviebuff/templates/moviebuff/components/own_rating_row.html
 msgid "Not rated"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/components/profile_tabs.html
 msgid "Calendar"
-msgstr ""
-
-#: moviebuff/templates/moviebuff/components/profile_tabs.html
-#: movies/templates/movies/view_custom_watchlist.html
-msgid "Lists"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/components/rating_badges.html
@@ -2064,15 +2448,6 @@ msgstr ""
 msgid "watched %(day)s"
 msgstr ""
 
-#: moviebuff/templates/moviebuff/partials/activity_compose.html
-#: movies/templates/movies/add_to_watchlist.html
-#: movies/templates/movies/components/log_form.html
-#: tv/templates/tv/components/log_form.html
-#: tv/templates/tv/components/mark_watched_form.html
-#: users/templates/registration/password_change_form.html
-msgid "Cancel"
-msgstr ""
-
 #: moviebuff/templates/moviebuff/partials/activity_menu.html
 msgctxt "post menu"
 msgid "More"
@@ -2089,18 +2464,6 @@ msgstr ""
 
 #: moviebuff/templates/moviebuff/partials/activity_menu.html
 msgid "Copy link"
-msgstr ""
-
-#: moviebuff/templates/moviebuff/partials/activity_menu.html
-#: movies/templates/movies/components/log_history_actions.html
-#: tv/templates/tv/components/log_history_actions.html
-msgid "Edit"
-msgstr ""
-
-#: moviebuff/templates/moviebuff/partials/activity_menu.html
-#: movies/templates/movies/components/log_history_actions.html
-#: tv/templates/tv/components/log_history_actions.html
-msgid "Delete"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/partials/activity_replies.html
@@ -2493,38 +2856,6 @@ msgstr ""
 msgid "Optional, 500 characters at most."
 msgstr ""
 
-#: movies/forms.py
-msgid "Your watchlist"
-msgstr ""
-
-#: movies/forms.py
-msgid "A new list…"
-msgstr ""
-
-#: movies/forms.py
-msgid "Put it on"
-msgstr ""
-
-#: movies/forms.py
-msgid "Name of the new list"
-msgstr ""
-
-#: movies/forms.py
-msgid "Christmas movies"
-msgstr ""
-
-#: movies/forms.py
-msgid "What it is for"
-msgstr ""
-
-#: movies/forms.py
-msgid "Optional."
-msgstr ""
-
-#: movies/forms.py
-msgid "A new list needs a name."
-msgstr ""
-
 #: movies/templates/movies/add_to_watched.html
 #, python-format
 msgid "Log %(title)s"
@@ -2538,19 +2869,6 @@ msgstr ""
 #: movies/templates/movies/add_to_watched.html
 #: movies/templates/movies/movie_details.html
 msgid "Edit your log"
-msgstr ""
-
-#: movies/templates/movies/add_to_watchlist.html
-#, python-format
-msgid "Add %(title)s to a list"
-msgstr ""
-
-#: movies/templates/movies/add_to_watchlist.html
-msgid "Add to a list"
-msgstr ""
-
-#: movies/templates/movies/add_to_watchlist.html
-msgid "Add"
 msgstr ""
 
 #: movies/templates/movies/components/rating_input.html
@@ -2686,15 +3004,6 @@ msgid "Mark as watched…"
 msgstr ""
 
 #: movies/templates/movies/movie_details.html
-msgid "Add to a list…"
-msgstr ""
-
-#: movies/templates/movies/movie_details.html
-#, python-format
-msgid "Remove from %(name)s"
-msgstr ""
-
-#: movies/templates/movies/movie_details.html
 msgid "Log in to track this movie, rate it and write a review."
 msgstr ""
 
@@ -2731,22 +3040,6 @@ msgstr ""
 msgid "What other servers said about %(title)s"
 msgstr ""
 
-#: movies/templates/movies/view_custom_watchlist.html
-msgid "Delete this list? The movies stay on the site."
-msgstr ""
-
-#: movies/templates/movies/view_custom_watchlist.html
-msgid "Delete this list"
-msgstr ""
-
-#: movies/templates/movies/view_custom_watchlist.html
-msgid "No movie on this list yet."
-msgstr ""
-
-#: movies/templates/movies/view_custom_watchlist.html
-msgid "Find one"
-msgstr ""
-
 #: movies/views.py tv/views.py
 #, python-format
 msgid "Take %(label)s off your watchlist?"
@@ -2766,21 +3059,6 @@ msgstr ""
 
 #: movies/views.py tv/views.py
 msgid "Your log could not be saved, please check the form."
-msgstr ""
-
-#: movies/views.py
-#, python-format
-msgid "“%(name)s” created, with this movie on it."
-msgstr ""
-
-#: movies/views.py
-#, python-format
-msgid "Added to “%(name)s”."
-msgstr ""
-
-#: movies/views.py
-#, python-format
-msgid "“%(name)s” deleted."
 msgstr ""
 
 #: movies/views.py
@@ -3000,10 +3278,6 @@ msgstr ""
 
 #: notifications/templates/notifications/settings_panel.html
 msgid "The last attempt failed"
-msgstr ""
-
-#: notifications/templates/notifications/settings_panel.html
-msgid "Remove"
 msgstr ""
 
 #: notifications/views.py
@@ -3378,13 +3652,6 @@ msgid_plural "%(counter)s more"
 msgstr[0] ""
 msgstr[1] ""
 
-#: users/templates/users/components/custom_watchlist_rows.html
-#, python-format
-msgid "%(counter)s movie"
-msgid_plural "%(counter)s movies"
-msgstr[0] ""
-msgstr[1] ""
-
 #: users/templates/users/home.html
 msgid "Welcome to MovieBuff"
 msgstr ""
@@ -3507,10 +3774,6 @@ msgstr ""
 
 #: users/templates/users/register.html
 msgid "Create account"
-msgstr ""
-
-#: users/templates/users/settings.html
-msgid "Account"
 msgstr ""
 
 #: users/templates/users/settings.html
@@ -3659,7 +3922,12 @@ msgid "No lists yet."
 msgstr ""
 
 #: users/templates/users/user_profile.html
-msgid "Open a movie and add it to a new list."
+msgid "Open a movie or a series and add it to a new list."
+msgstr ""
+
+#: users/templates/users/user_profile.html
+#, python-format
+msgid "@%(name)s has no list you can see."
 msgstr ""
 
 #: users/templates/users/user_profile.html
@@ -3707,10 +3975,6 @@ msgstr ""
 
 #: users/templates/users/user_profile.html
 msgid "Nothing watched yet."
-msgstr ""
-
-#: users/templates/users/user_profile.html
-msgid "Find a movie or series"
 msgstr ""
 
 #: users/templates/users/user_profile.html

@@ -2050,3 +2050,12 @@ button.standing-chip:hover .state-badge,
 .review-followed {
     color: var(--mb-ink-faint);
 }
+
+/* A name in a toast leads to what it names: underlined in the toast's own ink,
+   since the link colour is not made for a coloured ground. */
+.app-toasts .toast-body a {
+    color: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+}

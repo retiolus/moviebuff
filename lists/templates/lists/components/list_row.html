@@ -1,0 +1,35 @@
+{% load i18n %}
+{% comment %}
+One list as a row: what it is called, who reads it, what its maker said it was
+for, and the first few works on it — enough to tell two lists apart without
+opening either. Takes `lst`, annotated by the lists selectors with
+`entry_count` and `preview_entries`, and `show_owner` when it is not the
+profile's own.
+{% endcomment %}
+<section class="border rounded p-3 mb-3" data-item-key="list-{{ lst.pk }}">
+  <div class="d-flex flex-wrap align-items-start gap-2 mb-2">
+    <div class="me-auto min-w-0">
+      <h2 class="h5 mb-1">
+        <a class="link-body-emphasis" href="{{ lst.get_absolute_url }}">{{ lst.title }}</a>
+      </h2>
+      {% if show_owner %}<p class="small text-secondary mb-1">{% blocktranslate with name=lst.owner.username %}By @{{ name }}{% endblocktranslate %}</p>{% endif %}
+      {% if lst.description %}
+      <p class="text-secondary small mb-0">{{ lst.description|truncatewords:40 }}</p>
+      {% endif %}
+    </div>
+    {% include 'lists/components/visibility.html' with visibility=lst.visibility %}
+    <span class="quiet-badge">{% blocktranslate count counter=lst.entry_count %}{{ counter }} title{% plural %}{{ counter }} titles{% endblocktranslate %}</span>
+  </div>
+  {% if lst.preview_entries %}
+  <div class="row row-cols-3 row-cols-md-4 row-cols-lg-6 g-3">
+    {% for entry in lst.preview_entries %}
+    <div class="col">
+      {% with work=entry.work %}
+      {% if entry.movie_id %}{% with year=work.release_date|date:'Y' %}{% include 'partials/poster_card.html' with poster_url=work.poster_url_card title=work.display_title year=year href=work.get_absolute_url %}{% endwith %}
+      {% else %}{% with year=work.first_air_date|date:'Y' %}{% include 'partials/poster_card.html' with poster_url=work.poster_url_card title=work.display_title year=year href=work.get_absolute_url %}{% endwith %}{% endif %}
+      {% endwith %}
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+</section>

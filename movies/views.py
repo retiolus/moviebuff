@@ -20,8 +20,8 @@ from moviebuff.search import out_of_budget
 from moviebuff.shelf_rows import asks_before_retracting, retract, stated_at
 from moviebuff.throttle import client_address
 
-from .forms import WatchedForm, WatchlistForm
-from .models import PROVIDER_TMDB, CustomWatchlist, CustomWatchlistItem, Movie, Watched, Watchlist
+from .forms import WatchedForm
+from .models import PROVIDER_TMDB, Movie, Watched, Watchlist
 from .selectors import (
     federated_rating,
     federated_reviews,
@@ -58,7 +58,6 @@ def movie_details(request, movie_id):
 
     in_watchlist = False
     watchlist_asks = False
-    on_lists = []
     diary = []
     own_written = []
     history = []
@@ -68,10 +67,6 @@ def movie_details(request, movie_id):
         watchlist_entry = Watchlist.objects.live().filter(user=request.user, movie=movie).first()
         in_watchlist = watchlist_entry is not None
         watchlist_asks = asks_before_retracting(watchlist_entry)
-        # Which of the reader's own lists already hold this movie. Naming them
-        # here is what makes a list a place a movie can be taken off again: the
-        # only page that could say so never asked.
-        on_lists = CustomWatchlist.objects.filter(users=request.user, items__movie=movie).distinct()
         own_log = logged_entry(movie, request.user)
         diary = list(movie_diary(movie, request.user))
         # A rewatch logged without a rating does not undo the last one given.
@@ -115,7 +110,6 @@ def movie_details(request, movie_id):
             "movie": movie,
             "in_watchlist": in_watchlist,
             "watchlist_asks": watchlist_asks,
-            "on_lists": on_lists,
             "diary": diary,
             "history": history,
             "last_watched": diary[0] if diary else None,
@@ -445,104 +439,6 @@ def _log_viewing(request, entry):
         request,
         "movies/add_to_watched.html",
         {"form": form, "movie": entry.movie, "entry": entry},
-    )
-
-
-@login_required
-def add_to_watchlist(request, movie_id):
-    """Put a movie on a list — the plain watchlist, an existing one, or a new one.
-
-    Every one of these three has always worked; nothing linked here, so the only
-    list anybody could reach was the one the movie page toggled.
-    """
-    movie = get_object_or_404(Movie, id=movie_id)
-    if request.method == "POST":
-        form = WatchlistForm(request.POST, user=request.user)
-        if form.is_valid():
-            watchlist_choice = form.cleaned_data["watchlist"]
-            if watchlist_choice == "default":
-                shelve_movie(request.user, movie)
-                messages.success(request, _("Added to your watchlist."))
-            elif watchlist_choice == "new":
-                new_watchlist = CustomWatchlist.objects.create(
-                    name=form.cleaned_data["new_watchlist_name"],
-                    description=form.cleaned_data["new_watchlist_description"],
-                    created_by=request.user,
-                )
-                new_watchlist.users.add(request.user)
-                CustomWatchlistItem.objects.create(
-                    watchlist=new_watchlist, movie=movie, added_by=request.user
-                )
-                messages.success(
-                    request,
-                    _("“%(name)s” created, with this movie on it.") % {"name": new_watchlist.name},
-                )
-            else:
-                # A list the reader is not on is not a list they may add to, and
-                # the choices the form offered were only ever their own.
-                custom_watchlist = get_object_or_404(
-                    CustomWatchlist, id=watchlist_choice, users=request.user
-                )
-                CustomWatchlistItem.objects.get_or_create(
-                    watchlist=custom_watchlist,
-                    movie=movie,
-                    defaults={"added_by": request.user},
-                )
-                messages.success(
-                    request,
-                    _("Added to “%(name)s”.") % {"name": custom_watchlist.name},
-                )
-            # Back to the movie, which is where the reader was and what the
-            # message they are about to read is about.
-            return redirect("movie_details", movie_id=movie.id)
-    else:
-        form = WatchlistForm(user=request.user)
-
-    return render(request, "movies/add_to_watchlist.html", {"form": form, "movie": movie})
-
-
-@login_required
-@require_POST
-def remove_from_custom_watchlist(request, movie_id, watchlist_id):
-    movie = get_object_or_404(Movie, id=movie_id)
-    # Scoped to the reader's own lists: without it, the id in the address was
-    # enough to take a movie off anybody's.
-    custom_watchlist_item = get_object_or_404(
-        CustomWatchlistItem,
-        watchlist_id=watchlist_id,
-        watchlist__users=request.user,
-        movie=movie,
-    )
-    custom_watchlist_item.delete()
-    return redirect("movie_details", movie_id=movie.id)
-
-
-@login_required
-@require_POST
-def delete_custom_watchlist(request, watchlist_id):
-    custom_watchlist = get_object_or_404(CustomWatchlist, id=watchlist_id, users=request.user)
-    name = custom_watchlist.name
-    custom_watchlist.delete()
-    messages.success(request, _("“%(name)s” deleted.") % {"name": name})
-    return redirect(f"{reverse('actor', args=[request.user.username])}?tab=lists")
-
-
-@login_required
-def view_custom_watchlist(request, watchlist_id):
-    custom_watchlist = get_object_or_404(CustomWatchlist, id=watchlist_id, users=request.user)
-    # The card of every movie on the page reads its title, year and poster, so
-    # the movie comes back with the row rather than one query per poster.
-    custom_watchlist_items = custom_watchlist.items.select_related("movie").order_by("-added_date")
-    page_obj, next_page_url = page_of(request, custom_watchlist_items, 12)
-    return paged_render(
-        request,
-        "movies/view_custom_watchlist.html",
-        "movies/components/movie_card_list.html",
-        {
-            "custom_watchlist": custom_watchlist,
-            "page_obj": page_obj,
-            "next_page_url": next_page_url,
-        },
     )
 
 

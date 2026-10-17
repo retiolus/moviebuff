@@ -65,6 +65,18 @@ A viewing logged here is an ordinary post — it travels, and it stays yours.
   in particular says so rather than flying under your flag. Those dates are the
   one thing here nothing else ever refetches, so `manage.py warm_calendar` is
   what keeps them true — see `docs/deployment.md` §8.
+- **Lists of films and series.** A list holds whole films and whole series —
+  never a season or an episode — in the order its editors choose, each with an
+  optional note saying why it is there, and is read with the controls a shelf
+  is — by decade and genre, by name, release date, length, the TMDB grade, and
+  the reader's own grade and last viewing. Who may see it is one of the Fediverse's
+  four degrees: public, unlisted (anyone with the link and on its owner's page,
+  kept out of discovery), followers only, or private. Its owner shares it with
+  other accounts on this server, each of whom can view it whatever its
+  visibility or also edit it — its titles, their order, the notes, its name and
+  description. Who reads it, who is on it and whether it exists stay the
+  owner's. Lists are not federated yet; their shape is NeoDB's collection (an
+  ordered run of works, a note on each), so they can be.
 - **Follow anyone, anywhere.** Follows, likes, boosts and replies cross server
   boundaries. Reviews from accounts you follow appear on the local page of the
   film they are about, beside the ones written here.

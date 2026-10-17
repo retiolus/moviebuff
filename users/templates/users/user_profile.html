@@ -54,7 +54,7 @@ rules are no use to the five that draw a grid of posters.{% endcomment %}
 </div>
 {% endif %}
 
-{% include 'moviebuff/components/profile_tabs.html' with show_lists=is_owner show_calendar=is_owner %}
+{% include 'moviebuff/components/profile_tabs.html' with show_lists=True show_calendar=is_owner %}
 
 {% if active_tab == 'activity' %}
 <div role="feed" data-infinite-list>
@@ -74,13 +74,23 @@ rules are no use to the five that draw a grid of posters.{% endcomment %}
 <div data-infinite-list>
   {% if not page_obj.object_list %}
   <p class="text-secondary">
-    {% translate "No lists yet." %}
-    {# A list is made by putting a movie on it, so this is the only place it can start. #}
-    {% blocktranslate %}Open a movie and add it to a new list.{% endblocktranslate %}
+    {% if is_owner %}
+      {% translate "No lists yet." %}
+      {# A list is made by putting a first title on it, so this is the only place it can start. #}
+      {% translate "Open a movie or a series and add it to a new list." %}
+    {% else %}
+      {% blocktranslate with name=profile_user.username %}@{{ name }} has no list you can see.{% endblocktranslate %}
+    {% endif %}
   </p>
   {% endif %}
-  {% include 'users/components/custom_watchlist_rows.html' %}
+  {% include 'lists/components/list_rows.html' %}
 </div>
+{% if shared_lists %}
+<h2 class="h6 text-secondary mt-4 mb-3">{% translate "Shared with you" %}</h2>
+{% for lst in shared_lists %}
+{% include 'lists/components/list_row.html' with show_owner=True %}
+{% endfor %}
+{% endif %}
 
 {% elif active_tab == 'calendar' %}
 {% comment %}Before the shelf branches, and before the poster grid the last one

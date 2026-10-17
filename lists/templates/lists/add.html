@@ -1,0 +1,59 @@
+{% extends 'moviebuff/base.html' %}
+{% load i18n static trail %}
+
+{% block page_title %}{% blocktranslate with title=work.display_title %}Add {{ title }} to a list{% endblocktranslate %}{% endblock %}
+
+{% block head_extra %}<link href="{% static 'lists/lists.css' %}" rel="stylesheet">{% endblock %}
+
+{% block breadcrumb %}
+{% translate "Add to a list" as here %}
+{% translate "Search" as search_label %}
+{% url 'search' as search_url %}
+{% crumbs search_url search_label work.get_absolute_url work.display_title as ancestors %}
+{% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current=here %}
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-12 col-md-8 col-lg-6">
+    <h1 class="h4 mb-4">{% blocktranslate with title=work.display_title %}Add {{ title }} to a list{% endblocktranslate %}</h1>
+    {% if holding %}
+    <p class="small text-secondary">
+      {% translate "Already on:" %}
+      {% for lst in holding %}<a href="{{ lst.get_absolute_url }}">{{ lst.title }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}
+    </p>
+    {% endif %}
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {% comment %}One card per choice. The new list's fields sit inside its own
+      card and unfold when it is the one picked — by the stylesheet alone, so
+      without a script they are simply always there, and read only when that
+      card is the one sent.{% endcomment %}
+      <fieldset class="mb-4">
+        <legend class="form-label fs-6">{{ form.list.label }}</legend>
+        {% for radio, lst in form.options %}
+        <div class="list-pick{% if not lst %} list-pick-new{% endif %}">
+          <input class="form-check-input" type="radio" name="{{ radio.data.name }}" value="{{ radio.data.value }}" id="{{ radio.id_for_label }}"{% if radio.data.selected %} checked{% endif %}>
+          <label class="list-pick-label" for="{{ radio.id_for_label }}">
+            {% if lst %}
+              <span class="fw-semibold text-truncate">{{ lst.title }}</span>
+              {% include 'lists/components/visibility.html' with visibility=lst.visibility %}
+              {% if lst.owner_id != request.user.pk %}<span class="small text-secondary">{% blocktranslate with name=lst.owner.username %}By @{{ name }}{% endblocktranslate %}</span>{% endif %}
+            {% else %}
+              <span class="fw-semibold"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>{{ radio.choice_label }}</span>
+            {% endif %}
+          </label>
+          {% if not lst %}
+          <div class="list-pick-fields">
+            {% include 'lists/components/list_fields.html' %}
+          </div>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </fieldset>
+      <button type="submit" class="btn btn-primary">{% translate "Add" %}</button>
+      <a class="btn btn-link" href="{{ work.get_absolute_url }}">{% translate "Cancel" %}</a>
+    </form>
+  </div>
+</div>
+{% endblock %}

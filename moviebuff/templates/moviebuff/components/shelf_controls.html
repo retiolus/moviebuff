@@ -10,9 +10,12 @@ Scripting only takes the button away — the choice is sent as it is made — wh
 is why the button is what it hides and not what it adds.
 
     shelf — what read_shelf() worked out: which shelf, what it was narrowed to,
-            which ordering, which way round, and everything it could be instead
+            which ordering, which way round, and everything it could be instead.
+            A list is read with the same form; it is not a tab of a profile and
+            has no activity of its own, so it gets neither the tab nor the views.
 {% endcomment %}
 <div class="shelf-bar">
+{% if shelf.tab %}
 {% comment %}Two links rather than a control: each is a page in its own right,
 with an address that says which one it is.{% endcomment %}
 <div class="btn-group btn-group-sm shelf-bar-views" role="group"
@@ -26,10 +29,11 @@ with an address that says which one it is.{% endcomment %}
         <i class="bi bi-activity me-1" aria-hidden="true"></i>{% translate "Activity" %}
     </a>
 </div>
+{% endif %}
 
 {% if shelf.view == 'posters' %}
 <form class="shelf-controls" method="get">
-    <input type="hidden" name="tab" value="{{ shelf.shelf }}">
+    {% if shelf.tab %}<input type="hidden" name="tab" value="{{ shelf.tab }}">{% endif %}
 
     {% if shelf.decades %}
     <span class="shelf-controls-pair">

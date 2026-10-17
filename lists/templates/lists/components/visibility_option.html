@@ -1,0 +1,6 @@
+<div class="form-check mb-2">
+  <input type="{{ widget.type }}" name="{{ widget.name }}" value="{{ widget.value|stringformat:'s' }}"
+         class="form-check-input" id="{{ widget.attrs.id }}"{% if widget.selected %} checked{% endif %}{% if widget.attrs.required %} required{% endif %}{% if widget.help %} aria-describedby="{{ widget.attrs.id }}_help"{% endif %}>
+  <label class="form-check-label" for="{{ widget.attrs.id }}">{% include 'lists/components/visibility.html' with visibility=widget.value %}</label>
+  {% if widget.help %}<div class="form-text mt-0" id="{{ widget.attrs.id }}_help">{{ widget.help }}</div>{% endif %}
+</div>

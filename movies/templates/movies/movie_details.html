@@ -1,5 +1,5 @@
 {% extends 'moviebuff/base.html' %}
-{% load i18n static movie_tags trail %}
+{% load i18n lists_tags static movie_tags trail %}
 
 {% block page_title %}{{ movie.display_title }}{% endblock %}
 
@@ -157,31 +157,10 @@
                     <i class="bi bi-check2-circle me-1" aria-hidden="true"></i>
                     {% if diary %}{% translate "Edit what you watched" %}{% else %}{% translate "Mark as watched…" %}{% endif %}
                   </a>
-
-                  {% comment %}A list is made by putting a movie on one, so this
-                  is where a list is born as well as where it grows.{% endcomment %}
-                  <a class="btn btn-outline-secondary btn-sm" href="{% url 'add_to_watchlist' movie.id %}">
-                    <i class="bi bi-list-ul me-1" aria-hidden="true"></i>{% translate "Add to a list…" %}
-                  </a>
                 </div>
+                {% lists_card movie 'movie' %}
 
                 {% include 'moviebuff/components/log_history.html' with actions='movies/components/log_history_actions.html' %}
-
-                {% if on_lists %}
-                <ul class="list-unstyled small border-top mt-3 pt-3 mb-0">
-                  {% for list in on_lists %}
-                  <li class="d-flex align-items-center gap-2 mb-1">
-                    <a class="me-auto text-truncate" href="{% url 'view_custom_watchlist' list.id %}">{{ list.name }}</a>
-                    <form method="post" action="{% url 'remove_from_custom_watchlist' movie.id list.id %}">{% csrf_token %}
-                      <button class="btn btn-link btn-sm p-0 text-secondary"
-                              aria-label="{% blocktranslate with name=list.name %}Remove from {{ name }}{% endblocktranslate %}">
-                        <i class="bi bi-x-lg" aria-hidden="true"></i>
-                      </button>
-                    </form>
-                  </li>
-                  {% endfor %}
-                </ul>
-                {% endif %}
               {% else %}
                 <p class="small text-secondary">{% translate "Log in to track this movie, rate it and write a review." %}</p>
                 <div class="d-grid gap-2">

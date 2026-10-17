@@ -20,7 +20,12 @@ urlpatterns = [
         views.retract_watched,
         name="retract_watched",
     ),
-    path("watchlist/add/<int:movie_id>/", views.add_to_watchlist, name="add_to_watchlist"),
+    # Where putting a film on a list began before lists held series too. Kept as
+    # an address because a link to it may sit in a bookmark.
+    path(
+        "watchlist/add/<int:movie_id>/",
+        RedirectView.as_view(url="/lists/add/movie/%(movie_id)s/", permanent=True),
+    ),
     path("watchlist/simple/add/<int:movie_id>/", views.add_watchlist, name="add_watchlist"),
     path(
         "watchlist/simple/retract/<int:movie_id>/",
@@ -52,18 +57,7 @@ urlpatterns = [
     ),
     path("search/tmdb/<int:tmdb_id>/", views.handle_tmdb_redirect, name="handle_movie_redirect"),
     path(
-        "custom_watchlist/remove/<int:movie_id>/<int:watchlist_id>/",
-        views.remove_from_custom_watchlist,
-        name="remove_from_custom_watchlist",
-    ),
-    path(
-        "custom_watchlist/delete/<int:watchlist_id>/",
-        views.delete_custom_watchlist,
-        name="delete_custom_watchlist",
-    ),
-    path(
         "custom_watchlist/<int:watchlist_id>/",
-        views.view_custom_watchlist,
-        name="view_custom_watchlist",
+        RedirectView.as_view(url="/lists/%(watchlist_id)s/", permanent=True),
     ),
 ]

@@ -1,0 +1,12 @@
+{% load i18n %}
+{% comment %}
+Who may read a list, as a glyph and the word it stands for. Takes `visibility`.
+The glyphs are the ones a post's reach is drawn with, plus the two degrees a
+post here never takes.
+{% endcomment %}
+<span class="quiet-badge text-nowrap">
+{% if visibility == 'public' %}<i class="bi bi-globe2" aria-hidden="true"></i>{% translate "Public" %}
+{% elif visibility == 'unlisted' %}<i class="bi bi-unlock" aria-hidden="true"></i>{% translate "Unlisted" %}
+{% elif visibility == 'followers' %}<i class="bi bi-people-fill" aria-hidden="true"></i>{% translate "Followers only" %}
+{% else %}<i class="bi bi-lock-fill" aria-hidden="true"></i>{% translate "Private" %}{% endif %}
+</span>

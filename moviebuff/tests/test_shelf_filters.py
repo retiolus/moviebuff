@@ -34,6 +34,7 @@ class NarrowingTests(TestCase):
 
     def read(self, query=""):
         request = RequestFactory().get(f"/?{query}")
+        request.user = self.user
         return read_shelf(request, WATCHED, watched_cards(self.user))
 
     def test_a_shelf_offers_the_decades_it_holds_newest_first(self):

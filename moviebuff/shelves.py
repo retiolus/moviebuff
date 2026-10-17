@@ -38,6 +38,10 @@ from tv.selectors import (
 WATCHED = "watched"
 WATCHING = "watching"
 WATCHLIST = "watchlist"
+# A list somebody made, read with the same controls as a shelf. Not a tab of a
+# profile, so nothing about it is kept in a ``tab`` of the address.
+LIST = "list"
+PROFILE_SHELVES = (WATCHED, WATCHING, WATCHLIST)
 
 # How many posters a screenful of shelf is, wherever the shelf is drawn.
 POSTERS_PER_PAGE = 12
@@ -56,6 +60,11 @@ RATING = "rating"
 # is for.
 TMDB_RATING = "tmdb"
 LENGTH = "length"
+# Two readings a list has and a shelf does not: the order its editors chose, and
+# when the reader last saw each title — a list is somebody else's choice of
+# things, and "which of these have I seen lately" is a question about the reader.
+POSITION = "position"
+SEEN = "seen"
 
 ASCENDING = "asc"
 DESCENDING = "desc"
@@ -70,7 +79,9 @@ ACTIVITY = "activity"
 def shelf_view(request, shelf):
     """Return which shelf is being read and which of its two views is asked for."""
     asked = request.GET.get("view", "")
-    return {"shelf": shelf, "view": ACTIVITY if asked == ACTIVITY else POSTERS}
+    # Only a profile shelf was built from marks; a list has no activity to show.
+    activity = asked == ACTIVITY and shelf in PROFILE_SHELVES
+    return {"shelf": shelf, "view": ACTIVITY if activity else POSTERS}
 
 
 def _by_name(card):
@@ -85,11 +96,13 @@ _READ = {
     RATING: itemgetter("rating"),
     TMDB_RATING: itemgetter("tmdb_rating"),
     LENGTH: itemgetter("minutes"),
+    POSITION: itemgetter("rank"),
+    SEEN: itemgetter("seen"),
 }
 
 # Which way round each ordering reads before anybody says: a date, a grade and a
 # length open on the largest, a name on its first letter.
-_OPENS_ON_LARGEST = frozenset({RECENT, RELEASED, RATING, TMDB_RATING, LENGTH})
+_OPENS_ON_LARGEST = frozenset({RECENT, RELEASED, RATING, TMDB_RATING, LENGTH, SEEN})
 
 _LABELS = {
     TITLE: _("Name"),
@@ -100,15 +113,22 @@ _LABELS = {
     RATING: _("Rating"),
     TMDB_RATING: _("TMDB rating"),
     LENGTH: _("Length"),
+    POSITION: _("List order"),
+    SEEN: _("Recently watched by you"),
 }
 _SHELF_ORDER_LABELS = {
     WATCHING: _("Recently watched"),
     WATCHED: _("Recently watched"),
     WATCHLIST: _("Recently added"),
+    LIST: _("Recently added"),
 }
+# On a list the grade is the reader's own: the list is not anybody's record of
+# what they saw, so the only grade it could be ordered by is the one in front of
+# it.
+_LIST_LABELS = {RATING: _("Your rating")}
 
 
-def _offered(shelf):
+def _offered(shelf, *, signed_in=False):
     """Return the orderings a shelf can be read in, its own order first.
 
     Two grades order a shelf and they are not the same grade. The one the
@@ -117,20 +137,30 @@ def _offered(shelf):
     rather than offered and empty. The catalogue's own average is on every
     title either way, and on a watchlist it is the ordering that answers the
     question the list exists for.
+
+    A list opens on the order its editors chose. What the reader graded and
+    when they last saw each title are offered to a reader who is somebody.
     """
     if shelf == WATCHLIST:
         return (RECENT, TITLE, RELEASED, TMDB_RATING, LENGTH)
+    if shelf == LIST:
+        mine = (RATING, SEEN) if signed_in else ()
+        return (POSITION, RECENT, TITLE, RELEASED, *mine, TMDB_RATING, LENGTH)
     return (RECENT, TITLE, RELEASED, RATING, TMDB_RATING, LENGTH)
 
 
-def sort_options(shelf):
+def _label(shelf, key):
+    if key == RECENT:
+        return _SHELF_ORDER_LABELS[shelf]
+    if shelf == LIST and key in _LIST_LABELS:
+        return _LIST_LABELS[key]
+    return _LABELS[key]
+
+
+def sort_options(shelf, *, signed_in=False):
     """Return what the reader may order a shelf by, in the order it is offered."""
     return [
-        {
-            "key": key,
-            "label": _SHELF_ORDER_LABELS[shelf] if key == RECENT else _LABELS[key],
-        }
-        for key in _offered(shelf)
+        {"key": key, "label": _label(shelf, key)} for key in _offered(shelf, signed_in=signed_in)
     ]
 
 
@@ -142,9 +172,11 @@ def arrangement(request, shelf):
     An address is typed, shared and kept in a bookmark, and none of those are
     worth a page that will not open.
     """
+    signed_in = request.user.is_authenticated
+    offered = _offered(shelf, signed_in=signed_in)
     sort = request.GET.get("sort", "")
-    if sort not in _offered(shelf):
-        sort = RECENT
+    if sort not in offered:
+        sort = offered[0]
     order = request.GET.get("order", "")
     if order not in (ASCENDING, DESCENDING):
         order = DESCENDING if sort in _OPENS_ON_LARGEST else ASCENDING
@@ -155,7 +187,9 @@ def arrangement(request, shelf):
         "order": order,
         "descending": descending,
         "flipped": ASCENDING if descending else DESCENDING,
-        "options": sort_options(shelf),
+        "options": sort_options(shelf, signed_in=signed_in),
+        # The profile tab the controls send back to, when the shelf is one.
+        "tab": shelf if shelf in PROFILE_SHELVES else "",
         "decade": _asked_decade(request),
         "genre": request.GET.get("genre", "").strip(),
     }

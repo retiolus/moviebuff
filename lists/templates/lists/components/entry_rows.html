@@ -1,0 +1,74 @@
+{% load i18n movie_tags %}
+{% comment %}
+One slice of a list, a row per work, read the way the controls above asked.
+The number is the work's place on the list — the order its editors chose —
+whatever it is being read by. Editors get the ways to say something about a row
+and take it off, and while the list is read in its own order, to move it; they
+are plain forms that come back to the same row and the same reading, so none of
+it needs a script.
+{% endcomment %}
+{% for card in page_obj %}
+{% with entry=card.entry work=card.entry.work %}
+<li id="entry-{{ entry.pk }}" class="list-entry" data-item-key="entry-{{ entry.pk }}">
+  <span class="list-entry-rank">{{ card.rank }}</span>
+  <a href="{{ work.get_absolute_url }}" tabindex="-1" aria-hidden="true">
+    {% if work.poster_url_card %}
+    <img class="list-entry-poster" src="{{ work.poster_url_card }}" alt="" loading="lazy" width="48" height="72">
+    {% else %}
+    <span class="list-entry-poster"></span>
+    {% endif %}
+  </a>
+  <div class="list-entry-what">
+    <a class="list-entry-title fw-semibold link-body-emphasis" href="{{ work.get_absolute_url }}">{{ work.display_title }}</a>
+    <div class="small text-secondary">
+      {% if entry.movie_id %}{% translate "Movie" %}{% with year=work.release_date|date:'Y' %}{% if year %} · {{ year }}{% endif %}{% endwith %}
+      {% else %}{% translate "Series" %}{% with year=work.first_air_date|date:'Y' %}{% if year %} · {{ year }}{% endif %}{% endwith %}{% endif %}
+      {% comment %}What the list is being read by, when that is something a row
+      does not otherwise say.{% endcomment %}
+      {% if shelf.sort == 'rating' and card.rating is not None %} · {% stars card.rating %} {{ card.rating|floatformat:"-1" }}
+      {% elif shelf.sort == 'tmdb' and card.tmdb_rating %} · TMDB {{ card.tmdb_rating|floatformat:1 }}
+      {% elif shelf.sort == 'length' and card.minutes %} · {% runtime card.minutes %}
+      {% elif shelf.sort == 'seen' and card.seen %} · {% blocktranslate with day=card.seen|date:"DATE_FORMAT" %}seen {{ day }}{% endblocktranslate %}{% endif %}
+      {% if entry.added_by and entry.added_by_id != lst.owner_id %} · {% blocktranslate with name=entry.added_by.username %}added by @{{ name }}{% endblocktranslate %}{% endif %}
+    </div>
+    {% if entry.note %}<p class="list-entry-note small">{{ entry.note }}</p>{% endif %}
+    {% if can_edit %}
+    <details class="mt-1">
+      <summary class="small text-secondary">{% if entry.note %}{% translate "Edit the note" %}{% else %}{% translate "Add a note" %}{% endif %}</summary>
+      <form method="post" action="{% url 'list_entry_note' lst.pk entry.pk %}" class="mt-2">
+        {% csrf_token %}<input type="hidden" name="reading" value="{{ request.GET.urlencode }}">
+        <label class="visually-hidden" for="note-{{ entry.pk }}">{% blocktranslate with title=work.display_title %}Note about {{ title }}{% endblocktranslate %}</label>
+        <textarea id="note-{{ entry.pk }}" name="note" class="form-control form-control-sm" rows="2" maxlength="1000">{{ entry.note }}</textarea>
+        <button type="submit" class="btn btn-sm btn-outline-secondary mt-2">{% translate "Save the note" %}</button>
+      </form>
+    </details>
+    {% endif %}
+  </div>
+  {% if can_edit %}
+  <div class="list-entry-acts">
+    {% if can_reorder %}
+    <form method="post" action="{% url 'list_entry_move' lst.pk entry.pk %}">
+      {% csrf_token %}<input type="hidden" name="direction" value="up">
+      <button class="btn btn-sm btn-outline-secondary" title="{% translate 'Move up' %}"{% if card.rank == 1 %} disabled{% endif %}>
+        <i class="bi bi-arrow-up" aria-hidden="true"></i><span class="visually-hidden">{% blocktranslate with title=work.display_title %}Move {{ title }} up{% endblocktranslate %}</span>
+      </button>
+    </form>
+    <form method="post" action="{% url 'list_entry_move' lst.pk entry.pk %}">
+      {% csrf_token %}<input type="hidden" name="direction" value="down">
+      <button class="btn btn-sm btn-outline-secondary" title="{% translate 'Move down' %}"{% if card.rank == shelf.holds %} disabled{% endif %}>
+        <i class="bi bi-arrow-down" aria-hidden="true"></i><span class="visually-hidden">{% blocktranslate with title=work.display_title %}Move {{ title }} down{% endblocktranslate %}</span>
+      </button>
+    </form>
+    {% endif %}
+    <form method="post" action="{% url 'list_entry_delete' lst.pk entry.pk %}">
+      {% csrf_token %}<input type="hidden" name="reading" value="{{ request.GET.urlencode }}">
+      <button class="btn btn-sm btn-outline-danger" title="{% translate 'Take it off the list' %}">
+        <i class="bi bi-x-lg" aria-hidden="true"></i><span class="visually-hidden">{% blocktranslate with title=work.display_title %}Take {{ title }} off the list{% endblocktranslate %}</span>
+      </button>
+    </form>
+  </div>
+  {% endif %}
+</li>
+{% endwith %}
+{% endfor %}
+{% include 'moviebuff/partials/page_sentinel.html' with sentinel_tag="li" %}

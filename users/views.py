@@ -6,7 +6,7 @@ from django.contrib import messages
 from django.contrib.auth import logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
-from django.db.models import Count, Prefetch
+from django.db.models import Count
 from django.http import (
     Http404,
     HttpResponseBadRequest,
@@ -44,6 +44,7 @@ from fedi.utils_remote import (
     local_movie_id_in,
 )
 from fedi.views import TIMELINE_PAGE_SIZE, acting_actor
+from lists.selectors import lists_on_profile, lists_shared_with
 from moviebuff.calendar import AGENDA, agenda, entries, month_grid, reading, window
 from moviebuff.calendar_freshness import queue_warm
 from moviebuff.countries import (
@@ -66,7 +67,7 @@ from moviebuff.shelves import (
     watching_cards,
     watchlist_cards,
 )
-from movies.models import CustomWatchlist, CustomWatchlistItem, Movie, Watchlist
+from movies.models import Movie, Watchlist
 from movies.selectors import watched_movies
 from tv.selectors import watched_shows, watching_shows, watchlist_shows
 
@@ -350,12 +351,12 @@ def my_movies(request):
 # a remote server can tell us about — on an account from anywhere else.
 PROFILE_TABS = ("activity", "watching", "watched", "watchlist", "lists", "calendar")
 
-# The tabs only the person whose page it is may read. A list is shared with
-# other accounts and nothing on it says whether its owner meant it to be read by
-# strangers; a calendar is built from somebody's shelves and read in the country
-# they set, and both of those are theirs. Enforced here and not in the template:
-# hiding a tab is decoration, and the remote profile does not clamp ?tab= at all.
-OWNER_TABS = ("lists", "calendar")
+# The tabs only the person whose page it is may read. A calendar is built from
+# somebody's shelves and read in the country they set, and both of those are
+# theirs. Enforced here and not in the template: hiding a tab is decoration, and
+# the remote profile does not clamp ?tab= at all. Lists are not among them: each
+# says who may read it, and the tab shows a visitor the ones they may.
+OWNER_TABS = ("calendar",)
 
 # The tabs that draw a shelf rather than a feed, and what fills each. Kept as a
 # map so that adding a fourth shelf is a line here rather than a branch in the
@@ -385,7 +386,7 @@ def _profile_activities(actor, *, include_followers: bool):
     return qs
 
 
-def _profile_counts(user, actor, *, include_followers: bool, known=None) -> dict:
+def _profile_counts(user, actor, *, viewer, include_followers: bool, known=None) -> dict:
     """Return how much there is to read under each tab of ``user``'s page.
 
     Only the strip of tabs reads these, and a scroll asking for twelve more
@@ -418,10 +419,19 @@ def _profile_counts(user, actor, *, include_followers: bool, known=None) -> dict
             "watchlist",
             lambda: Watchlist.objects.live().filter(user=user).count() + len(watchlist_shows(user)),
         ),
-        ("lists", lambda: CustomWatchlist.objects.filter(users=user).count()),
+        ("lists", lambda: _lists_count(user, viewer)),
     ):
         counts[key] = known[key] if key in known else query()
     return counts
+
+
+def _lists_count(user, viewer) -> int:
+    """How many lists the tab holds for ``viewer``: those they may read, and on
+    their own page the ones shared with them too."""
+    count = lists_on_profile(user, viewer).count()
+    if viewer == user:
+        count += lists_shared_with(user).count()
+    return count
 
 
 def _activity_page(request, actor, *, include_followers: bool, shelf: str = ""):
@@ -505,6 +515,7 @@ def user_profile(request, username):
     next_page_url = ""
     shelf = None
     calendar = None
+    shared_lists = []
     fragment = "users/components/poster_card_list.html"
     # What drawing this tab worked out along the way, so the strip of tabs above
     # it does not go and ask the database the same question over again.
@@ -526,26 +537,15 @@ def user_profile(request, username):
     elif tab == "calendar":
         fragment, page_obj, next_page_url, calendar = _calendar_page(request, user)
     elif tab == "lists":
-        fragment = "users/components/custom_watchlist_rows.html"
+        fragment = "lists/components/list_rows.html"
         page_obj, next_page_url = page_of(
-            request,
-            CustomWatchlist.objects.filter(users=user)
-            .annotate(movie_count=Count("items"))
-            # Six posters is all a row shows, and a list of two hundred movies
-            # would otherwise be read in full to draw them.
-            .prefetch_related(
-                Prefetch(
-                    "items",
-                    queryset=CustomWatchlistItem.objects.select_related("movie").order_by(
-                        "-added_date"
-                    )[:6],
-                    to_attr="first_movies",
-                )
-            )
-            .order_by("name"),
-            POSTERS_PER_PAGE,
+            request, lists_on_profile(user, request.user), POSTERS_PER_PAGE
         )
-        known_counts["lists"] = page_obj.paginator.count
+        # Somebody else's lists this member was given a place on, under their
+        # own: read on the first screenful only, which is where the heading is.
+        if is_owner and not page_obj.has_previous():
+            shared_lists = list(lists_shared_with(user))
+        known_counts["lists"] = page_obj.paginator.count + len(shared_lists)
     else:
         fragment = "moviebuff/partials/activity_feed.html"
         page_obj, next_page_url, activities = _activity_page(
@@ -578,8 +578,15 @@ def user_profile(request, username):
             "active_tab": tab,
             "shelf": shelf,
             "calendar": calendar,
+            "shared_lists": shared_lists,
             "counts": SimpleLazyObject(
-                lambda: _profile_counts(user, actor, include_followers=is_owner, known=known_counts)
+                lambda: _profile_counts(
+                    user,
+                    actor,
+                    viewer=request.user,
+                    include_followers=is_owner,
+                    known=known_counts,
+                )
             ),
             "delete_activity_url": delete_activity_url,
             "follow": follow,

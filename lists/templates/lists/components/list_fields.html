@@ -1,0 +1,24 @@
+{% load i18n %}
+{% comment %}A list's name, what it is for, and — on the owner's forms only — who
+reads it. Takes `form`, whose fields may be prefixed by nothing else on the page.{% endcomment %}
+{{ form.non_field_errors }}
+<div class="mb-3">
+  <label class="form-label" for="{{ form.title.id_for_label }}">{{ form.title.label }}</label>
+  {{ form.title }}
+  {% for error in form.title.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+</div>
+<div class="mb-3">
+  <label class="form-label" for="{{ form.description.id_for_label }}">{{ form.description.label }}</label>
+  {{ form.description }}
+  {% if form.description.help_text %}<div class="form-text">{{ form.description.help_text }}</div>{% endif %}
+  {% for error in form.description.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+</div>
+{% if form.visibility %}
+<fieldset class="mb-4">
+  <legend class="form-label fs-6">{{ form.visibility.label }}</legend>
+  {{ form.visibility }}
+  {% for error in form.visibility.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+</fieldset>
+{% else %}
+<p class="small text-secondary mb-4">{% translate "Only the owner decides who can see this list." %}</p>
+{% endif %}

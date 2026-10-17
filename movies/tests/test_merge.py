@@ -14,8 +14,6 @@ from fedi.models import FediRemoteActivity, FediRemoteActor, FediRemoteReview
 from fedi.services.movies import _movie_from_reference
 from fedi.utils_remote import local_movie, local_movie_url
 from movies.models import (
-    CustomWatchlist,
-    CustomWatchlistItem,
     Movie,
     MovieAlias,
     MovieExternalId,
@@ -72,8 +70,6 @@ class MergeMoviesTests(TestCase):
         peer = self.peer()
         Watched.objects.create(user=self.ana, movie=self.drop, watched_date=day(1))
         Watchlist.objects.create(user=self.ana, movie=self.drop)
-        custom = CustomWatchlist.objects.create(name="Anime", created_by=self.ana)
-        CustomWatchlistItem.objects.create(watchlist=custom, movie=self.drop, added_by=self.ana)
         MovieAlias.objects.create(movie=self.drop, url="https://peer.example/movies/9")
         MovieExternalId.objects.create(movie=self.drop, provider="mal", value="43")
         FediRemoteReview.objects.create(
@@ -91,7 +87,6 @@ class MergeMoviesTests(TestCase):
 
         self.assertEqual(Watched.objects.get().movie, self.keep)
         self.assertEqual(Watchlist.objects.get().movie, self.keep)
-        self.assertEqual(CustomWatchlistItem.objects.get().movie, self.keep)
         self.assertEqual(MovieExternalId.objects.get().movie, self.keep)
         self.assertEqual(FediRemoteReview.objects.get().movie, self.keep)
         self.assertEqual(FediRemoteActivity.objects.get().movie, self.keep)
@@ -125,25 +120,6 @@ class MergeMoviesTests(TestCase):
         merge_movies(keep=self.keep, drop=self.drop)
 
         self.assertEqual(Watchlist.objects.count(), 2)
-
-    def test_a_film_on_both_rows_is_left_on_a_custom_list_once(self):
-        custom = CustomWatchlist.objects.create(name="Anime", created_by=self.ana)
-        for movie in (self.keep, self.drop):
-            CustomWatchlistItem.objects.create(watchlist=custom, movie=movie, added_by=self.ana)
-
-        merge_movies(keep=self.keep, drop=self.drop)
-
-        self.assertEqual(CustomWatchlistItem.objects.count(), 1)
-
-    def test_two_custom_lists_each_keep_their_entry(self):
-        first = CustomWatchlist.objects.create(name="Anime", created_by=self.ana)
-        second = CustomWatchlist.objects.create(name="Rewatch", created_by=self.ana)
-        CustomWatchlistItem.objects.create(watchlist=first, movie=self.keep, added_by=self.ana)
-        CustomWatchlistItem.objects.create(watchlist=second, movie=self.drop, added_by=self.ana)
-
-        merge_movies(keep=self.keep, drop=self.drop)
-
-        self.assertEqual(CustomWatchlistItem.objects.count(), 2)
 
     def test_the_merged_film_keeps_answering_at_its_old_address(self):
         old_url = local_movie_url(self.drop.pk)

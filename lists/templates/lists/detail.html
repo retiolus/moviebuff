@@ -1,0 +1,86 @@
+{% extends 'moviebuff/base.html' %}
+{% load i18n static trail %}
+
+{% block page_title %}{{ lst.title }}{% endblock %}
+
+{% block head_extra %}<link href="{% static 'lists/lists.css' %}" rel="stylesheet">{% endblock %}
+
+{% block breadcrumb %}
+{% translate "Lists" as lists_label %}
+{% url 'actor' lst.owner.username as owner_url %}
+{% crumbs owner_url "@"|add:lst.owner.username owner_url|add:'?tab=lists' lists_label as ancestors %}
+{% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current=lst.title %}
+{% endblock %}
+
+{% block content %}
+{% url 'actor' lst.owner.username as owner_url %}
+<header class="mb-4">
+  <div class="d-flex flex-wrap align-items-start gap-3">
+    <div class="me-auto min-w-0">
+      <h1 class="h3 mb-2">{{ lst.title }}</h1>
+      <p class="small text-secondary d-flex flex-wrap align-items-center gap-2 mb-0">
+        {% include 'lists/components/visibility.html' with visibility=lst.visibility %}
+        <span>{% blocktranslate with url=owner_url name=lst.owner.username %}By <a href="{{ url }}">@{{ name }}</a>{% endblocktranslate %}</span>
+        <span>{% blocktranslate count counter=shelf.holds %}{{ counter }} title{% plural %}{{ counter }} titles{% endblocktranslate %}</span>
+        {% if can_manage and lst.members.all %}
+        <a href="{% url 'list_share' lst.pk %}">{% blocktranslate count counter=lst.members.all|length %}Shared with {{ counter }} account{% plural %}Shared with {{ counter }} accounts{% endblocktranslate %}</a>
+        {% elif role == 'editor' %}
+        <span>{% translate "You can edit it" %}</span>
+        {% elif role == 'viewer' %}
+        <span>{% translate "Shared with you" %}</span>
+        {% endif %}
+      </p>
+    </div>
+    {% if can_edit or role %}
+    <div class="d-flex flex-wrap gap-2">
+      {% if can_edit %}
+      <a class="btn btn-sm btn-outline-secondary" href="{% url 'list_edit' lst.pk %}">
+        <i class="bi bi-pencil me-1" aria-hidden="true"></i>{% translate "Edit" %}
+      </a>
+      {% endif %}
+      {% if can_manage %}
+      <a class="btn btn-sm btn-outline-secondary" href="{% url 'list_share' lst.pk %}">
+        <i class="bi bi-person-plus me-1" aria-hidden="true"></i>{% translate "Share" %}
+      </a>
+      {% translate "Delete this list? The movies and series stay on the site." as confirm_delete %}
+      <form method="post" action="{% url 'list_delete' lst.pk %}"
+            onsubmit="return confirm('{{ confirm_delete|escapejs }}');">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-sm btn-outline-danger">
+          <i class="bi bi-trash me-1" aria-hidden="true"></i>{% translate "Delete" %}
+        </button>
+      </form>
+      {% elif role %}
+      {% for member in lst.members.all %}{% if member.user_id == request.user.pk %}
+      <form method="post" action="{% url 'list_member_remove' lst.pk member.pk %}">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-sm btn-outline-secondary">
+          <i class="bi bi-box-arrow-right me-1" aria-hidden="true"></i>{% translate "Leave this list" %}
+        </button>
+      </form>
+      {% endif %}{% endfor %}
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+  {% if lst.description %}
+  <p class="text-secondary mt-3 mb-0 list-description">{{ lst.description|linebreaksbr }}</p>
+  {% endif %}
+</header>
+
+{% comment %}Read by the controls a shelf is read by, over two titles: one title
+has no order to choose.{% endcomment %}
+{% if shelf.holds > 1 %}{% include 'moviebuff/components/shelf_controls.html' %}{% endif %}
+{% if page_obj.object_list %}
+<ol id="list-entries" class="list-entries" data-infinite-list>
+  {% include 'lists/components/entry_rows.html' %}
+</ol>
+{% elif shelf.narrowed %}
+<p class="text-secondary">{% translate "Nothing on this list matches." %} <a href="{{ request.path }}">{% translate "Show the whole list" %}</a></p>
+{% else %}
+<p class="text-secondary">
+  {% translate "Nothing on this list yet." %}
+  {% if can_edit %}<a href="{% url 'search' %}">{% translate "Find a movie or series" %}</a>{% endif %}
+</p>
+{% endif %}
+{% endblock %}

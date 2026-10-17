@@ -3,6 +3,7 @@
 from datetime import date, timedelta
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import AnonymousUser
 from django.test import RequestFactory, TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -32,7 +33,9 @@ class ArrangementTests(TestCase):
         self.requests = RequestFactory()
 
     def read(self, query, shelf=WATCHED):
-        return arrangement(self.requests.get(f"/?{query}"), shelf)
+        request = self.requests.get(f"/?{query}")
+        request.user = AnonymousUser()
+        return arrangement(request, shelf)
 
     def test_a_shelf_opens_on_its_own_order_newest_first(self):
         how = self.read("")
@@ -262,7 +265,9 @@ class TwoGradesTests(TestCase):
         self.requests = RequestFactory()
 
     def read(self, query, shelf):
-        return arrangement(self.requests.get(f"/?{query}"), shelf)
+        request = self.requests.get(f"/?{query}")
+        request.user = AnonymousUser()
+        return arrangement(request, shelf)
 
     def offered(self, shelf):
         return [option["key"] for option in self.read("", shelf)["options"]]

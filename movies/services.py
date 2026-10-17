@@ -14,6 +14,7 @@ import requests
 from django.conf import settings
 from django.core.cache import cache
 from django.db import IntegrityError, transaction
+from django.dispatch import Signal
 
 from connections import browse
 from connectors.tmdb_connector import TMDbConnector
@@ -37,7 +38,6 @@ from moviebuff.shelf_rows import retract
 
 from .models import (
     CANONICAL_PROVIDERS,
-    CustomWatchlistItem,
     Movie,
     MovieAlias,
     MovieExternalId,
@@ -145,12 +145,17 @@ def _settle_external_id(external, movie, source):
 MARKS_NAMING_A_MOVIE = (
     Watched,
     Watchlist,
-    CustomWatchlistItem,
     MovieAlias,
     MovieExternalId,
     FediRemoteActivity,
     FediRemoteReview,
 )
+
+
+# Sent inside the merge, before ``drop`` is deleted, with ``keep`` and ``drop``:
+# what another app files against a film moves across here or goes with it. For
+# the apps this one cannot import without importing itself back.
+movie_merging = Signal()
 
 
 def merge_movies(*, keep, drop):
@@ -180,20 +185,20 @@ def merge_movies(*, keep, drop):
             model.objects.filter(movie=drop).update(movie=keep)
         _collapse_shelf_duplicates(keep)
         _keep_the_old_address(keep, drop)
+        movie_merging.send(sender=type(keep), keep=keep, drop=drop)
         drop.delete()
         _adopt_identity(keep, drop)
     return keep
 
 
 def _collapse_shelf_duplicates(keep):
-    """Leave one watchlist row per member, and one per custom list.
+    """Leave one watchlist row per member.
 
-    Neither table constrains its pairing, so a film both rows were on would
-    otherwise sit twice on the same list. A viewing is left alone: two rows there
-    are two viewings, which is what a rewatch is.
+    The table does not constrain its pairing, so a film both rows were on would
+    otherwise sit twice on the same shelf. A viewing is left alone: two rows
+    there are two viewings, which is what a rewatch is.
     """
     _keep_the_first_per(Watchlist.objects.filter(movie=keep), "user_id")
-    _keep_the_first_per(CustomWatchlistItem.objects.filter(movie=keep), "watchlist_id")
 
 
 def _keep_the_first_per(rows, field):

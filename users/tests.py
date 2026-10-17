@@ -200,10 +200,10 @@ class UserProfileTabsTests(TestCase):
         resp = self.client.get(url + "?tab=bogus")
         self.assertEqual(resp.context["active_tab"], "activity")
 
-    def test_the_lists_of_an_account_are_its_owner_business(self):
+    def test_the_lists_tab_opens_for_anyone(self):
+        # Each list says who may read it, so the tab itself is nobody's secret;
+        # what it holds for a visitor is tested with the lists.
         url = reverse("user_profile_legacy", args=[self.user.username])
-        self.assertEqual(self.client.get(url + "?tab=lists").context["active_tab"], "activity")
-        self.client.force_login(self.user)
         self.assertEqual(self.client.get(url + "?tab=lists").context["active_tab"], "lists")
 
     def test_watched_tab(self):

@@ -1,0 +1,107 @@
+"""Who reads, edits and manages a list, at each of the four degrees."""
+
+from django.contrib.auth.models import AnonymousUser, User
+from django.test import TestCase
+
+from fedi.models import FediFollowing
+from fedi.utils_actor import ensure_activitypub_identity
+from lists.models import List, ListMember, Role, Visibility
+from lists.selectors import (
+    can_edit,
+    can_manage,
+    can_view,
+    lists_editable_by,
+    lists_on_profile,
+    lists_shared_with,
+)
+
+
+def member(username):
+    user = User.objects.create_user(username, password="pass-for-tests")
+    ensure_activitypub_identity(user, expose=True)
+    return user
+
+
+class ListAccessTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.owner = member("owner")
+        cls.follower = member("follower")
+        cls.viewer = member("viewer")
+        cls.editor = member("editor")
+        cls.stranger = member("stranger")
+        FediFollowing.objects.create(
+            actor=cls.follower.fediactor,
+            remote_actor_id=cls.owner.fediactor.actor_id,
+            state=FediFollowing.ACCEPTED,
+        )
+        # A request still waiting is not a follow.
+        FediFollowing.objects.create(
+            actor=cls.stranger.fediactor,
+            remote_actor_id=cls.owner.fediactor.actor_id,
+            state=FediFollowing.PENDING,
+        )
+        cls.lists = {}
+        for visibility in Visibility.values:
+            lst = List.objects.create(owner=cls.owner, title=visibility, visibility=visibility)
+            ListMember.objects.create(list=lst, user=cls.viewer, role=Role.VIEWER)
+            ListMember.objects.create(list=lst, user=cls.editor, role=Role.EDITOR)
+            cls.lists[visibility] = lst
+
+    def readers(self, visibility):
+        lst = self.lists[visibility]
+        everyone = {
+            "owner": self.owner,
+            "follower": self.follower,
+            "viewer": self.viewer,
+            "editor": self.editor,
+            "stranger": self.stranger,
+            "anonymous": AnonymousUser(),
+        }
+        return {name for name, user in everyone.items() if can_view(lst, user)}
+
+    def test_an_open_list_is_read_by_anyone(self):
+        everyone = {"owner", "follower", "viewer", "editor", "stranger", "anonymous"}
+        self.assertEqual(self.readers(Visibility.PUBLIC), everyone)
+        self.assertEqual(self.readers(Visibility.UNLISTED), everyone)
+
+    def test_a_list_for_followers_is_read_by_them_and_the_people_on_it(self):
+        self.assertEqual(
+            self.readers(Visibility.FOLLOWERS), {"owner", "follower", "viewer", "editor"}
+        )
+
+    def test_a_private_list_is_read_by_its_owner_and_the_people_on_it_only(self):
+        self.assertEqual(self.readers(Visibility.PRIVATE), {"owner", "viewer", "editor"})
+
+    def test_only_the_owner_and_editors_change_a_list(self):
+        for lst in self.lists.values():
+            with self.subTest(visibility=lst.visibility):
+                self.assertTrue(can_edit(lst, self.owner))
+                self.assertTrue(can_edit(lst, self.editor))
+                self.assertFalse(can_edit(lst, self.viewer))
+                self.assertFalse(can_edit(lst, self.follower))
+                self.assertFalse(can_edit(lst, AnonymousUser()))
+
+    def test_only_the_owner_manages_a_list(self):
+        for lst in self.lists.values():
+            with self.subTest(visibility=lst.visibility):
+                self.assertTrue(can_manage(lst, self.owner))
+                self.assertFalse(can_manage(lst, self.editor))
+
+    def test_the_profile_shows_each_visitor_the_lists_they_may_read(self):
+        # The profile asks the database what can_view asks in Python, so the two
+        # are checked against each other for every visitor.
+        for user in (self.owner, self.follower, self.viewer, self.stranger, AnonymousUser()):
+            with self.subTest(user=str(user)):
+                shown = {lst.visibility for lst in lists_on_profile(self.owner, user)}
+                readable = {v for v, lst in self.lists.items() if can_view(lst, user)}
+                self.assertEqual(shown, readable)
+
+    def test_a_list_shown_to_somebody_on_it_twice_is_drawn_once(self):
+        self.assertEqual(lists_on_profile(self.owner, self.editor).count(), 4)
+
+    def test_the_lists_shared_with_somebody_and_those_they_may_add_to(self):
+        self.assertEqual(lists_shared_with(self.viewer).count(), 4)
+        self.assertFalse(lists_editable_by(self.viewer).exists())
+        self.assertEqual(lists_editable_by(self.editor).count(), 4)
+        self.assertEqual(lists_editable_by(self.owner).count(), 4)

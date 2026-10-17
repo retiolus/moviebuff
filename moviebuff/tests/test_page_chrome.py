@@ -14,13 +14,8 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from movies.models import (
-    CustomWatchlist,
-    CustomWatchlistItem,
-    Movie,
-    Watched,
-    Watchlist,
-)
+from lists.models import List, ListEntry
+from movies.models import Movie, Watched, Watchlist
 
 H1 = re.compile(r"<h1[^>]*>(.*?)</h1>", re.DOTALL | re.IGNORECASE)
 TITLE = re.compile(r"<title>(.*?)</title>", re.DOTALL)
@@ -62,9 +57,8 @@ class EveryPageTests(TestCase):
         )
         Watchlist.objects.create(user=cls.user, movie=movie)
         Watched.objects.create(user=cls.user, movie=movie, watched_date=timezone.now())
-        cls.list = CustomWatchlist.objects.create(name="Christmas", created_by=cls.user)
-        cls.list.users.add(cls.user)
-        CustomWatchlistItem.objects.create(watchlist=cls.list, movie=movie, added_by=cls.user)
+        cls.list = List.objects.create(title="Christmas", owner=cls.user)
+        ListEntry.objects.create(list=cls.list, movie=movie, added_by=cls.user)
 
     def pages(self):
         # "/" is not here: a member is redirected off it, so it is only ever a
@@ -86,7 +80,9 @@ class EveryPageTests(TestCase):
             reverse("following", args=["alice"]),
             reverse("settings"),
             reverse("password_change"),
-            reverse("view_custom_watchlist", args=[self.list.id]),
+            reverse("list_detail", args=[self.list.id]),
+            reverse("list_edit", args=[self.list.id]),
+            reverse("list_share", args=[self.list.id]),
         ]
 
     def test_every_page_has_exactly_one_first_level_heading(self):
