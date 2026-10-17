@@ -33,8 +33,13 @@ class ManifestTests(SimpleTestCase):
         self.assertTrue(payload["name"])
         self.assertTrue(payload["short_name"])
         self.assertTrue(payload["description"])
-        self.assertTrue(payload["theme_color"].startswith("#"))
         self.assertTrue(payload["background_color"].startswith("#"))
+
+    def test_manifest_leaves_the_system_bars_to_the_page_and_the_phone(self):
+        # A theme_color here paints the installed app's navigation bar once and
+        # for good, white under a dark page; the page sets the status bar itself.
+        payload = json.loads(self.client.get(reverse("manifest")).content)
+        self.assertNotIn("theme_color", payload)
 
     def test_manifest_offers_the_icon_sizes_browsers_require(self):
         payload = json.loads(self.client.get(reverse("manifest")).content)

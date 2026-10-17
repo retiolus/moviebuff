@@ -26,8 +26,12 @@ from moviebuff.pwa.assets import (
 
 APP_NAME = "MovieBuff"
 
-# Light chrome, to match the navigation bar the app opens on.
+# The bar colour a page starts with, before its own script reads the theme back
+# (see base.html). Not in the manifest: Chrome paints an installed app's system
+# navigation bar with the manifest's theme_color, once, whatever the scheme — a
+# white strip under a dark page. Without one the bar follows the phone's theme.
 THEME_COLOUR = "#ffffff"
+# The launch screen, drawn before any stylesheet.
 BACKGROUND_COLOUR = "#ffffff"
 
 # Hosts serving the posters and avatars worth keeping between visits.
@@ -110,7 +114,6 @@ def build_manifest() -> dict:
         "display": "standalone",
         "display_override": ["standalone", "minimal-ui", "browser"],
         "orientation": "any",
-        "theme_color": THEME_COLOUR,
         "background_color": BACKGROUND_COLOUR,
         "categories": ["social", "entertainment", "lifestyle"],
         "icons": [
