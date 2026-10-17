@@ -172,7 +172,7 @@ class AnEditIsTheSameViewingTests(FeedTestCase):
         # feed happened to work out along the way.
         self.assertRegex(
             body,
-            r'(?s)\?tab=activity".*?Activity\s*<span class="badge[^>]*>\s*2\s*</span>',
+            r'(?s)\?tab=activity".*?Activity\s*<span class="quiet-badge[^>]*>\s*2\s*</span>',
         )
 
     def test_this_server_s_feed_shows_the_edit(self):

@@ -10,15 +10,15 @@ has to be told which catalogue the number belongs to.
   {% if result.poster_url_thumb %}
   <img src="{{ result.poster_url_thumb }}" alt="" class="import-candidate-poster rounded" loading="lazy">
   {% else %}
-  <span class="import-candidate-poster bg-body-secondary rounded" aria-hidden="true"></span>
+  <span class="import-candidate-poster media-placeholder" aria-hidden="true"></span>
   {% endif %}
   <div class="flex-grow-1">
     <p class="fw-semibold mb-1">
       {{ result.title }}{% if result.year %} <span class="text-body-secondary fw-normal">({{ result.year }})</span>{% endif %}
       {% if result.kind == 'tv' %}
-      <span class="badge rounded-pill text-bg-secondary align-middle ms-1"><i class="bi bi-tv me-1" aria-hidden="true"></i>{% translate "Series" %}</span>
+      <span class="quiet-badge align-middle ms-1"><i class="bi bi-tv me-1" aria-hidden="true"></i>{% translate "Series" %}</span>
       {% else %}
-      <span class="badge rounded-pill text-bg-light align-middle ms-1"><i class="bi bi-film me-1" aria-hidden="true"></i>{% translate "Movie" %}</span>
+      <span class="quiet-badge align-middle ms-1"><i class="bi bi-film me-1" aria-hidden="true"></i>{% translate "Movie" %}</span>
       {% endif %}
     </p>
     <p class="small text-body-secondary mb-2">{{ result.overview|truncatewords:30 }}</p>

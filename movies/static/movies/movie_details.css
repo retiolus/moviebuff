@@ -38,16 +38,6 @@
     color: var(--mb-ink-faint);
 }
 
-.movie-section-title {
-    font-size: 0.75rem;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--mb-ink-muted);
-    border-bottom: 1px solid var(--mb-border);
-    padding-bottom: 0.35rem;
-}
-
 /* A legend is a heading by default; here it only labels a field. */
 .rating-fieldset legend {
     float: none;

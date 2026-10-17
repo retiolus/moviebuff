@@ -51,7 +51,7 @@ band on it they already know. The film page carries the same row — see
       {% else %}
         <time class="text-secondary" datetime="{{ review.watched_date|date:'c' }}">{{ review.watched_date|date:"DATE_FORMAT" }}</time>
       {% endif %}
-      {% if review.source %}<span class="badge text-bg-light">{{ review.source }}</span>{% endif %}
+      {% if review.source %}<span class="quiet-badge">{{ review.source }}</span>{% endif %}
       {% include 'moviebuff/partials/reach.html' with visibility=review.visibility %}
     </p>
     {% comment %}Folded when the subject is past the episode the reader has

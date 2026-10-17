@@ -6,7 +6,7 @@
             {% endcomment %}
             <img src="{{ poster_url }}" class="img-fluid w-100 h-100 object-fit-cover" alt="{{ title }}{% if year %} ({{ year }}){% endif %}" loading="lazy">
         {% else %}
-            <div class="bg-light d-flex align-items-center justify-content-center p-2">
+            <div class="media-placeholder d-flex align-items-center justify-content-center p-2">
                 <span class="small text-muted text-center">{{ title }}{% if year %} ({{ year }}){% endif %}</span>
             </div>
         {% endif %}

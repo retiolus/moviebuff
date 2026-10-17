@@ -16,7 +16,7 @@ ingesting the title into the local catalogue the first time it is opened.
             {% if card.poster_url_thumb %}
                 <img src="{{ card.poster_url_thumb }}" class="w-100 h-100 object-fit-cover rounded" alt="" loading="lazy">
             {% else %}
-                <span class="d-block w-100 h-100 bg-body-secondary rounded"></span>
+                <span class="d-block w-100 h-100 media-placeholder"></span>
             {% endif %}
         </a>
         <div class="flex-grow-1">
@@ -24,9 +24,9 @@ ingesting the title into the local catalogue the first time it is opened.
                 <a href="{{ card_url }}" class="text-decoration-none">{{ card.title }}</a>
                 {% if card.year %}<span class="fw-normal text-secondary">{{ card.year }}</span>{% endif %}
                 {% if card.kind == 'tv' %}
-                    <span class="badge rounded-pill text-bg-secondary align-middle ms-1"><i class="bi bi-tv me-1" aria-hidden="true"></i>{% translate "Series" %}</span>
+                    <span class="quiet-badge align-middle ms-1"><i class="bi bi-tv me-1" aria-hidden="true"></i>{% translate "Series" %}</span>
                 {% else %}
-                    <span class="badge rounded-pill text-bg-light align-middle ms-1"><i class="bi bi-film me-1" aria-hidden="true"></i>{% translate "Movie" %}</span>
+                    <span class="quiet-badge align-middle ms-1"><i class="bi bi-film me-1" aria-hidden="true"></i>{% translate "Movie" %}</span>
                 {% endif %}
                 {% comment %}What the reader has already done with it, in the words
                 their own shelves use. Words and not only a glyph: a check mark

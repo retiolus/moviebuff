@@ -4,7 +4,7 @@ have. Drawn only when there is something to draw, so a single-instance page show
 nothing extra. Takes `remote_reviews` — the list tv.views built.{% endcomment %}
 {% if remote_reviews %}
 <section class="mt-4" aria-labelledby="tv-remote-reviews-title">
-  <h2 id="tv-remote-reviews-title" class="tv-section-title mb-2">{% translate "From other servers" %}</h2>
+  <h2 id="tv-remote-reviews-title" class="section-label mb-2">{% translate "From other servers" %}</h2>
   {% include 'tv/components/remote_review_rows.html' with next_page_url=remote_reviews_next %}
 </section>
 {% endif %}

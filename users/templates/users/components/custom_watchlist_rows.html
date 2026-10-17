@@ -15,7 +15,7 @@ apart without opening either.
       <p class="text-secondary small mb-0">{{ watchlist.description }}</p>
       {% endif %}
     </div>
-    <span class="badge text-bg-light">{% blocktranslate count counter=watchlist.movie_count %}{{ counter }} movie{% plural %}{{ counter }} movies{% endblocktranslate %}</span>
+    <span class="quiet-badge">{% blocktranslate count counter=watchlist.movie_count %}{{ counter }} movie{% plural %}{{ counter }} movies{% endblocktranslate %}</span>
   </div>
   {% comment %}
   The six the view fetched, not the whole list: a row shows six posters however

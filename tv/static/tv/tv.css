@@ -43,19 +43,11 @@
     color: var(--mb-ink-faint);
 }
 
-.tv-section-title {
-    font-size: 0.75rem;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--mb-ink-muted);
-    border-bottom: 1px solid var(--mb-border);
-    padding-bottom: 0.35rem;
-}
-
 .tv-season-poster {
     width: 3rem;
     aspect-ratio: 2 / 3;
+    border-radius: var(--mb-radius);
+    background-color: var(--mb-surface-hover);
 }
 
 .tv-episode-number {

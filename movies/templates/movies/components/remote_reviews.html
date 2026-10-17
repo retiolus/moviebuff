@@ -10,7 +10,7 @@ used to fold them into the same list, so the same two kinds of row read as one
 kind on one page and as two on the next.{% endcomment %}
 {% if fedi_reviews %}
 <section class="mt-4" aria-labelledby="movie-remote-reviews-title">
-  <h2 id="movie-remote-reviews-title" class="movie-section-title mb-2">{% translate "From other servers" %}</h2>
+  <h2 id="movie-remote-reviews-title" class="section-label mb-2">{% translate "From other servers" %}</h2>
   {% include 'movies/components/remote_review_rows.html' with next_page_url=fedi_reviews_next %}
 </section>
 {% endif %}

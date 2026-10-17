@@ -11,7 +11,7 @@ it is. Rows arrive already pruned: whatever is here has something to say.
 {% if facts %}
 <section class="card mt-3 media-facts" aria-labelledby="media-facts-title">
   <div class="card-body">
-    <h2 id="media-facts-title" class="media-facts-title mb-3">{% translate "Details" %}</h2>
+    <h2 id="media-facts-title" class="section-label mb-3">{% translate "Details" %}</h2>
     <dl class="media-facts-list mb-0">
       {% for row in facts %}
         <div class="media-facts-row" data-fact="{{ row.key }}">

@@ -31,7 +31,7 @@ so the strip stays off and the page says what it holds instead.
 {% comment %}The strip below says which of the three is being read, so the name
 of the page is here for whoever cannot see which tab is lit.{% endcomment %}
 <h1 class="visually-hidden">{% if scope == 'local' %}{% translate "This server" %}{% elif scope == 'network' %}{% translate "Every server" %}{% else %}{% translate "Accounts you follow" %}{% endif %}</h1>
-<ul class="nav nav-tabs mb-4">
+<ul class="nav app-tabs mb-4">
     {% comment %}
     A guest follows nobody, so of the three they are offered the two that hold
     only what was written for everyone.

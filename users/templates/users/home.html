@@ -1,21 +1,23 @@
 {% extends 'moviebuff/base.html' %}
-{% load i18n %}
+{% load i18n static %}
 
 {% block page_title %}MovieBuff{% endblock %}
 {% block title_suffix %}{% endblock %}
 
+{% block head_extra %}<link href="{% static 'users/home.css' %}" rel="stylesheet">{% endblock %}
+
 {% block content %}
 <section aria-labelledby="home-title">
   <!-- Hero -->
-  <div class="p-4 p-md-5 mb-4 bg-body-tertiary rounded-3">
+  <div class="home-hero p-4 p-md-5 mb-4">
     <div class="col-lg-10">
-      <h1 id="home-title" class="display-6 mb-2">{% trans "Welcome to MovieBuff" %}</h1>
-      <p class="lead mb-3">
+      <h1 id="home-title" class="display-6 mb-2 home-hero-title">{% trans "Welcome to MovieBuff" %}</h1>
+      <p class="lead mb-4 home-hero-lead">
         {% blocktrans %}Track what you watch, discover new favorites, and share reviews — all in a clean, fast interface.{% endblocktrans %}
       </p>
 
       <!-- Quick search -->
-      <form class="input-group mb-3" method="get" action="{% url 'search' %}" role="search" aria-label="{% trans 'Search for a movie or series' %}">
+      <form class="input-group mb-3 home-hero-search" method="get" action="{% url 'search' %}" role="search" aria-label="{% trans 'Search for a movie or series' %}">
         <input type="text" name="q" class="form-control" placeholder="{% trans 'Search for a movie or series…' %}" aria-label="{% trans 'Movie or series title' %}">
         <button class="btn btn-primary" type="submit">
           <i class="bi bi-search me-1" aria-hidden="true"></i>{% trans "Search" %}
@@ -34,35 +36,35 @@
   <!-- Features -->
   <div class="row g-3 g-md-4 mb-4" aria-label="{% trans 'Key features' %}">
     <div class="col-12 col-md-4">
-      <div class="card h-100 shadow-sm">
+      <div class="card h-100">
         <div class="card-body">
           <div class="d-flex align-items-center mb-2">
-            <i class="bi bi-search fs-4 text-primary me-2" aria-hidden="true"></i>
+            <span class="home-feature-icon me-2" aria-hidden="true"><i class="bi bi-search"></i></span>
             <h2 class="h6 mb-0">{% trans "Discover" %}</h2>
           </div>
-          <p class="mb-0 small text-muted">{% trans "Find movies by title and explore details like ratings, runtime, posters, and more." %}</p>
+          <p class="mb-0 small text-body-secondary">{% trans "Find movies by title and explore details like ratings, runtime, posters, and more." %}</p>
         </div>
       </div>
     </div>
     <div class="col-12 col-md-4">
-      <div class="card h-100 shadow-sm">
+      <div class="card h-100">
         <div class="card-body">
           <div class="d-flex align-items-center mb-2">
-            <i class="bi bi-bookmark-check fs-4 text-primary me-2" aria-hidden="true"></i>
+            <span class="home-feature-icon me-2" aria-hidden="true"><i class="bi bi-bookmark-check"></i></span>
             <h2 class="h6 mb-0">{% trans "Track" %}</h2>
           </div>
-          <p class="mb-0 small text-muted">{% trans "Add movies to your watchlist or mark them as watched to keep your history tidy." %}</p>
+          <p class="mb-0 small text-body-secondary">{% trans "Add movies to your watchlist or mark them as watched to keep your history tidy." %}</p>
         </div>
       </div>
     </div>
     <div class="col-12 col-md-4">
-      <div class="card h-100 shadow-sm">
+      <div class="card h-100">
         <div class="card-body">
           <div class="d-flex align-items-center mb-2">
-            <i class="bi bi-chat-square-text fs-4 text-primary me-2" aria-hidden="true"></i>
+            <span class="home-feature-icon me-2" aria-hidden="true"><i class="bi bi-chat-square-text"></i></span>
             <h2 class="h6 mb-0">{% trans "Review" %}</h2>
           </div>
-          <p class="mb-0 small text-muted">{% trans "Rate and review what you’ve seen, and revisit your thoughts anytime." %}</p>
+          <p class="mb-0 small text-body-secondary">{% trans "Rate and review what you’ve seen, and revisit your thoughts anytime." %}</p>
         </div>
       </div>
     </div>

@@ -23,7 +23,7 @@
             <img src="{{ movie.poster_url_large }}" class="img-fluid w-100 h-100 object-fit-cover rounded shadow-sm"
                  alt="{% blocktranslate with title=movie.display_title %}Poster of {{ title }}{% endblocktranslate %}">
           {% else %}
-            <div class="bg-body-secondary d-flex align-items-center justify-content-center rounded">
+            <div class="media-placeholder d-flex align-items-center justify-content-center">
               <span class="small text-secondary px-2 text-center">{% translate "No poster" %}</span>
             </div>
           {% endif %}
@@ -68,7 +68,7 @@
           not here: the panel beside this says where the film stands, and the
           history under it says every gesture that got it there.{% endcomment %}
           <section class="mt-5" aria-labelledby="movie-reviews-title">
-            <h2 id="movie-reviews-title" class="movie-section-title mb-2">{% translate "Reviews" %}</h2>
+            <h2 id="movie-reviews-title" class="section-label mb-2">{% translate "Reviews" %}</h2>
             {% include 'movies/components/review_rows.html' with next_page_url=reviews_next %}
             {% if not reviews and not fedi_reviews %}
               <p class="text-secondary py-3 mb-0">{% translate "No one has reviewed this movie yet." %}</p>
@@ -80,7 +80,7 @@
         <div class="col-12 col-lg-4 order-1 order-lg-2">
           <section class="card" aria-labelledby="movie-log-title">
             <div class="card-body">
-              <h2 id="movie-log-title" class="movie-section-title mb-3">{% translate "Your log" %}</h2>
+              <h2 id="movie-log-title" class="section-label mb-3">{% translate "Your log" %}</h2>
 
               {% if user.is_authenticated %}
                 <ul class="list-unstyled small mb-3">
@@ -188,7 +188,7 @@
 
           <section class="card mt-3" aria-labelledby="movie-ratings-title">
             <div class="card-body">
-              <h2 id="movie-ratings-title" class="movie-section-title mb-3">{% translate "Ratings" %}</h2>
+              <h2 id="movie-ratings-title" class="section-label mb-3">{% translate "Ratings" %}</h2>
               {% include 'moviebuff/components/rating_scopes.html' %}
               {% include 'moviebuff/components/rating_badges.html' %}
             </div>

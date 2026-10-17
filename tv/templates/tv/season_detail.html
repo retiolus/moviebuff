@@ -23,7 +23,7 @@
             {% if poster %}
               <img src="https://image.tmdb.org/t/p/w500{{ poster }}" class="img-fluid w-100 h-100 object-fit-cover rounded shadow-sm" alt="">
             {% else %}
-              <div class="bg-body-secondary d-flex align-items-center justify-content-center rounded">
+              <div class="media-placeholder d-flex align-items-center justify-content-center">
                 <span class="small text-secondary px-2 text-center">{% translate "No poster" %}</span>
               </div>
             {% endif %}
@@ -53,7 +53,7 @@
           {% include 'moviebuff/components/more_at.html' %}
 
           <section class="mt-5" aria-labelledby="tv-episodes-title">
-            <h2 id="tv-episodes-title" class="tv-section-title mb-2">{% translate "Episodes" %}</h2>
+            <h2 id="tv-episodes-title" class="section-label mb-2">{% translate "Episodes" %}</h2>
             {% if episodes %}
               <ul class="list-unstyled mb-0">
                 {% for episode in episodes %}{% include 'tv/components/episode_row.html' %}{% endfor %}
@@ -70,7 +70,7 @@
           and the history under it says every gesture that got it there.
           {% endcomment %}
           <section class="mt-5" aria-labelledby="tv-reviews-title">
-            <h2 id="tv-reviews-title" class="tv-section-title mb-2">{% translate "Reviews" %}</h2>
+            <h2 id="tv-reviews-title" class="section-label mb-2">{% translate "Reviews" %}</h2>
             {% include 'tv/components/review_rows.html' with next_page_url=reviews_next %}
             {% if not reviews and not remote_reviews %}
               <p class="text-secondary py-3 mb-0">{% translate "No one has reviewed this season yet." %}</p>

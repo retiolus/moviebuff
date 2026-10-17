@@ -21,17 +21,17 @@ way back anywhere on the site.
 {% comment %}The trail above and the lit tab below both say which list this
 is; the name is written out once here for whoever can see neither.{% endcomment %}
 <h1 class="visually-hidden">{% if active_tab == 'following' %}{% blocktranslate with name=profile_user.username %}Accounts @{{ name }} follows{% endblocktranslate %}{% else %}{% blocktranslate with name=profile_user.username %}Accounts following @{{ name }}{% endblocktranslate %}{% endif %}</h1>
-<ul class="nav nav-tabs mb-4">
+<ul class="nav app-tabs mb-4">
   <li class="nav-item">
     <a class="nav-link{% if active_tab == 'following' %} active{% endif %}"
        href="{% url 'following' profile_user.username %}"{% if active_tab == 'following' %} aria-current="page"{% endif %}>
-      {% translate "Following" context "list of accounts" %} <span class="badge text-bg-light">{{ counts.following }}</span>
+      {% translate "Following" context "list of accounts" %} <span class="quiet-badge">{{ counts.following }}</span>
     </a>
   </li>
   <li class="nav-item">
     <a class="nav-link{% if active_tab == 'followers' %} active{% endif %}"
        href="{% url 'followers' profile_user.username %}"{% if active_tab == 'followers' %} aria-current="page"{% endif %}>
-      {% translate "Followers" %} <span class="badge text-bg-light">{{ counts.followers }}</span>
+      {% translate "Followers" %} <span class="quiet-badge">{{ counts.followers }}</span>
     </a>
   </li>
 </ul>

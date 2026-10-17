@@ -19,29 +19,29 @@ doing lately, and it is the only one a server that is not MovieBuff can fill.
     show_calendar — so is a calendar: it is built from somebody's shelves and
                     read in the country they set, and both of those are theirs
 {% endcomment %}
-<ul class="nav nav-tabs mb-4">
+<ul class="nav app-tabs mb-4">
     <li class="nav-item">
         <a class="nav-link{% if active_tab == 'activity' %} active{% endif %}" href="?tab=activity"{% if active_tab == 'activity' %} aria-current="page"{% endif %}>
             <i class="bi bi-activity me-1" aria-hidden="true"></i>{% translate "Activity" %}
-            {% if counts.activity %}<span class="badge text-bg-light">{{ counts.activity }}</span>{% endif %}
+            {% if counts.activity %}<span class="quiet-badge">{{ counts.activity }}</span>{% endif %}
         </a>
     </li>
     <li class="nav-item">
         <a class="nav-link{% if active_tab == 'watching' %} active{% endif %}" href="?tab=watching"{% if active_tab == 'watching' %} aria-current="page"{% endif %}>
             <i class="bi bi-play-circle-fill state-ink-watching me-1" aria-hidden="true"></i>{% translate "Watching" %}
-            {% if counts.watching %}<span class="badge text-bg-light">{{ counts.watching }}</span>{% endif %}
+            {% if counts.watching %}<span class="quiet-badge">{{ counts.watching }}</span>{% endif %}
         </a>
     </li>
     <li class="nav-item">
         <a class="nav-link{% if active_tab == 'watched' %} active{% endif %}" href="?tab=watched"{% if active_tab == 'watched' %} aria-current="page"{% endif %}>
             <i class="bi bi-eye-fill state-ink-watched me-1" aria-hidden="true"></i>{% translate "Watched" %}
-            {% if counts.watched %}<span class="badge text-bg-light">{{ counts.watched }}</span>{% endif %}
+            {% if counts.watched %}<span class="quiet-badge">{{ counts.watched }}</span>{% endif %}
         </a>
     </li>
     <li class="nav-item">
         <a class="nav-link{% if active_tab == 'watchlist' %} active{% endif %}" href="?tab=watchlist"{% if active_tab == 'watchlist' %} aria-current="page"{% endif %}>
             <i class="bi bi-bookmark-fill state-ink-watchlist me-1" aria-hidden="true"></i>{% translate "Watchlist" %}
-            {% if counts.watchlist %}<span class="badge text-bg-light">{{ counts.watchlist }}</span>{% endif %}
+            {% if counts.watchlist %}<span class="quiet-badge">{{ counts.watchlist }}</span>{% endif %}
         </a>
     </li>
     {% comment %}Last, and without a count. It holds no shelf of its own — it
@@ -58,7 +58,7 @@ doing lately, and it is the only one a server that is not MovieBuff can fill.
     <li class="nav-item">
         <a class="nav-link{% if active_tab == 'lists' %} active{% endif %}" href="?tab=lists"{% if active_tab == 'lists' %} aria-current="page"{% endif %}>
             <i class="bi bi-list-ul me-1" aria-hidden="true"></i>{% translate "Lists" %}
-            {% if counts.lists %}<span class="badge text-bg-light">{{ counts.lists }}</span>{% endif %}
+            {% if counts.lists %}<span class="quiet-badge">{{ counts.lists }}</span>{% endif %}
         </a>
     </li>
     {% endif %}

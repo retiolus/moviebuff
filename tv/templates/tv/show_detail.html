@@ -26,7 +26,7 @@ trail back up to here.{% endcomment %}
             <img src="{{ show.poster_url_large }}" class="img-fluid w-100 h-100 object-fit-cover rounded shadow-sm"
                  alt="{% blocktranslate with title=show.display_title %}Poster of {{ title }}{% endblocktranslate %}">
           {% else %}
-            <div class="bg-body-secondary d-flex align-items-center justify-content-center rounded">
+            <div class="media-placeholder d-flex align-items-center justify-content-center">
               <span class="small text-secondary px-2 text-center">{% translate "No poster" %}</span>
             </div>
           {% endif %}
@@ -65,7 +65,7 @@ trail back up to here.{% endcomment %}
           {% include 'moviebuff/components/more_at.html' %}
 
           <section class="mt-5" aria-labelledby="tv-seasons-title">
-            <h2 id="tv-seasons-title" class="tv-section-title mb-2">{% translate "Seasons" %}</h2>
+            <h2 id="tv-seasons-title" class="section-label mb-2">{% translate "Seasons" %}</h2>
             {% if seasons %}
               <ul class="list-unstyled mb-0">
                 {% for season in seasons %}{% include 'tv/components/season_row.html' %}{% endfor %}
@@ -82,7 +82,7 @@ trail back up to here.{% endcomment %}
           and the history under it says every gesture that got it there.
           {% endcomment %}
           <section class="mt-5" aria-labelledby="tv-reviews-title">
-            <h2 id="tv-reviews-title" class="tv-section-title mb-2">{% translate "Reviews" %}</h2>
+            <h2 id="tv-reviews-title" class="section-label mb-2">{% translate "Reviews" %}</h2>
             {% include 'tv/components/review_rows.html' with next_page_url=reviews_next %}
             {% if not reviews and not remote_reviews %}
               <p class="text-secondary py-3 mb-0">{% translate "No one has reviewed this yet." %}</p>
