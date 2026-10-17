@@ -8,7 +8,7 @@ from django.core.cache import cache
 from django.test import RequestFactory, TestCase, override_settings
 
 from fedi.tests.fakes import resolving_publicly
-from fedi.utils import is_moviebuff_host
+from fedi.utils import advertises_moviebuff, nodeinfo_of_host
 from fedi.views import nodeinfo_2_0, nodeinfo_2_1, nodeinfo_wellknown
 
 # The NodeInfo schema constrains software.name to this pattern.
@@ -184,9 +184,9 @@ class MovieBuffHostTests(TestCase):
             ),
             self._resp({"software": {"name": "MovieBuff"}}),
         ]
-        self.assertTrue(is_moviebuff_host("remote"))
+        self.assertTrue(advertises_moviebuff(nodeinfo_of_host("remote")))
         mock_get.side_effect = RuntimeError("should not be called")
-        self.assertTrue(is_moviebuff_host("remote"))
+        self.assertTrue(advertises_moviebuff(nodeinfo_of_host("remote")))
 
     @patch("fedi.utils.dialling.get")
     def test_detects_moviebuff_whatever_the_casing(self, mock_get):
@@ -207,7 +207,7 @@ class MovieBuffHostTests(TestCase):
                     ),
                     self._resp({"software": {"name": name}}),
                 ]
-                self.assertTrue(is_moviebuff_host("remote"))
+                self.assertTrue(advertises_moviebuff(nodeinfo_of_host("remote")))
 
     @patch("fedi.utils.dialling.get")
     def test_returns_false_for_other_software(self, mock_get):
@@ -224,10 +224,10 @@ class MovieBuffHostTests(TestCase):
             ),
             self._resp({"software": {"name": "Mastodon"}}),
         ]
-        self.assertFalse(is_moviebuff_host("remote"))
+        self.assertFalse(advertises_moviebuff(nodeinfo_of_host("remote")))
         mock_get.side_effect = RuntimeError("should not be called")
-        self.assertFalse(is_moviebuff_host("remote"))
+        self.assertFalse(advertises_moviebuff(nodeinfo_of_host("remote")))
 
     @patch("fedi.utils.dialling.get", side_effect=requests.RequestException)
     def test_returns_false_on_error(self, mock_get):
-        self.assertFalse(is_moviebuff_host("remote"))
+        self.assertFalse(advertises_moviebuff(nodeinfo_of_host("remote")))

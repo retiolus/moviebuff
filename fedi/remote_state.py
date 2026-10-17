@@ -98,17 +98,6 @@ def mark_error(state: FediRemoteState, *, now=None, backoff_seconds: int | None 
     return delay
 
 
-def should_revalidate(state: FediRemoteState, now, policy: dict | None = None) -> bool:
-    policy = policy or {}
-    if state.next_retry_at and state.next_retry_at > now:
-        return False
-    ttl = policy.get("stale_ttl_seconds") or state.stale_ttl_seconds
-    if ttl and state.last_success_at:
-        if state.last_success_at + timedelta(seconds=ttl) > now:
-            return False
-    return True
-
-
 def compute_fingerprint(data) -> str:
     try:
         return hashlib.sha256(json.dumps(data, sort_keys=True).encode("utf-8")).hexdigest()

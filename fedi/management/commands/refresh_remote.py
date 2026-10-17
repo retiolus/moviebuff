@@ -34,6 +34,5 @@ class Command(BaseCommand):
             self.stdout.write(json.dumps(res))
             return
         # Default to batch replies when no specific target
-        if opts.get("replies") or True:
-            res = refresh_recent_replies(limit=opts["limit"], days=opts["days"])
-            self.stdout.write(json.dumps(res))
+        res = refresh_recent_replies(limit=opts["limit"], days=opts["days"])
+        self.stdout.write(json.dumps(res))

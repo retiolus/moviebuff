@@ -17,8 +17,9 @@ from unittest.mock import Mock, patch
 import requests
 from django.test import TestCase, override_settings
 
+from fedi.services.webfinger import ServerUnreachable, discover_actor
 from fedi.tests.fakes import A_PUBLIC_ADDRESS, a_redirect_to
-from fedi.utils import webfinger_discover, webfinger_document
+from fedi.utils import webfinger_document
 
 ASKED = "peer.example"
 DELEGATE = "social.example"
@@ -60,8 +61,9 @@ class WebfingerDelegationTests(TestCase):
         ):
             get.side_effect = [a_redirect_to(DELEGATED), _a_descriptor()]
 
-            self.assertEqual(webfinger_discover("alice", ASKED), PEER)
+            status, document = webfinger_document(ASKED, RESOURCE)
 
+        self.assertEqual((status, document["links"][0]["href"]), (200, PEER))
         self.assertEqual(get.call_args_list[1].args[0], DELEGATED)
 
     def test_the_second_domain_is_dialled_at_its_own_addresses(self):
@@ -92,15 +94,16 @@ class WebfingerDelegationTests(TestCase):
         self.assertEqual(get.call_count, 1, "the delegate was dialled anyway")
 
     def test_a_handle_delegated_inside_this_network_discovers_nobody(self):
-        # What the search box sees of the refusal above: no actor, no exception
-        # reaching the view, and nothing said about somebody else's network.
+        # What the search box sees of the refusal above: a server that could not
+        # be asked, and nothing said about somebody else's network.
         with (
             _resolving({ASKED: A_PUBLIC_ADDRESS, DELEGATE: "169.254.169.254"}),
             patch("fedi.utils.dialling.get") as get,
         ):
             get.side_effect = [a_redirect_to(DELEGATED), _a_descriptor()]
 
-            self.assertIsNone(webfinger_discover("alice", ASKED))
+            with self.assertRaises(ServerUnreachable):
+                discover_actor("alice", ASKED)
 
     def test_a_chain_of_delegations_still_ends(self):
         # Each hop is a fresh host, so the rule that stops a loop on one host

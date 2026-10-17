@@ -357,11 +357,6 @@ def nodeinfo_of_host(host: str, endpoint: str = "") -> dict:
     return document
 
 
-def is_moviebuff_host(host: str) -> bool:
-    """Return ``True`` if ``host`` advertises MovieBuff via NodeInfo."""
-    return advertises_moviebuff(nodeinfo_of_host(host))
-
-
 def _actor_nodeinfo(actor_id: str, data: dict) -> dict:
     """Return the NodeInfo document of the server an actor lives on."""
     host = urlparse(actor_id).hostname or ""
@@ -695,33 +690,6 @@ def webfinger_document(host: str, resource: str, *, timeout: float = 10.0) -> tu
     finally:
         response.close()
     return status, document if isinstance(document, dict) else {}
-
-
-def webfinger_discover(username: str, host: str) -> str | None:
-    """Return the actor IRI discovered via WebFinger.
-
-    Builds ``acct:username@host`` (RFC7565) and issues ``GET /.well-known/webfinger``
-    with ``resource=acct:username@host`` as defined by WebFinger (RFC7033 §3.1).
-    The JSON Resource Descriptor is inspected for a link where ``rel="self"`` and
-    ``type`` is ``application/activity+json`` or ``application/ld+json`` per
-    ActivityPub and WebFinger §3.1. A redirect is walked by
-    :func:`webfinger_document`, one checked hop at a time.
-    """
-
-    resource = f"acct:{username}@{host}"
-    try:
-        status, data = webfinger_document(host, resource)
-    except requests.RequestException:
-        return None
-    if status != 200:
-        return None
-    for link in data.get("links", []):
-        if link.get("rel") == "self" and link.get("type") in (
-            "application/activity+json",
-            "application/ld+json",
-        ):
-            return link.get("href")
-    return None
 
 
 def fetch_actor(actor_id: str) -> dict:

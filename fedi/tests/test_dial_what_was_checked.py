@@ -15,8 +15,9 @@ from django.core.cache import cache
 from django.test import TestCase, override_settings
 
 from fedi.services import collections, refresher
+from fedi.services.webfinger import ServerUnreachable, discover_actor
 from fedi.tests.fakes import A_PUBLIC_ADDRESS
-from fedi.utils import fetch_ap_object, nodeinfo_of_host, post_activity, webfinger_discover
+from fedi.utils import fetch_ap_object, nodeinfo_of_host, post_activity, webfinger_document
 from moviebuff import dialling
 
 NOTE = "https://peer.example/notes/1"
@@ -189,15 +190,17 @@ class TheThreeDoorsThatWereLeftTests(TestCase):
     def test_a_webfinger_question_goes_to_the_address_it_was_checked_at(self):
         with _resolving(A_PUBLIC_ADDRESS), patch("fedi.utils.dialling.get") as get:
             get.return_value = _a_descriptor()
-            self.assertEqual(webfinger_discover("alice", "peer.example"), PEER)
+            status, document = webfinger_document("peer.example", "acct:alice@peer.example")
 
+        self.assertEqual((status, document["links"][0]["href"]), (200, PEER))
         self.assertEqual(get.call_args.args[1], [A_PUBLIC_ADDRESS])
 
     def test_a_handle_that_resolves_inside_this_network_is_not_asked(self):
         # The name comes from a search box, so this is the one door a stranger
         # can aim without being a peer at all.
         with _resolving("127.0.0.1"), patch("fedi.utils.dialling.get") as get:
-            self.assertIsNone(webfinger_discover("alice", "peer.example"))
+            with self.assertRaises(ServerUnreachable):
+                discover_actor("alice", "peer.example")
 
         self.assertEqual(get.call_count, 0, "the handle was dialled anyway")
 

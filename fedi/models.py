@@ -114,7 +114,6 @@ class FediFollowing(models.Model):
     NO_SUCH_ACCOUNT = "no_such_account"
     SERVER_SILENT = "server_silent"
     SERVER_REFUSED = "server_refused"
-    TROUBLE_CHOICES = [NO_SUCH_ACCOUNT, SERVER_SILENT, SERVER_REFUSED]
 
     # A reason also has to carry whether anything further is going to happen
     # about it. The page promised "it will be retried" under every failure,
