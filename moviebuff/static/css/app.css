@@ -1273,7 +1273,19 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
     margin: 0;
 }
 
+/* A label and the field it names wrap as one: on a phone the row used to break
+   between them, leaving "Genre" at the end of one line and its menu at the
+   start of the next. */
+.shelf-controls-pair {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 0.5rem;
+    max-width: 100%;
+}
+
 .shelf-controls-label {
+    flex-shrink: 0;
     margin: 0;
     color: var(--mb-ink-muted);
     font-size: 0.8125rem;
@@ -1737,6 +1749,7 @@ a.rating-badge:focus-visible {
 
 .media-facts-row {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     align-items: baseline;
     gap: 1rem;
@@ -1758,7 +1771,13 @@ a.rating-badge:focus-visible {
 
 /* Five studios or three release dates read as a column, not as a paragraph:
    one per line, aligned on the edge they share with the label opposite. */
+/* Pushed to the far edge even once a long label has sent them to a line of
+   their own, and free to break inside a name: a column only so wide holds
+   "United States of America" or it spills past the card. */
 .media-facts-values {
+    min-width: 0;
+    margin-left: auto;
+    overflow-wrap: anywhere;
     display: flex;
     flex-direction: column;
     align-items: flex-end;
