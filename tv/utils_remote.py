@@ -44,17 +44,3 @@ def local_tv_subject(url: str | None):
     if match:
         return TvEpisode.objects.filter(id=int(match.group("id"))).first()
     return None
-
-
-def localize_tv_links(html: str, subject_path: str) -> str:
-    """Point a note's TV links at this server's page for the same subject."""
-    if not html or not subject_path:
-        return html
-
-    def swap(match: re.Match) -> str:
-        path = urlparse(match.group(1)).path
-        if SEASON_PATH.match(path) or SHOW_PATH.match(path) or EPISODE_PATH.match(path):
-            return f'href="{subject_path}"'
-        return match.group(0)
-
-    return _HREF.sub(swap, html)
