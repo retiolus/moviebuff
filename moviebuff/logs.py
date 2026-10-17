@@ -58,13 +58,3 @@ def log_evt(
 
     lvl = getattr(logging, level) if isinstance(level, str) else level
     logger.log(lvl, evt, extra=clean)
-
-
-def get_request_id() -> str | None:
-    """Return the current request id if any."""
-    return request_id_var.get()
-
-
-def set_request_id(request_id: str) -> contextvars.Token:
-    """Set ``request_id`` in the context var and return the token."""
-    return request_id_var.set(request_id)

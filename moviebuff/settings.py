@@ -368,8 +368,6 @@ GRAVATAR_AVATAR_PARAMS = env("GRAVATAR_AVATAR_PARAMS", default="s=400&d=mp&r=g")
 
 # ActivityPub/Federation logging configuration
 FEDI_LOG_LEVEL = env("FEDI_LOG_LEVEL", default="INFO")
-FEDI_LOG_SIGNING_STRING = env.bool("FEDI_LOG_SIGNING_STRING", default=False)
-FEDI_LOG_BODY_SAMPLE_RATE = env.float("FEDI_LOG_BODY_SAMPLE_RATE", default=0.0)
 
 LOGGING = {
     "version": 1,
