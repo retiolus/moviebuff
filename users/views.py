@@ -787,7 +787,7 @@ def settings_view(request):
                         "profile": profile,
                         "tab": tab,
                         "profile_form": profile_form,
-                        "appearances": Appearance.choices,
+                        **_account_panel(),
                     },
                 )
             # Validating wrote the cleaned values onto ``profile``; what is
@@ -856,10 +856,7 @@ def settings_view(request):
 
     context = {"profile": profile, "tab": tab, "profile_form": profile_form}
     if tab == "account":
-        context["countries"] = [
-            {"code": code, "name": name, "flag": flag(code)} for code, name in COUNTRIES
-        ]
-        context["appearances"] = Appearance.choices
+        context.update(_account_panel())
     if tab == "import":
         context.update(_import_panel(request.user))
     elif tab == "connections":
@@ -869,6 +866,18 @@ def settings_view(request):
 
         context.update(push_panel(request.user))
     return render(request, "users/settings.html", context)
+
+
+def _account_panel() -> dict:
+    """The choices the Account panel's menus offer.
+
+    Drawn both for the panel and for a refused form sent back to it; the second
+    used to go without them, and came back with the country menu empty.
+    """
+    return {
+        "countries": [{"code": code, "name": name, "flag": flag(code)} for code, name in COUNTRIES],
+        "appearances": Appearance.choices,
+    }
 
 
 def _import_panel(user) -> dict:

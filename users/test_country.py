@@ -94,3 +94,9 @@ class CountrySettingTests(TestCase):
         response = self.client.get(reverse("settings"))
         self.assertContains(response, 'name="country"')
         self.assertContains(response, "🇫🇷")
+
+    def test_a_refused_form_comes_back_with_every_country_still_offered(self):
+        response = self._account_post(gravatar_slug="not a slug!", country="BE")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, '<option value="BE"')
+        self.assertContains(response, 'value="dark"')
