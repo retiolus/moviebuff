@@ -9,6 +9,7 @@
     <link href="{% static 'vendor/bootstrap/bootstrap.min.css' %}" rel="stylesheet">
     <link href="{% static 'vendor/bootstrap-icons/bootstrap-icons.css' %}" rel="stylesheet">
     <link href="{% static 'css/themes/moviebuff.css' %}" rel="stylesheet">
+    <link href="{% static 'css/bootstrap-bridge.css' %}" rel="stylesheet">
     <link href="{% static 'css/app.css' %}" rel="stylesheet">
     {% comment %}Said here and not once the page has been drawn: what this hides
     is a control that would otherwise appear and be taken away again in front of
@@ -29,7 +30,7 @@
         {% block content %}{% endblock %}
     </main>
 
-    <footer class="bg-body-tertiary pt-4 mt-auto">
+    <footer class="app-footer pt-4 mt-auto">
         <div class="container">
             {% include 'moviebuff/components/footer.html' %}
         </div>

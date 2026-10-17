@@ -2,51 +2,73 @@
    reads. The stylesheets of the site never name a colour, a radius or a shadow
    themselves; they read these, so another look is another copy of this file
    with other values. The contract — every token, what it is for — is in
-   docs/theming.md. */
+   docs/theming.md.
+
+   Indigo on cool greys: a colour of its own that none of the shelves wear
+   (green, amber and grey) and that is not the gold of a grade. */
 
 :root {
-    --mb-surface: var(--bs-body-bg);
-    --mb-surface-sunken: var(--bs-tertiary-bg);
-    --mb-surface-hover: var(--bs-secondary-bg);
+    --mb-font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue",
+        "Noto Sans", "Liberation Sans", Arial, sans-serif, "Apple Color Emoji",
+        "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+    --mb-heading-weight: 700;
+    --mb-heading-tracking: -0.015em;
 
-    --mb-ink: var(--bs-body-color);
-    --mb-ink-strong: var(--bs-emphasis-color);
-    --mb-ink-muted: var(--bs-secondary-color);
-    --mb-ink-faint: var(--bs-tertiary-color);
+    --mb-bg: #f4f5f9;
+    --mb-surface: #fff;
+    --mb-surface-rgb: 255, 255, 255;
+    --mb-surface-sunken: #f1f2f7;
+    --mb-surface-sunken-rgb: 241, 242, 247;
+    --mb-surface-hover: #e7e9f1;
+    --mb-surface-hover-rgb: 231, 233, 241;
+    --mb-inverse-surface: #12151e;
+    --mb-inverse-ink: #fff;
 
-    --mb-border: var(--bs-border-color);
-    --mb-border-faint: var(--bs-border-color-translucent);
+    --mb-ink: #1f2330;
+    --mb-ink-rgb: 31, 35, 48;
+    --mb-ink-strong: #10131c;
+    --mb-ink-strong-rgb: 16, 19, 28;
+    --mb-ink-muted: #5b6072;
+    --mb-ink-faint: #7a8094;
 
-    --mb-accent: var(--bs-primary);
-    --mb-accent-tint: var(--bs-primary-bg-subtle);
-    --mb-accent-edge: var(--bs-primary-border-subtle);
-    --mb-accent-strong: var(--bs-primary-text-emphasis);
+    --mb-border: #dfe2ea;
+    --mb-border-faint: rgb(16 19 40 / 0.08);
 
-    --mb-link: var(--bs-link-color);
-    --mb-link-hover: var(--bs-link-hover-color);
+    --mb-accent: #4f46e5;
+    --mb-accent-rgb: 79, 70, 229;
+    --mb-accent-hover: #4338ca;
+    --mb-accent-active: #3730a3;
+    --mb-accent-contrast: #fff;
+    --mb-accent-tint: #eef0ff;
+    --mb-accent-edge: #c9ccfb;
+    --mb-accent-strong: #312e81;
+    --mb-focus-ring: rgb(79 70 229 / 0.3);
+
+    --mb-link: #4338ca;
+    --mb-link-rgb: 67, 56, 202;
+    --mb-link-hover: #312e81;
+    --mb-link-hover-rgb: 49, 46, 129;
 
     --mb-success: var(--bs-success);
     --mb-danger: var(--bs-danger);
     --mb-danger-ink: var(--bs-danger-text-emphasis);
     --mb-danger-contrast: #fff;
 
-    --mb-radius-sm: var(--bs-border-radius-sm);
-    --mb-radius: var(--bs-border-radius);
-    --mb-radius-pill: var(--bs-border-radius-pill);
+    --mb-radius-sm: 0.375rem;
+    --mb-radius: 0.5rem;
+    --mb-radius-lg: 1rem;
+    --mb-radius-pill: 50rem;
 
-    --mb-shadow-sm: var(--bs-box-shadow-sm);
-    --mb-shadow: var(--bs-box-shadow);
-    --mb-shadow-lg: var(--bs-box-shadow-lg);
-
-    --mb-inverse-surface: #12151e;
-    --mb-inverse-ink: #fff;
+    --mb-shadow-sm: 0 1px 2px rgb(16 19 40 / 0.05), 0 1px 4px rgb(16 19 40 / 0.04);
+    --mb-shadow: 0 4px 14px rgb(16 19 40 / 0.1);
+    --mb-shadow-lg: 0 14px 36px rgb(16 19 40 / 0.18);
 
     --mb-star: #d99e1f;
     --mb-star-empty: var(--mb-border);
 
-    /* What a title is to somebody: green for seen, blue for on the list, amber
-       for a run under way, and two greys told apart by their fill — dropped is
-       a shelf a member is on, untracked is the absence of one. */
+    /* What a title is to somebody: green for seen, indigo for on the list,
+       amber for a run under way, and two greys told apart by their fill —
+       dropped is a shelf a member is on, untracked is the absence of one. */
     --mb-state-watched: var(--bs-success);
     --mb-state-watched-tint: var(--bs-success-bg-subtle);
     --mb-state-watched-edge: var(--bs-success-border-subtle);

@@ -54,6 +54,7 @@ SCREENSHOTS = (
 # network still renders. Anything missing at install time is simply skipped.
 PRECACHED_STATIC = (
     "css/themes/moviebuff.css",
+    "css/bootstrap-bridge.css",
     "css/app.css",
     "css/pwa.css",
     "js/pwa.js",

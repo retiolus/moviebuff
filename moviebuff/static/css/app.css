@@ -930,6 +930,28 @@ button.activity-action:hover { color: var(--mb-ink-strong); }
     /* Follows the browser chrome as it hides; vh above is the fallback. */
     min-height: 100dvh;
     padding-top: var(--app-navbar-clearance);
+    background-color: var(--mb-bg);
+}
+
+/* The chrome is a surface of its own, ruled off from the page it frames, so
+   cards on the page and the bar above them are never the same white. */
+.app-navbar {
+    border-bottom: 1px solid var(--mb-border-faint);
+    background-color: var(--mb-surface);
+}
+
+.app-navbar .navbar-brand {
+    font-weight: var(--mb-heading-weight);
+    letter-spacing: var(--mb-heading-tracking);
+}
+
+.app-navbar .navbar-brand > .bi { color: var(--mb-accent); }
+
+.app-footer {
+    border-top: 1px solid var(--mb-border-faint);
+    background-color: var(--mb-surface);
+    color: var(--mb-ink-muted);
+    font-size: 0.875rem;
 }
 
 /* The room above is exactly the height of the bar, which leaves the first thing
@@ -1184,8 +1206,8 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
     /* Level with the bar at the top: both are chrome, and neither may cover a
        toast or the offer to install. */
     z-index: 1030;
-    border-top: 1px solid var(--mb-border);
-    background-color: var(--mb-surface-sunken);
+    border-top: 1px solid var(--mb-border-faint);
+    background-color: var(--mb-surface);
     /* The bar's own colour reaches the bottom edge; its contents stop above the
        home indicator rather than sitting under it. */
     padding-bottom: env(safe-area-inset-bottom, 0px);
