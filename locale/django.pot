@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-28 22:22+0200\n"
+"POT-Creation-Date: 2026-10-17 21:37+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -3337,6 +3337,18 @@ msgid ""
 "A Gravatar name is made of letters, digits, dots, dashes and underscores."
 msgstr ""
 
+#: users/models.py
+msgid "Follow my device"
+msgstr ""
+
+#: users/models.py
+msgid "Light"
+msgstr ""
+
+#: users/models.py
+msgid "Dark"
+msgstr ""
+
 #: users/templates/registration/password_change_done.html
 msgid "Password changed"
 msgstr ""
@@ -3538,6 +3550,16 @@ msgstr ""
 
 #: users/templates/users/settings.html
 msgid "The language this site is shown in, on every browser you sign in from."
+msgstr ""
+
+#: users/templates/users/settings.html
+msgid "Appearance"
+msgstr ""
+
+#: users/templates/users/settings.html
+msgid ""
+"Light or dark, on every browser you sign in from. Following your device "
+"needs scripting; without it the site stays light."
 msgstr ""
 
 #: users/templates/users/settings.html

@@ -21,6 +21,23 @@ project's own in `STATICFILES_DIRS`, or edit the file in a fork; nothing else
 has to change. A theme must define every token, or the components that read a
 missing one fall back to the browser's defaults.
 
+## Light and dark
+
+A theme gives every token a value on `:root` — the light scheme — and restates
+the ones that change at night under `[data-bs-theme=dark]`, the attribute
+Bootstrap switches its own dark scheme on. Which scheme a page is drawn in is
+the member's choice, `UserProfile.appearance` in Settings → Account:
+
+- **Light** or **Dark** is written into the page's `<html>` by the server, so it
+  holds with scripting off.
+- **Follow my device** (the default, and what a guest gets) is settled by a few
+  lines in the `<head>` of `base.html` from `prefers-color-scheme`, before the
+  page is drawn, and followed live when the device switches. Without
+  scripting the page stays light.
+
+The same lines repaint the browser's bar (`<meta name="theme-color">`) in the
+theme's `--mb-surface`, so a theme does not have to say it twice.
+
 ## Tokens
 
 All tokens are custom properties on `:root`, prefixed `--mb-`. A token marked

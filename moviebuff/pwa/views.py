@@ -27,7 +27,7 @@ from moviebuff.pwa.assets import (
 APP_NAME = "MovieBuff"
 
 # Light chrome, to match the navigation bar the app opens on.
-THEME_COLOUR = "#f8f9fa"
+THEME_COLOUR = "#ffffff"
 BACKGROUND_COLOUR = "#ffffff"
 
 # Hosts serving the posters and avatars worth keeping between visits.

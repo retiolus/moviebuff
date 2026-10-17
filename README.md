@@ -154,6 +154,9 @@ A viewing logged here is an ordinary post — it travels, and it stays yours.
 - **Installs like an app.** A web app manifest and a service worker, so it opens
   full screen from a phone's home screen and says something useful offline.
 - **English and French**, chosen per account.
+- **Light or dark**, chosen per account or following the device, and every
+  colour, corner and shadow read from one theme file another look can replace
+  — see [docs/theming.md](docs/theming.md).
 
 ## Federation
 

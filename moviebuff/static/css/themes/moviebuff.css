@@ -94,3 +94,49 @@
     --mb-state-untracked-edge: var(--mb-border);
     --mb-state-untracked-ink: var(--mb-ink-muted);
 }
+
+/* The same theme at night. Only what differs is restated: the shelves, the
+   grade and the status colours follow Bootstrap's own dark shades through the
+   variables they already read. */
+[data-bs-theme=dark] {
+    --mb-bg: #0d0f16;
+    --mb-surface: #161925;
+    --mb-surface-rgb: 22, 25, 37;
+    --mb-surface-sunken: #1c2030;
+    --mb-surface-sunken-rgb: 28, 32, 48;
+    --mb-surface-hover: #252a3c;
+    --mb-surface-hover-rgb: 37, 42, 60;
+    --mb-inverse-surface: #2c3146;
+    --mb-inverse-ink: #fff;
+
+    --mb-ink: #d9dce6;
+    --mb-ink-rgb: 217, 220, 230;
+    --mb-ink-strong: #f3f4f8;
+    --mb-ink-strong-rgb: 243, 244, 248;
+    --mb-ink-muted: #9aa0b4;
+    --mb-ink-faint: #737a90;
+
+    --mb-border: #2a2f42;
+    --mb-border-faint: rgb(255 255 255 / 0.07);
+
+    /* Lighter than by day so it still stands off the dark surface, and so a
+       primary button carries dark words rather than white ones. */
+    --mb-accent: #7b7bf0;
+    --mb-accent-rgb: 123, 123, 240;
+    --mb-accent-hover: #8f8ff3;
+    --mb-accent-active: #a3a3f6;
+    --mb-accent-contrast: #0d0f16;
+    --mb-accent-tint: #23264a;
+    --mb-accent-edge: #3b3f7a;
+    --mb-accent-strong: #c7d2fe;
+    --mb-focus-ring: rgb(123 123 240 / 0.4);
+
+    --mb-link: #a5b4fc;
+    --mb-link-rgb: 165, 180, 252;
+    --mb-link-hover: #c7d2fe;
+    --mb-link-hover-rgb: 199, 210, 254;
+
+    --mb-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+    --mb-shadow: 0 4px 14px rgb(0 0 0 / 0.45);
+    --mb-shadow-lg: 0 14px 36px rgb(0 0 0 / 0.55);
+}

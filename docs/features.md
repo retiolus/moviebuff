@@ -144,6 +144,15 @@ already loaded, so it draws on the first paint, and fills in as pages are visite
 **A fact that is not known is not drawn** — an empty row is left out, and a figure
 TMDB writes as zero is treated as unknown rather than published as "$0".
 
+## Light and dark
+
+The site is drawn light or dark. A member picks one in **Settings → Account**,
+or leaves it on *Follow my device*, which is also what a guest gets: the page
+then reads the system's preference before it is drawn and switches with it.
+A scheme chosen outright is written into the page and holds without scripting;
+following the device needs scripting, and without it the page stays light.
+Both schemes come from the same theme file — see [Theming](theming.md).
+
 ## Installable web app
 
 Every page advertises a manifest and registers a service worker, so MovieBuff

@@ -1,5 +1,8 @@
 {% load static i18n moment push pwa %}{% get_current_language as LANGUAGE_CODE %}<!DOCTYPE html>
-<html lang="{{ LANGUAGE_CODE }}">
+{% comment %}A scheme a member chose is written into the page, so it holds with
+scripting off; one left to the device can only be read by the script below,
+and without it the page stays light.{% endcomment %}{% with appearance=user.userprofile.appearance|default:"auto" %}
+<html lang="{{ LANGUAGE_CODE }}" data-appearance="{{ appearance }}"{% if appearance != "auto" %} data-bs-theme="{{ appearance }}"{% endif %}>{% endwith %}
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -15,6 +18,25 @@
     is a control that would otherwise appear and be taken away again in front of
     the reader.{% endcomment %}
     <script>document.documentElement.setAttribute('data-scripted', '');</script>
+    {% comment %}Before the body is drawn, or a dark reader sees the page flash
+    white first. The bar colour the browser paints around the page is read back
+    from the theme, so it changes with the scheme and with the theme itself.
+    {% endcomment %}
+    <script>
+        (function (root) {
+            var dark = window.matchMedia('(prefers-color-scheme: dark)');
+            var bar = document.querySelector('meta[name="theme-color"]');
+            function paint() {
+                if (root.dataset.appearance === 'auto') {
+                    root.setAttribute('data-bs-theme', dark.matches ? 'dark' : 'light');
+                }
+                var surface = getComputedStyle(root).getPropertyValue('--mb-surface').trim();
+                if (bar && surface) { bar.setAttribute('content', surface); }
+            }
+            paint();
+            dark.addEventListener('change', paint);
+        })(document.documentElement);
+    </script>
     {% block head_extra %}{% endblock %}
 </head>
 <body class="app-body">

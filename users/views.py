@@ -71,7 +71,7 @@ from movies.selectors import watched_movies
 from tv.selectors import watched_shows, watching_shows, watchlist_shows
 
 from .forms import ProfileForm, RegisterForm
-from .models import UserProfile, get_or_create_profile
+from .models import Appearance, UserProfile, get_or_create_profile
 
 
 def home(request):
@@ -783,7 +783,12 @@ def settings_view(request):
                 return render(
                     request,
                     "users/settings.html",
-                    {"profile": profile, "tab": tab, "profile_form": profile_form},
+                    {
+                        "profile": profile,
+                        "tab": tab,
+                        "profile_form": profile_form,
+                        "appearances": Appearance.choices,
+                    },
                 )
             # Validating wrote the cleaned values onto ``profile``; what is
             # saved is settled below, once the rest of the panel has had its
@@ -834,6 +839,11 @@ def settings_view(request):
                     # The set of countries this server fetches for has just
                     # changed, and it is cached for an hour.
                     forget_served_countries()
+            if "appearance" in request.POST:
+                appearance = request.POST["appearance"]
+                if appearance in Appearance.values and profile.appearance != appearance:
+                    profile.appearance = appearance
+                    updated_fields.append("appearance")
         if updated_fields:
             profile.save(update_fields=updated_fields)
         messages.success(request, _("Settings saved."))
@@ -849,6 +859,7 @@ def settings_view(request):
         context["countries"] = [
             {"code": code, "name": name, "flag": flag(code)} for code, name in COUNTRIES
         ]
+        context["appearances"] = Appearance.choices
     if tab == "import":
         context.update(_import_panel(request.user))
     elif tab == "connections":

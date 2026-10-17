@@ -177,7 +177,7 @@ class InstallableHeadTests(TestCase):
 
     def test_pages_cover_the_notch_and_declare_their_language(self):
         self.assertIn("viewport-fit=cover", self.body)
-        self.assertIn('<html lang="en">', self.body)
+        self.assertIn('<html lang="en" ', self.body)
 
     def test_pages_register_the_worker_and_offer_the_install(self):
         self.assertIn(f'data-worker="{reverse("service_worker")}"', self.body)

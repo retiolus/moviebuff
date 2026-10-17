@@ -3,6 +3,7 @@ from django.conf import settings
 from django.db import models
 from django.db.models.signals import post_save, pre_delete
 from django.dispatch import receiver
+from django.utils.translation import gettext_lazy as _
 
 
 def language_choices():
@@ -21,6 +22,14 @@ def country_choices():
     return list(COUNTRIES)
 
 
+class Appearance(models.TextChoices):
+    """Which of the theme's two schemes a member reads the site in."""
+
+    AUTO = "auto", _("Follow my device")
+    LIGHT = "light", _("Light")
+    DARK = "dark", _("Dark")
+
+
 class UserProfile(models.Model):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     # Empty means "whatever the browser asks for", which is what a member who has
@@ -34,6 +43,9 @@ class UserProfile(models.Model):
     # above means "follow my browser" — and for the same reason: storing the
     # country worked out from today's language would outlive the language.
     country = models.CharField(max_length=2, blank=True, default="", choices=country_choices)
+    # Stored as "auto" rather than as the scheme the device asked for today, so
+    # a member who never chose follows their device from one hour to the next.
+    appearance = models.CharField(max_length=5, choices=Appearance.choices, default=Appearance.AUTO)
     fedi_enabled = models.BooleanField(default=True)
     fedi_discoverable = models.BooleanField(default=True)
     fedi_watchlist = models.BooleanField(default=True)

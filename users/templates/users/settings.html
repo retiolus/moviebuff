@@ -52,6 +52,15 @@
     <div class="form-text">{% translate "The language this site is shown in, on every browser you sign in from." %}</div>
   </div>
   <div class="mb-3">
+    <label for="id_appearance" class="form-label">{% translate "Appearance" %}</label>
+    <select class="form-select" id="id_appearance" name="appearance">
+      {% for value, label in appearances %}
+      <option value="{{ value }}"{% if value == profile.appearance %} selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    <div class="form-text">{% translate "Light or dark, on every browser you sign in from. Following your device needs scripting; without it the site stays light." %}</div>
+  </div>
+  <div class="mb-3">
     <label for="id_country" class="form-label">{% translate "Release dates for" %}</label>
     <select class="form-select" id="id_country" name="country">
       {% comment %}Empty is not "France": it is the absence of a choice, which is
