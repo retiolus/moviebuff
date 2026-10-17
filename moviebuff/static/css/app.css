@@ -1191,8 +1191,13 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
 }
 
 /* The trail is chrome, not content: it belongs to the bar above it rather than
-   to the page below, and is read at the size of a caption. */
+   to the page below, and is read at the size of a caption. Stacked over the
+   page, because a Bootstrap row's vertical gutter is a negative top margin: the
+   first row of a detail page reached up over the lower half of the trail and
+   took the clicks meant for it. */
 .app-breadcrumb {
+    position: relative;
+    z-index: 1;
     border-bottom: 1px solid var(--mb-border);
     background-color: var(--mb-surface);
     font-size: 0.8125rem;
