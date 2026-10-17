@@ -5,18 +5,27 @@
    as one site. The faces sit above the sentence rather than beside it: at three
    avatars and a two-name sentence there is no width left on a phone for both. */
 
+/* On a card of its own, like a feed's posts: the lines are one list, and the
+   page behind it is not where they are written. */
 .notif-list {
     margin: 0;
     display: flex;
     flex-direction: column;
+    overflow: hidden;
+    border: 1px solid var(--mb-border-faint);
+    border-radius: var(--mb-radius-lg);
+    background-color: var(--mb-surface);
+    box-shadow: var(--mb-shadow-sm);
 }
+
+.notif-list:not(:has(> li)) { display: none; }
 
 .notif-line {
     display: flex;
     align-items: flex-start;
     gap: 0.75rem;
-    padding: 0.75rem 0.5rem;
-    border-bottom: 1px solid var(--mb-border);
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--mb-border-faint);
 }
 
 .notif-line:last-of-type { border-bottom: 0; }
@@ -228,6 +237,8 @@
 }
 
 .notif-filters { flex-wrap: wrap; }
+
+.notif-filters .nav-link { border-radius: var(--mb-radius-pill); }
 
 /* What arrived while the page was being read, offered rather than inserted.
    Empty and taking no room until there is something: a list that grows under
