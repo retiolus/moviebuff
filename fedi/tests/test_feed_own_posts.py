@@ -116,11 +116,11 @@ class FeedOwnPostsTests(TestCase):
         self.assertNotIn("a post of my own", self.feed())
 
     def test_the_page_says_which_way_the_switch_is(self):
-        self.assertIn('aria-pressed="false"', self.feed())
+        self.assertIn('role="switch" aria-checked="false"', self.feed())
 
         self.switch(True)
 
-        self.assertIn('aria-pressed="true"', self.feed())
+        self.assertIn('role="switch" aria-checked="true"', self.feed())
 
     def test_this_server_is_read_the_same_either_way(self):
         """That feed already holds every post written here, the reader's included."""
