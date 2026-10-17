@@ -53,20 +53,6 @@
     padding-bottom: 0.35rem;
 }
 
-/* Two lines of a synopsis is enough to tell one search result from another. */
-.tv-clamp-2 {
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-}
-
-.tv-search-result-poster {
-    width: 3.5rem;
-    aspect-ratio: 2 / 3;
-}
-
 .tv-season-poster {
     width: 3rem;
     aspect-ratio: 2 / 3;

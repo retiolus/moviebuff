@@ -702,11 +702,6 @@ a.activity-chip:focus-visible {
 
 .activity-action-sm > .bi { font-size: 0.9375rem; }
 
-/* Taking something back is the one thing in the strip that cannot be undone,
-   so it is the one thing in the strip that is not grey. */
-.activity-remove:hover,
-.activity-remove:focus { color: var(--bs-danger); }
-
 /* The switch behind the reply control. Hidden from the eye and not from the
    keyboard: it is the control, and the label in the strip is only its face. */
 .say-toggle { cursor: pointer; }
@@ -929,21 +924,6 @@ button.activity-action:hover { color: var(--bs-emphasis-color); }
 }
 
 .activity-ancestor .activity-card { box-shadow: none; }
-
-/* The line under an activity: who, when, and what may be done with it. Its
-   pieces come and go — a card on somebody's own page names no author, a card on
-   its own page links to no permalink — so the dot between two of them is drawn
-   by whichever one has something before it, and never typed into the line. */
-.activity-meta {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-}
-
-.activity-meta > span + span::before {
-    content: '·';
-    margin: 0 0.4em;
-}
 
 /* The poster of an activity is there to be recognised, not read; on a phone the
    words beside it need the width more than it does. */
