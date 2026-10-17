@@ -454,7 +454,7 @@ def tv_quick_watch(request, level, subject_id):
     if refusal := _not_out_yet(request, subject):
         return refusal
     quick_watch(request.user, subject)
-    return redirect(_subject_url(subject))
+    return _back_from(request, subject)
 
 
 @login_required
@@ -524,7 +524,7 @@ def tv_mark_watched(request, level, subject_id):
                 messages.success(request, _("Marked as watched."))
             else:
                 messages.success(request, _("Your viewing has been saved."))
-            return redirect(_subject_url(subject))
+            return _back_from(request, subject)
         messages.error(request, _("Your mark could not be saved, please check the form."))
     else:
         # A show's season list is refreshed here so a season aired since the last
@@ -594,7 +594,7 @@ def tv_unmark_watched(request, level, subject_id):
         if forget
         else _("Taken off. Your post stays where it was published."),
     )
-    return redirect(_subject_url(subject))
+    return _back_from(request, subject)
 
 
 def _deliberate_viewings(user, subject):
@@ -817,6 +817,18 @@ def _get_container(level, subject_id):
 
 def _subject_url(subject):
     return subject.get_absolute_url()
+
+
+def _back_from(request, subject):
+    """Return to the page a tick was pressed on.
+
+    An episode ticked in its season's list goes back to that list, at its own row:
+    landing on the episode's page sent a member ticking a season's worth of them
+    back and forth twenty times.
+    """
+    if request.POST.get("from") == "season" and isinstance(subject, TvEpisode):
+        return redirect(f"{subject.season.get_absolute_url()}#episode-{subject.id}")
+    return redirect(_subject_url(subject))
 
 
 def _season_label(season):

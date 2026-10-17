@@ -217,6 +217,25 @@ class LogActionTests(TestCase):
         self.client.post(url)
         self.assertEqual(TvWatch.objects.filter(user=self.user, episode=self.episode).count(), 1)
 
+    def test_a_tick_from_the_season_list_goes_back_to_its_row(self):
+        season_row = f"{self.episode.season.get_absolute_url()}#episode-{self.episode.id}"
+        tick = reverse("tv_quick_watch", args=["episode", self.episode.id])
+        self.assertRedirects(
+            self.client.post(tick, {"from": "season"}), season_row, fetch_redirect_response=False
+        )
+        untick = reverse("tv_unmark_watched", args=["episode", self.episode.id])
+        self.assertRedirects(
+            self.client.post(untick, {"from": "season"}), season_row, fetch_redirect_response=False
+        )
+        self.assertFalse(TvWatch.objects.filter(user=self.user, episode=self.episode).exists())
+
+    def test_the_season_list_offers_ticks_that_stay_on_it(self):
+        body = self.client.get(self.episode.season.get_absolute_url()).content.decode()
+        row = body.split(f'id="episode-{self.episode.id}"', 1)[1].split("</li>", 1)[0]
+        self.assertIn('name="from" value="season"', row)
+        self.assertIn('hx-target="#tv-season-live"', row)
+        self.assertIn('id="tv-season-live"', body)
+
     def test_editing_a_viewing(self):
         watch = TvWatch.objects.create(
             user=self.user, episode=self.episode, watched_date=timezone.now(), rating=2.0

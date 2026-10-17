@@ -7,8 +7,13 @@ The actions are glyphs, not words: a season is twenty rows deep and "Edit
 Remove" typed out twenty times reads as a wall rather than as a choice. The
 crossed-out eye is the plain undoing of the eye that sits beside the date on the
 same line, and each button names itself in full to a tooltip and a screen
-reader. Takes `episode` (with own_log set) from context.{% endcomment %}
-<li class="tv-episode-row d-flex gap-3 py-2 border-bottom align-items-start" data-item-key="episode-{{ episode.id }}">
+reader. Takes `episode` (with own_log set) from context.
+
+A tick and its undo stay on the season: with script they redraw the season in
+place, so the next row is one press away and the card beside the list counts
+along; without it they come back here, to the row. Both buttons carry the same
+id so the keyboard stays on the row it was on.{% endcomment %}
+<li id="episode-{{ episode.id }}" class="tv-episode-row d-flex gap-3 py-2 border-bottom align-items-start" data-item-key="episode-{{ episode.id }}">
   <div class="tv-episode-number text-secondary flex-shrink-0">{{ episode.episode_number }}</div>
   <div class="flex-grow-1">
     <a href="{{ episode.get_absolute_url }}" class="text-decoration-none fw-semibold">
@@ -44,9 +49,12 @@ reader. Takes `episode` (with own_log set) from context.{% endcomment %}
             <i class="bi bi-eye-slash" aria-hidden="true"></i>
           </a>
         {% else %}
-          <form method="post" action="{% url 'tv_unmark_watched' 'episode' episode.id %}">
+          <form method="post" action="{% url 'tv_unmark_watched' 'episode' episode.id %}"
+                hx-post="{% url 'tv_unmark_watched' 'episode' episode.id %}"
+                hx-target="#tv-season-live" hx-select="#tv-season-live" hx-swap="outerHTML">
             {% csrf_token %}
-            <button class="btn btn-link btn-sm tv-episode-action tv-episode-action-undo"
+            <input type="hidden" name="from" value="season">
+            <button id="episode-{{ episode.id }}-tick" class="btn btn-link btn-sm tv-episode-action tv-episode-action-undo"
                     title="{{ unwatch_label }}" aria-label="{{ unwatch_label }}">
               <i class="bi bi-eye-slash" aria-hidden="true"></i>
             </button>
@@ -59,9 +67,12 @@ reader. Takes `episode` (with own_log set) from context.{% endcomment %}
         <span class="small text-secondary text-nowrap">{% translate "Not out yet" %}</span>
       {% else %}
         {% blocktranslate asvar watch_label with number=episode.episode_number %}Mark episode {{ number }} watched{% endblocktranslate %}
-        <form method="post" action="{% url 'tv_quick_watch' 'episode' episode.id %}">
+        <form method="post" action="{% url 'tv_quick_watch' 'episode' episode.id %}"
+              hx-post="{% url 'tv_quick_watch' 'episode' episode.id %}"
+              hx-target="#tv-season-live" hx-select="#tv-season-live" hx-swap="outerHTML">
           {% csrf_token %}
-          <button class="btn btn-outline-secondary btn-sm tv-episode-action"
+          <input type="hidden" name="from" value="season">
+          <button id="episode-{{ episode.id }}-tick" class="btn btn-outline-secondary btn-sm tv-episode-action"
                   title="{{ watch_label }}" aria-label="{{ watch_label }}">
             <i class="bi bi-check-lg" aria-hidden="true"></i>
           </button>

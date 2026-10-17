@@ -7,6 +7,11 @@ level, subject_id, children, back_url and in_dialog.
 {% endcomment %}
 <form method="post" action="{% url 'tv_mark_watched' level subject_id %}">
   {% csrf_token %}
+  {% comment %}An episode logged from its season's list goes back to the list, as
+  a tick does; the dialog is only ever opened from there.{% endcomment %}
+  {% if level == 'episode' and in_dialog or request.POST.from == 'season' %}
+    <input type="hidden" name="from" value="season">
+  {% endif %}
   {% if form.non_field_errors %}
     <div class="alert alert-danger py-2" role="alert">{{ form.non_field_errors }}</div>
   {% endif %}
