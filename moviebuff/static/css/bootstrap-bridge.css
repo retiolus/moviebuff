@@ -150,3 +150,10 @@ h1, h2, h3, h4, h5, h6,
     --bs-modal-inner-border-radius: calc(var(--mb-radius-lg) - 1px);
     --bs-modal-box-shadow: var(--mb-shadow-lg);
 }
+
+/* Bootstrap keeps its daytime greens and reds for text at night, which on a dark
+   surface fall under 4.5:1; the emphasis shades it already ships for that
+   scheme are the readable ones. */
+[data-bs-theme=dark] .text-success { color: var(--bs-success-text-emphasis) !important; }
+[data-bs-theme=dark] .text-danger { color: var(--bs-danger-text-emphasis) !important; }
+[data-bs-theme=dark] .text-info { color: var(--bs-info-text-emphasis) !important; }
