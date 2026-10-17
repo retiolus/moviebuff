@@ -53,6 +53,7 @@ SCREENSHOTS = (
 # Kept in the cache from the moment the worker installs, so a cold start with no
 # network still renders. Anything missing at install time is simply skipped.
 PRECACHED_STATIC = (
+    "css/themes/moviebuff.css",
     "css/app.css",
     "css/pwa.css",
     "js/pwa.js",

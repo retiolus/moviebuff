@@ -1,6 +1,6 @@
 /* Movie page: poster rail, synopsis column, action panel and reviews. */
 
-/* --movie-star-colour, --movie-star-empty and .movie-stars are global: a grade is
+/* .movie-stars is global: a grade is
    read the same way here and in a feed. See css/app.css. */
 
 .movie-poster {
@@ -23,7 +23,7 @@
 
 .movie-title-year {
     font-weight: 400;
-    color: var(--bs-secondary-color);
+    color: var(--mb-ink-muted);
 }
 
 .movie-synopsis {
@@ -35,7 +35,7 @@
 .movie-meta .list-inline-item:not(:last-child)::after {
     content: "·";
     margin-left: 0.5rem;
-    color: var(--bs-tertiary-color);
+    color: var(--mb-ink-faint);
 }
 
 .movie-section-title {
@@ -43,8 +43,8 @@
     font-weight: 600;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: var(--bs-secondary-color);
-    border-bottom: 1px solid var(--bs-border-color);
+    color: var(--mb-ink-muted);
+    border-bottom: 1px solid var(--mb-border);
     padding-bottom: 0.35rem;
 }
 
@@ -101,11 +101,11 @@
 }
 
 .rating-star-on {
-    color: var(--movie-star-colour);
+    color: var(--mb-star);
 }
 
 .rating-star-off {
-    color: var(--movie-star-empty);
+    color: var(--mb-star-empty);
     visibility: hidden;
 }
 
@@ -140,26 +140,26 @@
 }
 
 .rating-input:focus-visible + .rating-star {
-    outline: 2px solid var(--bs-primary);
+    outline: 2px solid var(--mb-accent);
     outline-offset: 2px;
 }
 
 .rating-clear {
     font-size: 0.875rem;
-    color: var(--bs-secondary-color);
+    color: var(--mb-ink-muted);
     cursor: pointer;
     text-decoration: underline;
     text-underline-offset: 0.2em;
 }
 
 .rating-input-none:checked ~ .rating-clear {
-    color: var(--bs-body-color);
+    color: var(--mb-ink);
     text-decoration: none;
     font-weight: 600;
 }
 
 .rating-input-none:focus-visible ~ .rating-clear {
-    outline: 2px solid var(--bs-primary);
+    outline: 2px solid var(--mb-accent);
     outline-offset: 2px;
 }
 

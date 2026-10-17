@@ -1,0 +1,74 @@
+/* MovieBuff's own theme: the values behind every design token the interface
+   reads. The stylesheets of the site never name a colour, a radius or a shadow
+   themselves; they read these, so another look is another copy of this file
+   with other values. The contract — every token, what it is for — is in
+   docs/theming.md. */
+
+:root {
+    --mb-surface: var(--bs-body-bg);
+    --mb-surface-sunken: var(--bs-tertiary-bg);
+    --mb-surface-hover: var(--bs-secondary-bg);
+
+    --mb-ink: var(--bs-body-color);
+    --mb-ink-strong: var(--bs-emphasis-color);
+    --mb-ink-muted: var(--bs-secondary-color);
+    --mb-ink-faint: var(--bs-tertiary-color);
+
+    --mb-border: var(--bs-border-color);
+    --mb-border-faint: var(--bs-border-color-translucent);
+
+    --mb-accent: var(--bs-primary);
+    --mb-accent-tint: var(--bs-primary-bg-subtle);
+    --mb-accent-edge: var(--bs-primary-border-subtle);
+    --mb-accent-strong: var(--bs-primary-text-emphasis);
+
+    --mb-link: var(--bs-link-color);
+    --mb-link-hover: var(--bs-link-hover-color);
+
+    --mb-success: var(--bs-success);
+    --mb-danger: var(--bs-danger);
+    --mb-danger-ink: var(--bs-danger-text-emphasis);
+    --mb-danger-contrast: #fff;
+
+    --mb-radius-sm: var(--bs-border-radius-sm);
+    --mb-radius: var(--bs-border-radius);
+    --mb-radius-pill: var(--bs-border-radius-pill);
+
+    --mb-shadow-sm: var(--bs-box-shadow-sm);
+    --mb-shadow: var(--bs-box-shadow);
+    --mb-shadow-lg: var(--bs-box-shadow-lg);
+
+    --mb-inverse-surface: #12151e;
+    --mb-inverse-ink: #fff;
+
+    --mb-star: #d99e1f;
+    --mb-star-empty: var(--mb-border);
+
+    /* What a title is to somebody: green for seen, blue for on the list, amber
+       for a run under way, and two greys told apart by their fill — dropped is
+       a shelf a member is on, untracked is the absence of one. */
+    --mb-state-watched: var(--bs-success);
+    --mb-state-watched-tint: var(--bs-success-bg-subtle);
+    --mb-state-watched-edge: var(--bs-success-border-subtle);
+    --mb-state-watched-ink: var(--bs-success-text-emphasis);
+
+    --mb-state-watching: var(--bs-warning);
+    --mb-state-watching-tint: var(--bs-warning-bg-subtle);
+    --mb-state-watching-edge: var(--bs-warning-border-subtle);
+    --mb-state-watching-ink: var(--bs-warning-text-emphasis);
+
+    --mb-state-watchlist: var(--mb-accent);
+    --mb-state-watchlist-tint: var(--mb-accent-tint);
+    --mb-state-watchlist-edge: var(--mb-accent-edge);
+    --mb-state-watchlist-ink: var(--mb-accent-strong);
+
+    --mb-state-dropped: var(--mb-ink-muted);
+    --mb-state-dropped-tint: var(--bs-secondary-bg-subtle);
+    --mb-state-dropped-edge: var(--bs-secondary-border-subtle);
+    --mb-state-dropped-ink: var(--bs-secondary-text-emphasis);
+
+    --mb-state-untracked: var(--mb-ink-muted);
+    --mb-state-untracked-tint: transparent;
+    --mb-state-untracked-edge: var(--mb-border);
+    --mb-state-untracked-ink: var(--mb-ink-muted);
+}

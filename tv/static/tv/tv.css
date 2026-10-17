@@ -23,7 +23,7 @@
 
 .tv-title-year {
     font-weight: 400;
-    color: var(--bs-secondary-color);
+    color: var(--mb-ink-muted);
 }
 
 .tv-episode-tag {
@@ -40,7 +40,7 @@
 .tv-meta .list-inline-item:not(:last-child)::after {
     content: "·";
     margin-left: 0.5rem;
-    color: var(--bs-tertiary-color);
+    color: var(--mb-ink-faint);
 }
 
 .tv-section-title {
@@ -48,8 +48,8 @@
     font-weight: 600;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: var(--bs-secondary-color);
-    border-bottom: 1px solid var(--bs-border-color);
+    color: var(--mb-ink-muted);
+    border-bottom: 1px solid var(--mb-border);
     padding-bottom: 0.35rem;
 }
 
@@ -79,13 +79,13 @@
    link colour, the crossed-out eye towards the red the site already uses when
    something is about to be taken back. */
 .btn-link.tv-episode-action {
-    --bs-btn-color: var(--bs-secondary-color);
-    --bs-btn-hover-color: var(--bs-link-hover-color);
+    --bs-btn-color: var(--mb-ink-muted);
+    --bs-btn-hover-color: var(--mb-link-hover);
     text-decoration: none;
 }
 
 .btn-link.tv-episode-action-undo {
-    --bs-btn-hover-color: var(--bs-danger);
+    --bs-btn-hover-color: var(--mb-danger);
 }
 
 .tv-review-avatar {
@@ -126,7 +126,7 @@
     padding: 0.3rem 0.15rem;
     border: 0;
     background: none;
-    color: var(--bs-secondary-color);
+    color: var(--mb-ink-muted);
     line-height: 1;
 }
 
@@ -147,9 +147,9 @@ button.tv-standing-chip:hover .state-badge,
 }
 
 .tv-standing-chip:focus-visible {
-    outline: 2px solid var(--bs-primary);
+    outline: 2px solid var(--mb-accent);
     outline-offset: 2px;
-    border-radius: var(--bs-border-radius-sm);
+    border-radius: var(--mb-radius-sm);
 }
 
 .tv-standing-caret {
@@ -213,11 +213,11 @@ button.tv-standing-chip:hover .state-badge,
 }
 
 .rating-star-on {
-    color: var(--movie-star-colour);
+    color: var(--mb-star);
 }
 
 .rating-star-off {
-    color: var(--movie-star-empty);
+    color: var(--mb-star-empty);
     visibility: hidden;
 }
 
@@ -248,26 +248,26 @@ button.tv-standing-chip:hover .state-badge,
 }
 
 .rating-input:focus-visible + .rating-star {
-    outline: 2px solid var(--bs-primary);
+    outline: 2px solid var(--mb-accent);
     outline-offset: 2px;
 }
 
 .rating-clear {
     font-size: 0.875rem;
-    color: var(--bs-secondary-color);
+    color: var(--mb-ink-muted);
     cursor: pointer;
     text-decoration: underline;
     text-underline-offset: 0.2em;
 }
 
 .rating-input-none:checked ~ .rating-clear {
-    color: var(--bs-body-color);
+    color: var(--mb-ink);
     text-decoration: none;
     font-weight: 600;
 }
 
 .rating-input-none:focus-visible ~ .rating-clear {
-    outline: 2px solid var(--bs-primary);
+    outline: 2px solid var(--mb-accent);
     outline-offset: 2px;
 }
 
@@ -279,11 +279,11 @@ button.tv-standing-chip:hover .state-badge,
 
 .tv-mark-row {
     cursor: pointer;
-    border-radius: var(--bs-border-radius);
+    border-radius: var(--mb-radius);
     padding-inline: 0.25rem;
 }
 
 .tv-mark-row:hover {
-    background: var(--bs-secondary-bg);
+    background: var(--mb-surface-hover);
 }
 

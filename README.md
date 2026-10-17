@@ -207,6 +207,8 @@ TMDB is the only catalogue source.
   agree on which film they mean
 - [What it does, in detail](docs/features.md)
 - [Translations](docs/translations.md)
+- [Theming](docs/theming.md) — the design tokens a theme defines and the
+  stylesheets read
 
 ## Contributing
 

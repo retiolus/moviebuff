@@ -18,7 +18,7 @@
 }
 
 .import-group + .import-group {
-  border-top: 1px solid var(--bs-border-color);
+  border-top: 1px solid var(--mb-border);
 }
 
 /* The button that submits the whole page follows it down. Hundreds of rows
@@ -26,8 +26,8 @@
 .import-actions {
   position: sticky;
   bottom: 0;
-  background: var(--bs-body-bg);
-  border-top: 1px solid var(--bs-border-color);
+  background: var(--mb-surface);
+  border-top: 1px solid var(--mb-border);
   z-index: 1;
 }
 

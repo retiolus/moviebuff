@@ -2,71 +2,29 @@
 .object-fit-cover { object-fit: cover; }
 
 /* A grade is drawn the same way wherever it is read — on a movie page, in a
-   feed — so the stars and the two colours they need live here rather than in
-   the stylesheet of any one page. */
-:root {
-    --movie-star-colour: #d99e1f;
-    --movie-star-empty: var(--bs-border-color);
-}
-
+   feed — so the stars live here rather than in the stylesheet of any one page. */
 .movie-stars {
-    color: var(--movie-star-colour);
+    color: var(--mb-star);
     white-space: nowrap;
 }
 
 .movie-stars .bi-star {
-    color: var(--movie-star-empty);
+    color: var(--mb-star-empty);
 }
 
-/* What a title is to somebody, said the same way everywhere it is said: green for
-   seen, blue for on the list, amber for a run under way. The movie page chose the
-   first two, in the colours of its own icons; naming them here is what stops the
-   next page from picking its own and meaning something else by them.
-
-   Amber joined them when series stopped folding "under way" in with "seen": a
-   series is only watched once every announced episode has been, so the middle
-   became a shelf of its own and needed a colour that is neither of the others.
+/* What a title is to somebody, said the same way everywhere it is said, in the
+   colours the theme gives each shelf (--mb-state-*). Naming them once is what
+   stops the next page from picking its own and meaning something else by them.
 
    Gold is not a state — it belongs to the grade, and lives on .movie-stars above,
    which every page can already reach. */
-:root {
-    --state-watched: var(--bs-success);
-    --state-watched-tint: var(--bs-success-bg-subtle);
-    --state-watched-edge: var(--bs-success-border-subtle);
-    --state-watched-ink: var(--bs-success-text-emphasis);
-
-    --state-watching: var(--bs-warning);
-    --state-watching-tint: var(--bs-warning-bg-subtle);
-    --state-watching-edge: var(--bs-warning-border-subtle);
-    --state-watching-ink: var(--bs-warning-text-emphasis);
-
-    --state-watchlist: var(--bs-primary);
-    --state-watchlist-tint: var(--bs-primary-bg-subtle);
-    --state-watchlist-edge: var(--bs-primary-border-subtle);
-    --state-watchlist-ink: var(--bs-primary-text-emphasis);
-
-    /* Grey, and not red: giving up on a series is a verdict on the series, not a
-       mistake to warn about. The two greys are told apart by their fill — one
-       shelf a member is on, one they are not — because a second shade of the
-       same colour is not a distinction anybody reads. */
-    --state-dropped: var(--bs-secondary-color);
-    --state-dropped-tint: var(--bs-secondary-bg-subtle);
-    --state-dropped-edge: var(--bs-secondary-border-subtle);
-    --state-dropped-ink: var(--bs-secondary-text-emphasis);
-
-    --state-untracked: var(--bs-secondary-color);
-    --state-untracked-tint: transparent;
-    --state-untracked-edge: var(--bs-border-color);
-    --state-untracked-ink: var(--bs-secondary-color);
-}
-
 .state-badge {
     display: inline-flex;
     align-items: center;
     gap: 0.3em;
     padding: 0.15em 0.5em;
     border: 1px solid var(--state-edge);
-    border-radius: var(--bs-border-radius-sm);
+    border-radius: var(--mb-radius-sm);
     background-color: var(--state-tint);
     color: var(--state-ink);
     font-size: 0.75rem;
@@ -81,51 +39,51 @@
 .state-badge .bi { color: var(--state-icon); }
 
 .state-watched {
-    --state-icon: var(--state-watched);
-    --state-tint: var(--state-watched-tint);
-    --state-edge: var(--state-watched-edge);
-    --state-ink: var(--state-watched-ink);
+    --state-icon: var(--mb-state-watched);
+    --state-tint: var(--mb-state-watched-tint);
+    --state-edge: var(--mb-state-watched-edge);
+    --state-ink: var(--mb-state-watched-ink);
 }
 
 /* Drawn all along by the badge, which named a class nothing defined: an
    activity saying "is watching a season" wore the shape and none of the colour. */
 .state-watching {
-    --state-icon: var(--state-watching);
-    --state-tint: var(--state-watching-tint);
-    --state-edge: var(--state-watching-edge);
-    --state-ink: var(--state-watching-ink);
+    --state-icon: var(--mb-state-watching);
+    --state-tint: var(--mb-state-watching-tint);
+    --state-edge: var(--mb-state-watching-edge);
+    --state-ink: var(--mb-state-watching-ink);
 }
 
 .state-watchlist {
-    --state-icon: var(--state-watchlist);
-    --state-tint: var(--state-watchlist-tint);
-    --state-edge: var(--state-watchlist-edge);
-    --state-ink: var(--state-watchlist-ink);
+    --state-icon: var(--mb-state-watchlist);
+    --state-tint: var(--mb-state-watchlist-tint);
+    --state-edge: var(--mb-state-watchlist-edge);
+    --state-ink: var(--mb-state-watchlist-ink);
 }
 
 .state-dropped {
-    --state-icon: var(--state-dropped);
-    --state-tint: var(--state-dropped-tint);
-    --state-edge: var(--state-dropped-edge);
-    --state-ink: var(--state-dropped-ink);
+    --state-icon: var(--mb-state-dropped);
+    --state-tint: var(--mb-state-dropped-tint);
+    --state-edge: var(--mb-state-dropped-edge);
+    --state-ink: var(--mb-state-dropped-ink);
 }
 
 /* Not a shelf but the absence of one, which the tracking card still has to name
    so that the control saying where a member stands says something in every
    state instead of disappearing in one of them. */
 .state-untracked {
-    --state-icon: var(--state-untracked);
-    --state-tint: var(--state-untracked-tint);
-    --state-edge: var(--state-untracked-edge);
-    --state-ink: var(--state-untracked-ink);
+    --state-icon: var(--mb-state-untracked);
+    --state-tint: var(--mb-state-untracked-tint);
+    --state-edge: var(--mb-state-untracked-edge);
+    --state-ink: var(--mb-state-untracked-ink);
 }
 
 /* The same colours where there is no room for a badge — a tab label, a line in a
    panel — so an icon on its own still says which state it names. */
-.state-ink-watched { color: var(--state-watched); }
-.state-ink-watching { color: var(--state-watching); }
-.state-ink-watchlist { color: var(--state-watchlist); }
-.state-ink-dropped { color: var(--state-dropped); }
+.state-ink-watched { color: var(--mb-state-watched); }
+.state-ink-watching { color: var(--mb-state-watching); }
+.state-ink-watchlist { color: var(--mb-state-watchlist); }
+.state-ink-dropped { color: var(--mb-state-dropped); }
 
 /* One activity, as a card. The border is faint and the corners are wide,
    because a feed is twenty of these in a column and a hard frame around each
@@ -135,12 +93,12 @@
    to these edges on a ground of its own, and a padded card would leave it
    floating inside a frame with the post instead of sitting beneath it. */
 .activity-card {
-    background-color: var(--bs-body-bg);
-    border: 1px solid var(--bs-border-color-translucent);
+    background-color: var(--mb-surface);
+    border: 1px solid var(--mb-border-faint);
     border-radius: 1rem;
     /* Barely there, and that is the point: enough that a card reads as sitting
        on the page rather than as cut out of it, not enough to be noticed. */
-    box-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
+    box-shadow: var(--mb-shadow-sm);
     /* The band at the foot goes edge to edge; the corners have to cut it. */
     overflow: hidden;
 }
@@ -156,7 +114,7 @@
     gap: 0.375rem;
     margin-bottom: 0.375rem;
     padding-left: 3.375rem;
-    color: var(--bs-secondary-color);
+    color: var(--mb-ink-muted);
     font-size: 0.8125rem;
 }
 
@@ -179,7 +137,7 @@
     gap: 0.375rem;
     margin-bottom: 0.375rem;
     padding-left: 3.375rem;
-    color: var(--bs-secondary-color);
+    color: var(--mb-ink-muted);
     font-size: 0.8125rem;
     min-width: 0;
 }
@@ -225,8 +183,8 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    background-color: var(--bs-secondary-bg);
-    color: var(--bs-secondary-color);
+    background-color: var(--mb-surface-hover);
+    color: var(--mb-ink-muted);
 }
 
 /* The name, what they did, and the handle underneath: one line where there is
@@ -264,7 +222,7 @@
     flex-basis: 100%;
 }
 
-.activity-verb { color: var(--bs-secondary-color); }
+.activity-verb { color: var(--mb-ink-muted); }
 
 /* A column of its own at the far edge, out of the way of the words. It used to
    wrap with them, and on a narrow card that put it on the badge's line with the
@@ -281,7 +239,7 @@
     flex-shrink: 0;
     padding-top: 0.1rem;
     font-size: 0.8125rem;
-    color: var(--bs-secondary-color);
+    color: var(--mb-ink-muted);
     white-space: nowrap;
 }
 
@@ -303,7 +261,7 @@ a.moment-link:focus { text-decoration: underline; }
     display: block;
     font-weight: 600;
     font-size: 1rem;
-    color: var(--bs-emphasis-color);
+    color: var(--mb-ink-strong);
     text-decoration: none;
     /* One line: a display name is anything its owner typed, and a card is not
        the place to find out how long that was. */
@@ -330,7 +288,7 @@ a.moment-link:focus { text-decoration: underline; }
     flex-wrap: nowrap;
     gap: 0.4em;
     font-size: 0.8125rem;
-    color: var(--bs-secondary-color);
+    color: var(--mb-ink-muted);
     min-width: 0;
 }
 
@@ -388,7 +346,7 @@ a.moment-link:focus { text-decoration: underline; }
 
 .activity-title a {
     font-weight: 600;
-    color: var(--bs-emphasis-color);
+    color: var(--mb-ink-strong);
     text-decoration: none;
 }
 
@@ -399,7 +357,7 @@ a.moment-link:focus { text-decoration: underline; }
    title carries the weight and the year steps back beside it. */
 .activity-year {
     margin-left: 0.4em;
-    color: var(--bs-secondary-color);
+    color: var(--mb-ink-muted);
     font-weight: 400;
     /* A year is a fact about the film, not part of what it is called. */
     font-size: 0.9375rem;
@@ -429,8 +387,8 @@ a.moment-link:focus { text-decoration: underline; }
     gap: 0.4em;
     padding: 0.3rem 0.6rem;
     border-radius: 0.6rem;
-    background-color: var(--bs-tertiary-bg);
-    color: var(--bs-secondary-color);
+    background-color: var(--mb-surface-sunken);
+    color: var(--mb-ink-muted);
     font-size: 0.8125rem;
     line-height: 1.4;
 }
@@ -446,15 +404,15 @@ a.activity-chip { text-decoration: none; }
 
 a.activity-chip:hover,
 a.activity-chip:focus-visible {
-    background-color: var(--bs-secondary-bg);
-    color: var(--bs-emphasis-color);
+    background-color: var(--mb-surface-hover);
+    color: var(--mb-ink-strong);
 }
 
 /* Which episode, which season, how long: the piece a reader is actually looking
    for. The rest of the chip qualifies it and steps back. */
 .activity-chip > span:first-of-type {
     font-weight: 600;
-    color: var(--bs-emphasis-color);
+    color: var(--mb-ink-strong);
 }
 
 /* Drawn by whichever piece has something before it, never typed into the chip:
@@ -478,27 +436,27 @@ a.activity-chip:focus-visible {
     align-items: center;
     gap: .4rem;
     padding: .35rem .6rem;
-    border: 1px dashed var(--bs-border-color);
-    border-radius: var(--bs-border-radius);
-    color: var(--bs-secondary-color);
+    border: 1px dashed var(--mb-border);
+    border-radius: var(--mb-radius);
+    color: var(--mb-ink-muted);
     font-size: .875rem;
     cursor: pointer;
     list-style: none;
 }
 .activity-spoiler > .spoiler-summary::-webkit-details-marker { display: none; }
 .activity-spoiler > .spoiler-summary:focus-visible {
-    outline: 2px solid var(--bs-primary);
+    outline: 2px solid var(--mb-accent);
     outline-offset: 2px;
 }
 .spoiler-summary .spoiler-show,
-.spoiler-summary .spoiler-hide { margin-left: auto; color: var(--bs-link-color); }
+.spoiler-summary .spoiler-hide { margin-left: auto; color: var(--mb-link); }
 .spoiler-summary .spoiler-hide,
 .activity-spoiler[open] > .spoiler-summary .spoiler-show { display: none; }
 .activity-spoiler[open] > .spoiler-summary .spoiler-hide { display: inline; }
 .activity-spoiler[open] > .spoiler-summary { margin-bottom: .5rem; }
 .activity-thread > .activity-spoiler { margin: .5rem .75rem; }
 /* The author's own line is theirs to be read, not a caption of ours. */
-.spoiler-summary .spoiler-warning { color: var(--bs-body-color); overflow-wrap: anywhere; }
+.spoiler-summary .spoiler-warning { color: var(--mb-ink); overflow-wrap: anywhere; }
 
 /* A post and the conversation under it are one entry in a feed, so the space
    between entries belongs to the pair rather than to the card. */
@@ -514,7 +472,7 @@ a.activity-chip:focus-visible {
     flex-direction: column;
     gap: 0.625rem;
     padding: 0.875rem 1rem;
-    background-color: var(--bs-tertiary-bg);
+    background-color: var(--mb-surface-sunken);
 }
 
 /* Drawn under every post so that a sent answer has somewhere to land, and taken
@@ -540,20 +498,20 @@ a.activity-chip:focus-visible {
     margin: 0;
     font-size: 0.8125rem;
     font-weight: 600;
-    color: var(--bs-secondary-color);
+    color: var(--mb-ink-muted);
 }
 
 .activity-thread-partial {
     margin: 0;
     font-size: 0.8125rem;
-    color: var(--bs-secondary-color);
+    color: var(--mb-ink-muted);
 }
 
 .activity-thread-more {
     align-self: flex-start;
     font-size: 0.8125rem;
     font-weight: 600;
-    color: var(--bs-secondary-color);
+    color: var(--mb-ink-muted);
     text-decoration: none;
 }
 
@@ -599,7 +557,7 @@ a.activity-chip:focus-visible {
     min-width: 0;
     padding: 0.5rem 0.8rem;
     border-radius: 1rem;
-    background-color: var(--bs-secondary-bg);
+    background-color: var(--mb-surface-hover);
     font-size: 0.9375rem;
 }
 
@@ -610,7 +568,7 @@ a.activity-chip:focus-visible {
     gap: 0.4em;
     margin: 0 0 0.1rem;
     font-size: 0.8125rem;
-    color: var(--bs-secondary-color);
+    color: var(--mb-ink-muted);
 }
 
 /* Drawn by whichever piece has something before it, the way the handle line
@@ -622,7 +580,7 @@ a.activity-chip:focus-visible {
 
 .activity-reply-name {
     font-weight: 600;
-    color: var(--bs-emphasis-color);
+    color: var(--mb-ink-strong);
     text-decoration: none;
 }
 
@@ -648,7 +606,7 @@ a.activity-chip:focus-visible {
 .activity-reply.is-nested {
     margin-left: 1.25rem;
     padding-left: 0.75rem;
-    border-left: 1px solid var(--bs-border-color);
+    border-left: 1px solid var(--mb-border);
 }
 
 /* What a flattened answer hangs from, above the words, in the register the line
@@ -656,7 +614,7 @@ a.activity-chip:focus-visible {
 .activity-reply-answering {
     margin: 0 0 0.15rem 0.35rem;
     font-size: 0.75rem;
-    color: var(--bs-secondary-color);
+    color: var(--mb-ink-muted);
 }
 
 .activity-reply-answering > .bi { margin-right: 0.3em; }
@@ -712,7 +670,7 @@ a.activity-chip:focus-visible {
    no size to draw one around. */
 .say-toggle:focus-visible ~ .activity-actions .activity-say-toggle,
 .say-toggle:focus-visible ~ .activity-reply-acts .activity-say-toggle {
-    outline: 2px solid var(--bs-primary);
+    outline: 2px solid var(--mb-accent);
     outline-offset: 1px;
 }
 
@@ -739,7 +697,7 @@ a.activity-chip:focus-visible {
 
 .activity-say-row .form-control {
     border-radius: 0.9rem;
-    background-color: var(--bs-body-bg);
+    background-color: var(--mb-surface);
 }
 
 /* The send and the way out, held against the far edge the way a form's buttons
@@ -753,7 +711,7 @@ a.activity-chip:focus-visible {
 .activity-say-error {
     margin: 0;
     font-size: 0.8125rem;
-    color: var(--bs-danger);
+    color: var(--mb-danger);
 }
 
 /* A menu that is a disclosure rather than a scripted dropdown, so it opens with
@@ -807,13 +765,13 @@ a.activity-chip:focus-visible {
     width: 2rem;
     height: 2rem;
     border-radius: 50%;
-    color: var(--bs-secondary-color);
+    color: var(--mb-ink-muted);
 }
 
 .menu-toggle-dots:hover,
 [open] > .menu-toggle-dots {
-    background-color: var(--bs-secondary-bg);
-    color: var(--bs-emphasis-color);
+    background-color: var(--mb-surface-hover);
+    color: var(--mb-ink-strong);
 }
 
 /* The same menu under an answer, at the size the strip under an answer is. */
@@ -839,7 +797,7 @@ a.activity-chip:focus-visible {
     margin: 0.375rem 0.25rem 0;
     text-align: right;
     font-size: 0.8125rem;
-    color: var(--bs-secondary-color);
+    color: var(--mb-ink-muted);
 }
 
 /* What may be done with the post. Ruled off from it edge to edge, so a strip of
@@ -852,7 +810,7 @@ a.activity-chip:focus-visible {
     flex-wrap: wrap;
     gap: 0.25rem;
     padding: 0.25rem 0.75rem;
-    border-top: 1px solid var(--bs-border-color-translucent);
+    border-top: 1px solid var(--mb-border-faint);
 }
 
 /* The strip under a post: like it, answer it, boost it. Each is a glyph and a
@@ -879,7 +837,7 @@ a.activity-chip:focus-visible {
     border: 0;
     border-radius: 999px;
     background: transparent;
-    color: var(--bs-secondary-color);
+    color: var(--mb-ink-muted);
     font-size: 0.9375rem;
     line-height: 1;
     text-decoration: none;
@@ -890,10 +848,10 @@ a.activity-chip:focus-visible {
 .activity-action > .bi { font-size: 1.125rem; }
 
 a.activity-action:hover,
-button.activity-action:hover { background-color: var(--bs-secondary-bg); }
+button.activity-action:hover { background-color: var(--mb-surface-hover); }
 
 a.activity-action:hover,
-button.activity-action:hover { color: var(--bs-emphasis-color); }
+button.activity-action:hover { color: var(--mb-ink-strong); }
 
 /* Nobody signed in: the numbers are worth reading, and nothing here is a
    control, so nothing here behaves like one. */
@@ -907,10 +865,10 @@ button.activity-action:hover { color: var(--bs-emphasis-color); }
 }
 
 .activity-boost.is-on,
-.activity-boost.is-on:hover { color: var(--bs-success); }
+.activity-boost.is-on:hover { color: var(--mb-success); }
 
 .activity-like.is-on,
-.activity-like.is-on:hover { color: var(--bs-danger); }
+.activity-like.is-on:hover { color: var(--mb-danger); }
 
 /* The post this one answers, above it on its own page. Quieter and set in, so
    that it reads as where the conversation came from rather than as the post
@@ -919,7 +877,7 @@ button.activity-action:hover { color: var(--bs-emphasis-color); }
 .activity-ancestor {
     margin-bottom: 0.75rem;
     padding-left: 0.75rem;
-    border-left: 2px solid var(--bs-border-color);
+    border-left: 2px solid var(--mb-border);
     opacity: 0.75;
 }
 
@@ -941,7 +899,7 @@ button.activity-action:hover { color: var(--bs-emphasis-color); }
 .activity-poster img,
 .activity-poster .ratio > a > div {
     border-radius: 0.6rem;
-    box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
+    box-shadow: var(--mb-shadow-sm);
 }
 
 /* A flex child is as wide as its content by default, so a long unbroken word in
@@ -1041,10 +999,10 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
     left: 0;
     right: 0;
     z-index: 1050;
-    background-color: var(--bs-body-bg);
-    border: var(--bs-border-width) solid var(--bs-border-color);
-    border-radius: var(--bs-border-radius);
-    box-shadow: var(--bs-box-shadow);
+    background-color: var(--mb-surface);
+    border: 1px solid var(--mb-border);
+    border-radius: var(--mb-radius);
+    box-shadow: var(--mb-shadow);
     overflow: hidden;
 }
 
@@ -1058,17 +1016,17 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
     gap: 0.5rem;
     align-items: baseline;
     padding: 0.4rem 0.75rem;
-    color: var(--bs-body-color);
+    color: var(--mb-ink);
     text-decoration: none;
 }
 
 .app-suggestion:hover,
 .app-suggestion:focus-visible {
-    background-color: var(--bs-tertiary-bg);
+    background-color: var(--mb-surface-sunken);
 }
 
 .app-suggestion:focus-visible {
-    outline: 2px solid var(--bs-primary);
+    outline: 2px solid var(--mb-accent);
     outline-offset: -2px;
 }
 
@@ -1086,14 +1044,14 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
 }
 
 .app-suggestion-all {
-    border-top: var(--bs-border-width) solid var(--bs-border-color);
+    border-top: 1px solid var(--mb-border);
     font-size: 0.9em;
 }
 
 .app-navbar-search .input-group:focus-within {
-    outline: 2px solid var(--bs-primary);
+    outline: 2px solid var(--mb-accent);
     outline-offset: 1px;
-    border-radius: var(--bs-border-radius-sm);
+    border-radius: var(--mb-radius-sm);
 }
 
 .app-avatar { object-fit: cover; }
@@ -1105,15 +1063,15 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
     z-index: 1100;
     margin: 0.5rem;
     padding: 0.5rem 0.75rem;
-    border-radius: var(--bs-border-radius);
-    background-color: var(--bs-body-bg);
+    border-radius: var(--mb-radius);
+    background-color: var(--mb-surface);
 }
 
 /* The trail is chrome, not content: it belongs to the bar above it rather than
    to the page below, and is read at the size of a caption. */
 .app-breadcrumb {
-    border-bottom: 1px solid var(--bs-border-color);
-    background-color: var(--bs-body-bg);
+    border-bottom: 1px solid var(--mb-border);
+    background-color: var(--mb-surface);
     font-size: 0.8125rem;
 }
 
@@ -1124,7 +1082,7 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
 
 /* Loud enough to be read as a step, quiet enough not to be read as a word. */
 .app-breadcrumb .breadcrumb-item + .breadcrumb-item::before {
-    color: var(--bs-secondary-color);
+    color: var(--mb-ink-muted);
     opacity: 0.7;
 }
 
@@ -1194,7 +1152,7 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
 
 .shelf-controls-label {
     margin: 0;
-    color: var(--bs-secondary-color);
+    color: var(--mb-ink-muted);
     font-size: 0.8125rem;
 }
 
@@ -1226,8 +1184,8 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
     /* Level with the bar at the top: both are chrome, and neither may cover a
        toast or the offer to install. */
     z-index: 1030;
-    border-top: 1px solid var(--bs-border-color);
-    background-color: var(--bs-tertiary-bg);
+    border-top: 1px solid var(--mb-border);
+    background-color: var(--mb-surface-sunken);
     /* The bar's own colour reaches the bottom edge; its contents stop above the
        home indicator rather than sitting under it. */
     padding-bottom: env(safe-area-inset-bottom, 0px);
@@ -1257,20 +1215,20 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
     gap: 0.1875rem;
     height: 100%;
     padding: 0.25rem 0.5rem;
-    color: var(--bs-secondary-color);
+    color: var(--mb-ink-muted);
     text-decoration: none;
 }
 
 .app-tabbar-link:hover,
 .app-tabbar-link.active {
-    color: var(--bs-body-color);
+    color: var(--mb-ink);
 }
 
 /* Inside the bar, so the ring is not clipped by the screen edge the bar sits on. */
 .app-tabbar-link:focus-visible {
-    outline: 2px solid var(--bs-body-color);
+    outline: 2px solid var(--mb-ink);
     outline-offset: -2px;
-    border-radius: var(--bs-border-radius);
+    border-radius: var(--mb-radius);
 }
 
 /* Which entry is being read, said in the shape the app is drawn from: the pair
@@ -1318,8 +1276,8 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
     min-width: 1rem;
     padding: 0 0.25rem;
     border-radius: 1rem;
-    background-color: var(--bs-danger);
-    color: #fff;
+    background-color: var(--mb-danger);
+    color: var(--mb-danger-contrast);
     font-size: 0.625rem;
     font-weight: 600;
     line-height: 1rem;
@@ -1335,8 +1293,8 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
     margin-left: 0.35rem;
     padding: 0 0.3rem;
     border-radius: 1rem;
-    background-color: var(--bs-danger);
-    color: #fff;
+    background-color: var(--mb-danger);
+    color: var(--mb-danger-contrast);
     font-size: 0.6875rem;
     font-weight: 600;
     line-height: 1.125rem;
@@ -1371,7 +1329,7 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
 .search-result-aside {
     font-size: 0.8125rem;
     line-height: 1.35;
-    color: var(--bs-tertiary-color);
+    color: var(--mb-ink-faint);
 }
 
 /* A search result is read by its title; the poster is there to be recognised at a
@@ -1440,7 +1398,7 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
 .page-sentinel-error {
     margin: 0;
     font-size: 0.875rem;
-    color: var(--bs-danger-text-emphasis);
+    color: var(--mb-danger-ink);
 }
 
 .page-sentinel-error:empty { display: none; }
@@ -1495,7 +1453,7 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
    readings without boxing each one into a card of its own. */
 .rating-scope + .rating-scope {
     padding-left: 0.5rem;
-    border-left: 1px solid var(--bs-border-color-translucent);
+    border-left: 1px solid var(--mb-border-faint);
 }
 
 /* The label names a population and the figure under it is what the eye is
@@ -1508,7 +1466,7 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
     font-size: 0.7rem;
     font-weight: 400;
     line-height: 1.2;
-    color: var(--bs-secondary-color);
+    color: var(--mb-ink-muted);
     text-wrap: balance;
 }
 
@@ -1532,14 +1490,14 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
    the column's place, and carries none of a figure's weight. */
 .rating-scope-value--none {
     font-weight: 400;
-    color: var(--bs-tertiary-color);
+    color: var(--mb-ink-faint);
 }
 
 /* Said three times over on one line, so it recedes: the scale is context, not
    part of the number. */
 .rating-scope-scale {
     font-size: 0.7rem;
-    color: var(--bs-tertiary-color);
+    color: var(--mb-ink-faint);
 }
 
 /* How many people stand behind the figure: a person and a number, because
@@ -1553,7 +1511,7 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
     margin: 0;
     font-size: 0.75rem;
     line-height: 1.2;
-    color: var(--bs-tertiary-color);
+    color: var(--mb-ink-faint);
     font-variant-numeric: tabular-nums;
 }
 
@@ -1577,7 +1535,7 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
 .rating-badges:has(.rating-badge) {
     margin-top: 1rem;
     padding-top: 1rem;
-    border-top: 1px solid var(--bs-border-color);
+    border-top: 1px solid var(--mb-border);
 }
 
 .rating-badge {
@@ -1585,9 +1543,9 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
     align-items: center;
     gap: 0.35em;
     padding: 0.2em 0.55em 0.2em 0.4em;
-    border: 1px solid var(--bs-border-color-translucent);
-    border-radius: var(--bs-border-radius-pill);
-    background-color: var(--bs-tertiary-bg);
+    border: 1px solid var(--mb-border-faint);
+    border-radius: var(--mb-radius-pill);
+    background-color: var(--mb-surface-sunken);
     font-size: 0.9rem;
     font-weight: 600;
     line-height: 1.4;
@@ -1605,8 +1563,8 @@ a.rating-badge {
 
 a.rating-badge:hover,
 a.rating-badge:focus-visible {
-    border-color: var(--bs-secondary-color);
-    background-color: var(--bs-secondary-bg);
+    border-color: var(--mb-ink-muted);
+    background-color: var(--mb-surface-hover);
 }
 
 /* A source's mark, shared by the rating strip and the "More at" row. */
@@ -1661,8 +1619,8 @@ a.rating-badge:focus-visible {
     font-weight: 600;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: var(--bs-secondary-color);
-    border-bottom: 1px solid var(--bs-border-color);
+    color: var(--mb-ink-muted);
+    border-bottom: 1px solid var(--mb-border);
     padding-bottom: 0.35rem;
 }
 
@@ -1676,7 +1634,7 @@ a.rating-badge:focus-visible {
     align-items: baseline;
     gap: 1rem;
     padding: 0.5rem 0;
-    border-bottom: 1px solid var(--bs-border-color);
+    border-bottom: 1px solid var(--mb-border);
 }
 
 /* The card's own edge closes the list; a second line there would read as a
@@ -1700,7 +1658,7 @@ a.rating-badge:focus-visible {
     gap: 0.15rem;
     margin: 0;
     text-align: right;
-    color: var(--bs-secondary-color);
+    color: var(--mb-ink-muted);
 }
 
 .media-facts-value {
@@ -1710,7 +1668,7 @@ a.rating-badge:focus-visible {
 }
 
 .media-facts-icon {
-    color: var(--bs-tertiary-color);
+    color: var(--mb-ink-faint);
 }
 
 /* An emoji flag is drawn taller than the words it sits with and would push the
@@ -1725,16 +1683,16 @@ a.rating-badge:focus-visible {
    each app's own class name, saying exactly the same thing. */
 .log-history-toggle {
     cursor: pointer;
-    color: var(--bs-secondary-color);
+    color: var(--mb-ink-muted);
 }
 
 .log-history-toggle:hover,
 .log-history[open] > .log-history-toggle {
-    color: var(--bs-body-color);
+    color: var(--mb-ink);
 }
 
 .log-history-row + .log-history-row {
-    border-top: 1px solid var(--bs-border-color);
+    border-top: 1px solid var(--mb-border);
 }
 
 /* A gesture the member has taken back, in the one place that still shows it.
@@ -1745,7 +1703,7 @@ a.rating-badge:focus-visible {
     align-items: center;
     gap: 0.25em;
     font-size: 0.8125rem;
-    color: var(--bs-secondary-color);
+    color: var(--mb-ink-muted);
 }
 
 /* Who among the people a reader follows has touched this title. A sidebar card
@@ -1756,8 +1714,8 @@ a.rating-badge:focus-visible {
     font-weight: 600;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: var(--bs-secondary-color);
-    border-bottom: 1px solid var(--bs-border-color);
+    color: var(--mb-ink-muted);
+    border-bottom: 1px solid var(--mb-border);
     padding-bottom: 0.35rem;
 }
 
@@ -1766,7 +1724,7 @@ a.rating-badge:focus-visible {
     align-items: center;
     gap: 0.6rem;
     padding: 0.5rem 0;
-    border-bottom: 1px solid var(--bs-border-color);
+    border-bottom: 1px solid var(--mb-border);
     font-size: 0.875rem;
 }
 
@@ -1787,8 +1745,8 @@ a.rating-badge:focus-visible {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    background-color: var(--bs-secondary-bg);
-    color: var(--bs-secondary-color);
+    background-color: var(--mb-surface-hover);
+    color: var(--mb-ink-muted);
 }
 
 /* The name and what hangs off it stack, and the badge stays at the far edge
@@ -1818,7 +1776,7 @@ a.rating-badge:focus-visible {
    others. Kept to the weight of punctuation: it explains an order, it is not a
    thing about the person. */
 .circle-mutual {
-    color: var(--bs-tertiary-color);
+    color: var(--mb-ink-faint);
     font-size: 0.8em;
 }
 
@@ -1826,7 +1784,7 @@ a.rating-badge:focus-visible {
 .circle-reached {
     display: block;
     font-size: 0.8125rem;
-    color: var(--bs-secondary-color);
+    color: var(--mb-ink-muted);
     overflow-wrap: anywhere;
 }
 
@@ -1841,7 +1799,7 @@ a.rating-badge:focus-visible {
 .circle-average {
     margin-top: 0.75rem;
     padding-top: 0.5rem;
-    border-top: 1px solid var(--bs-border-color);
+    border-top: 1px solid var(--mb-border);
     font-size: 0.875rem;
 }
 
@@ -1851,7 +1809,7 @@ a.rating-badge:focus-visible {
 
 .circle-average-scale,
 .circle-average-graders {
-    color: var(--bs-secondary-color);
+    color: var(--mb-ink-muted);
 }
 
 .circle-average-graders {
@@ -1861,5 +1819,5 @@ a.rating-badge:focus-visible {
 /* On a review, why it leads the ones under it. Punctuation weight, like the
    arrow in the block: it explains an order, it is not a fact about the person. */
 .review-followed {
-    color: var(--bs-tertiary-color);
+    color: var(--mb-ink-faint);
 }

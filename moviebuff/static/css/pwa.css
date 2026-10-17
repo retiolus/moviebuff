@@ -34,10 +34,10 @@
     align-items: center;
     flex-wrap: wrap;
     padding: 0.9rem 1rem;
-    border: 1px solid rgba(18, 21, 30, 0.08);
+    border: 1px solid var(--mb-border-faint);
     border-radius: 1rem;
-    background: #fff;
-    box-shadow: 0 0.75rem 2rem rgba(18, 21, 30, 0.18);
+    background: var(--mb-surface);
+    box-shadow: var(--mb-shadow-lg);
 }
 
 .pwa-offer__icon {
@@ -57,7 +57,7 @@
 .pwa-offer__body {
     margin: 0.15rem 0 0;
     font-size: 0.875rem;
-    color: #4a4f5c;
+    color: var(--mb-ink-muted);
 }
 
 .pwa-offer__actions {
@@ -78,9 +78,9 @@
     gap: 0.75rem;
     padding: 0.5rem 0.5rem 0.5rem 1rem;
     border-radius: 999px;
-    background: #12151e;
-    color: #fff;
-    box-shadow: 0 0.5rem 1.5rem rgba(18, 21, 30, 0.25);
+    background: var(--mb-inverse-surface);
+    color: var(--mb-inverse-ink);
+    box-shadow: var(--mb-shadow-lg);
 }
 
 /* Both are fixed to the edge the tab bar occupies on a phone, and would open
