@@ -16,7 +16,6 @@ from django.conf import settings
 from django.core.cache import cache
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
-from prometheus_client import Counter, Gauge, Histogram
 
 from fedi import remote_state
 from fedi.models import FediRemoteState, FediReply
@@ -40,16 +39,6 @@ class FetchResult(TypedDict, total=False):
     updated: bool
     deleted: bool
     not_modified: bool
-
-
-HTTP_2XX = Counter("fedi_refresh_http_2xx", "HTTP 2xx responses during refresh")
-HTTP_3XX = Counter("fedi_refresh_http_3xx", "HTTP 3xx responses during refresh")
-HTTP_4XX = Counter("fedi_refresh_http_4xx", "HTTP 4xx responses during refresh")
-HTTP_5XX = Counter("fedi_refresh_http_5xx", "HTTP 5xx responses during refresh")
-LATENCY_HISTO = Histogram("fedi_refresh_latency_ms", "Refresh latency in ms")
-QUEUE_DEPTH_GAUGE = Gauge("fedi_refresh_queue_depth", "Refresh queue depth")
-STALE_COUNT_GAUGE = Gauge("fedi_remote_state_stale_count", "Stale remote state count")
-REFRESH_RESULT = Counter("fedi_refresh_result_total", "Refresh results", ["host", "result"])
 
 
 HOST_BUDGET_TOKENS = getattr(settings, "FEDI_HOST_BUDGET_TOKENS", 50)
@@ -169,15 +158,6 @@ def refresh_reply(iri: str, *, budget_remaining: float | None = None) -> FetchRe
     status, data, resp = _http_get_ap(iri, etag=etag, last_modified=lastmod)
 
     elapsed_ms = int((time.monotonic() - t0) * 1000)
-    LATENCY_HISTO.observe(elapsed_ms)
-    if 200 <= status < 300:
-        HTTP_2XX.inc()
-    elif 300 <= status < 400:
-        HTTP_3XX.inc()
-    elif 400 <= status < 500:
-        HTTP_4XX.inc()
-    elif status >= 500:
-        HTTP_5XX.inc()
     now = timezone.now()
 
     # Not modified fast-path
@@ -193,7 +173,6 @@ def refresh_reply(iri: str, *, budget_remaining: float | None = None) -> FetchRe
             elapsed_ms=elapsed_ms,
             budget_remaining=budget_remaining,
         )
-        REFRESH_RESULT.labels(host=state.host, result="not_modified").inc()
         return {"ok": True, "status": status, "not_modified": True}
 
     # Remote gone
@@ -212,7 +191,6 @@ def refresh_reply(iri: str, *, budget_remaining: float | None = None) -> FetchRe
             elapsed_ms=elapsed_ms,
             budget_remaining=budget_remaining,
         )
-        REFRESH_RESULT.labels(host=state.host, result="deleted").inc()
         if getattr(settings, "FEDI_PUSH_UPDATES_ENABLED", False):
             broadcast({"iri": iri, "kind": "reply", "event": "deleted"})
         return {"ok": True, "status": status, "deleted": True}
@@ -281,7 +259,6 @@ def refresh_reply(iri: str, *, budget_remaining: float | None = None) -> FetchRe
             elapsed_ms=elapsed_ms,
             budget_remaining=budget_remaining,
         )
-        REFRESH_RESULT.labels(host=state.host, result="deleted").inc()
         return {"ok": True, "status": status, "deleted": True}
 
     # Parse fields we care about
@@ -339,7 +316,6 @@ def refresh_reply(iri: str, *, budget_remaining: float | None = None) -> FetchRe
             edit_count=reply.edit_count,
             budget_remaining=budget_remaining,
         )
-        REFRESH_RESULT.labels(host=state.host, result="updated").inc()
         if getattr(settings, "FEDI_PUSH_UPDATES_ENABLED", False):
             broadcast({"iri": iri, "kind": "reply", "event": "updated"})
         return {"ok": True, "status": status, "updated": True}
@@ -356,7 +332,6 @@ def refresh_reply(iri: str, *, budget_remaining: float | None = None) -> FetchRe
         elapsed_ms=elapsed_ms,
         budget_remaining=budget_remaining,
     )
-    REFRESH_RESULT.labels(host=state.host, result="not_modified").inc()
     return {"ok": True, "status": status, "not_modified": True}
 
 
@@ -387,15 +362,6 @@ def refresh_actor(actor_iri: str, *, budget_remaining: float | None = None) -> F
     t0 = time.monotonic()
     status, data, resp = _http_get_ap(actor_iri, etag=etag, last_modified=lastmod)
     elapsed_ms = int((time.monotonic() - t0) * 1000)
-    LATENCY_HISTO.observe(elapsed_ms)
-    if 200 <= status < 300:
-        HTTP_2XX.inc()
-    elif 300 <= status < 400:
-        HTTP_3XX.inc()
-    elif 400 <= status < 500:
-        HTTP_4XX.inc()
-    elif status >= 500:
-        HTTP_5XX.inc()
     now = timezone.now()
 
     if status == 304:
@@ -410,7 +376,6 @@ def refresh_actor(actor_iri: str, *, budget_remaining: float | None = None) -> F
             elapsed_ms=elapsed_ms,
             budget_remaining=budget_remaining,
         )
-        REFRESH_RESULT.labels(host=state.host, result="not_modified").inc()
         return {"ok": True, "status": status, "not_modified": True}
 
     if status == 429:
@@ -475,7 +440,6 @@ def refresh_actor(actor_iri: str, *, budget_remaining: float | None = None) -> F
             elapsed_ms=elapsed_ms,
             budget_remaining=budget_remaining,
         )
-        REFRESH_RESULT.labels(host=state.host, result="updated").inc()
     else:
         log_evt(
             "actor.refresh.result",
@@ -487,7 +451,6 @@ def refresh_actor(actor_iri: str, *, budget_remaining: float | None = None) -> F
             elapsed_ms=elapsed_ms,
             budget_remaining=budget_remaining,
         )
-        REFRESH_RESULT.labels(host=state.host, result="not_modified").inc()
     return {"ok": True, "status": status, "updated": bool(updated), "not_modified": not updated}
 
 
@@ -538,12 +501,6 @@ def refresh_remote_batch(limit: int = 100, hard_ttl_days: int = 30) -> dict:
     qs_stale = FediRemoteState.objects.filter(last_checked_at__lte=cutoff).order_by(
         "last_checked_at"
     )
-
-    err_count = qs_err.count()
-    new_count = qs_new.count()
-    stale_count = qs_stale.count()
-    QUEUE_DEPTH_GAUGE.set(err_count + new_count + stale_count)
-    STALE_COUNT_GAUGE.set(stale_count)
 
     states: list[FediRemoteState] = []
     for qs in (qs_err, qs_new, qs_stale):
