@@ -24,7 +24,7 @@ from django.views.decorators.vary import vary_on_headers
 from fedi.circle import circle_on, circle_rating, followed_places, led_by
 from fedi.selectors import NO_MARKS, marks_for, note_address
 from fedi.services.tv import WIRE_STATE_DISPLAY, episode_code, tv_ap_object
-from fedi.utils import wants_activitypub
+from fedi.utils import absolute_url, wants_activitypub
 from fedi.views import acting_actor
 from moviebuff.facts import show_facts
 from moviebuff.pagination import (
@@ -169,6 +169,7 @@ def tv_show(request, show_id):
         "tv/show_detail.html",
         {
             "show": show,
+            "canonical_url": absolute_url(show.get_absolute_url()),
             "level": "show",
             "subject_id": show.id,
             "seasons": seasons,

@@ -11,7 +11,7 @@ from django.views.decorators.http import require_POST
 from fedi.circle import circle_on, circle_rating, followed_places, led_by
 from fedi.selectors import NO_MARKS, marks_for, note_address
 from fedi.services.movies import movie_ap_object
-from fedi.utils import wants_activitypub
+from fedi.utils import absolute_url, wants_activitypub
 from fedi.views import acting_actor
 from moviebuff.facts import movie_facts
 from moviebuff.pagination import REVIEWS_PER_PAGE, opening_slice, page_of, paged_render
@@ -108,6 +108,7 @@ def movie_details(request, movie_id):
         "movies/movie_details.html",
         {
             "movie": movie,
+            "canonical_url": absolute_url(movie.get_absolute_url()),
             "in_watchlist": in_watchlist,
             "watchlist_asks": watchlist_asks,
             "diary": diary,

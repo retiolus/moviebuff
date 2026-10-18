@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import User
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -34,6 +34,41 @@ class CataloguePageTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Game of Thrones")
         self.assertContains(response, "Season 1")
+
+    @override_settings(
+        ACTIVITYPUB_DOMAIN="https://moviebuff.social",
+        ALLOWED_HOSTS=["testserver", "mirror.test"],
+    )
+    def test_share_metadata_names_the_show_and_uses_its_poster(self):
+        self.show.tmdb_poster_path = "/poster.jpg"
+        self.show.save(update_fields=["tmdb_poster_path"])
+        with patch("tv.views.ensure_show", return_value=self.show):
+            response = self.client.get(self.show.get_absolute_url(), HTTP_HOST="mirror.test")
+        body = response.content.decode()
+
+        self.assertContains(
+            response,
+            f'<link rel="canonical" href="https://moviebuff.social{self.show.get_absolute_url()}">',
+        )
+        self.assertContains(
+            response,
+            f'<meta property="og:url" content="https://moviebuff.social{self.show.get_absolute_url()}">',
+        )
+        self.assertContains(response, '<meta property="og:title" content="Game of Thrones">')
+        self.assertContains(response, '<meta property="og:type" content="video.tv_show">')
+        self.assertContains(
+            response,
+            '<meta property="og:image" content="https://image.tmdb.org/t/p/w500/poster.jpg">',
+        )
+        head = body.split("</head>", 1)[0]
+        self.assertNotIn("og:description", head)
+        self.assertNotIn('name="description"', head)
+
+    def test_share_metadata_omits_a_missing_poster(self):
+        with patch("tv.views.ensure_show", return_value=self.show):
+            response = self.client.get(self.show.get_absolute_url())
+
+        self.assertNotContains(response, 'property="og:image"')
 
     def test_the_season_page_lists_its_episodes(self):
         response = self.client.get(self.season.get_absolute_url())

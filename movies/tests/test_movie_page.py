@@ -4,7 +4,7 @@ import datetime
 
 from django.contrib.auth.models import User
 from django.template.defaultfilters import floatformat
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -75,6 +75,39 @@ class MoviePageTests(TestCase):
         response = self.client.get(self.url)
         self.assertContains(response, "Log in to track this movie")
         self.assertNotContains(response, "movie-log-dialog")
+
+    @override_settings(
+        ACTIVITYPUB_DOMAIN="https://moviebuff.social",
+        ALLOWED_HOSTS=["testserver", "mirror.test"],
+    )
+    def test_share_metadata_names_the_movie_and_uses_its_poster(self):
+        response = self.client.get(self.url, HTTP_HOST="mirror.test")
+        body = response.content.decode()
+
+        self.assertContains(
+            response,
+            f'<link rel="canonical" href="https://moviebuff.social{self.url}">',
+        )
+        self.assertContains(
+            response, f'<meta property="og:url" content="https://moviebuff.social{self.url}">'
+        )
+        self.assertContains(response, '<meta property="og:title" content="Fight Club">')
+        self.assertContains(response, '<meta property="og:type" content="video.movie">')
+        self.assertContains(
+            response,
+            '<meta property="og:image" content="https://image.tmdb.org/t/p/w500/poster.jpg">',
+        )
+        head = body.split("</head>", 1)[0]
+        self.assertNotIn("og:description", head)
+        self.assertNotIn('name="description"', head)
+
+    def test_share_metadata_omits_a_missing_poster(self):
+        self.movie.tmdb_poster_path = ""
+        self.movie.save(update_fields=["tmdb_poster_path"])
+
+        response = self.client.get(self.url)
+
+        self.assertNotContains(response, 'property="og:image"')
 
     def test_a_member_gets_the_log_dialog_and_a_link_that_works_without_it(self):
         self.client.force_login(self.user)

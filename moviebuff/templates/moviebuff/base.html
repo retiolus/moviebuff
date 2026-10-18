@@ -8,6 +8,7 @@ and without it the page stays light.{% endcomment %}{% with appearance=user.user
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     {# A page names itself and nothing else; the site's own name is added once, here. #}
     <title>{% block page_title %}{% endblock %}{% block title_suffix %} · MovieBuff{% endblock %}</title>
+    {% block seo_metadata %}{% endblock %}
     {% pwa_head %}
     <link href="{% static 'vendor/bootstrap/bootstrap.min.css' %}" rel="stylesheet">
     <link href="{% static 'vendor/bootstrap-icons/bootstrap-icons.css' %}" rel="stylesheet">

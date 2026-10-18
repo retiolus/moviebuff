@@ -3,6 +3,18 @@
 
 {% block page_title %}{{ movie.display_title }}{% endblock %}
 
+{% block seo_metadata %}
+<link rel="canonical" href="{{ canonical_url }}">
+<meta property="og:type" content="video.movie">
+<meta property="og:site_name" content="MovieBuff">
+<meta property="og:title" content="{{ movie.display_title }}">
+<meta property="og:url" content="{{ canonical_url }}">
+{% if movie.poster_url_large %}
+<meta property="og:image" content="{{ movie.poster_url_large }}">
+<meta property="og:image:alt" content="{% blocktranslate with title=movie.display_title %}Poster of {{ title }}{% endblocktranslate %}">
+{% endif %}
+{% endblock %}
+
 {% block breadcrumb %}
 {% translate "Search" as search_label %}
 {% url 'search' as search_url %}

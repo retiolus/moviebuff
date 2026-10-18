@@ -3,6 +3,18 @@
 
 {% block page_title %}{{ show.display_title }}{% endblock %}
 
+{% block seo_metadata %}
+<link rel="canonical" href="{{ canonical_url }}">
+<meta property="og:type" content="video.tv_show">
+<meta property="og:site_name" content="MovieBuff">
+<meta property="og:title" content="{{ show.display_title }}">
+<meta property="og:url" content="{{ canonical_url }}">
+{% if show.poster_url_large %}
+<meta property="og:image" content="{{ show.poster_url_large }}">
+<meta property="og:image:alt" content="{% blocktranslate with title=show.display_title %}Poster of {{ title }}{% endblocktranslate %}">
+{% endif %}
+{% endblock %}
+
 {% comment %}A show is a top-level catalogue page, and hangs off the one search
 the way a movie does — the seasons and episodes below it carry the rest of the
 trail back up to here.{% endcomment %}
