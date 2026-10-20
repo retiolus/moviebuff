@@ -336,6 +336,12 @@
     /* What it was on the way out is what a page brought back by "back" would
        otherwise still be: pushed aside, half gone, still waiting for a tab. */
     window.addEventListener('pageshow', function (event) {
+        /* Only a page coming back from the cache: a first load fires this too,
+           once its last picture is in, and on a long page that is well after
+           the reader has started using the tabs. */
+        if (!event.persisted) {
+            return;
+        }
         generation += 1;
         leaving = false;
         var element = mover();
@@ -344,9 +350,7 @@
         });
         place(element, 0, 1);
         lift(element, false);
-        if (event.persisted) {
-            steady();
-        }
+        steady();
     });
 
     /* Where a keyboard was, it stays: on the strip if it was there, otherwise
