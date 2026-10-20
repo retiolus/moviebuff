@@ -114,6 +114,7 @@ and without it the page stays light.{% endcomment %}{% with appearance=user.user
     <script src="{% static 'js/local_time.js' %}" defer></script>
     <script src="{% static 'js/byline_fit.js' %}" defer></script>
     <script src="{% static 'js/post_menu.js' %}" defer></script>
+    <script src="{% static 'js/touch_navigation.js' %}" defer></script>
     <script>
         document.querySelectorAll('.toast').forEach(toastEl => {
             const t = new bootstrap.Toast(toastEl);
