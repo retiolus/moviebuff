@@ -45,8 +45,12 @@
     var EASE_OUT = 'cubic-bezier(0.2, 0, 0, 1)';
     var EASE_IN = 'cubic-bezier(0.4, 0, 1, 1)';
 
-    function reducedMotion() {
-        return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    /* Movement belongs to a page held under a finger. With a mouse, a tab is
+       a link and opens at once, as everywhere else on the desktop; the same
+       condition holds the page transitions back in app.css. */
+    function motionless() {
+        return !window.matchMedia('(prefers-reduced-motion: no-preference) and (pointer: coarse)')
+            .matches;
     }
 
     function plainClick(event) {
@@ -60,7 +64,7 @@
             return;
         }
         event.preventDefault();
-        window.scrollTo({ top: 0, behavior: reducedMotion() ? 'auto' : 'smooth' });
+        window.scrollTo({ top: 0, behavior: motionless() ? 'auto' : 'smooth' });
     });
 
     if (!document.querySelector('.app-tabs')) {
@@ -104,7 +108,7 @@
         var frame = row.getBoundingClientRect();
         row.scrollTo({
             left: row.scrollLeft + box.left - frame.left - (frame.width - box.width) / 2,
-            behavior: smooth && !reducedMotion() ? 'smooth' : 'instant',
+            behavior: smooth && !motionless() ? 'smooth' : 'instant',
         });
     }
 
@@ -247,7 +251,7 @@
         }, {
             transform: to ? 'translateX(' + to + 'px)' : 'none',
             opacity: String(fade),
-        }], { duration: reducedMotion() ? 0 : duration, easing: easing, fill: 'forwards' });
+        }], { duration: motionless() ? 0 : duration, easing: easing, fill: 'forwards' });
         element.style.transform = '';
         element.style.opacity = '';
         return motion;
@@ -387,15 +391,17 @@
         var pushed = false;
         light(link);
         var width = window.innerWidth;
-        var out = glide(panel, -step * Math.max(Math.abs(offset(panel)) + 40, width * 0.3),
-            0, 160, EASE_IN);
+        /* Held still, the old panel stays until the new one takes its place,
+           as a page does between two loads; gone at once, it left a blank. */
+        var out = motionless() ? null : glide(panel,
+            -step * Math.max(Math.abs(offset(panel)) + 40, width * 0.3), 0, 160, EASE_IN);
         /* Only once the old panel has gone and the new one is still not here:
            a tab that is quick to come never shows it. */
         var slow = window.setTimeout(function () {
             waiting(true);
         }, 300);
 
-        Promise.all([answer, out.finished]).then(function (results) {
+        Promise.all([answer, out && out.finished]).then(function (results) {
             if (mine !== generation || leaving) {
                 return null;
             }
@@ -436,7 +442,7 @@
             return document.getElementById('tab-panel').animate([
                 { transform: 'translateX(' + step * width * 0.25 + 'px)', opacity: 0 },
                 { transform: 'none', opacity: 1 },
-            ], { duration: reducedMotion() ? 0 : 220, easing: EASE_OUT }).finished;
+            ], { duration: motionless() ? 0 : 220, easing: EASE_OUT }).finished;
         }).then(function () {
             if (mine === generation) {
                 busy = false;
@@ -566,13 +572,13 @@
                 return;
             }
             start.element = mover();
-            lift(start.element, !reducedMotion());
+            lift(start.element, !motionless());
         }
         var next = towards(dx);
         if (next) {
             prefetch(next.href);
         }
-        if (reducedMotion()) {
+        if (motionless()) {
             return;
         }
         /* The content stays under the finger, as a page held by it would; where

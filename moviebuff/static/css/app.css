@@ -2135,8 +2135,11 @@ button.standing-chip:hover .state-badge,
 
    The two bars are named so that they are carried across as they are rather
    than faded with the page: they are the same on both sides, and chrome that
-   blinks on every tap reads as a page that reloaded. */
-@media (prefers-reduced-motion: no-preference) {
+   blinks on every tap reads as a page that reloaded.
+
+   A touch screen only: with a mouse, a link opens at once, as everywhere else
+   on the desktop (js/touch_navigation.js holds its own movement back alike). */
+@media (prefers-reduced-motion: no-preference) and (pointer: coarse) {
     @view-transition { navigation: auto; }
 }
 
