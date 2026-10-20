@@ -9,7 +9,7 @@ and without it the page stays light.{% endcomment %}{% with appearance=user.user
     {# A page names itself and nothing else; the site's own name is added once, here. #}
     <title>{% block page_title %}{% endblock %}{% block title_suffix %} · MovieBuff{% endblock %}</title>
     {% block seo_metadata %}{% endblock %}
-    {% pwa_head %}
+    {% pwa_head user.userprofile.appearance|default:"auto" %}
     <link href="{% static 'vendor/bootstrap/bootstrap.min.css' %}" rel="stylesheet">
     <link href="{% static 'vendor/bootstrap-icons/bootstrap-icons.css' %}" rel="stylesheet">
     <link href="{% static 'css/themes/moviebuff.css' %}" rel="stylesheet">
@@ -22,17 +22,25 @@ and without it the page stays light.{% endcomment %}{% with appearance=user.user
     {% comment %}Before the body is drawn, or a dark reader sees the page flash
     white first. The bar colour the browser paints around the page is read back
     from the theme, so it changes with the scheme and with the theme itself.
+    The manifest is swapped too: an installed app takes the colour of the strip
+    under the page from it, the next time Chrome compares it with its own copy.
     {% endcomment %}
     <script>
         (function (root) {
             var dark = window.matchMedia('(prefers-color-scheme: dark)');
             var bar = document.querySelector('meta[name="theme-color"]');
+            var manifest = document.querySelector('link[rel="manifest"]');
             function paint() {
                 if (root.dataset.appearance === 'auto') {
                     root.setAttribute('data-bs-theme', dark.matches ? 'dark' : 'light');
                 }
                 var surface = getComputedStyle(root).getPropertyValue('--mb-surface').trim();
                 if (bar && surface) { bar.setAttribute('content', surface); }
+                if (manifest) {
+                    var href = new URL(manifest.href);
+                    href.search = root.getAttribute('data-bs-theme') === 'dark' ? '?scheme=dark' : '';
+                    manifest.setAttribute('href', href.pathname + href.search);
+                }
             }
             paint();
             dark.addEventListener('change', paint);

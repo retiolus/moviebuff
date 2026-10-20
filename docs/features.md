@@ -161,6 +161,12 @@ endpoints serve it: `/manifest.webmanifest` (in the language of the request, its
 shortcuts read from the same description of the navigation as the bar itself),
 `/sw.js` (served with `Service-Worker-Allowed: /`) and `/offline/`.
 
+The manifest takes `?scheme=dark` for a dark `background_color`, and each page
+links the one of its own scheme. On Android 15 and later Chrome fills the strip
+under an installed app's page with that colour, and reads a single one; an
+installed app picks a change up the next time Chrome compares its copy with the
+site's, not at once.
+
 The worker precaches stylesheets, scripts and icons under a cache name stamped
 with a digest of those files, so a deployment invalidates it by itself. Visited
 pages and remote posters are kept as they are read. Never kept: `/admin/`, sign-in,

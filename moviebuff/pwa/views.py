@@ -26,13 +26,16 @@ from moviebuff.pwa.assets import (
 
 APP_NAME = "MovieBuff"
 
-# The bar colour a page starts with, before its own script reads the theme back
-# (see base.html). Not in the manifest: Chrome paints an installed app's system
-# navigation bar with the manifest's theme_color, once, whatever the scheme — a
-# white strip under a dark page. Without one the bar follows the phone's theme.
+# The status bar colour a page starts with, before its own script reads the
+# theme back (see base.html). Not in the manifest, where it would also paint the
+# navigation bar of the installed app, one colour whatever the scheme.
 THEME_COLOUR = "#ffffff"
-# The launch screen, drawn before any stylesheet.
-BACKGROUND_COLOUR = "#ffffff"
+# The launch screen, and the strip under the page: from Android 15 Chrome leaves
+# the navigation bar of an installed app transparent over a window filled with
+# the manifest's background_color. Chrome reads one, with no dark variant, so the
+# page links the manifest of its own scheme. The tab bar's --mb-surface in
+# css/themes/moviebuff.css, which the strip sits right under.
+BACKGROUND_COLOURS = {"light": "#ffffff", "dark": "#161925"}
 
 # Hosts serving the posters and avatars worth keeping between visits.
 REMOTE_IMAGE_HOSTS = ("image.tmdb.org", "gravatar.com", "secure.gravatar.com")
@@ -97,8 +100,8 @@ def _screenshots() -> list[dict]:
     ]
 
 
-def build_manifest() -> dict:
-    """Return the web app manifest as a plain dictionary."""
+def build_manifest(*, scheme: str = "light") -> dict:
+    """Return the web app manifest for a colour scheme, as a plain dictionary."""
     return {
         "id": "/",
         "name": APP_NAME,
@@ -114,7 +117,7 @@ def build_manifest() -> dict:
         "display": "standalone",
         "display_override": ["standalone", "minimal-ui", "browser"],
         "orientation": "any",
-        "background_color": BACKGROUND_COLOUR,
+        "background_color": BACKGROUND_COLOURS.get(scheme, BACKGROUND_COLOURS["light"]),
         "categories": ["social", "entertainment", "lifestyle"],
         "icons": [
             {
@@ -131,8 +134,11 @@ def build_manifest() -> dict:
 
 
 def manifest(request):
-    """Serve the web app manifest."""
-    response = JsonResponse(build_manifest(), content_type="application/manifest+json")
+    """Serve the web app manifest, light unless ``?scheme=dark`` asks otherwise."""
+    response = JsonResponse(
+        build_manifest(scheme=request.GET.get("scheme", "light")),
+        content_type="application/manifest+json",
+    )
     response["Cache-Control"] = "public, max-age=600"
     patch_vary_headers(response, ("Accept-Language",))
     return response

@@ -5,12 +5,15 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from django.contrib.auth.models import User
 from django.contrib.staticfiles import finders
 from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 
 from moviebuff.pwa import assets
 from moviebuff.pwa.launch_images import SCREENS, launch_images
+from moviebuff.pwa.views import BACKGROUND_COLOURS
+from users.models import Appearance, UserProfile, get_or_create_profile
 
 try:  # Pillow draws the artwork; it is a build dependency, not a runtime one.
     from PIL import Image
@@ -35,11 +38,21 @@ class ManifestTests(SimpleTestCase):
         self.assertTrue(payload["description"])
         self.assertTrue(payload["background_color"].startswith("#"))
 
-    def test_manifest_leaves_the_system_bars_to_the_page_and_the_phone(self):
-        # A theme_color here paints the installed app's navigation bar once and
-        # for good, white under a dark page; the page sets the status bar itself.
+    def test_manifest_leaves_the_status_bar_to_the_page(self):
+        # A theme_color here also paints the installed app's navigation bar, one
+        # colour whatever the scheme; the page sets the status bar itself.
         payload = json.loads(self.client.get(reverse("manifest")).content)
         self.assertNotIn("theme_color", payload)
+
+    def test_manifest_background_follows_the_scheme_asked_for(self):
+        # Chrome fills the strip under an installed app with it, and reads one.
+        def background(query):
+            response = self.client.get(reverse("manifest") + query)
+            return json.loads(response.content)["background_color"]
+
+        self.assertEqual(background("?scheme=dark"), BACKGROUND_COLOURS["dark"])
+        for query in ("", "?scheme=light", "?scheme=sepia"):
+            self.assertEqual(background(query), BACKGROUND_COLOURS["light"], query)
 
     def test_manifest_offers_the_icon_sizes_browsers_require(self):
         payload = json.loads(self.client.get(reverse("manifest")).content)
@@ -179,6 +192,15 @@ class InstallableHeadTests(TestCase):
         self.assertIn('name="theme-color"', self.body)
         self.assertIn('name="apple-mobile-web-app-capable"', self.body)
         self.assertIn('name="mobile-web-app-capable"', self.body)
+
+    def test_a_member_who_chose_dark_is_given_the_dark_manifest(self):
+        # Before any script runs, so it holds with scripting off.
+        user = User.objects.create_user(username="alice", password="pw")
+        get_or_create_profile(user)
+        UserProfile.objects.filter(user=user).update(appearance=Appearance.DARK)
+        self.client.force_login(user)
+        body = self.client.get(reverse("settings")).content.decode()
+        self.assertIn(f'<link rel="manifest" href="{reverse("manifest")}?scheme=dark"', body)
 
     def test_pages_cover_the_notch_and_declare_their_language(self):
         self.assertIn("viewport-fit=cover", self.body)
