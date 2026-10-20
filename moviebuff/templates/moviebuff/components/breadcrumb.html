@@ -14,7 +14,7 @@ must get the same page back, so it cannot vary by who arrived from where.
               the trail, so that a click anywhere on the words counts and a
               label too long for the line is cut — see app.css.
 {% endcomment %}
-<nav class="app-breadcrumb" aria-label="{% translate 'Breadcrumb' %}">
+<nav class="app-breadcrumb" id="app-breadcrumb" aria-label="{% translate 'Breadcrumb' %}">
     <div class="container">
         <ol class="breadcrumb mb-0">
             {% for crumb in crumbs %}

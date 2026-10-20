@@ -20,7 +20,7 @@ doing lately, and it is the only one a server that is not MovieBuff can fill.
     show_calendar — so is a calendar: it is built from somebody's shelves and
                     read in the country they set, and both of those are theirs
 {% endcomment %}
-<ul class="nav app-tabs mb-4">
+<ul class="nav app-tabs mb-4" id="tab-strip">
     <li class="nav-item">
         <a class="nav-link{% if active_tab == 'activity' %} active{% endif %}" href="?tab=activity"{% if active_tab == 'activity' %} aria-current="page"{% endif %}>
             <i class="bi bi-activity me-1" aria-hidden="true"></i>{% translate "Activity" %}

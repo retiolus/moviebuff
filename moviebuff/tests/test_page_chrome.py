@@ -8,12 +8,14 @@ that from coming back.
 
 import re
 from pathlib import Path
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
+from fedi.models import FediRemoteActor
 from lists.models import List, ListEntry
 from movies.models import Movie, Watched, Watchlist
 
@@ -112,6 +114,50 @@ class EveryPageTests(TestCase):
                     bar_entry_being_read(body),
                     f"{path} says {heading!r} twice",
                 )
+
+    def test_a_page_whose_tabs_open_in_place_marks_its_strip_and_panel_once(self):
+        # js/touch_navigation.js swaps #tab-panel for the next tab's and the
+        # strip with it; a page holding two of either would swap the wrong one.
+        self.client.force_login(self.user)
+        in_place = [
+            reverse("local_timeline"),
+            reverse("subscribed_timeline"),
+            reverse("network_timeline"),
+            reverse("actor", args=["alice"]),
+            reverse("actor", args=["alice"]) + "?tab=calendar",
+            reverse("followers", args=["alice"]),
+            reverse("following", args=["alice"]),
+        ]
+        for path in in_place:
+            with self.subTest(path=path):
+                body = self.client.get(path).content.decode()
+                self.assertEqual(body.count('id="tab-strip"'), 1)
+                self.assertEqual(body.count('id="tab-panel"'), 1)
+                self.assertLess(body.index('id="tab-strip"'), body.index('id="tab-panel"'))
+        # Settings are forms, and the push panel among them is set up on load.
+        body = self.client.get(reverse("settings")).content.decode()
+        self.assertNotIn('id="tab-panel"', body)
+
+    def test_an_account_elsewhere_has_a_panel_only_where_it_has_tabs(self):
+        self.client.force_login(self.user)
+        FediRemoteActor.objects.create(
+            id="https://catalogue.example/users/bob",
+            username="bob",
+            host="catalogue.example",
+            is_catalogue=True,
+            last_synced_at=timezone.now(),
+        )
+        FediRemoteActor.objects.create(
+            id="https://mamot.example/users/carol", username="carol", host="mamot.example"
+        )
+        with patch("fedi.views.sync_is_due", return_value=False):
+            shelves = self.client.get(reverse("remote_profile", args=["catalogue.example", "bob"]))
+            words_only = self.client.get(reverse("remote_profile", args=["mamot.example", "carol"]))
+        for response, panels in ((shelves, 1), (words_only, 0)):
+            with self.subTest(path=response.request["PATH_INFO"]):
+                body = response.content.decode()
+                self.assertEqual(body.count('id="tab-panel"'), panels)
+                self.assertEqual(body.count("<div"), body.count("</div>"))
 
     def test_the_landing_page_is_whole_for_the_guest_it_is_written_for(self):
         body = self.client.get(reverse("home")).content.decode()

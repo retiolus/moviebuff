@@ -20,8 +20,8 @@ way back anywhere on the site.
 {% block content %}
 {% comment %}The trail above and the lit tab below both say which list this
 is; the name is written out once here for whoever can see neither.{% endcomment %}
-<h1 class="visually-hidden">{% if active_tab == 'following' %}{% blocktranslate with name=profile_user.username %}Accounts @{{ name }} follows{% endblocktranslate %}{% else %}{% blocktranslate with name=profile_user.username %}Accounts following @{{ name }}{% endblocktranslate %}{% endif %}</h1>
-<ul class="nav app-tabs mb-4">
+<h1 class="visually-hidden" id="tab-heading">{% if active_tab == 'following' %}{% blocktranslate with name=profile_user.username %}Accounts @{{ name }} follows{% endblocktranslate %}{% else %}{% blocktranslate with name=profile_user.username %}Accounts following @{{ name }}{% endblocktranslate %}{% endif %}</h1>
+<ul class="nav app-tabs mb-4" id="tab-strip">
   <li class="nav-item">
     <a class="nav-link{% if active_tab == 'following' %} active{% endif %}"
        href="{% url 'following' profile_user.username %}"{% if active_tab == 'following' %} aria-current="page"{% endif %}>
@@ -36,6 +36,7 @@ is; the name is written out once here for whoever can see neither.{% endcomment 
   </li>
 </ul>
 
+<div id="tab-panel">
 <ul class="list-unstyled mb-4" role="list" data-infinite-list>
   {% if not rows %}
   <li class="text-secondary py-3">
@@ -57,4 +58,5 @@ is; the name is written out once here for whoever can see neither.{% endcomment 
   {% endif %}
   {% include 'fedi/components/follow_rows.html' %}
 </ul>
+</div>
 {% endblock %}

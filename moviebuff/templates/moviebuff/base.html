@@ -38,6 +38,23 @@ and without it the page stays light.{% endcomment %}{% with appearance=user.user
             dark.addEventListener('change', paint);
         })(document.documentElement);
     </script>
+    {% comment %}Which way the page comes in, when a slide across the tabs of
+    the last one opened it (js/touch_navigation.js). Here because the browser
+    asks before drawing, and a deferred script is not there yet to answer.
+    {% endcomment %}
+    <script>
+        window.addEventListener('pagereveal', function (event) {
+            var swipe = null;
+            try {
+                swipe = sessionStorage.getItem('mb-swipe');
+                sessionStorage.removeItem('mb-swipe');
+            } catch (err) {}
+            var cut = swipe ? swipe.indexOf(' ') : -1;
+            if (cut > 0 && swipe.slice(cut + 1) === location.href && event.viewTransition) {
+                event.viewTransition.types.add(swipe.slice(0, cut));
+            }
+        });
+    </script>
     {% block head_extra %}{% endblock %}
 </head>
 <body class="app-body">

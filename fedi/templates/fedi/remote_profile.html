@@ -77,6 +77,8 @@ so a tab left out by an undefined variable is one that appears the day somebody
 adds a variable of that name.{% endcomment %}
 {% include 'moviebuff/components/profile_tabs.html' with show_lists=False show_calendar=False %}
 
+<div id="tab-panel">
+
 {% if shelf.view == 'posters' %}
 {% comment %}A peer's shelves are drawn by the same include a member's are: one
 grid of posters, whoever's account it is. What is behind them differs — rows
@@ -122,6 +124,7 @@ read — and the account's whole feed when it is not.{% endcomment %}
   {% include 'moviebuff/partials/activity_feed.html' %}
 </div>
 {% endif %}
+</div>
 {% else %}
 {% comment %}An account that keeps no shelves has no tabs: only what it said
 here about a title, which the view has already narrowed to.{% endcomment %}

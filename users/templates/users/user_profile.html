@@ -13,7 +13,9 @@ already said.
 
 {% comment %}Only where it is read. The calendar is one tab of six, and its
 rules are no use to the five that draw a grid of posters.{% endcomment %}
-{% block head_extra %}{% if active_tab == 'calendar' %}<link href="{% static 'users/calendar.css' %}" rel="stylesheet">{% endif %}{% endblock %}
+{% comment %}Wherever the calendar is one of the tabs, and not only on it: a tab
+opened in place replaces the panel and leaves this head as it was.{% endcomment %}
+{% block head_extra %}{% if is_owner %}<link href="{% static 'users/calendar.css' %}" rel="stylesheet">{% endif %}{% endblock %}
 
 {% block content %}
 <header class="d-flex flex-wrap align-items-center gap-3 mb-3">
@@ -55,6 +57,8 @@ rules are no use to the five that draw a grid of posters.{% endcomment %}
 {% endif %}
 
 {% include 'moviebuff/components/profile_tabs.html' with show_lists=True show_calendar=is_owner %}
+
+<div id="tab-panel">
 
 {% if active_tab == 'activity' %}
 <div role="feed" data-infinite-list>
@@ -201,4 +205,5 @@ counted is the whole shelf, never the part of it being read.{% endcomment %}
 </p>
 {% endif %}
 {% endif %}
+</div>
 {% endblock %}

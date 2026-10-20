@@ -30,8 +30,8 @@ so the strip stays off and the page says what it holds instead.
 {% else %}
 {% comment %}The strip below says which of the three is being read, so the name
 of the page is here for whoever cannot see which tab is lit.{% endcomment %}
-<h1 class="visually-hidden">{% if scope == 'local' %}{% translate "This server" %}{% elif scope == 'network' %}{% translate "Every server" %}{% else %}{% translate "Accounts you follow" %}{% endif %}</h1>
-<ul class="nav app-tabs {% if scope == 'subscribed' %}mb-2{% else %}mb-4{% endif %}">
+<h1 class="visually-hidden" id="tab-heading">{% if scope == 'local' %}{% translate "This server" %}{% elif scope == 'network' %}{% translate "Every server" %}{% else %}{% translate "Accounts you follow" %}{% endif %}</h1>
+<ul class="nav app-tabs {% if scope == 'subscribed' %}mb-2{% else %}mb-4{% endif %}" id="tab-strip">
     {% comment %}
     A guest follows nobody, so of the three they are offered the two that hold
     only what was written for everyone.
@@ -59,6 +59,9 @@ of the page is here for whoever cannot see which tab is lit.{% endcomment %}
         </a>
     </li>
 </ul>
+{% endif %}
+
+<div id="tab-panel">
 {% comment %}
 Nobody follows themselves, so this feed is everyone but its reader. The switch
 puts them back into it, and stays where it was put — it is kept on the account,
@@ -83,7 +86,6 @@ a button that looks pressed, because what it says is a state.
     </button>
 </form>
 {% endif %}
-{% endif %}
 
 <div role="feed" data-infinite-list>
 {% if not activities %}
@@ -106,5 +108,6 @@ a button that looks pressed, because what it says is a state.
   </p>
 {% endif %}
 {% include 'moviebuff/partials/activity_feed.html' %}
+</div>
 </div>
 {% endblock %}

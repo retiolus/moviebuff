@@ -104,8 +104,11 @@ class CalendarTabTests(TestCase):
 
         self.assertEqual(second.context["calendar"]["entries"][0]["repeats_day"], False)
 
-    def test_the_calendar_stylesheet_is_asked_for_only_on_this_tab(self):
-        self.assertContains(self._page(), "users/calendar.css")
+    def test_the_calendar_stylesheet_comes_with_every_page_that_offers_the_tab(self):
+        User.objects.create_user(username="bob", password="pw")
+
+        # Opened in place from another tab, the calendar keeps the head it found.
+        self.assertContains(self.client.get(reverse("actor", args=["alice"])), "users/calendar.css")
         self.assertNotContains(
-            self.client.get(reverse("actor", args=["alice"])), "users/calendar.css"
+            self.client.get(reverse("actor", args=["bob"])), "users/calendar.css"
         )

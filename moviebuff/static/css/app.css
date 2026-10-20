@@ -2140,7 +2140,61 @@ button.standing-chip:hover .state-badge,
     @view-transition { navigation: auto; }
 }
 
+/* A tab slid towards the right reaches past the edge of the screen, and a phone
+   answers anything past its edge by widening the page: the fixed bars would
+   stretch with it and move under a finger that is only changing tabs. The body
+   does the clipping, because set on the body alone the rule is handed up to
+   the window, which Chrome on Android widens all the same; the root taking it
+   is what leaves the body its own. Clipped, not hidden, so neither becomes a
+   scroller and the window still scrolls the page. */
+html,
+.app-body { overflow-x: clip; }
+
+/* Bootstrap holds the page still behind a dialog by hiding the body's overflow,
+   which only reaches the window while the root leaves it alone: the root has
+   to take it itself. */
+html:has(> body.modal-open) { overflow: hidden; }
+
 .app-navbar { view-transition-name: app-navbar; }
 .app-tabbar { view-transition-name: app-tabbar; }
 
 ::view-transition-group(root) { animation-duration: 0.18s; }
+
+/* A page opened by sliding across a strip of tabs comes in from the side the
+   finger pushed towards, so the content seems to have been moved and not
+   replaced. The direction is set by js/touch_navigation.js. */
+html:active-view-transition-type(swipe-next)::view-transition-old(root) {
+    animation: 0.2s ease-in both app-page-out-left;
+}
+
+html:active-view-transition-type(swipe-next)::view-transition-new(root) {
+    animation: 0.2s ease-out both app-page-in-right;
+}
+
+html:active-view-transition-type(swipe-previous)::view-transition-old(root) {
+    animation: 0.2s ease-in both app-page-out-right;
+}
+
+html:active-view-transition-type(swipe-previous)::view-transition-new(root) {
+    animation: 0.2s ease-out both app-page-in-left;
+}
+
+@keyframes app-page-out-left { to { opacity: 0; transform: translateX(-30%); } }
+@keyframes app-page-out-right { to { opacity: 0; transform: translateX(30%); } }
+@keyframes app-page-in-right { from { opacity: 0; transform: translateX(30%); } }
+@keyframes app-page-in-left { from { opacity: 0; transform: translateX(-30%); } }
+
+/* Shown under the strip while a tab opened in place is still on its way. It
+   takes no room, so the panel that arrives does not push anything, and it
+   fades in late enough that a tab which comes quickly never shows it. */
+.app-tab-wait {
+    position: relative;
+    height: 0;
+    text-align: center;
+    color: var(--mb-ink-muted);
+    animation: app-tab-wait-in 0.2s 0.15s both;
+}
+
+.app-tab-wait .spinner-border { margin-top: 1.5rem; }
+
+@keyframes app-tab-wait-in { from { opacity: 0; } }

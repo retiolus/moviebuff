@@ -165,7 +165,8 @@ A viewing logged here is an ordinary post — it travels, and it stays yours.
   of the page render.
 - **Installs like an app.** A web app manifest and a service worker, so it opens
   full screen from a phone's home screen and says something useful offline.
-  On a phone, touching the lit entry of the bottom bar scrolls back to the top.
+  On a phone, a sideways swipe moves between the tabs at the top of a page,
+  and touching the lit entry of the bottom bar scrolls back to the top.
 - **English and French**, chosen per account.
 - **Light or dark**, chosen per account or following the device, and every
   colour, corner and shadow read from one theme file another look can replace
