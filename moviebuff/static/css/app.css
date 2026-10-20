@@ -2127,3 +2127,20 @@ button.standing-chip:hover .state-badge,
     .feed-switch-track,
     .feed-switch-thumb { transition: none; }
 }
+
+/* Moving from one page to the next. Every page is a full load, and a phone
+   shows the blank between two of them as a flash; where the browser can hold
+   the old page until the new one is drawn, it fades one into the other
+   instead, and where it cannot, nothing changes.
+
+   The two bars are named so that they are carried across as they are rather
+   than faded with the page: they are the same on both sides, and chrome that
+   blinks on every tap reads as a page that reloaded. */
+@media (prefers-reduced-motion: no-preference) {
+    @view-transition { navigation: auto; }
+}
+
+.app-navbar { view-transition-name: app-navbar; }
+.app-tabbar { view-transition-name: app-tabbar; }
+
+::view-transition-group(root) { animation-duration: 0.18s; }
