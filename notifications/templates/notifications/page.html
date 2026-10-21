@@ -16,18 +16,17 @@ of coming here.
 
 {% block head_extra %}<link href="{% static 'notifications/notifications.css' %}" rel="stylesheet">{% endblock %}
 
-{% comment %}The same poll the bar already makes, asked to bring one thing more:
-whether anything has landed under the reader since they opened this. One request
-rather than two, because a page that polls twice for one answer is a page that
-polls twice.{% endcomment %}
-{% block badge_poll_url %}{% url 'notification_count' %}?on=list&amp;kind={{ chosen }}{% endblock %}
+{% comment %}Drawn in the panel instead, below.{% endcomment %}
+{% block badge_poll %}{% endblock %}
 
 {% block content %}
 <h1 class="h4 mb-3">{% translate "Notifications" %}</h1>
 
 {% comment %}Links and not a form: each filter is a page of its own with an
-address of its own, so one can be shared, bookmarked and gone back to.{% endcomment %}
-<ul class="nav nav-pills gap-1 mb-4 notif-filters" aria-label="{% translate 'Filter notifications' %}">
+address of its own, so one can be shared, bookmarked and gone back to. Drawn as
+the strip of tabs every other page has, and opened in place the same way
+(js/touch_navigation.js).{% endcomment %}
+<ul class="nav app-tabs mb-4" id="tab-strip" aria-label="{% translate 'Filter notifications' %}">
     {% for entry in filters %}
     <li class="nav-item">
         <a class="nav-link{% if entry.key == chosen %} active{% endif %}"
@@ -38,6 +37,17 @@ address of its own, so one can be shared, bookmarked and gone back to.{% endcomm
     </li>
     {% endfor %}
 </ul>
+
+<div id="tab-panel">
+{% comment %}The same poll the bar makes everywhere else, asked to bring one
+thing more: whether anything has landed under the reader since they opened this.
+One request rather than two, because a page that polls twice for one answer is a
+page that polls twice. In the panel, so that a filter opened in place brings the
+poll that asks after it.{% endcomment %}
+<span class="visually-hidden" aria-hidden="true"
+      hx-get="{% url 'notification_count' %}?on=list&amp;kind={{ chosen }}"
+      hx-trigger="every 45s [document.visibilityState === 'visible']"
+      hx-swap="none"></span>
 
 {% if not lines %}
 <p class="text-secondary">
@@ -55,4 +65,5 @@ address of its own, so one can be shared, bookmarked and gone back to.{% endcomm
 <ul class="list-unstyled notif-list" data-infinite-list>
     {% include 'notifications/partials/lines.html' %}
 </ul>
+</div>
 {% endblock %}

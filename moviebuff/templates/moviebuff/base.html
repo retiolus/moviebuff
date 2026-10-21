@@ -101,14 +101,16 @@ and without it the page stays light.{% endcomment %}{% with appearance=user.user
     counts by their ids rather than being swapped in here, which is why nothing
     is swapped at this element at all.
 
-    The address is a block so that a page which has more to refresh than the
-    count can say so; see the notifications page, which also asks whether
-    anything has arrived under the reader.
+    A block so that a page which has more to refresh than the count can draw
+    its own; see the notifications page, which also asks whether anything has
+    arrived under the reader, from inside the panel a filter replaces.
     {% endcomment %}
+    {% block badge_poll %}
     <span class="visually-hidden" aria-hidden="true"
-          hx-get="{% block badge_poll_url %}{% url 'notification_count' %}{% endblock %}"
+          hx-get="{% url 'notification_count' %}"
           hx-trigger="every 45s [document.visibilityState === 'visible']"
           hx-swap="none"></span>
+    {% endblock %}
     {% endif %}
 
     {# Cleared of the fixed bar, which is otherwise what the first toast covers. #}

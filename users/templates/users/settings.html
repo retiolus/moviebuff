@@ -7,7 +7,7 @@
 <h1 class="h3 mb-4">{% translate "Settings" %}</h1>
 
 {# Messages are toasted by base.html; printing them again here showed each one twice. #}
-<ul class="nav app-tabs mb-4">
+<ul class="nav app-tabs mb-4" id="tab-strip">
   <li class="nav-item"><a class="nav-link{% if tab == 'account' %} active{% endif %}" href="?tab=account"{% if tab == 'account' %} aria-current="page"{% endif %}>{% translate "Account" %}</a></li>
   <li class="nav-item"><a class="nav-link{% if tab == 'federation' %} active{% endif %}" href="?tab=federation"{% if tab == 'federation' %} aria-current="page"{% endif %}>{% translate "Federation" %}</a></li>
   <li class="nav-item"><a class="nav-link{% if tab == 'notifications' %} active{% endif %}" href="?tab=notifications"{% if tab == 'notifications' %} aria-current="page"{% endif %}>{% translate "Notifications" %}</a></li>
@@ -16,7 +16,7 @@
   <li class="nav-item"><a class="nav-link{% if tab == 'privacy' %} active{% endif %}" href="?tab=privacy"{% if tab == 'privacy' %} aria-current="page"{% endif %}>{% translate "Privacy" %}</a></li>
 </ul>
 
-<div class="col-lg-7">
+<div class="col-lg-7" id="tab-panel">
 {% if tab == 'account' %}
 <form method="post">
   {% csrf_token %}

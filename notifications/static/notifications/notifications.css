@@ -236,10 +236,6 @@
     padding-top: 0.75rem;
 }
 
-.notif-filters { flex-wrap: wrap; }
-
-.notif-filters .nav-link { border-radius: var(--mb-radius-pill); }
-
 /* What arrived while the page was being read, offered rather than inserted.
    Empty and taking no room until there is something: a list that grows under
    the eye moves everything the reader was looking at. */

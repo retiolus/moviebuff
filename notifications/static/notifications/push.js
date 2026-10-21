@@ -29,7 +29,10 @@
         'PushManager' in window &&
         'Notification' in window;
 
+    var shown = null;
+
     function show(name) {
+        shown = name;
         Array.prototype.forEach.call(document.querySelectorAll('[data-push-state]'), function (el) {
             el.hidden = el.dataset.pushState !== name;
         });
@@ -143,6 +146,15 @@
             button.disabled = false;
         });
     }
+
+    /* A settings tab opened in place brings the panel back as it is written,
+     * every state hidden: it is shown again what was already found out. */
+    document.addEventListener('htmx:load', function () {
+        if (shown) {
+            show(shown);
+        }
+        offer(possible);
+    });
 
     if (!possible) {
         show('unsupported');

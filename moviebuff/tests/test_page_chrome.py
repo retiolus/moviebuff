@@ -127,6 +127,10 @@ class EveryPageTests(TestCase):
             reverse("actor", args=["alice"]) + "?tab=calendar",
             reverse("followers", args=["alice"]),
             reverse("following", args=["alice"]),
+            reverse("notifications"),
+            reverse("notifications") + "?kind=mention",
+            reverse("settings"),
+            reverse("settings") + "?tab=notifications",
         ]
         for path in in_place:
             with self.subTest(path=path):
@@ -134,9 +138,6 @@ class EveryPageTests(TestCase):
                 self.assertEqual(body.count('id="tab-strip"'), 1)
                 self.assertEqual(body.count('id="tab-panel"'), 1)
                 self.assertLess(body.index('id="tab-strip"'), body.index('id="tab-panel"'))
-        # Settings are forms, and the push panel among them is set up on load.
-        body = self.client.get(reverse("settings")).content.decode()
-        self.assertNotIn('id="tab-panel"', body)
 
     def test_an_account_elsewhere_has_a_panel_only_where_it_has_tabs(self):
         self.client.force_login(self.user)
