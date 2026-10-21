@@ -138,8 +138,15 @@
             return field.checked !== field.defaultChecked;
         }
         if (field.tagName === 'SELECT') {
-            return Array.prototype.some.call(field.options, function (option) {
-                return option.selected !== option.defaultSelected;
+            var options = Array.prototype.slice.call(field.options);
+            /* A single choice with no option marked arrives on its first one,
+               which is "any" on a shelf's filters: read as a change, it held
+               every shelf still. */
+            var marked = field.multiple || options.some(function (option) {
+                return option.defaultSelected;
+            });
+            return options.some(function (option, index) {
+                return option.selected !== (marked ? option.defaultSelected : index === 0);
             });
         }
         return field.type !== 'hidden' && field.value !== field.defaultValue;
