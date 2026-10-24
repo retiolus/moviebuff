@@ -11,9 +11,7 @@ from __future__ import annotations
 
 import base64
 import binascii
-from urllib.parse import urlparse
 
-from django.conf import settings
 from django.db import transaction
 from django.http import HttpRequest
 from django.utils import timezone
@@ -23,9 +21,12 @@ from .utils import (
     HttpSignatureError,
     actor_spellings,
     check_signature_date,
+    files_under,
     key_signed,
     parse_signature_header,
     same_actor,
+    signed_host_spellings,
+    signed_string,
 )
 
 # What a signed GET has to have signed for it to say who is asking: the request
@@ -81,18 +82,6 @@ def forget_keys(actor_id: str) -> None:
     FediRemoteKey.objects.filter(owner__in=actor_spellings(actor_id)).delete()
 
 
-def files_under(key_id: str, owner: str) -> bool:
-    """Whether ``key_id`` is filed under the address of ``owner``.
-
-    As a fragment of it (``…/users/bob#main-key``) or a path below it
-    (``…/users/bob/main-key``): every server on the Fediverse files a key one of
-    those two ways, and a key filed anywhere else could be anybody's.
-    """
-    bare = owner.rstrip("/")
-    filed = key_id.split("#", 1)[0].rstrip("/")
-    return filed == bare or filed.startswith(f"{bare}/")
-
-
 def stored_key(key_id: str) -> FediRemoteKey | None:
     """Return the key held under ``key_id``, if one is."""
     return FediRemoteKey.objects.filter(key_id=key_id).first() if key_id else None
@@ -126,24 +115,14 @@ def signer_of(request: HttpRequest) -> str | None:
     if key is None or not signature:
         return None
     targets = dict.fromkeys([request.get_full_path(), request.path])
-    candidates = [_signed_string(request, covered, target) for target in targets]
-    if not key_signed(key.public_key_pem, signature, [c for c in candidates if c]):
+    try:
+        candidates = [
+            signed_string(request, covered, target=target, host=host)
+            for target in targets
+            for host in signed_host_spellings()
+        ]
+    except HttpSignatureError:
+        return None
+    if not key_signed(key.public_key_pem, signature, candidates):
         return None
     return key.owner
-
-
-def _signed_string(request, covered, target: str) -> str | None:
-    """Return the string a GET to ``target`` signed over ``covered``, if it can be built."""
-    host = urlparse(settings.ACTIVITYPUB_DOMAIN).netloc
-    parts = []
-    for name in covered:
-        if name == "(request-target)":
-            value = f"{request.method.lower()} {target}"
-        elif name == "host":
-            value = host
-        else:
-            value = request.headers.get(name)
-            if value is None:
-                return None
-        parts.append(f"{name}: {value}")
-    return "\n".join(parts)

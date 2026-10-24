@@ -10,6 +10,7 @@ from fedi.actors.services import create_following
 from fedi.models import FediActivity, FediBlock, FediFollower, FediFollowing
 from fedi.services.profiles import blocks, lift_block, record_block
 from fedi.tasks import process_inbox_activity
+from fedi.tests.fakes import A_SIGNATURE
 from fedi.views import inbox
 
 BOB = "https://remote.example/users/bob"
@@ -45,7 +46,7 @@ class BlockTests(TestCase):
             "/users/alice/inbox",
             json.dumps(activity),
             content_type=AP_CT,
-            HTTP_SIGNATURE="sig",
+            HTTP_SIGNATURE=A_SIGNATURE,
         )
         with (
             patch("fedi.tasks.verify_http_signature") as verify,

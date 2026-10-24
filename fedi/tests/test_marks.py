@@ -8,6 +8,7 @@ from django.test import RequestFactory, TestCase, override_settings
 
 from fedi.models import FediActivity, FediInboxActivity, FediLike, FediShare
 from fedi.tasks import process_inbox_activity
+from fedi.tests.fakes import A_SIGNATURE
 
 NOTE_UUID = "a802a9c8-5b26-4b5f-bd4c-326be0a42a02"
 NOTE_ID = f"https://example.com/notes/{NOTE_UUID}"
@@ -36,7 +37,7 @@ class MarkTests(TestCase):
         record = FediInboxActivity.objects.create(
             actor=self.actor,
             body=json.dumps(activity),
-            headers={"Signature": "sig"},
+            headers={"Signature": A_SIGNATURE},
             method="POST",
             path="/inbox",
         )

@@ -25,7 +25,7 @@ from fedi.selectors import approvals_of, follow_panel
 from fedi.services.profiles import record_block
 from fedi.services.remote_sync import actor_defaults
 from fedi.tasks import deliver_activity, process_inbox_activity
-from fedi.tests.fakes import actor_response, resolving_publicly
+from fedi.tests.fakes import A_SIGNATURE, actor_response, resolving_publicly
 from fedi.utils import save_activity
 from notifications.models import Notification
 from notifications.tests.harness import a_member
@@ -48,7 +48,7 @@ class ARemoteFollowerAsksTests(TestCase):
         record = FediInboxActivity.objects.create(
             actor=self.actor,
             body=json.dumps(activity),
-            headers={"Signature": "sig"},
+            headers={"Signature": A_SIGNATURE},
             method="POST",
             path="/inbox",
         )

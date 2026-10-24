@@ -258,7 +258,21 @@ Outgoing:
 | `Like`, `Announce`, `Undo` | a post is liked or boosted, or the mark is taken back (§7.12) |
 | `Update` of the actor | a profile is edited |
 | `Block` | a member blocks an account |
-| `Delete` of the actor | an account is erased — one activity naming the person, to every inbox holding their posts, never one withdrawal per post |
+| `Delete` of the actor | an account is erased — one activity naming the person, to every follower's inbox, never one withdrawal per post |
+
+A delivery's signature has to cover `(request-target)`, `digest` and `date`, and
+a `host` it covers is ours, whatever the request says it was sent to. The key is
+read where its `keyId` says it lives: at the actor's own address
+(`…/users/bob#main-key`), or published apart from it (`…/users/bob/main-key`, as
+GoToSocial does) by a document naming the actor it belongs to, whose own document
+has to carry the same key — which GoToSocial shows only to a signed request, so
+its deliveries are read once this server signs its fetches. A key held for an
+account its server no longer serves (`404`, `410`) still reads that account's
+goodbye. RSA keys only, up to 4096 bits. The `Date` is weighed against when the
+delivery arrived, not when a worker got to it. A signature in a scheme not read
+here (RFC 9421 alone) is turned away with `401` at the door, nothing stored, so a
+sender that tries it first falls back on draft-cavage rather than believing it
+was heard.
 
 Incoming, after the HTTP signature and digest are verified and never before:
 

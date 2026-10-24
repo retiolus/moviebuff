@@ -1,4 +1,5 @@
 import base64
+import binascii
 import hashlib
 import ipaddress
 import json
@@ -24,6 +25,7 @@ from django.conf import settings
 from django.core.cache import cache
 from django.core.exceptions import ImproperlyConfigured
 from django.db import IntegrityError, transaction
+from django.http import HttpRequest
 from django.urls import reverse
 
 from moviebuff import dialling
@@ -31,7 +33,7 @@ from moviebuff.logs import log_evt
 from movies.models import Movie
 
 from .audience import AS_PUBLIC, Visibility
-from .models import FediActivity, FediDelivery, FediFollower
+from .models import FediActivity, FediDelivery, FediFollower, FediRemoteKey
 
 AP_MEDIA_TYPE = 'application/ld+json; profile="https://www.w3.org/ns/activitystreams"'
 
@@ -98,6 +100,18 @@ def same_actor(one: str | None, other: str | None) -> bool:
     if not one or not other:
         return False
     return one.rstrip("/") == other.rstrip("/")
+
+
+def files_under(key_id: str, owner: str) -> bool:
+    """Whether ``key_id`` is filed under the address of ``owner``.
+
+    As a fragment of it (``…/users/bob#main-key``) or a path below it
+    (``…/users/bob/main-key``): every server on the Fediverse files a key one of
+    those two ways, and a key filed anywhere else could be anybody's.
+    """
+    bare = owner.rstrip("/")
+    filed = key_id.split("#", 1)[0].rstrip("/")
+    return filed == bare or filed.startswith(f"{bare}/")
 
 
 def actor_spellings(actor_id: str) -> set[str]:
@@ -836,12 +850,38 @@ def cached_actor(actor_id: str, *, refresh: bool = False) -> tuple[dict, bool]:
     return actor_data, False
 
 
-def _signed_string(request, headers_list, *, content_type: str | None = None) -> str:
-    """Return the string a signature covers (draft-cavage-12 §2.3)."""
+def signed_host_spellings() -> list[str]:
+    """Return how a peer may have written our host in what it signed.
+
+    Ours, whatever the request says it was sent to: a signature made for another
+    server must not be good here. Lower-cased, and with its port and without it
+    when the port is not the default one, since servers differ on keeping it.
+    """
+    parsed = urlparse(settings.ACTIVITYPUB_DOMAIN)
+    hostname = (parsed.hostname or "").lower()
+    if parsed.port and parsed.port != {"https": 443, "http": 80}.get(parsed.scheme):
+        return [f"{hostname}:{parsed.port}", hostname]
+    return [hostname]
+
+
+def signed_string(
+    request: HttpRequest,
+    headers_list: list[str],
+    *,
+    host: str,
+    content_type: str | None = None,
+    target: str | None = None,
+) -> str:
+    """Return the string a signature over ``headers_list`` covers (draft-cavage-12 §2.3).
+
+    ``target`` is the path the request line is read with, its own by default.
+    """
     parts = []
     for header in headers_list:
         if header == "(request-target)":
-            value = f"{request.method.lower()} {request.get_full_path()}"
+            value = f"{request.method.lower()} {target or request.get_full_path()}"
+        elif header == "host":
+            value = host
         elif header == "content-type" and content_type is not None:
             value = content_type
         else:
@@ -859,16 +899,21 @@ def _signed_string_candidates(request, headers_list) -> list[str]:
     ActivityStreams 2.0 §3.1 makes UTF-8 the default, so both readings are
     honest and both are tried.
     """
-    candidates = [_signed_string(request, headers_list)]
+    content_types = [None]
     content_type = request.headers.get("Content-Type", "")
     if "content-type" in headers_list and "charset=" in content_type.lower():
-        without_charset = "; ".join(
-            part.strip()
-            for part in content_type.split(";")
-            if not part.strip().lower().startswith("charset=")
+        content_types.append(
+            "; ".join(
+                part.strip()
+                for part in content_type.split(";")
+                if not part.strip().lower().startswith("charset=")
+            )
         )
-        candidates.append(_signed_string(request, headers_list, content_type=without_charset))
-    return candidates
+    return [
+        signed_string(request, headers_list, content_type=kind, host=host)
+        for host in signed_host_spellings()
+        for kind in content_types
+    ]
 
 
 # The largest key a signature is checked against: past it, checking costs more
@@ -910,73 +955,129 @@ def key_signed(pem: str | None, signature: bytes, candidates: list[str]) -> bool
     return False
 
 
-def verify_http_signature(request) -> tuple[dict, str]:
-    """Verify the HTTP signature of an incoming request.
+# What a delivery has to have signed: the request, so it cannot be replayed at
+# another address; the body, through its digest; and the date, so it cannot be
+# replayed later.
+SIGNED_POST_HEADERS = frozenset({"(request-target)", "digest", "date"})
 
-    Returns the remote actor JSON and ``keyId`` on success.
+
+def verify_http_signature(
+    request: HttpRequest, *, received_at: datetime | None = None
+) -> tuple[dict, str]:
+    """Verify the HTTP signature of a delivery, and return its signer's actor and ``keyId``.
+
+    Out of band only — this fetches the signer's key when it is not held. The
+    ``Date`` is weighed against ``received_at`` when given: a delivery that
+    waited in our queue was not late when it arrived.
     """
     sig_header = request.headers.get("Signature")
     if not sig_header:
         raise HttpSignatureError("Missing Signature header")
     params = parse_signature_header(sig_header)
     key_id = params.get("keyId")
-    headers_list = params.get("headers", "").split()
+    headers_list = params.get("headers", "date").lower().split()
     signature_b64 = params.get("signature")
-    if not key_id or not headers_list or not signature_b64:
+    if not key_id or not signature_b64:
         raise HttpSignatureError("Invalid Signature header")
-
+    if not SIGNED_POST_HEADERS <= set(headers_list):
+        raise HttpSignatureError("Signature leaves the request, its digest or its date out")
+    try:
+        signature = base64.b64decode(signature_b64, validate=True)
+    except (binascii.Error, ValueError) as exc:
+        raise HttpSignatureError("Invalid signature encoding") from exc
     candidates = _signed_string_candidates(request, headers_list)
-    signature = base64.b64decode(signature_b64)
 
-    actor_id = key_id.split("#", 1)[0]
-    actor_data, from_cache = cached_actor(actor_id)
-    # A document may only answer for the address it was fetched from. Anyone can
-    # run a server and serve, at their own address, a document carrying their own
-    # key under somebody else's `id` — and every reader of what comes back takes
-    # that `id` for who signed. Where the document was fetched from is the one
-    # thing about it a stranger cannot choose, so that is what decides.
-    if not same_actor(actor_data.get("id"), actor_id):
-        log_evt(
-            "signature.actor.disowned",
-            remote_actor=actor_id,
-            key_id=key_id,
-            claimed=actor_data.get("id"),
-        )
-        raise HttpSignatureError(f"Actor {actor_id} answers for {actor_data.get('id')}")
-    if not (actor_data.get("publicKey") or {}).get("publicKeyPem"):
-        raise HttpSignatureError("No public key")
-
+    try:
+        actor_data, from_cache = _signing_actor(key_id)
+    except HttpSignatureError as exc:
+        actor_data = _held_for_the_gone(key_id) if exc.status in (404, 410) else None
+        if actor_data is None:
+            raise
+        from_cache = False
     if not _key_signed(actor_data, signature, candidates):
         # A key rotated since we cached it fails exactly like a forgery does.
         # Give the peer's current one a chance before calling it one.
         if not from_cache:
             raise HttpSignatureError("Bad signature")
-        actor_data, _ = cached_actor(actor_id, refresh=True)
-        if not same_actor(actor_data.get("id"), actor_id):
-            raise HttpSignatureError(f"Actor {actor_id} answers for {actor_data.get('id')}")
+        actor_data, _ = _signing_actor(key_id, refresh=True)
         if not _key_signed(actor_data, signature, candidates):
             raise HttpSignatureError("Bad signature")
-        log_evt("signature.key.rotated", remote_actor=actor_id, key_id=key_id)
+        log_evt("signature.key.rotated", remote_actor=actor_data.get("id"), key_id=key_id)
 
     digest_header = request.headers.get("Digest")
     if not digest_header:
         raise HttpSignatureError("Missing Digest header")
     body_digest = base64.b64encode(hashlib.sha256(request.body).digest()).decode()
-    expected = f"SHA-256={body_digest}"
-    digest_ok = digest_header == expected
-    if not digest_ok:
+    if digest_header != f"SHA-256={body_digest}":
         raise HttpSignatureError("Bad digest")
 
-    check_signature_date(request.headers.get("Date"))
+    check_signature_date(request.headers.get("Date"), now=received_at)
     return actor_data, key_id
+
+
+def _signing_actor(key_id: str, *, refresh: bool = False) -> tuple[dict, bool]:
+    """Return the actor that publishes ``key_id``, and whether it came from the cache.
+
+    The key is read where its id says it lives and has to be filed under its
+    owner's address; read anywhere but at that address, it also has to call itself
+    by that id. A document may only answer for the address it was fetched from —
+    anyone can serve their own key under somebody else's ``id`` — so where the key
+    was read from decides whose it is. A server that publishes its keys apart from
+    its actors (``…/users/bob/main-key``) answers there for an actor it names,
+    whose own document then has to carry the same key.
+    """
+    key_url = key_id.split("#", 1)[0]
+    document, from_cache = cached_actor(key_url, refresh=refresh)
+    owner = document.get("id")
+    key = document.get("publicKey")
+    if not isinstance(owner, str) or not isinstance(key, dict):
+        raise HttpSignatureError("No public key")
+    if not isinstance(key.get("publicKeyPem"), str) or not key["publicKeyPem"]:
+        raise HttpSignatureError("No public key")
+    # Read at its owner's own address, where it was read says whose it is, however
+    # the key calls itself — servers name it without the fragment, or not at all.
+    # Published apart from its owner, it has to answer to the id it was asked by.
+    at_home = same_actor(owner, key_url)
+    names_it = at_home or key.get("id") == key_id
+    if not (owner and files_under(key_id, owner) and names_it):
+        log_evt("signature.actor.disowned", remote_actor=key_url, key_id=key_id, claimed=owner)
+        raise HttpSignatureError(f"Key {key_id} answers for {owner}")
+    claimed = key.get("owner")
+    if isinstance(claimed, dict):
+        claimed = claimed.get("id")
+    if claimed is not None and not (isinstance(claimed, str) and same_actor(claimed, owner)):
+        raise HttpSignatureError(f"Key {key_id} is said to belong to {claimed}")
+    if at_home:
+        return document, from_cache
+    actor_data, actor_cached = cached_actor(owner, refresh=refresh)
+    published = actor_data.get("publicKey")
+    published = published.get("publicKeyPem") if isinstance(published, dict) else None
+    if not same_actor(actor_data.get("id"), owner) or published != key["publicKeyPem"]:
+        raise HttpSignatureError(f"Actor {owner} does not publish key {key_id}")
+    return actor_data, from_cache and actor_cached
+
+
+def _held_for_the_gone(key_id: str) -> dict | None:
+    """Return the key held for an actor its server no longer serves, as its document had it.
+
+    An account erased elsewhere says goodbye signed by a key its server has just
+    stopped publishing: the copy kept here is what lets the goodbye be read.
+    """
+    held = FediRemoteKey.objects.filter(key_id=key_id).first()
+    if held is None:
+        return None
+    return {
+        "id": held.owner,
+        "publicKey": {"id": key_id, "owner": held.owner, "publicKeyPem": held.public_key_pem},
+    }
 
 
 # How far a signed request's Date may stand from our clock, either way.
 SIGNATURE_DATE_SKEW_S = 300
 
 
-def check_signature_date(date_header: str | None) -> None:
-    """Refuse a signed request dated too far from now: it may be one replayed."""
+def check_signature_date(date_header: str | None, *, now: datetime | None = None) -> None:
+    """Refuse a signed request dated too far from ``now``: it may be one replayed."""
     if not date_header:
         raise HttpSignatureError("Missing Date header")
     try:
@@ -987,7 +1088,7 @@ def check_signature_date(date_header: str | None) -> None:
         raise HttpSignatureError("Invalid Date header")
     if parsed_date.tzinfo is None:
         parsed_date = parsed_date.replace(tzinfo=UTC)
-    if abs((datetime.now(UTC) - parsed_date).total_seconds()) > SIGNATURE_DATE_SKEW_S:
+    if abs(((now or datetime.now(UTC)) - parsed_date).total_seconds()) > SIGNATURE_DATE_SKEW_S:
         raise HttpSignatureError("Date header out of range")
 
 

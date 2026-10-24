@@ -5,6 +5,7 @@ bounded stream, so a mock that only knows how to `.json()` is not enough.
 """
 
 import base64
+import hashlib
 import json
 import socket
 from email.utils import formatdate
@@ -16,6 +17,10 @@ from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
 # Any address that is neither private nor loopback will do.
 A_PUBLIC_ADDRESS = "93.184.216.34"
+
+# What a delivery carries when the test stands in for its verification: shaped
+# like a signature, since the inbox turns away one it cannot read at all.
+A_SIGNATURE = 'keyId="https://remote.example/users/bob#main-key",signature="c2ln"'
 
 
 def actor_response(document):
@@ -82,21 +87,39 @@ class APeer:
         ``signature`` replaces the signature itself.
         """
         values = {"host": host, "date": formatdate(usegmt=True), **sent}
-        lines = []
-        for name in covered.split():
-            value = f"get {target}" if name == "(request-target)" else values[name]
-            lines.append(f"{name}: {value}")
+        return {
+            "HTTP_ACCEPT": "application/activity+json",
+            "HTTP_DATE": values["date"],
+            "HTTP_SIGNATURE": self._signature(f"get {target}", covered, values),
+        }
+
+    def delivers(
+        self, path, body, *, covered="(request-target) host date digest", key_id=None, **sent
+    ):
+        """Return the headers a delivery of ``body`` to ``path`` carries, signed as asked."""
+        digest = "SHA-256=" + base64.b64encode(hashlib.sha256(body).digest()).decode()
+        values = {"host": "example.com", "date": formatdate(usegmt=True), "digest": digest, **sent}
+        return {
+            "Host": values["host"],
+            "Date": values["date"],
+            "Digest": digest,
+            "Content-Type": "application/activity+json",
+            "Signature": self._signature(f"post {path}", covered, values, key_id=key_id),
+        }
+
+    def _signature(self, request_target, covered, values, *, key_id=None):
+        """Return the ``Signature`` header over ``covered``, or the one ``values`` stands in."""
+        lines = [
+            f"{name}: {request_target if name == '(request-target)' else values[name]}"
+            for name in covered.split()
+        ]
         signature = (
-            sent.get("signature")
+            values.get("signature")
             or base64.b64encode(
                 _a_key().sign("\n".join(lines).encode(), padding.PKCS1v15(), hashes.SHA256())
             ).decode()
         )
-        return {
-            "HTTP_ACCEPT": "application/activity+json",
-            "HTTP_DATE": values["date"],
-            "HTTP_SIGNATURE": (
-                f'keyId="{self.key_id}",algorithm="rsa-sha256",'
-                f'headers="{covered}",signature="{signature}"'
-            ),
-        }
+        return (
+            f'keyId="{key_id or self.key_id}",algorithm="rsa-sha256",'
+            f'headers="{covered}",signature="{signature}"'
+        )

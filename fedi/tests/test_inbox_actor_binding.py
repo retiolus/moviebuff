@@ -53,7 +53,7 @@ class InboxActorBindingTests(TestCase):
             "/users/alice/inbox",
             json.dumps(activity),
             content_type=AP_CT,
-            HTTP_SIGNATURE="sig",
+            HTTP_SIGNATURE=f'keyId="{signed_by}#main-key",signature="c2ln"',
         )
         with (
             patch("fedi.tasks.verify_http_signature") as verify,

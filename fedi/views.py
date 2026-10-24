@@ -134,6 +134,7 @@ from .tasks import (
 from .utils import (
     absolute_url,
     normalize_ap_id,
+    parse_signature_header,
     sanitize_remote_html,
     wants_activitypub,
 )
@@ -2294,7 +2295,10 @@ def _inbox_refusal(request):
     ip = client_address(request)
     if not within_budget("fedi:inbox", ip, settings.FEDI_INBOX_RATELIMIT):
         return HttpResponse(status=429)
-    if "Signature" not in request.headers:
+    if "keyId" not in parse_signature_header(request.headers.get("Signature", "")):
+        # A signature in a scheme this server does not read is no signature: a
+        # sender trying the newer one first falls back on a 401, and never on
+        # a delivery taken and then dropped.
         return HttpResponse(status=401)
     try:
         json.loads(request.body)

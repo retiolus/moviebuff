@@ -14,6 +14,7 @@ from django.urls import reverse
 
 from fedi.models import FediActivity, FediReply
 from fedi.tasks import process_inbox_activity
+from fedi.tests.fakes import A_SIGNATURE
 from fedi.views import inbox
 
 AP_CT = 'application/ld+json; profile="https://www.w3.org/ns/activitystreams"'
@@ -70,7 +71,7 @@ class IncomingReplyTests(TestCase):
             "/users/alice/inbox",
             json.dumps(activity),
             content_type=AP_CT,
-            HTTP_SIGNATURE="sig",
+            HTTP_SIGNATURE=A_SIGNATURE,
         )
         signer = signer or actor_doc()
         with (

@@ -41,7 +41,7 @@ class SharedInboxRoutingTests(TestCase):
             "/inbox",
             json.dumps(activity),
             content_type=AP_CT,
-            HTTP_SIGNATURE="sig",
+            HTTP_SIGNATURE=f'keyId="{self.remote_actor}#main-key",signature="c2ln"',
             **meta,
         )
 

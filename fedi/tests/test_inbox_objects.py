@@ -10,6 +10,7 @@ from django.test import RequestFactory, TestCase, override_settings
 from fedi.models import FediFollowing, FediRemoteActivity, FediRemoteActor
 from fedi.services.remote_sync import record_remote_activity
 from fedi.tasks import process_inbox_activity
+from fedi.tests.fakes import A_SIGNATURE
 from fedi.views import inbox
 
 ACTOR_ID = "https://remote.example/users/bob"
@@ -73,7 +74,7 @@ class InboundActivityTests(TestCase):
             "/users/alice/inbox",
             json.dumps(activity),
             content_type=AP_CT,
-            HTTP_SIGNATURE="sig",
+            HTTP_SIGNATURE=A_SIGNATURE,
         )
         with (
             patch("fedi.tasks.verify_http_signature") as verify,

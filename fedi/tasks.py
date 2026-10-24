@@ -228,7 +228,7 @@ def process_inbox_activity(self, inbox_activity_id):
     )
 
     try:
-        signed_actor, key_id = verify_http_signature(req)
+        signed_actor, key_id = verify_http_signature(req, received_at=rec.created_at)
         log_evt("inbox.verify.ok", inbox_activity_id=rec.id, key_id=key_id)
         # It has just signed something, so it is theirs: what their server asks
         # for by GET later is checked against it, with nothing to fetch then.

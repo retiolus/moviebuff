@@ -7,7 +7,7 @@ from django.test import TestCase, override_settings
 
 from fedi.models import FediActivity, FediFollower, FediInboxActivity
 from fedi.tasks import process_inbox_activity
-from fedi.tests.fakes import actor_response, resolving_publicly
+from fedi.tests.fakes import A_SIGNATURE, actor_response, resolving_publicly
 
 
 @override_settings(
@@ -32,7 +32,7 @@ class FollowAnswerTests(TestCase):
         record = FediInboxActivity.objects.create(
             actor=self.user.fediactor,
             body=json.dumps(follow),
-            headers={"Signature": "sig"},
+            headers={"Signature": A_SIGNATURE},
             method="POST",
             path="/inbox",
         )

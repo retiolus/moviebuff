@@ -15,6 +15,7 @@ from fedi.models import (
 )
 from fedi.services.boosts import forget_boost, ingest_boost
 from fedi.tasks import process_inbox_activity
+from fedi.tests.fakes import A_SIGNATURE
 from fedi.views import inbox
 from movies.models import Movie
 
@@ -233,7 +234,7 @@ class BoostThroughTheInboxTests(BoostIngestionTests):
             "/users/alice/inbox",
             json.dumps(activity),
             content_type=('application/ld+json; profile="https://www.w3.org/ns/activitystreams"'),
-            HTTP_SIGNATURE="sig",
+            HTTP_SIGNATURE=A_SIGNATURE,
         )
         with (
             patch("fedi.tasks.verify_http_signature") as verify,
