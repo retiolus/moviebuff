@@ -34,6 +34,7 @@ stands.
 from __future__ import annotations
 
 import ipaddress
+import time
 
 from django.conf import settings
 from django.core.cache import cache
@@ -177,7 +178,10 @@ def within_budget(namespace: str, subject, budget: int, *, window: int = WINDOW)
     """
     if not subject:
         return True
-    key = f"{namespace}:{subject}"
+    # Counted per window, not from the last call: a count whose expiry moved
+    # with every call would never run out for a caller who keeps calling, and a
+    # peer delivering once a minute would be refused for good after thirty.
+    key = f"{namespace}:{subject}:{int(time.time()) // window}"
     spent = cache.get(key, 0)
     if spent >= budget:
         return False
