@@ -15,7 +15,8 @@ from urllib.parse import urlparse
 
 from django.utils import timezone
 
-from fedi.models import FediRemoteActivity, FediRemoteActor
+from fedi.audience import PUBLIC, addressed, carrying_addressing, delivered_to
+from fedi.models import FediRemoteActivity, FediRemoteActor, FediReply
 from fedi.services.collections import collection_pages
 from fedi.services.movies import (
     ensure_movie_from_note,
@@ -36,6 +37,7 @@ from fedi.utils import (
     fetch_actor,
     is_catalogue_actor,
     is_moviebuff_actor,
+    normalize_ap_id,
     sanitize_remote_html,
 )
 from moviebuff.logs import log_evt
@@ -131,7 +133,8 @@ def _store(remote_actor: FediRemoteActor, ap_id: str, payload: dict, *, chase_an
     # Filed against the subject here and now, while the payload is at hand: the
     # pages that show it must not resolve a subject, let alone fetch one, inline.
     # A note is a movie mark or a TV mark; each filer leaves the other's alone.
-    obj = payload.get("object")
+    # Each reads the note alone, so the note is addressed as its post is.
+    obj = carrying_addressing(payload, payload.get("object"))
     if isinstance(obj, dict):
         upsert_remote_review(remote_actor, obj)
         upsert_remote_tv_review(remote_actor, obj)
@@ -382,6 +385,31 @@ def remote_actor_for(actor_id: str) -> FediRemoteActor | None:
         log_evt("remote.record.actor.failed", remote_actor=actor_id, error=str(exc))
         return None
     return FediRemoteActor.objects.create(id=actor_id, **actor_defaults(actor_id, data))
+
+
+def delivered_blind(activity: dict, recipient: str) -> dict:
+    """Return ``activity`` naming ``recipient``, if it reached their own inbox naming nobody.
+
+    See :func:`fedi.audience.delivered_to`. Whoever an earlier copy of the same
+    post was delivered to here stays named beside them: a post sent blind to two
+    members arrives twice, once at each inbox.
+    """
+    if addressed(activity):
+        return activity
+    obj = activity.get("object")
+    note_id = normalize_ap_id(obj.get("id") or "") if isinstance(obj, dict) else ""
+    stored = (
+        FediRemoteActivity.objects.filter(ap_id=activity.get("id") or "")
+        .values_list("payload", flat=True)
+        .first()
+    )
+    raw = (
+        FediReply.objects.filter(ap_id=note_id).values_list("raw", flat=True).first()
+        if note_id
+        else None
+    )
+    held = (addressed(stored) | addressed({"object": raw})) - PUBLIC
+    return delivered_to(activity, recipient, held=held)
 
 
 def record_remote_activity(remote_actor_id: str, activity: dict, *, chase_answers=True):

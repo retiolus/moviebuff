@@ -5,19 +5,21 @@ from __future__ import annotations
 import hashlib
 import re
 import uuid as uuid_module
+from collections.abc import Iterable
 from datetime import timedelta
 from urllib.parse import urlparse
 
 from django.conf import settings
-from django.db.models import Count, F, Max, Q, Window
+from django.contrib.auth.base_user import AbstractBaseUser
+from django.contrib.auth.models import AnonymousUser
+from django.db.models import Count, F, Max, Q, QuerySet, Window
 from django.db.models.functions import RowNumber
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
-from fedi.answers import posts_held
-from fedi.audience import FOLLOWERS_AUDIENCE, PUBLIC_AUDIENCE, addressed
-from fedi.cards import NO_REACTIONS, remote_author
+from fedi.audience import FOLLOWERS_AUDIENCE, PUBLIC_AUDIENCE, addressed, is_listed
+from fedi.cards import NO_REACTIONS, local_author, remote_author
 from fedi.models import (
     FediActivity,
     FediActor,
@@ -33,6 +35,7 @@ from fedi.models import (
 )
 from fedi.spoilers import content_warning
 from fedi.utils import absolute_url, normalize_ap_id
+from fedi.utils_actor import actor_of
 from fedi.utils_remote import address_spellings, is_local_iri
 
 # How long a pending request keeps refreshing itself before the page gives up
@@ -101,8 +104,8 @@ def _ours(path: str) -> str | None:
     return note if _OUR_NOTE.match(note) else None
 
 
-def post_page_for(url: str) -> str | None:
-    """Return the page here that opens the post at ``url``, if there is one.
+def post_page_for(url: str, *, reader: AbstractBaseUser | AnonymousUser | None) -> str | None:
+    """Return the page here that opens the post at ``url`` for ``reader``, if there is one.
 
     A post has an address wherever it was written, and pasting that address is
     how somebody asks to read it here. Ours answers at the address itself; a
@@ -118,7 +121,8 @@ def post_page_for(url: str) -> str | None:
 
     Nothing is dereferenced: a post this server never received has no page here,
     and dialling a stranger's server from a search box is not how it should get
-    one.
+    one. Nor does a post ``reader`` may not read, which is how its page answers
+    them too: a search is not a way to learn what this server holds.
     """
     # Both pages this could name are served only where federation is on, so a
     # server with it off has no post to open rather than one that 404s.
@@ -141,7 +145,28 @@ def post_page_for(url: str) -> str | None:
         .order_by("-created_at")
         .first()
     )
-    return reverse("remote_note", args=[received.id]) if received else None
+    if received is None:
+        return None
+    standing = standing_post(received)
+    return reverse("remote_note", args=[received.id]) if may_read_post(reader, standing) else None
+
+
+def standing_post(row: FediRemoteActivity) -> FediRemoteActivity:
+    """Return the post that stands for ``row``'s note: the last one stored about it.
+
+    Whoever may read the note is decided on that one, by the page that opens it
+    and by every link that offers to: an author who narrowed a post narrowed it
+    for both.
+    """
+    if not row.object_id:
+        return row
+    return (
+        FediRemoteActivity.objects.filter(object_id=row.object_id)
+        .select_related("remote_actor")
+        .order_by("-created_at")
+        .first()
+        or row
+    )
 
 
 def newest_per_note(qs):
@@ -163,6 +188,84 @@ def newest_per_note(qs):
     # values() is what makes it usable as the right-hand side of an IN.
     keep = known.order_by().values("object_id").annotate(newest=Max("id")).values("newest")
     return known.filter(id__in=keep)
+
+
+def posts_held(
+    note_ids: Iterable[str], *, reader: AbstractBaseUser | AnonymousUser | None
+) -> dict[str, dict]:
+    """Return what this server holds about each of those posts that ``reader`` may read.
+
+    ``note`` is the post as its author wrote it, ``author`` how a card names
+    them, and ``href`` the page this server opens it on. Read for a whole page
+    of notes at once, and shared with whoever else needs to point at a post —
+    an answer, for one, has no page of its own and is read at an anchor on the
+    page of what it answers.
+
+    Both tables, peers' first and ours second: a post of ours is one we are sure
+    of, and a peer's row claiming the same address — which the host check on the
+    way in already makes impossible — would not be allowed to stand for it.
+
+    Oldest first in each, so that an edit stored beside the post it supersedes
+    is the one left in the mapping.
+
+    A peer's post ``reader`` may not read — a user, or ``None`` for nobody in
+    particular — is left out as though it were not held: whatever points at it
+    then says no more than what points at it already said.
+    """
+    note_ids = {note_id for note_id in note_ids if note_id}
+    if not note_ids:
+        return {}
+
+    held: dict[str, dict] = {}
+    peers = FediRemoteActivity.objects.filter(object_id__in=note_ids, type__in=["Create", "Update"])
+    for row in (
+        readable_posts(newest_per_note(peers), reader)
+        .order_by("created_at")
+        .values(
+            "id",
+            "object_id",
+            "payload",
+            "remote_actor__id",
+            "remote_actor__username",
+            "remote_actor__display_name",
+            "remote_actor__avatar_url",
+        )
+    ):
+        held[row["object_id"]] = {
+            "note": (row["payload"] or {}).get("object") or {},
+            "author": remote_author(
+                row["remote_actor__id"],
+                row["remote_actor__username"],
+                display_name=row["remote_actor__display_name"] or "",
+                avatar=row["remote_actor__avatar_url"] or "",
+            ),
+            # A peer's post is read on the page this server minted for it.
+            "href": reverse("remote_note", args=[row["id"]]),
+        }
+    for row in (
+        FediActivity.objects.filter(
+            object_id__in=note_ids, type__in=["Create", "Update"], deleted_at__isnull=True
+        )
+        .order_by("created_at")
+        .values(
+            "object_id",
+            "payload",
+            "actor__user__username",
+            "actor__user__userprofile__display_name",
+            "actor__user__userprofile__avatar_url",
+        )
+    ):
+        held[row["object_id"]] = {
+            "note": (row["payload"] or {}).get("object") or {},
+            "author": local_author(
+                row["actor__user__username"],
+                display_name=row["actor__user__userprofile__display_name"] or "",
+                avatar=row["actor__user__userprofile__avatar_url"] or "",
+            ),
+            # A post of ours is at home under its own address.
+            "href": row["object_id"],
+        }
+    return held
 
 
 def panel_id_for(target_actor_id: str) -> str:
@@ -703,8 +806,33 @@ def reactions_for(note_ids, viewer_actor=None) -> dict:
         "liked": False,
         "shared": False,
         "can_act": viewer_actor is not None,
+        "open_to_all": True,
+        "answerable": True,
     }
     tally = {note_id: dict(empty) for note_id in ids}
+
+    # A post written for fewer than everyone takes a Like and nothing that
+    # publishes, and an answer in a thread under one takes no answer: see
+    # fedi.services.reactions, whose rules these are, read for a whole page.
+    # Every post of ours is public.
+    answers = {
+        ap_id: (audience, root)
+        for ap_id, audience, root in FediReply.objects.filter(ap_id__in=ids).values_list(
+            "ap_id", "audience", "parent_note_id"
+        )
+    }
+    peers = FediRemoteActivity.objects.filter(
+        object_id__in={*ids, *(root for _audience, root in answers.values())},
+        type__in=["Create", "Update"],
+    )
+    for_fewer = set(
+        newest_per_note(peers).exclude(audience=PUBLIC_AUDIENCE).values_list("object_id", flat=True)
+    )
+    for note_id in ids:
+        audience, root = answers.get(note_id, (PUBLIC_AUDIENCE, ""))
+        open_to_all = audience == PUBLIC_AUDIENCE and note_id not in for_fewer
+        tally[note_id]["open_to_all"] = open_to_all
+        tally[note_id]["answerable"] = open_to_all and root not in for_fewer
 
     from_peers = (
         (FediLike, "likes"),
@@ -766,7 +894,9 @@ def answer_rows(actor_id: str, limit: int, viewer_actor=None, *, about_titles=Fa
     answers = list(held.order_by("-published", "-id")[:limit])
     if not answers:
         return []
-    pages = posts_held({reply.parent_note_id for reply in answers})
+    pages = posts_held(
+        {reply.parent_note_id for reply in answers}, reader=getattr(viewer_actor, "user", None)
+    )
     return [
         {
             # The note as its author wrote it, wrapped in the activity that
@@ -774,6 +904,8 @@ def answer_rows(actor_id: str, limit: int, viewer_actor=None, *, about_titles=Fa
             # from either way.
             "payload": {"type": "Create", "object": reply.raw or {}},
             "at": reply.published,
+            "audience": reply.audience,
+            "listed": is_listed({"object": reply.raw or {}}),
             # An answer has no page of its own here. It is read where it was
             # said: on the page of the post it hangs from, at the anchor its own
             # id makes.
@@ -802,7 +934,9 @@ def _anchor_in(post: dict | None, reply_id: int) -> str:
     return f"{page}#reply-{reply_id}" if page else ""
 
 
-def shared_rows(following_ids, limit: int) -> list[dict]:
+def shared_rows(
+    following_ids: Iterable[str], limit: int, reader: AbstractBaseUser | AnonymousUser | None
+) -> list[dict]:
     """Return the posts those accounts passed on, shaped like their own posts.
 
     A boost is a row in a table of its own — the post it carries belongs to
@@ -820,21 +954,38 @@ def shared_rows(following_ids, limit: int) -> list[dict]:
     and it now arrives carrying the line that says what it answers, so a card
     reads as an answer somebody thought worth sharing rather than as a stray
     remark. See :mod:`fedi.answers`.
+
+    A boost carries the post as it was when it was passed on, and the post is
+    drawn as it stands — its newest version, and only if ``reader`` may read
+    that one: an author who narrowed a post since it was boosted is believed.
     """
-    boosts = (
+    standing = readable_posts(
+        newest_per_note(
+            FediRemoteActivity.objects.filter(
+                type__in=["Create", "Update"], payload__object__type="Note"
+            )
+        ),
+        reader,
+    )
+    boosts = list(
         FediBoost.objects.filter(booster_id__in=following_ids)
         .exclude(activity__remote_actor_id__in=following_ids)
-        .filter(
-            activity__type__in=["Create", "Update"],
-            activity__payload__object__type="Note",
-        )
+        .filter(activity__object_id__in=standing.values("object_id"))
         .select_related("activity", "activity__remote_actor", "booster")
         .order_by("-created_at")[:limit]
     )
+    now = {
+        post.object_id: post
+        for post in standing.filter(
+            object_id__in=[boost.activity.object_id for boost in boosts]
+        ).only("object_id", "payload", "audience", "listed")
+    }
     return [
         {
             "id": boost.activity_id,
-            "payload": boost.activity.payload,
+            "payload": now[boost.activity.object_id].payload,
+            "audience": now[boost.activity.object_id].audience,
+            "listed": now[boost.activity.object_id].listed,
             # When the boost reached us, not when the post was written: it is
             # the passing on that is new, and a feed is ordered by what is new.
             "at": boost.created_at,
@@ -857,9 +1008,10 @@ def audiences_readable_by(user, remote_actor_id: str) -> tuple[str, ...]:
     Everyone reads what was written for everyone. What was written for the
     author's followers is read here by a member who follows them — it reached
     this server for that member — and by nobody else. A post naming its readers
-    one by one is not in either; see :func:`may_read_direct`.
+    one by one is not in either; see :func:`may_read_direct`. ``user`` may be
+    ``None``: nobody in particular.
     """
-    actor = getattr(user, "fediactor", None) if user.is_authenticated else None
+    actor = actor_of(user)
     if (
         actor is not None
         and FediFollowing.objects.filter(
@@ -872,5 +1024,40 @@ def audiences_readable_by(user, remote_actor_id: str) -> tuple[str, ...]:
 
 def may_read_direct(user, payload) -> bool:
     """Whether a post naming its readers one by one names ``user`` among them."""
-    actor = getattr(user, "fediactor", None) if user.is_authenticated else None
+    actor = actor_of(user)
     return actor is not None and actor.actor_id in addressed(payload)
+
+
+def may_read_post(user: AbstractBaseUser | AnonymousUser | None, post: FediRemoteActivity) -> bool:
+    """Whether ``user`` may read ``post``, a :class:`FediRemoteActivity`.
+
+    What :func:`readable_posts` decides, for one post: written for everyone,
+    for the followers of an account the reader follows, or naming the reader —
+    whatever its audience, since a post names whoever it was delivered to.
+    """
+    return post.audience in audiences_readable_by(user, post.remote_actor_id) or may_read_direct(
+        user, post.payload
+    )
+
+
+def readable_posts(
+    qs: QuerySet[FediRemoteActivity], user: AbstractBaseUser | AnonymousUser | None
+) -> QuerySet[FediRemoteActivity]:
+    """Narrow ``qs``, peers' posts, to the ones ``user`` may read.
+
+    Held here is not readable by all: a post reaches this server for whoever
+    follows its author or is named in it, and is stored once for all of them.
+    Narrow after picking a note's standing post (:func:`newest_per_note`), not
+    before — or an edit that narrowed a post leaves the version it replaced
+    standing in its place. ``user`` may be ``None``: nobody in particular.
+    """
+    actor = actor_of(user)
+    readable = Q(audience=PUBLIC_AUDIENCE)
+    if actor is not None:
+        followed = FediFollowing.objects.filter(actor=actor, state=FediFollowing.ACCEPTED).values(
+            "remote_actor_id"
+        )
+        readable |= Q(audience=FOLLOWERS_AUDIENCE, remote_actor_id__in=followed) | Q(
+            addressees__contains=f" {actor.actor_id} "
+        )
+    return qs.filter(readable)

@@ -65,16 +65,20 @@ class FindAPostByItsLinkTests(TestCase):
 
     def test_our_own_note_opens_at_its_own_address(self):
         note_id, _ = self.ours()
-        self.assertEqual(post_page_for(note_id), f"/notes/{note_id.rsplit('/', 1)[-1]}")
+        self.assertEqual(
+            post_page_for(note_id, reader=None), f"/notes/{note_id.rsplit('/', 1)[-1]}"
+        )
 
     def test_the_activity_that_published_a_note_opens_the_note(self):
         note_id, activity_id = self.ours()
-        self.assertEqual(post_page_for(activity_id), f"/notes/{note_id.rsplit('/', 1)[-1]}")
+        self.assertEqual(
+            post_page_for(activity_id, reader=None), f"/notes/{note_id.rsplit('/', 1)[-1]}"
+        )
 
     def test_a_note_taken_back_opens_nothing(self):
         note_id, activity_id = self.ours(deleted=True)
-        self.assertIsNone(post_page_for(note_id))
-        self.assertIsNone(post_page_for(activity_id))
+        self.assertIsNone(post_page_for(note_id, reader=None))
+        self.assertIsNone(post_page_for(activity_id, reader=None))
 
     def test_an_activity_carrying_no_note_of_ours_is_not_a_post(self):
         # A Like names somebody else's note; opening it here would open theirs.
@@ -85,19 +89,24 @@ class FindAPostByItsLinkTests(TestCase):
             type="Like",
             payload={"id": activity_id, "type": "Like", "object": f"https://{PEER}/notes/7"},
         )
-        self.assertIsNone(post_page_for(activity_id))
+        self.assertIsNone(post_page_for(activity_id, reader=None))
 
     def test_a_peers_post_opens_at_the_page_minted_for_it(self):
         row = self.theirs()
-        self.assertEqual(post_page_for(row.object_id), reverse("remote_note", args=[row.id]))
-        self.assertEqual(post_page_for(row.ap_id), reverse("remote_note", args=[row.id]))
+        self.assertEqual(
+            post_page_for(row.object_id, reader=None), reverse("remote_note", args=[row.id])
+        )
+        self.assertEqual(
+            post_page_for(row.ap_id, reader=None), reverse("remote_note", args=[row.id])
+        )
 
     def test_a_peers_post_is_found_by_the_address_its_reader_would_copy(self):
         # Most servers give a note one id and another address for people, and
         # the second is the one in a reader's clipboard.
         row = self.theirs(url=f"https://{PEER}/@bob/109")
         self.assertEqual(
-            post_page_for(f"https://{PEER}/@bob/109"), reverse("remote_note", args=[row.id])
+            post_page_for(f"https://{PEER}/@bob/109", reader=None),
+            reverse("remote_note", args=[row.id]),
         )
 
     def test_our_own_post_opens_however_its_address_was_copied(self):
@@ -114,7 +123,7 @@ class FindAPostByItsLinkTests(TestCase):
             "copied as the eye reads it": note_id.replace(name, name.upper()),
         }
         for whence, spelling in spellings.items():
-            self.assertEqual(post_page_for(spelling), page, whence)
+            self.assertEqual(post_page_for(spelling, reader=None), page, whence)
 
     def test_a_peers_post_opens_however_its_address_was_copied(self):
         row = self.theirs(url=f"https://{PEER}/@bob/109")
@@ -125,17 +134,17 @@ class FindAPostByItsLinkTests(TestCase):
             f"https://{PEER}/@bob/109/",
             f"https://{PEER}/@bob/109#comment",
         ):
-            self.assertEqual(post_page_for(spelling), page, spelling)
+            self.assertEqual(post_page_for(spelling, reader=None), page, spelling)
 
     def test_a_post_that_never_reached_this_server_has_no_page(self):
-        self.assertIsNone(post_page_for(f"https://{PEER}/notes/{uuid.uuid4()}"))
+        self.assertIsNone(post_page_for(f"https://{PEER}/notes/{uuid.uuid4()}", reader=None))
 
     def test_an_address_here_that_names_no_post_opens_nothing(self):
-        self.assertIsNone(post_page_for(f"{HERE}/movies/details/1/"))
+        self.assertIsNone(post_page_for(f"{HERE}/movies/details/1/", reader=None))
 
     def test_something_that_is_not_a_web_address_is_not_looked_up(self):
         for query in ("", "  ", "Fight Club", "ftp://peer.example/notes/1", "@bob@peer.example"):
-            self.assertIsNone(post_page_for(query), query)
+            self.assertIsNone(post_page_for(query, reader=None), query)
 
 
 @override_settings(ACTIVITYPUB_DOMAIN=HERE, ACTIVITYPUB_ENABLED=False)
@@ -143,8 +152,8 @@ class FederationOffTests(TestCase):
     def test_no_post_has_a_page_where_federation_is_off(self):
         # The two pages that would answer are not served, so naming one would
         # send the reader to a 404 dressed as an answer.
-        self.assertIsNone(post_page_for(f"{HERE}/notes/{uuid.uuid4()}"))
-        self.assertIsNone(post_page_for(f"https://{PEER}/notes/{uuid.uuid4()}"))
+        self.assertIsNone(post_page_for(f"{HERE}/notes/{uuid.uuid4()}", reader=None))
+        self.assertIsNone(post_page_for(f"https://{PEER}/notes/{uuid.uuid4()}", reader=None))
 
 
 class HowAnAddressIsSpelledTests(SimpleTestCase):

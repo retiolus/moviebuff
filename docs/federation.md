@@ -170,6 +170,34 @@ activity is fanned out to every accepted follower, and sent on top of that to
 each account it names that is not one of them: naming the public collection is
 permission to read, never a way to arrive.
 
+## Who a peer's post is for
+
+A peer's post is stored once, for whoever here it reached, and read by each of
+them by its addressing (`fedi/audience.py`, `fedi.selectors.readable_posts`):
+public to anyone, for the author's followers to a member who follows them, and
+to any account it names whatever else it says. Unlisted — public in `cc`, not
+in `to` — is public kept off the timelines: absent from the feeds of strangers
+and the tag pages, present on a title's page and in its thread.
+
+- The addressing read is the activity's and its note's together. A note that
+  names nobody inside a `Create` that does is taken as the `Create` addresses
+  it (§6.2), so a review or an answer read off the note alone is not public
+  for being bare.
+- A post that reaches a member's own inbox naming nobody was sent blind: the
+  sender strips `bto` and `bcc` (§6). It is stored with that member written
+  back as its `bto`, and is direct to them. One fetched naming nobody is public:
+  a server answers a request it cannot tie to anyone with what is public.
+- An edit is read where it stands: the newest post about a note decides who
+  may read it, so narrowing a post leaves no earlier version on show.
+- What this server publishes about a peer's post is kept to what is public: a
+  boost (as Mastodon refuses an `Announce` of anything narrower; one made
+  before the post narrowed can still be undone), an answer — to the post, and
+  to any answer in a thread under it — while answers here can only be public,
+  and the `shares` collection of a note of ours, which lists only the boosts
+  made in public, judged by the `Announce`'s own addressing.
+- An answer refreshed from its server keeps the addressing it arrived with
+  when the copy fetched names nobody.
+
 ## Verbs
 
 Outgoing:

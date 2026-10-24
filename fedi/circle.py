@@ -39,6 +39,7 @@ from statistics import fmean
 from django.db.models import F, Max, Window
 from django.db.models.functions import Coalesce, RowNumber
 
+from fedi.audience import FOLLOWERS_AUDIENCE, PUBLIC_AUDIENCE
 from fedi.cards import local_author, remote_author
 from fedi.models import (
     FediActor,
@@ -83,6 +84,11 @@ _PACKED = F("episode__season__season_number") * _SEASON_STRIDE + F("episode__epi
 # Where an account that has named no date at all sorts: last, which is not what
 # comparing a date against nothing would have decided.
 _UNDATED = datetime.min.replace(tzinfo=UTC)
+
+# What a follower reads of a peer's marks: every account read here is one the
+# reader follows. A mark sent to a few accounts by name is a message to them,
+# not where its author stands for their followers, and never counts here.
+_FOR_A_FOLLOWER = (PUBLIC_AUDIENCE, FOLLOWERS_AUDIENCE)
 
 
 def circle_on(subject, viewer):
@@ -282,7 +288,9 @@ def _on_film(movie, by_user, ids):
 
     said = set()
     for row in (
-        FediRemoteReview.objects.filter(movie=movie, remote_actor_id__in=ids)
+        FediRemoteReview.objects.filter(
+            movie=movie, remote_actor_id__in=ids, audience__in=_FOR_A_FOLLOWER
+        )
         .order_by(F("published").desc(nulls_last=True), "-pk")
         .values("remote_actor_id", "rating", "review", "watched_date", "published", "url", "ap_id")
     ):
@@ -334,7 +342,9 @@ def _on_series(subject, by_user, ids):
 
     said = set()
     for row in (
-        FediRemoteTvReview.objects.filter(remote_actor_id__in=ids, **{field: subject})
+        FediRemoteTvReview.objects.filter(
+            remote_actor_id__in=ids, audience__in=_FOR_A_FOLLOWER, **{field: subject}
+        )
         .order_by(F("published").desc(nulls_last=True), "-pk")
         .values(
             "remote_actor_id",
@@ -386,7 +396,9 @@ def _gave_up(standing, subject, ids):
     # carried one — sorts behind every dated one, and of two marks naming the
     # same instant the row stored last settles it.
     latest = (
-        FediRemoteTvReview.objects.filter(remote_actor_id__in=ids, **under)
+        FediRemoteTvReview.objects.filter(
+            remote_actor_id__in=ids, audience__in=_FOR_A_FOLLOWER, **under
+        )
         .exclude(stands="")
         .annotate(
             rank=Window(
@@ -438,7 +450,7 @@ def _peer_marks(standing, marks, ids):
                 payload__object__type="Note",
             )
         )
-        .filter(action__in=(WATCHED, WATCHING, WATCHLIST))
+        .filter(action__in=(WATCHED, WATCHING, WATCHLIST), audience__in=_FOR_A_FOLLOWER)
         .annotate(at=Coalesce("marked_at", F("published_at"), F("created_at")))
         .order_by("at", "pk")
         .values("remote_actor_id", "action", "rating", "at")
@@ -488,7 +500,9 @@ def _reached(standing, subject, by_user, ids):
         .annotate(reached=Max(_PACKED))
     )
     remote = (
-        FediRemoteTvReview.objects.filter(remote_actor_id__in=ids, **under)
+        FediRemoteTvReview.objects.filter(
+            remote_actor_id__in=ids, audience__in=_FOR_A_FOLLOWER, **under
+        )
         .values("remote_actor_id")
         .annotate(reached=Max(_PACKED))
     )

@@ -10,7 +10,7 @@ from django.contrib.auth import get_user_model
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
-from fedi.audience import audience_of
+from fedi.audience import audience_of, carrying_addressing, delivered_to, reach_of
 from fedi.models import FediFollowing, FediRemoteActivity, FediRemoteActor
 from fedi.shelves import peer_shelves
 from fedi.utils_actor import ensure_activitypub_identity
@@ -40,6 +40,46 @@ class AudienceOfTests(SimpleTestCase):
 
     def test_a_post_naming_nobody_was_read_as_anyone_may(self):
         self.assertEqual(audience_of({"type": "Create", "object": {"type": "Note"}}), "public")
+
+
+class AddressingCarriedTests(SimpleTestCase):
+    MEMBER = "https://example.com/users/alice"
+
+    def test_a_bare_note_is_addressed_as_the_activity_carrying_it(self):
+        carried = carrying_addressing({"to": [FOLLOWERS]}, {"type": "Note"})
+
+        self.assertEqual(audience_of({"object": carried}), "followers")
+
+    def test_a_note_naming_its_own_readers_keeps_them(self):
+        note = {"type": "Note", "to": [PUBLIC]}
+
+        self.assertIs(carrying_addressing({"to": [FOLLOWERS]}, note), note)
+
+    def test_a_post_delivered_naming_nobody_is_for_whoever_it_reached(self):
+        reached = delivered_to({"type": "Create", "object": {}}, self.MEMBER)
+
+        self.assertEqual(reached["bto"], [self.MEMBER])
+        self.assertEqual(audience_of(reached), "direct")
+
+    def test_beside_whoever_an_earlier_copy_reached(self):
+        reached = delivered_to(
+            {"type": "Create"}, self.MEMBER, held={"https://example.com/users/b"}
+        )
+
+        self.assertEqual(
+            reached["bto"], ["https://example.com/users/alice", "https://example.com/users/b"]
+        )
+
+    def test_a_post_naming_somebody_is_left_as_it_came(self):
+        post = {"type": "Create", "to": [PUBLIC]}
+
+        self.assertIs(delivered_to(post, self.MEMBER), post)
+
+    def test_unlisted_is_labelled_apart_from_public(self):
+        self.assertEqual(reach_of("public", listed=True), "public")
+        self.assertEqual(reach_of("public", listed=False), "unlisted")
+        self.assertEqual(reach_of("followers", listed=False), "followers")
+        self.assertEqual(reach_of("direct", listed=False), "direct")
 
 
 @override_settings(

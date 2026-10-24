@@ -153,7 +153,8 @@ class ReactionCountTests(TestCase):
 
     def test_a_page_of_posts_is_counted_in_a_fixed_number_of_queries(self):
         ids = [f"https://example.com/notes/{n}" for n in range(20)]
-        with self.assertNumQueries(4):
+        # Two of the six say whether each post was written for everyone.
+        with self.assertNumQueries(6):
             reactions_for(ids, self.actor)
 
 

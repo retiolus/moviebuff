@@ -99,6 +99,23 @@ class RefreshReplyTransitionTests(TestCase):
     def setUp(self):
         cache.clear()
 
+    def test_an_edit_read_bare_keeps_the_addressing_the_answer_arrived_with(self):
+        followers = f"{REMOTE_ACTOR}/followers"
+        reply = FediReply.objects.create(
+            parent_note_id="https://example.com/notes/1",
+            ap_id="https://remote.example/notes/44",
+            author_actor_id=REMOTE_ACTOR,
+            published=timezone.now() - timedelta(days=1),
+            raw={"id": "https://remote.example/notes/44", "type": "Note", "to": [followers]},
+        )
+        edited = {"id": reply.ap_id, "type": "Note", "content": "<p>edited</p>"}
+
+        with patch.object(refresher, "_http_get_ap", _fake_get(200, edited, {})):
+            refresher.refresh_reply(reply.ap_id)
+
+        reply.refresh_from_db()
+        self.assertEqual(reply.audience, "followers")
+
     def test_refresh_reply_transitions(self):
         reply = FediReply.objects.create(
             parent_note_id="https://example.com/notes/1",

@@ -58,6 +58,23 @@ class BackfillRemoteReviewsTests(TestCase):
         self.assertEqual(entry.rating, 4.0)
         self.assertIn("1 filed against a movie", out.getvalue())
 
+    def test_a_bare_note_is_filed_for_whom_its_activity_was_addressed(self):
+        FediRemoteActivity.objects.create(
+            remote_actor=self.remote_actor,
+            ap_id="https://peer.example/act/9",
+            type="Create",
+            payload={
+                "id": "https://peer.example/act/9",
+                "type": "Create",
+                "to": [f"{ACTOR_ID}/followers"],
+                "object": self._note("https://peer.example/notes/9"),
+            },
+        )
+
+        call_command("backfill_remote_reviews", stdout=StringIO())
+
+        self.assertEqual(FediRemoteReview.objects.get().audience, "followers")
+
     def test_running_it_twice_files_the_same_viewing_once(self):
         self._store("https://peer.example/act/1", self._note("https://peer.example/notes/1"))
 

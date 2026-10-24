@@ -144,13 +144,13 @@ class AnsweredPostTests(TestCase):
     # --- the line above a reply ----------------------------------------------
 
     def test_a_post_that_answers_nothing_gets_no_reference(self):
-        self.assertEqual(answering([{"id": "https://example.com/notes/1"}]), {})
+        self.assertEqual(answering([{"id": "https://example.com/notes/1"}], reader=None), {})
 
     def test_a_page_handed_over_as_it_is_read_is_answered_all_the_same(self):
         """A peer's page passes a generator, and the second walk found it empty."""
         written = self.answer_note(self.own_answer(self.peer_post(tag=gladiator_tag())))
 
-        said = answering(note for note in [written])
+        said = answering((note for note in [written]), reader=None)
 
         self.assertEqual(next(iter(said.values()))["title"], "Gladiator (2000)")
 
@@ -173,7 +173,7 @@ class AnsweredPostTests(TestCase):
         answered = self.peer_post(tag=gladiator_tag())
         held = FediRemoteActivity.objects.get(object_id=answered)
 
-        reference = answering([self.answer_note(self.own_answer(answered))])
+        reference = answering([self.answer_note(self.own_answer(answered))], reader=None)
 
         self.assertEqual(
             next(iter(reference.values()))["href"],
@@ -183,7 +183,8 @@ class AnsweredPostTests(TestCase):
     def test_an_answer_to_one_of_ours_names_its_author_and_its_own_address(self):
         answered = self.own_post("<p>Gladiator</p>", tag=gladiator_tag())
 
-        said = next(iter(answering([self.answer_note(self.own_answer(answered))]).values()))
+        answer = self.answer_note(self.own_answer(answered))
+        said = next(iter(answering([answer], reader=None).values()))
 
         self.assertEqual(said["author"]["name"], "alice")
         self.assertEqual(said["href"], answered)
@@ -192,7 +193,7 @@ class AnsweredPostTests(TestCase):
         """All a card can honestly say when the conversation is elsewhere."""
         written = self.own_answer(STRANGER_NOTE, named=STRANGER, handle="@someone@mamot.example")
 
-        said = next(iter(answering([self.answer_note(written)]).values()))
+        said = next(iter(answering([self.answer_note(written)], reader=None).values()))
 
         self.assertEqual(said["author"]["name"], "someone")
         self.assertEqual(said["title"], "")
@@ -218,7 +219,8 @@ class AnsweredPostTests(TestCase):
             published="2026-09-01T10:00:00Z",
         )
 
-        said = next(iter(answering([self.answer_note(self.own_answer(under.ap_id))]).values()))
+        answer = self.answer_note(self.own_answer(under.ap_id))
+        said = next(iter(answering([answer], reader=None).values()))
 
         self.assertEqual(said["author"]["name"], "Someone")
         # Straight to the words answered, not to the top of the thread.

@@ -87,15 +87,17 @@ def peer_shelves(remote_actor, audiences=(PUBLIC_AUDIENCE,)):
 
 def _marks(remote_actor, audiences):
     """Return one row per mark the peer posted about a title this server holds."""
-    rows = newest_per_note(
-        FediRemoteActivity.objects.filter(
-            remote_actor=remote_actor,
-            audience__in=audiences,
-            type__in=["Create", "Update"],
-            payload__object__type="Note",
-            action__in=[WATCHED, WATCHING, WATCHLIST],
+    rows = (
+        newest_per_note(
+            FediRemoteActivity.objects.filter(
+                remote_actor=remote_actor,
+                type__in=["Create", "Update"],
+                payload__object__type="Note",
+            )
         )
-    ).exclude(movie__isnull=True, show__isnull=True)
+        .filter(audience__in=audiences, action__in=[WATCHED, WATCHING, WATCHLIST])
+        .exclude(movie__isnull=True, show__isnull=True)
+    )
     return (
         rows
         # A mark that names no day of its own stands when it was posted, and

@@ -23,11 +23,12 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.safestring import mark_safe
 from django.utils.text import slugify
 from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
 from fedi.actors.services import create_following, delete_following
-from fedi.audience import DIRECT_AUDIENCE
+from fedi.audience import PUBLIC_AUDIENCE, audience_of, reach_of
 from fedi.selectors import (
     FOLLOW_LIST_PAGE_SIZE,
     FOLLOWERS,
@@ -40,13 +41,16 @@ from fedi.selectors import (
     follow_panel,
     follow_rows,
     mark_replies,
-    may_read_direct,
+    may_read_post,
     newest_per_note,
     post_pages,
+    posts_held,
     reactions_for,
+    readable_posts,
     relations_of,
     replies_under,
     shared_rows,
+    standing_post,
     under_a_post_about_a_title,
 )
 from fedi.services.addressing import recipients
@@ -72,7 +76,7 @@ from movies.models import Movie
 from users.models import get_or_create_profile
 
 from .actors.document import actor_document
-from .answers import answered_id, answering, posts_held
+from .answers import answered_id, answering
 from .cards import (
     WATCHED,
     WATCHING,
@@ -99,7 +103,7 @@ from .models import (
 )
 from .services.movies import ensure_movie_from_note
 from .services.notes import note_document
-from .services.reactions import known_post, put_mark, take_mark
+from .services.reactions import answerable, known_post, open_to_all, put_mark, take_mark
 from .services.remote_sync import actor_defaults, sync_is_due
 from .services.replies import local_note_activity, post_reply, withdraw_reply
 from .services.standings import shelf_items
@@ -129,6 +133,10 @@ from .utils_remote import (
 
 PAGE_SIZE = 10
 TIMELINE_PAGE_SIZE = 20
+
+# Said where a boost or an answer sent for a post not written for everyone is
+# refused: both are published to everyone. See fedi.services.reactions.
+NOT_PUBLIC_ANSWER = gettext_lazy("This post isn't public: it can't be boosted or answered.")
 
 
 def _is_activitypub_content_type(request) -> bool:
@@ -207,22 +215,32 @@ def _local_stream(**narrowing):
     )
 
 
-def _remote_stream(**narrowing):
-    """What other servers have sent us, in the same shape and the same order."""
+def _remote_stream(*, authors=None, reader=None, **narrowing):
+    """What other servers have sent us, in the same shape and the same order.
+
+    ``narrowing`` is applied to the post that stands for each note, after the
+    edits are settled: an author who narrowed a post, or took a word or a title
+    out of it, leaves no earlier version showing where the latest does not.
+    ``authors`` is applied before, since an edit never changes who wrote a post.
+    Given a ``reader``, only what they may read is kept (:func:`readable_posts`).
+    """
+    posts = FediRemoteActivity.objects.filter(
+        type__in=["Create", "Update"], payload__object__type="Note"
+    )
+    if authors is not None:
+        posts = posts.filter(remote_actor_id__in=authors)
+    standing = newest_per_note(posts).filter(**narrowing)
+    if reader is not None:
+        standing = readable_posts(standing, reader)
     return (
-        newest_per_note(
-            FediRemoteActivity.objects.filter(
-                type__in=["Create", "Update"],
-                payload__object__type="Note",
-                **narrowing,
-            )
-        )
-        .annotate(at=Coalesce("published_at", "created_at"))
+        standing.annotate(at=Coalesce("published_at", "created_at"))
         .order_by("-at")
         .values(
             "id",
             "payload",
             "at",
+            "audience",
+            "listed",
             "remote_actor__username",
             "remote_actor__display_name",
             "remote_actor__avatar_url",
@@ -266,7 +284,7 @@ def _feed_cards(request, rows) -> list:
     viewer = acting_actor(request)
     threads = replies_under(note_ids, viewer)
     reactions = reactions_for(note_ids, viewer)
-    answered = answering(notes)
+    answered = answering(notes, reader=request.user)
     activities = []
     for act in rows:
         obj = act["payload"].get("object", {})
@@ -290,7 +308,7 @@ def _feed_cards(request, rows) -> list:
                 display_name=act.get("remote_actor__display_name") or "",
                 avatar=act.get("remote_actor__avatar_url") or "",
             )
-            visibility = "public"
+            visibility = reach_of(act["audience"], listed=act["listed"])
             local_url = reverse("remote_note", args=[act["id"]])
             if act.get("shared_by__id"):
                 shared_by = remote_author(
@@ -374,8 +392,8 @@ def subscribed_timeline(request):
                 actor__actor_id__in=authors,
                 visibility__in=["public", "followers"],
             ),
-            _remote_stream(remote_actor_id__in=following_ids),
-            shared_rows(following_ids, page_window(request, TIMELINE_PAGE_SIZE)),
+            _remote_stream(authors=following_ids, reader=request.user),
+            shared_rows(following_ids, page_window(request, TIMELINE_PAGE_SIZE), request.user),
         ),
         "subscribed",
         shows_own_posts=shows_own_posts,
@@ -417,7 +435,7 @@ def network_timeline(request):
         request,
         (
             _local_stream(visibility="public").filter(about_a_title=True),
-            _remote_stream(listed=True).filter(about_a_title=True),
+            _remote_stream(listed=True, about_a_title=True),
         ),
         "network",
     )
@@ -491,12 +509,10 @@ def remote_profile(request, actor_host, username):
     notes = newest_per_note(
         FediRemoteActivity.objects.filter(
             remote_actor=remote_actor,
-            audience__in=audiences,
             type__in=["Create", "Update"],
             payload__object__type="Note",
-            **({"about_a_title": True} if about_titles_only else {}),
         )
-    )
+    ).filter(audience__in=audiences, **({"about_a_title": True} if about_titles_only else {}))
     # A peer's shelves are what their marks came to, so each tab counts the
     # titles on it rather than the notes about them — the same number the grid
     # below draws, and the same thing a member's own page counts.
@@ -525,7 +541,7 @@ def remote_profile(request, actor_host, username):
     posts = (
         rows.annotate(at=Coalesce("published_at", "created_at"))
         .order_by("-at")
-        .values("id", "payload", "at")
+        .values("id", "payload", "at", "audience", "listed")
     )
     # Narrowed to one shelf, the tab is a list of marks and an answer is not
     # one. Otherwise both are read, merged the way the feed merges its streams.
@@ -581,7 +597,9 @@ def remote_profile(request, actor_host, username):
     viewer = acting_actor(request)
     threads = replies_under(note_ids, viewer)
     reactions = reactions_for(note_ids, viewer)
-    answered = answering(act["payload"].get("object", {}) for act in page_obj.object_list)
+    answered = answering(
+        (act["payload"].get("object", {}) for act in page_obj.object_list), reader=request.user
+    )
     author = remote_author(
         remote_actor.id,
         remote_actor.username,
@@ -600,6 +618,7 @@ def remote_profile(request, actor_host, username):
                 created=act["at"],
                 replies=reply_counts.get(note_id, 0),
                 thread=threads.get(note_id),
+                visibility=reach_of(act["audience"], listed=act["listed"]),
                 author=author,
                 local_url=act.get("local_url")
                 or (reverse("remote_note", args=[act["id"]]) if act.get("id") else ""),
@@ -1530,8 +1549,18 @@ def _toggle_mark(request, kind: str):
         raise Http404
     note_id = normalize_ap_id(request.POST.get("note_id", ""))
     if not take_mark(actor, kind, note_id) and put_mark(actor, kind, note_id) is None:
-        # Nothing here by that name, so nothing to mark.
-        raise Http404
+        if (
+            kind != FediMark.ANNOUNCE
+            or known_post(note_id, reader=actor) is None
+            or open_to_all(note_id)
+        ):
+            # Nothing here by that name, so nothing to mark.
+            raise Http404
+        # Held and readable, and not written for everyone: the strip it was
+        # pressed on was drawn before its author narrowed it. Redrawn below,
+        # it no longer offers the boost; a page drawn again says why.
+        if not request.headers.get("HX-Request"):
+            messages.error(request, NOT_PUBLIC_ANSWER)
 
     if request.headers.get("HX-Request"):
         return _mark_bar(request, note_id, actor)
@@ -1590,12 +1619,21 @@ def reply_post(request):
         )
 
     note_id = normalize_ap_id(form.cleaned_data["note_id"])
-    reply = post_reply(
-        actor,
-        note_id,
-        form.cleaned_data["content"],
-        parent_reply=_answered_reply(form.cleaned_data.get("parent_reply"), note_id),
-    )
+    parent_reply = _answered_reply(form.cleaned_data.get("parent_reply"), note_id, actor)
+    if known_post(note_id, reader=actor) is not None and not (
+        answerable(note_id) and (parent_reply is None or answerable(parent_reply.ap_id))
+    ):
+        # Refused by ``post_reply`` too; said here, where there is a page to say
+        # it on. A scripted send is asked to load that page, which is where the
+        # message is drawn: swapped into a thread, it would land nowhere.
+        messages.error(request, NOT_PUBLIC_ANSWER)
+        back = _safe_next(request) or _page_here_for(note_id) or "/"
+        if request.headers.get("HX-Request"):
+            response = HttpResponse(status=204)
+            response["HX-Redirect"] = back
+            return response
+        return redirect(back)
+    reply = post_reply(actor, note_id, form.cleaned_data["content"], parent_reply=parent_reply)
     if reply is None:
         raise Http404
     if request.headers.get("HX-Request"):
@@ -1644,7 +1682,7 @@ def _thread_swap(request, note_id: str, actor, reply):
         shown = replies_under([note_id], actor).get(note_id, [])
         next_page = 0
 
-    post = known_post(note_id) or {"id": note_id}
+    post = known_post(note_id, reader=actor) or {"id": note_id}
     card = {
         **note_addresses(post, _page_here_for(note_id)),
         "thread": shown,
@@ -1704,19 +1742,21 @@ def boost_post(request):
     return _toggle_mark(request, FediMark.ANNOUNCE)
 
 
-def _answered_reply(reply_id, note_id: str):
+def _answered_reply(reply_id, note_id: str, actor):
     """Return the answer this one hangs from, or ``None`` when it hangs from the post.
 
-    Only an answer already under the post being named counts. A hidden field is
-    the caller's to edit, and without this check one could be pointed at any
-    thread on the server — nesting an answer into a conversation it was never
-    part of.
+    Only an answer already under the post being named, and one ``actor`` may
+    read, counts. A hidden field is the caller's to edit, and without this check
+    one could be pointed at any thread on the server — nesting an answer into a
+    conversation it was never part of.
     """
     if not reply_id:
         return None
-    answered = FediReply.objects.filter(
-        id=reply_id, parent_note_id=note_id, deleted_at__isnull=True
-    ).first()
+    answered = (
+        FediReply.objects.readable_by(actor)
+        .filter(id=reply_id, parent_note_id=note_id, deleted_at__isnull=True)
+        .first()
+    )
     if answered is None:
         raise Http404
     return answered
@@ -1782,8 +1822,8 @@ def _thread_page(note_id: str, viewer, pages: int) -> tuple[list, int]:
     return shown, pages + 1 if len(rows) > len(shown) else 0
 
 
-def _answered_card(obj: dict):
-    """Return the post this one answers, as a card, when it is one we hold.
+def _answered_card(obj: dict, reader):
+    """Return the post this one answers, as a card, when ``reader`` may read it.
 
     Above the post on its own page, the way every server of this kind shows a
     conversation: a reply read on its own is a card a reader cannot place. One
@@ -1796,7 +1836,7 @@ def _answered_card(obj: dict):
     target = answered_id(obj)
     if not target or FediReply.objects.filter(ap_id=target).exists():
         return None
-    held = posts_held([target]).get(target)
+    held = posts_held([target], reader=reader).get(target)
     if not held:
         return None
     note = held["note"]
@@ -1834,22 +1874,12 @@ def remote_note(request, activity_id):
     asked_for = get_object_or_404(
         FediRemoteActivity.objects.select_related("remote_actor"), pk=activity_id
     )
-    act = asked_for
-    if asked_for.object_id:
-        act = (
-            FediRemoteActivity.objects.filter(object_id=asked_for.object_id)
-            .select_related("remote_actor")
-            .order_by("-created_at")
-            .first()
-            or asked_for
-        )
+    act = standing_post(asked_for)
 
     # An address is not a key: a post for its author's followers, or one naming
     # its readers, answers here only to whoever it was written for, and as
     # though it were not held to anyone else.
-    if act.audience not in audiences_readable_by(request.user, act.remote_actor_id) and not (
-        act.audience == DIRECT_AUDIENCE and may_read_direct(request.user, act.payload)
-    ):
+    if not may_read_post(request.user, act):
         raise Http404
 
     obj = act.payload.get("object") or {}
@@ -1869,7 +1899,7 @@ def remote_note(request, activity_id):
         replies=FediReply.objects.readable_by(acting_actor(request))
         .filter(parent_note_id=note_id, deleted_at__isnull=True)
         .count(),
-        visibility="public",
+        visibility=reach_of(act.audience, listed=act.listed),
         author=remote_author(
             peer.id,
             peer.username,
@@ -1878,7 +1908,7 @@ def remote_note(request, activity_id):
         ),
         local_url=reverse("remote_note", args=[act.id]),
         reactions=reactions_for([note_id], acting_actor(request)).get(note_id),
-        answering=answering([obj]).get(note_id),
+        answering=answering([obj], reader=request.user).get(note_id),
     )
     rows, next_page = _thread_page(note_id, acting_actor(request), _thread_asked_for(request))
     card["thread"] = rows
@@ -1886,9 +1916,9 @@ def remote_note(request, activity_id):
     # The walk asked for above is out fetching; the page redraws the thread as
     # the answers come in rather than leaving them for the next visit.
     card["thread_walking"] = thread_walking(note_id)
-    answered_card = _answered_card(obj)
+    answered_card = _answered_card(obj, request.user)
     guard([card, answered_card], request.user)
-    return render(
+    response = render(
         request,
         "fedi/note.html",
         {
@@ -1897,6 +1927,11 @@ def remote_note(request, activity_id):
             "answered_card": answered_card,
         },
     )
+    # Kept off the timelines by its author is kept out of search engines too:
+    # pages here are numbered in sequence, and counting through them is easy.
+    if not act.listed:
+        response["X-Robots-Tag"] = "noindex"
+    return response
 
 
 def note_object(request, note_uuid):
@@ -1948,13 +1983,13 @@ def note_object(request, note_uuid):
                 avatar=getattr(getattr(owner, "userprofile", None), "avatar_url", "") or "",
             ),
             reactions=reactions_for([note_id], acting_actor(request)).get(note_id),
-            answering=answering([obj]).get(note_id),
+            answering=answering([obj], reader=request.user).get(note_id),
             thread=rows,
         ),
         "note_id": note_id,
         "owner": owner,
         "movie_id": getattr(movie, "id", None),
-        "answered_card": _answered_card(obj),
+        "answered_card": _answered_card(obj, request.user),
     }
     context["card"]["thread_next"] = next_page
     context["card"]["thread_walking"] = thread_walking(note_id)
@@ -2012,13 +2047,20 @@ def note_shares(request, note_uuid):
         raise Http404
 
     shares_url = absolute_url(reverse("note_shares", args=[note_uuid]))
-    shares_qs = FediShare.objects.filter(parent_note_id=note_id).order_by("created_at")
+    # A boost for its author's followers was delivered to the author of the
+    # post, and is not ours to republish to anyone who asks. Judged by the
+    # boost's own addressing: one that embeds our note carries the note's too.
+    shares = [
+        share.raw
+        for share in FediShare.objects.filter(parent_note_id=note_id).order_by("created_at")
+        if audience_of({**share.raw, "object": None}) == PUBLIC_AUDIENCE
+    ]
     data = {
         "@context": ["https://www.w3.org/ns/activitystreams"],
         "id": shares_url,
         "type": "Collection",
-        "totalItems": shares_qs.count(),
-        "items": [s.raw for s in shares_qs],
+        "totalItems": len(shares),
+        "items": shares,
     }
     response = JsonResponse(data, content_type="application/activity+json")
     response["Vary"] = "Accept"

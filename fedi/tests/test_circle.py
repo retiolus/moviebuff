@@ -186,6 +186,7 @@ class AFilmSaysWhoYouFollowHasSeenItTests(CircleTestCase):
     def test_a_peers_review_reaches_the_block_with_their_words(self):
         carol = self.peer("carol")
         FediRemoteReview.objects.create(
+            audience="public",
             ap_id="https://peer.example/notes/9",
             remote_actor=carol,
             movie=self.movie,
@@ -246,6 +247,7 @@ class ASeriesSaysWhereTheyHaveGotToTests(CircleTestCase):
         """Store a peer's mark of an episode, carrying where the series stands."""
         self.counter += 1
         return FediRemoteTvReview.objects.create(
+            audience="public",
             ap_id=f"{peer.id}/notes/{self.counter}",
             remote_actor=peer,
             episode=episode,
@@ -273,6 +275,7 @@ class ASeriesSaysWhereTheyHaveGotToTests(CircleTestCase):
     def test_a_peer_who_gave_up_says_so_too(self):
         carol = self.peer("carol")
         FediRemoteTvReview.objects.create(
+            audience="public",
             ap_id="https://peer.example/notes/3",
             remote_actor=carol,
             show=self.show,
@@ -287,6 +290,7 @@ class ASeriesSaysWhereTheyHaveGotToTests(CircleTestCase):
         # all there is, and nothing more is claimed than that they marked it.
         carol = self.peer("carol")
         FediRemoteTvReview.objects.create(
+            audience="public",
             ap_id="https://peer.example/notes/4",
             remote_actor=carol,
             episode=self.episodes[1],
@@ -305,6 +309,7 @@ class ASeriesSaysWhereTheyHaveGotToTests(CircleTestCase):
         carol = self.peer("carol")
         for n, episode in enumerate(self.episodes):
             FediRemoteTvReview.objects.create(
+                audience="public",
                 ap_id=f"https://peer.example/notes/5{n}",
                 remote_actor=carol,
                 episode=episode,
@@ -359,6 +364,7 @@ class ASeriesSaysWhereTheyHaveGotToTests(CircleTestCase):
     def test_what_a_peer_said_about_the_series_outranks_an_aside_on_an_episode(self):
         carol = self.peer("carol")
         FediRemoteTvReview.objects.create(
+            audience="public",
             ap_id="https://peer.example/notes/60",
             remote_actor=carol,
             episode=self.episodes[0],
@@ -366,6 +372,7 @@ class ASeriesSaysWhereTheyHaveGotToTests(CircleTestCase):
             stands="dropped",
         )
         FediRemoteTvReview.objects.create(
+            audience="public",
             ap_id="https://peer.example/notes/61",
             remote_actor=carol,
             show=self.show,
@@ -379,6 +386,7 @@ class ASeriesSaysWhereTheyHaveGotToTests(CircleTestCase):
         # marked episodes support on their own.
         carol = self.peer("carol")
         FediRemoteTvReview.objects.create(
+            audience="public",
             ap_id="https://peer.example/notes/70",
             remote_actor=carol,
             episode=self.episodes[0],
@@ -395,6 +403,7 @@ class ASeriesSaysWhereTheyHaveGotToTests(CircleTestCase):
         # has a page of its own, and that is where its standing belongs.
         carol = self.peer("carol")
         FediRemoteTvReview.objects.create(
+            audience="public",
             ap_id="https://peer.example/notes/80",
             remote_actor=carol,
             episode=self.episodes[0],

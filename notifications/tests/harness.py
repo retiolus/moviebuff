@@ -16,11 +16,13 @@ AS2 = "https://www.w3.org/ns/activitystreams"
 PUBLIC = f"{AS2}#Public"
 
 
-def a_member(username):
-    """Return a member with federation switched on and an identity minted."""
+def a_member(username, **profile_fields):
+    """Return a member with federation on, an identity minted, and ``profile_fields`` set."""
     user = get_user_model().objects.create_user(username=username, password="pwd")
     profile = user.userprofile
     profile.fedi_enabled = True
+    for field, value in profile_fields.items():
+        setattr(profile, field, value)
     profile.save()
     return user
 

@@ -61,8 +61,8 @@ class SlashSpelledNoteTests(TestCase):
         self.assertEqual(self.row.payload["object"]["id"], self.minted)
 
     def test_the_post_is_known_under_either_spelling(self):
-        self.assertIsNotNone(known_post(self.minted))
-        self.assertIsNotNone(known_post(self.note_id))
+        self.assertIsNotNone(known_post(self.minted, reader=None))
+        self.assertIsNotNone(known_post(self.note_id, reader=None))
 
     def test_a_like_is_filed_normalized_and_sent_as_minted(self):
         with patch("fedi.tasks.send_to_actor.delay") as sent:

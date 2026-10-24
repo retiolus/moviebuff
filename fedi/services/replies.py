@@ -343,10 +343,15 @@ def post_reply(actor, parent_note_id: str, text: str, *, parent_reply=None) -> F
     if not text or not parent_note_id:
         return None
 
-    from .reactions import author_of, known_post, minted_id
+    from .reactions import answerable, author_of, known_post, minted_id
 
-    post = known_post(parent_note_id)
-    if post is None:
+    # An answer goes out to everyone, so it answers only what everyone may
+    # read: one to a post for its author's followers, or to a message, would
+    # publish a conversation its author kept to a few.
+    post = known_post(parent_note_id, reader=actor)
+    if post is None or not answerable(parent_note_id):
+        return None
+    if parent_reply is not None and not answerable(parent_reply.ap_id):
         return None
     thread_author = author_of(post)
     # Whoever wrote the thing actually being answered, which stops being the

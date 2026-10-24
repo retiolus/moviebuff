@@ -93,6 +93,7 @@ class IncomingReplyTests(TestCase):
                 "content": content,
                 "inReplyTo": in_reply_to,
                 "published": "2026-08-11T18:10:26Z",
+                "to": ["https://www.w3.org/ns/activitystreams#Public"],
             },
         }
 

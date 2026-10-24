@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
+from django.contrib.auth.base_user import AbstractBaseUser
+from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import ImproperlyConfigured
 from django.db import transaction
 from django.urls import reverse
@@ -13,6 +15,11 @@ from users.models import UserProfile
 
 from .models import FediActor
 from .utils import absolute_url
+
+
+def actor_of(user: AbstractBaseUser | AnonymousUser | None) -> FediActor | None:
+    """The account this server knows ``user`` by, or ``None`` for nobody in particular."""
+    return getattr(user, "fediactor", None) if user and user.is_authenticated else None
 
 
 def canonicalize_local_actor(actor, save=False):

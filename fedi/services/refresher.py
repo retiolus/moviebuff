@@ -18,6 +18,7 @@ from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
 from fedi import remote_state
+from fedi.audience import carrying_addressing
 from fedi.models import FediRemoteState, FediReply
 from fedi.services.profiles import refresh_follower_records
 from fedi.services.replies import forget_notifications_of
@@ -283,7 +284,10 @@ def refresh_reply(iri: str, *, budget_remaining: float | None = None) -> FetchRe
         # Keep last version snapshot
         prev_raw = reply.raw or {}
         reply.raw_last_update = prev_raw
-        reply.raw = data
+        # A note naming nobody is addressed as it was held: by the activity that
+        # delivered it, or to the member it was sent to blind. Read bare, an
+        # answer for a few would come back from its server as one for everyone.
+        reply.raw = carrying_addressing(prev_raw, data)
         reply.content_html = new_html
         if updated_remote:
             reply.updated_remote = updated_remote

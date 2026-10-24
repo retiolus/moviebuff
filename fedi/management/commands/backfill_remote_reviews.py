@@ -7,6 +7,7 @@ shows on no movie page. This walks what is already stored and files it.
 
 from django.core.management.base import BaseCommand, CommandParser
 
+from fedi.audience import carrying_addressing
 from fedi.models import FediRemoteActivity
 from fedi.services.movies import upsert_remote_review
 
@@ -39,7 +40,7 @@ class Command(BaseCommand):
         filed = seen = 0
         # Oldest first, so an edit stored after the note it replaces wins.
         for entry in activities.order_by("created_at", "pk").iterator():
-            obj = entry.payload.get("object")
+            obj = carrying_addressing(entry.payload, entry.payload.get("object"))
             if not isinstance(obj, dict):
                 continue
             seen += 1

@@ -6,7 +6,12 @@ put on ours. The two meet on a card, where a number is both of them added up.
 A mark is only ever put on a post this server already holds — one of ours, or a
 peer's that reached us. Anything else and a form field would be telling the
 server which address to sign a request to, which is not a favour anybody should
-be able to ask of it.
+be able to ask of it. And only on one the account may read: holding a post for
+the followers of its author is not a licence to mark it for somebody else.
+
+A boost publishes, so only a post written for everyone is boosted — as on
+Mastodon, which refuses an Announce of anything narrower. A Like goes to the
+author alone and widens nothing.
 """
 
 from __future__ import annotations
@@ -18,7 +23,9 @@ from django.utils import timezone
 
 from moviebuff.logs import log_evt
 
+from ..audience import PUBLIC_AUDIENCE
 from ..models import FediActivity, FediMark, FediRemoteActivity, FediReply
+from ..selectors import may_read_post
 from ..utils import AS_PUBLIC, ap_actor, normalize_ap_id, save_activity
 from ..utils_remote import is_local_iri
 from .replies import local_note_activity
@@ -26,28 +33,89 @@ from .replies import local_note_activity
 AS2 = "https://www.w3.org/ns/activitystreams"
 
 
-def known_post(note_id: str) -> dict | None:
-    """Return a post this server holds, or ``None`` when it has never seen one.
-
-    What keeps a mark from naming an address of the caller's choosing.
+def _holding(note_id: str):
+    """Return the row this server holds a post as, and the post, or ``(None, None)``.
 
     An answer is a post too. One of ours is stored as an activity like any
-    other and is found above; a peer's is held as a reply and nowhere else, so
+    other and is found first; a peer's is held as a reply and nowhere else, so
     without the last look a thread could be read here and not marked.
     """
     note_id = normalize_ap_id(note_id or "")
     if not note_id:
-        return None
+        return None, None
     if is_local_iri(note_id):
-        activity = local_note_activity(note_id)
-        obj = activity.payload.get("object") if activity else None
+        row = local_note_activity(note_id)
     else:
         row = FediRemoteActivity.objects.filter(object_id=note_id).order_by("-created_at").first()
-        obj = row.payload.get("object") if row else None
+    obj = row.payload.get("object") if row else None
     if not isinstance(obj, dict):
-        answer = FediReply.objects.filter(ap_id=note_id, deleted_at__isnull=True).first()
-        obj = answer.raw if answer else None
-    return obj if isinstance(obj, dict) else None
+        row = FediReply.objects.filter(ap_id=note_id, deleted_at__isnull=True).first()
+        obj = row.raw if row else None
+    return (row, obj) if isinstance(obj, dict) else (None, None)
+
+
+def held_post(note_id: str) -> dict | None:
+    """Return a post this server holds, or ``None`` when it has never seen one.
+
+    Whoever may read it: what takes a mark back, which an account that has
+    since stopped following the author must still be able to do.
+    """
+    return _holding(note_id)[1]
+
+
+def known_post(note_id: str, *, reader) -> dict | None:
+    """Return a post this server holds and ``reader`` may read, or ``None``.
+
+    What keeps a mark from naming an address of the caller's choosing.
+    ``reader`` is this server's :class:`FediActor` for whoever acts, or
+    ``None`` for nobody in particular.
+    """
+    row, obj = _holding(note_id)
+    if row is None:
+        return None
+    user = getattr(reader, "user", None)
+    if isinstance(row, FediRemoteActivity) and not may_read_post(user, row):
+        return None
+    if (
+        isinstance(row, FediReply)
+        and not FediReply.objects.readable_by(reader).filter(pk=row.pk).exists()
+    ):
+        return None
+    return obj
+
+
+def _for_fewer(row) -> bool:
+    """Whether a held post was written for fewer than everyone.
+
+    One of ours never is: this server publishes nothing narrower than public.
+    """
+    return isinstance(row, (FediRemoteActivity, FediReply)) and row.audience != PUBLIC_AUDIENCE
+
+
+def open_to_all(note_id: str) -> bool:
+    """Whether a post this server holds was written for everyone, unlisted or not.
+
+    What a boost is kept to: it publishes the post to everyone.
+    """
+    row, _obj = _holding(note_id)
+    return row is not None and not _for_fewer(row)
+
+
+def answerable(note_id: str) -> bool:
+    """Whether a post may be answered from here, where every answer is public.
+
+    It must be written for everyone, and so must the post its thread hangs from
+    when it is an answer itself: a public answer in a conversation under a post
+    for a few would carry that conversation out to everyone.
+    """
+    if not open_to_all(note_id):
+        return False
+    root = (
+        FediReply.objects.filter(ap_id=normalize_ap_id(note_id))
+        .values_list("parent_note_id", flat=True)
+        .first()
+    )
+    return not root or not _for_fewer(_holding(root)[0])
 
 
 def minted_id(post: dict, note_id: str) -> str:
@@ -141,12 +209,13 @@ def _undo_payload(actor, kind: str, mark_ap_id: str, note_id: str, author: str) 
 def put_mark(actor, kind: str, note_id: str) -> FediMark | None:
     """Record that this account marked a post, and send the mark out.
 
-    Returns the mark, or ``None`` when the post is not one this server holds.
+    Returns the mark, or ``None`` when the post is not one this server holds
+    for this account, or is a boost of a post not written for everyone.
     Marking something already marked changes nothing and is not an error: two
     taps on a slow phone are two requests, and the second one still arrives.
     """
-    post = known_post(note_id)
-    if post is None:
+    post = known_post(note_id, reader=actor)
+    if post is None or (kind == FediMark.ANNOUNCE and not open_to_all(note_id)):
         return None
     note_id = normalize_ap_id(note_id)
     author = author_of(post)
@@ -204,7 +273,7 @@ def take_mark(actor, kind: str, note_id: str) -> bool:
     if mark is None:
         return False
 
-    post = known_post(note_id) or {}
+    post = held_post(note_id) or {}
     author = author_of(post)
     payload = _undo_payload(actor, kind, mark.ap_id, minted_id(post, note_id), author)
     boosted = mark.activity

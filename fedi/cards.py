@@ -325,6 +325,8 @@ NO_REACTIONS = {
     "liked": False,
     "shared": False,
     "can_act": False,
+    "open_to_all": False,
+    "answerable": False,
 }
 
 

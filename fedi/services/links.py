@@ -18,6 +18,9 @@ search box somebody else can point at a third party.
 
 from __future__ import annotations
 
+from django.contrib.auth.base_user import AbstractBaseUser
+from django.contrib.auth.models import AnonymousUser
+
 from fedi.selectors import post_page_for
 from fedi.services.movies import movie_from_catalogue_object
 from fedi.services.pieces import MOVIE_TYPE, TVSHOW_TYPE
@@ -49,14 +52,20 @@ def may_ask(ip: str) -> bool:
     return within_budget("links:fetch", ip, FETCH_RATELIMIT)
 
 
-def page_for_address(text: str, *, client_ip: str = "", allow_fetch: bool = True) -> str | None:
-    """Return the page here that a pasted address opens, or ``None``.
+def page_for_address(
+    text: str,
+    *,
+    reader: AbstractBaseUser | AnonymousUser | None,
+    client_ip: str = "",
+    allow_fetch: bool = True,
+) -> str | None:
+    """Return the page here that a pasted address opens for ``reader``, or ``None``.
 
     ``allow_fetch`` is what separates an address somebody meant as an address
     from a title that happens to look like one: a link pasted whole is worth
     asking a stranger's server about, a few words with a dot in them are not.
     """
-    page = post_page_for(text)
+    page = post_page_for(text, reader=reader)
     if page:
         return page
     spellings = address_spellings(text)

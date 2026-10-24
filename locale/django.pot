@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-17 23:23+0200\n"
+"POT-Creation-Date: 2026-10-24 12:47+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -723,6 +723,14 @@ msgstr ""
 #: moviebuff/templates/moviebuff/components/profile_tabs.html
 #: moviebuff/templates/moviebuff/components/shelf_controls.html
 msgid "Activity"
+msgstr ""
+
+#: fedi/templates/fedi/note.html fedi/views.py
+msgid "This post isn't public: it can't be boosted or answered."
+msgstr ""
+
+#: fedi/templates/fedi/note.html
+msgid "This post answers one that isn't public: it can't be answered."
 msgstr ""
 
 #: fedi/templates/fedi/note.html
@@ -2589,7 +2597,17 @@ msgstr ""
 
 #: moviebuff/templates/moviebuff/partials/reach.html
 msgctxt "who may read a post"
+msgid "Unlisted"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/partials/reach.html
+msgctxt "who may read a post"
 msgid "Followers"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/partials/reach.html
+msgctxt "who may read a post"
+msgid "Mentioned accounts only"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/partials/reply_actions.html

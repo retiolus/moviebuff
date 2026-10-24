@@ -24,18 +24,22 @@ post is fetched for no other reason than to let the line above a reply name it.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from urllib.parse import urlparse
 
-from django.urls import reverse
+from django.contrib.auth.base_user import AbstractBaseUser
+from django.contrib.auth.models import AnonymousUser
 
 from moviebuff.logs import log_evt
 
 from .cards import local_author, note_movie, remote_author
 from .models import FediActivity, FediRemoteActivity, FediRemoteActor, FediReply
+from .selectors import posts_held
 from .services.addressing import PUBLIC, account_named, addressed_in
 from .services.pieces import tags_in
 from .services.tv import is_tv_note, tv_reference
 from .utils import fetch_actor, fetch_ap_object, normalize_ap_id
+from .utils_actor import actor_of
 from .utils_remote import is_local_iri
 
 # The verbs that carry a post. A Delete names the same note under the same key
@@ -68,7 +72,9 @@ def note_title(obj: dict) -> str:
     return note_movie(obj)[0]
 
 
-def answering(objs) -> dict[str, dict]:
+def answering(
+    objs: Iterable[dict], *, reader: AbstractBaseUser | AnonymousUser | None
+) -> dict[str, dict]:
     """Return, per note, the post it answers — for the line a card prints.
 
     Notes that answer nothing are simply absent, so a caller reads the answer
@@ -81,6 +87,10 @@ def answering(objs) -> dict[str, dict]:
     note its answer — so it is held rather than taken as it comes. A caller
     passing a generator, as the page of a peer's posts does, had it emptied by
     the first walk and got an empty mapping back from the second.
+
+    Said to ``reader``, a user or nobody: a post or an answer they may not read
+    is not one this server holds, as far as the line says, and it names no more
+    than the reply itself does — see :func:`posts_held`.
     """
     objs = list(objs)
     wanted = {
@@ -95,90 +105,22 @@ def answering(objs) -> dict[str, dict]:
     # the answer above, and the post the whole thread hangs from is theirs.
     answers = {
         reply.ap_id: reply
-        for reply in FediReply.objects.filter(
+        for reply in FediReply.objects.readable_by(actor_of(reader)).filter(
             ap_id__in=set(wanted.values()), deleted_at__isnull=True
         )
     }
     posts = posts_held(
-        answers[target].parent_note_id if target in answers else target
-        for target in wanted.values()
+        (
+            answers[target].parent_note_id if target in answers else target
+            for target in wanted.values()
+        ),
+        reader=reader,
     )
     return {
         note_id: _reference(obj, target, answers.get(target), posts)
         for obj in objs
         if (note_id := obj.get("id")) and (target := wanted.get(note_id))
     }
-
-
-def posts_held(note_ids) -> dict[str, dict]:
-    """Return what this server holds about each of those posts, by note id.
-
-    ``note`` is the post as its author wrote it, ``author`` how a card names
-    them, and ``href`` the page this server opens it on. Read for a whole page
-    of notes at once, and shared with whoever else needs to point at a post —
-    an answer, for one, has no page of its own and is read at an anchor on the
-    page of what it answers.
-
-    Both tables, peers' first and ours second: a post of ours is one we are sure
-    of, and a peer's row claiming the same address — which the host check on the
-    way in already makes impossible — would not be allowed to stand for it.
-
-    Oldest first in each, so that an edit stored beside the post it supersedes
-    is the one left in the mapping.
-    """
-    note_ids = {note_id for note_id in note_ids if note_id}
-    if not note_ids:
-        return {}
-
-    held: dict[str, dict] = {}
-    for row in (
-        FediRemoteActivity.objects.filter(object_id__in=note_ids, type__in=CARRIES_A_POST)
-        .order_by("created_at")
-        .values(
-            "id",
-            "object_id",
-            "payload",
-            "remote_actor__id",
-            "remote_actor__username",
-            "remote_actor__display_name",
-            "remote_actor__avatar_url",
-        )
-    ):
-        held[row["object_id"]] = {
-            "note": (row["payload"] or {}).get("object") or {},
-            "author": remote_author(
-                row["remote_actor__id"],
-                row["remote_actor__username"],
-                display_name=row["remote_actor__display_name"] or "",
-                avatar=row["remote_actor__avatar_url"] or "",
-            ),
-            # A peer's post is read on the page this server minted for it.
-            "href": reverse("remote_note", args=[row["id"]]),
-        }
-    for row in (
-        FediActivity.objects.filter(
-            object_id__in=note_ids, type__in=CARRIES_A_POST, deleted_at__isnull=True
-        )
-        .order_by("created_at")
-        .values(
-            "object_id",
-            "payload",
-            "actor__user__username",
-            "actor__user__userprofile__display_name",
-            "actor__user__userprofile__avatar_url",
-        )
-    ):
-        held[row["object_id"]] = {
-            "note": (row["payload"] or {}).get("object") or {},
-            "author": local_author(
-                row["actor__user__username"],
-                display_name=row["actor__user__userprofile__display_name"] or "",
-                avatar=row["actor__user__userprofile__avatar_url"] or "",
-            ),
-            # A post of ours is at home under its own address.
-            "href": row["object_id"],
-        }
-    return held
 
 
 def _reference(obj: dict, target: str, answer, posts: dict) -> dict:

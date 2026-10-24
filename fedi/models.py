@@ -8,9 +8,8 @@ from fedi.audience import (
     AUDIENCES,
     DIRECT_AUDIENCE,
     FOLLOWERS_AUDIENCE,
-    PUBLIC,
     PUBLIC_AUDIENCE,
-    addressed,
+    addressees_of,
     audience_of,
     is_listed,
 )
@@ -536,6 +535,9 @@ class FediRemoteActivity(models.Model):
         default=DIRECT_AUDIENCE,
         db_default=DIRECT_AUDIENCE,
     )
+    # Every address it names, space-framed — see ``FediReply.addressees``. What
+    # lets a page find, in SQL, the direct posts written to its reader.
+    addressees = models.TextField(blank=True, default="", db_default="")
     # When the note says it was written. ``created_at`` says when this server
     # stored the row, which is not the same thing and is not even in the same
     # order: an outbox is served newest first, so a walk that reads one stores
@@ -582,6 +584,7 @@ class FediRemoteActivity(models.Model):
         self.hashtags = filed_under(obj)
         self.listed = is_listed(self.payload)
         self.audience = audience_of(self.payload)
+        self.addressees = addressees_of(self.payload)
         fields = kwargs.get("update_fields")
         if fields is not None and "payload" in fields:
             kwargs["update_fields"] = [
@@ -598,6 +601,7 @@ class FediRemoteActivity(models.Model):
                 "hashtags",
                 "listed",
                 "audience",
+                "addressees",
             ]
         super().save(*args, **kwargs)
         carry_topic_down(self, adding)
@@ -832,8 +836,7 @@ class FediReply(models.Model):
         # inbox, the outbox walk, and an answer written on this server.
         note = {"type": "Create", "object": self.raw if isinstance(self.raw, dict) else {}}
         self.audience = audience_of(note)
-        named = sorted(addressed(note) - PUBLIC)
-        self.addressees = f" {' '.join(named)} " if named else ""
+        self.addressees = addressees_of(note)
         fields = kwargs.get("update_fields")
         if fields is not None and "raw" in fields:
             kwargs["update_fields"] = [*fields, "audience", "addressees"]

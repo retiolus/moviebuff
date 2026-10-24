@@ -13,8 +13,12 @@ page has that the feed does not is more of them, and a box under each.
 Two columns and no more, however deep the thread goes. `flatten_thread` caps
 the level and hands back the name of whoever was answered, which is what the
 indent stops being able to say — see `fedi/selectors.py`.
+
+No box under an answer that is refused one (`answerable`): written for fewer
+than everyone, or in a thread under a post that was, an answer published to
+everyone would carry the conversation out with it.
 {% endcomment %}
-{% with rid=reply.id|stringformat:"s" answers_here=reply.marks.can_act|yesno:"1," %}
+{% with rid=reply.id|stringformat:"s" answers_here=reply.marks.can_act|yesno:"1," open=reply.marks.answerable|yesno:"1," %}
 <li class="activity-reply{% if reply.level > 1 %} is-nested{% endif %}" id="reply-{{ reply.id }}">
     {% comment %}Hidden from the keyboard and from a screen reader: it points at
     the page the name beside it already points at.{% endcomment %}
@@ -29,7 +33,7 @@ indent stops being able to say — see `fedi/selectors.py`.
         {% comment %}The switch the reply control beside the words throws. A
         checkbox and not a script, so the box opens with scripting off; inside
         the answer, so that redrawing the thread folds it shut again.{% endcomment %}
-        {% if not reply_to and answers_here %}
+        {% if not reply_to and answers_here and open %}
             <input class="say-toggle visually-hidden" type="checkbox" id="say-r{{ rid }}">
         {% endif %}
 
@@ -87,7 +91,7 @@ indent stops being able to say — see `fedi/selectors.py`.
 
         {% include 'moviebuff/partials/reply_actions.html' with reply=reply here=here reply_to=reply_to %}
 
-        {% if not reply_to and answers_here %}
+        {% if not reply_to and answers_here and open %}
             {% include 'moviebuff/partials/activity_compose.html' with note_id=reply.parent_note_id parent_reply=reply.id toggle_id="say-r"|add:rid field_id="said-r"|add:rid here=here full=True target="closest .activity-thread" said="" error="" %}
         {% endif %}
     </div>

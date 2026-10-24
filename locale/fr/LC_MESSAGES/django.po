@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-17 23:23+0200\n"
+"POT-Creation-Date: 2026-10-24 12:47+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -805,6 +805,18 @@ msgstr "Personne ne suit encore @%(name)s."
 #: moviebuff/templates/moviebuff/components/shelf_controls.html
 msgid "Activity"
 msgstr "Activité"
+
+#: fedi/templates/fedi/note.html fedi/views.py
+msgid "This post isn't public: it can't be boosted or answered."
+msgstr ""
+"Cette publication n'est pas publique : on ne peut ni la partager ni y "
+"répondre."
+
+#: fedi/templates/fedi/note.html
+msgid "This post answers one that isn't public: it can't be answered."
+msgstr ""
+"Cette publication répond à une publication qui n'est pas publique : on ne "
+"peut pas y répondre."
 
 #: fedi/templates/fedi/note.html
 msgid "Turn federation on in your settings to reply."
@@ -2743,8 +2755,18 @@ msgstr "Public"
 
 #: moviebuff/templates/moviebuff/partials/reach.html
 msgctxt "who may read a post"
+msgid "Unlisted"
+msgstr "Non répertoriée"
+
+#: moviebuff/templates/moviebuff/partials/reach.html
+msgctxt "who may read a post"
 msgid "Followers"
 msgstr "Abonnés"
+
+#: moviebuff/templates/moviebuff/partials/reach.html
+msgctxt "who may read a post"
+msgid "Mentioned accounts only"
+msgstr "Comptes mentionnés seulement"
 
 #: moviebuff/templates/moviebuff/partials/reply_actions.html
 msgid "Delete this reply for everyone?"

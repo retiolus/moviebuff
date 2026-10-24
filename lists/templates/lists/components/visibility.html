@@ -1,8 +1,7 @@
 {% load i18n %}
 {% comment %}
 Who may read a list, as a glyph and the word it stands for. Takes `visibility`.
-The glyphs are the ones a post's reach is drawn with, plus the two degrees a
-post here never takes.
+The glyphs are the ones a post's reach is drawn with.
 {% endcomment %}
 <span class="quiet-badge text-nowrap">
 {% if visibility == 'public' %}<i class="bi bi-globe2" aria-hidden="true"></i>{% translate "Public" %}

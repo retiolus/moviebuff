@@ -56,7 +56,7 @@ class FindATitleByItsLinkTests(TestCase):
 
     def ask(self, address, *, document=None, **kwargs):
         with patch("fedi.services.links.fetch_ap_object", return_value=document) as fetch:
-            return page_for_address(address, **kwargs), fetch
+            return page_for_address(address, reader=None, **kwargs), fetch
 
     def test_a_catalogues_address_opens_the_film_it_names(self):
         page, fetch = self.ask(WORK, document=catalogue_entry())
@@ -69,7 +69,7 @@ class FindATitleByItsLinkTests(TestCase):
         # document is usually served under.
         with patch("fedi.services.links.fetch_ap_object") as fetch:
             fetch.side_effect = [None, catalogue_entry()]
-            page = page_for_address(f"{WORK}/")
+            page = page_for_address(f"{WORK}/", reader=None)
 
         self.assertEqual(page, self.page)
         self.assertEqual([call.args[0] for call in fetch.call_args_list], [f"{WORK}/", WORK])
@@ -85,7 +85,7 @@ class FindATitleByItsLinkTests(TestCase):
                 "release_date": "2003-07-09",
                 "poster_path": "/pirates.jpg",
             }
-            page = page_for_address(WORK)
+            page = page_for_address(WORK, reader=None)
 
         catalogued = Movie.objects.get(tmdb_id=22)
         self.assertEqual(page, f"/movies/details/{catalogued.id}/")

@@ -24,7 +24,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from fedi.cards import local_author, note_movie, remote_author
-from fedi.models import FediActor
+from fedi.models import FediActor, FediReply
 from fedi.services.profiles import icon_url
 from fedi.services.replies import local_note_activity
 from fedi.services.tv import tv_reference
@@ -296,6 +296,10 @@ def replied(reply, actor: dict) -> list[Notification]:
     about different things — one about their answer, one about their post — so
     the two lines group separately and neither of them says "somebody replied
     to something".
+
+    Only when it is theirs to read. An answer for its author's followers, or one
+    naming somebody else, reached this server for whoever it was written for —
+    and the line carries a piece of it, on the page and in a push.
     """
     answered = reply.parent_reply.author_actor_id if reply.parent_reply_id else ""
     owner_activity = local_note_activity(reply.parent_note_id)
@@ -310,8 +314,15 @@ def replied(reply, actor: dict) -> list[Notification]:
         if not actor_id or actor_id in told:
             continue
         told.add(actor_id)
+        user = user_behind(actor_id)
+        if (
+            not FediReply.objects.readable_by(getattr(user, "fediactor", None))
+            .filter(pk=reply.pk)
+            .exists()
+        ):
+            continue
         row = notify(
-            user_behind(actor_id),
+            user,
             kind=Notification.REPLY,
             ap_id=reply.ap_id,
             actor=actor,

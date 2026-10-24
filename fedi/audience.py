@@ -55,6 +55,9 @@ PUBLIC_AUDIENCE = "public"
 FOLLOWERS_AUDIENCE = "followers"
 DIRECT_AUDIENCE = "direct"
 AUDIENCES = (PUBLIC_AUDIENCE, FOLLOWERS_AUDIENCE, DIRECT_AUDIENCE)
+# Not an audience: who reads an unlisted post is everyone. Only how it is
+# labelled, beside the three, and what a list says of itself.
+UNLISTED = "unlisted"
 
 # Every field an activity or its note may name a recipient in.
 ADDRESSING_FIELDS = ("to", "cc", "bto", "bcc", "audience")
@@ -72,6 +75,49 @@ def addressed(payload) -> set[str]:
     return found
 
 
+def addressees_of(payload: dict) -> str:
+    """Return every address the post names, the public collection aside.
+
+    Space-framed, so that one account is found by ``contains`` without matching
+    a longer address that begins with it.
+    """
+    named = sorted(addressed(payload) - PUBLIC)
+    return f" {' '.join(named)} " if named else ""
+
+
+def carrying_addressing(activity: object, obj: object) -> object:
+    """Return ``obj`` addressed as the activity that carried it, if it names nobody itself.
+
+    ActivityPub §6.2 has a ``Create`` and its object carry the same recipients,
+    and nothing makes a sender honour it: a Note can arrive bare inside a Create
+    addressed to its author's followers alone. Whatever reads the Note on its
+    own — a review, an answer — would then take it for public.
+    """
+    if not isinstance(obj, dict) or not isinstance(activity, dict) or addressed({"object": obj}):
+        return obj
+    carried = {name: activity[name] for name in ADDRESSING_FIELDS if activity.get(name)}
+    return {**obj, **carried} if carried else obj
+
+
+def delivered_to(activity, recipient: str, held=()):
+    """Name ``recipient`` on a post that reached its own inbox naming nobody.
+
+    The sender strips ``bto`` and ``bcc`` before delivering (ActivityPub §6), so
+    a post sent blind arrives addressed to no one; one that arrived so at a
+    member's own inbox was for that member. It is written back as the ``bto``
+    it was stripped of, beside ``held`` — whoever an earlier copy was delivered
+    to — and so reads as direct to them and to nobody else. A blind post sent
+    to the shared inbox names nobody the routing could hand it to, and is lost
+    rather than shown.
+
+    A post naming nobody that was *fetched* is left as it is: a server answers
+    a request it cannot tie to anyone with what is public — see ``audience_of``.
+    """
+    if not isinstance(activity, dict) or not recipient or addressed(activity):
+        return activity
+    return {**activity, "bto": sorted({*held, recipient})}
+
+
 def audience_of(payload) -> str:
     """Say who a peer's post was written for.
 
@@ -79,9 +125,10 @@ def audience_of(payload) -> str:
     followers when a followers collection is — every server that has one serves
     it under ``…/followers``; direct when it names accounts and nothing else.
 
-    A post naming nobody at all is public: nothing addressed to no one is ever
-    delivered, so it can only have been read off the author's server by asking
-    without a signature — which is to say, as anyone may.
+    A post naming nobody at all is public: a post delivered blind has its
+    reader written back first (see ``delivered_to``), so one naming nobody was
+    read off its author's server by asking without a signature — which is to
+    say, as anyone may.
     """
     to_whom = addressed(payload)
     if not to_whom or to_whom & PUBLIC:
@@ -89,3 +136,14 @@ def audience_of(payload) -> str:
     if any(address.rstrip("/").endswith("/followers") for address in to_whom):
         return FOLLOWERS_AUDIENCE
     return DIRECT_AUDIENCE
+
+
+def reach_of(audience: str, *, listed: bool) -> str:
+    """Say who may read a peer's post in the words a post of ours is labelled with.
+
+    The four degrees a list takes, and that a card's byline draws: public,
+    unlisted — public kept off the timelines — followers, and direct.
+    """
+    if audience == PUBLIC_AUDIENCE:
+        return PUBLIC_AUDIENCE if listed else UNLISTED
+    return audience

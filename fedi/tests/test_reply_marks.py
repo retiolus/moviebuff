@@ -56,13 +56,13 @@ class ReplyMarkTests(TestCase):
         # It is held as a reply and nowhere else, which is exactly why the one
         # kind of post that could not be marked was the answer.
         answer = peer_answer(self.NOTE)
-        self.assertEqual(known_post(answer.ap_id)["id"], answer.ap_id)
+        self.assertEqual(known_post(answer.ap_id, reader=None)["id"], answer.ap_id)
 
     def test_an_answer_taken_down_is_no_longer_a_post_to_mark(self):
         answer = peer_answer(self.NOTE)
         answer.deleted_at = timezone.now()
         answer.save()
-        self.assertIsNone(known_post(answer.ap_id))
+        self.assertIsNone(known_post(answer.ap_id, reader=None))
 
     def test_liking_an_answer_tells_whoever_wrote_it(self):
         answer = peer_answer(self.NOTE)

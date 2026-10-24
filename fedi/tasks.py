@@ -15,6 +15,7 @@ from django.utils.datastructures import CaseInsensitiveMapping
 from moviebuff.logs import log_evt
 from notifications import services as notify
 
+from .audience import carrying_addressing
 from .models import (
     FediActivity,
     FediActor,
@@ -36,7 +37,7 @@ from .services.profiles import (
     names_the_actor,
     record_block,
 )
-from .services.remote_sync import forget_remote_object, record_remote_activity
+from .services.remote_sync import delivered_blind, forget_remote_object, record_remote_activity
 from .services.replies import forget_reply, ingest_reply
 from .services.standings import absorb_removal
 from .utils import (
@@ -168,6 +169,9 @@ def process_inbox_activity(self, inbox_activity_id):
     canonicalize_local_actor(actor, save=True)
 
     activity_type = activity.get("type", "")
+    if activity_type in ("Create", "Update") and isinstance(activity, dict):
+        # A post sent blind reaches its reader naming nobody; see fedi.audience.
+        activity = delivered_blind(activity, actor_url)
     remote_actor_id = activity.get("actor")
     log_evt("inbox.activity.parsed", inbox_activity_id=rec.id, type=activity_type)
     if isinstance(remote_actor_id, dict):
@@ -468,7 +472,10 @@ def process_inbox_activity(self, inbox_activity_id):
             # it, so it is taken before the question of who follows whom.
             answered = False
             if activity_type in ("Create", "Update") and isinstance(obj, dict):
-                answered = ingest_reply(obj, author=signed_actor) is not None
+                answered = (
+                    ingest_reply(carrying_addressing(activity, obj), author=signed_actor)
+                    is not None
+                )
             elif activity_type == "Delete":
                 answered = forget_reply(obj_id or "", author_actor_id=remote_actor_id or "")
                 # An answer takes its own lines down as it goes (see

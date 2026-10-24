@@ -189,13 +189,22 @@ under it about a film or a series.
 
 The feed of this server and the feed of every server are open to guests. A
 peer's post is on a public feed only when its author put it there — the public
-collection in `to`. One addressed to followers, or unlisted (public in `cc`
-only), is read by whoever here follows its author, and nobody else.
+collection in `to`. An unlisted one (public in `cc` only) is read by anyone
+holding its address, under the title it is about and in the thread it belongs
+to, but on no feed of strangers and no tag page, and its page asks search
+engines not to index it.
 
 Outside the feeds too, what a peer wrote is shown to whoever it was written
-for: a post, an answer or a review written for its author's followers is read
-by a member who follows them (or whom it names), never by a guest, and never
-counted in a title's average; a direct one only by the accounts it names.
+for: a post, an answer, a review or a mark written for its author's followers
+is read by a member who follows them (or whom it names), never by a guest, and
+never counted in a title's average; a direct one only by the accounts it names,
+and never in a title's block of accounts you follow. Nothing narrower than
+public is boosted from here — a boost made before a post narrowed can still be
+taken back — or answered, nor anything in a thread under such a post, while
+everything this server publishes is public; and a peer's boost of ours made for
+its followers is not listed in the note's `shares`. A post that reaches a member's own inbox naming
+nobody — sent blind, `bto`/`bcc` stripped as the sender must — is direct to
+that member.
 
 Titles, summaries, seasons and episodes are shown in the reader's language
 when TMDB translates them; what a note carries to other servers does not

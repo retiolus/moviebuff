@@ -161,6 +161,7 @@ def search(request):
     pasted_a_link = query.lower().startswith(("http://", "https://"))
     page = page_for_address(
         query,
+        reader=request.user,
         client_ip=client_address(request),
         allow_fetch=pasted_a_link,
     )
