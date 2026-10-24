@@ -1,5 +1,4 @@
 import re
-import unicodedata
 
 from django import forms
 from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
@@ -83,7 +82,9 @@ class DefaultVisibilityForm(forms.ModelForm):
 class RegisterForm(UserCreationForm):
     email = forms.EmailField(required=True)
 
-    class Meta:
+    # Django's own, which reads the name through UsernameField: normalised to
+    # NFKC, so a name spelled in other characters cannot sit beside the same one.
+    class Meta(UserCreationForm.Meta):
         model = User
         fields = ["username", "email", "password1", "password2"]
 
@@ -92,7 +93,7 @@ class RegisterForm(UserCreationForm):
         # The server's own actor answers to this name in WebFinger (see
         # fedi.models.FediInstanceActor): a member holding it would be found as
         # the server, and the server as them — however it is spelled.
-        spelled = unicodedata.normalize("NFKC", username or "").casefold()
+        spelled = (username or "").casefold()
         if username and spelled == FediInstanceActor.username():
             raise forms.ValidationError(
                 User._meta.get_field("username").error_messages["unique"], code="unique"
