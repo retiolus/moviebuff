@@ -27,6 +27,7 @@ from .models import Notification
 # is ever asked for — but the pair is what gettext is keyed on.
 SENTENCES = {
     Notification.FOLLOW: ("%(who)s followed you.", "%(who)s followed you."),
+    Notification.REQUEST: ("%(who)s asked to follow you.", "%(who)s asked to follow you."),
     Notification.ACCEPT: (
         "%(who)s accepted your follow request.",
         "%(who)s accepted your follow requests.",
@@ -55,6 +56,9 @@ def _where_it_leads(row: Notification) -> str:
     The thing it is about when there is one, and the list otherwise. Absolute,
     because a service worker opens a window and a window needs a whole address.
     """
+    if row.kind == Notification.REQUEST:
+        # Where it can be answered; the requester's profile has no say in it.
+        return absolute_url(reverse("follow_requests", args=[row.recipient.username]))
     return absolute_url(row.subject_url or reverse("notifications"))
 
 

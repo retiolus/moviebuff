@@ -48,6 +48,10 @@ class UserProfile(models.Model):
     appearance = models.CharField(max_length=5, choices=Appearance.choices, default=Appearance.AUTO)
     fedi_enabled = models.BooleanField(default=True)
     fedi_discoverable = models.BooleanField(default=True)
+    # Whether every new follower waits for this member's say-so, which is what
+    # makes a post for followers one for people they chose. Those already
+    # following stay: locking is about who comes in next.
+    approves_followers = models.BooleanField(default=False, db_default=False)
     fedi_watchlist = models.BooleanField(default=True)
     fedi_watched = models.BooleanField(default=True)
     fedi_rating_review = models.BooleanField(default=True)

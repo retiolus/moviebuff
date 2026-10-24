@@ -19,8 +19,10 @@ from django.utils import timezone, translation
 from django.utils.functional import SimpleLazyObject
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
+from django.utils.translation import ngettext
 from django.views.decorators.http import require_POST
 
+from fedi.actors.services import accept_every_request
 from fedi.cards import build_card, local_author
 from fedi.models import (
     FediActivity,
@@ -745,6 +747,7 @@ def set_feed_own_posts(request):
 FEDERATION_SWITCHES = (
     "fedi_enabled",
     "fedi_discoverable",
+    "approves_followers",
     "fedi_watchlist",
     "fedi_watched",
     "fedi_rating_review",
@@ -853,6 +856,20 @@ def settings_view(request):
                     updated_fields.append("appearance")
         if updated_fields:
             profile.save(update_fields=updated_fields)
+        if "approves_followers" in updated_fields and not profile.approves_followers:
+            # Nobody is left asking at a door that is no longer shut.
+            actor = getattr(request.user, "fediactor", None)
+            let_in = accept_every_request(actor) if actor is not None else 0
+            if let_in:
+                messages.success(
+                    request,
+                    ngettext(
+                        "%(count)d follow request accepted.",
+                        "%(count)d follow requests accepted.",
+                        let_in,
+                    )
+                    % {"count": let_in},
+                )
         messages.success(request, _("Settings saved."))
         # Back to the panel the form was in: saving a federation switch used to
         # answer with the account panel, so there was no way to save and stay.

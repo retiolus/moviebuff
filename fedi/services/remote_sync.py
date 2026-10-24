@@ -80,6 +80,7 @@ def actor_defaults(actor_id: str, data: dict, *, probe_software: bool = True) ->
         "summary": sanitize_remote_html(data.get("summary") or ""),
         "profile_url": url if isinstance(url, str) else "",
         "host": urlparse(actor_id).hostname or "",
+        "approves_followers": data.get("manuallyApprovesFollowers") is True,
     }
     if probe_software:
         defaults["is_moviebuff"] = is_moviebuff_actor(actor_id, data)

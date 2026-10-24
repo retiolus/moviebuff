@@ -10,7 +10,7 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
-from fedi.selectors import follow_offer, relations_of
+from fedi.selectors import approvals_of, follow_offer, relations_of
 from moviebuff.pagination import page_of, paged_render, wants_page_fragment
 from users.models import UserProfile
 
@@ -66,6 +66,7 @@ def _offer_to_follow_back(request, lines) -> None:
     if not offered:
         return
     relations = relations_of(request.user, [line["actor_id"] for line in offered])
+    approvals = approvals_of(line["actor_id"] for line in offered)
     here = request.get_full_path()
     for line in offered:
         line["follow"] = follow_offer(
@@ -74,6 +75,7 @@ def _offer_to_follow_back(request, lines) -> None:
             line["actor_handle"],
             next_url=here,
             relation=relations.get(line["actor_id"]),
+            approves=approvals[line["actor_id"]],
         )
 
 

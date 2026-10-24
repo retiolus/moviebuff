@@ -207,7 +207,7 @@ Outgoing:
 | `Create` / `Update` | a viewing is logged, rated or reviewed; a title is added to a watchlist; a reply is written |
 | `Delete` | a viewing is taken back |
 | `Follow`, `Undo` of `Follow` | follow, unfollow, or withdrawal of a pending request; the id is minted once and reused across retries (§6.10) |
-| `Accept` / `Reject` | an inbound `Follow` is answered — quoting the whole activity, since a bare id is not enough for every peer |
+| `Accept` / `Reject` | an inbound `Follow` is answered — at once, or when a member who approves their followers decides — quoting the whole activity, since a bare id is not enough for every peer; a `Reject` also ends the follow of a follower the member removes |
 | `Like`, `Announce`, `Undo` | a post is liked or boosted, or the mark is taken back (§7.12) |
 | `Update` of the actor | a profile is edited |
 | `Block` | a member blocks an account |
@@ -219,7 +219,7 @@ Incoming, after the HTTP signature and digest are verified and never before:
 | --- | --- |
 | `Create` / `Update` | the note is stored, **only** from an actor a local member follows, and filed against the local title |
 | `Delete` | the named note is forgotten; one naming the sender themselves forgets the account, its marks and reviews, the follow either way, and tombstones its replies |
-| `Follow` | a follower is recorded and an `Accept` returned, or a `Reject` if the object is not ours |
+| `Follow` | a follower is recorded and an `Accept` returned, or a `Reject` if the object is not ours; for a member who approves their followers (`manuallyApprovesFollowers` on the actor) it waits, unanswered, for their decision — unless it comes from an account already following them |
 | `Accept` / `Reject` | a pending relationship becomes accepted — and the author's outbox is queued for a first read — or is dropped |
 | `Undo` | of a `Follow`, `Like` or `Announce`; only what its own sender left is taken back |
 | `Like` / `Announce` | kept whoever left it, for a note this server published, and served by that note's collections |
@@ -250,9 +250,11 @@ was told, and which never was, is the log line. The same reasoning sweeps the
 notification lines the member raised in other people's lists, which no cascade
 reaches — the column naming them there is an address, not a relation.
 
-Followers only. They are who the posts were delivered to, and the only peers
-whose inbox is known here without going and asking for it at the exact moment
-the account is being destroyed. A shared inbox stands in for everybody behind it.
+Followers only, and those still waiting for an answer to a request to follow.
+The first are who the posts were delivered to; the second would otherwise see
+their request pending for good; and both are the only peers whose inbox is known
+here without going and asking for it at the exact moment the account is being
+destroyed. A shared inbox stands in for everybody behind it.
 
 ## Reading a followed account
 

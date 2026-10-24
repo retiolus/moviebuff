@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-24 12:47+0200\n"
+"POT-Creation-Date: 2026-10-24 14:10+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -614,6 +614,10 @@ msgid "It is no longer being tried. You can ask again later."
 msgstr ""
 
 #: fedi/templates/fedi/components/follow_button.html
+msgid "This account approves its followers. Waiting for an answer."
+msgstr ""
+
+#: fedi/templates/fedi/components/follow_button.html
 msgid "Waiting for the other server to accept. This page updates on its own."
 msgstr ""
 
@@ -622,7 +626,33 @@ msgid "Waiting for the other server to accept."
 msgstr ""
 
 #: fedi/templates/fedi/components/follow_button.html
+msgid "Request to follow"
+msgstr ""
+
+#: fedi/templates/fedi/components/follow_button.html
 msgid "Follow"
+msgstr ""
+
+#: fedi/templates/fedi/components/follow_rows.html
+#: notifications/templates/notifications/partials/line.html
+msgctxt "follow request"
+msgid "Accept"
+msgstr ""
+
+#: fedi/templates/fedi/components/follow_rows.html
+#: notifications/templates/notifications/partials/line.html
+msgctxt "follow request"
+msgid "Refuse"
+msgstr ""
+
+#: fedi/templates/fedi/components/follow_rows.html
+#, python-format
+msgid "Remove %(who)s from your followers"
+msgstr ""
+
+#: fedi/templates/fedi/components/follow_rows.html
+msgctxt "a follower"
+msgid "Remove"
 msgstr ""
 
 #: fedi/templates/fedi/feed.html
@@ -685,6 +715,11 @@ msgstr ""
 
 #: fedi/templates/fedi/follow_list.html
 #, python-format
+msgid "Requests to follow @%(name)s"
+msgstr ""
+
+#: fedi/templates/fedi/follow_list.html
+#, python-format
 msgid "Accounts following @%(name)s"
 msgstr ""
 
@@ -694,7 +729,16 @@ msgid "Following"
 msgstr ""
 
 #: fedi/templates/fedi/follow_list.html
+msgctxt "follow requests"
+msgid "Requests"
+msgstr ""
+
+#: fedi/templates/fedi/follow_list.html
 msgid "Followers"
+msgstr ""
+
+#: fedi/templates/fedi/follow_list.html
+msgid "Nobody is waiting for an answer."
 msgstr ""
 
 #: fedi/templates/fedi/follow_list.html
@@ -825,7 +869,17 @@ msgstr ""
 
 #: fedi/views.py
 #, python-format
+msgid "Follow request sent to %(handle)s."
+msgstr ""
+
+#: fedi/views.py
+#, python-format
 msgid "You now follow %(handle)s."
+msgstr ""
+
+#: fedi/views.py
+#, python-format
+msgid "Follow request to %(handle)s withdrawn."
 msgstr ""
 
 #: fedi/views.py
@@ -834,13 +888,23 @@ msgid "You no longer follow %(handle)s."
 msgstr ""
 
 #: fedi/views.py
-#, python-format
-msgid "Follow request sent to %(handle)s."
+msgid "Follow request accepted."
 msgstr ""
 
 #: fedi/views.py
-#, python-format
-msgid "Follow request to %(handle)s withdrawn."
+msgid "Follow request refused."
+msgstr ""
+
+#: fedi/views.py
+msgid "That request has already been answered or withdrawn."
+msgstr ""
+
+#: fedi/views.py
+msgid "Follower removed."
+msgstr ""
+
+#: fedi/views.py
+msgid "That account no longer follows you."
 msgstr ""
 
 #: fedi/views.py
@@ -3182,6 +3246,13 @@ msgstr[1] ""
 
 #: notifications/templates/notifications/partials/line.html
 #, python-format
+msgid "%(who)s asked to follow you."
+msgid_plural "%(who)s asked to follow you."
+msgstr[0] ""
+msgstr[1] ""
+
+#: notifications/templates/notifications/partials/line.html
+#, python-format
 msgid "%(who)s accepted your follow request."
 msgid_plural "%(who)s accepted your follow requests."
 msgstr[0] ""
@@ -3214,6 +3285,10 @@ msgid "%(who)s mentioned you."
 msgid_plural "%(who)s mentioned you."
 msgstr[0] ""
 msgstr[1] ""
+
+#: notifications/templates/notifications/partials/line.html
+msgid "See the requests"
+msgstr ""
 
 #: notifications/templates/notifications/settings_panel.html
 msgid "On this device"
@@ -3875,6 +3950,16 @@ msgid "Let other servers find my account"
 msgstr ""
 
 #: users/templates/users/settings.html
+msgid "Approve new followers"
+msgstr ""
+
+#: users/templates/users/settings.html
+msgid ""
+"Anyone who wants to follow you asks first, and you accept or refuse. Your "
+"current followers stay. Turning this off accepts every request still waiting."
+msgstr ""
+
+#: users/templates/users/settings.html
 msgid "What leaves this server"
 msgstr ""
 
@@ -4016,3 +4101,10 @@ msgstr ""
 #: users/views.py
 msgid "That Gravatar profile could not be read."
 msgstr ""
+
+#: users/views.py
+#, python-format
+msgid "%(count)d follow request accepted."
+msgid_plural "%(count)d follow requests accepted."
+msgstr[0] ""
+msgstr[1] ""

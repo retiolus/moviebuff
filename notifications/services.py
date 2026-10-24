@@ -20,6 +20,7 @@ from datetime import timedelta
 from uuid import uuid4
 
 import bleach
+from django.contrib.auth.base_user import AbstractBaseUser
 from django.db import transaction
 from django.utils import timezone
 
@@ -245,6 +246,22 @@ def followed(user, actor: dict) -> Notification | None:
         actor=actor,
         subject_url=actor.get("url") or "",
     )
+
+
+def follow_requested(user: AbstractBaseUser, actor: dict) -> Notification | None:
+    """Somebody asked to follow ``user``, who approves their followers."""
+    return notify(
+        user,
+        kind=Notification.REQUEST,
+        ap_id=_between(actor, "requests", user),
+        actor=actor,
+        subject_url=actor.get("url") or "",
+    )
+
+
+def forget_request(user: AbstractBaseUser, actor_id: str) -> int:
+    """Drop the line asking ``user`` to answer a request, once it is answered or withdrawn."""
+    return forget_event(_between({"actor_id": actor_id}, "requests", user))
 
 
 def follow_accepted(user, actor: dict) -> Notification | None:

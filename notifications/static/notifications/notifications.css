@@ -52,6 +52,7 @@
 .notif-line-reply .notif-mark,
 .notif-line-mention .notif-mark { color: var(--mb-accent); }
 .notif-line-follow .notif-mark,
+.notif-line-request .notif-mark,
 .notif-line-accept .notif-mark { color: var(--mb-accent); }
 
 .notif-what {

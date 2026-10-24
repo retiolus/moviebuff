@@ -4,16 +4,19 @@ import time
 import uuid
 from datetime import timedelta
 from types import SimpleNamespace
+from typing import Literal
 from urllib.parse import urlparse
 
 from celery import shared_task
 from celery.exceptions import Retry
 from django.conf import settings
+from django.db import transaction
 from django.utils import timezone
 from django.utils.datastructures import CaseInsensitiveMapping
 
 from moviebuff.logs import log_evt
 from notifications import services as notify
+from users.models import get_or_create_profile
 
 from .audience import carrying_addressing
 from .models import (
@@ -93,6 +96,10 @@ def _choose_target(f: FediFollower) -> str:
     return f.inbox or f.shared_inbox or ""
 
 
+# What is still sent to an account that is not, or no longer, a follower.
+ANSWERS_AND_WITHDRAWALS = frozenset({"Accept", "Reject", *WITHDRAWALS})
+
+
 def _calc_backoff(retry_count: int) -> int:
     base = BACKOFF_BASE**retry_count
     jitter = random.uniform(JITTER_MIN, JITTER_MAX)
@@ -113,6 +120,79 @@ def _answered_follow(activity: dict, remote_actor_id: str, actor_url: str) -> di
     if follow_id := activity.get("id"):
         follow["id"] = follow_id
     return follow
+
+
+def _follow_on_file(actor: FediActor, follower: FediFollower) -> str:
+    """Return the id of the Follow ``follower`` sent ``actor``, read off the inbox.
+
+    For a follower recorded before the id was kept on the row. Pleroma, Akkoma
+    and Bookwyrm look an answer's Follow up by its id, and drop one without.
+    """
+    for body in (
+        FediInboxActivity.objects.filter(actor=actor, body__contains=follower.remote_actor_id)
+        .order_by("-created_at")
+        .values_list("body", flat=True)[:50]
+    ):
+        try:
+            activity = json.loads(body)
+        except ValueError:
+            continue
+        if (
+            isinstance(activity, dict)
+            and activity.get("type") == "Follow"
+            and same_actor(activity.get("actor"), follower.remote_actor_id)
+            and isinstance(activity.get("id"), str)
+        ):
+            return activity["id"]
+    return ""
+
+
+def asks_first(actor: FediActor, follower: FediFollower) -> bool:
+    """Whether ``actor``'s member is asked before ``follower`` follows them.
+
+    A member who approves their followers is asked, unless this account already
+    follows them: a Follow sent again is its server checking, and is answered as
+    it was the first time.
+    """
+    return (
+        get_or_create_profile(actor.user).approves_followers
+        and follower.state != FediFollower.ACCEPTED
+    )
+
+
+def answer_follow(
+    actor: FediActor, follower: FediFollower, kind: Literal["Accept", "Reject"]
+) -> None:
+    """Send ``follower`` the ``Accept`` or ``Reject`` of the Follow it sent ``actor``.
+
+    Addressed to that account alone, and quoting the Follow by the id it was
+    sent under — kept on the row, since a member may answer days later.
+    """
+    if not follower.follow_ap_id:
+        follower.follow_ap_id = _follow_on_file(actor, follower)
+        if follower.follow_ap_id:
+            follower.save(update_fields=["follow_ap_id"])
+    activity = {"id": follower.follow_ap_id} if follower.follow_ap_id else {}
+    answer = {
+        "@context": AP_CONTEXT,
+        "id": f"{actor.actor_id}/{kind.lower()}s/{uuid.uuid4()}",
+        "type": kind,
+        "actor": ap_actor(actor),
+        "object": _answered_follow(activity, follower.remote_actor_id, actor.actor_id),
+        "to": [follower.remote_actor_id],
+    }
+    record = save_activity(actor, kind, answer, visibility="direct")
+    FediDelivery.objects.create(activity=record, follower=follower)
+    transaction.on_commit(lambda: deliver_activity.delay(record.id, follower.id))
+
+
+def start_reading(follower: FediFollower) -> None:
+    """Hand a follower just accepted what was posted before they arrived.
+
+    On the worker: the posts go out spaced apart, which no web request should
+    wait through — accepting a whole list of requests at once least of all.
+    """
+    _queue(backfill_posts, follower.id)
 
 
 @shared_task(bind=True, max_retries=MAX_RETRY, **KILLED_MEANS_UNDONE)
@@ -258,6 +338,8 @@ def process_inbox_activity(self, inbox_activity_id):
             undone = obj if isinstance(obj, dict) else {}
             if undone.get("type") == "Follow" and remote_actor_id:
                 FediFollower.objects.filter(actor=actor, remote_actor_id=remote_actor_id).delete()
+                # A request withdrawn is no longer one to answer.
+                notify.forget_request(actor.user, remote_actor_id)
                 log_evt(
                     "inbox.undo.follow",
                     inbox_activity_id=rec.id,
@@ -344,19 +426,10 @@ def process_inbox_activity(self, inbox_activity_id):
                         follower.inbox = inbox_url
                     if shared_inbox:
                         follower.shared_inbox = shared_inbox
+                    follower.follow_ap_id = activity.get("id") or ""
                     follower.state = FediFollower.BLOCKED
                     follower.save()
-                    reject = {
-                        "@context": AP_CONTEXT,
-                        "id": f"{actor_url}/rejects/{uuid.uuid4()}",
-                        "type": "Reject",
-                        "actor": ap_actor(actor),
-                        "object": _answered_follow(activity, remote_actor_id, actor_url),
-                        "to": [remote_actor_id],
-                    }
-                    act_rec = save_activity(actor, "Reject", reject, visibility="direct")
-                    FediDelivery.objects.create(activity=act_rec, follower=follower)
-                    deliver_activity.delay(act_rec.id, follower.id)
+                    answer_follow(actor, follower, "Reject")
                 rec.status = FediInboxActivity.PROCESSED
                 rec.save(update_fields=["status"])
                 log_evt(
@@ -365,6 +438,7 @@ def process_inbox_activity(self, inbox_activity_id):
                     remote_actor_id=remote_actor_id,
                 )
                 return True
+            follower = None
             if remote_actor_id:
                 follower, _ = FediFollower.objects.get_or_create(
                     actor=actor,
@@ -380,43 +454,31 @@ def process_inbox_activity(self, inbox_activity_id):
                     follower.inbox = target_inbox_url
                 if shared_inbox:
                     follower.shared_inbox = shared_inbox
-                follower.state = FediFollower.ACCEPTED
+                follower.follow_ap_id = activity.get("id") or ""
                 follower.last_http_status = None
                 follower.last_error = ""
+                brief = notify.remote_brief(remote_actor or signed_actor)
+                asked = asks_first(actor, follower)
+                follower.state = FediFollower.PENDING if asked else FediFollower.ACCEPTED
                 follower.save()
-
-                accept = {
-                    "@context": AP_CONTEXT,
-                    "id": f"{actor_url}/accepts/{uuid.uuid4()}",
-                    "type": "Accept",
-                    "actor": ap_actor(actor),
-                    "object": _answered_follow(activity, remote_actor_id, actor_url),
-                    "to": [remote_actor_id],
-                }
-                if target_inbox_url:
-                    act_rec = save_activity(actor, "Accept", accept, visibility="direct")
-                    FediDelivery.objects.create(activity=act_rec, follower=follower)
-                    deliver_activity.delay(act_rec.id, follower.id)
-                    try:
-                        if getattr(settings, "FEDI_DELIVERY_ASYNC", False) and hasattr(
-                            backfill_posts, "delay"
-                        ):
-                            backfill_posts.delay(follower.id)
-                        else:
-                            backfill_posts(follower.id)
-                    except Exception:  # pragma: no cover - background errors
-                        pass
-
-                notify.followed(actor.user, notify.remote_brief(remote_actor or signed_actor))
+                if asked:
+                    notify.follow_requested(actor.user, brief)
+                else:
+                    if target_inbox_url:
+                        answer_follow(actor, follower, "Accept")
+                        start_reading(follower)
+                    notify.followed(actor.user, brief)
 
             rec.status = FediInboxActivity.PROCESSED
             rec.last_error = ""
             rec.save(update_fields=["status", "last_error"])
             log_evt(
-                "inbox.follow.accepted",
+                "inbox.follow.pending"
+                if follower is not None and follower.state == FediFollower.PENDING
+                else "inbox.follow.accepted",
                 inbox_activity_id=rec.id,
                 remote_actor_id=remote_actor_id,
-                follower_id=follower.id,
+                follower_id=getattr(follower, "id", None),
             )
             return True
 
@@ -593,6 +655,15 @@ def deliver_activity(self, activity_id, follower_id, delivery_id=None, first_sig
             d.last_error = "Withdrawn before it was sent"
             d.save(update_fields=["status", "last_error"])
             log_evt("delivery.skip.withdrawn", follower_id=fol.id, activity_id=act.id)
+            return False
+        # Likewise a follower the member removed, or never let in: what was
+        # queued for them before goes nowhere. The answer to their Follow is
+        # the one thing still owed them, and taking back what they already hold.
+        if fol.state != FediFollower.ACCEPTED and act.type not in ANSWERS_AND_WITHDRAWALS:
+            d.status = FediDelivery.FAILED
+            d.last_error = "No longer a follower"
+            d.save(update_fields=["status", "last_error"])
+            log_evt("delivery.skip.not_a_follower", follower_id=fol.id, activity_id=act.id)
             return False
 
         target = _choose_target(fol)
@@ -1002,6 +1073,7 @@ def deliver_activity_locally(activity_id, follower_id, first_sight=False):
     return True
 
 
+@shared_task(**KILLED_MEANS_UNDONE)
 def backfill_posts(follower_id, limit: int = 20, max_age_days: int = 90) -> int:
     """Push the most recent activities to a newly accepted follower.
 

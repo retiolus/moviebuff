@@ -63,6 +63,9 @@ class FediFollower(models.Model):
 
     actor = models.ForeignKey(FediActor, on_delete=models.CASCADE, related_name="followers")
     remote_actor_id = models.URLField()
+    # The Follow that asked, as its sender spelled it: an Accept or a Reject
+    # sent later, once the member has decided, has to name that exact activity.
+    follow_ap_id = models.URLField(max_length=500, blank=True, default="", db_default="")
     inbox = models.URLField()
     shared_inbox = models.URLField(blank=True)
     display_name = models.CharField(max_length=255, blank=True)
@@ -433,6 +436,9 @@ class FediRemoteActor(models.Model):
     # one does — NeoDB and its siblings, which say so in NodeInfo by
     # advertising the ``neodb`` protocol beside ActivityPub.
     is_catalogue = models.BooleanField(default=False)
+    # Whether the account answers each follow itself (``manuallyApprovesFollowers``),
+    # so that following it reads as asking rather than as done.
+    approves_followers = models.BooleanField(default=False, db_default=False)
     # When the outbox was last read, as opposed to updated_at which moves on
     # every profile view.
     last_synced_at = models.DateTimeField(null=True, blank=True)

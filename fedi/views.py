@@ -12,7 +12,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count, F
 from django.db.models.functions import Coalesce
-from django.http import Http404, HttpResponse, JsonResponse, StreamingHttpResponse
+from django.http import Http404, HttpRequest, HttpResponse, JsonResponse, StreamingHttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.urls import reverse
@@ -27,12 +27,13 @@ from django.utils.translation import gettext_lazy
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
-from fedi.actors.services import create_following, delete_following
+from fedi.actors.services import accept_follower, create_following, delete_following, turn_away
 from fedi.audience import PUBLIC_AUDIENCE, audience_of, reach_of
 from fedi.selectors import (
     FOLLOW_LIST_PAGE_SIZE,
     FOLLOWERS,
     FOLLOWING,
+    REQUESTS,
     THREAD_PAGE_SIZE,
     answer_rows,
     audiences_readable_by,
@@ -86,7 +87,7 @@ from .cards import (
     note_addresses,
     remote_author,
 )
-from .forms import ReplyDeleteForm, ReplyForm
+from .forms import FollowAnswerForm, FollowerForm, ReplyDeleteForm, ReplyForm
 from .hashtags import hashtag_key
 from .models import (
     FediActivity,
@@ -790,28 +791,42 @@ def follow_user(request, username):
             % {"handle": panel["handle"]},
             level=messages.ERROR,
         )
+    # A member who approves their followers has been asked, not followed.
+    said = (
+        _("Follow request sent to %(handle)s.")
+        if sent.state == FediFollowing.PENDING
+        else _("You now follow %(handle)s.")
+    )
     return _follow_response(
         request,
         panel,
         reverse("actor", args=[username]),
-        message=_("You now follow %(handle)s.") % {"handle": panel["handle"]},
+        message=said % {"handle": panel["handle"]},
     )
 
 
 @login_required
 @require_POST
 def unfollow_user(request, username):
-    """Unfollow a local user."""
+    """Unfollow a local user, or take back a request still waiting on them."""
 
     User = get_user_model()
     target = get_object_or_404(User, username=username)
+    was_pending = request.user.fediactor.following.filter(
+        remote_actor_id=target.fediactor.actor_id, state=FediFollowing.PENDING
+    ).exists()
     delete_following(request.user.fediactor, target.fediactor.actor_id)
     panel = _local_follow_panel(request, target)
+    said = (
+        _("Follow request to %(handle)s withdrawn.")
+        if was_pending
+        else _("You no longer follow %(handle)s.")
+    )
     return _follow_response(
         request,
         panel,
         reverse("actor", args=[username]),
-        message=_("You no longer follow %(handle)s.") % {"handle": panel["handle"]},
+        message=said % {"handle": panel["handle"]},
     )
 
 
@@ -1254,6 +1269,7 @@ def _row_follow_panel(request, row, *, next_url, relation):
         # One poll per pending row would turn a page into a burst of requests.
         live=False,
         relation=relation,
+        approves=row["approves"],
     )
 
 
@@ -1264,7 +1280,8 @@ def _follow_collection_page(request, username, *, kind):
     profile = get_or_create_profile(user)
     is_owner = request.user.is_authenticated and request.user == user
     # A member who left the Fediverse keeps their own lists, and shows nobody else.
-    if not profile.fedi_enabled and not is_owner:
+    # Who asked to follow them is theirs alone to see.
+    if (not profile.fedi_enabled or kind == REQUESTS) and not is_owner:
         raise Http404
 
     actor = getattr(user, "fediactor", None)
@@ -1278,9 +1295,13 @@ def _follow_collection_page(request, username, *, kind):
             and request.user.is_authenticated
             and row["username"] == request.user.username
         )
+        # The member's own say over who follows them: let in or turn away who is
+        # asking, and send away who is already there.
+        row["answer"] = is_owner and kind == REQUESTS
+        row["removable"] = is_owner and kind == FOLLOWERS
         row["follow"] = (
             None
-            if row["is_self"] or not row["actionable"]
+            if row["is_self"] or not row["actionable"] or row["answer"]
             else _row_follow_panel(
                 request,
                 row,
@@ -1299,9 +1320,65 @@ def _follow_collection_page(request, username, *, kind):
             "page_obj": page_obj,
             "next_page_url": next_page_url,
             "is_owner": is_owner,
+            "approves_followers": profile.approves_followers,
             "counts": follow_counts(actor, include_pending=is_owner),
         },
     )
+
+
+@login_required
+def follow_requests(request: HttpRequest, username: str) -> HttpResponse:
+    """Show a member who has asked to follow them, to answer each one."""
+    if not settings.ACTIVITYPUB_ENABLED:
+        raise Http404
+    return _follow_collection_page(request, username, kind=REQUESTS)
+
+
+def _own_actor(request, username):
+    """Return the identity of the member at ``username``, if it is the one asking."""
+    if request.user.username != username:
+        raise Http404
+    actor = getattr(request.user, "fediactor", None)
+    if actor is None:
+        raise Http404
+    return actor
+
+
+@require_POST
+@login_required
+def answer_follow_request(request: HttpRequest, username: str) -> HttpResponse:
+    """Let in, or turn away, an account that asked to follow this member."""
+    actor = _own_actor(request, username)
+    back = _safe_next(request) or reverse("follow_requests", args=[username])
+    form = FollowAnswerForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, " ".join(e for errors in form.errors.values() for e in errors))
+        return redirect(back)
+    asking = form.cleaned_data["actor_id"]
+    if form.cleaned_data["answer"] == "accept":
+        done = accept_follower(actor, asking)
+        said = _("Follow request accepted.")
+    else:
+        done = turn_away(actor, asking, pending_only=True)
+        said = _("Follow request refused.")
+    if done:
+        messages.success(request, said)
+    else:
+        messages.info(request, _("That request has already been answered or withdrawn."))
+    return redirect(back)
+
+
+@require_POST
+@login_required
+def remove_follower(request: HttpRequest, username: str) -> HttpResponse:
+    """Stop an account from following this member, without blocking it."""
+    actor = _own_actor(request, username)
+    form = FollowerForm(request.POST)
+    if form.is_valid() and turn_away(actor, form.cleaned_data["actor_id"]):
+        messages.success(request, _("Follower removed."))
+    else:
+        messages.info(request, _("That account no longer follows you."))
+    return redirect(_safe_next(request) or reverse("followers", args=[username]))
 
 
 def shelf(request, username, shelf):

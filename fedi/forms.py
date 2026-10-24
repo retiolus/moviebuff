@@ -3,7 +3,7 @@
 from django import forms
 from django.utils.translation import gettext_lazy as _
 
-from .models import NOTE_ID_MAX
+from .models import NOTE_ID_MAX, FediFollower
 from .services.replies import MAX_REPLY_CHARS
 
 
@@ -45,3 +45,17 @@ class ReplyDeleteForm(forms.Form):
     """
 
     reply = forms.IntegerField(widget=forms.HiddenInput)
+
+
+class FollowerForm(forms.Form):
+    """The account a member lets go of, named the way its follow is stored."""
+
+    actor_id = forms.CharField(
+        max_length=FediFollower._meta.get_field("remote_actor_id").max_length
+    )
+
+
+class FollowAnswerForm(FollowerForm):
+    """A request to follow, let in or turned away."""
+
+    answer = forms.ChoiceField(choices=[("accept", "accept"), ("refuse", "refuse")])

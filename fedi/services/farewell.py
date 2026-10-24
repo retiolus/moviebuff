@@ -33,16 +33,18 @@ def inboxes_holding(actor) -> list[str]:
     """Every inbox that has been handed something this actor published, once each.
 
     Only the followers: they are who the posts were delivered to, and the only
-    peers this server knows an inbox for without going and asking. A shared
-    inbox stands in for everybody behind it, so a server with forty of this
-    member's followers is told once rather than forty times.
+    peers this server knows an inbox for without going and asking. Those still
+    waiting for an answer too — a member who approves their followers may leave
+    requests unanswered, and the account they asked to follow is about to stop
+    existing. A shared inbox stands in for everybody behind it, so a server with
+    forty of this member's followers is told once rather than forty times.
 
     Not the accounts the member followed — ``FediFollowing`` keeps an actor
     address and no inbox, and resolving forty of them would mean forty fetches
     at the exact moment the account is being destroyed.
     """
     seen = []
-    for follower in actor.followers.filter(state=FediFollower.ACCEPTED):
+    for follower in actor.followers.filter(state__in=[FediFollower.ACCEPTED, FediFollower.PENDING]):
         inbox = follower.shared_inbox or follower.inbox
         if inbox and inbox not in seen:
             seen.append(inbox)

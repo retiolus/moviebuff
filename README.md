@@ -182,6 +182,13 @@ ways: `Create` / `Update` / `Delete`, `Follow` / `Accept` / `Reject` / `Undo`,
 to every server holding what it published — signed before it goes, since the key
 goes with it.
 
+A member can approve their followers (`manuallyApprovesFollowers`): a Follow
+from anywhere, this server included, then waits in their notifications and on
+a Requests tab beside their followers until they accept or refuse it, and
+followers already there stay. A follower can be removed, which sends their
+server a `Reject`. Following an account elsewhere that approves its own reads
+as a request to follow.
+
 A mark ends on hashtags (`#Movie`, `#TV`, `#Watched`, `#Rated`), declared in the
 note's `tag` array and linked to `/tags/<word>` here. That page lists what is
 filed under the word: this server's public posts, and what other servers sent

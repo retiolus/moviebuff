@@ -31,6 +31,7 @@ class Notification(models.Model):
     """One thing that happened to a member, filed under the pile it belongs to."""
 
     FOLLOW = "follow"
+    REQUEST = "request"
     ACCEPT = "accept"
     LIKE = "like"
     BOOST = "boost"
@@ -38,6 +39,7 @@ class Notification(models.Model):
     MENTION = "mention"
     KIND_CHOICES = [
         (FOLLOW, "Follow"),
+        (REQUEST, "Follow request"),
         (ACCEPT, "Accept"),
         (LIKE, "Like"),
         (BOOST, "Boost"),

@@ -52,6 +52,12 @@ list of them stays a list.{% endcomment %}
                 {% plural %}
                 {{ who }} followed you.
                 {% endblocktranslate %}
+            {% elif line.kind == 'request' %}
+                {% blocktranslate with who=line.who count total=line.total trimmed %}
+                {{ who }} asked to follow you.
+                {% plural %}
+                {{ who }} asked to follow you.
+                {% endblocktranslate %}
             {% elif line.kind == 'accept' %}
                 {% blocktranslate with who=line.who count total=line.total trimmed %}
                 {{ who }} accepted your follow request.
@@ -89,7 +95,7 @@ list of them stays a list.{% endcomment %}
         person: it says which server they are on, which is half of who they
         are. In a pile of several it would be one handle standing for three.
         {% endcomment %}
-        {% if line.follow and line.actor_handle %}
+        {% if line.actor_handle and line.follow or line.actor_handle and line.kind == 'request' and line.total == 1 %}
         <p class="notif-handle">{{ line.actor_handle }}</p>
         {% endif %}
 
@@ -120,6 +126,18 @@ list of them stays a list.{% endcomment %}
         {% if line.follow %}
         <div class="notif-act">
             {% include 'fedi/components/follow_button.html' with follow=line.follow %}
+        </div>
+        {% endif %}
+
+        {% comment %}A request is answered where it is read, when the pile is one
+        person; a pile of several is answered on the list, one by one.{% endcomment %}
+        {% if line.kind == 'request' %}
+        <div class="notif-act d-flex flex-wrap gap-2">
+            {% if line.total == 1 and line.actor_id %}
+            {% include 'fedi/components/answer_request.html' with owner=request.user.username actor_id=line.actor_id handle=line.actor_handle %}
+            {% else %}
+            <a class="btn btn-outline-secondary btn-sm" href="{% url 'follow_requests' request.user.username %}">{% translate "See the requests" %}</a>
+            {% endif %}
         </div>
         {% endif %}
     </div>

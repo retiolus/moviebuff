@@ -77,13 +77,23 @@ class SayingGoodbyeTests(TestCase):
         self.assertEqual(say_goodbye(self.user), 0)
         self.assertFalse(FediFarewell.objects.exists())
 
-    def test_a_request_still_waiting_is_not_answered_for(self):
-        """A follower whose request was never accepted was never sent anything."""
+    def test_a_request_still_waiting_is_told_the_account_is_gone(self):
+        """Otherwise their server shows the request as waiting for good."""
         FediFollower.objects.create(
             actor=self.actor,
             remote_actor_id="https://remote.example/users/eve",
             inbox="https://remote.example/users/eve/inbox",
             state=FediFollower.PENDING,
+        )
+
+        self.assertEqual(say_goodbye(self.user), 1)
+
+    def test_a_follower_turned_away_is_not(self):
+        FediFollower.objects.create(
+            actor=self.actor,
+            remote_actor_id="https://remote.example/users/eve",
+            inbox="https://remote.example/users/eve/inbox",
+            state=FediFollower.BLOCKED,
         )
 
         self.assertEqual(say_goodbye(self.user), 0)

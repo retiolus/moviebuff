@@ -8,11 +8,11 @@ alone, as a link styled specifically not to look like one) — which was the onl
 way back anywhere on the site.
 {% endcomment %}
 
-{% block page_title %}{% if active_tab == 'following' %}{% blocktranslate with name=profile_user.username %}Accounts @{{ name }} follows{% endblocktranslate %}{% else %}{% blocktranslate with name=profile_user.username %}Accounts following @{{ name }}{% endblocktranslate %}{% endif %}{% endblock %}
+{% block page_title %}{% if active_tab == 'following' %}{% blocktranslate with name=profile_user.username %}Accounts @{{ name }} follows{% endblocktranslate %}{% elif active_tab == 'requests' %}{% blocktranslate with name=profile_user.username %}Requests to follow @{{ name }}{% endblocktranslate %}{% else %}{% blocktranslate with name=profile_user.username %}Accounts following @{{ name }}{% endblocktranslate %}{% endif %}{% endblock %}
 
 {% block breadcrumb %}
 {% url 'actor' profile_user.username as owner_url %}
-{% if active_tab == 'following' %}{% translate "Following" context "list of accounts" as here %}{% else %}{% translate "Followers" as here %}{% endif %}
+{% if active_tab == 'following' %}{% translate "Following" context "list of accounts" as here %}{% elif active_tab == 'requests' %}{% translate "Requests" context "follow requests" as here %}{% else %}{% translate "Followers" as here %}{% endif %}
 {% crumbs owner_url "@"|add:profile_user.username as ancestors %}
 {% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current=here %}
 {% endblock %}
@@ -20,7 +20,7 @@ way back anywhere on the site.
 {% block content %}
 {% comment %}The trail above and the lit tab below both say which list this
 is; the name is written out once here for whoever can see neither.{% endcomment %}
-<h1 class="visually-hidden" id="tab-heading">{% if active_tab == 'following' %}{% blocktranslate with name=profile_user.username %}Accounts @{{ name }} follows{% endblocktranslate %}{% else %}{% blocktranslate with name=profile_user.username %}Accounts following @{{ name }}{% endblocktranslate %}{% endif %}</h1>
+<h1 class="visually-hidden" id="tab-heading">{% if active_tab == 'following' %}{% blocktranslate with name=profile_user.username %}Accounts @{{ name }} follows{% endblocktranslate %}{% elif active_tab == 'requests' %}{% blocktranslate with name=profile_user.username %}Requests to follow @{{ name }}{% endblocktranslate %}{% else %}{% blocktranslate with name=profile_user.username %}Accounts following @{{ name }}{% endblocktranslate %}{% endif %}</h1>
 <ul class="nav app-tabs mb-4" id="tab-strip">
   <li class="nav-item">
     <a class="nav-link{% if active_tab == 'following' %} active{% endif %}"
@@ -34,13 +34,26 @@ is; the name is written out once here for whoever can see neither.{% endcomment 
       {% translate "Followers" %} <span class="quiet-badge">{{ counts.followers }}</span>
     </a>
   </li>
+  {% comment %}Only for the member asked, and only once there is anything to
+  answer or they have chosen to be asked: an empty tab nobody can fill is
+  furniture.{% endcomment %}
+  {% if is_owner and counts.requests or is_owner and approves_followers or active_tab == 'requests' %}
+  <li class="nav-item">
+    <a class="nav-link{% if active_tab == 'requests' %} active{% endif %}"
+       href="{% url 'follow_requests' profile_user.username %}"{% if active_tab == 'requests' %} aria-current="page"{% endif %}>
+      {% translate "Requests" context "follow requests" %} <span class="quiet-badge">{{ counts.requests }}</span>
+    </a>
+  </li>
+  {% endif %}
 </ul>
 
 <div id="tab-panel">
 <ul class="list-unstyled mb-4" role="list" data-infinite-list>
   {% if not rows %}
   <li class="text-secondary py-3">
-    {% if active_tab == 'following' %}
+    {% if active_tab == 'requests' %}
+      {% translate "Nobody is waiting for an answer." %}
+    {% elif active_tab == 'following' %}
       {% if is_owner %}
         {% translate "You do not follow anyone yet." %}
         <a href="{% url 'search' %}">{% translate "Find someone to follow" %}</a>

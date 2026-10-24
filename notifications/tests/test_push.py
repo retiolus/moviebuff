@@ -4,11 +4,12 @@ import json
 from unittest.mock import patch
 
 from django.test import TestCase, override_settings
+from django.urls import reverse
 
 from connectors.webpush import Sent
 from notifications.models import Notification, PushDevice
 from notifications.push import payload_for
-from notifications.services import marked, remote_brief
+from notifications.services import follow_requested, marked, remote_brief
 from notifications.tasks import deliver_push, wake_devices, wanted
 
 from .harness import a_member, a_peer, a_post
@@ -212,6 +213,14 @@ class PayloadTests(TestCase):
         self.assertNotEqual(
             json.loads(payload_for(self.row))["tag"], json.loads(payload_for(other))["tag"]
         )
+
+    def test_a_request_says_who_asked_and_opens_where_it_is_answered(self):
+        row = follow_requested(self.alice, remote_brief(a_peer(BOB)))
+
+        body = json.loads(payload_for(row))
+
+        self.assertEqual(body["title"], "Bob asked to follow you.")
+        self.assertTrue(body["url"].endswith(reverse("follow_requests", args=["alice"])))
 
 
 class UnknownKindTests(TestCase):

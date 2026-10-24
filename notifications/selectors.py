@@ -62,7 +62,7 @@ FILTERS = (
         "key": "follows",
         "label": gettext_lazy("Follows"),
         "icon": "bi-person-plus",
-        "kinds": (Notification.FOLLOW, Notification.ACCEPT),
+        "kinds": (Notification.FOLLOW, Notification.REQUEST, Notification.ACCEPT),
     },
 )
 
@@ -73,6 +73,7 @@ KINDS_BY_FILTER = {entry["key"]: entry["kinds"] for entry in FILTERS}
 # template can hold a translated plural, but nothing else does.
 ICONS = {
     Notification.FOLLOW: "bi-person-plus-fill",
+    Notification.REQUEST: "bi-person-fill-lock",
     Notification.ACCEPT: "bi-person-check-fill",
     Notification.LIKE: "bi-heart-fill",
     Notification.BOOST: "bi-repeat",

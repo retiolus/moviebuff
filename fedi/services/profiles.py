@@ -46,6 +46,7 @@ FEDERATED_FIELDS = frozenset(
         "avatar_url",
         "fedi_enabled",
         "fedi_discoverable",
+        "approves_followers",
     }
 )
 
@@ -278,6 +279,10 @@ def record_block(actor, remote_actor_id: str) -> bool:
     FediBlock.objects.get_or_create(actor=actor, remote_actor_id=remote_actor_id)
     FediFollower.objects.filter(actor=actor, remote_actor_id=remote_actor_id).delete()
     FediFollowing.objects.filter(actor=actor, remote_actor_id=remote_actor_id).delete()
+    # A request they had sent goes with the rest: there is nothing left to answer.
+    from notifications import services as notify
+
+    notify.forget_request(actor.user, remote_actor_id)
     log_evt("block.recorded", actor_id=actor.actor_id, remote_actor=remote_actor_id)
     return True
 

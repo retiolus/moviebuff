@@ -1,4 +1,8 @@
-{% load i18n %}{% for row in rows %}
+{% load i18n %}{% comment %}
+The answers send the reader back to the list itself, not to the page of it the
+row was scrolled in from: a redirect to "?page=2" is the second page on its
+own, with the first one gone.
+{% endcomment %}{% for row in rows %}
 <li class="follow-row d-flex flex-wrap align-items-center gap-3 py-3 border-bottom" data-item-key="{{ row.actor_id }}">
   {% if row.avatar_url %}
   <img src="{{ row.avatar_url }}" alt="" class="rounded-circle" width="48" height="48" loading="lazy">
@@ -15,8 +19,25 @@
     {% endif %}
     <div class="text-secondary small">{{ row.handle }}</div>
   </div>
+  {% if row.answer %}
+    {% include 'fedi/components/answer_request.html' with owner=profile_user.username actor_id=row.actor_id handle=row.handle %}
+  {% endif %}
   {% if row.follow %}
     {% include 'fedi/components/follow_button.html' with follow=row.follow %}
+  {% endif %}
+  {% if row.removable %}
+  {% comment %}Beside the button that follows them back, and quieter: it ends
+  something the other person chose, so it should not be the first thing the
+  eye lands on.{% endcomment %}
+  <form method="post" action="{% url 'remove_follower' profile_user.username %}">
+    {% csrf_token %}
+    <input type="hidden" name="actor_id" value="{{ row.actor_id }}">
+    <input type="hidden" name="next" value="{{ request.path }}">
+    {% blocktranslate with who=row.handle asvar remove_label %}Remove {{ who }} from your followers{% endblocktranslate %}
+    <button type="submit" class="btn btn-link btn-sm text-secondary" title="{{ remove_label }}">
+      {% translate "Remove" context "a follower" %}<span class="visually-hidden"> {{ row.handle }}</span>
+    </button>
+  </form>
   {% endif %}
 </li>
 {% endfor %}

@@ -2,6 +2,8 @@
 {% comment %}
 Three states in words: not following, requested, following. While a request is
 settling the panel refreshes itself, so an Accept lands without a page reload.
+An account that answers each follow itself (`approves`) is asked, and the
+request then waits on that person rather than on their server.
 {% endcomment %}
 <div id="{{ follow.panel_id }}" class="follow-panel d-flex flex-wrap align-items-center gap-2"
      {% if follow.is_settling %}hx-get="{{ follow.state_url }}" hx-trigger="every 3s" hx-target="this" hx-swap="outerHTML"{% endif %}>
@@ -32,6 +34,8 @@ settling the panel refreshes itself, so an Accept lands without a page reload.
           {% else %}
             {% translate "It is no longer being tried. You can ask again later." %}
           {% endif %}
+        {% elif follow.approves %}
+          {% translate "This account approves its followers. Waiting for an answer." %}
         {% elif follow.is_settling %}
           {% translate "Waiting for the other server to accept. This page updates on its own." %}
         {% else %}
@@ -43,7 +47,11 @@ settling the panel refreshes itself, so an Accept lands without a page reload.
             hx-post="{{ follow.follow_url }}" hx-target="#{{ follow.panel_id }}" hx-swap="outerHTML">
         {% csrf_token %}{% if follow.next_url %}<input type="hidden" name="next" value="{{ follow.next_url }}">{% endif %}
         <button type="submit" class="btn btn-primary btn-sm">
+          {% if follow.approves %}
+          <i class="bi bi-person-lock me-1" aria-hidden="true"></i>{% translate "Request to follow" %}
+          {% else %}
           <i class="bi bi-person-plus me-1" aria-hidden="true"></i>{% translate "Follow" %}
+          {% endif %}
         </button>
       </form>
     {% endif %}

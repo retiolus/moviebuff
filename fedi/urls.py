@@ -38,6 +38,17 @@ urlpatterns = [
     path("users/<str:username>/outbox", views.outbox, name="outbox"),
     path("users/<str:username>/shelf/<str:shelf>", views.shelf, name="shelf"),
     path("users/<str:username>/followers", views.followers, name="followers"),
+    path(
+        "users/<str:username>/followers/requests",
+        views.follow_requests,
+        name="follow_requests",
+    ),
+    path(
+        "users/<str:username>/followers/answer",
+        views.answer_follow_request,
+        name="answer_follow_request",
+    ),
+    path("users/<str:username>/followers/remove", views.remove_follower, name="remove_follower"),
     path("users/<str:username>/following", views.following, name="following"),
     path("inbox", views.shared_inbox, name="shared_inbox"),
     path("users/<str:username>/inbox", views.inbox, name="inbox"),

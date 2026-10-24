@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-24 12:47+0200\n"
+"POT-Creation-Date: 2026-10-24 14:10+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -690,6 +690,10 @@ msgid "It is no longer being tried. You can ask again later."
 msgstr "Les tentatives sont terminées. Vous pouvez redemander plus tard."
 
 #: fedi/templates/fedi/components/follow_button.html
+msgid "This account approves its followers. Waiting for an answer."
+msgstr "Ce compte approuve ses abonnés. En attente de réponse."
+
+#: fedi/templates/fedi/components/follow_button.html
 msgid "Waiting for the other server to accept. This page updates on its own."
 msgstr ""
 "En attente de l'acceptation par l'autre serveur. Cette page se met à jour "
@@ -700,8 +704,34 @@ msgid "Waiting for the other server to accept."
 msgstr "En attente de l'acceptation par l'autre serveur."
 
 #: fedi/templates/fedi/components/follow_button.html
+msgid "Request to follow"
+msgstr "Demander à suivre"
+
+#: fedi/templates/fedi/components/follow_button.html
 msgid "Follow"
 msgstr "S'abonner"
+
+#: fedi/templates/fedi/components/follow_rows.html
+#: notifications/templates/notifications/partials/line.html
+msgctxt "follow request"
+msgid "Accept"
+msgstr "Accepter"
+
+#: fedi/templates/fedi/components/follow_rows.html
+#: notifications/templates/notifications/partials/line.html
+msgctxt "follow request"
+msgid "Refuse"
+msgstr "Refuser"
+
+#: fedi/templates/fedi/components/follow_rows.html
+#, python-format
+msgid "Remove %(who)s from your followers"
+msgstr "Retirer %(who)s de vos abonnés"
+
+#: fedi/templates/fedi/components/follow_rows.html
+msgctxt "a follower"
+msgid "Remove"
+msgstr "Retirer"
 
 #: fedi/templates/fedi/feed.html
 #: moviebuff/templates/moviebuff/components/rating_scopes.html
@@ -766,6 +796,11 @@ msgstr "Comptes suivis par @%(name)s"
 
 #: fedi/templates/fedi/follow_list.html
 #, python-format
+msgid "Requests to follow @%(name)s"
+msgstr "Demandes d'abonnement à @%(name)s"
+
+#: fedi/templates/fedi/follow_list.html
+#, python-format
 msgid "Accounts following @%(name)s"
 msgstr "Comptes abonnés à @%(name)s"
 
@@ -775,8 +810,17 @@ msgid "Following"
 msgstr "Abonnements"
 
 #: fedi/templates/fedi/follow_list.html
+msgctxt "follow requests"
+msgid "Requests"
+msgstr "Demandes"
+
+#: fedi/templates/fedi/follow_list.html
 msgid "Followers"
 msgstr "Abonnés"
+
+#: fedi/templates/fedi/follow_list.html
+msgid "Nobody is waiting for an answer."
+msgstr "Personne n'attend de réponse."
 
 #: fedi/templates/fedi/follow_list.html
 msgid "You do not follow anyone yet."
@@ -927,8 +971,18 @@ msgstr "%(handle)s n’accepte plus rien venant de ce compte."
 
 #: fedi/views.py
 #, python-format
+msgid "Follow request sent to %(handle)s."
+msgstr "Demande d'abonnement envoyée à %(handle)s."
+
+#: fedi/views.py
+#, python-format
 msgid "You now follow %(handle)s."
 msgstr "Vous suivez désormais %(handle)s."
+
+#: fedi/views.py
+#, python-format
+msgid "Follow request to %(handle)s withdrawn."
+msgstr "Demande d'abonnement à %(handle)s annulée."
 
 #: fedi/views.py
 #, python-format
@@ -936,14 +990,24 @@ msgid "You no longer follow %(handle)s."
 msgstr "Vous ne suivez plus %(handle)s."
 
 #: fedi/views.py
-#, python-format
-msgid "Follow request sent to %(handle)s."
-msgstr "Demande d'abonnement envoyée à %(handle)s."
+msgid "Follow request accepted."
+msgstr "Demande d'abonnement acceptée."
 
 #: fedi/views.py
-#, python-format
-msgid "Follow request to %(handle)s withdrawn."
-msgstr "Demande d'abonnement à %(handle)s annulée."
+msgid "Follow request refused."
+msgstr "Demande d'abonnement refusée."
+
+#: fedi/views.py
+msgid "That request has already been answered or withdrawn."
+msgstr "Cette demande a déjà reçu une réponse ou a été retirée."
+
+#: fedi/views.py
+msgid "Follower removed."
+msgstr "Abonné retiré."
+
+#: fedi/views.py
+msgid "That account no longer follows you."
+msgstr "Ce compte ne vous suit plus."
 
 #: fedi/views.py
 msgid "That reply could not be sent."
@@ -3364,6 +3428,13 @@ msgstr[1] "%(who)s vous suivent."
 
 #: notifications/templates/notifications/partials/line.html
 #, python-format
+msgid "%(who)s asked to follow you."
+msgid_plural "%(who)s asked to follow you."
+msgstr[0] "%(who)s demande à vous suivre."
+msgstr[1] "%(who)s demandent à vous suivre."
+
+#: notifications/templates/notifications/partials/line.html
+#, python-format
 msgid "%(who)s accepted your follow request."
 msgid_plural "%(who)s accepted your follow requests."
 msgstr[0] "%(who)s a accepté votre demande d'abonnement."
@@ -3396,6 +3467,10 @@ msgid "%(who)s mentioned you."
 msgid_plural "%(who)s mentioned you."
 msgstr[0] "%(who)s vous a mentionné."
 msgstr[1] "%(who)s vous ont mentionné."
+
+#: notifications/templates/notifications/partials/line.html
+msgid "See the requests"
+msgstr "Voir les demandes"
 
 #: notifications/templates/notifications/settings_panel.html
 msgid "On this device"
@@ -4114,6 +4189,19 @@ msgid "Let other servers find my account"
 msgstr "Laisser les autres serveurs trouver mon compte"
 
 #: users/templates/users/settings.html
+msgid "Approve new followers"
+msgstr "Approuver les nouveaux abonnés"
+
+#: users/templates/users/settings.html
+msgid ""
+"Anyone who wants to follow you asks first, and you accept or refuse. Your "
+"current followers stay. Turning this off accepts every request still waiting."
+msgstr ""
+"Quiconque veut vous suivre doit d'abord le demander, et vous acceptez ou "
+"refusez. Vos abonnés actuels restent. Désactiver cette option accepte toutes "
+"les demandes encore en attente."
+
+#: users/templates/users/settings.html
 msgid "What leaves this server"
 msgstr "Ce qui sort de ce serveur"
 
@@ -4264,3 +4352,10 @@ msgstr "Image mise à jour depuis Gravatar."
 #: users/views.py
 msgid "That Gravatar profile could not be read."
 msgstr "Ce profil Gravatar n’a pas pu être lu."
+
+#: users/views.py
+#, python-format
+msgid "%(count)d follow request accepted."
+msgid_plural "%(count)d follow requests accepted."
+msgstr[0] "%(count)d demande d'abonnement acceptée."
+msgstr[1] "%(count)d demandes d'abonnement acceptées."

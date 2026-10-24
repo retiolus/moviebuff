@@ -47,6 +47,8 @@ FOLLOW_LIST_PAGE_SIZE = 24
 
 FOLLOWING = "following"
 FOLLOWERS = "followers"
+# Who asked to follow and is waiting for an answer: shown to the member asked.
+REQUESTS = "requests"
 
 # Distinguishes "nobody looked it up yet" from "looked it up, there is none".
 _UNKNOWN = object()
@@ -290,7 +292,15 @@ def following_for(viewer, target_actor_id: str) -> FediFollowing | None:
     return actor.following.filter(remote_actor_id=target_actor_id).first()
 
 
-def follow_offer(viewer, actor_id: str, handle: str, *, next_url: str = "", relation=_UNKNOWN):
+def follow_offer(
+    viewer,
+    actor_id: str,
+    handle: str,
+    *,
+    next_url: str = "",
+    relation=_UNKNOWN,
+    approves: object = _UNKNOWN,
+):
     """Return the follow button for an account named only by its id and handle.
 
     Where a page holds accounts rather than rows of a collection — the
@@ -331,6 +341,7 @@ def follow_offer(viewer, actor_id: str, handle: str, *, next_url: str = "", rela
         # A list of them would otherwise be a list of polls.
         live=False,
         relation=relation,
+        approves=approves,
     )
 
 
@@ -383,13 +394,15 @@ def follow_panel(
     next_url: str = "",
     live: bool = True,
     relation=_UNKNOWN,
+    approves: object = _UNKNOWN,
 ) -> dict:
     """Return the context the follow button needs to render its three states.
 
     ``live`` is turned off where a page shows many buttons at once: one poll
     per pending row would multiply a page into a burst of requests. ``relation``
     lets such a page hand over the row it already read, so the buttons cost one
-    query between them rather than one each.
+    query between them rather than one each; ``approves``, whether the account
+    answers each follow itself, likewise.
     """
     if relation is _UNKNOWN:
         following = following_for(viewer, target_actor_id)
@@ -413,28 +426,69 @@ def follow_panel(
         "handle": handle,
         "next_url": next_url,
         "can_act": viewer is not None and viewer.is_authenticated,
+        # Asked of an account only where the button says something about it:
+        # following it, there is nothing left to ask.
+        "approves": (
+            False
+            if state == FediFollowing.ACCEPTED
+            else approves_followers(target_actor_id)
+            if approves is _UNKNOWN
+            else approves
+        ),
     }
 
 
+def approves_followers(actor_id: str) -> bool:
+    """Whether the account at ``actor_id`` answers each follow itself."""
+    return approvals_of([actor_id]).get(actor_id, False)
+
+
+def approvals_of(actor_ids: Iterable[str]) -> dict[str, bool]:
+    """Say, for each of those accounts, whether it answers each follow itself.
+
+    Two queries whatever the count — this server's members, and everyone else's —
+    for a page that draws a follow button per account.
+    """
+    ids = set(actor_ids)
+    local = {actor_id for actor_id in ids if is_local_iri(actor_id)}
+    found = dict(
+        FediActor.objects.filter(actor_id__in=local).values_list(
+            "actor_id", "user__userprofile__approves_followers"
+        )
+    )
+    found.update(
+        FediRemoteActor.objects.filter(id__in=ids - local).values_list("id", "approves_followers")
+    )
+    return {actor_id: bool(found.get(actor_id)) for actor_id in ids}
+
+
 def follow_counts(actor, *, include_pending: bool = False) -> dict:
-    """Return how many accounts ``actor`` follows and is followed by."""
+    """Return how many accounts ``actor`` follows, is followed by, and is asked by.
+
+    The requests are counted only with ``include_pending``: they are the
+    member's own business, like the requests they sent.
+    """
     if actor is None:
-        return {FOLLOWING: 0, FOLLOWERS: 0}
+        return {FOLLOWING: 0, FOLLOWERS: 0, REQUESTS: 0}
     states = [FediFollowing.ACCEPTED]
     if include_pending:
         states.append(FediFollowing.PENDING)
     return {
         FOLLOWING: actor.following.filter(state__in=states).count(),
         FOLLOWERS: actor.followers.filter(state=FediFollower.ACCEPTED).count(),
+        REQUESTS: (
+            actor.followers.filter(state=FediFollower.PENDING).count() if include_pending else 0
+        ),
     }
 
 
 def follow_rows(actor, kind: str, *, include_pending: bool = False) -> list[dict]:
     """Describe the accounts on one side of ``actor``'s relationships.
 
-    ``kind`` is :data:`FOLLOWING` or :data:`FOLLOWERS`. A request nobody has
-    accepted yet is shown to the member who made it and to no one else, which
-    is also what the ActivityPub collections publish.
+    ``kind`` is :data:`FOLLOWING`, :data:`FOLLOWERS` or :data:`REQUESTS`. A
+    request nobody has accepted yet is shown to the member who made it, or who
+    was asked, and to no one else, which is also what the ActivityPub
+    collections publish.
     """
     if actor is None:
         return []
@@ -443,6 +497,10 @@ def follow_rows(actor, kind: str, *, include_pending: bool = False) -> list[dict
         if include_pending:
             states.append(FediFollowing.PENDING)
         rows = list(actor.following.filter(state__in=states))
+    elif kind == REQUESTS:
+        rows = list(
+            actor.followers.filter(state=FediFollower.PENDING).order_by("-created_at", "-pk")
+        )
     else:
         rows = list(
             actor.followers.filter(state=FediFollower.ACCEPTED).order_by("-created_at", "-pk")
@@ -481,6 +539,7 @@ def _describe_one(row, local_actor, remote_actor) -> dict:
             "handle": f"@{user.username}",
             "display_name": user.username,
             "avatar_url": getattr(profile, "avatar_url", "") or "",
+            "approves": bool(getattr(profile, "approves_followers", False)),
         }
 
     username, host = _handle_of(actor_id)
@@ -505,6 +564,7 @@ def _describe_one(row, local_actor, remote_actor) -> dict:
         "handle": f"@{username}@{host}" if username and host else actor_id,
         "display_name": display_name or actor_id,
         "avatar_url": avatar_url,
+        "approves": bool(getattr(remote_actor, "approves_followers", False)),
     }
 
 

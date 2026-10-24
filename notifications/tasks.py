@@ -32,6 +32,8 @@ RETRY_DELAY = 300
 # that silently stops pushing and nothing says so.
 SWITCH_FOR = {
     Notification.FOLLOW: "push_on_follow",
+    # Somebody asking is somebody following, held at the door.
+    Notification.REQUEST: "push_on_follow",
     Notification.ACCEPT: "push_on_accept",
     Notification.LIKE: "push_on_like",
     Notification.BOOST: "push_on_boost",

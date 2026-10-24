@@ -30,6 +30,7 @@ EXTENSION_TERMS = {
     "value": "schema:value",
     "discoverable": "toot:discoverable",
     "indexable": "toot:indexable",
+    "manuallyApprovesFollowers": "as:manuallyApprovesFollowers",
 }
 
 
@@ -113,9 +114,10 @@ def actor_document(user, *, profile=None, actor=None) -> dict:
         # not want to be found through a search engine either. Mastodon keeps
         # them apart, so both are stated rather than one left to be inferred.
         "indexable": actor.discoverable,
-        # Every follow is accepted as it arrives — see `fedi.tasks`. Saying so
-        # is what stops a peer showing a request as pending for ever.
-        "manuallyApprovesFollowers": False,
+        # Said either way: a peer that is not told a follow waits for an answer
+        # shows it as pending for ever, and one that is not told it does not
+        # shows it as done before it is.
+        "manuallyApprovesFollowers": profile.approves_followers,
         "endpoints": {"sharedInbox": absolute_url(reverse("shared_inbox"))},
         "publicKey": {
             "id": f"{actor_url}#main-key",
