@@ -204,7 +204,7 @@ def _create_note(
     if kind:
         if kind in ("WATCHLIST_ADD", "WATCHLIST_REMOVE") and not profile.fedi_watchlist:
             publish = False
-        elif kind == "WATCHED_MARK" and not profile.fedi_watched:
+        elif kind == "WATCHED_ENTRY" and not profile.fedi_watched:
             publish = False
         elif kind in ("RATING_UPDATE", "REVIEW_UPDATE") and not profile.fedi_rating_review:
             publish = False

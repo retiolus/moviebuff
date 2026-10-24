@@ -133,7 +133,7 @@ def _store(remote_actor: FediRemoteActor, ap_id: str, payload: dict, *, chase_an
     )
     # Filed against the subject here and now, while the payload is at hand: the
     # pages that show it must not resolve a subject, let alone fetch one, inline.
-    # A note is a movie mark or a TV mark; each filer leaves the other's alone.
+    # A note is a film entry or a TV entry; each filer leaves the other's alone.
     # Each reads the note alone, so the note is addressed as its post is.
     obj = carrying_addressing(payload, payload.get("object"))
     if isinstance(obj, dict):
@@ -157,7 +157,7 @@ def _for_us(remote_actor: FediRemoteActor, obj) -> bool:
 
     A sibling's are, all of them: it holds what this one holds, and its posts
     read here the way they read there. A catalogue holds more kinds of work
-    than this one does — books, records, games — and a mark about one of those
+    than this one does — books, records, games — and an entry about one of those
     is not something this server can file, show or ever act on. Such an account
     still reads as an account here: what it watched is on its page, and the
     rest stays where it belongs.
@@ -170,11 +170,11 @@ def _for_us(remote_actor: FediRemoteActor, obj) -> bool:
 
 
 def _file_under_title(activity, obj: dict) -> None:
-    """Point a mark at a title that did not exist when the mark was stored.
+    """Point an entry at a title that did not exist when the entry was stored.
 
     Storing it looked the title up and found nothing, because the two filers
     above are what bring in a title this server has never seen — and they run
-    after. So this runs after them, and only for the marks still unfiled.
+    after. So this runs after them, and only for the entries still unfiled.
     """
     if activity.movie_id or activity.show_id:
         return
@@ -251,14 +251,14 @@ def _read_stretch(
 def sync_remote_actor(actor_id: str) -> dict:
     """Refresh a remote actor's profile and backfill its posts.
 
-    Only a server whose posts are marks has its outbox read — a sibling, or a
+    Only a server whose posts are entries has its outbox read — a sibling, or a
     catalogue that says so in its NodeInfo. Another server's posts are not
     viewings, and showing them as such would be a lie.
 
     The outbox is read in two parts. What an account published most recently is
     at the top, so that is where a revisit looks — and it is the only way this
-    server hears about a mark that was never delivered to it, which is every mark
-    an import writes (see :mod:`fedi.backfill`) and every mark by an account
+    server hears about an entry that was never delivered to it, which is every entry
+    an import writes (see :mod:`fedi.backfill`) and every entry by an account
     nobody here follows. Below that is history, read downwards a stretch per run
     and remembered on the actor, because starting from the top every time reads
     the same newest pages for ever and never reaches the rest.
@@ -314,7 +314,7 @@ def sync_remote_actor(actor_id: str) -> dict:
         account exactly as it found it, marked complete, while the notes it did
         store were already in. The next run's catch-up then met a top it knew,
         stopped there, and the stretch between the two was never read again: an
-        import's worth of marks, absent for good. Written page by page, the
+        import's worth of entries, absent for good. Written page by page, the
         worst a death costs is the pages read twice.
         """
         FediRemoteActor.objects.filter(pk=remote_actor.pk).update(

@@ -20,7 +20,7 @@ _cleaner = bleach.Cleaner(tags=ALLOWED_TAGS, attributes=ALLOWED_ATTRS, strip=Tru
 
 
 def hashtags_for(kind: str, *, watched_date=None, rating=None) -> list[str]:
-    """Return the words a mark is filed under, in one place for both domains.
+    """Return the words an entry is filed under, in one place for both domains.
 
     The sentence links them and the note declares them, and the two have to be
     the same words — a post filed under something it never said, or saying
@@ -90,12 +90,12 @@ def build_activity_content(watched) -> str:
 def build_tv_activity_content(
     *, label: str, url: str, verb: str, rating=None, review: str = "", watched_date=None
 ) -> str:
-    """Return sanitized HTML content for a TV mark — a shelf change or a viewing.
+    """Return sanitized HTML content for a TV entry — a shelf change or a viewing.
 
     The sentence is written for a reader on a server that knows nothing of shows:
     it names the subject, spells the grade in stars and ends on hashtags, because
     ``content`` is all such a server renders. A MovieBuff peer reads the note's
-    fields instead. ``verb`` is the standing the mark records (``Watched``,
+    fields instead. ``verb`` is the standing the entry records (``Watched``,
     ``Want to watch``…); ``url`` is the absolute address of the subject's page.
     """
     label_html = escape(label)

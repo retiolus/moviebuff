@@ -208,10 +208,10 @@ def forget_the_person_behind(actor_id: str, *, their_notes=()) -> dict:
     when it arrived, and a row that is invisible while still holding all four is
     not an erasure, it is a hidden copy.
 
-    ``their_notes`` is for the account erased here: the marks a peer left on its
+    ``their_notes`` is for the account erased here: the reactions a peer left on its
     posts are filed under the note they are about, so they can only be found
     while the notes are still there to name. A peer's account has no notes here
-    to be marked.
+    to be reacted to.
     """
     swept = {
         "followers": FediFollower.objects.filter(remote_actor_id=actor_id).delete()[0],
@@ -248,8 +248,8 @@ def forget_remote_actor(actor_id: str) -> bool:
 
     A deletion arrives as a ``Delete`` naming the actor rather than a post
     (ActivityPub §6.4). What it names is the person, so what goes is the row
-    for them — and by cascade every mark and review filed under it — along with
-    the follow in either direction and the marks they left on our posts. Their
+    for them — and by cascade every entry and review filed under it — along with
+    the follow in either direction and the reactions they left on our posts. Their
     replies are tombstoned rather than dropped, the way a single withdrawn
     reply is: the same Delete arrives twice often enough.
     """

@@ -1,4 +1,4 @@
-"""What a TV mark records, read from the mark and not from its sentence."""
+"""What a TV entry records, read from the entry and not from its sentence."""
 
 from django.test import TestCase
 
@@ -20,7 +20,7 @@ EPISODE_TAG = {
 }
 
 
-def mark(state, *, verb):
+def show_entry(state, *, verb):
     """Return the Note a peer publishes for a show it has put on a shelf."""
     return {
         "id": "https://peer.example/notes/1",
@@ -53,27 +53,27 @@ def episode(stands):
 
 class TvNoteActionTests(TestCase):
     def test_a_show_meant_to_be_watched_is_a_watchlist_entry(self):
-        self.assertEqual(note_action(mark("wishlist", verb="Want to watch")), WATCHLIST)
+        self.assertEqual(note_action(show_entry("wishlist", verb="Want to watch")), WATCHLIST)
 
     def test_a_show_watched_through_is_a_viewing(self):
-        self.assertEqual(note_action(mark("complete", verb="Watched")), WATCHED)
+        self.assertEqual(note_action(show_entry("complete", verb="Watched")), WATCHED)
 
     def test_a_show_under_way_has_a_shelf_of_its_own(self):
         # It used to be filed with the things they had finished. A series is only
         # watched once every announced episode has been seen, so folding the two
         # together put almost every series still coming out among the finished.
-        self.assertEqual(note_action(mark("progress", verb="Watching")), WATCHING)
+        self.assertEqual(note_action(show_entry("progress", verb="Watching")), WATCHING)
 
     def test_a_show_that_was_dropped_sits_on_neither_shelf(self):
-        self.assertEqual(note_action(mark("dropped", verb="Dropped")), NOTE)
+        self.assertEqual(note_action(show_entry("dropped", verb="Dropped")), NOTE)
 
-    def test_a_mark_whose_standing_says_nothing_we_know_is_only_a_note(self):
-        self.assertEqual(note_action(mark("abandoned", verb="Gave up on")), NOTE)
+    def test_an_entry_whose_standing_says_nothing_we_know_is_only_a_note(self):
+        self.assertEqual(note_action(show_entry("abandoned", verb="Gave up on")), NOTE)
 
-    def test_the_sentence_no_longer_decides_what_a_tv_mark_records(self):
+    def test_the_sentence_no_longer_decides_what_a_tv_entry_records(self):
         # "Want to watch …" holds neither of the words a film's note is read
         # for, which is how every wished-for show came to be filed as neither.
-        self.assertEqual(note_action(mark("wishlist", verb="Want to watch")), WATCHLIST)
+        self.assertEqual(note_action(show_entry("wishlist", verb="Want to watch")), WATCHLIST)
 
     def test_a_film_is_still_read_the_way_it_always_was(self):
         obj = {
@@ -86,7 +86,7 @@ class TvNoteActionTests(TestCase):
         self.assertEqual(note_action(obj), WATCHED)
 
 
-class EpisodeMarkTests(TestCase):
+class EpisodeEntryTests(TestCase):
     """What a shelf holds is the series, not the half-hour of it watched."""
 
     def test_an_episode_of_a_run_still_going_files_the_series_under_way(self):
@@ -113,7 +113,7 @@ class EpisodeMarkTests(TestCase):
         self.assertEqual(note_action(episode("halfway")), WATCHED)
 
 
-class StoredMarkTests(TestCase):
+class StoredEntryTests(TestCase):
     """The column that caches the rule is filled by the rule."""
 
     def setUp(self):
@@ -129,7 +129,7 @@ class StoredMarkTests(TestCase):
             remote_actor=self.remote_actor,
             ap_id=f"https://peer.example/act/{state}",
             type="Create",
-            payload={"type": "Create", "object": mark(state, verb="Want to watch")},
+            payload={"type": "Create", "object": show_entry(state, verb="Want to watch")},
         )
         return row.action
 

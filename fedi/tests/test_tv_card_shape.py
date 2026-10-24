@@ -24,20 +24,20 @@ SHOW_TMDB = 1433
 
 def episode_note(*, stands="", season=14, episode=18, state="complete"):
     """The Note a peer publishes for one episode ticked off on its own."""
-    mark = {
+    entry = {
         "type": "episode",
         "tmdb_id": SHOW_TMDB,
         "season_number": season,
         "episode_number": episode,
     }
     if stands:
-        mark["stands"] = stands
+        entry["stands"] = stands
     return {
         "id": "https://peer.example/notes/1",
         "type": "Note",
         "content": "Watched an episode.",
         "watchState": state,
-        "tv": mark,
+        "tv": entry,
         "tag": [
             {
                 "type": "TVEpisode",

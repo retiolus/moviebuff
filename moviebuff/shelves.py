@@ -70,9 +70,9 @@ SEEN = "seen"
 ASCENDING = "asc"
 DESCENDING = "desc"
 
-# The two ways a shelf is shown: the titles on it, or the marks it was built
+# The two ways a shelf is shown: the titles on it, or the entries it was built
 # from. The first is what a shelf is; the second is what was said along the way,
-# and is why the marks are still reachable from where they landed.
+# and is why the entries are still reachable from where they landed.
 POSTERS = "posters"
 ACTIVITY = "activity"
 
@@ -80,7 +80,7 @@ ACTIVITY = "activity"
 def shelf_view(request, shelf):
     """Return which shelf is being read and which of its two views is asked for."""
     asked = request.GET.get("view", "")
-    # Only a profile shelf was built from marks; a list has no activity to show.
+    # Only a profile shelf was built from entries; a list has no activity to show.
     activity = asked == ACTIVITY and shelf in PROFILE_SHELVES
     return {"shelf": shelf, "view": ACTIVITY if activity else POSTERS}
 
@@ -277,7 +277,7 @@ def arrange(cards, how):
 
 
 def movie_card(movie, when, *, rating=None):
-    """Describe a film as a poster on the shared grid, marked at ``when``.
+    """Describe a film as a poster on the shared grid, dated ``when``.
 
     Public because a peer's shelf is drawn from the same card: what a card holds
     is decided here, once, whether the row behind it came from this server's
@@ -301,7 +301,7 @@ def movie_card(movie, when, *, rating=None):
 
 
 def show_card(show, when, *, rating=None, minutes=None):
-    """Describe a series as a poster on the shared grid, marked at ``when``."""
+    """Describe a series as a poster on the shared grid, dated ``when``."""
     return {
         "kind": "tv",
         "key": f"tv-{show.id}",
@@ -343,8 +343,8 @@ def watched_cards(user, visible: tuple[str, ...] | None = None):
         movie_card(entry.movie, entry.watched_date, rating=entry.rating)
         for entry in watched_movies(user, visible)
     ]
-    marks = watched_shows(user, visible)
-    show_ids = [show.id for show, _when in marks]
+    shows = watched_shows(user, visible)
+    show_ids = [show.id for show, _when in shows]
     grades = member_ratings(user, show_ids, visible)
     episodes = episode_totals(show_ids)
     cards += [
@@ -354,7 +354,7 @@ def watched_cards(user, visible: tuple[str, ...] | None = None):
             rating=grades.get(show.id),
             minutes=show_length(show, episodes.get(show.id)),
         )
-        for show, when in marks
+        for show, when in shows
     ]
     return _newest_first(cards)
 
@@ -365,8 +365,8 @@ def watching_cards(user, visible: tuple[str, ...] | None = None):
     Shows only: a film has no middle. Ordered by the day each was last seen, the
     way the watched grid is, so tonight's series is at the top.
     """
-    marks = watching_shows(user, visible)
-    show_ids = [show.id for show, _when in marks]
+    shows = watching_shows(user, visible)
+    show_ids = [show.id for show, _when in shows]
     grades = member_ratings(user, show_ids, visible)
     episodes = episode_totals(show_ids)
     return _newest_first(
@@ -377,7 +377,7 @@ def watching_cards(user, visible: tuple[str, ...] | None = None):
                 rating=grades.get(show.id),
                 minutes=show_length(show, episodes.get(show.id)),
             )
-            for show, when in marks
+            for show, when in shows
         ]
     )
 
@@ -391,16 +391,16 @@ def watchlist_cards(user, visible: tuple[str, ...] | None = None):
         .order_by("-added_date")
     )
     cards = [movie_card(row.movie, row.added_date) for row in rows]
-    marks = watchlist_shows(user, visible)
-    episodes = episode_totals([show.id for show, _when in marks])
+    shows = watchlist_shows(user, visible)
+    episodes = episode_totals([show.id for show, _when in shows])
     cards += [
         show_card(show, when, minutes=show_length(show, episodes.get(show.id)))
-        for show, when in marks
+        for show, when in shows
     ]
     return _newest_first(cards)
 
 
-def marks_on(user, cards) -> dict[tuple[str, int], set[str]]:
+def shelves_on(user, cards) -> dict[tuple[str, int], set[str]]:
     """Say which of a member's shelves each catalogue hit already sits on.
 
     Keyed ``(kind, tmdb_id)``, the way a search result names a title before it
@@ -408,21 +408,21 @@ def marks_on(user, cards) -> dict[tuple[str, int], set[str]]:
     none. A series reads the same shelves its member's page does — given up is
     on neither of the first two — and a film has no middle, so no "watching".
     """
-    marks: dict[tuple[str, int], set[str]] = {}
+    shelves: dict[tuple[str, int], set[str]] = {}
     if not user.is_authenticated:
-        return marks
+        return shelves
     movie_ids = [card["tmdb_id"] for card in cards if card["kind"] == "movie"]
     if movie_ids:
         for tmdb_id in Watched.objects.filter(user=user, movie__tmdb_id__in=movie_ids).values_list(
             "movie__tmdb_id", flat=True
         ):
-            marks.setdefault(("movie", tmdb_id), set()).add(WATCHED)
+            shelves.setdefault(("movie", tmdb_id), set()).add(WATCHED)
         for tmdb_id in (
             Watchlist.objects.live()
             .filter(user=user, movie__tmdb_id__in=movie_ids)
             .values_list("movie__tmdb_id", flat=True)
         ):
-            marks.setdefault(("movie", tmdb_id), set()).add(WATCHLIST)
+            shelves.setdefault(("movie", tmdb_id), set()).add(WATCHLIST)
     show_ids = {card["tmdb_id"] for card in cards if card["kind"] == "tv"}
     if show_ids:
         for shelf, shows in (
@@ -432,5 +432,5 @@ def marks_on(user, cards) -> dict[tuple[str, int], set[str]]:
         ):
             for show, _when in shows:
                 if show.tmdb_id in show_ids:
-                    marks.setdefault(("tv", show.tmdb_id), set()).add(shelf)
-    return marks
+                    shelves.setdefault(("tv", show.tmdb_id), set()).add(shelf)
+    return shelves

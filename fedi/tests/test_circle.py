@@ -32,7 +32,7 @@ from tv.models import (
 
 @override_settings(ACTIVITYPUB_ENABLED=True)
 class CircleTestCase(TestCase):
-    """The reader, the people they follow, and a way to make each kind of mark."""
+    """The reader, the people they follow, and a way to make each kind of entry."""
 
     def setUp(self):
         self.reader = self._member("alice")
@@ -82,8 +82,8 @@ class CircleTestCase(TestCase):
             )
         return remote
 
-    def mark(self, remote, obj):
-        """Store one of a peer's marks the way the inbox would have."""
+    def entry(self, remote, obj):
+        """Store one of a peer's entries the way the inbox would have."""
         self.counter += 1
         ap_id = f"{remote.id}/act/{self.counter}"
         return FediRemoteActivity.objects.create(
@@ -160,11 +160,11 @@ class AFilmSaysWhoYouFollowHasSeenItTests(CircleTestCase):
 
         self.assertEqual(row["rating"], 5.0)
 
-    def test_a_peers_last_mark_is_where_the_film_stands(self):
+    def test_a_peers_last_entry_is_where_the_film_stands(self):
         # Wished for, then watched: it has left the watchlist. What settles the
-        # order is the moment each mark names, not the order they arrived in.
+        # order is the moment each entry names, not the order they arrived in.
         carol = self.peer("carol")
-        self.mark(
+        self.entry(
             carol,
             {
                 "movieAction": "watchlist",
@@ -172,7 +172,7 @@ class AFilmSaysWhoYouFollowHasSeenItTests(CircleTestCase):
                 "published": "2026-01-01T10:00:00Z",
             },
         )
-        self.mark(
+        self.entry(
             carol,
             {
                 "movieAction": "watched",
@@ -244,7 +244,7 @@ class ASeriesSaysWhereTheyHaveGotToTests(CircleTestCase):
         ]
 
     def _stood(self, peer, episode, stands, published):
-        """Store a peer's mark of an episode, carrying where the series stands."""
+        """Store a peer's viewing of an episode, carrying where the series stands."""
         self.counter += 1
         return FediRemoteTvReview.objects.create(
             audience="public",
@@ -256,7 +256,7 @@ class ASeriesSaysWhereTheyHaveGotToTests(CircleTestCase):
             published=published,
         )
 
-    def test_the_furthest_episode_somebody_marked_is_the_line_beside_them(self):
+    def test_the_furthest_episode_somebody_watched_is_the_line_beside_them(self):
         bob = self.follow(self._member("bob"))
         for episode in self.episodes:
             TvWatch.objects.create(user=bob, episode=episode, watched_date=timezone.now())
@@ -284,10 +284,10 @@ class ASeriesSaysWhereTheyHaveGotToTests(CircleTestCase):
 
         self.assertEqual(self.states(self.show), {"@carol@peer.example": "dropped"})
 
-    def test_a_peer_whose_marks_say_nothing_of_the_series_is_watching_it(self):
+    def test_a_peer_whose_entries_say_nothing_of_the_series_is_watching_it(self):
         # Every server that is not one of ours, and every note of ours written
-        # before an episode said how its series was going: the episode marked is
-        # all there is, and nothing more is claimed than that they marked it.
+        # before an episode said how its series was going: the episode watched is
+        # all there is, and nothing more is claimed than that they watched it.
         carol = self.peer("carol")
         FediRemoteTvReview.objects.create(
             audience="public",
@@ -302,10 +302,10 @@ class ASeriesSaysWhereTheyHaveGotToTests(CircleTestCase):
         self.assertEqual(row["state"], "watching")
         self.assertEqual(row["reached"], "S02E05")
 
-    def test_a_peer_who_gave_up_after_marking_episodes_says_so(self):
+    def test_a_peer_who_gave_up_after_watching_episodes_says_so(self):
         # It used to read as somebody still watching: an episode is atomic, so
         # its own standing is "complete" whatever the series is doing, and the
-        # series' rode in the note unread. They marked two and stopped.
+        # series' rode in the note unread. They watched two and stopped.
         carol = self.peer("carol")
         for n, episode in enumerate(self.episodes):
             FediRemoteTvReview.objects.create(
@@ -324,9 +324,9 @@ class ASeriesSaysWhereTheyHaveGotToTests(CircleTestCase):
         # far they went.
         self.assertEqual(row["reached"], "S02E05")
 
-    def test_the_mark_published_last_is_where_the_series_stands(self):
+    def test_the_entry_published_last_is_where_the_series_stands(self):
         # A collection is read newest first, so backfilling a peer files their
-        # oldest mark under the highest id. Reading the row stored last had
+        # oldest entry under the highest id. Reading the row stored last had
         # somebody who gave up and came back to finish still abandoning it.
         carol = self.peer("carol")
         now = timezone.now()
@@ -335,8 +335,8 @@ class ASeriesSaysWhereTheyHaveGotToTests(CircleTestCase):
 
         self.assertEqual(self.states(self.show), {"@carol@peer.example": "watched"})
 
-    def test_a_mark_naming_no_moment_stands_behind_one_that_does(self):
-        # Notes written before a mark carried the moment it was published: the
+    def test_an_entry_naming_no_moment_stands_behind_one_that_does(self):
+        # Notes written before an entry carried the moment it was published: the
         # dated one is the only one that can be placed, so it is the one read.
         carol = self.peer("carol")
         self._stood(carol, self.episodes[1], "complete", timezone.now())
@@ -344,14 +344,14 @@ class ASeriesSaysWhereTheyHaveGotToTests(CircleTestCase):
 
         self.assertEqual(self.states(self.show), {"@carol@peer.example": "watched"})
 
-    def test_marks_naming_no_moment_at_all_leave_the_last_stored_standing(self):
+    def test_entries_naming_no_moment_at_all_leave_the_last_stored_standing(self):
         carol = self.peer("carol")
         self._stood(carol, self.episodes[1], "complete", None)
         self._stood(carol, self.episodes[0], "dropped", None)
 
         self.assertEqual(self.states(self.show), {"@carol@peer.example": "dropped"})
 
-    def test_two_marks_naming_the_same_instant_leave_the_last_stored_standing(self):
+    def test_two_entries_naming_the_same_instant_leave_the_last_stored_standing(self):
         # Neither was published after the other, so nothing but the order they
         # were written in is left to settle it.
         carol = self.peer("carol")
@@ -383,7 +383,7 @@ class ASeriesSaysWhereTheyHaveGotToTests(CircleTestCase):
 
     def test_a_series_standing_this_server_does_not_know_is_ignored(self):
         # Remote data, read as remote data — and what is left is the reading the
-        # marked episodes support on their own.
+        # watched episodes support on their own.
         carol = self.peer("carol")
         FediRemoteTvReview.objects.create(
             audience="public",

@@ -183,7 +183,7 @@ class PeerPostAudienceTests(TestCase):
 
         self.assertNotContains(self.profile(self.follower), self.card(row))
 
-    def test_a_title_marked_for_followers_is_on_no_shelf_a_stranger_sees(self):
+    def test_a_viewing_for_followers_is_on_no_shelf_a_stranger_sees(self):
         self.post("watched", to=[FOLLOWERS])
 
         self.assertEqual(peer_shelves(self.peer)[WATCHED], [])

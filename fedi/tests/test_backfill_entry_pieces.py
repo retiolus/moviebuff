@@ -1,6 +1,6 @@
-"""Marks published before the pieces existed have to be said again to be filed.
+"""Entries published before the pieces existed have to be said again to be filed.
 
-A catalogue reads the work out of ``tag`` and the mark out of ``relatedWith``.
+A catalogue reads the work out of ``tag`` and the entry out of ``relatedWith``.
 Everything published before the pieces were built carries only the first, so a
 catalogue shows the sentence and records nothing. Repairing the stored payload is
 half of it; the other half is an ``Update``, because a peer that already holds a
@@ -22,7 +22,7 @@ from fedi.models import FediActivity
     ACTIVITYPUB_DOMAIN="https://example.com",
     ROOT_URLCONF="moviebuff.urls",
 )
-class BackfillMarkPiecesTests(TestCase):
+class BackfillEntryPiecesTests(TestCase):
     def setUp(self):
         self.user = get_user_model().objects.create_user(username="alice", password="pwd")
         self.actor = self.user.fediactor
@@ -40,7 +40,7 @@ class BackfillMarkPiecesTests(TestCase):
         )
 
     def note(self, **extra) -> dict:
-        """A mark as this server raised them before ``relatedWith`` existed."""
+        """An entry as this server raised them before ``relatedWith`` existed."""
         note_id = f"https://example.com/notes/{uuid4()}"
         return {
             "id": note_id,
@@ -61,7 +61,7 @@ class BackfillMarkPiecesTests(TestCase):
 
     def run_command(self, *args) -> str:
         out = StringIO()
-        call_command("backfill_mark_pieces", *args, stdout=out)
+        call_command("backfill_entry_pieces", *args, stdout=out)
         return out.getvalue()
 
     def pieces(self, activity) -> list[dict]:
@@ -101,7 +101,7 @@ class BackfillMarkPiecesTests(TestCase):
         self.assertEqual(self.pieces(activity)[0]["status"], "wishlist")
 
     def test_a_note_from_before_movieaction_is_read_out_of_its_sentence(self):
-        # The oldest marks declare nothing at all; the sentence is all they have.
+        # The oldest entries declare nothing at all; the sentence is all they have.
         activity = self.store(self.note(content="Added <a>Dune</a> to watchlist"))
 
         self.run_command()
@@ -132,7 +132,7 @@ class BackfillMarkPiecesTests(TestCase):
 
     # --- What is left alone -------------------------------------------------
 
-    def test_a_mark_that_already_has_pieces_is_not_touched_again(self):
+    def test_an_entry_that_already_has_pieces_is_not_touched_again(self):
         activity = self.store(self.note(movieAction="watched"))
         self.run_command("--deliver")
         activity.refresh_from_db()
@@ -143,7 +143,7 @@ class BackfillMarkPiecesTests(TestCase):
         activity.refresh_from_db()
         self.assertEqual(activity.payload["object"]["updated"], said)
 
-    def test_an_answer_is_not_a_mark_and_gains_nothing(self):
+    def test_an_answer_is_not_an_entry_and_gains_nothing(self):
         activity = self.store(
             {
                 "id": f"https://example.com/notes/{uuid4()}",
@@ -158,7 +158,7 @@ class BackfillMarkPiecesTests(TestCase):
 
         self.assertEqual(self.pieces(activity), [])
 
-    def test_a_mark_naming_no_work_gains_nothing(self):
+    def test_an_entry_naming_no_work_gains_nothing(self):
         note = self.note(movieAction="watched")
         note.pop("tag")
         activity = self.store(note)
@@ -189,7 +189,7 @@ class BackfillMarkPiecesTests(TestCase):
         self.assertNotIn("updated", activity.payload["object"])
         self.assertIn("--deliver", output)
 
-    def test_deliver_says_the_mark_again_under_a_new_activity(self):
+    def test_deliver_says_the_entry_again_under_a_new_activity(self):
         activity = self.store(self.note(movieAction="watched"))
         was = activity.ap_id
 
@@ -202,8 +202,8 @@ class BackfillMarkPiecesTests(TestCase):
         self.assertEqual(activity.payload["id"], activity.ap_id)
 
     def test_the_update_carries_a_fresh_updated_or_it_is_dropped_unread(self):
-        # A catalogue compares the arriving mark's ``updated`` against the one it
-        # holds and keeps the older; the day of the mark stays in ``published``.
+        # A catalogue compares the arriving entry's ``updated`` against the one it
+        # holds and keeps the older; the day of the entry stays in ``published``.
         activity = self.store(self.note(movieAction="watched"))
 
         self.run_command("--deliver")

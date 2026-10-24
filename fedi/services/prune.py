@@ -34,7 +34,7 @@ from fedi.models import (
     FediActivity,
     FediBoost,
     FediFollowing,
-    FediMark,
+    FediReaction,
     FediRemoteActivity,
     FediRemoteReview,
     FediReply,
@@ -78,7 +78,7 @@ def orphans(*, days: int = PRUNE_AFTER_DAYS, now=None) -> dict[str, _Note]:
         for object_id, note in notes.items()
         if note.author in followed or note.newest >= cutoff
     }
-    kept |= set(FediMark.objects.values_list("object_id", flat=True))
+    kept |= set(FediReaction.objects.values_list("object_id", flat=True))
     kept |= set(
         FediActivity.objects.filter(deleted_at__isnull=True)
         .exclude(answers="")

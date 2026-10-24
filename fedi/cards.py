@@ -97,12 +97,12 @@ _MOVIE_SHELF_ACTIONS = {**_SHELF_ACTIONS, WIRE_PROGRESS: WATCHED}
 
 
 def tv_standing(obj: dict) -> str:
-    """Return where the series a TV mark is about stands, in the wire's words.
+    """Return where the series a TV entry is about stands, in the wire's words.
 
     An episode is atomic — watched by the fact of the note existing — so its own
     ``watchState`` is always "complete" and says nothing about the series it
     belongs to. Both things that speak of a series rather than of its parts, the
-    shelf a mark files it on and the badge a card puts beside its name, need the
+    shelf an entry files it on and the badge a card puts beside its name, need the
     series' standing, and that is what a note carries in ``tv.stands``. A note
     from a server that says no such thing answers with the subject's own, which
     is all it ever had.
@@ -113,7 +113,7 @@ def tv_standing(obj: dict) -> str:
 def note_action(obj: dict) -> str:
     """Return what the note records: a viewing, a watchlist entry, or neither.
 
-    A TV mark says its standing outright, in a field of its own, and is read
+    A TV entry says its standing outright, in a field of its own, and is read
     there rather than out of its sentence: "Want to watch Severance" contains
     neither of the words the sentence is searched for, so every show a peer
     meant to watch was filed as neither.
@@ -156,7 +156,7 @@ def note_moment(obj: dict):
 
     The day it says the thing was seen, failing that the day it was posted, and
     ``None`` when it says neither. A day is not a moment, so it becomes one:
-    a shelf holding marks of both kinds cannot be put in order otherwise.
+    a shelf holding entries of both kinds cannot be put in order otherwise.
     """
     day = note_watched_date(obj)
     if day is not None:
@@ -402,7 +402,7 @@ def build_card(
     the note still names the movie it is about, and the card says so rather than
     falling back to printing the note's markup as a title.
 
-    A note that is a TV mark rather than a movie one is drawn the same way, from
+    A note that is a TV entry rather than a movie one is drawn the same way, from
     the show/season/episode it names — the one shape both feeds and both pages
     read a card in.
 
@@ -519,7 +519,7 @@ def build_card(
 def _tv_card(
     obj: dict, *, created, replies, thread, visibility, author, local_url, reactions
 ) -> dict:
-    """Return a card for a TV mark, drawn from the show/season/episode it names.
+    """Return a card for a TV entry, drawn from the show/season/episode it names.
 
     Resolved to the local subject when this server holds it — so the card links
     to our page and shows our poster — and otherwise from the ``tag`` the note
@@ -585,15 +585,15 @@ def _tv_card(
         }
 
     # What the badge qualifies is the title on the card, and a TV card names the
-    # series at every level — the same reading the shelf this mark is filed on
+    # series at every level — the same reading the shelf this entry is filed on
     # is picked by, so the two cannot say different things about one note.
     state = WIRE_STATE_DISPLAY.get(tv_standing(obj), "")
     rating = rating_of(obj)
     review = note_review(obj)
     watched_date = note_watched_date(obj)
 
-    # The sentence is shown only when the card would otherwise say nothing — a
-    # mark from a server that filled none of the fields in.
+    # The sentence is shown only when the card would otherwise say nothing — an
+    # entry from a server that filled none of the fields in.
     speaks_for_itself = bool(headline or rating is not None or review or watched_date)
     content_html = ""
     if not speaks_for_itself:

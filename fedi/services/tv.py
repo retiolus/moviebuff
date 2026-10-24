@@ -1,7 +1,7 @@
 """Tie a show, season or episode a peer talks about to the one this server holds.
 
 The TV analogue of :mod:`fedi.services.movies`. Two instances number their
-catalogues their own way, so a mark travels with the one identity they can both
+catalogues their own way, so an entry travels with the one identity they can both
 resolve — the show's TMDB id plus the season and episode numbers laid over it —
 carried in a ``tv`` extension (ActivityStreams 2.0 Core §3.3), and a ``tag``
 pointing at the subject's page for a server that knows nothing of shows.
@@ -113,7 +113,7 @@ def tv_identity(subject, level, watched=(), stands="") -> dict:
 
     ``watched`` are the stretches of episodes a sitting covered, as
     :func:`episode_spans` compresses them. They are what the subject cannot say —
-    a mark on season one says a season is under way, and every evening spent on
+    an entry on season one says a season is under way, and every evening spent on
     it says the same — so they travel beside the identity.
     """
     show = show_of(subject, level)
@@ -173,10 +173,10 @@ def watched_spans_of(obj: dict) -> list[dict]:
     numbers in the right order is dropped, and a list long enough to be somebody
     making a point is dropped whole rather than one entry at a time.
     """
-    mark = obj.get("tv")
-    if not isinstance(mark, dict):
+    extension = obj.get("tv")
+    if not isinstance(extension, dict):
         return []
-    said = mark.get(WATCHED_EPISODES_FIELD)
+    said = extension.get(WATCHED_EPISODES_FIELD)
     if not isinstance(said, list) or len(said) > MAX_EPISODE_SPANS:
         return []
     spans = []
@@ -252,10 +252,10 @@ def stands_of(obj: dict) -> str:
     subject's own rather than in place of it, so a peer that ignores the field
     still reads a note that is true about its episode.
     """
-    mark = obj.get("tv")
-    if not isinstance(mark, dict):
+    extension = obj.get("tv")
+    if not isinstance(extension, dict):
         return ""
-    said = mark.get(STANDS_FIELD)
+    said = extension.get(STANDS_FIELD)
     return said if said in WIRE_STATE_DISPLAY else ""
 
 
@@ -486,7 +486,7 @@ def tv_reference(obj: dict) -> tuple[str, str]:
 
 
 def is_tv_note(obj: dict) -> bool:
-    """Whether a note is a TV mark — it names a TV subject one way or the other."""
+    """Whether a note is a TV entry — it names a TV subject one way or the other."""
     if isinstance(obj.get("tv"), dict):
         return True
     href, _ = tv_reference(obj)
@@ -583,7 +583,7 @@ def _under(show, level, season_number, episode_number, *, allow_fetch):
 
     ``None`` when the numbers do not say which subject that is. A document naming
     a season without saying which one names no season at all — and the series is
-    not a fair answer, since filing a season's mark against the whole series says
+    not a fair answer, since filing a season's entry against the whole series says
     something the member did not. Guarded here rather than at each caller because
     the fetching branch does not merely fail on a missing number: it goes on to
     create the row, where the column refuses it and the request dies with an
@@ -660,7 +660,7 @@ def subject_from_catalogue_object(data: dict):
 
     An episode is left unresolved: its document names no series, only the season
     above it by an identifier of the peer's own, and a catalogue that refuses an
-    episode mark on the way in is not sending many on the way out.
+    episode entry on the way in is not sending many on the way out.
     """
     level = TYPE_LEVELS.get(data.get("type", ""))
     if level not in ("show", "season"):
@@ -723,12 +723,12 @@ def ensure_subject_from_note(obj: dict, *, allow_fetch: bool = False):
 
 
 def upsert_remote_tv_review(remote_actor, obj: dict, *, allow_fetch: bool = True):
-    """File a peer's TV mark under the local subject, or drop it if it says nothing.
+    """File a peer's TV entry under the local subject, or drop it if it says nothing.
 
     The TV analogue of :func:`fedi.services.movies.upsert_remote_review`. An edit
     reaches us as an ``Update`` naming the same note, so the row is replaced; an
     edit that empties the grade, the text and the standing leaves nothing worth
-    showing, and the row goes with it. A note that is not a TV mark is left alone.
+    showing, and the row goes with it. A note that is not a TV entry is left alone.
     """
     from tv.models import FediRemoteTvReview, subject_field
 
@@ -756,7 +756,7 @@ def upsert_remote_tv_review(remote_actor, obj: dict, *, allow_fetch: bool = True
         "review": review,
         "watch_state": wire_state,
         # Where the series stands, when the note says it — kept beside the
-        # subject's own standing rather than in place of it, so an episode mark
+        # subject's own standing rather than in place of it, so an episode's entry
         # still reads as an episode watched while saying what the series is
         # doing. See :func:`stands_of`.
         "stands": stands_of(obj),
@@ -771,7 +771,7 @@ def upsert_remote_tv_review(remote_actor, obj: dict, *, allow_fetch: bool = True
 
 
 def forget_remote_tv_review(object_id: str) -> int:
-    """Drop the TV mark a peer deleted (ActivityPub §6.4)."""
+    """Drop the TV entry a peer deleted (ActivityPub §6.4)."""
     from tv.models import FediRemoteTvReview
 
     if not object_id:

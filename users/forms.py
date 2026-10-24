@@ -72,7 +72,7 @@ class ProfileForm(forms.ModelForm):
 
 
 class DefaultVisibilityForm(forms.ModelForm):
-    """Who may read what a member marks without saying, chosen in the privacy panel."""
+    """Who may read a member's entries when they say nothing else, chosen in the privacy panel."""
 
     class Meta:
         model = UserProfile

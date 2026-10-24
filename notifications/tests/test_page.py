@@ -4,7 +4,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from notifications.models import Notification
-from notifications.services import followed, marked, remote_brief
+from notifications.services import followed, reacted, remote_brief
 
 from .harness import a_member, a_peer, a_post
 
@@ -25,7 +25,7 @@ class NotificationPageTests(TestCase):
         self.carol = remote_brief(a_peer(CAROL, username="carol", name="Carol"))
 
     def a_like(self, actor=None, ap_id="https://peer.example/likes/1"):
-        return marked("Like", self.note, actor or self.bob, ap_id=ap_id)
+        return reacted("Like", self.note, actor or self.bob, ap_id=ap_id)
 
     def test_a_guest_is_sent_to_sign_in(self):
         response = self.client.get(reverse("notifications"))
@@ -92,7 +92,7 @@ class NotificationPageTests(TestCase):
 
     def test_reading_further_back_does_not_mark_anything_read(self):
         for index in range(40):
-            marked(
+            reacted(
                 "Like",
                 a_post(self.alice, title=f"Film {index}"),
                 self.bob,
@@ -107,7 +107,7 @@ class NotificationPageTests(TestCase):
 
     def test_a_scrolled_slice_answers_with_the_lines_alone(self):
         for index in range(40):
-            marked(
+            reacted(
                 "Like",
                 a_post(self.alice, title=f"Film {index}"),
                 self.bob,
@@ -138,7 +138,7 @@ class PollingTests(TestCase):
         self.bob = remote_brief(a_peer(BOB))
 
     def a_like(self, ap_id="https://peer.example/likes/1"):
-        marked("Like", self.note, self.bob, ap_id=ap_id)
+        reacted("Like", self.note, self.bob, ap_id=ap_id)
 
     def test_a_guest_may_not_ask(self):
         response = self.client.get(reverse("notification_count"))

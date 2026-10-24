@@ -16,18 +16,18 @@ from tv.services import quick_watch, set_watched, set_watchlist
 
 def episode_note(episode_number, *, review="The twist at the end!", spans=None):
     """Return the Note a peer publishes for an episode of Severance."""
-    mark = {"type": "episode", "tmdb_id": 95396, "season_number": 1}
+    entry = {"type": "episode", "tmdb_id": 95396, "season_number": 1}
     level_tag = "TVEpisode"
     if spans is None:
-        mark["episode_number"] = episode_number
+        entry["episode_number"] = episode_number
     else:
-        mark = {**mark, "type": "season", "watched": spans}
+        entry = {**entry, "type": "season", "watched": spans}
         level_tag = "TVSeason"
     return {
         "id": "https://peer.example/notes/1",
         "type": "Note",
         "content": "Watched an episode of Severance.",
-        "tv": mark,
+        "tv": entry,
         "tag": [{"type": level_tag, "href": "https://peer.example/tv/1", "name": "Severance"}],
         "watchState": "complete",
         "review": review,
@@ -146,7 +146,7 @@ class SpoilerGuardTests(TestCase):
                 "id": 1,
                 "content_html": "Mine",
                 "author": {"name": "alice"},
-                "marks": {},
+                "reactions": {},
                 "level": 1,
                 "published": timezone.now(),
             }
@@ -208,7 +208,7 @@ class SpoilerGuardTests(TestCase):
                 "id": 1,
                 "content_html": "The whole ending, told",
                 "author": {"name": "bob"},
-                "marks": {},
+                "reactions": {},
                 "level": 1,
                 "published": timezone.now(),
             }
@@ -267,7 +267,7 @@ class ContentWarningTests(TestCase):
             "content_html": "<p>He was dead</p>",
             "warning": "ending",
             "author": {"name": "bob"},
-            "marks": {},
+            "reactions": {},
             "level": 1,
             "published": timezone.now(),
         }

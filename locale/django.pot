@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-24 23:09+0200\n"
+"POT-Creation-Date: 2026-10-25 00:54+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -17,6 +17,70 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
+
+#: connections/entries.py
+msgid "Nothing in this catalogue answers to that film."
+msgstr ""
+
+#: connections/entries.py
+msgid "Nothing in this catalogue answers to that episode."
+msgstr ""
+
+#: connections/entries.py
+msgid "Nothing in this catalogue answers to that series."
+msgstr ""
+
+#: connections/entries.py
+msgid "A season on its own does not say which series it belongs to."
+msgstr ""
+
+#: connections/entries.py
+msgid "This server has no shelf for that kind of item."
+msgstr ""
+
+#: connections/entries.py imports/services.py
+msgid "Logged as watched."
+msgstr ""
+
+#: connections/entries.py
+msgid "This was already logged on your account."
+msgstr ""
+
+#: connections/entries.py
+msgid "You took that viewing back here, so it was left where you put it."
+msgstr ""
+
+#: connections/entries.py
+msgid "This viewing was already recorded from your media server."
+msgstr ""
+
+#: connections/entries.py
+msgid "Nothing this connection logged for that film is on record."
+msgstr ""
+
+#: connections/entries.py
+msgid "Taken back off your watched films."
+msgstr ""
+
+#: connections/entries.py
+msgid "Nothing this connection logged for that is on record."
+msgstr ""
+
+#: connections/entries.py
+msgid "Taken back off your watched list."
+msgstr ""
+
+#: connections/entries.py
+msgid "There is nothing logged here to put that rating on."
+msgstr ""
+
+#: connections/entries.py
+msgid "You had already graded that here, so your grade stands."
+msgstr ""
+
+#: connections/entries.py imports/services.py
+msgid "Added the rating you had not recorded."
+msgstr ""
 
 #: connections/forms.py
 msgid "The address of your server"
@@ -140,70 +204,6 @@ msgstr ""
 
 #: connections/known_services.py
 msgid "Unknown"
-msgstr ""
-
-#: connections/marks.py
-msgid "Nothing in this catalogue answers to that film."
-msgstr ""
-
-#: connections/marks.py
-msgid "Nothing in this catalogue answers to that episode."
-msgstr ""
-
-#: connections/marks.py
-msgid "Nothing in this catalogue answers to that series."
-msgstr ""
-
-#: connections/marks.py
-msgid "A season on its own does not say which series it belongs to."
-msgstr ""
-
-#: connections/marks.py
-msgid "This server has no shelf for that kind of item."
-msgstr ""
-
-#: connections/marks.py imports/services.py
-msgid "Logged as watched."
-msgstr ""
-
-#: connections/marks.py
-msgid "This was already logged on your account."
-msgstr ""
-
-#: connections/marks.py
-msgid "You took that viewing back here, so it was left where you put it."
-msgstr ""
-
-#: connections/marks.py
-msgid "This viewing was already recorded from your media server."
-msgstr ""
-
-#: connections/marks.py
-msgid "Nothing this connection logged for that film is on record."
-msgstr ""
-
-#: connections/marks.py
-msgid "Taken back off your watched films."
-msgstr ""
-
-#: connections/marks.py
-msgid "Nothing this connection logged for that is on record."
-msgstr ""
-
-#: connections/marks.py
-msgid "Taken back off your watched list."
-msgstr ""
-
-#: connections/marks.py
-msgid "There is nothing logged here to put that rating on."
-msgstr ""
-
-#: connections/marks.py
-msgid "You had already graded that here, so your grade stands."
-msgstr ""
-
-#: connections/marks.py imports/services.py
-msgid "Added the rating you had not recorded."
 msgstr ""
 
 #: connections/models.py
@@ -620,6 +620,16 @@ msgctxt "who may read a post"
 msgid "Mentioned accounts only"
 msgstr ""
 
+#: fedi/templates/fedi/components/answer_request.html
+msgctxt "follow request"
+msgid "Accept"
+msgstr ""
+
+#: fedi/templates/fedi/components/answer_request.html
+msgctxt "follow request"
+msgid "Refuse"
+msgstr ""
+
 #: fedi/templates/fedi/components/follow_button.html
 msgid "Following"
 msgstr ""
@@ -662,18 +672,6 @@ msgstr ""
 
 #: fedi/templates/fedi/components/follow_button.html
 msgid "Follow"
-msgstr ""
-
-#: fedi/templates/fedi/components/follow_rows.html
-#: notifications/templates/notifications/partials/line.html
-msgctxt "follow request"
-msgid "Accept"
-msgstr ""
-
-#: fedi/templates/fedi/components/follow_rows.html
-#: notifications/templates/notifications/partials/line.html
-msgctxt "follow request"
-msgid "Refuse"
 msgstr ""
 
 #: fedi/templates/fedi/components/follow_rows.html
@@ -839,7 +837,7 @@ msgstr ""
 #: fedi/templates/fedi/remote_profile.html
 msgid ""
 "It hands out only this account's most recent posts, so the counts below are "
-"what has reached this server, and they fill in as the account marks more."
+"what has reached this server, and they fill in as the account logs more."
 msgstr ""
 
 #: fedi/templates/fedi/remote_profile.html
@@ -2367,7 +2365,7 @@ msgid "Nobody has rated this yet."
 msgstr ""
 
 #: moviebuff/templates/moviebuff/components/search_result_rows.html
-msgctxt "search result mark"
+msgctxt "search result shelf"
 msgid "Watched"
 msgstr ""
 
@@ -3240,8 +3238,8 @@ msgstr ""
 
 #: notifications/templates/notifications/page.html
 msgid ""
-"Nothing has happened yet. Once people follow you, or answer and mark what "
-"you post, it turns up here."
+"Nothing has happened yet. Once people follow you, or answer, like or boost "
+"what you post, it turns up here."
 msgstr ""
 
 #: notifications/templates/notifications/partials/fresh.html
@@ -3657,7 +3655,7 @@ msgid "Your viewing has been saved."
 msgstr ""
 
 #: tv/views.py
-msgid "Your mark could not be saved, please check the form."
+msgid "Your viewing could not be saved, please check the form."
 msgstr ""
 
 #: tv/views.py
@@ -3985,8 +3983,8 @@ msgstr ""
 #, python-format
 msgid ""
 "This decides who may follow you, not who may read what you post: that is "
-"chosen on each mark, and by default in <a href=\"%(privacy_url)s\">Privacy</"
-"a>."
+"chosen for each thing you watch, rate, review or add to your watchlist, and "
+"by default in <a href=\"%(privacy_url)s\">Privacy</a>."
 msgstr ""
 
 #: users/templates/users/settings.html
@@ -3996,9 +3994,10 @@ msgstr ""
 #: users/templates/users/settings.html
 #, python-format
 msgid ""
-"None of these hides anything here: who may read what you mark is set on each "
-"mark, and by default in <a href=\"%(privacy_url)s\">Privacy</a>. They decide "
-"only what is sent to other servers."
+"None of these hides anything here: who may read what you watch, rate, review "
+"or add to your watchlist is set on each one, and by default in <a "
+"href=\"%(privacy_url)s\">Privacy</a>. They decide only what is sent to other "
+"servers."
 msgstr ""
 
 #: users/templates/users/settings.html
@@ -4028,17 +4027,20 @@ msgid "Nothing you do here leaves this server while the switch above is off."
 msgstr ""
 
 #: users/templates/users/settings.html
-msgid "Who can see what I mark, unless I say otherwise"
+msgid ""
+"Who can see what I watch, rate, review and add to my watchlist, unless I say "
+"otherwise"
 msgstr ""
 
 #: users/templates/users/settings.html
 #, python-format
 msgid ""
-"Used for what you mark in one tap, what you import and what your media "
-"server reports. This decides who may read what you post, not who may follow "
-"you: to choose your followers, the accounts Followers only is for, turn on "
-"<a href=\"%(federation_url)s\">Approve new followers</a> in Federation. "
-"Marks already made keep their own."
+"Used for what you mark watched or add to your watchlist in one tap, what you "
+"import and what your media server reports. This decides who may read what "
+"you post, not who may follow you: to choose your followers, the accounts "
+"Followers only is for, turn on <a href=\"%(federation_url)s\">Approve new "
+"followers</a> in Federation. What you already watched, rated, reviewed or "
+"added keeps its own."
 msgstr ""
 
 #: users/templates/users/user_profile.html

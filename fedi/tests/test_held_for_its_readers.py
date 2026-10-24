@@ -21,7 +21,7 @@ from fedi.models import (
     FediActivity,
     FediBoost,
     FediFollowing,
-    FediMark,
+    FediReaction,
     FediRemoteActivity,
     FediRemoteActor,
     FediRemoteReview,
@@ -30,7 +30,7 @@ from fedi.models import (
 )
 from fedi.selectors import post_page_for, reactions_for
 from fedi.services.movies import upsert_remote_review
-from fedi.services.reactions import NotOpenToAll, put_mark
+from fedi.services.reactions import NotOpenToAll, put_reaction
 from fedi.services.remote_sync import delivered_blind, record_remote_activity
 from fedi.services.replies import AnswerTooWide, ingest_reply, post_reply
 from fedi.views import _answered_card
@@ -139,12 +139,12 @@ class HeldForItsReadersTests(TestCase):
 
         self.assertNotContains(page, self.card(public))
 
-    def test_a_direct_mark_is_not_where_its_author_stands_for_their_followers(self):
+    def test_a_direct_entry_is_not_where_its_author_stands_for_their_followers(self):
         self.to_alice()
 
         self.assertEqual([row["actor_id"] for row in circle_on(self.movie, self.dave)], [])
 
-    def test_a_mark_for_followers_is(self):
+    def test_an_entry_for_followers_is(self):
         self.post(to=[FOLLOWERS])
 
         self.assertEqual([row["actor_id"] for row in circle_on(self.movie, self.dave)], [PEER])
@@ -191,30 +191,30 @@ class HeldForItsReadersTests(TestCase):
         row = self.post(to=[FOLLOWERS])
 
         with self.assertRaises(NotOpenToAll):
-            put_mark(self.dave.fediactor, FediMark.ANNOUNCE, row.object_id)
+            put_reaction(self.dave.fediactor, FediReaction.ANNOUNCE, row.object_id)
         self.assertFalse(FediActivity.objects.filter(type="Announce").exists())
 
     def test_an_unlisted_post_is(self):
         row = self.post(to=[FOLLOWERS], cc=[PUBLIC])
 
         with patch("fedi.tasks.send_to_actor.delay"), patch("fedi.utils.enqueue_fanout"):
-            mark = put_mark(self.dave.fediactor, FediMark.ANNOUNCE, row.object_id)
+            reaction = put_reaction(self.dave.fediactor, FediReaction.ANNOUNCE, row.object_id)
 
-        self.assertIsNotNone(mark)
+        self.assertIsNotNone(reaction)
 
     def test_a_follower_likes_a_post_for_followers(self):
         row = self.post(to=[FOLLOWERS])
 
         with patch("fedi.tasks.send_to_actor.delay"):
-            mark = put_mark(self.dave.fediactor, FediMark.LIKE, row.object_id)
+            reaction = put_reaction(self.dave.fediactor, FediReaction.LIKE, row.object_id)
 
-        self.assertIsNotNone(mark)
+        self.assertIsNotNone(reaction)
 
-    def test_nobody_marks_a_post_they_may_not_read(self):
+    def test_nobody_reacts_to_a_post_they_may_not_read(self):
         row = self.to_alice()
 
-        self.assertIsNone(put_mark(self.dave.fediactor, FediMark.LIKE, row.object_id))
-        self.assertIsNone(put_mark(self.carol.fediactor, FediMark.LIKE, row.object_id))
+        self.assertIsNone(put_reaction(self.dave.fediactor, FediReaction.LIKE, row.object_id))
+        self.assertIsNone(put_reaction(self.carol.fediactor, FediReaction.LIKE, row.object_id))
 
     def test_a_post_for_followers_is_not_answered_in_public(self):
         row = self.post(to=[FOLLOWERS])
@@ -284,9 +284,9 @@ class HeldForItsReadersTests(TestCase):
 
     def test_a_boost_made_before_the_post_narrowed_can_still_be_taken_back(self):
         row = self.post(to=[FOLLOWERS])
-        FediMark.objects.create(
+        FediReaction.objects.create(
             actor=self.dave.fediactor,
-            kind=FediMark.ANNOUNCE,
+            kind=FediReaction.ANNOUNCE,
             object_id=row.object_id,
             ap_id="https://example.com/activities/boost",
         )

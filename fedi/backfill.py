@@ -1,6 +1,6 @@
 """Writing a member's past without announcing it as news.
 
-An import brings years of viewings in at once. Each one is a real mark and has
+An import brings years of viewings in at once. Each one is a real entry and has
 to become a real note — a peer reading the account tomorrow should find that
 history there, as it would find anything else — but none of it is news. Sending
 a thousand Creates to every follower would put a decade into their feed in one

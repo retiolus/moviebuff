@@ -19,7 +19,7 @@ NOTE_ID = f"https://example.com/notes/{NOTE_UUID}"
     ACTIVITYPUB_DOMAIN="https://example.com",
     ROOT_URLCONF="moviebuff.urls",
 )
-class MarkTests(TestCase):
+class PeerReactionTests(TestCase):
     def setUp(self):
         User = get_user_model()
         self.user = User.objects.create_user(username="alice", password="pwd")
@@ -70,30 +70,30 @@ class MarkTests(TestCase):
     def test_a_like_on_a_local_note_is_kept(self):
         record = self.process(self.like())
         self.assertEqual(record.status, FediInboxActivity.PROCESSED)
-        mark = FediLike.objects.get()
-        self.assertEqual(mark.parent_note_id, NOTE_ID)
-        self.assertEqual(mark.actor_id, self.remote_actor)
-        self.assertEqual(mark.raw["type"], "Like")
+        like = FediLike.objects.get()
+        self.assertEqual(like.parent_note_id, NOTE_ID)
+        self.assertEqual(like.actor_id, self.remote_actor)
+        self.assertEqual(like.raw["type"], "Like")
 
     def test_a_boost_of_a_local_note_is_kept(self):
         self.process(self.announce())
-        mark = FediShare.objects.get()
-        self.assertEqual(mark.parent_note_id, NOTE_ID)
-        self.assertEqual(mark.actor_id, self.remote_actor)
+        boost = FediShare.objects.get()
+        self.assertEqual(boost.parent_note_id, NOTE_ID)
+        self.assertEqual(boost.actor_id, self.remote_actor)
 
     def test_the_same_like_twice_leaves_one_row(self):
         self.process(self.like())
         self.process(self.like())
         self.assertEqual(FediLike.objects.count(), 1)
 
-    def test_a_mark_on_a_note_this_server_does_not_serve_is_dropped(self):
+    def test_a_like_on_a_note_this_server_does_not_serve_is_dropped(self):
         stray = dict(self.like(), object="https://elsewhere.example/notes/1")
         record = self.process(stray)
         # Acknowledged, because refusing it would only make the peer retry.
         self.assertEqual(record.status, FediInboxActivity.PROCESSED)
         self.assertEqual(FediLike.objects.count(), 0)
 
-    def test_a_mark_with_no_id_is_dropped(self):
+    def test_a_like_with_no_id_is_dropped(self):
         anonymous = self.like()
         del anonymous["id"]
         self.process(anonymous)
@@ -124,7 +124,7 @@ class MarkTests(TestCase):
         self.process(undo)
         self.assertEqual(FediLike.objects.count(), 0)
 
-    def test_nobody_can_take_back_somebody_elses_mark(self):
+    def test_nobody_can_take_back_somebody_elses_like(self):
         self.process(self.like())
         thief = "https://remote.example/users/mallory"
         undo = {

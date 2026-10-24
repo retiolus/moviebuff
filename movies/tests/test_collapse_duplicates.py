@@ -34,7 +34,7 @@ class CollapseDuplicateTmdbIdsTests(TransactionTestCase):
         User = self.old_apps.get_model("auth", "User")
         return User.objects.create(username=name)
 
-    def test_the_oldest_row_survives_and_carries_the_marks(self):
+    def test_the_oldest_row_survives_and_carries_the_viewings(self):
         Movie = self.old_apps.get_model("movies", "Movie")
         Watched = self.old_apps.get_model("movies", "Watched")
         kept = Movie.objects.create(tmdb_id=550, title="Fight Club")

@@ -120,7 +120,7 @@ def service_named(key: str) -> Service:
     Never ``None``, and that is the whole of why this is a function. A row whose
     kind this code no longer knows — one dropped between one deploy and the next
     — is still a member's connection, with a secret their server is calling and
-    marks it wrote to their account. Handing the panel nothing for it would take
+    entries it wrote to their account. Handing the panel nothing for it would take
     the whole settings tab down, and handing it a blank would draw a card with no
     name on it. So an unknown key comes back as itself: no steps, no switches,
     and the two buttons that let a member be rid of it.

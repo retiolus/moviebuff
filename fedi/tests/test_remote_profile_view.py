@@ -38,8 +38,8 @@ class RemoteProfileViewTests(TestCase):
             is_moviebuff=True,
             last_synced_at=timezone.now(),
         )
-        # A shelf is a page of titles, so a mark has to be about one this server
-        # holds — which is what ingestion guarantees before a mark is stored.
+        # A shelf is a page of titles, so an entry has to be about one this server
+        # holds — which is what ingestion guarantees before an entry is stored.
         self.seen = Movie.objects.create(
             tmdb_id=11, title="I watched this", tmdb_poster_path="/w.jpg"
         )

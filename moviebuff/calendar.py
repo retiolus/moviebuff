@@ -6,9 +6,9 @@ plain dict, minted here the way :mod:`moviebuff.shelves` mints a poster card,
 so that an agenda and a month grid draw one shape rather than two.
 
 An event is computed and never stored. It is a fact about a shelf, and a shelf
-changes under it every time somebody marks anything: the day a film opens is
-worth keeping, and "the day a film Alice is waiting for opens" is worth working
-out when she asks.
+changes under it every time somebody watches a title or adds one to a watchlist:
+the day a film opens is worth keeping, and "the day a film Alice is waiting for
+opens" is worth working out when she asks.
 
 Four things have to be legible at a glance, and each is carried by exactly one
 thing so none of them can drift: what kind of thing it is and what kind of

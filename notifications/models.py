@@ -69,7 +69,7 @@ class Notification(models.Model):
     # of the last few hours in one pile.
     object_id = models.CharField(max_length=NOTE_ID_MAX, blank=True, default="")
     # Where the line leads when it is followed, and the one thing it says about
-    # what was marked: a title, or the words of an answer. Both are settled as
+    # what happened: a title, or the words of an answer. Both are settled as
     # the row is written, so drawing a screenful never opens a payload.
     subject_url = models.CharField(max_length=NOTE_ID_MAX, blank=True, default="")
     subject_text = models.CharField(max_length=200, blank=True, default="")

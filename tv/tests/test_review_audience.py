@@ -1,4 +1,4 @@
-"""A peer's mark is shown on a series' page only when it was written for everyone.
+"""A peer's entry is shown on a series' page only when it was written for everyone.
 
 The series' side of fedi/tests/test_review_audience.py.
 """

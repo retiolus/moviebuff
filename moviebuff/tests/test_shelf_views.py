@@ -1,4 +1,4 @@
-"""A shelf shown as its titles, or as the marks it was built from."""
+"""A shelf shown as its titles, or as the entries it was built from."""
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
@@ -27,7 +27,7 @@ class ShelfViewSwitchTests(TestCase):
         self.assertIn(f'data-item-key="movie-{self.movie.id}"', body)
         self.assertIn("view=activity", body)
 
-    def test_asking_for_the_activity_shows_the_marks_instead_of_the_posters(self):
+    def test_asking_for_the_activity_shows_the_entries_instead_of_the_posters(self):
         body = self.page("tab=watched&view=activity")
 
         self.assertNotIn(f'data-item-key="movie-{self.movie.id}"', body)
@@ -51,7 +51,7 @@ class ShelfViewSwitchTests(TestCase):
 
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
 class ShelfActivityTests(TestCase):
-    """The marks shown are the ones that put something on the shelf being read."""
+    """The entries shown are the ones that put something on the shelf being read."""
 
     def setUp(self):
         self.user = get_user_model().objects.create_user(username="alice", password="pwd")
@@ -77,25 +77,25 @@ class ShelfActivityTests(TestCase):
             },
         )
 
-    def marks_on(self, shelf):
+    def entries_on(self, shelf):
         return self.client.get(
             reverse("actor", args=["alice"]) + f"?tab={shelf}&view=activity"
         ).content.decode()
 
-    def test_a_mark_is_stored_knowing_which_shelf_it_fills(self):
+    def test_an_entry_is_stored_knowing_which_shelf_it_fills(self):
         self.assertEqual(
             sorted(FediActivity.objects.values_list("action", flat=True)),
             ["watched", "watchlist"],
         )
 
     def test_the_watched_shelf_shows_only_what_was_watched(self):
-        body = self.marks_on("watched")
+        body = self.entries_on("watched")
 
         self.assertIn("watched a film", body)
         self.assertNotIn("wished for a film", body)
 
     def test_the_watchlist_shows_only_what_was_wished_for(self):
-        body = self.marks_on("watchlist")
+        body = self.entries_on("watchlist")
 
         self.assertIn("wished for a film", body)
         self.assertNotIn("watched a film", body)
@@ -108,4 +108,4 @@ class ShelfActivityTests(TestCase):
         TvProgress.objects.create(user=self.user, show=show, state=TvProgress.WATCHED)
         FediActivity.objects.all().delete()
 
-        self.assertIn("Nothing said about this shelf yet.", self.marks_on("watched"))
+        self.assertIn("Nothing said about this shelf yet.", self.entries_on("watched"))

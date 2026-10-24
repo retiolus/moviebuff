@@ -858,7 +858,7 @@ button.activity-action:hover { color: var(--mb-ink-strong); }
 .activity-action.is-idle { cursor: default; }
 
 /* A count keeps its room whether or not there is one, so that the three
-   controls do not shift sideways as a post is marked. */
+   controls do not shift sideways as a post is liked or boosted. */
 .activity-action-count {
     min-width: 1ch;
     font-variant-numeric: tabular-nums;

@@ -149,8 +149,8 @@ class ReadingAMarkTests(TestCase):
 
 
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
-class IncomingMovieMarkTests(TestCase):
-    """A film a catalogue peer marked, filed under the film this server holds."""
+class IncomingMovieEntryTests(TestCase):
+    """A catalogue peer's entry on a film, filed under the film this server holds."""
 
     def setUp(self):
         self.remote_actor = FediRemoteActor.objects.create(
@@ -192,7 +192,7 @@ class IncomingMovieMarkTests(TestCase):
 
         self.assertEqual(filed.review, "Warmer than it had a right to be.")
 
-    def test_a_mark_saying_nothing_but_where_the_film_stands_files_no_review(self):
+    def test_an_entry_saying_nothing_but_where_the_film_stands_files_no_review(self):
         # As a watchlist entry from a MovieBuff peer files none: there is
         # nothing to show on the film's page. Where it stands is read elsewhere.
         note = self.note([piece(STATUS_TYPE, status=WIRE_WISHLIST)])
@@ -229,8 +229,8 @@ class IncomingMovieMarkTests(TestCase):
 
 
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
-class IncomingTvMarkTests(TestCase):
-    """A show a catalogue peer marked, filed under the show this server holds."""
+class IncomingTvEntryTests(TestCase):
+    """A catalogue peer's entry on a show, filed under the show this server holds."""
 
     def setUp(self):
         self.remote_actor = FediRemoteActor.objects.create(
@@ -255,7 +255,7 @@ class IncomingTvMarkTests(TestCase):
 
         self.assertEqual(watch_state_of(under_way), WIRE_PROGRESS)
 
-    def test_a_show_marked_in_pieces_is_filed_under_the_show_we_hold(self):
+    def test_a_show_sent_in_pieces_is_filed_under_the_show_we_hold(self):
         note = self.note(
             [
                 piece(STATUS_TYPE, status=WIRE_COMPLETE),

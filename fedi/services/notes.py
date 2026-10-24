@@ -52,7 +52,7 @@ def hashtag_tags(names) -> list[dict]:
     A run of ``#Movie`` in a sentence is text, and text is all it stays: what a
     server files a post under is what the post declares here (ActivityStreams
     2.0 §4.6, ``Hashtag`` as Mastodon spells it). Declared beside the catalogue
-    entry a mark already carries — a reader looking for the work takes the one
+    entry the note already carries — a reader looking for the work takes the one
     it knows and steps over these.
     """
     return [{"type": "Hashtag", "name": f"#{name}", "href": hashtag_href(name)} for name in names]
@@ -110,7 +110,7 @@ def start_over_if_moved(user: AbstractBaseUser, row: models.Model) -> None:
 
     A note keeps its audience for life: an ``Update`` that re-addresses it
     reaches nobody who did not already hold it, and leaves a copy with every
-    server that did. So a mark whose visibility moved has its note withdrawn
+    server that did. So an entry whose visibility moved has its note withdrawn
     from whoever had it and a new one, at a new address, written for whoever
     may read it now. A note already taken down is written anew as well: its
     address now names a deletion.
@@ -160,13 +160,13 @@ def withdraw_note(user: AbstractBaseUser, act: FediActivity | None, note_id: str
 
 
 def forget_note(row: models.Model) -> None:
-    """Let go of the note a mark published, so the next thing it says is new.
+    """Let go of the note an entry published, so the next thing it says is new.
 
     The note itself is untouched — withdrawn, or still standing and carrying
     what was true when it was said. The row simply stops claiming it, so the
     next note it publishes gets an identity of its own rather than rewriting
-    somebody else's sentence. Past the model's default manager, which hides a
-    mark taken back.
+    somebody else's sentence. Past the model's default manager, which hides an
+    entry taken back.
     """
     row.fedi_review_uuid = None
     row.ap_object_id = ""

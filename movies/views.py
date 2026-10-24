@@ -10,7 +10,7 @@ from django.views.decorators.http import require_POST
 
 from fedi.audience import shown_as
 from fedi.circle import circle_on, circle_rating, followed_places, led_by
-from fedi.selectors import NO_MARKS, marks_for, note_address
+from fedi.selectors import NO_STRIP, note_address, strips_for
 from fedi.services.movies import movie_ap_object
 from fedi.utils import absolute_url, wants_activitypub
 from fedi.views import acting_actor
@@ -155,9 +155,9 @@ def _review_lists(request, movie, circle, *, own=()):
     than a differently ordered one.
 
     ``own`` is the reader's own reviewed viewings, which lead the first list
-    whether or not they follow anybody. Every post either list holds is marked
-    here, in the three queries the whole page costs rather than three per row:
-    a review is a post, and the rows offer what a post offers.
+    whether or not they follow anybody. Every post either list holds gets its
+    strip here, in the three queries the whole page costs rather than three per
+    row: a review is a post, and the rows offer what a post offers.
     """
     here, away = followed_places(circle)
     written = list(
@@ -168,18 +168,18 @@ def _review_lists(request, movie, circle, *, own=()):
         )
     )
     from_peers = list(federated_reviews(movie))
-    marks = marks_for(
+    strips = strips_for(
         [note_address(entry) for entry in list(own) + written]
         + [entry.ap_id for entry in from_peers],
         acting_actor(request),
     )
-    members = [_review_row(entry, marks, own=True) for entry in own] + led_by(
-        [_review_row(entry, marks) for entry in written],
+    members = [_review_row(entry, strips, own=True) for entry in own] + led_by(
+        [_review_row(entry, strips) for entry in written],
         here,
         lambda row: row["user"].username,
     )
     peers = led_by(
-        _remote_review_rows(from_peers, marks),
+        _remote_review_rows(from_peers, strips),
         away,
         lambda row: row["actor_id"],
     )
@@ -237,7 +237,7 @@ def movie_ratings(request, movie_id):
     )
 
 
-def _review_row(entry, marks, own=False):
+def _review_row(entry, strips, own=False):
     """Shape a ``Watched`` entry as one row of the movie's reviews.
 
     Everybody's row is the same row, and every row is a post: it carries the
@@ -254,7 +254,7 @@ def _review_row(entry, marks, own=False):
         "rating": entry.rating,
         "review": entry.review,
         "own": own,
-        **marks.get(note_address(entry), NO_MARKS),
+        **strips.get(note_address(entry), NO_STRIP),
     }
     if own:
         # A viewing old enough to have been read is taken back on a page that
@@ -272,7 +272,7 @@ def _review_row(entry, marks, own=False):
     return row
 
 
-def _remote_review_rows(entries, marks):
+def _remote_review_rows(entries, strips):
     """Shape the reviews peers published about a movie as rows to draw.
 
     Two addresses each, as every peer's post on this site has: the page this
@@ -297,7 +297,7 @@ def _remote_review_rows(entries, marks):
             # note was published stands in, rather than showing nothing.
             "date": entry.watched_date or entry.published,
             "origin_url": entry.url or entry.ap_id,
-            **marks.get(entry.ap_id, NO_MARKS),
+            **strips.get(entry.ap_id, NO_STRIP),
         }
         for entry in entries
     ]

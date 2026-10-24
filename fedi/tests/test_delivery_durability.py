@@ -276,7 +276,7 @@ class TheRowASendAnswersForTests(TestCase):
 class AWithdrawnPostTests(TestCase):
     """What has been taken down goes out once, as a withdrawal, and never again.
 
-    A mark withdrawn rewrites its own activity row: the Delete that announces it
+    An entry withdrawn rewrites its own activity row: the Delete that announces it
     is the row it deletes, wearing the same ``deleted_at``. So the two facts sit
     on one row, and anything reading the column alone either never withdraws
     anything or republishes everything. A repair pass over the table did the

@@ -19,8 +19,8 @@ it — happens in :func:`process` afterwards. That is the shape
 :func:`process` is where the judgement lives. It reads the payload, settles
 whether the account on the far side is the one this connection was paired with,
 and works out what the event means for a member who has switched half of it off.
-What is left it hands to :mod:`connections.marks`, which finds the title in this
-catalogue and writes the mark — and the row is left with a sentence about what
+What is left it hands to :mod:`connections.entries`, which finds the title in this
+catalogue and writes the entry — and the row is left with a sentence about what
 arrived and a sentence about what became of it, whichever way it went. Those two
 sentences are the whole of what the settings panel has to show, and the case that
 most needs explaining is the one where nothing was written. So an event this
@@ -51,7 +51,7 @@ from connectors.plugin_payload import (
 )
 from connectors.plugin_payload import read as read_payload
 
-from .marks import GRADE, TAKE_BACK, WATCH, act, subject_of
+from .entries import GRADE, TAKE_BACK, WATCH, act, subject_of
 from .models import InboxEvent, MediaServerConnection
 
 # Far more than any of these payloads runs to, and far less than anything that
@@ -191,7 +191,7 @@ def process(event: InboxEvent) -> InboxEvent:
     will never parse, and re-reading a body that will never parse simply fails the
     same way it did before.
 
-    That guard is a courtesy rather than the whole of it. Every mark written below
+    That guard is a courtesy rather than the whole of it. Every viewing written below
     carries the reference the far side names it by, and it is that reference,
     enforced by a constraint, which makes a replayed event land on the row it
     already wrote instead of doubling somebody's evening.

@@ -1,5 +1,5 @@
 {% load i18n movie_tags %}
-{% comment %}One mark a peer published about this film, filed here from a note
+{% comment %}One entry a peer published about this film, filed here from a note
 delivered to somebody this server follows. Takes `review`, as
 `movies.views._remote_review_rows` shapes it.
 
@@ -49,7 +49,7 @@ the copy here, which is where a reply or a like of ours hangs from.
     {% if review.review %}<p class="mb-1">{{ review.review|linebreaksbr }}</p>{% endif %}
     <div class="review-acts d-flex align-items-center">
       {% comment %}The band a post carries in a feed, under a post that happens
-      to be a mark from elsewhere. Answering leads to the copy this server holds
+      to be an entry from elsewhere. Answering leads to the copy this server holds
       rather than opening a box here: the thread belongs with the post, and this
       page is a list of many.
 

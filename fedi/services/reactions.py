@@ -1,13 +1,13 @@
 """What one of this server's accounts puts on a post: a Like, or a boost of it.
 
-The other direction from :mod:`fedi.services.marks`, which stores what peers
+The other direction from :mod:`fedi.services.peer_reactions`, which stores what peers
 put on ours. The two meet on a card, where a number is both of them added up.
 
-A mark is only ever put on a post this server already holds — one of ours, or a
+A reaction is only ever put on a post this server already holds — one of ours, or a
 peer's that reached us. Anything else and a form field would be telling the
 server which address to sign a request to, which is not a favour anybody should
 be able to ask of it. And only on one the account may read: holding a post for
-the followers of its author is not a licence to mark it for somebody else.
+the followers of its author is not a licence to like or boost it for somebody else.
 
 A boost publishes, so only a post written for everyone is boosted — as on
 Mastodon, which refuses an Announce of anything narrower. A Like goes to the
@@ -33,7 +33,7 @@ from ..audience import (
     reach_of,
     standing_for,
 )
-from ..models import FediActivity, FediActor, FediMark, FediRemoteActivity, FediReply
+from ..models import FediActivity, FediActor, FediReaction, FediRemoteActivity, FediReply
 from ..selectors import may_read_post
 from ..utils import ap_actor, normalize_ap_id, save_activity
 from ..utils_remote import is_local_iri
@@ -47,7 +47,7 @@ def _holding(note_id: str):
 
     An answer is a post too. One of ours is stored as an activity like any
     other and is found first; a peer's is held as a reply and nowhere else, so
-    without the last look a thread could be read here and not marked.
+    without the last look a thread could be read here and not liked or boosted.
     """
     note_id = normalize_ap_id(note_id or "")
     if not note_id:
@@ -66,7 +66,7 @@ def _holding(note_id: str):
 def held_post(note_id: str) -> dict | None:
     """Return a post this server holds, or ``None`` when it has never seen one.
 
-    Whoever may read it: what takes a mark back, which an account that has
+    Whoever may read it: what takes a reaction back, which an account that has
     since stopped following the author must still be able to do.
     """
     return _holding(note_id)[1]
@@ -75,7 +75,7 @@ def held_post(note_id: str) -> dict | None:
 def known_post(note_id: str, *, reader: FediActor | None) -> dict | None:
     """Return a post this server holds and ``reader`` may read, or ``None``.
 
-    What keeps a mark from naming an address of the caller's choosing.
+    What keeps a reaction from naming an address of the caller's choosing.
     ``reader`` is this server's :class:`FediActor` for whoever acts, or
     ``None`` for nobody in particular.
     """
@@ -176,11 +176,11 @@ def _like_id(actor) -> str:
     return f"{actor.actor_id}#likes/{uuid.uuid4()}"
 
 
-def _like_payload(actor, mark_ap_id: str, note_id: str, author: str) -> dict:
+def _like_payload(actor, reaction_ap_id: str, note_id: str, author: str) -> dict:
     """A Like is addressed to the one account it concerns and to nobody else."""
     payload = {
         "@context": [AS2],
-        "id": mark_ap_id,
+        "id": reaction_ap_id,
         "type": "Like",
         "actor": ap_actor(actor),
         "object": note_id,
@@ -208,21 +208,21 @@ def _announce_payload(actor, note_id: str, author: str) -> dict:
     }
 
 
-def _undo_payload(actor, kind: str, mark_ap_id: str, note_id: str, author: str) -> dict:
-    """Take a mark back, naming the activity that made it (ActivityPub §7.12)."""
+def _undo_payload(actor, kind: str, reaction_ap_id: str, note_id: str, author: str) -> dict:
+    """Take a reaction back, naming the activity that made it (ActivityPub §7.12)."""
     payload = {
         "@context": [AS2],
         "id": f"{actor.actor_id}/activities/{uuid.uuid4()}",
         "type": "Undo",
         "actor": ap_actor(actor),
         "object": {
-            "id": mark_ap_id,
+            "id": reaction_ap_id,
             "type": kind,
             "actor": ap_actor(actor),
             "object": note_id,
         },
     }
-    if kind == FediMark.ANNOUNCE:
+    if kind == FediReaction.ANNOUNCE:
         payload["to"] = [AS_PUBLIC]
         payload["cc"] = [actor.followers_url]
     elif author:
@@ -230,86 +230,86 @@ def _undo_payload(actor, kind: str, mark_ap_id: str, note_id: str, author: str) 
     return payload
 
 
-def put_mark(actor, kind: str, note_id: str) -> FediMark | None:
-    """Record that this account marked a post, and send the mark out.
+def put_reaction(actor, kind: str, note_id: str) -> FediReaction | None:
+    """Record that this account liked or boosted a post, and send the reaction out.
 
-    Returns the mark, or ``None`` when the post is not one this server holds
+    Returns the reaction, or ``None`` when the post is not one this server holds
     for this account; a boost of a post not written for everyone raises
-    :class:`NotOpenToAll`. Marking something already marked changes nothing and
+    :class:`NotOpenToAll`. Liking or boosting something twice changes nothing and
     is not an error: two taps on a slow phone are two requests, and the second
     one still arrives.
     """
     post = known_post(note_id, reader=actor)
     if post is None:
         return None
-    if kind == FediMark.ANNOUNCE and not open_to_all(note_id):
+    if kind == FediReaction.ANNOUNCE and not open_to_all(note_id):
         raise NotOpenToAll(note_id)
     note_id = normalize_ap_id(note_id)
     author = author_of(post)
     wire_id = minted_id(post, note_id)
 
-    standing = FediMark.objects.filter(actor=actor, kind=kind, object_id=note_id).first()
+    standing = FediReaction.objects.filter(actor=actor, kind=kind, object_id=note_id).first()
     if standing is not None:
         return standing
 
     with transaction.atomic():
-        if kind == FediMark.ANNOUNCE:
+        if kind == FediReaction.ANNOUNCE:
             # A boost is published, so it goes out the way every post does and
             # reaches the followers through the same retrying delivery.
             activity = save_activity(actor, "Announce", _announce_payload(actor, wire_id, author))
-            mark_ap_id = activity.ap_id
+            reaction_ap_id = activity.ap_id
         else:
             activity = None
-            mark_ap_id = _like_id(actor)
+            reaction_ap_id = _like_id(actor)
         try:
-            mark = FediMark.objects.create(
+            reaction = FediReaction.objects.create(
                 actor=actor,
                 kind=kind,
                 object_id=note_id,
-                ap_id=mark_ap_id,
+                ap_id=reaction_ap_id,
                 activity=activity,
             )
         except IntegrityError:
-            # The other request got there first, and its mark is the one that
+            # The other request got there first, and its reaction is the one that
             # stands. Whatever this one wrote goes with the rollback.
             transaction.set_rollback(True)
             return None
 
-    log_evt("mark.put", ap_type=kind, object_id=note_id)
+    log_evt("reaction.put", ap_type=kind, object_id=note_id)
     # Whoever wrote the post hears about it here when they are one of ours: the
     # delivery below is for peers, and an account on this server is deliberately
     # skipped by it.
     if is_local_iri(author):
         from notifications import services as notify
 
-        notify.marked(kind, note_id, notify.local_brief(actor.user), ap_id=mark_ap_id)
+        notify.reacted(kind, note_id, notify.local_brief(actor.user), ap_id=reaction_ap_id)
     if activity is not None:
         _fanout(activity)
         # Whoever wrote the post is not necessarily one of our followers, and a
         # boost nobody tells them about is one they never hear of.
         _tell(actor, author, activity.payload)
     else:
-        _tell(actor, author, _like_payload(actor, mark_ap_id, wire_id, author))
-    return mark
+        _tell(actor, author, _like_payload(actor, reaction_ap_id, wire_id, author))
+    return reaction
 
 
-def take_mark(actor, kind: str, note_id: str) -> bool:
-    """Take a mark back. Returns whether there was one to take back."""
+def take_reaction(actor, kind: str, note_id: str) -> bool:
+    """Take a reaction back. Returns whether there was one to take back."""
     note_id = normalize_ap_id(note_id or "")
-    mark = FediMark.objects.filter(actor=actor, kind=kind, object_id=note_id).first()
-    if mark is None:
+    reaction = FediReaction.objects.filter(actor=actor, kind=kind, object_id=note_id).first()
+    if reaction is None:
         return False
 
     post = held_post(note_id) or {}
     author = author_of(post)
-    payload = _undo_payload(actor, kind, mark.ap_id, minted_id(post, note_id), author)
-    boosted = mark.activity
+    payload = _undo_payload(actor, kind, reaction.ap_id, minted_id(post, note_id), author)
+    boosted = reaction.activity
 
-    mark.delete()
-    log_evt("mark.taken", ap_type=kind, object_id=note_id)
+    reaction.delete()
+    log_evt("reaction.taken", ap_type=kind, object_id=note_id)
     from notifications import services as notify
 
-    notify.forget_event(mark.ap_id)
+    notify.forget_event(reaction.ap_id)
 
     if boosted is not None:
         # The boost was published, so its withdrawal is too, to the same people.
@@ -329,7 +329,7 @@ def _fanout(activity: FediActivity) -> None:
 def _tell(actor, author: str, payload: dict) -> None:
     """Deliver an activity to the account that wrote the post, if it is a peer.
 
-    An account of ours needs no delivery: the mark is already in this server's
+    An account of ours needs no delivery: the reaction is already in this server's
     tables, which is where its own pages read from.
     """
     if not author or is_local_iri(author):

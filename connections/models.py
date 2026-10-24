@@ -322,7 +322,7 @@ class InboxEvent(models.Model):
 
     The inbox pattern of :class:`~fedi.models.FediInboxActivity`: the view's only
     job is to store the body and answer, and everything that could be slow or
-    wrong — parsing it, finding the title in this catalogue, writing the mark —
+    wrong — parsing it, finding the title in this catalogue, writing the entry —
     happens afterwards in a task. A member's server retries a hook that failed
     and gives up on one that hung, so the request has to end well before this
     server has decided anything.

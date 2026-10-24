@@ -96,7 +96,7 @@ flags `_retract_flags` works out: `watchlist_asks`, `progress_asks`,
                 {% endif %}
                 {% if is_watched %}
                   {% comment %}A grade or a review would go with the sweep, so that
-                  case asks first, on its own page. A bare mark comes off in one
+                  case asks first, on its own page. A bare viewing comes off in one
                   press.{% endcomment %}
                   {% if own_log.rating is not None or own_log.review or watched_asks %}
                     <a class="dropdown-item text-danger" href="{% url 'tv_unmark_watched' level subject_id %}">

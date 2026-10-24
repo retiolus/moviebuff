@@ -40,7 +40,7 @@ from tv.models import TvEpisode, TvSeason, TvShow, TvWatch
 THEIR_ACCOUNT = "b3e1f0a24c5d4e6f8091a2b3c4d5e6f7"
 SOMEBODY_ELSE = "0f9e8d7c6b5a4938271605f4e3d2c1b0"
 
-# What a mark written from here is named by, which is half of the reference that
+# What a viewing written from here is named by, which is half of the reference that
 # makes a replayed event land on the row it already wrote. Built out of catalogue
 # numbers rather than out of the media server's own id for a file: that id means
 # something on one machine only, so a rebuilt library would make every film a
@@ -353,7 +353,7 @@ class SeriesTakeBackTests(IngestTestCase):
         self.assertEqual(self.ticks().count(), 2)
         self.assertEqual({tick.source for tick in self.ticks()}, {SOURCE_JELLYFIN})
 
-    def test_an_unmark_sweeps_the_episodes_it_ticked_even_beside_a_mark_of_the_members(self):
+    def test_an_unmark_sweeps_the_episodes_it_ticked_even_beside_a_viewing_of_the_members(self):
         # The case that used to survive: their own viewing keeps the retraction
         # off the wholesale path, and the episodes this connection swept in were
         # left ticked behind it — so the series went on reading as watched and
@@ -384,7 +384,7 @@ class SeriesTakeBackTests(IngestTestCase):
     def test_an_unmark_leaves_an_episode_reported_in_its_own_right_alone(self):
         # Months of ordinary scrobbles accumulate under a series, each carrying
         # this connection's name — and each carrying a reference of its own,
-        # because each was one event about one file. A sweep names the mark above
+        # because each was one event about one file. A sweep names the viewing above
         # it and leaves the episodes below unnamed, so the reference is what
         # tells the two apart. Unmarking the series once must not erase every
         # episode of it the member ever watched.

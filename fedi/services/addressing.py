@@ -9,8 +9,8 @@ them names:
 * whose **audience** it addresses — the public collection, or the sender's own
   followers, which stand for every local account that follows them;
 * what the activity is **about** — a Follow and the answers to one carry no
-  addressing at all, and a Like or an Announce names the note it marks rather
-  than the account that wrote it.
+  addressing at all, and a Like or an Announce names the note it is put on
+  rather than the account that wrote it.
 
 Nothing here dereferences a remote address: this runs inside a request cycle,
 where a peer's collection URL is a name to read, never one to dial.
@@ -127,7 +127,7 @@ def recipients(activity: dict) -> set[str]:
         accounts |= followers_of(sender)
     for url in _subjects(activity):
         # A Follow names the account it asks for; a Like or an Announce names a
-        # note, and it is that note's author the mark belongs to.
+        # note, and it is that note's author the reaction belongs to.
         if name := (account_named(url) or author_of(url)):
             accounts.add(name)
     return accounts

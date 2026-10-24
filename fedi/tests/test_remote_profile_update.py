@@ -189,7 +189,7 @@ class ForgetRemoteActorTests(TestCase):
         self.assertTrue(forget_remote_actor(BOB))
 
         self.assertFalse(FediRemoteActor.objects.filter(id=BOB).exists())
-        # The marks and reviews filed under the actor go with the cascade.
+        # The entries filed under the actor go with the cascade.
         self.assertFalse(FediRemoteActivity.objects.exists())
         self.assertFalse(FediFollower.objects.exists())
         self.assertFalse(FediFollowing.objects.exists())

@@ -170,7 +170,7 @@ class SharedInboxRoutingTests(TestCase):
             shared_inbox(self.post(create))
         self.assertEqual(FediInboxActivity.objects.count(), 0)
 
-    def test_a_mark_on_our_note_reaches_the_account_that_wrote_it(self):
+    def test_a_reaction_to_our_note_reaches_the_account_that_wrote_it(self):
         # A Like names the note, never its author, and carries no addressing.
         note_id = "https://example.com/notes/2f1c8b1e-0a1e-4a0b-9d3a-3f2b1c4d5e6f"
         FediActivity.objects.create(

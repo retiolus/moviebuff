@@ -1,6 +1,6 @@
 """What a peer that has never seen a note is shown.
 
-An edit rewrites a note's activity in place, so a mark somebody keeps up to date
+An edit rewrites a note's activity in place, so an entry somebody keeps up to date
 is stored as an ``Update`` from its second tick onward. Offered under that verb
 to a server holding no copy, it is discarded in silence — Takahe looks the post
 up with ``create=False`` and swallows the ``DoesNotExist``. So every surface that
@@ -54,7 +54,7 @@ class AsFirstSightTests(TestCase):
     ACTIVITYPUB_DOMAIN="https://example.com",
     ROOT_URLCONF="moviebuff.urls",
 )
-class CatchUpReachesEditedMarksTests(TestCase):
+class CatchUpReachesEditedEntriesTests(TestCase):
     def setUp(self):
         cache.clear()
         self.user = get_user_model().objects.create_user(username="alice", password="pwd")
@@ -75,8 +75,8 @@ class CatchUpReachesEditedMarksTests(TestCase):
             state=FediFollower.ACCEPTED,
         )
 
-    def test_a_mark_edited_since_it_was_published_is_still_sent(self):
-        # The mark is made, then changed — which is what turns its stored
+    def test_an_entry_edited_since_it_was_published_is_still_sent(self):
+        # The entry is made, then changed — which is what turns its stored
         # activity into an Update and used to take it out of the catch-up.
         watched = Watched.objects.create(
             user=self.user, movie=self.movie, watched_date=timezone.now()
@@ -110,7 +110,7 @@ class CatchUpReachesEditedMarksTests(TestCase):
     def test_the_outbox_offers_it_the_same_way(self):
         # The outbox is the other half: a peer that discovers this account later
         # walks it instead of being sent a catch-up, and would drop every edited
-        # mark for exactly the same reason.
+        # entry for exactly the same reason.
         watched = Watched.objects.create(
             user=self.user, movie=self.movie, watched_date=timezone.now()
         )

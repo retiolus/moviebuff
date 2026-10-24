@@ -1,7 +1,7 @@
 """Send the withdrawals the fanout swallowed while it was reading them as records.
 
 ``enqueue_fanout`` used to drop every activity an import had written, and a
-``Delete`` left through that same door. So a mark taken back off an imported
+``Delete`` left through that same door. So an entry taken back off an imported
 shelf kept its note standing on every server that had walked the outbox: the
 record here said the film was gone, the copy over there said it was not, and
 nothing in the protocol was ever going to come along and settle it. The fanout

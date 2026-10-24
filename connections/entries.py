@@ -1,4 +1,4 @@
-"""The title an event names, and the mark it leaves on a member's shelves.
+"""The title an event names, and the entry it leaves on a member's shelves.
 
 The half of an incoming event that is about this catalogue rather than about the
 server that sent it. :mod:`connections.ingest` settles whether an event is one
@@ -15,7 +15,7 @@ numbers name nothing here comes back unplaced, with a sentence saying so.
 Writing it down goes through the doors a member's own tap goes through —
 :func:`tv.services.quick_watch`, the fill-only path an import uses — so that an
 evening arriving from a media server is published as an evening rather than as
-twelve marks in a row. Every viewing carries the reference the far side names it
+twelve viewings in a row. Every viewing carries the reference the far side names it
 by, one item on one day, and it is that reference, enforced by a constraint,
 which makes a hook replayed before midnight land on the row it already wrote.
 """
@@ -258,8 +258,8 @@ def _take_back(user, subject, watch):
     only rows it can touch are those carrying this connection's own reference to
     that item, whatever day it was written on.
 
-    What goes is the mark, the note the peers were told about, and the ticks that
-    mark swept in below it — those last found by the name this connection wrote
+    What goes is the viewing, the note the peers were told about, and the ticks that
+    viewing swept in below it — those last found by the name this connection wrote
     them under, since a viewing somebody sat and ticked off here carries another.
     The standing goes with them when nothing of the member's own is left holding
     it up; where they have viewings of their own beside ours, the standing is
@@ -291,14 +291,14 @@ def _take_back_subject(user, subject, prefix):
     if not ours.exists():
         return InboxEvent.IGNORED, _("Nothing this connection logged for that is on record.")
     # All four writes or none. What decides whether there is anything to do here
-    # is whether our own marks are still standing, and the first of these takes
+    # is whether our own viewings are still standing, and the first of these takes
     # that away: a run that stopped after it would be read again, find nothing of
     # ours left, and answer that this connection had written nothing — leaving the
     # episodes it swept in ticked off for good under a standing nobody holds.
     with transaction.atomic():
         for entry in ours:
             retract(entry)
-        # The episodes a mark of ours swept in go with it, and only those. They
+        # The episodes a viewing of ours swept in go with it, and only those. They
         # carry this connection's name and no reference of their own — one
         # reference names one item on the far side, and the constraint that makes
         # a replay land on the row it already wrote would not let a season's worth

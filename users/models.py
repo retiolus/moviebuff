@@ -54,7 +54,7 @@ class UserProfile(models.Model):
     # makes a post for followers one for people they chose. Those already
     # following stay: locking is about who comes in next.
     approves_followers = models.BooleanField(default=False, db_default=False)
-    # Who may read what this member marks when they say nothing else: a viewing
+    # Who may read this member's entries when they say nothing else: a viewing
     # ticked in one tap, an import, what a media server reports. See
     # :class:`fedi.audience.Visibility`.
     default_visibility = visibility_field()
@@ -217,9 +217,9 @@ def say_goodbye_for(sender, instance, **kwargs):
     actor_id = actor.actor_id
     if say_goodbye(instance):
         deliver_when_the_account_is_gone(actor_id)
-    # Read before the sweep and before the cascade: the marks a peer left on
-    # this member's posts are filed under the note they are about, so the notes
-    # have to still be there to name them.
+    # Read before the sweep and before the cascade: the likes and boosts a peer
+    # left on this member's posts are filed under the note they are about, so
+    # the notes have to still be there to name them.
     their_notes = list(
         FediActivity.objects.filter(actor=actor)
         .exclude(object_id="")

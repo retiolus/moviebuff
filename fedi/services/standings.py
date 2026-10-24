@@ -4,14 +4,14 @@ A note is a sentence somebody said on a day. A shelf is where they stand right
 now. Conflating the two is what made every retraction a choice between destroying
 history and leaving peers wrong: correcting the state meant deleting the sentence.
 
-So the two travel separately. The note stream is untouched — a mark still
+So the two travel separately. The note stream is untouched — an entry still
 publishes exactly the ``Create`` a peer reads today, carrying its ``watchState``,
 which is what NeoDB and Mastodon already understand. What is added is the other
 half: each shelf is served as an ``OrderedCollection`` a peer can dereference to
 learn the whole of somebody's current standing, and a ``Remove`` says when
 something leaves one (ActivityStreams §Remove — actor removes object from target).
 
-Only ``Remove`` is emitted, never a matching ``Add``. The ``Create`` of a mark
+Only ``Remove`` is emitted, never a matching ``Add``. The ``Create`` of an entry
 already *is* the addition, and it says so in the note it carries; a second
 activity for the same event would be the one note too many this codebase refuses
 elsewhere. The gap the note stream genuinely cannot express is the retraction,
@@ -62,12 +62,12 @@ def remove_payload(actor, *, item_url: str, wire_state: str, visibility: str) ->
 def publish_removal(user, *, item_url: str, wire_state: str, visibility: str):
     """Tell the peers an item has left a shelf, leaving every note where it was.
 
-    Said to whoever the mark was for, and only to them: telling anyone else that
-    something left a shelf tells them it was on it. A mark kept to its author
+    Said to whoever the entry was for, and only to them: telling anyone else that
+    something left a shelf tells them it was on it. An entry kept to its author
     was on no shelf anybody else saw, so there is nothing to say.
 
     Returns the activity, or ``None`` when there is no actor or nothing to say —
-    a member with no federated identity retracts a mark exactly as before, and
+    a member with no federated identity retracts an entry exactly as before, and
     nobody hears about either half of it.
     """
     actor = getattr(user, "fediactor", None)
@@ -121,14 +121,14 @@ def shelf_items(user, shelf_state) -> list[str]:
 
 
 def absorb_removal(remote_actor_id: str, activity: dict) -> int:
-    """Take a peer's mark off the shelf it says it has left, keeping what they wrote.
+    """Take a peer's entry off the shelf it says it has left, keeping what they wrote.
 
     The receiving half of the same idea. A ``Remove`` says where somebody stands
     now; it says nothing about what they said, so their words and their grade are
-    left exactly where they are and only the standing is cleared. A mark that was
+    left exactly where they are and only the standing is cleared. An entry that was
     nothing *but* a standing has nothing left to be, and goes.
 
-    Returns how many marks were touched — nothing at all when the item is not one
+    Returns how many entries were touched — nothing at all when the item is not one
     this server knows, which is the ordinary case for a shelf full of books.
     """
     from tv.models import FediRemoteTvReview, subject_field
@@ -140,19 +140,19 @@ def absorb_removal(remote_actor_id: str, activity: dict) -> int:
     subject = _subject_at(item)
     if subject is None:
         return 0
-    marks = FediRemoteTvReview.objects.filter(
+    entries = FediRemoteTvReview.objects.filter(
         remote_actor_id=remote_actor_id,
         watch_state=wire_state,
         **{subject_field(subject): subject},
     )
     touched = 0
-    for mark in marks:
-        if mark.rating is None and not mark.review:
+    for entry in entries:
+        if entry.rating is None and not entry.review:
             # It only ever said where they stood, and they no longer stand there.
-            mark.delete()
+            entry.delete()
         else:
-            mark.watch_state = ""
-            mark.save(update_fields=["watch_state"])
+            entry.watch_state = ""
+            entry.save(update_fields=["watch_state"])
         touched += 1
     return touched
 

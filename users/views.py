@@ -447,7 +447,7 @@ def _lists_count(user, viewer) -> int:
 def _activity_page(request, actor, *, visible, shelf: str = ""):
     """Return one page of what an account posted, as the cards that draw it.
 
-    ``shelf`` narrows it to the marks that put something on one shelf, which is
+    ``shelf`` narrows it to the entries that put something on one shelf, which is
     what the Activity view of a shelf shows: the same notes the grid above was
     built from, in the order they were written rather than the order they are
     kept in.
@@ -519,7 +519,7 @@ def user_profile(request, username):
     is_owner = request.user.is_authenticated and request.user == user
     if tab in OWNER_TABS and not is_owner:
         tab = "activity"
-    # What of this member's marks the reader may see, asked once for the page.
+    # What of this member's entries the reader may see, asked once for the page.
     visible = visible_to(request.user, user)
 
     activities = []

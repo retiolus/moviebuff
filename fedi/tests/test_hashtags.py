@@ -1,6 +1,6 @@
 """A hashtag is a link and a declaration, not a run of text.
 
-The words a mark ends on reached Mastodon as characters: nothing linked them,
+The words a viewing ends on reached Mastodon as characters: nothing linked them,
 nothing declared them, and a server that files posts by word had nothing to file
 ours under. What makes them real is the ``tag`` array (ActivityStreams 2.0 §4.6,
 ``Hashtag`` as Mastodon spells it); what makes them clickable is the anchor in

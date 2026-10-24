@@ -643,7 +643,7 @@ class PeerPagesAreReadHereTests(TestCase):
 
         self.assertIn(f"{reverse('remote_note', args=[self.post.id])}#reply-{answer.id}", html)
 
-    def test_a_shelf_tab_holds_marks_and_not_answers(self):
+    def test_a_shelf_tab_holds_entries_and_not_answers(self):
         self.peer_answer()
 
         html = self.client.get(

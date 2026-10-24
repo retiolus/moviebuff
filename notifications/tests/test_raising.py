@@ -4,7 +4,7 @@ from django.test import TestCase, override_settings
 
 from fedi.actors.services import create_following
 from fedi.models import FediFollowing, FediReply
-from fedi.services.reactions import put_mark
+from fedi.services.reactions import put_reaction
 from fedi.services.replies import ingest_reply, post_reply
 from notifications.models import Notification
 
@@ -27,7 +27,7 @@ class LocalMomentsTests(TestCase):
         self.note = a_post(self.alice)
 
     def test_a_member_liking_another_members_post_tells_them(self):
-        put_mark(self.bea.fediactor, "Like", self.note)
+        put_reaction(self.bea.fediactor, "Like", self.note)
 
         row = Notification.objects.get(recipient=self.alice)
         self.assertEqual(row.kind, Notification.LIKE)
@@ -37,12 +37,12 @@ class LocalMomentsTests(TestCase):
         self.assertEqual(row.subject_text, "Dune (2021)")
 
     def test_liking_your_own_post_tells_nobody(self):
-        put_mark(self.alice.fediactor, "Like", self.note)
+        put_reaction(self.alice.fediactor, "Like", self.note)
 
         self.assertFalse(Notification.objects.exists())
 
     def test_sharing_a_post_says_so_as_a_share(self):
-        put_mark(self.bea.fediactor, "Announce", self.note)
+        put_reaction(self.bea.fediactor, "Announce", self.note)
 
         self.assertEqual(Notification.objects.get().kind, Notification.BOOST)
 

@@ -143,7 +143,7 @@ def _settle_external_id(external, movie, source):
 # columns that could collide — an alias address, an external id, a note's own id
 # — are unique across their whole table rather than per film, so no two rows can
 # ever be carrying the same value into the survivor.
-MARKS_NAMING_A_MOVIE = (
+ENTRIES_NAMING_A_MOVIE = (
     Watched,
     Watchlist,
     MovieAlias,
@@ -182,7 +182,7 @@ def merge_movies(*, keep, drop):
     if keep.pk == drop.pk:
         return keep
     with transaction.atomic():
-        for model in MARKS_NAMING_A_MOVIE:
+        for model in ENTRIES_NAMING_A_MOVIE:
             model.objects.filter(movie=drop).update(movie=keep)
         _collapse_shelf_duplicates(keep)
         _keep_the_old_address(keep, drop)

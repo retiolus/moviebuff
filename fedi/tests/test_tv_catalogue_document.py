@@ -306,7 +306,7 @@ class ASeasonThatNamesNoSeasonTests(TestCase):
         ensure.assert_not_called()
 
     def test_it_does_not_answer_with_the_series(self):
-        # The tempting near-miss. Filing a season's mark against the whole series
+        # The tempting near-miss. Filing a season's entry against the whole series
         # would have the member saying something they did not say.
         with self.answering_catalogue():
             self.assertNotEqual(subject_from_catalogue_object(self.a_peers_document()), self.show)

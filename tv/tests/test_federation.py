@@ -1,9 +1,9 @@
-"""A TV mark federates the way a film does: one durable viewing per subject.
+"""A TV entry federates the way a film does: one durable viewing per subject.
 
 Marking a show or a season watched raises a single note — the subject-level
 viewing, the analogue of a film's ``Watched`` — while the episodes under it are
 ticked off silently, so a binge travels as one activity, not one per episode.
-Taking that mark back deletes the note; clearing a child only drops a silent
+Taking that viewing back deletes the note; clearing a child only drops a silent
 tick and leaves the parent's note alone. The two standings a member holds — the
 watchlist they mean to get to and the progress they have made — are independent
 axes, each raising a note of its own; taking a series off the watchlist is the
@@ -59,7 +59,7 @@ from tv.services import (
     ACTIVITYPUB_DOMAIN="https://example.com",
     TIME_ZONE="Europe/Paris",
 )
-class TvMarkFederationTests(TestCase):
+class TvEntryFederationTests(TestCase):
     def setUp(self):
         self.user = get_user_model().objects.create_user("alice", password="pwd")
         self.show = TvShow.objects.create(
@@ -150,13 +150,13 @@ class TvMarkFederationTests(TestCase):
         # Withdrawn, and addressed to whoever the note was for.
         self.assertIsNotNone(activity.deleted_at)
         self.assertEqual(activity.visibility, "public")
-        # The mark is fully retracted: ticks and progress standing go with it.
+        # The viewing is fully retracted: ticks and progress standing go with it.
         self.assertFalse(TvWatch.objects.filter(user=self.user).exists())
         self.assertIsNone(progress_state(self.user, self.show))
 
     def test_a_graded_episode_survives_unmarking_the_show(self):
-        # A viewing a member graded on its own was a deliberate mark, not part of
-        # the sweep, so retracting the show leaves it be.
+        # A viewing a member graded on its own was deliberate, not part of the
+        # sweep, so retracting the show leaves it be.
         set_watched(self.user, self.show, episodes_watched=[self.e1, self.e2])
         TvWatch.objects.filter(user=self.user, episode=self.e1).update(rating=4.5)
 
@@ -320,7 +320,7 @@ class TvMarkFederationTests(TestCase):
     def test_moving_a_viewing_to_another_day_updates_its_note(self):
         # The bug this guards: only a grade or a review counted as a change, so
         # a date put right afterwards left the note — here and on every server
-        # holding it — dated the day the mark was first made.
+        # holding it — dated the day the viewing was first logged.
         logged = datetime(2026, 8, 17, 19, 41, tzinfo=UTC)
         set_watched(self.user, self.season, watched_date=logged)
         note = self.object_of(self.activities().get())
@@ -354,7 +354,7 @@ class TvFanoutGateTests(TestCase):
             set_watched(self.user, self.show)
         fanout.assert_called_once()
 
-    def test_fanout_is_held_when_the_member_has_turned_marks_off(self):
+    def test_fanout_is_held_when_the_member_has_turned_the_switch_off(self):
         profile = self.user.userprofile
         profile.fedi_rating_review = False
         profile.save(update_fields=["fedi_rating_review"])
@@ -374,7 +374,7 @@ class TvFanoutGateTests(TestCase):
     ROOT_URLCONF="moviebuff.urls",
 )
 class TvCardRenderingTests(TestCase):
-    """A TV mark is drawn as its own card, not left to print its raw sentence."""
+    """A TV entry is drawn as its own card, not left to print its raw sentence."""
 
     def setUp(self):
         self.user = get_user_model().objects.create_user("alice", password="pwd")
@@ -401,19 +401,19 @@ class TvCardRenderingTests(TestCase):
         self.assertIn("Breaking Bad", body)
         self.assertIn(self.show.get_absolute_url(), body)
 
-    def test_the_members_own_activity_tab_shows_the_mark(self):
+    def test_the_members_own_activity_tab_shows_the_standing(self):
         set_progress(self.user, self.show, TvProgress.WATCHING)
         self.client.force_login(self.user)
         url = reverse("actor", args=["alice"]) + "?tab=activity"
         body = self.client.get(url).content.decode()
         self.assertIn("Breaking Bad", body)
 
-    def test_a_watchlist_mark_carries_the_watchlist_badge_state(self):
+    def test_a_watchlist_entry_carries_the_watchlist_badge_state(self):
         set_watchlist(self.user, self.show)
         card = build_card(FediActivity.objects.get(actor=self.user.fediactor).payload["object"])
         self.assertEqual(card["state"], "watchlist")
 
-    def test_a_watchlist_mark_draws_the_watchlist_badge_in_the_feed(self):
+    def test_a_watchlist_entry_draws_the_watchlist_badge_in_the_feed(self):
         set_watchlist(self.user, self.show)
         body = self.client.get(reverse("local_timeline")).content.decode()
         self.assertIn("state-badge state-watchlist", body)
@@ -468,7 +468,7 @@ class TvApServingTests(TestCase):
     ROOT_URLCONF="moviebuff.urls",
 )
 class TvRemoteIngestionTests(TestCase):
-    """A peer's TV mark is filed under the local subject; a film's is left alone."""
+    """A peer's TV entry is filed under the local subject; a film's is left alone."""
 
     def setUp(self):
         self.show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
@@ -497,7 +497,7 @@ class TvRemoteIngestionTests(TestCase):
         note.update(over)
         return note
 
-    def test_a_peer_mark_is_filed_under_the_local_show(self):
+    def test_a_peer_entry_is_filed_under_the_local_show(self):
         upsert_remote_tv_review(self.actor, self._tv_note())
 
         review = FediRemoteTvReview.objects.get(ap_id="https://peer.example/notes/1")
@@ -506,7 +506,7 @@ class TvRemoteIngestionTests(TestCase):
         self.assertEqual(review.watch_state, "complete")
         self.assertEqual(review.review, "Great")
 
-    def test_a_mark_about_the_series_itself_keeps_no_second_standing(self):
+    def test_an_entry_about_the_series_itself_keeps_no_second_standing(self):
         # ``watch_state`` already says where the series stands; a second copy of
         # it is two fields free to disagree about one thing.
         upsert_remote_tv_review(self.actor, self._tv_note())
@@ -514,7 +514,7 @@ class TvRemoteIngestionTests(TestCase):
         review = FediRemoteTvReview.objects.get(ap_id="https://peer.example/notes/1")
         self.assertEqual(review.stands, "")
 
-    def test_an_episode_mark_keeps_what_it_said_about_the_series(self):
+    def test_an_episode_viewing_keeps_what_it_said_about_the_series(self):
         # The episode is watched by the fact of the note existing, so its own
         # standing says nothing about the series it is part of. Dropped on
         # arrival, a peer who gave a series up read as one still watching it.
@@ -544,7 +544,7 @@ class TvRemoteIngestionTests(TestCase):
         self.assertEqual(review.rating, 2.0)
         self.assertEqual(FediRemoteTvReview.objects.count(), 1)
 
-    def test_an_empty_mark_files_nothing(self):
+    def test_an_empty_entry_files_nothing(self):
         upsert_remote_tv_review(self.actor, self._tv_note(rating=None, review="", watchState=""))
         self.assertFalse(FediRemoteTvReview.objects.exists())
 
@@ -559,12 +559,12 @@ class TvRemoteIngestionTests(TestCase):
         upsert_remote_tv_review(self.actor, movie_note)
         self.assertFalse(FediRemoteTvReview.objects.exists())
 
-    def test_a_delete_forgets_the_mark(self):
+    def test_a_delete_forgets_the_entry(self):
         upsert_remote_tv_review(self.actor, self._tv_note())
         forget_remote_tv_review("https://peer.example/notes/1")
         self.assertFalse(FediRemoteTvReview.objects.exists())
 
-    def test_storing_a_remote_activity_files_its_tv_mark(self):
+    def test_storing_a_remote_activity_files_its_tv_entry(self):
         payload = {
             "id": "https://peer.example/activities/1",
             "type": "Create",
@@ -575,7 +575,7 @@ class TvRemoteIngestionTests(TestCase):
             FediRemoteTvReview.objects.filter(ap_id="https://peer.example/notes/1").exists()
         )
 
-    def test_a_peer_mark_shows_on_the_show_page(self):
+    def test_a_peer_review_shows_on_the_show_page(self):
         upsert_remote_tv_review(self.actor, self._tv_note())
         body = self.client.get(self.show.get_absolute_url()).content.decode()
         self.assertIn("From other servers", body)
@@ -593,7 +593,7 @@ class TvRemoteIngestionTests(TestCase):
 
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
 class ShelfCollectionTests(TestCase):
-    """The other half of a mark's federation: where somebody stands, in one fetch."""
+    """The other half of an entry's federation: where somebody stands, in one fetch."""
 
     def setUp(self):
         self.user = get_user_model().objects.create_user("alice", password="pwd")
@@ -645,7 +645,7 @@ class ShelfRemovalIngestionTests(TestCase):
             id="https://peer.example/actors/bob", username="bob", host="peer.example"
         )
 
-    def mark(self, **over):
+    def entry(self, **over):
         fields = {
             "ap_id": "https://peer.example/notes/1",
             "remote_actor": self.actor,
@@ -665,33 +665,33 @@ class ShelfRemovalIngestionTests(TestCase):
             "target": f"https://peer.example/users/bob/shelf/{shelf}",
         }
 
-    def test_a_mark_that_was_only_a_standing_goes(self):
-        self.mark()
+    def test_an_entry_that_was_only_a_standing_goes(self):
+        self.entry()
         self.assertEqual(absorb_removal(self.actor.id, self.removal()), 1)
         self.assertFalse(FediRemoteTvReview.objects.exists())
 
     def test_words_and_a_grade_survive_the_shelf_they_were_on(self):
         # They took it off the list; they did not unwrite what they thought of it.
-        self.mark(rating=4.5, review="Great")
+        self.entry(rating=4.5, review="Great")
         absorb_removal(self.actor.id, self.removal())
-        mark = FediRemoteTvReview.objects.get()
-        self.assertEqual(mark.watch_state, "")
-        self.assertEqual(mark.rating, 4.5)
-        self.assertEqual(mark.review, "Great")
+        entry = FediRemoteTvReview.objects.get()
+        self.assertEqual(entry.watch_state, "")
+        self.assertEqual(entry.rating, 4.5)
+        self.assertEqual(entry.review, "Great")
 
     def test_a_removal_from_another_shelf_leaves_this_one_alone(self):
-        self.mark()
+        self.entry()
         self.assertEqual(absorb_removal(self.actor.id, self.removal(shelf="complete")), 0)
         self.assertTrue(FediRemoteTvReview.objects.exists())
 
     def test_an_item_this_server_does_not_know_costs_nothing(self):
-        self.mark()
+        self.entry()
         self.assertEqual(
             absorb_removal(self.actor.id, self.removal(item="https://example.com/books/17/")), 0
         )
 
     def test_only_the_actor_that_stands_there_may_step_off(self):
-        self.mark()
+        self.entry()
         self.assertEqual(absorb_removal("https://peer.example/actors/eve", self.removal()), 0)
         self.assertTrue(FediRemoteTvReview.objects.exists())
 

@@ -9,7 +9,7 @@ from django.urls import reverse
 from connectors.webpush import Sent
 from notifications.models import Notification, PushDevice
 from notifications.push import payload_for
-from notifications.services import follow_requested, marked, remote_brief
+from notifications.services import follow_requested, reacted, remote_brief
 from notifications.tasks import deliver_push, wake_devices, wanted
 
 from .harness import a_member, a_peer, a_post
@@ -39,7 +39,7 @@ class WhoIsToldTests(TestCase):
         )
 
     def a_like(self, ap_id="https://peer.example/likes/1"):
-        return marked("Like", self.note, self.bob, ap_id=ap_id)
+        return reacted("Like", self.note, self.bob, ap_id=ap_id)
 
     def test_a_kind_that_is_switched_off_wakes_nobody(self):
         # A like is off by default: being made to look at a phone because
@@ -113,7 +113,7 @@ class DeliveryTests(TestCase):
         profile = self.alice.userprofile
         profile.push_on_like = True
         profile.save()
-        self.row = marked(
+        self.row = reacted(
             "Like", self.note, remote_brief(a_peer(BOB)), ap_id="https://peer.example/likes/1"
         )
         self.device = PushDevice.objects.create(
@@ -177,7 +177,7 @@ class PayloadTests(TestCase):
     def setUp(self):
         self.alice = a_member("alice")
         self.note = a_post(self.alice)
-        self.row = marked(
+        self.row = reacted(
             "Like", self.note, remote_brief(a_peer(BOB)), ap_id="https://peer.example/likes/1"
         )
 
@@ -203,7 +203,7 @@ class PayloadTests(TestCase):
         self.assertTrue(body["url"].startswith("https://example.com/"))
 
     def test_nothing_collapses_into_anything_else(self):
-        other = marked(
+        other = reacted(
             "Like",
             a_post(self.alice, title="Arrival (2016)"),
             remote_brief(a_peer("https://third.example/users/carol", username="carol")),

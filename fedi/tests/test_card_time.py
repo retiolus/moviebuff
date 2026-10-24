@@ -54,7 +54,7 @@ class CardTimeTests(TestCase):
         }
         self.assertEqual(build_card(obj, created=arrived)["created"], written)
 
-    def test_a_tv_mark_is_dated_the_same_way(self):
+    def test_a_tv_entry_is_dated_the_same_way(self):
         written = datetime(2026, 8, 1, 9, 30, tzinfo=UTC)
         obj = {
             "id": "https://peer.example/notes/2",

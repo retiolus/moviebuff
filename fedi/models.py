@@ -218,7 +218,7 @@ def note_id_of(payload) -> str:
 
     Spelled the one way every other table spells a note's address — host in
     lower case, no slash on the end — and not the way the peer minted it. A
-    reply, a peer's Like and a mark of ours are all filed under the normalized
+    reply, a peer's Like and a reaction of ours are all filed under the normalized
     spelling, and this column is what each of them is joined to: NeoDB mints
     its ids with a slash on the end, and kept as minted, none of its posts could
     be liked, answered or have its thread walked, because the address asked for
@@ -268,7 +268,7 @@ class FediActivity(models.Model):
     object_id = models.CharField(max_length=NOTE_ID_MAX, blank=True, default="", db_index=True)
     # Which shelf the note puts its subject on, worked out on the way out the
     # way ``FediRemoteActivity`` works it out on the way in. A member's own page
-    # can show the marks behind a shelf rather than the shelf, and picking them
+    # can show the entries behind a shelf rather than the shelf, and picking them
     # out of the payloads would mean reading every note to draw twenty.
     action = models.CharField(max_length=20, blank=True, default="")
     visibility = models.CharField(max_length=20, default="public")
@@ -483,7 +483,7 @@ class FediRemoteActor(models.Model):
     profile_url = models.URLField(blank=True)
     # Only a MovieBuff server publishes viewings we know how to read.
     is_moviebuff = models.BooleanField(default=False)
-    # Whether the server keeps a catalogue of works and marks them the way this
+    # Whether the server keeps a catalogue of works and shelves them the way this
     # one does — NeoDB and its siblings, which say so in NodeInfo by
     # advertising the ``neodb`` protocol beside ActivityPub.
     is_catalogue = models.BooleanField(default=False)
@@ -510,8 +510,8 @@ class FediRemoteActor(models.Model):
         return f"@{self.username}@{self.host}"
 
     @property
-    def publishes_marks(self) -> bool:
-        """Whether this account's posts are marks this server can read.
+    def publishes_entries(self) -> bool:
+        """Whether this account's posts are entries this server can read.
 
         What decides whether an account gets a page here — its shelves, what it
         has seen, what it means to see — or a card pointing at its own server.
@@ -564,27 +564,27 @@ class FediRemoteActivity(models.Model):
     # shows one of them; reading the payload to find out would mean reading
     # every payload.
     action = models.CharField(max_length=20, blank=True, default="")
-    # Which title the mark is about, filed once the subject exists — see
+    # Which title the entry is about, filed once the subject exists — see
     # ``fedi.services.remote_sync``, which resolves it as the note arrives. A
     # shelf is a page of titles, and finding them by opening one payload per
-    # mark would mean reading a whole account to draw a screenful of it.
+    # entry would mean reading a whole account to draw a screenful of it.
     movie = models.ForeignKey(
         "movies.Movie",
         null=True,
         blank=True,
         on_delete=models.SET_NULL,
-        related_name="remote_marks",
+        related_name="remote_entries",
     )
     show = models.ForeignKey(
         "tv.TvShow",
         null=True,
         blank=True,
         on_delete=models.SET_NULL,
-        related_name="remote_marks",
+        related_name="remote_entries",
     )
-    # Where the mark stands in time: the day it says the thing was seen, failing
+    # Where the entry stands in time: the day it says the thing was seen, failing
     # that the day it was posted. Empty when it says neither, and then — and only
-    # then — the day it reached us stands in. A mark posted today about a viewing
+    # then — the day it reached us stands in. An entry posted today about a viewing
     # from 2023 belongs among the things of 2023.
     marked_at = models.DateTimeField(null=True, blank=True)
     rating = models.FloatField(null=True, blank=True)
@@ -980,16 +980,16 @@ class FediBlock(models.Model):
         return f"Block<{self.remote_actor_id} → {self.actor_id}>"
 
 
-class FediMark(models.Model):
+class FediReaction(models.Model):
     """A ``Like`` or an ``Announce`` one of this server's accounts put on a post.
 
     The other way round from :class:`FediLike` and :class:`FediShare`, which
     hold what peers put on ours. Both kinds count towards the same numbers on a
-    card, and one table for both marks is what lets a page ask for them at once.
+    card, and one table for both reactions is what lets a page ask for them at once.
 
     The post is named by its IRI rather than by a foreign key: it may be ours or
-    a peer's, and the two are kept in different tables. Taking a mark back
-    deletes the row, so a post carries only the marks that still stand — and the
+    a peer's, and the two are kept in different tables. Taking a reaction back
+    deletes the row, so a post carries only the reactions that still stand — and the
     activity that put it there is remembered until then, because an ``Undo``
     has to name it (ActivityPub §7.12).
     """
@@ -998,7 +998,7 @@ class FediMark(models.Model):
     ANNOUNCE = "Announce"
     KIND_CHOICES = [(LIKE, "Like"), (ANNOUNCE, "Announce")]
 
-    actor = models.ForeignKey(FediActor, on_delete=models.CASCADE, related_name="marks")
+    actor = models.ForeignKey(FediActor, on_delete=models.CASCADE, related_name="reactions")
     kind = models.CharField(max_length=10, choices=KIND_CHOICES)
     object_id = models.CharField(max_length=NOTE_ID_MAX, db_index=True)
     ap_id = models.URLField(unique=True)
@@ -1009,7 +1009,7 @@ class FediMark(models.Model):
         null=True,
         blank=True,
         on_delete=models.SET_NULL,
-        related_name="marks",
+        related_name="reactions",
     )
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -1019,10 +1019,12 @@ class FediMark(models.Model):
             # Liking something twice is liking it once. Enforced here rather
             # than in the view, because two taps on a slow phone are two
             # requests and the second one is already on its way.
-            models.UniqueConstraint(fields=["actor", "kind", "object_id"], name="uniq_own_mark"),
+            models.UniqueConstraint(
+                fields=["actor", "kind", "object_id"], name="uniq_own_reaction"
+            ),
         ]
         indexes = [
-            # How a page of posts counts them: every mark on this screenful.
+            # How a page of posts counts them: every reaction on this screenful.
             models.Index(fields=["object_id", "kind"]),
         ]
 

@@ -1,8 +1,8 @@
-"""What a mark says about episodes nobody ticked off one by one.
+"""What a viewing says about episodes nobody ticked off one by one.
 
 A series logged from a list that knew nothing about episodes ticks none of them.
 Reading that as "none seen" put a bare "0 of 4" under a Watched badge and a
-nudge about four episodes that had aired long before the mark.
+nudge about four episodes that had aired long before the viewing.
 """
 
 import datetime
@@ -17,10 +17,10 @@ from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch
 from tv.selectors import new_episodes_for, progress_state, season_progress, show_progress
 from tv.services import set_watched
 
-MARK = datetime.datetime(2025, 4, 6, tzinfo=datetime.UTC)
+WATCHED_ON = datetime.datetime(2025, 4, 6, tzinfo=datetime.UTC)
 
 
-class ProgressAfterAMarkTests(TestCase):
+class ProgressAfterAViewingTests(TestCase):
     def setUp(self):
         self.user = get_user_model().objects.create_user("alice", password="pwd")
         self.client.force_login(self.user)
@@ -33,11 +33,11 @@ class ProgressAfterAMarkTests(TestCase):
             air_date=datetime.date(2025, 3, 13),
         )
 
-    def mark(self, when=MARK):
+    def mark(self, when=WATCHED_ON):
         set_watched(self.user, self.show, watched_date=when, rating=3.5)
 
     def test_a_show_marked_watched_reads_as_watched_through(self):
-        # Nothing was ticked, because nothing said which episodes. The mark did.
+        # Nothing was ticked, because nothing said which episodes. The viewing did.
         self.mark()
         self.assertEqual(show_progress(self.user, self.show), (4, 4))
 
@@ -54,7 +54,7 @@ class ProgressAfterAMarkTests(TestCase):
         self.assertNotIn("0 of 4 episodes", body)
         self.assertNotIn("new episodes since you marked", body)
 
-    def test_a_season_that_aired_after_the_mark_is_still_a_reason_to_catch_up(self):
+    def test_a_season_that_aired_after_the_viewing_is_still_a_reason_to_catch_up(self):
         self.mark()
         TvSeason.objects.create(
             show=self.show,
@@ -79,7 +79,7 @@ class ProgressAfterAMarkTests(TestCase):
         self.assertEqual(new_episodes_for(self.user, self.show), 0)
 
     def test_a_run_still_airing_is_not_claimed_to_its_end(self):
-        # Episodes catalogued, half of them out: a mark made today speaks for
+        # Episodes catalogued, half of them out: a viewing logged today speaks for
         # what has aired, not for what the schedule promises.
         today = timezone.localdate()
         for number, day in enumerate([-14, -7, 7, 14], start=1):
@@ -94,7 +94,7 @@ class ProgressAfterAMarkTests(TestCase):
 
     def test_a_show_nobody_marked_still_counts_only_what_was_ticked(self):
         episode = TvEpisode.objects.create(season=self.season, episode_number=1)
-        set_watched(self.user, episode, watched_date=MARK)
+        set_watched(self.user, episode, watched_date=WATCHED_ON)
 
         self.assertEqual(show_progress(self.user, self.show), (1, 4))
 
@@ -102,10 +102,10 @@ class ProgressAfterAMarkTests(TestCase):
         self.mark()
         self.assertEqual(show_progress(AnonymousUser(), self.show), (0, 4))
 
-    def test_the_history_lists_the_mark_and_offers_the_standing_back(self):
-        # The mark files a viewing and, with it, a progress standing. The history
-        # offers each back on its own: the viewing through its own delete, the
-        # standing through the progress route the shelf column was split into.
+    def test_the_history_lists_the_viewing_and_offers_the_standing_back(self):
+        # Marking it watched files a viewing and, with it, a progress standing. The
+        # history offers each back on its own: the viewing through its own delete,
+        # the standing through the progress route the shelf column was split into.
         self.mark()
 
         response = self.client.get(self.show.get_absolute_url())
@@ -115,11 +115,11 @@ class ProgressAfterAMarkTests(TestCase):
         self.assertContains(response, reverse("tv_clear_progress", args=["show", self.show.id]))
 
 
-class AMarkThatCameWithAPickerTests(TestCase):
-    """What a mark says when the same save named the episodes it stands for.
+class AViewingThatCameWithAPickerTests(TestCase):
+    """What a viewing says when the same save named the episodes it stands for.
 
     The bar on a long-running series read four hundred of four hundred the moment
-    a member saved the picker with its first thirteen seasons ticked: the mark
+    a member saved the picker with its first thirteen seasons ticked: the viewing
     that goes out to the peers was being read as a claim on everything that had
     aired, over a card that still said "under way" and a season list showing nine
     seasons with nothing seen in them.

@@ -145,7 +145,7 @@ class DeliveryTests(TestCase):
 
         # The only half of an imported note that travels. A peer never had it
         # delivered, but it reads the outbox and holds it all the same, and
-        # nothing else will ever tell it the mark is gone.
+        # nothing else will ever tell it the viewing is gone.
         delivery = FediDelivery.objects.get()
         self.assertEqual(delivery.activity.type, "Delete")
         self.assertEqual(delivery.activity.payload["object"], note_id)

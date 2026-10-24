@@ -1,5 +1,5 @@
 {% load i18n tv_tags %}
-{% comment %}One mark a peer published about this subject, filed here from a note
+{% comment %}One entry a peer published about this subject, filed here from a note
 delivered to somebody this server follows. Takes `review`, as
 `tv.views._remote_reviews` shapes it.
 
@@ -12,7 +12,7 @@ the copy here, which is where a reply or a like of ours hangs from.
 
 The film page carries the same row — see
 `movies/components/remote_review_row.html`. What a series adds is the badge: a
-peer's mark says what it claims about the subject, and "watching" and "watched"
+peer's entry says what it claims about the subject, and "watching" and "watched"
 are not the same statement.
 {% endcomment %}
 <article class="tv-review d-flex gap-3 py-3 border-bottom">
@@ -60,7 +60,7 @@ are not the same statement.
     {% elif review.review %}<p class="mb-1">{{ review.review|linebreaksbr }}</p>{% endif %}
     <div class="review-acts d-flex align-items-center">
       {% comment %}The band a post carries in a feed, under a post that happens
-      to be a mark from elsewhere. Answering leads to the copy this server holds
+      to be an entry from elsewhere. Answering leads to the copy this server holds
       rather than opening a box here: the thread belongs with the post, and this
       page is a list of many.
 

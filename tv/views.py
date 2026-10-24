@@ -23,7 +23,7 @@ from django.views.decorators.vary import vary_on_headers
 
 from fedi.audience import shown_as
 from fedi.circle import circle_on, circle_rating, followed_places, led_by
-from fedi.selectors import NO_MARKS, marks_for, note_address
+from fedi.selectors import NO_STRIP, note_address, strips_for
 from fedi.services.tv import WIRE_STATE_DISPLAY, episode_code, tv_ap_object
 from fedi.utils import absolute_url, wants_activitypub
 from fedi.views import acting_actor
@@ -94,7 +94,7 @@ _LEVELS = {"show": TvShow, "season": TvSeason, "episode": TvEpisode}
 
 
 def _not_out_yet(request, subject):
-    """Turn away a mark on something the catalogue has not released yet.
+    """Turn away a viewing or a standing on something the catalogue has not released yet.
 
     The pages already hide every way in, so reaching this means a form left open
     past an air date, a stale cache or a hand-made POST. Refusing here is what
@@ -500,10 +500,10 @@ def tv_mark_watched(request, level, subject_id):
     """Mark a subject watched, its episodes picked season by season, or one by one.
 
     The film log modal carried up the tree: a show offers its seasons, a season its
-    episodes, each ticked when already watched — and, on a first mark, every season
+    episodes, each ticked when already watched — and, when first marked watched, every season
     but the specials. Saving logs the checked ones and clears the rest; the one
     viewing on the subject is what federates, the episodes riding under it silently.
-    Served as a full page as well, so the mark works with no script.
+    Served as a full page as well, so marking watched works with no script.
     """
     subject = _get_subject(level, subject_id)
     if logged_watch(subject, request.user) is None and (refusal := _not_out_yet(request, subject)):
@@ -531,7 +531,7 @@ def tv_mark_watched(request, level, subject_id):
             else:
                 messages.success(request, _("Your viewing has been saved."))
             return _back_from(request, subject)
-        messages.error(request, _("Your mark could not be saved, please check the form."))
+        messages.error(request, _("Your viewing could not be saved, please check the form."))
     else:
         # A show's season list is refreshed here so a season aired since the last
         # visit is offered; a season refreshes its own episodes so the picker is
@@ -565,7 +565,7 @@ def tv_unmark_watched(request, level, subject_id):
     """Take a subject back out of watched, deleting the viewing that federated it.
 
     A plain tick comes off in one press. A viewing the member graded or wrote
-    about does not: that was a deliberate mark, and the sweep would take the grade,
+    about does not: that was a deliberate entry, and the sweep would take the grade,
     the words and the note that carried them with it. So a GET on a subject holding
     one asks first, on a page of its own — which is also the only kind of asking
     that works with scripting off.
@@ -573,7 +573,7 @@ def tv_unmark_watched(request, level, subject_id):
     subject = _get_subject(level, subject_id)
     # Two different things can be at stake, and either is worth asking about: what
     # the member wrote, which the sweep would take with it, and the post their
-    # mark published, which is out there being read.
+    # viewing published, which is out there being read.
     asks_about_the_post = asks_before_retracting(logged_watch(subject, request.user))
     if request.method != "POST":
         deliberate = _deliberate_viewings(request.user, subject)
@@ -664,7 +664,7 @@ def _mark_context(user, subject, state, watched, total):
 
     ``new_episodes`` is how a finished show that has aired more since is surfaced
     rather than silently reading as complete: episodes that came out after the day
-    the member marked it and are still unticked. The shelf stays as the member
+    the member marked it watched and are still unticked. The shelf stays as the member
     left it — the nudge is the prompt, not an automatic downgrade.
     """
     # A season watched through the show carries no shelf of its own, so a complete
@@ -700,7 +700,7 @@ def _season_children(user, show):
         total = max(season.episode_count, season.episodes.count())
         watched = counts.get(season.id, 0)
         is_special = season.season_number == 0
-        # Checked when already fully watched, or — on a first mark — every released
+        # Checked when already fully watched, or — when first marked watched — every released
         # season but the specials. A season not out yet (no air date, or dated
         # ahead) or with no episodes is left for the member to pick, not swept in.
         fully_watched = total > 0 and watched >= total
@@ -911,7 +911,7 @@ def _circle(request, subject):
 
     Read once and handed to the page whole, because the same answer decides
     three things: the card in the margin, the order the reviews are drawn in,
-    and the order the peers' marks are drawn in.
+    and the order the peers' entries are drawn in.
     """
     circle = circle_on(subject, request.user)
     average, graders = circle_rating(circle)
@@ -940,19 +940,19 @@ def _reviews(request, subject, circle):
             exclude_user=request.user if request.user.is_authenticated else None,
         )
     )
-    # Every post in the list, marked in three queries rather than three per row:
-    # a review is a post, and the rows offer what a post offers.
-    marks = marks_for([note_address(entry) for entry in own + written], acting_actor(request))
+    # The reactions on every post in the list, read in three queries rather than three
+    # per row: a review is a post, and the rows offer what a post offers.
+    strips = strips_for([note_address(entry) for entry in own + written], acting_actor(request))
     here, _away = followed_places(circle)
     spoiler = spoiler_on(request.user, subject)
-    return [_review_row(entry, marks, own=True) for entry in own] + led_by(
-        [{**_review_row(entry, marks), "spoiler": spoiler} for entry in written],
+    return [_review_row(entry, strips, own=True) for entry in own] + led_by(
+        [{**_review_row(entry, strips), "spoiler": spoiler} for entry in written],
         here,
         lambda row: row["user"].username,
     )
 
 
-def _review_row(entry, marks, own=False):
+def _review_row(entry, strips, own=False):
     """Shape a ``TvWatch`` as one row of a subject's reviews.
 
     Everybody's row is the same row. The reader's own carries what only they can
@@ -971,7 +971,7 @@ def _review_row(entry, marks, own=False):
         # for everybody else whatever they have seen.
         "warning": _("Marked as a spoiler by its author") if entry.spoiler and not own else "",
         "own": own,
-        **marks.get(note_address(entry), NO_MARKS),
+        **strips.get(note_address(entry), NO_STRIP),
     }
     if own:
         # Where a viewing came from is the member's own business and is said on
@@ -1065,7 +1065,7 @@ def _ratings(subject) -> dict:
 
 
 def _remote_reviews(request, subject, circle):
-    """Return the marks peers published about ``subject`` as rows to draw.
+    """Return the entries peers published about ``subject`` as rows to draw.
 
     Two addresses each, as every peer's post on this site has: the page this
     server draws it on, where a reply or a like of ours would hang from, and the
@@ -1076,7 +1076,7 @@ def _remote_reviews(request, subject, circle):
     Led, as the members' reviews are, by the accounts the reader follows.
     """
     reviews = list(remote_reviews(subject))
-    marks = marks_for((review.ap_id for review in reviews), acting_actor(request))
+    strips = strips_for((review.ap_id for review in reviews), acting_actor(request))
     spoiler = spoiler_on(request.user, subject)
     rows = []
     for review in reviews:
@@ -1102,7 +1102,7 @@ def _remote_reviews(request, subject, circle):
                 "date": review.published,
                 "state": WIRE_STATE_DISPLAY.get(review.watch_state, ""),
                 "spoiler": spoiler,
-                **marks.get(review.ap_id, NO_MARKS),
+                **strips.get(review.ap_id, NO_STRIP),
             }
         )
     _here, away = followed_places(circle)

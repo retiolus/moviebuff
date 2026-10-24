@@ -1,6 +1,6 @@
-"""A mark travels broken into pieces, so a catalogue can file what was done.
+"""An entry travels broken into pieces, so a catalogue can file what was done.
 
-A note has always named the work in ``tag``; the mark itself now travels beside
+A note has always named the work in ``tag``; the entry itself travels beside
 it in ``relatedWith``. Without the second, a catalogue reading one of our notes
 records the film and drops everything the member said about it.
 
@@ -32,7 +32,7 @@ from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch, TvWatchl
 
 
 def piece_types(note: dict) -> list[str]:
-    """Return the kind of each statement a note's mark is broken into."""
+    """Return the kind of each statement a note's entry is broken into."""
     return [piece["type"] for piece in note.get("relatedWith", [])]
 
 
@@ -42,7 +42,7 @@ def piece_of(note: dict, piece_type: str) -> dict:
 
 
 class PublishingTestCase(TestCase):
-    """A member whose marks leave this server, and the last note they raised."""
+    """A member whose entries leave this server, and the last note they raised."""
 
     def setUp(self):
         cache.clear()
@@ -60,7 +60,7 @@ class PublishingTestCase(TestCase):
     ACTIVITYPUB_DOMAIN="https://example.com",
     ROOT_URLCONF="moviebuff.urls",
 )
-class MovieMarkPiecesTests(PublishingTestCase):
+class MovieEntryPiecesTests(PublishingTestCase):
     def setUp(self):
         super().setUp()
         self.movie = Movie.objects.create(
@@ -156,7 +156,7 @@ class MovieMarkPiecesTests(PublishingTestCase):
             self.assertEqual(piece["updated"], note["updated"])
             self.assertEqual(piece["published"], note["published"])
 
-    def test_a_rewritten_mark_says_the_grade_it_now_carries(self):
+    def test_a_rewritten_viewing_says_the_grade_it_now_carries(self):
         watched = Watched.objects.create(
             user=self.user, movie=self.movie, watched_date=timezone.now(), rating=2.0
         )
@@ -186,7 +186,7 @@ class MovieMarkPiecesTests(PublishingTestCase):
     ACTIVITYPUB_DOMAIN="https://example.com",
     ROOT_URLCONF="moviebuff.urls",
 )
-class TvMarkPiecesTests(PublishingTestCase):
+class TvEntryPiecesTests(PublishingTestCase):
     def setUp(self):
         super().setUp()
         self.show = TvShow.objects.create(
@@ -250,7 +250,7 @@ class OneWorkPerNoteTests(PublishingTestCase):
     """A note names one catalogue entry, because a second makes it unreadable.
 
     A reader takes the single work out of ``tag``; finding two it cannot tell
-    which the mark is about, and drops the post whole rather than guess. Every
+    which the entry is about, and drops the post whole rather than guess. Every
     note this server raises is checked here, at all four levels.
     """
 
@@ -279,15 +279,15 @@ class OneWorkPerNoteTests(PublishingTestCase):
         Watchlist.objects.create(user=self.user, movie=self.movie)
         self.assertNamesOneWork(self.last_note())
 
-    def test_a_show_mark_names_the_show_and_nothing_under_it(self):
+    def test_a_show_on_the_watchlist_names_the_show_and_nothing_under_it(self):
         TvWatchlist.objects.create(user=self.user, show=self.show)
         self.assertNamesOneWork(self.last_note())
 
-    def test_a_season_mark_names_the_season_and_not_its_show(self):
+    def test_a_viewing_of_a_season_names_the_season_and_not_its_show(self):
         TvWatch.objects.create(user=self.user, season=self.season, watched_date=timezone.now())
         self.assertNamesOneWork(self.last_note())
 
-    def test_an_episode_mark_names_the_episode_and_not_its_parents(self):
+    def test_a_viewing_of_an_episode_names_the_episode_and_not_its_parents(self):
         TvWatch.objects.create(user=self.user, episode=self.episode, watched_date=timezone.now())
         self.assertNamesOneWork(self.last_note())
 
@@ -307,7 +307,7 @@ class PiecesWithoutAWorkTests(TestCase):
         return note
 
     def test_a_note_naming_no_work_carries_nothing(self):
-        # A peer drops such a post before it looks for a mark at all.
+        # A peer drops such a post before it looks for an entry at all.
         self.assertEqual(related_pieces(self.note(tag=[]), WIRE_COMPLETE), [])
 
     def test_a_tag_that_names_no_catalogue_entry_is_not_one(self):

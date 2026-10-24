@@ -47,7 +47,7 @@ class HasAiredTests(TestCase):
         self.assertFalse(has_aired(self._episode(self.today + timedelta(days=42))))
 
     def test_an_episode_dated_today_has_aired(self):
-        # The day it goes out, it has gone out. Anything else would refuse a mark
+        # The day it goes out, it has gone out. Anything else would refuse a viewing
         # for the whole of the evening somebody actually watched it.
         self.assertTrue(has_aired(self._episode(self.today)))
 

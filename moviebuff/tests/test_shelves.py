@@ -37,7 +37,7 @@ class WatchedOrderTests(TestCase):
             [f"movie-{self.recent.id}", f"movie-{self.old.id}"],
         )
 
-    def test_a_show_with_no_viewing_is_dated_by_the_day_it_was_marked(self):
+    def test_a_show_with_no_viewing_is_dated_by_the_day_it_was_shelved(self):
         show = TvShow.objects.create(tmdb_id=1, title="Shelved", tmdb_poster_path="/s.jpg")
         TvProgress.objects.create(user=self.user, show=show, state=TvProgress.WATCHED)
         Watched.objects.create(
@@ -51,7 +51,7 @@ class WatchedOrderTests(TestCase):
         season = TvSeason.objects.create(show=show, season_number=1)
         episode = TvEpisode.objects.create(season=season, episode_number=1)
         progress = TvProgress.objects.create(user=self.user, show=show, state=TvProgress.WATCHED)
-        # The mark was made long ago, and nothing since has touched it.
+        # The standing was set long ago, and nothing since has touched it.
         TvProgress.objects.filter(pk=progress.pk).update(
             updated_at=timezone.now() - timedelta(days=1000)
         )
@@ -119,8 +119,8 @@ class WatchlistOrderTests(TestCase):
         )
 
 
-class MarkedAtAnyLevelTests(TestCase):
-    """A series is marked wherever the member happens to be when they mark it."""
+class ShelvedAtAnyLevelTests(TestCase):
+    """A series is shelved wherever the member happens to be when they shelve it."""
 
     @classmethod
     def setUpTestData(cls):
@@ -156,7 +156,7 @@ class MarkedAtAnyLevelTests(TestCase):
         self.assertEqual(self.watching(), [f"tv-{self.show.id}"])
         self.assertEqual(self.watched(), [])
 
-    def test_a_series_marked_at_several_levels_stands_on_the_shelf_once(self):
+    def test_a_series_shelved_at_several_levels_stands_on_the_shelf_once(self):
         TvProgress.objects.create(user=self.user, season=self.first, state=TvProgress.WATCHED)
         TvProgress.objects.create(user=self.user, season=self.second, state=TvProgress.WATCHING)
 
@@ -165,7 +165,7 @@ class MarkedAtAnyLevelTests(TestCase):
         self.assertEqual(self.watched(), [f"tv-{self.show.id}"])
         self.assertEqual(self.watching(), [f"tv-{self.show.id}"])
 
-    def test_giving_up_on_the_series_outranks_what_is_marked_under_it(self):
+    def test_giving_up_on_the_series_outranks_what_is_shelved_under_it(self):
         # Giving up is the one decision no count can notice, so it is the only
         # thing left that holds a series off the watched shelf from above.
         TvProgress.objects.create(user=self.user, show=self.show, state=TvProgress.DROPPED)

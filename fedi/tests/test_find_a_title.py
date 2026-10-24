@@ -5,7 +5,7 @@ is the one they hold: NeoDB, TMDB, IMDb. Pasting one lands on the title here
 rather than on a search for a film called ``https``.
 
 The order matters as much as the answer. What this server already holds is
-answered out of its own tables — its own page, a pairing worked out when a mark
+answered out of its own tables — its own page, a pairing worked out when an entry
 came through, a catalogue number legible in the address itself — and only an
 address none of that recognises is asked what stands at it. Nothing that is not
 a film or a series comes back with a page, however many identifiers it carries.
@@ -129,7 +129,7 @@ class FindATitleByItsLinkTests(TestCase):
         fetch.assert_not_called()
 
     def test_an_address_already_paired_with_a_film_opens_it(self):
-        # Worked out once, when a mark from that catalogue came through.
+        # Worked out once, when an entry from that catalogue came through.
         MovieAlias.objects.create(movie=self.movie, url="https://peer.example/movies/details/4/")
 
         page, fetch = self.ask("https://peer.example/movies/details/4/")

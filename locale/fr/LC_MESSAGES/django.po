@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-24 23:09+0200\n"
+"POT-Creation-Date: 2026-10-25 00:53+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -14,6 +14,72 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n > 1);\n"
+
+#: connections/entries.py
+msgid "Nothing in this catalogue answers to that film."
+msgstr "Rien dans ce catalogue ne répond à ce film."
+
+#: connections/entries.py
+msgid "Nothing in this catalogue answers to that episode."
+msgstr "Rien dans ce catalogue ne répond à cet épisode."
+
+#: connections/entries.py
+msgid "Nothing in this catalogue answers to that series."
+msgstr "Rien dans ce catalogue ne répond à cette série."
+
+#: connections/entries.py
+msgid "A season on its own does not say which series it belongs to."
+msgstr "Une saison seule ne dit pas à quelle série elle appartient."
+
+#: connections/entries.py
+msgid "This server has no shelf for that kind of item."
+msgstr "Ce serveur n'a pas d'étagère pour ce genre d'élément."
+
+#: connections/entries.py imports/services.py
+msgid "Logged as watched."
+msgstr "Consigné comme vu."
+
+#: connections/entries.py
+msgid "This was already logged on your account."
+msgstr "Cela était déjà consigné sur votre compte."
+
+#: connections/entries.py
+msgid "You took that viewing back here, so it was left where you put it."
+msgstr ""
+"Vous aviez retiré ce visionnage ici, il a donc été laissé tel que vous "
+"l'avez mis."
+
+#: connections/entries.py
+msgid "This viewing was already recorded from your media server."
+msgstr "Ce visionnage avait déjà été consigné depuis votre serveur multimédia."
+
+#: connections/entries.py
+msgid "Nothing this connection logged for that film is on record."
+msgstr "Cette connexion n'a rien consigné ici pour ce film."
+
+#: connections/entries.py
+msgid "Taken back off your watched films."
+msgstr "Retiré de vos films vus."
+
+#: connections/entries.py
+msgid "Nothing this connection logged for that is on record."
+msgstr "Cette connexion n'a rien consigné ici pour cela."
+
+#: connections/entries.py
+msgid "Taken back off your watched list."
+msgstr "Retiré de votre liste des vus."
+
+#: connections/entries.py
+msgid "There is nothing logged here to put that rating on."
+msgstr "Il n'y a rien de consigné ici sur quoi poser cette note."
+
+#: connections/entries.py
+msgid "You had already graded that here, so your grade stands."
+msgstr "Vous aviez déjà noté cela ici : votre note reste."
+
+#: connections/entries.py imports/services.py
+msgid "Added the rating you had not recorded."
+msgstr "La note qui manquait a été ajoutée."
 
 #: connections/forms.py
 msgid "The address of your server"
@@ -152,72 +218,6 @@ msgstr "imports seulement, pour le moment"
 #: connections/known_services.py
 msgid "Unknown"
 msgstr "Inconnu"
-
-#: connections/marks.py
-msgid "Nothing in this catalogue answers to that film."
-msgstr "Rien dans ce catalogue ne répond à ce film."
-
-#: connections/marks.py
-msgid "Nothing in this catalogue answers to that episode."
-msgstr "Rien dans ce catalogue ne répond à cet épisode."
-
-#: connections/marks.py
-msgid "Nothing in this catalogue answers to that series."
-msgstr "Rien dans ce catalogue ne répond à cette série."
-
-#: connections/marks.py
-msgid "A season on its own does not say which series it belongs to."
-msgstr "Une saison seule ne dit pas à quelle série elle appartient."
-
-#: connections/marks.py
-msgid "This server has no shelf for that kind of item."
-msgstr "Ce serveur n'a pas d'étagère pour ce genre d'élément."
-
-#: connections/marks.py imports/services.py
-msgid "Logged as watched."
-msgstr "Consigné comme vu."
-
-#: connections/marks.py
-msgid "This was already logged on your account."
-msgstr "Cela était déjà consigné sur votre compte."
-
-#: connections/marks.py
-msgid "You took that viewing back here, so it was left where you put it."
-msgstr ""
-"Vous aviez retiré ce visionnage ici, il a donc été laissé tel que vous "
-"l'avez mis."
-
-#: connections/marks.py
-msgid "This viewing was already recorded from your media server."
-msgstr "Ce visionnage avait déjà été consigné depuis votre serveur multimédia."
-
-#: connections/marks.py
-msgid "Nothing this connection logged for that film is on record."
-msgstr "Cette connexion n'a rien consigné ici pour ce film."
-
-#: connections/marks.py
-msgid "Taken back off your watched films."
-msgstr "Retiré de vos films vus."
-
-#: connections/marks.py
-msgid "Nothing this connection logged for that is on record."
-msgstr "Cette connexion n'a rien consigné ici pour cela."
-
-#: connections/marks.py
-msgid "Taken back off your watched list."
-msgstr "Retiré de votre liste des vus."
-
-#: connections/marks.py
-msgid "There is nothing logged here to put that rating on."
-msgstr "Il n'y a rien de consigné ici sur quoi poser cette note."
-
-#: connections/marks.py
-msgid "You had already graded that here, so your grade stands."
-msgstr "Vous aviez déjà noté cela ici : votre note reste."
-
-#: connections/marks.py imports/services.py
-msgid "Added the rating you had not recorded."
-msgstr "La note qui manquait a été ajoutée."
 
 #: connections/models.py
 msgid "Received"
@@ -696,6 +696,16 @@ msgctxt "who may read a post"
 msgid "Mentioned accounts only"
 msgstr "Comptes mentionnés seulement"
 
+#: fedi/templates/fedi/components/answer_request.html
+msgctxt "follow request"
+msgid "Accept"
+msgstr "Accepter"
+
+#: fedi/templates/fedi/components/answer_request.html
+msgctxt "follow request"
+msgid "Refuse"
+msgstr "Refuser"
+
 #: fedi/templates/fedi/components/follow_button.html
 msgid "Following"
 msgstr "Abonné"
@@ -741,18 +751,6 @@ msgstr "Demander à suivre"
 #: fedi/templates/fedi/components/follow_button.html
 msgid "Follow"
 msgstr "S'abonner"
-
-#: fedi/templates/fedi/components/follow_rows.html
-#: notifications/templates/notifications/partials/line.html
-msgctxt "follow request"
-msgid "Accept"
-msgstr "Accepter"
-
-#: fedi/templates/fedi/components/follow_rows.html
-#: notifications/templates/notifications/partials/line.html
-msgctxt "follow request"
-msgid "Refuse"
-msgstr "Refuser"
 
 #: fedi/templates/fedi/components/follow_rows.html
 #, python-format
@@ -928,11 +926,11 @@ msgstr ""
 #: fedi/templates/fedi/remote_profile.html
 msgid ""
 "It hands out only this account's most recent posts, so the counts below are "
-"what has reached this server, and they fill in as the account marks more."
+"what has reached this server, and they fill in as the account logs more."
 msgstr ""
 "Il ne diffuse que les publications les plus récentes de ce compte : les "
 "nombres ci-dessous comptent ce qui nous est parvenu, et se remplissent à "
-"mesure que le compte note d'autres œuvres."
+"mesure que le compte en ajoute d'autres."
 
 #: fedi/templates/fedi/remote_profile.html
 msgid ""
@@ -2519,7 +2517,7 @@ msgid "Nobody has rated this yet."
 msgstr "Personne n'a encore donné de note."
 
 #: moviebuff/templates/moviebuff/components/search_result_rows.html
-msgctxt "search result mark"
+msgctxt "search result shelf"
 msgid "Watched"
 msgstr "Vu"
 
@@ -3421,11 +3419,11 @@ msgstr "Tout voir"
 
 #: notifications/templates/notifications/page.html
 msgid ""
-"Nothing has happened yet. Once people follow you, or answer and mark what "
-"you post, it turns up here."
+"Nothing has happened yet. Once people follow you, or answer, like or boost "
+"what you post, it turns up here."
 msgstr ""
 "Rien ne s'est encore passé. Dès que des gens vous suivront, ou répondront à "
-"vos publications et les marqueront, cela apparaîtra ici."
+"vos publications, les aimeront ou les partageront, cela apparaîtra ici."
 
 #: notifications/templates/notifications/partials/fresh.html
 #, python-format
@@ -3861,9 +3859,9 @@ msgid "Your viewing has been saved."
 msgstr "Votre visionnage a été enregistré."
 
 #: tv/views.py
-msgid "Your mark could not be saved, please check the form."
+msgid "Your viewing could not be saved, please check the form."
 msgstr ""
-"Votre marquage n'a pas pu être enregistré, veuillez vérifier le formulaire."
+"Votre visionnage n'a pas pu être enregistré, veuillez vérifier le formulaire."
 
 #: tv/views.py
 msgid "Marked as a spoiler by its author"
@@ -4228,11 +4226,12 @@ msgstr ""
 #, python-format
 msgid ""
 "This decides who may follow you, not who may read what you post: that is "
-"chosen on each mark, and by default in <a href=\"%(privacy_url)s\">Privacy</"
-"a>."
+"chosen for each thing you watch, rate, review or add to your watchlist, and "
+"by default in <a href=\"%(privacy_url)s\">Privacy</a>."
 msgstr ""
 "Ce réglage décide qui peut vous suivre, pas qui peut lire ce que vous "
-"publiez : cela se choisit sur chaque marque, et par défaut dans <a "
+"publiez : cela se choisit sur chaque visionnage, note, critique ou ajout à "
+"votre liste à voir, et par défaut dans <a "
 "href=\"%(privacy_url)s\">Confidentialité</a>."
 
 #: users/templates/users/settings.html
@@ -4242,14 +4241,15 @@ msgstr "Ce qui sort de ce serveur"
 #: users/templates/users/settings.html
 #, python-format
 msgid ""
-"None of these hides anything here: who may read what you mark is set on each "
-"mark, and by default in <a href=\"%(privacy_url)s\">Privacy</a>. They decide "
-"only what is sent to other servers."
+"None of these hides anything here: who may read what you watch, rate, review "
+"or add to your watchlist is set on each one, and by default in <a "
+"href=\"%(privacy_url)s\">Privacy</a>. They decide only what is sent to other "
+"servers."
 msgstr ""
 "Aucun de ces réglages ne cache quoi que ce soit ici : qui peut lire ce que "
-"vous marquez se règle sur chaque marque, et par défaut dans <a "
-"href=\"%(privacy_url)s\">Confidentialité</a>. Ils décident seulement de ce "
-"qui est envoyé aux autres serveurs."
+"vous regardez, notez, critiquez ou ajoutez à votre liste à voir se règle à "
+"chaque fois, et par défaut dans <a href=\"%(privacy_url)s\">Confidentialité</"
+"a>. Ils décident seulement de ce qui est envoyé aux autres serveurs."
 
 #: users/templates/users/settings.html
 msgid "Kept for when you switch posting back on."
@@ -4282,24 +4282,30 @@ msgstr ""
 "ci-dessus est éteint."
 
 #: users/templates/users/settings.html
-msgid "Who can see what I mark, unless I say otherwise"
-msgstr "Qui voit ce que je marque, sauf si je précise autre chose"
+msgid ""
+"Who can see what I watch, rate, review and add to my watchlist, unless I say "
+"otherwise"
+msgstr ""
+"Qui voit ce que je regarde, note, critique et ajoute à ma liste à voir, sauf "
+"si je précise autre chose"
 
 #: users/templates/users/settings.html
 #, python-format
 msgid ""
-"Used for what you mark in one tap, what you import and what your media "
-"server reports. This decides who may read what you post, not who may follow "
-"you: to choose your followers, the accounts Followers only is for, turn on "
-"<a href=\"%(federation_url)s\">Approve new followers</a> in Federation. "
-"Marks already made keep their own."
+"Used for what you mark watched or add to your watchlist in one tap, what you "
+"import and what your media server reports. This decides who may read what "
+"you post, not who may follow you: to choose your followers, the accounts "
+"Followers only is for, turn on <a href=\"%(federation_url)s\">Approve new "
+"followers</a> in Federation. What you already watched, rated, reviewed or "
+"added keeps its own."
 msgstr ""
-"Utilisé pour ce que vous marquez en un geste, ce que vous importez et ce que "
-"rapporte votre serveur multimédia. Ce réglage décide qui peut lire ce que "
-"vous publiez, pas qui peut vous suivre : pour choisir vos abonnés, ceux pour "
-"qui est « Abonnés seulement », activez <a "
-"href=\"%(federation_url)s\">Approuver les nouveaux abonnés</a> dans "
-"Fédération. Les marques déjà faites gardent le leur."
+"Utilisé pour ce que vous marquez comme vu ou ajoutez à votre liste à voir en "
+"un geste, ce que vous importez et ce que rapporte votre serveur multimédia. "
+"Ce réglage décide qui peut lire ce que vous publiez, pas qui peut vous "
+"suivre : pour choisir vos abonnés, ceux pour qui est « Abonnés seulement », "
+"activez <a href=\"%(federation_url)s\">Approuver les nouveaux abonnés</a> "
+"dans Fédération. Ce que vous avez déjà regardé, noté, critiqué ou ajouté "
+"garde le sien."
 
 #: users/templates/users/user_profile.html
 msgid "Nothing logged yet."

@@ -227,7 +227,7 @@ class TheCorrectionTravelsTests(TestCase):
 
 
 @override_settings(TIME_ZONE="Europe/Paris")
-class MovingAMarkBackTests(TestCase):
+class MovingAViewingBackTests(TestCase):
     """A member who marked a season today, and meant a day a year ago."""
 
     def setUp(self):

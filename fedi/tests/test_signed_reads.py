@@ -160,7 +160,7 @@ class ReadingByASignedGetTests(TestCase):
         self.assertEqual(self.get(likes, BOB).status_code, 200)
         self.assertEqual(self.get(likes, CAROL).status_code, 404)
 
-    def test_a_mark_kept_to_its_author_opens_to_nobody(self):
+    def test_an_entry_kept_to_its_author_opens_to_nobody(self):
         only_me = self.viewing("direct", tmdb_id=2)
 
         self.assertEqual(self.get(self.note_path(only_me), BOB).status_code, 404)

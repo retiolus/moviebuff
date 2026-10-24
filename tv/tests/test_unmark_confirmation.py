@@ -1,7 +1,7 @@
 """An unmark that would destroy something the member wrote asks first.
 
 A bare tick is a fact and comes off in one press. A viewing carrying a grade or a
-review is a deliberate mark, and the sweep takes the words and the note that
+review is a deliberate entry, and the sweep takes the words and the note that
 published them along with it — so that case is asked about, on a page, which is
 also the only way of asking that survives scripting being off.
 """

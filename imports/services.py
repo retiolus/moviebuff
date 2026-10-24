@@ -1,4 +1,4 @@
-"""Reading a file into a proposal, and turning an approved proposal into marks.
+"""Reading a file into a proposal, and turning an approved proposal into entries.
 
 Three steps, and a member between each pair of them:
 
@@ -336,7 +336,7 @@ def apply(job, *, limit=None) -> int:
     marked as written, so a run cut short carries on rather than starting over.
     Returns how many are left after this batch.
 
-    Every write happens as a backfill, so each mark becomes a note the account
+    Every write happens as a backfill, so each entry becomes a note the account
     serves and none of them is delivered — see :mod:`fedi.backfill`.
     """
     _mark(job, ImportJob.APPLYING)

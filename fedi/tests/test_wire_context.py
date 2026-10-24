@@ -1,7 +1,7 @@
 """What a document says it means, wherever this server publishes one.
 
 A property no context defines is a property a peer normalizing the document into
-JSON-LD drops, and everything a mark records travels in properties of ours. The
+JSON-LD drops, and everything an entry records travels in properties of ours. The
 activity used to carry the bare ActivityStreams context while the note inside it
 named a film, a grade and a standing; the note served under its own id declared
 four of those terms and never heard of the other two. One context, shared, is
@@ -76,7 +76,7 @@ class WireContextTests(TestCase):
         self.assertTrue(invented, "the note under test uses no term of ours")
         self.assertEqual(invented - set(context), set())
 
-    def test_a_film_mark_declares_every_term_it_uses(self):
+    def test_a_film_entry_declares_every_term_it_uses(self):
         Watched.objects.create(
             user=self.user,
             movie=self.movie,
@@ -88,7 +88,7 @@ class WireContextTests(TestCase):
 
         self.assertDeclaresWhatItUses(payload["object"], self.vocabulary(payload))
 
-    def test_a_show_mark_declares_every_term_it_uses(self):
+    def test_a_show_entry_declares_every_term_it_uses(self):
         # ``tv`` and ``watchState`` were declared in no context at all: the note
         # said what it was about in words nothing on the wire defined.
         TvWatchlist.objects.create(user=self.user, show=self.show)
@@ -96,7 +96,7 @@ class WireContextTests(TestCase):
 
         self.assertDeclaresWhatItUses(payload["object"], self.vocabulary(payload))
 
-    def test_the_mark_itself_is_declared(self):
+    def test_the_entry_itself_is_declared(self):
         TvWatchlist.objects.create(user=self.user, show=self.show)
         context = self.vocabulary(self.last_activity())
 

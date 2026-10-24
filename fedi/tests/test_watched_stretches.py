@@ -25,14 +25,14 @@ from tv.models import TvSeason, TvShow
 
 def tv_note(watched=None, *, state="progress", level="season", season_number=1):
     """Return the Note a peer publishes for an evening spent on a season."""
-    mark = {"type": level, "tmdb_id": 95396, "season_number": season_number}
+    entry = {"type": level, "tmdb_id": 95396, "season_number": season_number}
     if watched is not None:
-        mark["watched"] = watched
+        entry["watched"] = watched
     return {
         "id": "https://peer.example/notes/1",
         "type": "Note",
         "content": "Watched episodes 1 and 2 of Severance.",
-        "tv": mark,
+        "tv": entry,
         "tag": [
             {
                 "type": "TVSeason" if level == "season" else "TVShow",
@@ -186,7 +186,7 @@ class CardTests(TestCase):
         self.assertEqual(card["details"]["episode_spans"], [])
         self.assertEqual(card["details"]["episodes_watched"], 4)
 
-    def test_a_mark_that_covers_no_evening_says_nothing_of_episodes(self):
+    def test_an_entry_that_covers_no_evening_says_nothing_of_episodes(self):
         card = build_card(tv_note())
         self.assertEqual(card["details"]["episode_spans"], [])
         self.assertIsNone(card["details"]["episodes_watched"])
@@ -229,7 +229,7 @@ class SentenceTests(TestCase):
         )
         self.assertIn("watched 4 episodes", said)
 
-    def test_a_mark_that_covers_no_evening_speaks_as_it_always_did(self):
+    def test_an_entry_that_covers_no_evening_speaks_as_it_always_did(self):
         # A standing changed by hand, and every note published before the field
         # existed.
         self.assertIn("is watching a season", self.said(tv_note()))

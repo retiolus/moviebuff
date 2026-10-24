@@ -818,7 +818,7 @@ def _more_to_come(container) -> bool:
 def quick_watch(user, subject, *, source=SOURCE_MANUAL, source_ref=""):
     """Log a viewing of ``subject`` dated now, unless the member has one already.
 
-    The fast path for ticking off an episode. Like the movie page's one-tap mark,
+    The fast path for ticking off an episode. Like the movie page's one-tap viewing,
     it does not stack a second row on a subject already logged — the log form is
     where a rewatch or an edit goes.
 
@@ -1120,7 +1120,7 @@ def has_aired(subject) -> bool:
 def released_episodes_under(subject):
     """Every episode of a container that has come out, in airing order.
 
-    What a mark made at the season or the series level ticks off underneath it. An
+    What a viewing logged at the season or the series level ticks off underneath it. An
     episode with no air date counts as out — the catalogue lists it, so somebody
     could have seen it — while one dated ahead of today never does.
     """
@@ -1153,7 +1153,7 @@ def set_watched(
     """Mark ``subject`` watched: one viewing federates, its episodes tick off quietly.
 
     The movie shape carried up the tree. The subject-level :class:`TvWatch` is the
-    single mark that leaves this server — the analogue of a film's ``Watched``,
+    single viewing that leaves this server — the analogue of a film's ``Watched``,
     holding the date, the grade and the review — while the episodes under it are
     ticked off without a note each. A season binged in one sitting travels as one
     activity, not one per episode; progress still reads from the episode rows, so
@@ -1175,7 +1175,7 @@ def set_watched(
     one.
     """
     watched_date = watched_date or timezone.now()
-    # What the member chose for the mark goes for everything the mark writes:
+    # What the member chose for the viewing goes for everything the viewing writes:
     # episodes ticked under an "only me" season are not public ticks.
     held = _subject_watch(user, subject)
     chosen = visibility or (held.visibility if held is not None else default_for(user))
@@ -1185,7 +1185,7 @@ def set_watched(
     # note the viewing raises reads it: a season still coming out travels as "as
     # far as I have got" rather than as "finished", and it can only say so if the
     # count has already been taken. An episode carries no standing in the
-    # interface — its viewing is the mark — and a member who has already put this
+    # interface — its viewing is the whole entry — and a member who has already put this
     # somewhere themselves is left there when this is only filling in.
     if not isinstance(subject, TvEpisode) and not (fill_only and _already_tracked(user, subject)):
         if not fill_only:
@@ -1237,8 +1237,8 @@ def speaks_on_its_own(watch: TvWatch) -> bool:
     return watch.session_id is not None and watch.visibility != watch.session.visibility
 
 
-def restamp_the_sweep(user: AbstractBaseUser, mark: TvWatch | None) -> None:
-    """Give what a mark swept in the mark's own visibility, and recount.
+def restamp_the_sweep(user: AbstractBaseUser, viewing: TvWatch | None) -> None:
+    """Give what a viewing swept in the viewing's own visibility, and recount.
 
     A season set to "only me" after the fact takes its episodes with it — the bare
     ticks it wrote, and the "watched" it declared over them, which rides with the
@@ -1246,33 +1246,33 @@ def restamp_the_sweep(user: AbstractBaseUser, mark: TvWatch | None) -> None:
     follows. An episode that published a note of its own keeps its audience: it
     can only change it with a ``Delete``, and nobody asked it to.
     """
-    if mark is None or mark.episode_id is not None or mark.subject is None:
+    if viewing is None or viewing.episode_id is not None or viewing.subject is None:
         return
     TvProgress.objects.live().filter(
         user=user,
         derived=False,
         state=TvProgress.WATCHED,
         activity__isnull=True,
-        **{container_field(mark.subject): mark.subject},
-    ).exclude(visibility=mark.visibility).update(visibility=mark.visibility)
+        **{container_field(viewing.subject): viewing.subject},
+    ).exclude(visibility=viewing.visibility).update(visibility=viewing.visibility)
     moved = (
         TvWatch.objects.filter(
             user=user,
-            swept_by=mark,
+            swept_by=viewing,
             session__isnull=True,
             rating__isnull=True,
             review="",
             activity__isnull=True,
         )
-        .exclude(visibility=mark.visibility)
-        .update(visibility=mark.visibility)
+        .exclude(visibility=viewing.visibility)
+        .update(visibility=viewing.visibility)
     )
     if moved:
-        recompute_progress(user, mark.subject)
+        recompute_progress(user, viewing.subject)
 
 
-def _record_the_sweep(user, mark, episodes) -> None:
-    """Point every episode this mark swept in back at the mark that wrote it.
+def _record_the_sweep(user, viewing, episodes) -> None:
+    """Point every episode this viewing swept in back at the viewing that wrote it.
 
     What lets a history draw one line for a season marked whole rather than
     eleven. Only the bare ones: a viewing somebody graded or reviewed, one already
@@ -1282,7 +1282,7 @@ def _record_the_sweep(user, mark, episodes) -> None:
     them that way.
     """
     episodes = list(episodes)
-    if not episodes or mark is None or mark.episode_id is not None:
+    if not episodes or viewing is None or viewing.episode_id is not None:
         return
     TvWatch.objects.filter(
         user=user,
@@ -1292,7 +1292,7 @@ def _record_the_sweep(user, mark, episodes) -> None:
         rating__isnull=True,
         review="",
         activity__isnull=True,
-    ).update(swept_by=mark)
+    ).update(swept_by=viewing)
 
 
 def _already_tracked(user, subject) -> bool:
@@ -1308,7 +1308,7 @@ def unmark_watched(user, subject, *, forget=False):
     Taking back "watched" at the level that published it stops the viewing
     counting anywhere — the progress bar, the roll-up, the averages — and the
     plain episode ticks under it go too, except a viewing a member graded or
-    reviewed on its own, which was a deliberate mark and not part of the sweep.
+    reviewed on its own, which was deliberate and not part of the sweep.
     The shelf standing is cleared with it. Clearing a child instead never lands
     here: that only drops a silent tick, so the parent's note is left untouched.
 
@@ -1370,7 +1370,7 @@ def _redate_if_finished(user, subject) -> None:
     if finished is None or finished <= entry.watched_date:
         return
     # Saved whole rather than through update_fields: the note that carries this
-    # mark is rewritten by the receiver on the way out, and it reads the row.
+    # viewing is rewritten by the receiver on the way out, and it reads the row.
     entry.watched_date = finished
     entry.save()
 
@@ -1440,7 +1440,7 @@ def _tick_episodes(user, episodes, watched_date, *, source=SOURCE_MANUAL, visibi
     episodes ticked at once raise no hundred activities. An episode already logged
     is left alone rather than stacked, the way :func:`quick_watch` treats one.
 
-    Where the mark above came from is carried down, so that a member's history
+    Where the viewing above came from is carried down, so that a member's history
     says a media server wrote these rather than claiming they typed them, and so
     that whatever wrote them can find them again to take them back. The reference
     is not carried with it: that names one item on the far side, one viewing of
@@ -1507,13 +1507,13 @@ def clear_ticks_from(user, subject, source):
     """Drop only the plain ticks one source swept in below a show or a season.
 
     What a connection takes back is what it wrote, and never what the member did.
-    A mark arriving from their media server carries its own name down onto every
+    A viewing arriving from their media server carries its own name down onto every
     episode it ticks off, so the rows it is answerable for can be told from the
     ones somebody sat and ticked here — which is the difference between undoing
     an unwatch on the far side and quietly erasing an evening of theirs.
 
     A tick with a reference on it is not part of any sweep either, whoever wrote
-    it. A sweep names the mark above and leaves the episodes below it unnamed —
+    it. A sweep names the viewing above and leaves the episodes below it unnamed —
     one reference names one item on the far side, and twenty of them cannot share
     it — so an episode carrying one of its own is an episode that was watched and
     reported in its own right. Somebody unmarking a series months later is not
@@ -1523,7 +1523,7 @@ def clear_ticks_from(user, subject, source):
 
 
 def _subject_watch(user, subject):
-    """Return the viewing that carries a subject's mark: a graded or reviewed one first."""
+    """Return the viewing that speaks for a subject: a graded or reviewed one first."""
     entries = TvWatch.objects.filter(user=user, **{subject_field(subject): subject})
     return entries.exclude(rating__isnull=True, review="").first() or entries.first()
 
@@ -1539,7 +1539,7 @@ def _upsert_subject_watch(
     fill_only=False,
     visibility=None,
 ):
-    """Create or update the one viewing that carries a subject's federated mark.
+    """Create or update the one viewing that federates on a subject's behalf.
 
     ``visibility`` is what the member chose, if they chose; a new viewing that
     names none takes their default, and an existing one keeps its own.
@@ -1568,16 +1568,16 @@ def _upsert_subject_watch(
     return entry
 
 
-def _carry_the_sweep(user, mark) -> None:
-    """Move the ticks a mark swept in to the day the mark now says.
+def _carry_the_sweep(user, viewing) -> None:
+    """Move the ticks a viewing swept in to the day the viewing now says.
 
     A member correcting the day they finished a season is correcting one claim,
     not twenty-four. The episodes underneath were never dated by them: they were
-    swept in by this mark and have only ever carried its word, so they follow it
+    swept in by this viewing and have only ever carried its word, so they follow it
     when it moves.
 
     Left behind, they also undid the correction on the spot.
-    :func:`carry_completion_up` reads the latest of them and drags the mark up to
+    :func:`carry_completion_up` reads the latest of them and drags the viewing up to
     it, so a member setting an earlier day watched the old one come straight
     back, in the same request, with nothing said about it.
 
@@ -1587,10 +1587,10 @@ def _carry_the_sweep(user, mark) -> None:
     which is the case this function has to leave alone.
     """
     # Bare as it is now, not as it was when the sweep ran: a tick swept in blank
-    # and graded afterwards keeps its link to the mark, and moving it would take
+    # and graded afterwards keeps its link to the viewing, and moving it would take
     # a day away from somebody who had since made that episode their own.
-    swept = TvWatch.objects.filter(user=user, swept_by=mark, rating__isnull=True, review="")
-    swept.exclude(watched_date=mark.watched_date).update(watched_date=mark.watched_date)
+    swept = TvWatch.objects.filter(user=user, swept_by=viewing, rating__isnull=True, review="")
+    swept.exclude(watched_date=viewing.watched_date).update(watched_date=viewing.watched_date)
 
 
 def tv_rating_strip(subject, level):

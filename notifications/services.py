@@ -126,7 +126,7 @@ def excerpt(html: str | None) -> str:
 def subject_of(obj: dict) -> tuple[str, str]:
     """Return what a note is about and where it is read, without resolving it.
 
-    Read off the note's own ``tag``, which every mark this server publishes
+    Read off the note's own ``tag``, which every entry this server publishes
     carries, so naming what was liked never turns into a catalogue lookup — and
     never into a fetch, since a like is put on a post from inside a request.
     """
@@ -275,20 +275,20 @@ def follow_accepted(user, actor: dict) -> Notification | None:
     )
 
 
-# The verb a mark travels as, and the kind of line it raises here. Both roads
+# The verb a reaction travels as, and the kind of line it raises here. Both roads
 # in — a peer's Like off the inbox, and one of ours put on from a page — name it
 # the way ActivityStreams does, so the translation happens once, here.
-KIND_OF_MARK = {"Like": Notification.LIKE, "Announce": Notification.BOOST}
+KIND_OF_REACTION = {"Like": Notification.LIKE, "Announce": Notification.BOOST}
 
 
-def marked(ap_type: str, note_id: str, actor: dict, ap_id: str) -> Notification | None:
+def reacted(ap_type: str, note_id: str, actor: dict, ap_id: str) -> Notification | None:
     """A post of ours was liked or passed on.
 
     Whose post it is comes from the activity that published it, which is the
     only place that knows: a note IRI says which server holds it and nothing
     about who wrote it.
     """
-    kind = KIND_OF_MARK.get(ap_type)
+    kind = KIND_OF_REACTION.get(ap_type)
     activity = local_note_activity(note_id) if kind else None
     if activity is None:
         return None
@@ -383,8 +383,8 @@ def forget_event(ap_id: str, *, by: str = "") -> int:
     ``by`` narrows it to what one account raised, and is how a caller acting on
     a peer's word says whose word it is: a signed ``Delete`` proves who sent it
     and nothing about what they are entitled to delete. Left out where the
-    caller has already established that — a member taking back their own mark,
-    a reply whose author has been checked.
+    caller has already established that — a member taking back their own like
+    or boost, a reply whose author has been checked.
     """
     if not ap_id:
         return 0

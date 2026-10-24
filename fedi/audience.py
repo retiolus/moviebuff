@@ -69,11 +69,11 @@ UNLISTED = "unlisted"
 
 
 class Visibility(models.TextChoices):
-    """Who may read a post of ours, or the mark it carries, in Mastodon's four degrees.
+    """Who may read a post of ours, or the entry it carries, in Mastodon's four degrees.
 
     Public is on every timeline; unlisted is public kept off them; followers is
     for the accounts that follow its author; direct is for the accounts it
-    names — and a mark names nobody, so a direct one is its author's alone and
+    names — and an entry names nobody, so a direct one is its author's alone and
     never leaves this server.
     """
 
@@ -88,9 +88,9 @@ OPEN_VISIBILITIES = (Visibility.PUBLIC, Visibility.UNLISTED)
 
 
 def visibility_field() -> models.CharField:
-    """The column a mark keeps who may read it in.
+    """The column an entry keeps who may read it in.
 
-    Public unless its author says otherwise: a mark held before there was a choice
+    Public unless its author says otherwise: an entry held before there was a choice
     was published to everyone, and the database default says the same of it.
     """
     return models.CharField(
@@ -102,7 +102,7 @@ def visibility_field() -> models.CharField:
 
 
 def known_visibility(prefix: str) -> models.CheckConstraint:
-    """The constraint that keeps a mark's visibility to the four degrees."""
+    """The constraint that keeps an entry's visibility to the four degrees."""
     return models.CheckConstraint(
         condition=models.Q(visibility__in=Visibility.values), name=f"{prefix}_known_visibility"
     )
@@ -261,7 +261,7 @@ def reach_of(audience: str, *, listed: bool) -> str:
     return audience
 
 
-# How a post naming nobody is labelled: a direct mark is its author's alone.
+# How a post naming nobody is labelled: a direct entry is its author's alone.
 ONLY_ME = "only_me"
 
 

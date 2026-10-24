@@ -81,7 +81,7 @@ def _known_here(spellings: list[str]):
     """Return the title one of those addresses already names on this server.
 
     Our own page for it, or an address a peer's page was paired with the last
-    time one of its marks came through. Both are settled without asking anybody
+    time one of its entries came through. Both are settled without asking anybody
     anything.
     """
     for url in spellings:
@@ -133,8 +133,8 @@ def _asked_for(spellings: list[str]):
     """Return the title standing at that address, according to its own server.
 
     A catalogue describes what it holds in the same document a MovieBuff server
-    reads a peer's mark against, so the answer is resolved through exactly the
-    path a mark arriving from that catalogue would take — the addresses it lists
+    reads a peer's entry against, so the answer is resolved through exactly the
+    path an entry arriving from that catalogue would take — the addresses it lists
     for the same work, and the numbers legible in them.
 
     A catalogue holds more kinds of thing than this one does — books, records,

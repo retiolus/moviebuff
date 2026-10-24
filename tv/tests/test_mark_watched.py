@@ -54,7 +54,7 @@ class MarkWatchedViewTests(TestCase):
         self.assertFalse(TvWatch.objects.filter(user=self.user, episode=special_episode).exists())
         self.assertEqual(progress_state(self.user, self.show), "watched")
 
-    def test_unmarking_removes_the_mark_and_its_ticks(self):
+    def test_unmarking_removes_the_viewing_and_its_ticks(self):
         self._mark_season([self.e1, self.e2])
         response = self.client.post(reverse("tv_unmark_watched", args=["season", self.season.id]))
         self.assertRedirects(response, self.season.get_absolute_url())

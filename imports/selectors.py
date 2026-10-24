@@ -1,6 +1,6 @@
 """Read queries over an import, and the shape the review page is drawn from.
 
-The page has one job: let somebody look at six hundred proposed marks and agree
+The page has one job: let somebody look at six hundred proposed entries and agree
 to them without reading six hundred lines. It does that by splitting the list in
 two — what still needs a decision first, what is ready underneath — and, inside
 each half, by putting a series' seasons under the series instead of scattering

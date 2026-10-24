@@ -175,7 +175,7 @@ class OutboxBackfillTests(TestCase):
         self.assertEqual(actor.outbox_cursor, "")
 
     def test_it_picks_up_what_an_account_posted_since(self):
-        # No delivery ever reaches this server for a mark an import wrote, so
+        # No delivery ever reaches this server for an entry an import wrote, so
         # looking at the profile is the only thing that can find it.
         self._sync([note_activity(1)])
         result, _ = self._sync([note_activity(2), note_activity(1)])
@@ -203,7 +203,7 @@ class OutboxBackfillTests(TestCase):
             self._sync_pages(first)
         self.assertTrue(FediRemoteActor.objects.get(id=ACTOR_ID).outbox_complete)
 
-        # The import pushed two pages of new marks above the one already stored.
+        # The import pushed two pages of new entries above the one already stored.
         grown = [
             ([note_activity(10)], "page=2"),
             ([note_activity(11)], "page=3"),
@@ -230,7 +230,7 @@ class OutboxBackfillTests(TestCase):
             self._sync_pages(first)
         self.assertTrue(FediRemoteActor.objects.get(id=ACTOR_ID).outbox_complete)
 
-        # An import writes three pages of marks above the one already stored.
+        # An import writes three pages of entries above the one already stored.
         grown = [
             ([note_activity(10)], "page=2"),
             ([note_activity(11)], "page=3"),

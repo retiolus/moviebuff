@@ -2,8 +2,8 @@
 
 A film's page has always shown two figures — what members gave it, and what
 accounts on other servers did — and a series' page showed only the first. The
-marks were stored, listed under "from other servers", and averaged nowhere: a
-grade from a peer counted for nothing the moment it was about a show.
+peers' entries were stored, listed under "from other servers", and averaged
+nowhere: a grade from a peer counted for nothing the moment it was about a show.
 """
 
 from datetime import UTC, datetime
@@ -33,7 +33,7 @@ class RemoteRatingTests(TestCase):
             id="https://peer.example/users/ana", username="ana", host="peer.example"
         )
 
-    def mark(self, actor, subject_field, subject, rating, *, day=18, ap_id=None):
+    def grade(self, actor, subject_field, subject, rating, *, day=18, ap_id=None):
         return FediRemoteTvReview.objects.create(
             audience="public",
             ap_id=ap_id or f"https://{actor.host}/notes/{FediRemoteTvReview.objects.count() + 1}",
@@ -45,47 +45,47 @@ class RemoteRatingTests(TestCase):
         )
 
     def test_a_peers_grade_counts(self):
-        self.mark(self.bob, "show", self.show, 4.0)
+        self.grade(self.bob, "show", self.show, 4.0)
 
         self.assertEqual(remote_rating(self.show), (4.0, 1))
 
     def test_two_accounts_are_averaged(self):
-        self.mark(self.bob, "show", self.show, 4.0)
-        self.mark(self.ana, "show", self.show, 3.0)
+        self.grade(self.bob, "show", self.show, 4.0)
+        self.grade(self.ana, "show", self.show, 3.0)
 
         self.assertEqual(remote_rating(self.show), (3.5, 2))
 
-    def test_an_account_that_marked_it_twice_counts_once(self):
-        self.mark(self.bob, "show", self.show, 2.0, day=17)
-        self.mark(self.bob, "show", self.show, 5.0, day=19)
+    def test_an_account_that_graded_it_twice_counts_once(self):
+        self.grade(self.bob, "show", self.show, 2.0, day=17)
+        self.grade(self.bob, "show", self.show, 5.0, day=19)
 
         self.assertEqual(remote_rating(self.show), (5.0, 1))
 
-    def test_a_mark_saying_when_beats_one_that_says_nothing(self):
-        # A NULL wins a plain descending order, which would have an undated mark
+    def test_a_grade_saying_when_beats_one_that_says_nothing(self):
+        # A NULL wins a plain descending order, which would have an undated grade
         # stand for an account's latest word on a show.
-        old = self.mark(self.bob, "show", self.show, 1.0)
+        old = self.grade(self.bob, "show", self.show, 1.0)
         old.published = None
         old.save(update_fields=["published"])
-        self.mark(self.bob, "show", self.show, 4.0, day=15)
+        self.grade(self.bob, "show", self.show, 4.0, day=15)
 
         self.assertEqual(remote_rating(self.show), (4.0, 1))
 
     def test_a_grade_given_a_season_folds_into_the_show(self):
         # As a member's does: the two lines a page shows are the same
         # measurement of two populations.
-        self.mark(self.bob, "season", self.season, 5.0)
+        self.grade(self.bob, "season", self.season, 5.0)
 
         self.assertEqual(remote_rating(self.show), (5.0, 1))
         self.assertEqual(remote_rating(self.season), (5.0, 1))
 
     def test_an_episode_counts_towards_its_season_and_its_show(self):
-        self.mark(self.bob, "episode", self.episode, 3.0)
+        self.grade(self.bob, "episode", self.episode, 3.0)
 
         self.assertEqual(remote_rating(self.season), (3.0, 1))
         self.assertEqual(remote_rating(self.show), (3.0, 1))
 
-    def test_a_shelf_mark_with_no_grade_is_not_a_grade(self):
+    def test_a_watchlist_entry_with_no_grade_is_not_a_grade(self):
         FediRemoteTvReview.objects.create(
             audience="public",
             ap_id="https://catalogue.example/notes/9",

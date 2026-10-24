@@ -1,7 +1,7 @@
-"""Migration tv.0027 gives a peer's TV mark the audience of the post that stands.
+"""Migration tv.0027 gives a peer's TV entry the audience of the post that stands.
 
-tv.0024 filled the column from whichever of a note's posts it met first, so a
-mark whose note was later narrowed by an edit stayed public.
+tv.0024 filled the column from whichever of a note's posts it met first, so an
+entry whose note was later narrowed by an edit stayed public.
 """
 
 import importlib
@@ -22,7 +22,7 @@ settle = importlib.import_module(
 ).settle
 
 
-class SettleWhomPeerMarksAreForTests(TestCase):
+class SettleWhomPeerEntriesAreForTests(TestCase):
     def setUp(self):
         self.peer = FediRemoteActor.objects.create(id=PEER, username="bob", host="peer.example")
 
@@ -40,10 +40,10 @@ class SettleWhomPeerMarksAreForTests(TestCase):
             },
         )
 
-    def test_a_mark_takes_the_audience_of_the_post_that_stands(self):
+    def test_an_entry_takes_the_audience_of_the_post_that_stands(self):
         self.post(f"{PEER}/act/1", "Create", to=[PUBLIC])
         self.post(f"{PEER}/act/2", "Update", to=[FOLLOWERS])
-        mark = FediRemoteTvReview.objects.create(
+        entry = FediRemoteTvReview.objects.create(
             ap_id=NOTE,
             remote_actor=self.peer,
             show=TvShow.objects.create(tmdb_id=1, title="Severance"),
@@ -53,11 +53,11 @@ class SettleWhomPeerMarksAreForTests(TestCase):
 
         settle(apps, None)
 
-        mark.refresh_from_db()
-        self.assertEqual(mark.audience, "followers")
+        entry.refresh_from_db()
+        self.assertEqual(entry.audience, "followers")
 
-    def test_a_mark_whose_post_is_not_held_is_left_as_it_was(self):
-        mark = FediRemoteTvReview.objects.create(
+    def test_an_entry_whose_post_is_not_held_is_left_as_it_was(self):
+        entry = FediRemoteTvReview.objects.create(
             ap_id=f"{PEER}/notes/gone",
             remote_actor=self.peer,
             show=TvShow.objects.create(tmdb_id=2, title="Dark"),
@@ -67,5 +67,5 @@ class SettleWhomPeerMarksAreForTests(TestCase):
 
         settle(apps, None)
 
-        mark.refresh_from_db()
-        self.assertEqual(mark.audience, "public")
+        entry.refresh_from_db()
+        self.assertEqual(entry.audience, "public")

@@ -31,12 +31,12 @@ ingesting the title into the local catalogue the first time it is opened.
                 {% comment %}What the reader has already done with it, in the words
                 their own shelves use. Words and not only a glyph: a check mark
                 alone says nothing to whoever cannot see it.{% endcomment %}
-                {% if 'watched' in card.marks %}
-                    <span class="badge rounded-pill text-bg-success align-middle ms-1"><i class="bi bi-check2 me-1" aria-hidden="true"></i>{% translate "Watched" context "search result mark" %}</span>
-                {% elif 'watching' in card.marks %}
+                {% if 'watched' in card.shelves %}
+                    <span class="badge rounded-pill text-bg-success align-middle ms-1"><i class="bi bi-check2 me-1" aria-hidden="true"></i>{% translate "Watched" context "search result shelf" %}</span>
+                {% elif 'watching' in card.shelves %}
                     <span class="badge rounded-pill text-bg-info align-middle ms-1"><i class="bi bi-play me-1" aria-hidden="true"></i>{% translate "Watching" %}</span>
                 {% endif %}
-                {% if 'watchlist' in card.marks %}
+                {% if 'watchlist' in card.shelves %}
                     <span class="badge rounded-pill text-bg-warning align-middle ms-1"><i class="bi bi-bookmark me-1" aria-hidden="true"></i>{% translate "In your watchlist" %}</span>
                 {% endif %}
             </h2>

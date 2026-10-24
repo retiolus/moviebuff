@@ -5,9 +5,10 @@ keep a watchlist — and follow the people whose taste you trust, wherever their
 account happens to live.
 
 MovieBuff speaks [ActivityPub](https://www.w3.org/TR/activitypub/): an account
-here can be followed from Mastodon, and the marks it publishes are written in a
-vocabulary catalogue servers such as [NeoDB](https://neodb.social) already read.
-A viewing logged here is an ordinary post — it travels, and it stays yours.
+here can be followed from Mastodon, and the viewings, grades, reviews and
+watchlist entries it publishes are written in a vocabulary catalogue servers
+such as [NeoDB](https://neodb.social) already read. A viewing logged here is an
+ordinary post — it travels, and it stays yours.
 
 > **In continuous development.** MovieBuff is written in the open, one feature at
 > a time, against a live instance. There is no release, no version number and no
@@ -47,7 +48,7 @@ A viewing logged here is an ordinary post — it travels, and it stays yours.
   series and opens the series; the chip beside it says which season or which
   episode and opens that; the badge says how the series is going, because the
   title is what it sits next to — an episode of a show still running is not a
-  show somebody finished. The shelf that mark files the series on says the same
+  show somebody finished. The shelf that viewing files the series on says the same
   thing: an evening spent on a run still going puts it among what somebody is
   watching, on their page here exactly as on their page at home.
 - **A calendar of what is coming.** A tab on your own library, and the one
@@ -185,16 +186,16 @@ it. Every fetch this server makes is signed, by its own actor at `/actor`
 made for one member; a GET signed by an account a post is for reads it, checked
 against a key already held, never fetched while the request waits.
 
-Every mark — a viewing, its grade and review, a watchlist entry, films and
-series alike — and every answer has one of four visibilities, Mastodon's own:
-public, unlisted, followers only, and direct (for a mark, which names nobody:
-only me). It is chosen in the form that writes it, and a mark made in one tap,
+Every entry — a viewing, its grade and review, a place on the watchlist, films
+and series alike — and every answer has one of four visibilities, Mastodon's own:
+public, unlisted, followers only, and direct (for an entry, which names nobody:
+only me). It is chosen in the form that writes it, and an entry made in one tap,
 imported or reported by a media server takes the account's default, set in
 Settings › Privacy. The note it publishes is addressed and delivered that way;
 the profile, the shelves, a title's reviews and the accounts-you-follow block
 show it only to whoever may read it; a title's average counts only public and
 unlisted grades; and a note for fewer than everyone is served only to them —
-never to an unsigned request. Changing a mark's visibility withdraws its note and
+never to an unsigned request. Changing an entry's visibility withdraws its note and
 publishes a new one. An answer reaches no wider than what it answers.
 
 A member can approve their followers (`manuallyApprovesFollowers`): a Follow
@@ -204,8 +205,8 @@ followers already there stay. A follower can be removed, which sends their
 server a `Reject`. Following an account elsewhere that approves its own reads
 as a request to follow.
 
-A mark ends on hashtags (`#Movie`, `#TV`, `#Watched`, `#Rated`), declared in the
-note's `tag` array and linked to `/tags/<word>` here. That page lists what is
+An entry's note ends on hashtags (`#Movie`, `#TV`, `#Watched`, `#Rated`), declared
+in its `tag` array and linked to `/tags/<word>` here. That page lists what is
 filed under the word: this server's public posts, and what other servers sent
 under it about a film or a series.
 
@@ -217,7 +218,7 @@ to, but on no feed of strangers and no tag page, and its page asks search
 engines not to index it.
 
 Outside the feeds too, what a peer wrote is shown to whoever it was written
-for: a post, an answer, a review or a mark written for its author's followers
+for: a post, an answer, a viewing or a review written for its author's followers
 is read by a member who follows them (or whom it names), never by a guest, and
 never counted in a title's average; a direct one only by the accounts it names,
 and never in a title's block of accounts you follow. Nothing narrower than
@@ -231,7 +232,7 @@ Titles, summaries, seasons and episodes are shown in the reader's language
 when TMDB translates them; what a note carries to other servers does not
 change with who reads the page.
 
-Two servers agree on what a film *is* through the identifiers a mark carries and
+Two servers agree on what a film *is* through the identifiers an entry carries and
 the catalogue addresses a title has already been paired with — never by reading
 an id out of a foreign URL. Interoperability is treated as part of the product:
 a change that breaks it is a broken change, even when the local interface is

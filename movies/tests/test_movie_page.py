@@ -184,7 +184,7 @@ class MoviePageTests(TestCase):
 
     def test_a_peer_s_review_is_kept_apart_from_the_members(self):
         # Two kinds of row read as one kind here and as two on a series' page.
-        # A mark written elsewhere carries a handle, is answerable elsewhere and
+        # A review written elsewhere carries a handle, is answerable elsewhere and
         # ends on a link back out; it gets the section that says so.
         actor = FediRemoteActor.objects.create(
             id="https://peer.example/users/carol",

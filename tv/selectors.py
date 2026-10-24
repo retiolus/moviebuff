@@ -284,8 +284,8 @@ def subject_history(subject, user):
     lines on the one that matters most.
 
     What it lists is **gestures**, not writes. Ticking an episode inside a run is
-    not a gesture of its own — the run is — and the episodes swept in by a mark on
-    a season are that mark, not ten more things that happened. Both are folded into
+    not a gesture of its own — the run is — and the episodes swept in by a viewing of
+    a season are that viewing, not ten more things that happened. Both are folded into
     the row that caused them, where they can be opened but do not drown the page:
     a series marked whole would otherwise draw two hundred lines and bury the two
     that mean anything. A standing the count wrote is not a gesture either, and
@@ -297,7 +297,7 @@ def subject_history(subject, user):
     # The history is the one reader that wants a viewing the member took back:
     # everywhere else forgetting it is the point. See moviebuff.shelf_rows.
     in_scope = {entry.pk for entry in TvWatch.all_viewings.filter(_under(subject), user=user)}
-    folded_into, run_ticks, mark_ticks = _folded_ticks(subject, user, in_scope)
+    folded_into, run_ticks, swept_ticks = _folded_ticks(subject, user, in_scope)
 
     for entry in TvWatch.all_viewings.filter(_under(subject), user=user).select_related(
         "show", "season", "season__show", "episode", "episode__season"
@@ -314,7 +314,7 @@ def subject_history(subject, user):
                 state=TvProgress.WATCHED,
                 rating=entry.rating,
                 review=entry.review,
-                children=_tick_rows(mark_ticks.get(entry.pk, [])),
+                children=_tick_rows(swept_ticks.get(entry.pk, [])),
             )
         )
 
@@ -390,20 +390,20 @@ def _folded_ticks(subject, user, in_scope):
     """Work out which episode viewings belong to a row above them, and to which.
 
     Two kinds fold, and each is folded by a column rather than by a resemblance. A
-    tick inside a run belongs to the run. A tick swept in by a mark on the season
-    or the series above it belongs to that mark. A tick answering to neither — an
+    tick inside a run belongs to the run. A tick swept in by a viewing of the season
+    or the series above it belongs to that viewing. A tick answering to neither — an
     imported one, say — is somebody's own record of one episode and keeps its row,
     and so does any tick they graded or reviewed, whatever wrote it.
 
     Returns the tick ids that are spoken for, the ticks each run holds, and the
-    ticks each mark swept.
+    ticks each viewing swept.
     """
     ticks = (
         TvWatch.objects.filter(_under(subject), user=user, episode__isnull=False)
         .select_related("episode", "episode__season")
         .order_by("watched_date", "pk")
     )
-    run_ticks, mark_ticks, folded_into = {}, {}, set()
+    run_ticks, swept_ticks, folded_into = {}, {}, set()
     for tick in ticks:
         # Grading or reviewing an episode is a gesture about that episode, so it
         # keeps its row whatever swept it in or ran it off. Stated once here
@@ -413,15 +413,15 @@ def _folded_ticks(subject, user, in_scope):
         if tick.session_id:
             run_ticks.setdefault(tick.session_id, []).append(tick)
         elif tick.swept_by_id and tick.swept_by_id in in_scope:
-            mark_ticks.setdefault(tick.swept_by_id, []).append(tick)
+            swept_ticks.setdefault(tick.swept_by_id, []).append(tick)
         else:
-            # Folded into a gesture this page cannot draw — a season's mark, read
+            # Folded into a gesture this page cannot draw — a season's viewing, read
             # from the episode's own page — so it stands for itself here. It used
             # to be folded away regardless, which left an episode swept in by a
-            # season mark with no history at all.
+            # season's viewing with no history at all.
             continue
         folded_into.add(tick.pk)
-    return folded_into, run_ticks, mark_ticks
+    return folded_into, run_ticks, swept_ticks
 
 
 def _within(page, subject):
@@ -845,8 +845,8 @@ def _ticked(user, seasons):
 def _claimed_whole_on(user, subject):
     """Return the day the member's word puts the whole of ``subject`` behind them.
 
-    Not simply the day a viewing was filed on it. Every mark writes one — it is
-    what federates — including the mark that carries a picker, and somebody who
+    Not simply the day a viewing was filed on it. Marking it watched always writes
+    one — it is what federates — even through the picker, and somebody who
     ticks the first thirteen seasons of a twenty-two season series in one save
     answered the boxes in front of them; they did not declare the series finished.
     Read as a claim on the whole, that viewing filled the bar to four hundred of
@@ -855,7 +855,7 @@ def _claimed_whole_on(user, subject):
 
     The standing is the word. It says watched when the member typed it — a series
     logged from a list that named no episodes, which is the case this rule exists
-    for — or when the count of what is ticked agrees, and only then may a mark
+    for — or when the count of what is ticked agrees, and only then may a viewing
     speak for the episodes nobody ticked one by one.
     """
     if progress_state(user, subject) != TvProgress.WATCHED:
@@ -866,10 +866,10 @@ def _claimed_whole_on(user, subject):
 def _progress_under(user, subject):
     """Return how many episodes of ``subject`` count as watched.
 
-    Ticks are the ground truth, but a mark is a statement about the whole thing:
+    Ticks are the ground truth, but a viewing is a statement about the whole thing:
     a series logged from a list that said nothing about its episodes ticks none
     of them, and reading that as "none seen" contradicts the word on the shelf
-    right above it. A mark therefore claims everything that had come out on the
+    right above it. A viewing therefore claims everything that had come out on the
     day it was made — never anything that had not, so a run still airing is not
     counted as seen to its end, and never at all unless the standing says the
     whole thing is watched (see :func:`_claimed_whole_on`).
@@ -878,16 +878,16 @@ def _progress_under(user, subject):
     if not user.is_authenticated or seasons is None:
         return 0
     ticked = _ticked(user, seasons)
-    mark = _claimed_whole_on(user, subject)
-    if mark is None:
+    claimed_on = _claimed_whole_on(user, subject)
+    if claimed_on is None:
         return ticked
-    return max(ticked, _out_by(seasons, timezone.localtime(mark).date(), count_undated=False))
+    return max(ticked, _out_by(seasons, timezone.localtime(claimed_on).date(), count_undated=False))
 
 
 def new_episodes_for(user, subject):
     """Count what has come out under ``subject`` since the member marked it watched.
 
-    The difference between what is out now and what the mark speaks for. An
+    The difference between what is out now and what the viewing speaks for. An
     episode still to come is not in it — nobody is behind on a thing that has
     not happened — and a subject nobody marked has nothing to be late for. Nor
     has one somebody is still working through: they are not behind on the rest
@@ -896,8 +896,8 @@ def new_episodes_for(user, subject):
     seasons = _seasons_under(user, subject)
     if seasons is None:
         return 0
-    mark = _claimed_whole_on(user, subject)
-    if mark is None:
+    claimed_on = _claimed_whole_on(user, subject)
+    if claimed_on is None:
         return 0
     out_now = _out_by(seasons, timezone.localdate(), count_undated=True)
     return max(0, out_now - _progress_under(user, subject))
@@ -972,8 +972,8 @@ def progressed_shows(user, states, visible: tuple[str, ...] | None = None):
 
     A member's standing is recorded wherever they happen to be — the show as a
     whole, or a season of it — and both say the same thing about the series.
-    Reading only the show's own row missed a series whose seasons were the thing
-    marked, which is how most of them get marked.
+    Reading only the show's own row missed a series whose standing was set on its
+    seasons, which is how most of them get one.
     """
     rows = (
         narrowed(TvProgress.objects.live(), visible)
@@ -1030,7 +1030,7 @@ def remote_reviews(subject):
 
     The TV read of ``federated_reviews``, down to the same rule: only what
     reached this server, from accounts someone here follows, filed against the
-    canonical subject — and only what was written. A mark carrying nothing but a
+    canonical subject — and only what was written. An entry carrying nothing but a
     grade weighs on :func:`remote_rating`, which is where a page says grades.
     """
     return (
@@ -1118,25 +1118,25 @@ def latest_watch_dates(user, show_ids=None, visible: tuple[str, ...] | None = No
     return {row["owner"]: row["latest"] for row in rows}
 
 
-def _not_given_up(user, marked, visible=None):
+def _not_given_up(user, shelved, visible=None):
     """Drop the series the member said, of the series itself, that they gave up on."""
     for show_id in _given_up_on(user, visible):
-        marked.pop(show_id, None)
-    return marked
+        shelved.pop(show_id, None)
+    return shelved
 
 
-def _dated(user, marked, visible=None):
+def _dated(user, shelved, visible=None):
     """Pair each show with the day the member last said they saw any of it.
 
     A viewing decides whenever there is one: somebody logging a viewing from
     another decade today is saying when they watched it, not that they watched
     it today. Only a series nobody logged is dated by the day it was shelved.
     """
-    seen = latest_watch_dates(user, list(marked), visible)
-    shows = TvShow.objects.in_bulk(marked)
+    seen = latest_watch_dates(user, list(shelved), visible)
+    shows = TvShow.objects.in_bulk(shelved)
     return [
         (shows[show_id], seen.get(show_id) or when)
-        for show_id, when in marked.items()
+        for show_id, when in shelved.items()
         if show_id in shows
     ]
 

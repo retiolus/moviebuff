@@ -293,7 +293,7 @@ def previews_for(rows) -> dict[int, dict]:
         note_id = about.get(row.object_id, "")
         obj = objs.get(note_id)
         # An answer and a mention carry the words that were written; a like and
-        # a boost carry the title of what was marked, which the card says better.
+        # a boost carry the title of what they were put on, which the card says better.
         words = row.subject_text if row.kind in (Notification.REPLY, Notification.MENTION) else ""
         if obj is None:
             previews[row.pk] = {**NO_PREVIEW, "words": words, "href": row.subject_url}

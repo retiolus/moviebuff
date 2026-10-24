@@ -39,7 +39,7 @@ from fedi.models import (
     FediFollower,
     FediFollowing,
     FediLike,
-    FediMark,
+    FediReaction,
     FediRemoteActivity,
     FediRemoteActor,
     FediReply,
@@ -646,7 +646,7 @@ def replies_under(note_ids, viewer_actor=None, limit: int = REPLY_PREVIEW) -> di
         .filter(rank__lte=limit)
         .order_by("parent_note_id", "published", "id")
     )
-    mark_replies(rows, viewer_actor)
+    strip_replies(rows, viewer_actor)
     under: dict = {}
     for reply in rows:
         under.setdefault(reply.parent_note_id, []).append(reply)
@@ -724,7 +724,7 @@ def reply_counts(note_ids, viewer_actor=None) -> dict[str, int]:
     """Return how many live answers hang from each of those posts, that the viewer may read.
 
     One query for a whole page of them. A count per row is a query per row, and
-    a film with a dozen marks from elsewhere draws a dozen rows.
+    a film with a dozen entries from elsewhere draws a dozen rows.
     """
     wanted = {note_id for note_id in note_ids if note_id}
     if not wanted:
@@ -742,10 +742,10 @@ def reply_counts(note_ids, viewer_actor=None) -> dict[str, int]:
 # published one at all — a row with no address to count anything under. Every
 # key a strip reads is here, because a count the template cannot resolve is not
 # a blank on the screen but a template error.
-NO_MARKS = {**NO_REACTIONS, "note_id": "", "permalink": "", "replies": 0}
+NO_STRIP = {**NO_REACTIONS, "note_id": "", "permalink": "", "replies": 0}
 
 
-def marks_for(note_ids, viewer_actor=None) -> dict[str, dict]:
+def strips_for(note_ids, viewer_actor=None) -> dict[str, dict]:
     """Return everything a row needs to draw a post's strip, by note id.
 
     The three readings a page of posts wants — what has been put on them, how
@@ -768,7 +768,7 @@ def marks_for(note_ids, viewer_actor=None) -> dict[str, dict]:
     pages = post_pages(ids)
     return {
         given: {
-            **NO_MARKS,
+            **NO_STRIP,
             **reactions.get(note_id, {}),
             "note_id": note_id,
             "replies": answers.get(note_id, 0),
@@ -778,7 +778,7 @@ def marks_for(note_ids, viewer_actor=None) -> dict[str, dict]:
     }
 
 
-def mark_replies(replies, viewer_actor=None) -> None:
+def strip_replies(replies, viewer_actor=None) -> None:
     """Hang on each answer what has been put on it, for the whole page at once.
 
     An answer is a post and can be liked like one, so it needs the same tally
@@ -795,7 +795,7 @@ def mark_replies(replies, viewer_actor=None) -> None:
     reader = getattr(viewer_actor, "actor_id", "")
     pages = post_pages(reply.parent_note_id for reply in replies)
     for reply in replies:
-        reply.marks = tally.get(reply.ap_id, {})
+        reply.reactions = tally.get(reply.ap_id, {})
         reply.mine = bool(reader) and reply.author_actor_id == reader
         reply.author = reply_author(reply)
         page = pages.get(reply.parent_note_id, "")
@@ -918,7 +918,7 @@ def _reach_of_posts(note_ids) -> dict[str, tuple[str, str]]:
 def reactions_for(note_ids, viewer_actor=None) -> dict:
     """Return, for each post on a page, what has been put on it and by whom.
 
-    A post is marked from two directions — peers Like ours, and accounts here
+    Reactions come from two directions — peers Like ours, and accounts here
     Like theirs — and a card shows one number for each kind, so both tables are
     counted and added. Read for the whole screenful at once: a count per card
     would be four queries a card, and a feed draws twenty of them.
@@ -927,8 +927,8 @@ def reactions_for(note_ids, viewer_actor=None) -> dict:
     if not ids:
         return {}
 
-    # An account that cannot post to the fediverse cannot mark anything on it
-    # either, and is shown the numbers rather than controls that would refuse.
+    # An account that cannot post to the fediverse cannot like or boost anything
+    # on it either, and is shown the numbers rather than controls that would refuse.
     empty = {
         "likes": 0,
         "shares": 0,
@@ -951,7 +951,7 @@ def reactions_for(note_ids, viewer_actor=None) -> dict:
         tally[note_id]["open_to_all"] = own in OPEN_VISIBILITIES
         tally[note_id]["reply_choices"] = reply_choices(cap)
         # An answer starts as wide as it may be, the way Mastodon's starts at
-        # its parent's: the account's default is about its marks.
+        # its parent's: the account's default is about its entries.
         tally[note_id]["reply_default"] = cap
 
     from_peers = (
@@ -970,22 +970,22 @@ def reactions_for(note_ids, viewer_actor=None) -> dict:
                 tally[note_id][field] += total
 
     ours = (
-        FediMark.objects.filter(object_id__in=ids)
+        FediReaction.objects.filter(object_id__in=ids)
         .values("object_id", "kind")
         .annotate(n=Count("id"))
     )
-    field_of = {FediMark.LIKE: "likes", FediMark.ANNOUNCE: "shares"}
+    field_of = {FediReaction.LIKE: "likes", FediReaction.ANNOUNCE: "shares"}
     for row in ours:
         field = field_of.get(row["kind"])
         if field and row["object_id"] in tally:
             tally[row["object_id"]][field] += row["n"]
 
     if viewer_actor is not None:
-        mine = {"liked": FediMark.LIKE, "shared": FediMark.ANNOUNCE}
-        marked = FediMark.objects.filter(actor=viewer_actor, object_id__in=ids).values_list(
+        mine = {"liked": FediReaction.LIKE, "shared": FediReaction.ANNOUNCE}
+        reacted = FediReaction.objects.filter(actor=viewer_actor, object_id__in=ids).values_list(
             "object_id", "kind"
         )
-        for note_id, kind in marked:
+        for note_id, kind in reacted:
             for field, wanted in mine.items():
                 if kind == wanted and note_id in tally:
                     tally[note_id][field] = True

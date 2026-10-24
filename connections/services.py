@@ -14,7 +14,7 @@ The direction decides more than which module a function sits in. A backfill is a
 past somebody already lived, so it travels as a record and nobody's feed is told
 about it — :func:`pull` earns that silence by handing the library to the import
 pipeline, where :mod:`fedi.backfill` writes it without announcing it, rather than
-writing the marks itself. An event arriving next door is what a member is
+writing the entries itself. An event arriving next door is what a member is
 watching tonight and is published like anything else they log here. Same
 connection, opposite ways, and only one of the two is news.
 
@@ -531,7 +531,7 @@ def pull(connection) -> ImportJob:
         # under ``UserData``, a library wrapped in ``Items`` — and files what
         # comes back as a Jellyfin export. Pointed at anything else it would not
         # fail: it would file somebody's library under the wrong reader and
-        # write the wrong marks. Which kinds can be asked at all is settled a
+        # write the wrong viewings. Which kinds can be asked at all is settled a
         # step earlier, by :data:`connections.forms.PULL_FORMS`; this is what
         # catches the day those two stop agreeing. Giving another kind a fetch
         # means a connector of its own here, not a branch inside this one.

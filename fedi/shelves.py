@@ -1,14 +1,14 @@
 """What a peer's account has seen and means to see, drawn as a member's is.
 
-A peer keeps no shelves on this server. What this server holds is the marks
-their account published — one note each — and a shelf is what those marks come
-to: the last mark about a title says where the title stands now, and the days
-the marks name say when it was seen. Read that way, an account on another server
+A peer keeps no shelves on this server. What this server holds is the entries
+their account published — one note each — and a shelf is what those entries come
+to: the last entry about a title says where the title stands now, and the days
+the entries name say when it was seen. Read that way, an account on another server
 is read exactly like an account on this one, which is the whole point: the same
 grid, the same orderings, the same way of narrowing it down.
 
-Nothing here opens a payload. Which title a mark is about, where it stands and
-what it was graded were all worked out as the mark arrived and written on the
+Nothing here opens a payload. Which title an entry is about, where it stands and
+what it was graded were all worked out as the entry arrived and written on the
 row — see :mod:`fedi.services.remote_sync` — because a shelf is a page of
 titles, and finding them any other way would mean reading a whole account to
 draw a screenful of it.
@@ -40,9 +40,9 @@ from .utils_remote import local_movie, local_movie_id, local_movie_id_in
 
 
 def title_named_by(obj):
-    """Return ``(movie, show)`` for the title a mark is about, or ``(None, None)``.
+    """Return ``(movie, show)`` for the title an entry is about, or ``(None, None)``.
 
-    Looked up, never created: this runs as a mark is stored, and a mark is not a
+    Looked up, never created: this runs as an entry is stored, and an entry is not a
     reason to invent a catalogue row. Identity first — the ``movie`` and ``tv``
     extensions a MovieBuff note carries — and failing that the address the note
     links back to, which is all an older note about one of our films ever had.
@@ -54,39 +54,39 @@ def title_named_by(obj):
     if isinstance(named, dict) and named.get("tmdb_id") is not None:
         return Movie.objects.filter(tmdb_id=named["tmdb_id"]).first(), None
     ours = local_movie_id_in(obj.get("content")) or local_movie_id(obj.get("url"))
-    # Through ``local_movie``, so that a mark stored against a film since merged
+    # Through ``local_movie``, so that an entry stored against a film since merged
     # into another finds the survivor when it is stored again rather than losing
     # its title — this runs on every save, and an edit is a save.
     return local_movie(ours), None
 
 
 def peer_shelves(remote_actor, audiences=(PUBLIC_AUDIENCE,)):
-    """Return a peer's three shelves, read in one pass over what they marked.
+    """Return a peer's three shelves, read in one pass over their entries.
 
     Only the notes that put a title on a shelf are read — a reply, or anything
     this server could not classify, is not a shelf entry — and which shelf that
-    is was settled when the note arrived. Only the marks written for one of
-    ``audiences`` count: a title marked for the peer's followers is on no shelf
+    is was settled when the note arrived. Only the entries written for one of
+    ``audiences`` count: a title logged for the peer's followers is on no shelf
     a stranger is shown.
     """
     standing = {}
     # Oldest first, so the last thing a peer said about a title is what stands:
     # a film wished for and then watched has left the watchlist.
-    for mark in _marks(remote_actor, audiences):
-        held = (mark["movie_id"], mark["show_id"])
+    for entry in _entries(remote_actor, audiences):
+        held = (entry["movie_id"], entry["show_id"])
         current = standing.setdefault(held, {"when": None, "rating": None, "shelf": ""})
-        current["shelf"] = mark["action"]
-        if mark["rating"] is not None:
-            current["rating"] = mark["rating"]
-        # The latest day any of a title's marks names, so a show a peer marked
-        # watched years ago rises again the moment they mark an episode of it.
-        if current["when"] is None or mark["at"] > current["when"]:
-            current["when"] = mark["at"]
+        current["shelf"] = entry["action"]
+        if entry["rating"] is not None:
+            current["rating"] = entry["rating"]
+        # The latest day any of a title's entries names, so a show a peer marked
+        # watched years ago rises again the moment they log an episode of it.
+        if current["when"] is None or entry["at"] > current["when"]:
+            current["when"] = entry["at"]
     return _cards(standing, remote_actor)
 
 
-def _marks(remote_actor, audiences):
-    """Return one row per mark the peer posted about a title this server holds."""
+def _entries(remote_actor, audiences):
+    """Return one row per entry the peer posted about a title this server holds."""
     rows = (
         newest_per_note(
             FediRemoteActivity.objects.filter(
@@ -100,7 +100,7 @@ def _marks(remote_actor, audiences):
     )
     return (
         rows
-        # A mark that names no day of its own stands when it was posted, and
+        # An entry that names no day of its own stands when it was posted, and
         # failing that where it reached us — the closest this server can get to
         # when it happened.
         .annotate(at=Coalesce("marked_at", F("published_at"), F("created_at")))
@@ -116,7 +116,7 @@ def _cards(standing, remote_actor=None):
     lengths = episode_totals(list(shows))
     # A series' grade is folded up the tree it was said about, the same fold the
     # series page uses — see tv.selectors.remote_ratings. Falling back to what the
-    # marks came to keeps a peer whose reviews this server never filed on the
+    # entries came to keeps a peer whose reviews this server never filed on the
     # shelf, rather than blanking a grade it can still see.
     folded = remote_ratings(remote_actor, list(shows)) if remote_actor and shows else {}
 

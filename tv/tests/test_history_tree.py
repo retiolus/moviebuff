@@ -13,9 +13,9 @@ down every line. And every control has to aim at the row's own subject: a Delete
 that assumed the page's subject was right exactly once and wrong on every row
 beneath it.
 
-What is listed is gestures, not writes. The ten episodes a mark swept in are that
-mark, and the six ticked off in a run are that run; both fold into the row that
-caused them rather than burying it.
+What is listed is gestures, not writes. The ten episodes a viewing swept in are
+that viewing, and the six ticked off in a run are that run; both fold into the
+row that caused them rather than burying it.
 """
 
 from django.contrib.auth import get_user_model
@@ -55,7 +55,7 @@ class HistoryReadsDownwardsTests(TestCase):
 
     def test_a_series_answers_for_what_happened_in_its_seasons(self):
         set_watched(self.user, self.s1, episodes_watched=self.e1)
-        # The mark on season one is a gesture of the member's, and reaches the
+        # The viewing of season one is a gesture of the member's, and reaches the
         # series' page named — unlike the standing it settled, which the count
         # wrote and nobody said.
         self.assertIn("Season 1", self.labels(self.show))
@@ -103,7 +103,7 @@ class GesturesNotWritesTests(TestCase):
     def rows(self, subject):
         return subject_history(subject, self.user)
 
-    def test_ten_episodes_swept_in_by_one_mark_are_one_row(self):
+    def test_ten_episodes_swept_in_by_one_viewing_are_one_row(self):
         set_watched(self.user, self.season, episodes_watched=self.episodes)
         watches = [row for row in self.rows(self.show) if row["kind"] == "watch"]
         self.assertEqual(len(watches), 1)
@@ -119,7 +119,7 @@ class GesturesNotWritesTests(TestCase):
 
     def test_an_episode_somebody_graded_keeps_a_row_of_its_own(self):
         # Saying something about one episode is a gesture, not a sweep, so it is
-        # never folded away into the mark above it.
+        # never folded away into the viewing above it.
         set_watched(self.user, self.season, episodes_watched=self.episodes)
         TvWatch.objects.filter(user=self.user, episode=self.episodes[2]).update(rating=5.0)
         rows = self.rows(self.show)
@@ -128,7 +128,7 @@ class GesturesNotWritesTests(TestCase):
         self.assertEqual(graded[0]["rating"], 5.0)
 
     def test_a_tick_nobody_swept_in_keeps_its_own_row(self):
-        # An imported tick answers to no mark and no run; it is the whole gesture.
+        # An imported tick answers to no viewing above it and no run; it is the whole gesture.
         TvWatch.objects.create(
             user=self.user, episode=self.episodes[0], watched_date=timezone.now()
         )
@@ -231,7 +231,7 @@ class TheFoldSurvivesARedatingTests(TestCase):
 
     A season marked part-way through is dated the day it was started; finishing it
     weeks later moves that date to the day it was finished, here and on every
-    server holding the note. A history that matched a mark to its episodes by
+    server holding the note. A history that matched a viewing to its episodes by
     their dates would unfold ten rows at exactly that moment. The column says it
     instead.
     """
@@ -244,21 +244,21 @@ class TheFoldSurvivesARedatingTests(TestCase):
             TvEpisode.objects.create(season=self.season, episode_number=n) for n in (1, 2, 3)
         ]
 
-    def test_the_swept_episodes_stay_folded_after_the_mark_moves(self):
+    def test_the_swept_episodes_stay_folded_after_the_viewing_moves(self):
         started = timezone.now() - timezone.timedelta(days=10)
         set_watched(
             self.user, self.season, episodes_watched=self.episodes[:2], watched_date=started
         )
-        marks = [row for row in subject_history(self.show, self.user) if row["kind"] == "watch"]
-        self.assertEqual(len(marks[0]["children"]), 2)
+        watches = [row for row in subject_history(self.show, self.user) if row["kind"] == "watch"]
+        self.assertEqual(len(watches[0]["children"]), 2)
 
-        # Finishing it now drags the mark forward, away from its episodes' day.
+        # Finishing it now drags the viewing forward, away from its episodes' day.
         quick_watch(self.user, self.episodes[2])
 
-        marks = [row for row in subject_history(self.show, self.user) if row["kind"] == "watch"]
-        self.assertEqual(len(marks), 1)
-        self.assertEqual(len(marks[0]["children"]), 2)
-        self.assertGreater(marks[0]["when"], started)
+        watches = [row for row in subject_history(self.show, self.user) if row["kind"] == "watch"]
+        self.assertEqual(len(watches), 1)
+        self.assertEqual(len(watches[0]["children"]), 2)
+        self.assertGreater(watches[0]["when"], started)
 
 
 class TheHistoryNeverReadsUpwardTests(TestCase):
@@ -266,7 +266,7 @@ class TheHistoryNeverReadsUpwardTests(TestCase):
 
     Two ways it did. A run that reached a second season is *about* the series, so
     a season page drew it labelled with the series and linked to the series' page.
-    And an episode swept in by a season's mark was folded into that mark — which
+    And an episode swept in by a season's viewing was folded into that viewing — which
     an episode page cannot draw — so the episode's own history came out empty.
     """
 
@@ -307,7 +307,7 @@ class TheHistoryNeverReadsUpwardTests(TestCase):
         row = [r for r in subject_history(self.show, self.user) if r["kind"] == "session"][0]
         self.assertEqual(row["level"], "show")
 
-    def test_an_episode_swept_in_by_a_season_mark_still_has_a_history(self):
+    def test_an_episode_swept_in_by_a_season_viewing_still_has_a_history(self):
         set_watched(self.user, self.s1, episodes_watched=self.e1)
         rows = subject_history(self.e1[0], self.user)
         self.assertEqual([(row["kind"], row["level"]) for row in rows], [("watch", "episode")])

@@ -91,7 +91,7 @@ class TvWatchForm(forms.ModelForm):
 
 
 class TvMarkWatchedForm(forms.Form):
-    """Date, grade and review for a watched mark spread across a subject's episodes.
+    """Date, grade and review for a viewing spread across a subject's episodes.
 
     The movie log form carried up to a show or a season: the same three fields the
     member fills in, but the viewing they describe is written by the service across
@@ -131,8 +131,8 @@ class TvMarkWatchedForm(forms.Form):
     visibility = visibility_form_field()
 
     def clean(self):
-        # The subject stores an aware datetime but nothing shows the time; a mark
-        # made today is dated to the start of the day, in local time.
+        # The subject stores an aware datetime but nothing shows the time; a viewing
+        # logged today is dated to the start of the day, in local time.
         cleaned = super().clean()
         day = cleaned.get("watched_date")
         if day:

@@ -20,7 +20,7 @@ from fedi.models import (
     FediActivity,
     FediBoost,
     FediFollowing,
-    FediMark,
+    FediReaction,
     FediRemoteActivity,
     FediRemoteActor,
     FediRemoteReview,
@@ -123,8 +123,8 @@ class PruneTests(TestCase):
 
     def test_a_post_a_member_liked_stays(self):
         note_id = self.post(self.stranger)
-        FediMark.objects.create(
-            actor=self.actor, kind=FediMark.LIKE, object_id=note_id, ap_id=f"{note_id}#like"
+        FediReaction.objects.create(
+            actor=self.actor, kind=FediReaction.LIKE, object_id=note_id, ap_id=f"{note_id}#like"
         )
 
         self.assertNotIn(note_id, orphans())

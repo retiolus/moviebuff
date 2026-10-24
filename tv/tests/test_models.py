@@ -344,7 +344,7 @@ class RemoteReviewTests(TestCase):
         with self.assertRaises(ValidationError):
             FediRemoteTvReview(ap_id="https://peer.example/n/1").clean()
 
-    def test_a_persisted_remote_mark_round_trips_its_watch_state(self):
+    def test_a_persisted_remote_entry_round_trips_its_watch_state(self):
         show = a_show()
         FediRemoteTvReview.objects.create(
             ap_id="https://peer.example/n/1",
@@ -358,7 +358,7 @@ class RemoteReviewTests(TestCase):
         self.assertEqual(stored.level, "show")
         self.assertEqual(stored.subject, show)
 
-    def test_a_persisted_remote_mark_grade_must_sit_in_range(self):
+    def test_a_persisted_remote_entry_grade_must_sit_in_range(self):
         with self.assertRaises(IntegrityError), transaction.atomic():
             FediRemoteTvReview.objects.create(
                 ap_id="https://peer.example/n/2",

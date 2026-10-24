@@ -39,7 +39,7 @@ class TheStandingIsReadOffOneActivityTests(TestCase):
         self.show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
         self.season = TvSeason.objects.create(show=self.show, season_number=1)
         self.episode = TvEpisode.objects.create(season=self.season, episode_number=1)
-        self.mark = FediRemoteTvReview.objects.create(
+        self.entry = FediRemoteTvReview.objects.create(
             ap_id=NOTE_ID, remote_actor=self.peer, episode=self.episode, watch_state="complete"
         )
         self.counter = 0
@@ -47,9 +47,9 @@ class TheStandingIsReadOffOneActivityTests(TestCase):
     def activity(self, stands=None, *, type="Create"):
         """Store one more activity carrying the same note, newest last."""
         self.counter += 1
-        mark = {"type": "episode", "tmdb_id": 1396, "season_number": 1, "episode_number": 1}
+        subject = {"type": "episode", "tmdb_id": 1396, "season_number": 1, "episode_number": 1}
         if stands is not None:
-            mark["stands"] = stands
+            subject["stands"] = stands
         return FediRemoteActivity.objects.create(
             remote_actor=self.peer,
             ap_id=f"{ACTOR_ID}/act/{self.counter}",
@@ -60,15 +60,15 @@ class TheStandingIsReadOffOneActivityTests(TestCase):
                     "id": NOTE_ID,
                     "type": "Note",
                     "watchState": "complete",
-                    "tv": mark,
+                    "tv": subject,
                 },
             },
         )
 
     def filled(self):
         step.out_of_the_notes(apps, None)
-        self.mark.refresh_from_db()
-        return self.mark.stands
+        self.entry.refresh_from_db()
+        return self.entry.stands
 
     def test_the_word_comes_from_the_activity_every_page_reads(self):
         # The same note twice: they said the series was under way, then edited
@@ -106,11 +106,11 @@ class TheStandingIsReadOffOneActivityTests(TestCase):
         # The step is applied on its own and may be run again; a column the live
         # path has since written is not something a backfill gets to revisit.
         self.activity("progress")
-        FediRemoteTvReview.objects.filter(pk=self.mark.pk).update(stands="dropped")
+        FediRemoteTvReview.objects.filter(pk=self.entry.pk).update(stands="dropped")
 
         self.assertEqual(self.filled(), "dropped")
 
-    def test_a_note_nobody_marked_the_series_on_leaves_the_column_empty(self):
+    def test_a_note_with_no_standing_on_the_series_leaves_the_column_empty(self):
         self.activity()
 
         self.assertEqual(self.filled(), "")

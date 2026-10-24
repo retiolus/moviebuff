@@ -1,7 +1,7 @@
 """A post whose server spells its id with a slash on the end can still be acted on.
 
 NeoDB mints ``https://host/@user/posts/123/``. Every table that files something
-under a post (a reply, a peer's Like, a mark of ours) is keyed on the normalized
+under a post (a reply, a peer's Like, a reaction of ours) is keyed on the normalized
 spelling, so the copy of the post has to be filed that way too, or nothing
 asked about it ever finds it — while what goes back to that server has to name
 the post exactly as it minted it.
@@ -15,9 +15,9 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from fedi.cards import build_card
-from fedi.models import FediActor, FediMark, FediRemoteActivity, FediRemoteActor, FediReply
-from fedi.selectors import marks_for, post_pages, reactions_for
-from fedi.services.reactions import known_post, put_mark, take_mark
+from fedi.models import FediActor, FediReaction, FediRemoteActivity, FediRemoteActor, FediReply
+from fedi.selectors import post_pages, reactions_for, strips_for
+from fedi.services.reactions import known_post, put_reaction, take_reaction
 from fedi.services.replies import post_reply
 
 REMOTE_HOST = "eggplant.example"
@@ -66,15 +66,15 @@ class SlashSpelledNoteTests(TestCase):
 
     def test_a_like_is_filed_normalized_and_sent_as_minted(self):
         with patch("fedi.tasks.send_to_actor.delay") as sent:
-            mark = put_mark(self.actor, FediMark.LIKE, self.minted)
-        self.assertIsNotNone(mark)
-        self.assertEqual(mark.object_id, self.note_id)
+            like = put_reaction(self.actor, FediReaction.LIKE, self.minted)
+        self.assertIsNotNone(like)
+        self.assertEqual(like.object_id, self.note_id)
         _actor_id, target, payload = sent.call_args.args
         self.assertEqual(target, REMOTE_ACTOR_ID)
         self.assertEqual(payload["object"], self.minted)
 
         with patch("fedi.tasks.send_to_actor.delay") as sent:
-            self.assertTrue(take_mark(self.actor, FediMark.LIKE, self.minted))
+            self.assertTrue(take_reaction(self.actor, FediReaction.LIKE, self.minted))
         _actor_id, _target, undo = sent.call_args.args
         self.assertEqual(undo["type"], "Undo")
         self.assertEqual(undo["object"]["object"], self.minted)
@@ -84,15 +84,15 @@ class SlashSpelledNoteTests(TestCase):
             patch("fedi.tasks.send_to_actor.delay") as sent,
             patch("fedi.services.reactions._fanout"),
         ):
-            mark = put_mark(self.actor, FediMark.ANNOUNCE, self.minted)
-        self.assertEqual(mark.object_id, self.note_id)
-        self.assertEqual(mark.activity.payload["object"], self.minted)
+            boost = put_reaction(self.actor, FediReaction.ANNOUNCE, self.minted)
+        self.assertEqual(boost.object_id, self.note_id)
+        self.assertEqual(boost.activity.payload["object"], self.minted)
         _actor_id, _target, payload = sent.call_args.args
         self.assertEqual(payload["object"], self.minted)
 
     def test_the_card_reads_the_like_back_under_its_own_address(self):
         with patch("fedi.tasks.send_to_actor.delay"):
-            put_mark(self.actor, FediMark.LIKE, self.minted)
+            put_reaction(self.actor, FediReaction.LIKE, self.minted)
         card = build_card(
             self.note,
             reactions=reactions_for([self.note_id], self.actor).get(self.note_id),
@@ -119,7 +119,7 @@ class SlashSpelledNoteTests(TestCase):
             )
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "is-on")
-        self.assertEqual(FediMark.objects.count(), 1)
+        self.assertEqual(FediReaction.objects.count(), 1)
 
         page = self.client.get(reverse("remote_note", args=[self.row.id]))
         self.assertEqual(page.status_code, 200)
@@ -158,8 +158,8 @@ class SlashSpelledNoteTests(TestCase):
     def test_a_review_row_holding_the_minted_id_still_gets_its_strip(self):
         # A film page keys its rows on the id the peer minted, slash and all.
         with patch("fedi.tasks.send_to_actor.delay"):
-            put_mark(self.actor, FediMark.LIKE, self.minted)
-        strip = marks_for([self.minted], self.actor)[self.minted]
+            put_reaction(self.actor, FediReaction.LIKE, self.minted)
+        strip = strips_for([self.minted], self.actor)[self.minted]
         self.assertEqual(strip["note_id"], self.note_id)
         self.assertEqual(strip["permalink"], reverse("remote_note", args=[self.row.id]))
         self.assertTrue(strip["liked"])

@@ -7,7 +7,7 @@ from django.utils import timezone
 
 from notifications.models import Notification
 from notifications.selectors import group_stream, lines_for, unread_count, who_did_it
-from notifications.services import GROUP_WINDOW, followed, marked, remote_brief
+from notifications.services import GROUP_WINDOW, followed, reacted, remote_brief
 
 from .harness import a_member, a_peer, a_post
 
@@ -22,7 +22,7 @@ class GroupingTests(TestCase):
         self.note = a_post(self.alice)
 
     def like(self, actor_id, *, ap_id, note=None):
-        return marked(
+        return reacted(
             "Like",
             note or self.note,
             remote_brief(a_peer(actor_id, username=actor_id.rsplit("/", 1)[-1])),

@@ -561,7 +561,7 @@ class TvProgress(SubjectMixin, models.Model):
     or a sentence the member typed, which nothing under it may take back.
 
     A count always outranks the word once there is something to count: watching an
-    episode of a series marked ``dropped`` says plainly enough that it was not
+    episode of a series set to ``dropped`` says plainly enough that it was not
     dropped after all.
 
     There is no ``watchlist`` here any more — that is an intention and lives in
@@ -707,7 +707,7 @@ class TvWatch(SubjectMixin, models.Model):
         related_name="ticks",
         editable=False,
     )
-    # The mark that swept this tick in, when it was written by marking the season
+    # The viewing that swept this tick in, when it was written by marking the season
     # or the series above it rather than by anybody ticking it. Recorded rather
     # than inferred from a shared date: a season finished weeks later is redated
     # to the day it was finished, and a history that matched on the date would
@@ -874,7 +874,7 @@ class TvAlias(SubjectMixin, models.Model):
     A catalogue numbers its own seasons, so the only durable way to know that
     its page and ours are the same season is to remember the pairing once it has
     been worked out. Without it, drawing a card would mean going and asking
-    again, and a page render never leaves this server — so every mark from a
+    again, and a page render never leaves this server — so every entry from a
     catalogue drew a title that opened on somebody else's site.
     """
 
@@ -904,7 +904,7 @@ class TvAlias(SubjectMixin, models.Model):
 
 
 class FediRemoteTvReview(SubjectMixin, models.Model):
-    """A mark a peer published about a show, season or episode.
+    """An entry a peer published about a show, season or episode.
 
     The TV analogue of :class:`~fedi.models.FediRemoteReview`, filed under the
     canonical subject it is about and keyed on the note's id so an edit replaces
@@ -939,13 +939,13 @@ class FediRemoteTvReview(SubjectMixin, models.Model):
     )
     rating = models.FloatField(null=True, blank=True)
     review = models.TextField(blank=True, default="")
-    # {wishlist, progress, complete, dropped} — the watchState the mark carried.
+    # {wishlist, progress, complete, dropped} — the watchState the entry carried.
     watch_state = models.CharField(max_length=10, blank=True, default="")
     # The same four words, but about the series rather than about the subject —
     # the ``tv.stands`` a note carries. An episode is atomic, so its own
     # ``watchState`` is "complete" whatever the series is doing, and without this
-    # a peer who only ever marked episodes could not be told apart from one who
-    # had given the series up. Empty on a mark about the series itself, whose
+    # a peer who only ever logged episodes could not be told apart from one who
+    # had given the series up. Empty on an entry about the series itself, whose
     # ``watch_state`` already says it, and on every note that does not carry it.
     stands = models.CharField(max_length=10, blank=True, default="")
     watched_date = models.DateField(null=True, blank=True)

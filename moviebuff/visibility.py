@@ -1,15 +1,15 @@
-"""Who may read a member's marks: what they choose, and who that lets in.
+"""Who may read a member's entries: what they choose, and who that lets in.
 
-A mark carries one of the four degrees of :class:`fedi.audience.Visibility`.
+An entry carries one of the four degrees of :class:`fedi.audience.Visibility`.
 Where a member says which — a form — that is what it is; everywhere else — one
 tap, an import, what a media server reports — it is the default they set for
 their account.
 
-Read back, a mark is the member's own to see whatever it says; anyone's when it
+Read back, an entry is the member's own to see whatever it says; anyone's when it
 is public or unlisted; and also the business of the accounts that follow its
-author when it is for followers. A direct mark names nobody, so it is its
+author when it is for followers. A direct entry names nobody, so it is its
 author's alone. The pages of one member ask :func:`visible_to`; the pages that
-gather many members' marks — a title, a feed — filter with :func:`readable`.
+gather many members' entries — a title, a feed — filter with :func:`readable`.
 """
 
 from __future__ import annotations
@@ -32,7 +32,7 @@ FOR_A_FOLLOWER = (*OPEN_VISIBILITIES, Visibility.FOLLOWERS)
 
 
 def sayable_in(visibility: str) -> tuple[str, ...]:
-    """Return the visibilities of the marks a note addressed ``visibility`` may speak of.
+    """Return the visibilities of the entries a note addressed ``visibility`` may speak of.
 
     Whoever a note reaches must already be able to read whatever it says: a
     public note may tell what anyone may read, one for followers what they may,
@@ -46,7 +46,7 @@ def sayable_in(visibility: str) -> tuple[str, ...]:
 
 
 def default_for(user: AbstractBaseUser) -> str:
-    """Return the visibility ``user`` gives a mark they said nothing about."""
+    """Return the visibility ``user`` gives an entry they said nothing about."""
     profile = getattr(user, "userprofile", None)
     chosen = getattr(profile, "default_visibility", "")
     return chosen if chosen in Visibility.values else Visibility.PUBLIC
@@ -66,7 +66,7 @@ def follows(viewer: AbstractBaseUser | AnonymousUser | None, owner: AbstractBase
 def visible_to(
     viewer: AbstractBaseUser | AnonymousUser | None, owner: AbstractBaseUser
 ) -> tuple[str, ...] | None:
-    """Return the visibilities ``viewer`` may read of ``owner``'s marks, ``None`` for all."""
+    """Return the visibilities ``viewer`` may read of ``owner``'s entries, ``None`` for all."""
     if viewer is not None and viewer.is_authenticated and viewer.pk == owner.pk:
         return None
     return FOR_A_FOLLOWER if follows(viewer, owner) else OPEN_VISIBILITIES
@@ -78,7 +78,7 @@ def narrowed(rows: QuerySet, visible: tuple[str, ...] | None) -> QuerySet:
 
 
 def readable(viewer: AbstractBaseUser | AnonymousUser | None, *, owner: str = "user") -> Q:
-    """What a queryset of many members' marks keeps for ``viewer`` — :func:`visible_to` in SQL.
+    """What a queryset of many members' entries keeps for ``viewer`` — :func:`visible_to` in SQL.
 
     ``owner`` is the path from the row to the member it belongs to.
     """
@@ -142,10 +142,10 @@ def follows_from_afar(signer: str, actor: FediActor) -> bool:
 
 
 def visibility_form_field() -> forms.ChoiceField:
-    """The choice a form that writes a mark offers, the same on every one of them.
+    """The choice a form that writes an entry offers, the same on every one of them.
 
     Not required: a form that does not send it — an older page still open, a
-    client of our own — leaves a mark as it was, and gives a new one the
+    client of our own — leaves an entry as it was, and gives a new one the
     member's default (see :func:`kept_or_default`).
     """
     return forms.ChoiceField(
@@ -160,8 +160,8 @@ def visibility_form_field() -> forms.ChoiceField:
     )
 
 
-def kept_or_default(chosen: str, mark: models.Model) -> str:
-    """Return what a form said a mark's visibility is, or what it was, or the default."""
+def kept_or_default(chosen: str, entry: models.Model) -> str:
+    """Return what a form said an entry's visibility is, or what it was, or the default."""
     if chosen:
         return chosen
-    return mark.visibility if mark.pk else default_for(getattr(mark, "user", None))
+    return entry.visibility if entry.pk else default_for(getattr(entry, "user", None))

@@ -10,12 +10,12 @@ from django.urls import reverse
 from fedi.models import (
     FediActor,
     FediLike,
-    FediMark,
+    FediReaction,
     FediRemoteActivity,
     FediRemoteActor,
 )
 from fedi.selectors import reactions_for
-from fedi.services.reactions import put_mark, take_mark
+from fedi.services.reactions import put_reaction, take_reaction
 
 REMOTE_HOST = "peer.example"
 REMOTE_ACTOR_ID = f"https://{REMOTE_HOST}/users/bob"
@@ -27,7 +27,7 @@ REMOTE_ACTOR_ID = f"https://{REMOTE_HOST}/users/bob"
     ROOT_URLCONF="moviebuff.urls",
     CELERY_TASK_ALWAYS_EAGER=False,
 )
-class MarkTests(TestCase):
+class ReactionTests(TestCase):
     def setUp(self):
         User = get_user_model()
         self.user = User.objects.create_user(username="alice", password="pwd")
@@ -54,9 +54,9 @@ class MarkTests(TestCase):
 
     def test_a_like_is_recorded_and_sent_to_whoever_wrote_the_post(self):
         with patch("fedi.tasks.send_to_actor.delay") as sent:
-            mark = put_mark(self.actor, FediMark.LIKE, self.note_id)
-        self.assertIsNotNone(mark)
-        self.assertEqual(mark.kind, FediMark.LIKE)
+            like = put_reaction(self.actor, FediReaction.LIKE, self.note_id)
+        self.assertIsNotNone(like)
+        self.assertEqual(like.kind, FediReaction.LIKE)
         _actor_id, target, payload = sent.call_args.args
         self.assertEqual(target, REMOTE_ACTOR_ID)
         self.assertEqual(payload["type"], "Like")
@@ -66,34 +66,34 @@ class MarkTests(TestCase):
 
     def test_liking_twice_is_liking_once(self):
         with patch("fedi.tasks.send_to_actor.delay"):
-            first = put_mark(self.actor, FediMark.LIKE, self.note_id)
-            again = put_mark(self.actor, FediMark.LIKE, self.note_id)
+            first = put_reaction(self.actor, FediReaction.LIKE, self.note_id)
+            again = put_reaction(self.actor, FediReaction.LIKE, self.note_id)
         self.assertEqual(first.pk, again.pk)
-        self.assertEqual(FediMark.objects.count(), 1)
+        self.assertEqual(FediReaction.objects.count(), 1)
 
     def test_taking_a_like_back_names_the_activity_that_made_it(self):
         with patch("fedi.tasks.send_to_actor.delay"):
-            mark = put_mark(self.actor, FediMark.LIKE, self.note_id)
-        made_by = mark.ap_id
+            like = put_reaction(self.actor, FediReaction.LIKE, self.note_id)
+        made_by = like.ap_id
         with patch("fedi.tasks.send_to_actor.delay") as sent:
-            self.assertTrue(take_mark(self.actor, FediMark.LIKE, self.note_id))
-        self.assertFalse(FediMark.objects.exists())
+            self.assertTrue(take_reaction(self.actor, FediReaction.LIKE, self.note_id))
+        self.assertFalse(FediReaction.objects.exists())
         _actor_id, _target, payload = sent.call_args.args
         self.assertEqual(payload["type"], "Undo")
         self.assertEqual(payload["object"]["id"], made_by)
         self.assertEqual(payload["object"]["type"], "Like")
 
-    def test_there_is_nothing_to_take_back_from_a_post_never_marked(self):
-        self.assertFalse(take_mark(self.actor, FediMark.LIKE, self.note_id))
+    def test_there_is_nothing_to_take_back_from_a_post_never_liked(self):
+        self.assertFalse(take_reaction(self.actor, FediReaction.LIKE, self.note_id))
 
     def test_a_boost_is_published_to_the_followers_and_carries_a_time(self):
         with (
             patch("fedi.tasks.send_to_actor.delay"),
             patch("fedi.utils.enqueue_fanout") as fanned,
         ):
-            mark = put_mark(self.actor, FediMark.ANNOUNCE, self.note_id)
-        self.assertIsNotNone(mark.activity)
-        payload = mark.activity.payload
+            boost = put_reaction(self.actor, FediReaction.ANNOUNCE, self.note_id)
+        self.assertIsNotNone(boost.activity)
+        payload = boost.activity.payload
         self.assertEqual(payload["type"], "Announce")
         self.assertEqual(payload["object"], self.note_id)
         # A server handed an Announce with no time on it has nowhere to file it.
@@ -101,11 +101,13 @@ class MarkTests(TestCase):
         self.assertIn(self.actor.followers_url, payload["cc"])
         self.assertTrue(fanned.called)
 
-    def test_a_post_this_server_has_never_seen_cannot_be_marked(self):
+    def test_a_post_this_server_has_never_seen_cannot_be_liked(self):
         # Otherwise a form field would choose the address the server signs a
         # request to.
-        self.assertIsNone(put_mark(self.actor, FediMark.LIKE, "https://elsewhere.example/notes/1"))
-        self.assertFalse(FediMark.objects.exists())
+        self.assertIsNone(
+            put_reaction(self.actor, FediReaction.LIKE, "https://elsewhere.example/notes/1")
+        )
+        self.assertFalse(FediReaction.objects.exists())
 
 
 @override_settings(
@@ -126,9 +128,9 @@ class ReactionCountTests(TestCase):
             ap_id=f"{REMOTE_ACTOR_ID}#likes/1",
             actor_id=REMOTE_ACTOR_ID,
         )
-        FediMark.objects.create(
+        FediReaction.objects.create(
             actor=self.actor,
-            kind=FediMark.LIKE,
+            kind=FediReaction.LIKE,
             object_id=self.note_id,
             ap_id=f"{self.actor.actor_id}#likes/1",
         )
@@ -138,10 +140,10 @@ class ReactionCountTests(TestCase):
         self.assertEqual(tally["shares"], 0)
         self.assertFalse(tally["shared"])
 
-    def test_a_reader_who_marked_nothing_is_told_so(self):
-        FediMark.objects.create(
+    def test_a_reader_who_liked_nothing_is_told_so(self):
+        FediReaction.objects.create(
             actor=self.actor,
-            kind=FediMark.LIKE,
+            kind=FediReaction.LIKE,
             object_id=self.note_id,
             ap_id=f"{self.actor.actor_id}#likes/1",
         )
@@ -164,7 +166,7 @@ class ReactionCountTests(TestCase):
     ACTIVITYPUB_DOMAIN="https://example.com",
     ROOT_URLCONF="moviebuff.urls",
 )
-class MarkViewTests(TestCase):
+class ReactionViewTests(TestCase):
     def setUp(self):
         User = get_user_model()
         self.user = User.objects.create_user(username="alice", password="pwd")
@@ -201,7 +203,7 @@ class MarkViewTests(TestCase):
             )
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "activity-actions")
-        self.assertEqual(FediMark.objects.count(), 1)
+        self.assertEqual(FediReaction.objects.count(), 1)
 
         with patch("fedi.tasks.send_to_actor.delay"):
             self.client.post(
@@ -209,7 +211,7 @@ class MarkViewTests(TestCase):
                 {"note_id": self.note_id},
                 headers={"hx-request": "true"},
             )
-        self.assertEqual(FediMark.objects.count(), 0)
+        self.assertEqual(FediReaction.objects.count(), 0)
 
     def test_without_script_the_reader_is_put_back_where_they_were(self):
         self.client.login(username="alice", password="pwd")
@@ -217,12 +219,12 @@ class MarkViewTests(TestCase):
             response = self.like(next="/local")
         self.assertRedirects(response, "/local", fetch_redirect_response=False)
 
-    def test_a_stranger_cannot_mark_anything(self):
+    def test_a_stranger_cannot_like_anything(self):
         response = self.like()
         self.assertEqual(response.status_code, 302)
-        self.assertFalse(FediMark.objects.exists())
+        self.assertFalse(FediReaction.objects.exists())
 
-    def test_a_post_this_server_never_saw_is_not_marked_on_request(self):
+    def test_a_post_this_server_never_saw_is_not_liked_on_request(self):
         self.client.login(username="alice", password="pwd")
         response = self.client.post(
             reverse("like_post"), {"note_id": "https://elsewhere.example/notes/1"}

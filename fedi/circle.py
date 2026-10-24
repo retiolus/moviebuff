@@ -14,17 +14,17 @@ graph does not tell them apart either: a :class:`~fedi.models.FediFollowing` row
 names its target by IRI, and that IRI belongs either to a
 :class:`~fedi.models.FediActor` of this server or to a
 :class:`~fedi.models.FediRemoteActor` cached from another. One list of ids
-therefore narrows five tables of marks without a single join.
+therefore narrows five tables of entries without a single join.
 
 What the two halves can honestly say is not the same, and the shape here follows
 that rather than papering over it. A member of this server keeps shelves, so
 where they stand on a title is a row to be read. A peer keeps none: what reached
-us is the marks their account published, and the last one about a title is where
+us is the entries their account published, and the last one about a title is where
 that title stands — the fold :mod:`fedi.shelves` reads a whole account by,
 narrowed here to one title. Neither half is asked how far through a series
 somebody is, because only one of them could answer: an outbox is not a register,
 and a fraction drawn from one would claim a precision nobody has. What both can
-say is the furthest episode they have marked, so that is what both say.
+say is the furthest episode they have logged, so that is what both say.
 
 Ten queries whatever the count, because a member may follow hundreds of people
 and a page draws one of these blocks.
@@ -86,8 +86,8 @@ _PACKED = F("episode__season__season_number") * _SEASON_STRIDE + F("episode__epi
 # comparing a date against nothing would have decided.
 _UNDATED = datetime.min.replace(tzinfo=UTC)
 
-# What a follower reads of a peer's marks: every account read here is one the
-# reader follows. A mark sent to a few accounts by name is a message to them,
+# What a follower reads of a peer's entries: every account read here is one the
+# reader follows. An entry sent to a few accounts by name is a message to them,
 # not where its author stands for their followers, and never counts here.
 _FOR_A_FOLLOWER = (PUBLIC_AUDIENCE, FOLLOWERS_AUDIENCE)
 
@@ -286,7 +286,7 @@ def _on_film(movie, by_user, ids):
         held = _seen_by(standing, by_user[row["user_id"]], row["watched_date"], row)
         _also_said(held, row)
 
-    _peer_marks(standing, FediRemoteActivity.objects.filter(movie=movie), ids)
+    _peer_entries(standing, FediRemoteActivity.objects.filter(movie=movie), ids)
 
     said = set()
     for row in (
@@ -299,7 +299,7 @@ def _on_film(movie, by_user, ids):
         if row["remote_actor_id"] in said:
             continue
         said.add(row["remote_actor_id"])
-        # A review is a viewing, so an account whose mark never reached us but
+        # A review is a viewing, so an account whose viewing never reached us but
         # whose review did still stands as having seen the film.
         held = standing.setdefault(row["remote_actor_id"], _held(WATCHED, None))
         _peer_said(held, row)
@@ -367,7 +367,7 @@ def _on_series(subject, by_user, ids):
             continue
         said.add(row["remote_actor_id"])
         held = standing.setdefault(row["remote_actor_id"], _held("", None))
-        # A mark naming no standing but carrying a grade or words is still
+        # An entry naming no standing but carrying a grade or words is still
         # somebody saying they watched the thing.
         held["state"] = WIRE_STATE_DISPLAY.get(row["watch_state"]) or WATCHED
         _peer_said(held, row)
@@ -378,15 +378,15 @@ def _on_series(subject, by_user, ids):
 
 
 def _gave_up(standing, subject, ids):
-    """Say where a peer stands on a series they only ever marked episodes of.
+    """Say where a peer stands on a series they only ever logged episodes of.
 
-    Their episode marks carry it — an episode is atomic, so its own standing is
+    Their episode entries carry it — an episode is atomic, so its own standing is
     "complete" whatever the series is doing, and what the series is doing rides
     beside it. Without reading that, somebody who watched three episodes and gave
-    up read here as somebody still watching, because marked episodes was all this
+    up read here as somebody still watching, because logged episodes was all this
     had to go on.
 
-    A mark about the series itself is the more direct statement and keeps its
+    An entry about the series itself is the more direct statement and keeps its
     say; this only answers where nothing else did. The episodes are the ones
     under the subject, so a season's page is told about that season and a
     series' page about the series.
@@ -394,12 +394,12 @@ def _gave_up(standing, subject, ids):
     under = _under(subject)
     if under is None:
         return
-    # The mark published last, one per account, and still the one query it costs
-    # whatever they have marked. Not the last one stored: a collection is read
-    # newest first, so backfilling a peer files their oldest mark under the
+    # The entry published last, one per account, and still the one query it costs
+    # whatever they have logged. Not the last one stored: a collection is read
+    # newest first, so backfilling a peer files their oldest entry under the
     # highest id, and a series somebody gave up on and came back to finish read
-    # here as abandoned. A mark carrying no moment — a note written before marks
-    # carried one — sorts behind every dated one, and of two marks naming the
+    # here as abandoned. An entry carrying no moment — a note written before entries
+    # carried one — sorts behind every dated one, and of two entries naming the
     # same instant the row stored last settles it.
     latest = (
         FediRemoteTvReview.objects.filter(
@@ -442,15 +442,15 @@ def _also_said(held, row):
         held["review"] = row["review"]
 
 
-def _peer_marks(standing, marks, ids):
-    """Read where peers stand from the marks they published about one title.
+def _peer_entries(standing, entries, ids):
+    """Read where peers stand from the entries they published about one title.
 
     Oldest first, so the last thing an account said about the title is what
     stands: a film wished for and then watched has left the watchlist.
     """
     rows = (
         newest_per_note(
-            marks.filter(
+            entries.filter(
                 remote_actor_id__in=ids,
                 type__in=["Create", "Update"],
                 payload__object__type="Note",
@@ -470,11 +470,11 @@ def _peer_marks(standing, marks, ids):
 
 
 def _peer_said(held, row):
-    """Lay a peer's own words over the mark that carried them.
+    """Lay a peer's own words over the entry that carried them.
 
     The review is the richer of the two records — it is where the grade and the
-    text are — so it wins those. Where the title stands stays the mark's answer,
-    which is the one that took every later mark into account.
+    text are — so it wins those. Where the title stands stays the entry's answer,
+    which is the one that took every later entry into account.
     """
     if row["rating"] is not None:
         held["rating"] = row["rating"]
@@ -485,15 +485,15 @@ def _peer_said(held, row):
 
 
 def _reached(standing, subject, by_user, ids):
-    """Say how far into a series each account has got, in episodes they marked.
+    """Say how far into a series each account has got, in episodes they logged.
 
     The furthest episode, never a fraction: only a member of this server has
     every tick recorded here, and quoting a proportion for a peer would turn the
     part of their history that happens to have arrived into the whole of it.
 
-    An account that has marked episodes and said nothing about the series is
+    An account that has logged episodes and said nothing about the series is
     watching it. Said of a peer that is a reading rather than a record, and the
-    line beside it shows its working; where their marks do say how the series is
+    line beside it shows its working; where their entries do say how the series is
     going, :func:`_gave_up` has already said it and this leaves it alone.
     """
     under = _under(subject)

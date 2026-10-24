@@ -1,4 +1,4 @@
-"""A series mark is read, and sent, only as far as its author chose.
+"""A series entry is read, and sent, only as far as its author chose.
 
 A season, an episode, an evening of episodes and the standing they add up to
 each carry one of the four degrees. A tick takes the account's default; a
@@ -27,7 +27,7 @@ from tv.services import quick_watch, set_progress, set_watched, tick_episodes
     ACTIVITYPUB_DOMAIN="https://example.com",
     ROOT_URLCONF="moviebuff.urls",
 )
-class ASeriesMarkTests(TestCase):
+class ASeriesEntryTests(TestCase):
     def setUp(self):
         self.alice = a_member("alice", default_visibility="direct")
         self.show = TvShow.objects.create(tmdb_id=10, title="Severance")

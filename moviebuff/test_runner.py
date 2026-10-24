@@ -22,8 +22,8 @@ anything else this machine says to itself.
 The second is that a test begins where every other test began. The cache is
 process-wide and outlives the transaction a test is rolled back by, so a key
 written in one module is still sitting there in the next — and what reads it is
-rarely a value a test asserts on. It is a guard: the debounce deciding whether a
-mark is published a second time, the cooldown deciding whether opening a
+rarely a value a test asserts on. It is a guard: the debounce deciding whether an
+entry is published a second time, the cooldown deciding whether opening a
 calendar queues a pass over the shelves, a spent rate-limit budget. Inherited,
 they say no, and nothing fails: the run simply stops exercising the branch the
 test was written for, and which branch it takes depends on what ran before it.

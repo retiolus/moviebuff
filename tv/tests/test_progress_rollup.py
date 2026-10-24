@@ -181,7 +181,7 @@ class RollUpTests(TestCase):
 
         unmark_watched(self.user, self.season)
 
-        # The graded viewing was a deliberate mark, not part of the sweep, so it
+        # The graded viewing was deliberate, not part of the sweep, so it
         # survives — and one episode seen is a season under way, not a blank one.
         self.assertTrue(TvWatch.objects.filter(user=self.user, episode=self.episodes[1]).exists())
         self.assertEqual(self.state(self.season), TvProgress.WATCHING)
@@ -235,7 +235,7 @@ class ACountSaysNothingOnTheWireTests(TestCase):
 
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
 class WhatAViewingSaysOnTheWireTests(TestCase):
-    """A mark travels as far as the count says, never further.
+    """A viewing travels as far as the count says, never further.
 
     Marking a run that is still coming out is a member saying they are up to date,
     not that it is over. It reads that way here, and it has to read that way to a

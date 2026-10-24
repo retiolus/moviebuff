@@ -123,7 +123,7 @@ def local_movie(movie_id: int | None):
     An id is not gone just because its row is: a film folded into another leaves
     its own page behind as an alias, so an address that stopped naming a row
     still names the film that row became. Everything resolving one of our own
-    movie addresses goes through here, so a merge costs nobody their marks.
+    movie addresses goes through here, so a merge costs nobody their entries.
     """
     from movies.models import Movie, MovieAlias
 

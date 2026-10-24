@@ -218,7 +218,7 @@ class ThreadPageTests(TestCase):
             )
         self.assertContains(response, "the last word")
 
-    def test_marking_an_answer_answers_with_the_answer_s_own_strip(self):
+    def test_liking_an_answer_answers_with_the_answer_s_own_strip(self):
         answered = self.answer("ca se voit")
         self.client.login(username="alice", password="pwd")
         with patch("fedi.tasks.send_to_actor.delay"):

@@ -48,7 +48,7 @@ class ViewingManager(models.Manager.from_queryset(ShelfQuerySet)):
 # Delete often catches up with the Create before a peer has read either. Past it,
 # what was said was said: the note stands, and only the shelf moves.
 #
-# It delays nothing. A mark is published the moment it is made, exactly as before;
+# It delays nothing. An entry is published the moment it is made, exactly as before;
 # this window is read when something is taken *back*, and never before.
 CORRECTION_WINDOW = datetime.timedelta(hours=1)
 

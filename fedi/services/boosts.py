@@ -1,13 +1,13 @@
 """A post one of the accounts we follow passed on, written by somebody else.
 
-An ``Announce`` naming a note of ours is a mark on that note and belongs with
-the other marks — see :mod:`fedi.services.marks`. This module is the other
+An ``Announce`` naming a note of ours is a reaction to that note and belongs with
+the other reactions — see :mod:`fedi.services.peer_reactions`. This module is the other
 case: a peer boosting something published somewhere else entirely. Nothing of
 it is on this server, so the note is fetched from the address the boost names
 and stored under the account that wrote it, not under the one that passed it
 on. A page of somebody's films has to hold what they watched.
 
-Only a note this server can read as a mark on a title is kept. A boost carries
+Only a note this server can read as an entry about a title is kept. A boost carries
 whatever its author felt like boosting, and a movie log is not a place to store
 strangers' posts about anything at all.
 """
@@ -26,7 +26,7 @@ from moviebuff.logs import log_evt
 
 
 def about_a_title(obj) -> bool:
-    """Whether a note marks something this server keeps a catalogue of."""
+    """Whether a note is about something this server keeps a catalogue of."""
     if not isinstance(obj, dict) or obj.get("type") != "Note":
         return False
     if isinstance(obj.get("movie"), dict):
@@ -68,7 +68,7 @@ def ingest_boost(activity: dict, booster_actor_id: str) -> FediBoost | None:
     if not ap_id or not note_id or not booster_actor_id:
         return None
     if is_local_iri(note_id):
-        # One of ours: the boost is a mark on it and is already counted there.
+        # One of ours: the boost is a reaction to it and is already counted there.
         return None
     if not _followed(booster_actor_id):
         # A stranger's reading list is not a feed anybody here asked for.

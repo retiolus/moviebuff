@@ -1,7 +1,7 @@
 """Where a viewing came from, for a film and for a series alike.
 
 A different question from :mod:`moviebuff.catalogues`, which is about where a
-*title* is catalogued. This is about where a *mark* came from: the member typing
+*title* is catalogued. This is about where a *viewing* came from: the member typing
 it in, a media server that scrobbled it, a list they exported from somewhere
 else. The two are spelled alike and mean nothing alike, which is why they are
 kept in separate modules with separate words.

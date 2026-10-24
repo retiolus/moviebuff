@@ -3,8 +3,8 @@
 A cascade reaches what is held by relation. It does not reach a row that wrote
 the person down: a reply carrying their name, their handle, their picture and
 their words under somebody else's post; a follow line on another member's
-account; a mark a peer left on a post that no longer exists. All of it survives
-the account it is about, and all of it is the account it is about.
+account; a like or a boost a peer left on a post that no longer exists. All of it
+survives the account it is about, and all of it is the account it is about.
 
 The peer path has swept this since the day it was written. The local one —
 a member erased from the admin or a shell — swept only their notifications.
@@ -95,7 +95,7 @@ class ErasingAMemberTests(TestCase):
         self.assertFalse(FediFollower.objects.filter(remote_actor_id=self.actor_id).exists())
         self.assertFalse(FediFollowing.objects.filter(remote_actor_id=self.actor_id).exists())
 
-    def test_the_marks_left_on_their_posts_go_with_the_posts(self):
+    def test_the_reactions_left_on_their_posts_go_with_the_posts(self):
         # Filed under the note they are about, so they outlive it as rows
         # pointing at a post this server no longer serves.
         self.erase()

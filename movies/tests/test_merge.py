@@ -66,7 +66,7 @@ class MergeMoviesTests(TestCase):
         self.keep.refresh_from_db()
         self.assertEqual(self.keep.imdb_id, "tt0113568")
 
-    def test_every_mark_filed_against_the_merged_film_comes_across(self):
+    def test_everything_filed_against_the_merged_film_comes_across(self):
         peer = self.peer()
         Watched.objects.create(user=self.ana, movie=self.drop, watched_date=day(1))
         Watchlist.objects.create(user=self.ana, movie=self.drop)
@@ -132,9 +132,9 @@ class MergeMoviesTests(TestCase):
         self.assertEqual(local_movie(old_id), self.keep)
         self.assertEqual(_movie_from_reference(old_url, allow_fetch=False), self.keep)
 
-    def test_a_mark_stored_again_after_a_merge_keeps_its_film(self):
+    def test_a_peer_s_entry_stored_again_after_a_merge_keeps_its_film(self):
         # ``FediRemoteActivity.save`` re-reads the payload every time, so an edit
-        # arriving after a merge must not leave the mark without a title.
+        # arriving after a merge must not leave the entry without a title.
         peer = self.peer()
         old_url = local_movie_url(self.drop.pk)
         activity = FediRemoteActivity.objects.create(

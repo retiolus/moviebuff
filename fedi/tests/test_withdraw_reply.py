@@ -8,7 +8,7 @@ from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from fedi.models import FediActivity, FediActor, FediReply
-from fedi.selectors import mark_replies
+from fedi.selectors import strip_replies
 from fedi.services.replies import (
     local_note_activity,
     post_reply,
@@ -131,7 +131,7 @@ class WithdrawReplyTests(TestCase):
 
     def test_only_ones_own_answers_are_offered_the_control(self):
         mine, theirs = self.mine(), self.theirs()
-        mark_replies([mine, theirs], self.actor)
+        strip_replies([mine, theirs], self.actor)
         self.assertTrue(mine.mine)
         self.assertFalse(theirs.mine)
 

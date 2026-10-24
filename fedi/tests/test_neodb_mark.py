@@ -1,4 +1,4 @@
-"""A mark as NeoDB actually publishes one, read here as a mark of ours.
+"""A mark as NeoDB actually publishes one, read here as an entry of ours.
 
 The payload below is not invented: it is what neodb.social served for one of
 its own posts on 2026-08-18, kept whole because every field that broke was a

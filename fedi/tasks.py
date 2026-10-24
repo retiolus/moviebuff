@@ -32,9 +32,9 @@ from .models import (
 )
 from .services.boosts import forget_boost, ingest_boost
 from .services.farewell import pick_up_the_stranded
-from .services.marks import forget_mark, record_mark
 from .services.mentions import speaks_to
 from .services.notes import as_first_sight
+from .services.peer_reactions import forget_reaction, record_reaction
 from .services.profiles import (
     absorb_actor_update,
     forget_remote_actor,
@@ -362,13 +362,13 @@ def process_inbox_activity(self, inbox_activity_id):
                     inbox_activity_id=rec.id,
                     remote_actor_id=remote_actor_id,
                 )
-            elif forget_mark(obj, remote_actor_id or "") or forget_boost(
+            elif forget_reaction(obj, remote_actor_id or "") or forget_boost(
                 obj, remote_actor_id or ""
             ):
                 # A like taken back leaves no line saying it was left.
                 notify.forget_event(obj.get("id") if isinstance(obj, dict) else (obj_id or ""))
                 log_evt(
-                    "inbox.undo.mark",
+                    "inbox.undo.reaction",
                     inbox_activity_id=rec.id,
                     remote_actor_id=remote_actor_id,
                 )
@@ -378,17 +378,17 @@ def process_inbox_activity(self, inbox_activity_id):
             return True
 
         if activity_type in ("Like", "Announce"):
-            # A mark belongs to the note it names, whoever left it: somebody
+            # A reaction belongs to the note it names, whoever left it: somebody
             # who likes a post is not somebody this server follows.
-            kept = record_mark(activity, remote_actor_id or "")
-            # Nothing was marked because the note is not ours. A boost is still
+            kept = record_reaction(activity, remote_actor_id or "")
+            # No reaction was kept because the note is not ours. A boost is still
             # a post in its own right, and one from an account somebody here
             # follows is what they followed it for.
             boosted = None
             if not kept and activity_type == "Announce":
                 boosted = ingest_boost(activity, remote_actor_id or "")
             if kept:
-                notify.marked(
+                notify.reacted(
                     activity_type,
                     obj_id or "",
                     notify.remote_brief(signed_actor),
@@ -398,7 +398,7 @@ def process_inbox_activity(self, inbox_activity_id):
             rec.last_error = ""
             rec.save(update_fields=["status", "last_error"])
             log_evt(
-                "inbox.mark.processed",
+                "inbox.reaction.processed",
                 inbox_activity_id=rec.id,
                 type=activity_type,
                 remote_actor_id=remote_actor_id,
@@ -1109,9 +1109,9 @@ def backfill_posts(follower_id, limit: int = 20, max_age_days: int = 90) -> int:
     if fol.state != FediFollower.ACCEPTED:
         return 0
 
-    # An edit rewrites a note's activity in place, so a mark that has been
+    # An edit rewrites a note's activity in place, so an entry that has been
     # touched since it was first published is stored as an ``Update`` for good.
-    # Filtering on ``Create`` alone therefore hid exactly the marks a member is
+    # Filtering on ``Create`` alone therefore hid exactly the entries a member is
     # keeping up — every season of a series watched episode by episode — from
     # every follower who arrived after the first tick. They go out under
     # ``Create``, which is what they are to somebody seeing them now; see

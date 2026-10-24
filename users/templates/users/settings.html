@@ -115,8 +115,8 @@
     <p class="form-text mb-0" id="approves_followers_help">{% translate "Anyone who wants to follow you asks first, and you accept or refuse. Your current followers stay. Turning this off accepts every request still waiting." %}</p>
     {% comment %}A "private account" elsewhere is two things here, and somebody
     looking for one finds only the half on this tab: who may follow is this
-    switch, who may read is each mark's visibility.{% endcomment %}
-    <p class="form-text mb-0">{% blocktranslate with privacy_url=settings_url|add:"?tab=privacy#id_default_visibility" trimmed %}This decides who may follow you, not who may read what you post: that is chosen on each mark, and by default in <a href="{{ privacy_url }}">Privacy</a>.{% endblocktranslate %}</p>
+    switch, who may read is each entry's visibility.{% endcomment %}
+    <p class="form-text mb-0">{% blocktranslate with privacy_url=settings_url|add:"?tab=privacy#id_default_visibility" trimmed %}This decides who may follow you, not who may read what you post: that is chosen for each thing you watch, rate, review or add to your watchlist, and by default in <a href="{{ privacy_url }}">Privacy</a>.{% endblocktranslate %}</p>
   </div>
 
   {% comment %}Left switchable while broadcasting is off: a disabled box is not
@@ -128,10 +128,10 @@
     one half of it.{% endcomment %}
     <legend class="h6">{% translate "What leaves this server" %}</legend>
     {% comment %}Said outright because the switches read like privacy and are
-    not: who may read a mark is its visibility, chosen on the mark and by
+    not: who may read an entry is its visibility, chosen on the entry and by
     default in Privacy. Somebody who cleared these boxes to be unseen would be
     left believing something the site never did.{% endcomment %}
-    <p class="text-body-secondary small">{% blocktranslate with privacy_url=settings_url|add:"?tab=privacy" trimmed %}None of these hides anything here: who may read what you mark is set on each mark, and by default in <a href="{{ privacy_url }}">Privacy</a>. They decide only what is sent to other servers.{% endblocktranslate %}</p>
+    <p class="text-body-secondary small">{% blocktranslate with privacy_url=settings_url|add:"?tab=privacy" trimmed %}None of these hides anything here: who may read what you watch, rate, review or add to your watchlist is set on each one, and by default in <a href="{{ privacy_url }}">Privacy</a>. They decide only what is sent to other servers.{% endblocktranslate %}</p>
     {% if not profile.fedi_enabled %}
     <p class="text-body-secondary small">{% translate "Kept for when you switch posting back on." %}</p>
     {% endif %}
@@ -176,17 +176,17 @@
 <form method="post">
   {% csrf_token %}
   <input type="hidden" name="tab" value="privacy">
-  {% comment %}What every mark said nothing about takes: one tap, an import,
-  what a media server reports. A mark written through a form says its own.
+  {% comment %}What every entry that names no audience takes: one tap, an import,
+  what a media server reports. An entry written through a form says its own.
   {% endcomment %}
   <div class="mb-3">
-    <label class="form-label" for="id_default_visibility">{% translate "Who can see what I mark, unless I say otherwise" %}</label>
+    <label class="form-label" for="id_default_visibility">{% translate "Who can see what I watch, rate, review and add to my watchlist, unless I say otherwise" %}</label>
     <select class="form-select" id="id_default_visibility" name="default_visibility" aria-describedby="default_visibility_help">
       {% for value, label in visibilities %}
       <option value="{{ value }}"{% if value == profile.default_visibility %} selected{% endif %}>{{ label }}</option>
       {% endfor %}
     </select>
-    <p class="form-text" id="default_visibility_help">{% blocktranslate with federation_url=settings_url|add:"?tab=federation#id_approves_followers" trimmed %}Used for what you mark in one tap, what you import and what your media server reports. This decides who may read what you post, not who may follow you: to choose your followers, the accounts Followers only is for, turn on <a href="{{ federation_url }}">Approve new followers</a> in Federation. Marks already made keep their own.{% endblocktranslate %}</p>
+    <p class="form-text" id="default_visibility_help">{% blocktranslate with federation_url=settings_url|add:"?tab=federation#id_approves_followers" trimmed %}Used for what you mark watched or add to your watchlist in one tap, what you import and what your media server reports. This decides who may read what you post, not who may follow you: to choose your followers, the accounts Followers only is for, turn on <a href="{{ federation_url }}">Approve new followers</a> in Federation. What you already watched, rated, reviewed or added keeps its own.{% endblocktranslate %}</p>
   </div>
   <button type="submit" class="btn btn-primary">{% translate "Save" %}</button>
 </form>

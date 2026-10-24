@@ -47,7 +47,6 @@ from fedi.selectors import (
     follow_counts,
     follow_panel,
     follow_rows,
-    mark_replies,
     may_read_post,
     newest_per_note,
     post_pages,
@@ -58,6 +57,7 @@ from fedi.selectors import (
     replies_under,
     shared_rows,
     standing_post,
+    strip_replies,
     under_a_post_about_a_title,
 )
 from fedi.services.addressing import recipients
@@ -110,7 +110,7 @@ from .models import (
     FediInboxActivity,
     FediInstanceActor,
     FediLike,
-    FediMark,
+    FediReaction,
     FediRemoteActivity,
     FediRemoteActor,
     FediRemoteState,
@@ -119,7 +119,7 @@ from .models import (
 )
 from .services.movies import ensure_movie_from_note
 from .services.notes import note_document
-from .services.reactions import NotOpenToAll, known_post, put_mark, take_mark
+from .services.reactions import NotOpenToAll, known_post, put_reaction, take_reaction
 from .services.readers import read_again
 from .services.remote_sync import actor_defaults, sync_is_due
 from .services.replies import AnswerTooWide, local_note_activity, post_reply, withdraw_reply
@@ -514,7 +514,7 @@ def remote_profile(request, actor_host, username):
     # still worth reading: its posts naming one, and its answers in the
     # conversations that began from one. The rest of what it says stays on its
     # own server, as it did.
-    about_titles_only = not remote_actor.publishes_marks
+    about_titles_only = not remote_actor.publishes_entries
     tab = "activity" if about_titles_only else request.GET.get("tab", "activity")
     desired_action = {"watching": WATCHING, "watched": WATCHED, "watchlist": WATCHLIST}.get(tab)
 
@@ -529,10 +529,10 @@ def remote_profile(request, actor_host, username):
             payload__object__type="Note",
         )
     ).filter(audience__in=audiences, **({"about_a_title": True} if about_titles_only else {}))
-    # A peer's shelves are what their marks came to, so each tab counts the
+    # A peer's shelves are what their entries came to, so each tab counts the
     # titles on it rather than the notes about them — the same number the grid
     # below draws, and the same thing a member's own page counts.
-    shelves = peer_shelves(remote_actor, audiences) if remote_actor.publishes_marks else {}
+    shelves = peer_shelves(remote_actor, audiences) if remote_actor.publishes_entries else {}
     counts = notes.aggregate(activity=Count("id"))
     for shelf_name in (WATCHING, WATCHED, WATCHLIST):
         counts[shelf_name] = len(shelves.get(shelf_name, ()))
@@ -546,7 +546,7 @@ def remote_profile(request, actor_host, username):
         answered = answered.filter(under_a_post_about_a_title())
     counts["activity"] += answered.count()
 
-    on_shelf = desired_action and remote_actor.publishes_marks
+    on_shelf = desired_action and remote_actor.publishes_entries
     shelf = shelf_view(request, tab) if on_shelf else None
     if on_shelf and shelf["view"] == POSTERS:
         return _peer_shelf_page(
@@ -559,7 +559,7 @@ def remote_profile(request, actor_host, username):
         .order_by("-at")
         .values("id", "payload", "at", "audience", "listed")
     )
-    # Narrowed to one shelf, the tab is a list of marks and an answer is not
+    # Narrowed to one shelf, the tab is a list of entries and an answer is not
     # one. Otherwise both are read, merged the way the feed merges its streams.
     streams = (
         (posts,)
@@ -671,10 +671,10 @@ def _reading_state(remote_actor):
     posted more than one pass can hold takes several — so a page that says
     nothing would be claiming a half-read account is all there is to it.
     """
-    never_synced = remote_actor.publishes_marks and remote_actor.last_synced_at is None
+    never_synced = remote_actor.publishes_entries and remote_actor.last_synced_at is None
     return {
         "never_synced": never_synced,
-        "still_reading": remote_actor.publishes_marks
+        "still_reading": remote_actor.publishes_entries
         and not remote_actor.outbox_complete
         and not never_synced,
     }
@@ -1498,7 +1498,7 @@ def remove_follower(request: HttpRequest, username: str) -> HttpResponse:
 def shelf(request, username, shelf):
     """Serve one member's shelf as the collection of what is on it right now.
 
-    The other half of a mark's federation, and the half a note stream cannot
+    The other half of an entry's federation, and the half a note stream cannot
     carry: a note says what somebody said on a day, this says where they stand
     today. A peer that has missed activities, or has never seen any, reads the
     whole standing here in one fetch instead of replaying a timeline and hoping.
@@ -1726,8 +1726,8 @@ def _page_here_for(note_id: str) -> str:
     return post_pages([note_id]).get(note_id, "")
 
 
-def _toggle_mark(request, kind: str):
-    """Put a mark on a post or take it back, and answer with the new counts."""
+def _toggle_reaction(request, kind: str):
+    """Put a like or a boost on a post or take it back, and answer with the new counts."""
     if not settings.ACTIVITYPUB_ENABLED:
         raise Http404
     actor = acting_actor(request)
@@ -1735,8 +1735,8 @@ def _toggle_mark(request, kind: str):
         raise Http404
     note_id = normalize_ap_id(request.POST.get("note_id", ""))
     try:
-        if not take_mark(actor, kind, note_id) and put_mark(actor, kind, note_id) is None:
-            # Nothing here by that name, so nothing to mark.
+        if not take_reaction(actor, kind, note_id) and put_reaction(actor, kind, note_id) is None:
+            # Nothing here by that name, so nothing to react to.
             raise Http404
     except NotOpenToAll:
         # Held and readable, and not written for everyone: the strip it was
@@ -1746,7 +1746,7 @@ def _toggle_mark(request, kind: str):
             messages.error(request, NOT_PUBLIC_BOOST)
 
     if request.headers.get("HX-Request"):
-        return _mark_bar(request, note_id, actor)
+        return _reaction_bar(request, note_id, actor)
     # Unscripted, the page is drawn again from where the reader was standing.
     back = request.POST.get("next", "")
     if not url_has_allowed_host_and_scheme(back, allowed_hosts=None):
@@ -1754,19 +1754,19 @@ def _toggle_mark(request, kind: str):
     return redirect(back)
 
 
-def _mark_bar(request, note_id: str, actor):
-    """Render, in place, whichever strip the mark that was put on it belongs to.
+def _reaction_bar(request, note_id: str, actor):
+    """Render, in place, whichever strip the reaction that was put on it belongs to.
 
     An answer wears a strip of its own — smaller, and with what to do about an
-    answer in it — so answering a marked answer with a post's strip would swap
-    four small controls for three large ones. Which of the two shapes it wore
+    answer in it — so answering a liked or boosted answer with a post's strip would
+    swap four small controls for three large ones. Which of the two shapes it wore
     is a fact about the page it was on, and the page is gone by now: the form
     sends it back, and it is checked here like any other address from outside.
     """
     answer = FediReply.objects.filter(ap_id=note_id, deleted_at__isnull=True).first()
     if answer is None:
         return _action_bar(request, note_id, actor)
-    mark_replies([answer], actor)
+    strip_replies([answer], actor)
     reply_to = request.POST.get("reply_to", "")
     if not url_has_allowed_host_and_scheme(reply_to, allowed_hosts=None):
         reply_to = ""
@@ -1919,14 +1919,14 @@ def delete_reply(request):
 @login_required
 def like_post(request):
     """Like a post, or take the like back (ActivityStreams "Like")."""
-    return _toggle_mark(request, FediMark.LIKE)
+    return _toggle_reaction(request, FediReaction.LIKE)
 
 
 @require_POST
 @login_required
 def boost_post(request):
     """Boost a post to this account's followers, or take the boost back."""
-    return _toggle_mark(request, FediMark.ANNOUNCE)
+    return _toggle_reaction(request, FediReaction.ANNOUNCE)
 
 
 def _answered_reply(reply_id, note_id: str, actor):
@@ -1966,7 +1966,7 @@ def _reply_tree(note_id: str, viewer=None) -> list:
     again = read_again(replies)
     schedule_revalidation([(r.ap_id, FediRemoteState.REPLY) for r in replies if r.ap_id in again])
     # Counted for the whole thread at once, however deeply it nests.
-    mark_replies(replies, viewer)
+    strip_replies(replies, viewer)
 
     nodes_by_id = {}
     roots = []

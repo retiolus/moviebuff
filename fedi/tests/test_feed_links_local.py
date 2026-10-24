@@ -17,9 +17,9 @@ from tv.models import TvShow
     ROOT_URLCONF="moviebuff.urls",
 )
 class FeedLinksLocalTests(TestCase):
-    """A followed peer's mark, once ingested, is linked to our own page.
+    """A followed peer's entry, once ingested, is linked to our own page.
 
-    The subject is created locally when the mark arrives; the feed must then
+    The subject is created locally when the entry arrives; the feed must then
     send a click to that page and not off to the server that published it.
     """
 
@@ -92,7 +92,7 @@ class FeedLinksLocalTests(TestCase):
 
     @patch("fedi.services.movies.TMDbConnector")
     def test_untitled_movie_still_links_local(self, MockConn):
-        # TMDB unreachable when the mark arrives: the movie is created with no
+        # TMDB unreachable when the entry arrives: the movie is created with no
         # title, and the peer's name must carry the local link.
         MockConn.side_effect = Exception("offline")
         self._ingest(

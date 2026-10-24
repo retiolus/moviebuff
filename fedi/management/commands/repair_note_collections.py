@@ -6,7 +6,7 @@ The three were not built together: ``replies`` came last, so every note raised
 before it says nothing about the conversation under it — a thread that exists
 here reads, on any other server, as one nobody has ever answered.
 
-A note is rewritten only when the mark behind it changes, so nothing else was
+A note is rewritten only when the entry behind it changes, so nothing else was
 ever going to fix them. This is the repair path, and the symptom it clears is
 quiet: the collection is served, it is simply never named.
 

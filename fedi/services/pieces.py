@@ -1,4 +1,4 @@
-"""Break a mark into the pieces a catalogue peer files it under.
+"""Break an entry into the pieces a catalogue peer files it under.
 
 A note says in prose what somebody did with a film or a show, and points at the
 work itself in ``tag``. That is enough for a reader, and enough for another
@@ -6,17 +6,17 @@ catalogue to recognise the work — but not to record the mark: NeoDB reads the
 work out of ``tag`` and the mark out of ``relatedWith``, and a note carrying
 only the first is catalogued with nothing said about it.
 
-A mark is three statements at most — where the work now stands, what it was
+An entry is three statements at most — where the work now stands, what it was
 given, what was said about it — and they are the same three whether the work is
 a film or a show. They are built here, once, for both: the two sides drifted
 apart before by each spelling for itself what they were both saying.
 
 It reads as well as it writes. A catalogue peer says in its pieces what this
-server says in fields of its own, so a note arriving with a mark only there is
+server says in fields of its own, so a note arriving with an entry only there is
 read back here into the same three statements — and one shared vocabulary means
 a grade cannot go out on one scale and come in on another.
 
-Nothing here reads or writes a row. A mark that has been built into a note is
+Nothing here reads or writes a row. An entry that has been built into a note is
 already everything a piece needs to know, so a piece is read off the note it
 travels in and cannot end up saying something the note does not.
 """
@@ -28,7 +28,7 @@ from typing import NamedTuple
 from django.utils.html import strip_tags
 
 # The catalogue types a peer reads out of ``tag``. Exactly one may appear on a
-# note: at two, NeoDB cannot tell which work the mark is about and drops the
+# note: at two, NeoDB cannot tell which work the note is about and drops the
 # post whole rather than guess.
 MOVIE_TYPE = "Movie"
 TVSHOW_TYPE = "TVShow"
@@ -62,8 +62,8 @@ WIRE_COMPLETE = "complete"
 WIRE_DROPPED = "dropped"
 WIRE_STATES = frozenset({WIRE_WISHLIST, WIRE_PROGRESS, WIRE_COMPLETE, WIRE_DROPPED})
 
-# The three statements a mark can make, in the vocabulary the reader dispatches
-# on. A type it does not know is skipped, so an unknown one costs the mark only
+# The three statements an entry can make, in the vocabulary the reader dispatches
+# on. A type it does not know is skipped, so an unknown one costs the entry only
 # that statement — but the whole point is to use the ones it does know.
 STATUS_TYPE = "Status"
 RATING_TYPE = "Rating"
@@ -86,7 +86,7 @@ RATING_WORST = 0.5
 # What a grade stated with no scale at all may be. Read on this server's scale,
 # but as wide as the column holds rather than as narrow as the form offers: a
 # peer that says nothing but zero means the bottom of the scale, and reading
-# that as no grade at all would lose a mark to a scale it never claimed.
+# that as no grade at all would lose a grade to a scale it never claimed.
 RATING_UNSCALED_WORST = 0
 
 
@@ -96,7 +96,7 @@ def listed(carried) -> list[dict]:
     A catalogue writes a single object where it has one thing to say and a list
     where it has several — ``tag`` one way, ``relatedWith`` the other, and each
     of them the other way on a different post. Reading either shape as only the
-    one this server happens to write is how a mark, or the work it is about,
+    one this server happens to write is how an entry, or the work it is about,
     goes missing without a word.
     """
     if isinstance(carried, dict):
@@ -130,7 +130,7 @@ def tag_image(note: dict) -> str:
     """Return the cover a catalogue peer hangs on the work its note names.
 
     The only picture such a note carries: a catalogue draws the work's own card
-    rather than attaching a poster to the post, so without this a mark from one
+    rather than attaching a poster to the post, so without this an entry from one
     is a card with a hole where the film should be.
     """
     image = catalogue_tag(note).get("image")
@@ -140,14 +140,14 @@ def tag_image(note: dict) -> str:
 
 
 def related_pieces(note: dict, status: str) -> list[dict]:
-    """Return the ``relatedWith`` pieces a note carries its mark in.
+    """Return the ``relatedWith`` pieces a note carries its entry in.
 
     ``Status`` always: where the work stands is the whole of what a watchlist
     entry has to say, and the floor under everything else. ``Rating`` when a
     grade was given, ``Comment`` when something was written.
 
     A note naming no work gets none. A peer drops such a post before it looks
-    for a mark at all, and pieces regarding nothing would only be noise on a
+    at its pieces at all, and pieces regarding nothing would only be noise on a
     wire that already carries the sentence.
     """
     work = catalogue_href(note)
@@ -167,11 +167,11 @@ def related_pieces(note: dict, status: str) -> list[dict]:
 
 
 def attach_pieces(note: dict, status: str) -> None:
-    """Put a mark's pieces on the note that carries it, when it has any.
+    """Put an entry's pieces on the note that carries it, when it has any.
 
     The one call both domains make. An empty ``relatedWith`` is left off rather
     than sent bare — a note that records nothing filable should read as a note,
-    not as a mark whose pieces went missing.
+    not as an entry whose pieces went missing.
     """
     pieces = related_pieces(note, status)
     if pieces:
@@ -202,7 +202,7 @@ def _piece(note: dict, piece_type: str, work: str, **fields) -> dict:
     return piece
 
 
-# --- Reading a mark back -----------------------------------------------------
+# --- Reading an entry back ---------------------------------------------------
 
 # Where a catalogue peer puts what somebody wrote. ``Comment`` accompanies a
 # mark, ``Review`` is a piece of writing standing on its own; both are, to a

@@ -3,10 +3,10 @@
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from fedi.services.reactions import put_mark, take_mark
+from fedi.services.reactions import put_reaction, take_reaction
 from fedi.services.replies import post_reply, withdraw_reply
 from notifications.models import Notification
-from notifications.services import marked, mentioned, remote_brief
+from notifications.services import mentioned, reacted, remote_brief
 
 from .harness import AS2, PUBLIC, a_member, a_peer, a_post, deliver
 
@@ -27,8 +27,8 @@ class ForgettingTests(TestCase):
         self.bob = a_peer(BOB)
 
     def test_taking_a_like_back_takes_the_line_with_it(self):
-        put_mark(self.bea.fediactor, "Like", self.note)
-        take_mark(self.bea.fediactor, "Like", self.note)
+        put_reaction(self.bea.fediactor, "Like", self.note)
+        take_reaction(self.bea.fediactor, "Like", self.note)
 
         self.assertFalse(Notification.objects.exists())
 
@@ -67,8 +67,8 @@ class ForgettingTests(TestCase):
 
     def test_a_like_on_a_withdrawn_answer_is_forgotten_too(self):
         answer = post_reply(self.bea.fediactor, self.note, "Loved it too.")
-        # An answer is a post and can be marked like one.
-        marked("Like", answer.ap_id, remote_brief(self.bob), ap_id="https://peer.example/likes/9")
+        # An answer is a post and can be liked as one.
+        reacted("Like", answer.ap_id, remote_brief(self.bob), ap_id="https://peer.example/likes/9")
         self.assertEqual(Notification.objects.filter(kind=Notification.LIKE).count(), 1)
 
         withdraw_reply(self.bea.fediactor, answer)
@@ -76,7 +76,7 @@ class ForgettingTests(TestCase):
         self.assertFalse(Notification.objects.exists())
 
     def test_deleting_a_post_takes_every_line_about_it(self):
-        put_mark(self.bea.fediactor, "Like", self.note)
+        put_reaction(self.bea.fediactor, "Like", self.note)
         post_reply(self.bea.fediactor, self.note, "Loved it too.")
         self.assertEqual(Notification.objects.count(), 2)
 
@@ -143,7 +143,7 @@ class ForgettingTests(TestCase):
     def test_an_account_that_is_gone_leaves_nothing_behind(self):
         from fedi.services.profiles import forget_remote_actor
 
-        marked("Like", self.note, remote_brief(self.bob), ap_id="https://peer.example/likes/1")
+        reacted("Like", self.note, remote_brief(self.bob), ap_id="https://peer.example/likes/1")
         self.assertEqual(Notification.objects.count(), 1)
 
         forget_remote_actor(BOB)

@@ -65,9 +65,9 @@ MOVIEBUFF_NS = "https://moviebuff.social/ns#"
 #
 # A property no context defines is a property a peer normalizing the document
 # into JSON-LD drops, and what would be dropped here is the whole of what the
-# note records: the work, the grade, the standing, the mark itself. Declaring a
+# note records: the work, the grade, the standing, the entry itself. Declaring a
 # term a document does not happen to use costs it a line; leaving one out costs
-# the mark. So there is one context, shared, rather than one per kind of
+# the entry. So there is one context, shared, rather than one per kind of
 # activity — the way the last two got out of step with what was being sent.
 AP_CONTEXT = [
     "https://www.w3.org/ns/activitystreams",
@@ -82,7 +82,7 @@ AP_CONTEXT = [
         # Mastodon's term for a note folded under its summary; not in the
         # ActivityStreams context, so declared where it is used.
         "sensitive": "as:sensitive",
-        # The mark broken into the pieces a catalogue files it under, and what
+        # The entry broken into the pieces a catalogue files it under, and what
         # each piece says. The words are a catalogue's rather than this
         # server's, and no peer resolves them through a context — they are
         # declared under this namespace so that a reader which expands the
@@ -177,7 +177,7 @@ def same_host_path(url_a: str, url_b: str) -> bool:
 EVENT_TTLS = {
     "WATCHLIST_ADD": 600,
     "WATCHLIST_REMOVE": 600,
-    "WATCHED_MARK": 300,
+    "WATCHED_ENTRY": 300,
     "RATING_UPDATE": 120,
     "REVIEW_UPDATE": 120,
 }
@@ -303,7 +303,7 @@ def advertises_catalogue(data: dict) -> bool:
 
     ``neodb`` in ``protocols`` is the token a film and TV catalogue advertises
     to be recognised as one — NeoDB's own, and this server's beside it. What it
-    buys a peer is the reading of its marks: a server that speaks it says what
+    buys a peer is the reading of its entries: a server that speaks it says what
     somebody did with a work in terms this one can file.
     """
     protocols = data.get("protocols")
@@ -1352,11 +1352,9 @@ def enqueue_fanout(activity: FediActivity) -> int:
     # sits here, at the one place they all pass through, rather than at each of
     # the callers that decide whether to publish. See :mod:`fedi.backfill`.
     #
-    # A withdrawal is not an announcement and is never held back by it. An
-    # imported mark taken back used to leave its note standing for ever on every
-    # server that had read the outbox — the one server here that mirrors another
-    # was holding four such notes, months after their films had left the shelves
-    # they named.
+    # A withdrawal is not an announcement and is never held back by it: held
+    # back, an imported entry taken back would leave its note standing for ever
+    # on every server that had read the outbox.
     if activity.backfilled and activity.type not in WITHDRAWALS:
         return 0
     # A post that has been taken down is never sent again. A withdrawal rewrites
@@ -1369,7 +1367,7 @@ def enqueue_fanout(activity: FediActivity) -> int:
     if activity.deleted_at and activity.type not in WITHDRAWALS:
         return 0
     # A post for the accounts it names goes to them and to no follower: the
-    # caller that named them is the one that reaches them. A mark names nobody,
+    # caller that named them is the one that reaches them. An entry names nobody,
     # so one kept to its author goes nowhere at all.
     if activity.visibility == Visibility.DIRECT:
         return 0

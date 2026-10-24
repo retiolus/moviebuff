@@ -4,7 +4,7 @@ A line used to be a sentence and a scrap of grey text: it said that somebody
 liked your post without saying which post, and the only way to a profile was to
 hit a thirty-two pixel disc that for an account with no picture is a grey
 circle. This is what the line says now — the poster and the title of what was
-marked, the words of an answer, names that are links, and the one action worth
+liked, the words of an answer, names that are links, and the one action worth
 offering from a line about somebody following.
 """
 
@@ -65,7 +65,7 @@ class NotificationLineTests(TestCase):
         self.client.login(username="alice", password="pwd")
 
     def raise_like(self):
-        return notify.marked("Like", self.note_id, a_peer_actor(), f"{PEER}#likes/1")
+        return notify.reacted("Like", self.note_id, a_peer_actor(), f"{PEER}#likes/1")
 
     def page(self):
         return self.client.get(reverse("notifications"))
@@ -143,7 +143,7 @@ class NotificationLineTests(TestCase):
         self.assertContains(self.page(), "notif-who")
 
     def test_a_name_a_peer_wrote_is_escaped(self):
-        notify.marked(
+        notify.reacted(
             "Like",
             self.note_id,
             a_peer_actor(name="<script>alert(1)</script>"),
@@ -155,7 +155,7 @@ class NotificationLineTests(TestCase):
 
     def test_a_pile_names_two_and_counts_the_rest(self):
         for n in range(4):
-            notify.marked(
+            notify.reacted(
                 "Like",
                 self.note_id,
                 a_peer_actor(actor_id=f"{PEER}{n}", username=f"bob{n}", name=f"Bob {n}"),
@@ -211,7 +211,7 @@ class NotificationLineTests(TestCase):
         """How many queries it takes to say what ``many`` lines are about."""
         Notification.objects.all().delete()
         for n in range(many):
-            notify.marked(
+            notify.reacted(
                 "Like",
                 a_post(self.user, note_id=note_iri()),
                 a_peer_actor(actor_id=f"{PEER}{n}", username=f"bob{n}"),

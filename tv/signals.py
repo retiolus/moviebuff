@@ -1,4 +1,4 @@
-"""Federate a member's TV marks, the way movies/signals.py federates a film's.
+"""Federate a member's TV entries, the way movies/signals.py federates a film's.
 
 The views write plain rows; these receivers turn a change into an ActivityPub
 note and hand it to the fanout. Three tables reach the wire — a
@@ -117,7 +117,7 @@ def _publish_watch(profile) -> bool:
 
 
 def _upsert_tv_note(user, row, *, wire_state, verb, watched_date, publish, watched=()):
-    """Create or update the note that carries ``row``'s mark, and fan it out."""
+    """Create or update the note that carries ``row``, and fan it out."""
     actor = getattr(user, "fediactor", None)
     if not actor:
         return None
@@ -157,7 +157,7 @@ def _upsert_tv_note(user, row, *, wire_state, verb, watched_date, publish, watch
         "content": content,
         "published": now,
         # AS2 §3.3 extensions: the identity a peer resolves the subject by, the
-        # episodes a sitting covered, and the standing the mark records — none of
+        # episodes a sitting covered, and the standing the entry records — none of
         # the three left to the prose.
         "tv": tv_identity(
             subject, level, watched, _stands_on(user, subject, level, row.visibility)

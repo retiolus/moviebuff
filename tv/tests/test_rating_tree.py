@@ -146,7 +146,7 @@ class PeersAreFoldedTheSameWayTests(TestCase):
             id="https://eggplant.place/users/jonas", username="jonas", host="eggplant.place"
         )
 
-    def mark(self, subject, rating, ap_id, *, published=NOW):
+    def grade(self, subject, rating, ap_id, *, published=NOW):
         field = "episode" if isinstance(subject, TvEpisode) else "season"
         FediRemoteTvReview.objects.create(
             audience="public",
@@ -158,17 +158,17 @@ class PeersAreFoldedTheSameWayTests(TestCase):
         )
 
     def test_a_peer_s_grade_for_a_series_is_the_mean_of_their_seasons(self):
-        self.mark(self.one, 5.0, "https://eggplant.place/n/1")
+        self.grade(self.one, 5.0, "https://eggplant.place/n/1")
         for i, episode in enumerate(self.many):
-            self.mark(episode, 1.0, f"https://eggplant.place/n/long-{i}")
+            self.grade(episode, 1.0, f"https://eggplant.place/n/long-{i}")
         value, accounts = remote_rating(self.show)
         self.assertEqual(accounts, 1)
         self.assertAlmostEqual(value, 3.0)
 
     def test_what_a_peer_said_of_a_season_outranks_its_episodes(self):
-        self.mark(self.long, 2.0, "https://eggplant.place/n/season")
+        self.grade(self.long, 2.0, "https://eggplant.place/n/season")
         for i, episode in enumerate(self.many):
-            self.mark(episode, 5.0, f"https://eggplant.place/n/ep-{i}")
+            self.grade(episode, 5.0, f"https://eggplant.place/n/ep-{i}")
         value, _ = remote_rating(self.long)
         self.assertAlmostEqual(value, 2.0)
 
@@ -256,7 +256,7 @@ class APeersCardAndPageAgreeTests(TestCase):
             id="https://eggplant.place/users/jonas", username="jonas", host="eggplant.place"
         )
 
-    def mark(self, subject, rating, ap_id, *, published=NOW):
+    def grade(self, subject, rating, ap_id, *, published=NOW):
         field = (
             "episode"
             if isinstance(subject, TvEpisode)
@@ -276,8 +276,8 @@ class APeersCardAndPageAgreeTests(TestCase):
     def test_what_they_said_of_the_series_settles_their_card(self):
         from tv.selectors import remote_ratings
 
-        self.mark(self.show, 2.0, "https://eggplant.place/n/show", published=EARLIER)
-        self.mark(self.episode, 5.0, "https://eggplant.place/n/ep")
+        self.grade(self.show, 2.0, "https://eggplant.place/n/show", published=EARLIER)
+        self.grade(self.episode, 5.0, "https://eggplant.place/n/ep")
 
         folded = remote_ratings(self.actor, [self.show.id])
         self.assertAlmostEqual(folded[self.show.id], 2.0)
@@ -286,5 +286,5 @@ class APeersCardAndPageAgreeTests(TestCase):
     def test_a_series_they_only_graded_through_episodes(self):
         from tv.selectors import remote_ratings
 
-        self.mark(self.episode, 4.0, "https://eggplant.place/n/ep")
+        self.grade(self.episode, 4.0, "https://eggplant.place/n/ep")
         self.assertAlmostEqual(remote_ratings(self.actor, [self.show.id])[self.show.id], 4.0)

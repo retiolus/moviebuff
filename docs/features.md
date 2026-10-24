@@ -29,19 +29,19 @@ walks a whole series inside a request.
 member's Watched and Watchlist tabs hold films and shows side by side.
 
 Marking a show or a season watched opens a picker — the log form with a checklist
-above it, every released season but the specials ticked on a first mark, nothing
+above it, every released season but the specials ticked the first time, nothing
 still to come ever ticked. Progress ("12 of 40 episodes") is derived from what was
 logged, so a season watched through its show reads as watched with no shelf of its
 own. Two rules earn their complexity:
 
-- **A mark speaks for what had come out on the day it was made.** A series logged
+- **A viewing speaks for what had come out on the day it was logged.** A series logged
   from a list that knew nothing about episodes ticks none of them, and reading
-  that as "none seen" put a bare "0 of 4" under a Watched badge. So a mark claims
+  that as "none seen" put a bare "0 of 4" under a Watched badge. So a viewing claims
   everything already out that day, never anything unaired, and what came out
   afterwards is the difference the catch-up nudge names.
 - **A season is dated by the day it was finished, not the day it was marked.**
   Logging the episode that completes a season moves that season's viewing to its
-  day and rewrites the note in place, so a peer receives an `Update` of the mark
+  day and rewrites the note in place, so a peer receives an `Update` of the viewing
   it already holds rather than a second viewing. Only forwards, only a viewing the
   member already holds, and never on an import.
 
@@ -207,7 +207,7 @@ The writes **complete, never replace**: a grade, a review, a date or a shelf
 already set stands, so running an import on a full account is safe. Reading the
 same export twice lands on the same rows, because a viewing records the reference
 the far side names it by. Everything an import writes is a **record, not an
-announcement** — the marks are real notes the outbox serves, but none is delivered
+announcement** — each one is a real note the outbox serves, but none is delivered
 to a follower and none appears in a timeline. A decade of viewings is not a decade
 of news. Both long steps run on Celery, twenty-five titles at a time.
 

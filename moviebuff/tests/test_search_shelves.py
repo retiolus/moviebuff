@@ -26,7 +26,7 @@ RESULTS = [
 ]
 
 
-class SearchMarksTests(TestCase):
+class SearchShelvesTests(TestCase):
     def setUp(self):
         cache.clear()
         patcher = patch("moviebuff.catalogue_search.TMDbConnector")
@@ -42,58 +42,58 @@ class SearchMarksTests(TestCase):
         self.fight_night = Movie.objects.create(tmdb_id=551, title="Fight Night")
         self.series = TvShow.objects.create(tmdb_id=1396, title="Fight Series")
 
-    def marks(self, user=None):
+    def shelves(self, user=None):
         if user:
             self.client.force_login(user)
         response = self.client.get(reverse("search"), {"q": "fight"})
-        return {card["tmdb_id"]: card["marks"] for card in response.context["page_obj"]}, response
+        return {card["tmdb_id"]: card["shelves"] for card in response.context["page_obj"]}, response
 
     def test_a_film_the_reader_watched_says_so(self):
         Watched.objects.create(user=self.user, movie=self.fight_club, watched_date=timezone.now())
 
-        marks, response = self.marks(self.user)
+        shelves, response = self.shelves(self.user)
 
-        self.assertEqual(marks[550], {"watched"})
+        self.assertEqual(shelves[550], {"watched"})
         self.assertContains(response, "bi-check2")
 
     def test_a_film_on_the_reader_s_list_says_so(self):
         Watchlist.objects.create(user=self.user, movie=self.fight_night)
 
-        marks, response = self.marks(self.user)
+        shelves, response = self.shelves(self.user)
 
-        self.assertEqual(marks[551], {"watchlist"})
+        self.assertEqual(shelves[551], {"watchlist"})
         self.assertContains(response, "In your watchlist")
 
     def test_a_film_taken_off_the_list_is_no_longer_on_it(self):
         Watchlist.objects.create(user=self.user, movie=self.fight_night, removed_at=timezone.now())
 
-        marks, _ = self.marks(self.user)
+        shelves, _ = self.shelves(self.user)
 
-        self.assertEqual(marks[551], set())
+        self.assertEqual(shelves[551], set())
 
     def test_a_series_on_the_reader_s_list_says_so(self):
         TvWatchlist.objects.create(user=self.user, show=self.series)
 
-        marks, _ = self.marks(self.user)
+        shelves, _ = self.shelves(self.user)
 
-        self.assertEqual(marks[1396], {"watchlist"})
+        self.assertEqual(shelves[1396], {"watchlist"})
 
     def test_somebody_else_s_shelves_are_not_the_reader_s(self):
         Watched.objects.create(user=self.other, movie=self.fight_club, watched_date=timezone.now())
 
-        marks, _ = self.marks(self.user)
+        shelves, _ = self.shelves(self.user)
 
-        self.assertEqual(marks[550], set())
+        self.assertEqual(shelves[550], set())
 
-    def test_a_guest_sees_no_marks(self):
+    def test_a_guest_sees_no_shelves(self):
         Watched.objects.create(user=self.user, movie=self.fight_club, watched_date=timezone.now())
 
-        marks, response = self.marks()
+        shelves, response = self.shelves()
 
-        self.assertEqual(marks[550], set())
+        self.assertEqual(shelves[550], set())
         self.assertNotContains(response, "bi-check2")
 
-    def test_the_marks_cost_the_same_however_many_are_marked(self):
+    def test_the_shelves_cost_the_same_however_full_they_are(self):
         self.client.force_login(self.user)
         Watched.objects.create(user=self.user, movie=self.fight_club, watched_date=timezone.now())
         one = self.queries()

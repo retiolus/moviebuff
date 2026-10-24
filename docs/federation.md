@@ -27,12 +27,12 @@ ActivityStreams `Accept` with JSON. The actor document is built in one place (`f
 so what is fetched from the address and what is sent out in an `Update` are the
 same document.
 
-## What a mark looks like
+## What an entry looks like
 
 MovieBuff invents no activity type. Everything it publishes is a `Create` — an
 `Update` when a viewing is edited — whose object is a `Note`, so a server that
 knows nothing about films still shows something readable in `content`. What makes
-it a mark is the extension beside it.
+it an entry is the extension beside it.
 
 ```json
 {
@@ -64,7 +64,7 @@ it a mark is the extension beside it.
 - **`rating`** — `0.5` to `5.0` in half points, sent as a number. **`review`** —
   plain text, 500 characters at most; `content` carries the rendered version.
   Both appear only on a viewing, never on a watchlist entry.
-- **`relatedWith`** — the same mark in NeoDB's vocabulary, which is what a
+- **`relatedWith`** — the same entry in NeoDB's vocabulary, which is what a
   catalogue server reads. `Status` is always there (`wishlist`, `progress`,
   `complete`, `dropped`); `Rating` only when a grade was given, and always
   declaring the scale it was given on — `worst` is `0.5`, the smallest grade a
@@ -76,9 +76,9 @@ it a mark is the extension beside it.
   is attributed to the same account as the note. A piece's `id` is a fragment of
   the note's address — dereferencing it lands on the note.
 - **`tag`** names the work, and names **exactly one**: a catalogue that finds two
-  entries cannot tell which the mark is about and drops the note whole, so a
-  season's mark names the season and never its show as well.
-- A television mark adds **`watchState`** (the same four words) and is tagged
+  works cannot tell which the note is about and drops it whole, so a
+  season's entry names the season and never its show as well.
+- A television entry adds **`watchState`** (the same four words) and is tagged
   `TVShow`, `TVSeason` or `TVEpisode`. A binge travels as **one note**: marking a
   season logs one subject-level viewing, and the episodes under it are ticked off
   silently.
@@ -124,7 +124,7 @@ Every instance numbers its own catalogue, so an id read out of a foreign address
 means nothing. Reading one is refused outright; identity is established three
 ways instead, cheapest first.
 
-1. **The identifiers on the mark** — `tmdb_id` and `imdb_id` settle it between
+1. **The identifiers on the entry** — `tmdb_id` and `imdb_id` settle it between
    two servers reading the same catalogues, and cost nothing.
 2. **The address in `tag`**, which answers with the title itself when asked for
    ActivityStreams. That document lists where the title is catalogued outside the
@@ -159,7 +159,7 @@ fetched from.
 
 ## Who a post is for
 
-Every post this server publishes carries one of four visibilities — the mark's
+Every post this server publishes carries one of four visibilities — the entry's
 or the answer's own, see `fedi.audience.Visibility` — and is addressed the way
 Mastodon writes them (`fedi.audience.addressed_as`), with whoever it names (the
 person an answer answers, the author of a boosted post) in every degree:
@@ -171,9 +171,9 @@ person an answer answers, the author of a boosted post) in every degree:
 | followers | followers | named |
 | direct | named | — |
 
-A mark names nobody, so a direct one is addressed to nobody and never leaves
+An entry names nobody, so a direct one is addressed to nobody and never leaves
 this server; an answer that names nobody either is addressed to its author
-alone, since a note addressed to nobody reads as public. A note keeps its addressing for life: a mark whose visibility moves
+alone, since a note addressed to nobody reads as public. A note keeps its addressing for life: an entry whose visibility moves
 has its note withdrawn (a `Delete` to the old audience) and a new one, at a new
 address, published for the new one — an `Update` would reach nobody new and leave
 the old copy everywhere. A `Delete`, a shelf `Remove` and a profile take-down are
@@ -183,7 +183,7 @@ moved out of its audience is withdrawn. An answer is never wider than what it
 answers, nor than the post its thread hangs from.
 
 A `Like` is the one thing addressed to a single account, because it is not a
-post: it goes to the author of what it marks and nowhere else.
+post: it goes to the author of the post it likes and nowhere else.
 
 Delivery follows from the addressing rather than standing in for it. A public,
 unlisted or followers-only activity is fanned out to every accepted follower,
@@ -277,10 +277,10 @@ Outgoing:
 | Verb | When |
 | --- | --- |
 | `Create` / `Update` | a viewing is logged, rated or reviewed; a title is added to a watchlist; a reply is written |
-| `Delete` | a viewing is taken back, or a mark's visibility changes — its note withdrawn from the old audience, then a new `Create` at a new address |
+| `Delete` | a viewing is taken back, or an entry's visibility changes — its note withdrawn from the old audience, then a new `Create` at a new address |
 | `Follow`, `Undo` of `Follow` | follow, unfollow, or withdrawal of a pending request; the id is minted once and reused across retries (§6.10) |
 | `Accept` / `Reject` | an inbound `Follow` is answered — at once, or when a member who approves their followers decides — quoting the whole activity, since a bare id is not enough for every peer; a `Reject` also ends the follow of a follower the member removes |
-| `Like`, `Announce`, `Undo` | a post is liked or boosted, or the mark is taken back (§7.12) |
+| `Like`, `Announce`, `Undo` | a post is liked or boosted, or that like or boost is taken back (§7.12) |
 | `Update` of the actor | a profile is edited |
 | `Block` | a member blocks an account |
 | `Delete` of the actor | an account is erased — one activity naming the person, to every follower's inbox, never one withdrawal per post |
@@ -304,7 +304,7 @@ Incoming, after the HTTP signature and digest are verified and never before:
 | Verb | Effect |
 | --- | --- |
 | `Create` / `Update` | the note is stored, **only** from an actor a local member follows, and filed against the local title |
-| `Delete` | the named note is forgotten; one naming the sender themselves forgets the account, its marks and reviews, the follow either way, and tombstones its replies |
+| `Delete` | the named note is forgotten; one naming the sender themselves forgets the account, its entries and reviews, the follow either way, and tombstones its replies |
 | `Follow` | a follower is recorded and an `Accept` returned, or a `Reject` if the object is not ours; for a member who approves their followers (`manuallyApprovesFollowers` on the actor) it waits, unanswered, for their decision — unless it comes from an account already following them |
 | `Accept` / `Reject` | a pending relationship becomes accepted — and the author's outbox is queued for a first read — or is dropped |
 | `Undo` | of a `Follow`, `Like` or `Announce`; only what its own sender left is taken back |
@@ -355,7 +355,7 @@ under someone else's name. It runs again at most every six hours.
 
 Only a server advertising MovieBuff — or a catalogue advertising `neodb` —
 through NodeInfo has its outbox read, because only those posts can be understood
-as marks. Any other actor still keeps a profile (display name, handle, avatar,
+as entries. Any other actor still keeps a profile (display name, handle, avatar,
 bio reduced to an allowlist) and can be followed like any other.
 
 Posts are ordered by **when the note says it was written**, capped at the moment
@@ -364,15 +364,15 @@ an account's history upside down.
 
 ## Known limits
 
-- **An episode mark is a loss with a catalogue peer** that refuses `TVEpisode` on
-  ingestion, as NeoDB does. Show and season marks arrive normally. MovieBuff does
-  not paper over it by publishing an episode mark at season level: that would tell
+- **An episode entry is a loss with a catalogue peer** that refuses `TVEpisode` on
+  ingestion, as NeoDB does. Show and season entries arrive normally. MovieBuff does
+  not paper over it by publishing an episode entry at season level: that would tell
   the other server something the member never said.
 - **A remote average is what reached us.** Grades from other servers are averaged
   apart from the members' own, because ActivityPub delivers only what the accounts
   this server follows publish.
 - **Only films and series cross over.** A catalogue keeps books, records and games
-  as well; a mark about one of those is not stored, not shown and not counted, and
+  as well; an entry about one of those is not stored, not shown and not counted, and
   the page says so rather than passing for the whole of somebody's account.
 - Interoperability with a running NeoDB instance has been exercised by hand, not
   by a test suite.

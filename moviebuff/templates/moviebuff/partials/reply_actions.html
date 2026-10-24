@@ -1,6 +1,6 @@
 {% load i18n %}
 {% comment %}
-What can be done with an answer. Takes `reply`, with the tally `mark_replies`
+What can be done with an answer. Takes `reply`, with the tally `strip_replies`
 hung on it, `here` — the page to come back to without script — and `reply_to`,
 the post's own page, set only where the answer is drawn as a preview under a
 card in a feed.
@@ -20,32 +20,32 @@ out made the strip under an answer a different strip.
 The whole row is left undrawn when there is nothing to say and nobody to say
 it: an empty strip under every answer is more furniture than thread.
 {% endcomment %}
-{% if reply.marks.can_act or reply.marks.likes or reply.marks.shares or reply.permalink %}
+{% if reply.reactions.can_act or reply.reactions.likes or reply.reactions.shares or reply.permalink %}
 <div class="activity-reply-acts">
-    {% if reply.marks.can_act %}
+    {% if reply.reactions.can_act %}
         <form method="post" action="{% url 'like_post' %}" hx-post="{% url 'like_post' %}"
               hx-target="closest .activity-reply-acts" hx-swap="outerHTML">
             {% csrf_token %}
             <input type="hidden" name="note_id" value="{{ reply.ap_id }}">
             <input type="hidden" name="next" value="{{ here }}">
-            {% comment %}Sent back with the mark so that the strip HTMX draws in
+            {% comment %}Sent back with the like so that the strip HTMX draws in
             place of this one is the strip that was there: which of the two
             shapes an answer wears is a fact about the page, and the page is
             gone by the time the answer comes back.{% endcomment %}
             <input type="hidden" name="reply_to" value="{{ reply_to }}">
-            {% if reply.marks.liked %}{% translate "Undo like" as like_label %}{% else %}{% translate "Like" as like_label %}{% endif %}
-            <button type="submit" class="activity-action activity-action-sm activity-like{% if reply.marks.liked %} is-on{% endif %}"
-                    title="{{ like_label }}" aria-pressed="{% if reply.marks.liked %}true{% else %}false{% endif %}">
-                <i class="bi bi-heart{% if reply.marks.liked %}-fill{% endif %}" aria-hidden="true"></i>
-                <span class="activity-action-count">{% if reply.marks.likes %}{{ reply.marks.likes|floatformat:"0g" }}{% endif %}</span>
+            {% if reply.reactions.liked %}{% translate "Undo like" as like_label %}{% else %}{% translate "Like" as like_label %}{% endif %}
+            <button type="submit" class="activity-action activity-action-sm activity-like{% if reply.reactions.liked %} is-on{% endif %}"
+                    title="{{ like_label }}" aria-pressed="{% if reply.reactions.liked %}true{% else %}false{% endif %}">
+                <i class="bi bi-heart{% if reply.reactions.liked %}-fill{% endif %}" aria-hidden="true"></i>
+                <span class="activity-action-count">{% if reply.reactions.likes %}{{ reply.reactions.likes|floatformat:"0g" }}{% endif %}</span>
                 <span class="visually-hidden">{{ like_label }}</span>
             </button>
         </form>
     {% else %}
         <span class="activity-action activity-action-sm is-idle">
             <i class="bi bi-heart" aria-hidden="true"></i>
-            <span class="activity-action-count">{% if reply.marks.likes %}{{ reply.marks.likes|floatformat:"0g" }}{% endif %}</span>
-            <span class="visually-hidden">{% blocktranslate count count=reply.marks.likes %}{{ count }} like{% plural %}{{ count }} likes{% endblocktranslate %}</span>
+            <span class="activity-action-count">{% if reply.reactions.likes %}{{ reply.reactions.likes|floatformat:"0g" }}{% endif %}</span>
+            <span class="visually-hidden">{% blocktranslate count count=reply.reactions.likes %}{{ count }} like{% plural %}{{ count }} likes{% endblocktranslate %}</span>
         </span>
     {% endif %}
 
@@ -58,7 +58,7 @@ it: an empty strip under every answer is more furniture than thread.
             <i class="bi bi-chat" aria-hidden="true"></i>
             <span class="visually-hidden">{{ reply_label }}</span>
         </a>
-    {% elif reply.marks.can_act %}
+    {% elif reply.reactions.can_act %}
         <label class="activity-action activity-action-sm activity-say-toggle"
                for="say-r{{ reply.id }}" title="{{ reply_label }}">
             <i class="bi bi-chat" aria-hidden="true"></i>
@@ -66,26 +66,26 @@ it: an empty strip under every answer is more furniture than thread.
         </label>
     {% endif %}
 
-    {% if reply.marks.can_act and reply.marks.open_to_all or reply.marks.can_act and reply.marks.shared %}
+    {% if reply.reactions.can_act and reply.reactions.open_to_all or reply.reactions.can_act and reply.reactions.shared %}
         <form method="post" action="{% url 'boost_post' %}" hx-post="{% url 'boost_post' %}"
               hx-target="closest .activity-reply-acts" hx-swap="outerHTML">
             {% csrf_token %}
             <input type="hidden" name="note_id" value="{{ reply.ap_id }}">
             <input type="hidden" name="next" value="{{ here }}">
             <input type="hidden" name="reply_to" value="{{ reply_to }}">
-            {% if reply.marks.shared %}{% translate "Undo boost" as boost_label %}{% else %}{% translate "Boost" as boost_label %}{% endif %}
-            <button type="submit" class="activity-action activity-action-sm activity-boost{% if reply.marks.shared %} is-on{% endif %}"
-                    title="{{ boost_label }}" aria-pressed="{% if reply.marks.shared %}true{% else %}false{% endif %}">
+            {% if reply.reactions.shared %}{% translate "Undo boost" as boost_label %}{% else %}{% translate "Boost" as boost_label %}{% endif %}
+            <button type="submit" class="activity-action activity-action-sm activity-boost{% if reply.reactions.shared %} is-on{% endif %}"
+                    title="{{ boost_label }}" aria-pressed="{% if reply.reactions.shared %}true{% else %}false{% endif %}">
                 <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
-                <span class="activity-action-count">{% if reply.marks.shares %}{{ reply.marks.shares|floatformat:"0g" }}{% endif %}</span>
+                <span class="activity-action-count">{% if reply.reactions.shares %}{{ reply.reactions.shares|floatformat:"0g" }}{% endif %}</span>
                 <span class="visually-hidden">{{ boost_label }}</span>
             </button>
         </form>
     {% else %}
         <span class="activity-action activity-action-sm is-idle">
             <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
-            <span class="activity-action-count">{% if reply.marks.shares %}{{ reply.marks.shares|floatformat:"0g" }}{% endif %}</span>
-            <span class="visually-hidden">{% blocktranslate count count=reply.marks.shares %}{{ count }} boost{% plural %}{{ count }} boosts{% endblocktranslate %}</span>
+            <span class="activity-action-count">{% if reply.reactions.shares %}{{ reply.reactions.shares|floatformat:"0g" }}{% endif %}</span>
+            <span class="visually-hidden">{% blocktranslate count count=reply.reactions.shares %}{{ count }} boost{% plural %}{{ count }} boosts{% endblocktranslate %}</span>
         </span>
     {% endif %}
 

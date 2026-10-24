@@ -91,7 +91,7 @@ class ErasingAnAccountTests(TestCase):
             for episode in self.episodes:
                 tv_services.quick_watch(self.user, episode)
 
-    def test_an_account_with_published_marks_can_be_erased(self):
+    def test_an_account_with_published_entries_can_be_erased(self):
         with nothing_leaves(), self.captureOnCommitCallbacks(execute=True):
             self.user.delete()
 

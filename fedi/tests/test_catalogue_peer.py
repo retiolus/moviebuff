@@ -1,11 +1,11 @@
 """An account on a catalogue reads here the way an account on a sibling does.
 
-NeoDB keeps a catalogue of works and marks them as this server marks films: its
+NeoDB keeps a catalogue of works and logs them as this server logs films: its
 accounts therefore get a page here — what they watched, what they mean to watch,
 what they said — rather than a card pointing at somebody else's server.
 
 Two things bound it. A catalogue holds more kinds of work than this one does,
-and a mark about a book is not something this server can file, show or act on.
+and an entry about a book is not something this server can file, show or act on.
 And a catalogue's outbox holds the posts themselves where a sibling's holds the
 activities that raised them, which is not a reason to read neither.
 """
@@ -35,7 +35,7 @@ ACTOR_DOC = {
 }
 
 
-def mark(
+def entry(
     index: int, *, work_type: str = "Movie", href: str = WORK, status: str = "complete"
 ) -> dict:
     """Return a post as a catalogue publishes one: the note itself, tag first."""
@@ -83,14 +83,14 @@ class CataloguePeerSyncTests(TestCase):
     def test_a_catalogue_account_has_its_history_read(self):
         # It used to be left alone: only a sibling's outbox was ever opened, so
         # a catalogue account's page here was a name and a follow button.
-        result = self.sync([mark(1), mark(2)])
+        result = self.sync([entry(1), entry(2)])
 
         self.assertTrue(result["read_outbox"])
         self.assertEqual(result["stored"], 2)
         self.assertTrue(FediRemoteActor.objects.get(id=ACTOR_ID).is_catalogue)
 
     def test_a_post_standing_where_an_activity_should_be_is_still_read(self):
-        self.sync([mark(1)])
+        self.sync([entry(1)])
         stored = FediRemoteActivity.objects.get()
 
         self.assertEqual(stored.type, "Create")
@@ -102,9 +102,9 @@ class CataloguePeerSyncTests(TestCase):
     def test_what_it_logged_of_a_book_stays_on_its_own_server(self):
         self.sync(
             [
-                mark(1),
-                mark(2, work_type="Edition", href="https://catalogue.example/book/1"),
-                mark(3, work_type="Album", href="https://catalogue.example/album/1"),
+                entry(1),
+                entry(2, work_type="Edition", href="https://catalogue.example/book/1"),
+                entry(3, work_type="Album", href="https://catalogue.example/album/1"),
             ]
         )
 
@@ -125,7 +125,7 @@ class CataloguePeerSyncTests(TestCase):
 
 
 class CatalogueDetectionTests(TestCase):
-    """What a server has to say about itself to have its marks read."""
+    """What a server has to say about itself to have its entries read."""
 
     def setUp(self):
         # NodeInfo is fetched at an address that has been checked, so the names
@@ -199,7 +199,7 @@ class CataloguePeerPageTests(TestCase):
             return self.client.get(url)
 
     def test_an_account_on_a_catalogue_gets_a_page_of_its_own(self):
-        self.assertTrue(self.remote_actor.publishes_marks)
+        self.assertTrue(self.remote_actor.publishes_entries)
 
         response = self.page()
 
@@ -211,16 +211,16 @@ class CataloguePeerPageTests(TestCase):
 
         self.assertContains(response, "Only films and series")
 
-    def test_its_shelves_are_drawn_from_what_it_marked(self):
+    def test_its_shelves_are_drawn_from_what_it_logged(self):
         stored = FediRemoteActivity.objects.create(
             remote_actor=self.remote_actor,
             ap_id="https://catalogue.example/posts/1/",
             type="Create",
-            payload={"type": "Create", "object": mark(1)},
+            payload={"type": "Create", "object": entry(1)},
         )
         # Filed against the film as ingestion files it: a catalogue's note names
         # the work by an address, and which film that is was settled when the
-        # mark arrived rather than by the page drawing it.
+        # entry arrived rather than by the page drawing it.
         FediRemoteActivity.objects.filter(pk=stored.pk).update(movie=self.movie)
 
         response = self.page()
@@ -228,12 +228,12 @@ class CataloguePeerPageTests(TestCase):
         self.assertEqual(response.context["counts"]["watched"], 1)
 
     def stored(self, index: int, movie: Movie, **kwargs) -> None:
-        """Store one of the peer's marks, filed against a film as ingestion files it."""
+        """Store one of the peer's entries, filed against a film as ingestion files it."""
         row = FediRemoteActivity.objects.create(
             remote_actor=self.remote_actor,
             ap_id=f"https://catalogue.example/posts/{index}/",
             type="Create",
-            payload={"type": "Create", "object": mark(index, **kwargs)},
+            payload={"type": "Create", "object": entry(index, **kwargs)},
         )
         FediRemoteActivity.objects.filter(pk=row.pk).update(movie=movie)
 

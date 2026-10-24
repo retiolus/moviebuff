@@ -218,9 +218,9 @@ class WhatIsWaitingTests(TestCase):
         self.bob = a_peer("https://peer.example/users/bob")
 
     def a_like(self):
-        from notifications.services import marked, remote_brief
+        from notifications.services import reacted, remote_brief
 
-        marked("Like", self.note, remote_brief(self.bob), ap_id="https://peer.example/likes/1")
+        reacted("Like", self.note, remote_brief(self.bob), ap_id="https://peer.example/likes/1")
 
     def test_the_count_is_drawn_in_both_bars(self):
         self.a_like()

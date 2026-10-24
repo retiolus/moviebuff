@@ -1,9 +1,9 @@
-"""A mark is read, and sent, only as far as its author chose.
+"""An entry is read, and sent, only as far as its author chose.
 
 Four degrees, the ones Mastodon writes on the wire: public, unlisted, followers
-and direct — a mark names nobody, so a direct one is its author's alone. The
-note a mark publishes is addressed that way, delivered that way, served that
-way, and every page that shows the mark to somebody else asks it first. A mark
+and direct — an entry names nobody, so a direct one is its author's alone. The
+note an entry publishes is addressed that way, delivered that way, served that
+way, and every page that shows the entry to somebody else asks it first. An entry
 whose visibility moves has its note withdrawn and published anew.
 """
 
@@ -51,7 +51,7 @@ class AddressedAsTests(SimpleTestCase):
         )
         self.assertEqual(addressed_as("direct", FOLLOWERS, [BOB]), {"to": [BOB], "cc": []})
 
-    def test_a_direct_mark_naming_nobody_is_addressed_to_nobody(self):
+    def test_a_direct_entry_naming_nobody_is_addressed_to_nobody(self):
         self.assertEqual(addressed_as("direct", FOLLOWERS), {"to": [], "cc": []})
 
     def test_the_degrees_are_ordered_from_the_widest(self):
@@ -62,13 +62,13 @@ class AddressedAsTests(SimpleTestCase):
         self.assertEqual(widest(["direct", "followers"]), "followers")
         self.assertEqual(widest([]), "direct")
 
-    def test_a_note_speaks_only_of_marks_everyone_it_reaches_may_read(self):
+    def test_a_note_speaks_only_of_entries_everyone_it_reaches_may_read(self):
         self.assertEqual(sayable_in("public"), ("public", "unlisted"))
         self.assertEqual(sayable_in("unlisted"), ("public", "unlisted"))
         self.assertEqual(sayable_in("followers"), FOR_A_FOLLOWER)
         self.assertIn("direct", sayable_in("direct"))
 
-    def test_a_mark_naming_nobody_is_labelled_as_its_author_s_alone(self):
+    def test_an_entry_naming_nobody_is_labelled_as_its_author_s_alone(self):
         self.assertEqual(shown_as("direct", {"to": [], "cc": []}, ours=True), ONLY_ME)
         mine = "https://example.com/users/alice"
         self.assertEqual(
@@ -100,8 +100,8 @@ def follow(reader, author):
     ACTIVITYPUB_DOMAIN="https://example.com",
     ROOT_URLCONF="moviebuff.urls",
 )
-class AMarkKeptToAFewTests(TestCase):
-    """Alice marks films; Dave follows her; Carol does not."""
+class AnEntryKeptToAFewTests(TestCase):
+    """Alice logs films; Dave follows her; Carol does not."""
 
     def setUp(self):
         self.alice = a_member("alice")
@@ -171,7 +171,7 @@ class AMarkKeptToAFewTests(TestCase):
         self.assertEqual(activity.type, "Delete")
         self.assertEqual(activity.payload["to"], [self.alice.fediactor.followers_url])
 
-    def test_a_shelf_left_by_a_mark_kept_to_its_author_is_said_to_nobody(self):
+    def test_a_shelf_left_by_an_entry_kept_to_its_author_is_said_to_nobody(self):
         self.assertIsNone(
             publish_removal(
                 self.alice, item_url="https://x", wire_state="complete", visibility="direct"
@@ -235,7 +235,7 @@ class AMarkKeptToAFewTests(TestCase):
         self.assertEqual(movie_reviews(self.movie, viewer=self.carol).count(), 0)
         self.assertEqual(movie_reviews(self.movie, viewer=None).count(), 0)
 
-    def test_the_block_of_accounts_followed_leaves_out_a_mark_kept_to_its_author(self):
+    def test_the_block_of_accounts_followed_leaves_out_a_viewing_kept_to_its_author(self):
         self.viewing("direct", rating=4.0)
 
         self.assertEqual(circle_on(self.movie, self.dave), [])
@@ -387,7 +387,7 @@ class AnAnswerReachesNoWiderTests(TestCase):
         self.assertEqual(published.visibility, "followers")
         self.assertEqual(published.payload["cc"], [BOB])
 
-    def test_one_left_unsaid_starts_as_wide_as_the_post_whatever_the_marks_default(self):
+    def test_one_left_unsaid_starts_as_wide_as_the_post_whatever_the_entries_default(self):
         profile = self.dave.userprofile
         profile.default_visibility = "direct"
         profile.save()
