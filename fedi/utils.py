@@ -7,7 +7,6 @@ import logging
 import socket
 import time
 import uuid
-from dataclasses import dataclass
 from datetime import UTC, datetime
 from email.utils import formatdate, parsedate_to_datetime
 from urllib.parse import urlencode, urljoin, urlparse, urlunparse
@@ -32,8 +31,15 @@ from moviebuff import dialling
 from moviebuff.logs import log_evt
 from movies.models import Movie
 
-from .audience import AS_PUBLIC, Visibility
-from .models import FediActivity, FediDelivery, FediFollower, FediRemoteKey
+from .audience import AS_PUBLIC, Visibility, as_fetched
+from .models import (
+    FediActivity,
+    FediActor,
+    FediDelivery,
+    FediFollower,
+    FediInstanceActor,
+    FediRemoteKey,
+)
 
 AP_MEDIA_TYPE = 'application/ld+json; profile="https://www.w3.org/ns/activitystreams"'
 
@@ -409,36 +415,23 @@ class HttpSignatureError(Exception):
         self.status = status
 
 
-@dataclass
-class _AppSigner:
-    actor_id: str
-    private_key_pem: str
-
-
-_signed_fetch_actor: _AppSigner | None = None
-
-
-def _get_signed_fetch_actor() -> _AppSigner:
-    """Return cached app signer configuration."""
-    global _signed_fetch_actor
-    if _signed_fetch_actor is None:
-        key_id = getattr(settings, "FEDI_SIGNED_FETCH_KEY_ID", "")
-        priv = getattr(settings, "FEDI_SIGNED_FETCH_PRIVATE_KEY", "")
-        if not key_id or not priv:
-            raise RuntimeError("Signed fetch key not configured")
-        _signed_fetch_actor = _AppSigner(actor_id=key_id, private_key_pem=priv)
-    return _signed_fetch_actor
-
-
 def signed_get(
     url: str,
     *,
     headers: dict | None = None,
     timeout: float = 10.0,
     addresses: list[str] | None = None,
+    signer: FediActor | FediInstanceActor | None = None,
+    signed: bool = True,
     **kwargs,
 ):
-    """Perform an HTTP GET with optional HTTP signatures.
+    """GET ``url``, signed by ``signer`` or, for nobody in particular, by the server itself.
+
+    Every fetch of ours is signed unless ``signed`` says otherwise or
+    ``FEDI_SIGNED_FETCH_ENABLED`` is off: a peer that reads only signed
+    requests — GoToSocial, a Mastodon in authorized fetch — reads us as nobody
+    otherwise. The response says who signed it (``signed_by``), which is who
+    whatever it holds was shown to.
 
     ``addresses`` are the ones a caller has already checked for this url. Given
     them, the socket goes to one of those rather than to whatever the name
@@ -447,13 +440,21 @@ def signed_get(
     server wrote itself needs, and not enough for one out of a payload.
     """
     headers = dict(headers or {})
-    if getattr(settings, "FEDI_SIGNED_FETCH_ENABLED", False):
-        host = urlparse(url).hostname
-        allowed = getattr(settings, "FEDI_SIGNED_FETCH_HOSTS", [])
-        if host in allowed:
-            actor = _get_signed_fetch_actor()
-            sig_headers, _ = build_signed_headers(actor, url, b"", method="get")
-            headers.update(sig_headers)
+    signing = signed and settings.FEDI_SIGNED_FETCH_ENABLED
+    if signing:
+        signer = signer or FediInstanceActor.current()
+        headers.update(build_signed_headers(signer, url, b"", method="get")[0])
+    response = _plain_get(url, headers, timeout, addresses, **kwargs)
+    if signing and response.status_code == 401 and urlparse(url).query:
+        # Some servers check a signature against the path alone, query left off.
+        response.close()
+        headers.update(build_signed_headers(signer, url, b"", method="get", query=False)[0])
+        response = _plain_get(url, headers, timeout, addresses, **kwargs)
+    response.signed_by = signer.actor_id if signing else None
+    return response
+
+
+def _plain_get(url, headers, timeout, addresses, **kwargs):
     if addresses:
         return dialling.get(url, addresses, headers=headers, timeout=timeout, **kwargs)
     return requests.get(url, headers=headers, timeout=timeout, **kwargs)
@@ -493,6 +494,7 @@ def _follow_to_the_document(
     timeout: float,
     addresses: list[str],
     across_hosts: bool = False,
+    signed: bool = True,
 ):
     """Dial ``url``, walk any redirect it answers, and return ``(response, url)``.
 
@@ -531,6 +533,7 @@ def _follow_to_the_document(
             allow_redirects=False,
             stream=True,
             addresses=addresses,
+            signed=signed,
         )
         if response.status_code not in REDIRECT_STATUSES:
             return response, url
@@ -637,7 +640,7 @@ def fetch_ap_object(url: str) -> dict | None:
     except ValueError:
         log_evt("remote.object.unreadable", target_url=url)
         return None
-    return data if isinstance(data, dict) else None
+    return as_fetched(data, response.signed_by) if isinstance(data, dict) else None
 
 
 def wants_activitypub(request) -> bool:
@@ -697,8 +700,14 @@ def webfinger_document(host: str, resource: str, *, timeout: float = 10.0) -> tu
         "Accept": "application/jrd+json",
         "User-Agent": settings.ACTIVITYPUB_USER_AGENT,
     }
+    # Unsigned: WebFinger is not ActivityStreams, and a server answers it to anyone.
     response, _ = _follow_to_the_document(
-        url, headers=headers, timeout=timeout, addresses=addresses, across_hosts=True
+        url,
+        headers=headers,
+        timeout=timeout,
+        addresses=addresses,
+        across_hosts=True,
+        signed=False,
     )
     status = response.status_code
     try:
@@ -1092,7 +1101,9 @@ def check_signature_date(date_header: str | None, *, now: datetime | None = None
         raise HttpSignatureError("Date header out of range")
 
 
-def build_signed_headers(actor, url: str, body: bytes, method: str = "post") -> tuple[dict, str]:
+def build_signed_headers(
+    actor, url: str, body: bytes, method: str = "post", *, query: bool = True
+) -> tuple[dict, str]:
     """Build headers with HTTP signatures for an outgoing request.
 
     Parameters
@@ -1111,8 +1122,28 @@ def build_signed_headers(actor, url: str, body: bytes, method: str = "post") -> 
     host = parsed.netloc
     path = parsed.path or "/"
     date = formatdate(timeval=None, localtime=False, usegmt=True)
-    digest = base64.b64encode(hashlib.sha256(body).digest()).decode()
     method = method.lower()
+    key_id_actor = actor.actor_id
+    if not (isinstance(key_id_actor, str) and key_id_actor.startswith(("http://", "https://"))):
+        key_id_actor = absolute_url(reverse("actor", args=[actor.user.username]))
+    if method == "get":
+        # A GET has no body to bind, and says where it is going and when: that,
+        # query included, is what a reader checks — and only that, so the
+        # ``Accept`` the caller chose is left as it chose it.
+        target = f"{path}?{parsed.query}" if parsed.query and query else path
+        signed_string = f"(request-target): get {target}\nhost: {host}\ndate: {date}"
+        signature = _sign(actor, signed_string)
+        headers = {
+            "Host": host,
+            "Date": date,
+            "Signature": (
+                f'keyId="{key_id_actor}#main-key",algorithm="rsa-sha256",'
+                f'headers="(request-target) host date",signature="{signature}"'
+            ),
+            "User-Agent": settings.ACTIVITYPUB_USER_AGENT,
+        }
+        return headers, signed_string
+    digest = base64.b64encode(hashlib.sha256(body).digest()).decode()
     signed_string = (
         f"(request-target): {method} {path}\n"
         f"host: {host}\n"
@@ -1120,13 +1151,7 @@ def build_signed_headers(actor, url: str, body: bytes, method: str = "post") -> 
         f"digest: SHA-256={digest}\n"
         f"content-type: {AP_MEDIA_TYPE}"
     )
-    private_key = load_pem_private_key(actor.private_key_pem.encode(), password=None)
-    signature = base64.b64encode(
-        private_key.sign(signed_string.encode(), padding.PKCS1v15(), hashes.SHA256())
-    ).decode()
-    key_id_actor = actor.actor_id
-    if not (isinstance(key_id_actor, str) and key_id_actor.startswith(("http://", "https://"))):
-        key_id_actor = absolute_url(reverse("actor", args=[actor.user.username]))
+    signature = _sign(actor, signed_string)
     headers = {
         "Host": host,
         "Date": date,
@@ -1140,6 +1165,14 @@ def build_signed_headers(actor, url: str, body: bytes, method: str = "post") -> 
         "User-Agent": settings.ACTIVITYPUB_USER_AGENT,
     }
     return headers, signed_string
+
+
+def _sign(actor, signed_string: str) -> str:
+    """Return ``signed_string`` signed with ``actor``'s private key, base64-encoded."""
+    private_key = load_pem_private_key(actor.private_key_pem.encode(), password=None)
+    return base64.b64encode(
+        private_key.sign(signed_string.encode(), padding.PKCS1v15(), hashes.SHA256())
+    ).decode()
 
 
 def _dialled_post(url: str, *, body: bytes, headers: dict) -> requests.Response:

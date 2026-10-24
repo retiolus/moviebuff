@@ -55,10 +55,14 @@ Three things surprise people:
   tell other servers to follow the move. Changing it costs the existing
   relationships.
 
-Per-account signing keys are created on their own. A server-wide key is needed
-only for signed fetches (`FEDI_SIGNED_FETCH_ENABLED=True`): generate an RSA pair,
-put the private half in `FEDI_SIGNED_FETCH_PRIVATE_KEY`, and publish the public
-half at `FEDI_SIGNED_FETCH_KEY_ID`.
+Signing keys are created on their own: one per account, and one for the
+server's own actor (`/actor`), which signs every fetch made for nobody in
+particular. `FEDI_SIGNED_FETCH_ENABLED=False` stops signing fetches altogether;
+`FEDI_SIGNED_FETCH_KEY_ID`, `FEDI_SIGNED_FETCH_PRIVATE_KEY` and
+`FEDI_SIGNED_FETCH_HOSTS` are no longer read and can go from `.env`. An `.env`
+written from an older template still says `FEDI_SIGNED_FETCH_ENABLED=False`:
+remove the line. No account may be called after the server's own domain, which
+is the name its actor answers to in WebFinger.
 
 ## 3. Prepare the database and the assets
 

@@ -179,9 +179,11 @@ WebFinger, actor documents, a signed inbox and outbox, followers and following
 collections, and delivery through a worker with retries. The verbs travel both
 ways: `Create` / `Update` / `Delete`, `Follow` / `Accept` / `Reject` / `Undo`,
 `Like`, `Announce`, `Block`, and replies. An account that is erased says so once,
-to every server holding what it published — signed before it goes, since the key
-goes with it. A GET signed by an account a post is for reads it, checked against
-a key already held, never fetched while the request waits.
+to every server following it — signed before it goes, since the key goes with
+it. Every fetch this server makes is signed, by its own actor at `/actor`
+(`acct:<domain>@<domain>`, whose `/actor/outbox` is always empty) unless it is
+made for one member; a GET signed by an account a post is for reads it, checked
+against a key already held, never fetched while the request waits.
 
 Every mark — a viewing, its grade and review, a watchlist entry, films and
 series alike — and every answer has one of four visibilities, Mastodon's own:

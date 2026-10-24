@@ -1,7 +1,11 @@
+from __future__ import annotations
+
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import models
+from django.urls import reverse
 from django.utils import timezone
 
 from fedi.audience import (
@@ -14,6 +18,26 @@ from fedi.audience import (
     is_listed,
 )
 from fedi.hashtags import HASHTAGS_MAX, filed_under
+from fedi.utils_remote import _local_host
+
+
+def new_key_pair() -> tuple[str, str]:
+    """Return a freshly generated RSA key pair, public then private, as PEM."""
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    private_pem = key.private_bytes(
+        encoding=serialization.Encoding.PEM,
+        format=serialization.PrivateFormat.PKCS8,
+        encryption_algorithm=serialization.NoEncryption(),
+    ).decode()
+    public_pem = (
+        key.public_key()
+        .public_bytes(
+            encoding=serialization.Encoding.PEM,
+            format=serialization.PublicFormat.SubjectPublicKeyInfo,
+        )
+        .decode()
+    )
+    return public_pem, private_pem
 
 
 class FediActor(models.Model):
@@ -34,21 +58,48 @@ class FediActor(models.Model):
 
     def save(self, *args, **kwargs):
         if not self.public_key_pem or not self.private_key_pem:
-            key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-            self.private_key_pem = key.private_bytes(
-                encoding=serialization.Encoding.PEM,
-                format=serialization.PrivateFormat.PKCS8,
-                encryption_algorithm=serialization.NoEncryption(),
-            ).decode()
-            self.public_key_pem = (
-                key.public_key()
-                .public_bytes(
-                    encoding=serialization.Encoding.PEM,
-                    format=serialization.PublicFormat.SubjectPublicKeyInfo,
-                )
-                .decode()
-            )
+            self.public_key_pem, self.private_key_pem = new_key_pair()
         super().save(*args, **kwargs)
+
+
+class FediInstanceActor(models.Model):
+    """This server itself, as an actor that is nobody's account.
+
+    What signs a fetch made for no member in particular: a peer that answers
+    only signed requests answers nothing else, and one that answers anybody
+    learns from it only that this server asked. One row, written the first time
+    it is wanted; it follows nobody and posts nothing.
+    """
+
+    public_key_pem = models.TextField()
+    private_key_pem = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["pk"]
+
+    def __str__(self) -> str:
+        return self.actor_id
+
+    def save(self, *args, **kwargs):
+        if not self.public_key_pem or not self.private_key_pem:
+            self.public_key_pem, self.private_key_pem = new_key_pair()
+        super().save(*args, **kwargs)
+
+    @property
+    def actor_id(self) -> str:
+        return settings.ACTIVITYPUB_DOMAIN.rstrip("/") + reverse("instance_actor")
+
+    @staticmethod
+    def username() -> str:
+        """Return the name it answers to in WebFinger, which no member may take: the domain."""
+        return _local_host()
+
+    @classmethod
+    def current(cls) -> FediInstanceActor:
+        """Return the one row, writing it — and its key — the first time it is wanted."""
+        actor, _ = cls.objects.get_or_create(pk=1)
+        return actor
 
 
 class FediFollower(models.Model):

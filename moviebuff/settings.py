@@ -417,10 +417,9 @@ FEDI_INBOX_RATELIMIT = env.int("FEDI_INBOX_RATELIMIT", default=30)
 # Signed GETs per minute from one address: what a peer reading its followers' posts spends.
 FEDI_SIGNED_GET_RATELIMIT = env.int("FEDI_SIGNED_GET_RATELIMIT", default=300)
 FEDI_ACTOR_CACHE_TTL = env.int("FEDI_ACTOR_CACHE_TTL", default=3600)
-FEDI_SIGNED_FETCH_ENABLED = env.bool("FEDI_SIGNED_FETCH_ENABLED", default=False)
-FEDI_SIGNED_FETCH_KEY_ID = env("FEDI_SIGNED_FETCH_KEY_ID", default="")
-FEDI_SIGNED_FETCH_PRIVATE_KEY = env("FEDI_SIGNED_FETCH_PRIVATE_KEY", default="")
-FEDI_SIGNED_FETCH_HOSTS = env.list("FEDI_SIGNED_FETCH_HOSTS", default=[])
+# Every fetch of ours is signed, by the server's own actor unless a member's
+# key is called for (fedi.utils.signed_get); off only to stop them all at once.
+FEDI_SIGNED_FETCH_ENABLED = env.bool("FEDI_SIGNED_FETCH_ENABLED", default=True)
 FEDI_PUSH_UPDATES_ENABLED = env.bool("FEDI_PUSH_UPDATES_ENABLED", default=False)
 
 # Web Push (RFC 8030, VAPID RFC 8292). Optional, and absent by default: a server

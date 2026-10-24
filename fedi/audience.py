@@ -206,12 +206,28 @@ def delivered_to(activity: object, recipient: str, held: Iterable[str] = ()) -> 
     to the shared inbox names nobody the routing could hand it to, and is lost
     rather than shown.
 
-    A post naming nobody that was *fetched* is left as it is: a server answers
-    a request it cannot tie to anyone with what is public — see ``audience_of``.
+    A post naming nobody that was *fetched* is the business of ``as_fetched``.
     """
     if not isinstance(activity, dict) or not recipient or addressed(activity):
         return activity
     return {**activity, "bto": sorted({*held, recipient})}
+
+
+def as_fetched(document: object, signer: str | None) -> object:
+    """Name ``signer`` on a post it fetched that names nobody.
+
+    A server answers a signed request with what it lets the signer read, so a
+    post handed over naming nobody was handed to them: it is written back as
+    the ``bto`` it would have carried, the way a post delivered blind is, and
+    reads as theirs alone. Fetched unsigned it is left as it is, since what a
+    server shows anybody is public. Only a post or an activity — something
+    somebody wrote or did — is a thing addressed at all.
+    """
+    if not signer or not isinstance(document, dict) or addressed(document):
+        return document
+    if not (document.get("attributedTo") or document.get("actor")):
+        return document
+    return {**document, "bto": [signer]}
 
 
 def audience_of(payload) -> str:
@@ -221,10 +237,10 @@ def audience_of(payload) -> str:
     followers when a followers collection is — every server that has one serves
     it under ``…/followers``; direct when it names accounts and nothing else.
 
-    A post naming nobody at all is public: a post delivered blind has its
-    reader written back first (see ``delivered_to``), so one naming nobody was
-    read off its author's server by asking without a signature — which is to
-    say, as anyone may.
+    A post naming nobody at all is public: one delivered blind, or fetched by
+    a signed request, has its reader written back first (see ``delivered_to``
+    and ``as_fetched``), so one naming nobody even so was read off its author's
+    server by asking without a signature — which is to say, as anyone may.
     """
     to_whom = addressed(payload)
     if not to_whom or to_whom & PUBLIC:

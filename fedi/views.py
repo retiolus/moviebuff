@@ -89,7 +89,7 @@ from moviebuff.visibility import (
 from movies.models import Movie
 from users.models import get_or_create_profile
 
-from .actors.document import actor_document
+from .actors.document import actor_document, instance_actor_document
 from .answers import answered_id, answering
 from .cards import (
     WATCHED,
@@ -108,6 +108,7 @@ from .models import (
     FediFollower,
     FediFollowing,
     FediInboxActivity,
+    FediInstanceActor,
     FediLike,
     FediMark,
     FediRemoteActivity,
@@ -1071,10 +1072,13 @@ def webfinger(request):
         if parsed.scheme != "https":
             raise Http404
         domain = parsed.hostname
-        match = re.match(r"^/(?:users|user)/([^/]+)/?", parsed.path)
-        if not match:
-            raise Http404
-        username = match.group(1)
+        if parsed.path.rstrip("/") == reverse("instance_actor"):
+            username = FediInstanceActor.username()
+        else:
+            match = re.match(r"^/(?:users|user)/([^/]+)/?", parsed.path)
+            if not match:
+                raise Http404
+            username = match.group(1)
         # Canonicalize subject to the actor URL (RFC 7033 §4.4.1)
         subject = absolute_url(reverse("actor", args=[username]))
 
@@ -1082,6 +1086,12 @@ def webfinger(request):
     host = parsed_domain.hostname
     if domain != host:
         raise Http404
+    if username.lower() == FediInstanceActor.username():
+        # The server's own actor, whose name no member may take: a peer that
+        # meets a signature it has not seen before asks here who signed it.
+        return _instance_jrd(
+            subject if resource.startswith("acct:") else absolute_url(reverse("instance_actor"))
+        )
 
     User = get_user_model()
     try:
@@ -1134,6 +1144,42 @@ def webfinger(request):
         content_type="application/jrd+json",
         status=200,
     )
+    return JsonResponse(data, content_type="application/jrd+json")
+
+
+def instance_actor(request: HttpRequest) -> JsonResponse:
+    """Return this server's own actor, the one that signs what is fetched for nobody.
+
+    Its document is read unsigned, unredirected and in one form only: a peer
+    checking one of our signatures asks for it as JSON and takes nothing else.
+    """
+    if not settings.ACTIVITYPUB_ENABLED:
+        raise Http404
+    return JsonResponse(instance_actor_document(), content_type="application/activity+json")
+
+
+def instance_actor_outbox(request: HttpRequest) -> JsonResponse:
+    """Return the outbox of the server's own actor, which publishes nothing."""
+    if not settings.ACTIVITYPUB_ENABLED:
+        raise Http404
+    data = {
+        "@context": ["https://www.w3.org/ns/activitystreams"],
+        "id": absolute_url(reverse("instance_actor_outbox")),
+        "type": "OrderedCollection",
+        "totalItems": 0,
+        "orderedItems": [],
+    }
+    return JsonResponse(data, content_type="application/activity+json")
+
+
+def _instance_jrd(subject: str) -> JsonResponse:
+    """Return the WebFinger answer for the server's own actor."""
+    actor_url = absolute_url(reverse("instance_actor"))
+    data = {
+        "subject": subject,
+        "aliases": [actor_url],
+        "links": [{"rel": "self", "type": "application/activity+json", "href": actor_url}],
+    }
     return JsonResponse(data, content_type="application/jrd+json")
 
 

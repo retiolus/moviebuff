@@ -16,6 +16,7 @@ from urllib.parse import urlparse
 import requests
 from django.conf import settings
 
+from fedi.audience import as_fetched
 from fedi.utils import AP_ACCEPT, checked_addresses, signed_get
 from moviebuff.logs import log_evt
 
@@ -92,7 +93,12 @@ def fetch_page(url: str, *, reference_uri: str = "") -> dict | None:
     except ValueError:
         log_evt("collection.fetch.invalid_json", url=url)
         return None
-    return page if isinstance(page, dict) else None
+    if not isinstance(page, dict):
+        return None
+    for field in ("orderedItems", "items"):
+        if isinstance(page.get(field), list):
+            page[field] = [as_fetched(item, response.signed_by) for item in page[field]]
+    return page
 
 
 def _page_items(page: dict) -> list:

@@ -15,6 +15,7 @@ class FakeResponse:
     def __init__(self, payload, *, status=200, content_type=AP_CT):
         self.status_code = status
         self.headers = {"Content-Type": content_type}
+        self.signed_by = None
         self.content = payload if isinstance(payload, bytes) else json.dumps(payload).encode()
 
 

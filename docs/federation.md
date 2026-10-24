@@ -18,11 +18,12 @@ Specifications: [ActivityPub](https://www.w3.org/TR/activitypub/),
 | `/users/<name>` | the actor, an ActivityStreams `Person` |
 | `/users/<name>/{inbox,outbox,followers,following}` | ActivityPub §5.1–§5.3 |
 | `/inbox` | the shared inbox, which peers prefer (§7.1.3) |
+| `/actor`, `/actor/outbox` | the server's own actor, an `Application` named after the domain, that signs every fetch made for nobody in particular, and its outbox, always empty; always JSON |
 | `/notes/<uuid>` | a note, and `/likes`, `/shares`, `/replies` beside it (§5.7, §5.8) |
 | `/movies/details/<id>/`, `/tv/show/<id>/`… | a title, as a page or as an object |
 
-Every one of them answers a browser with a page and an ActivityStreams `Accept`
-with JSON. The actor document is built in one place (`fedi/actors/document.py`),
+Every one of them but `/actor` and its outbox answers a browser with a page and an
+ActivityStreams `Accept` with JSON. The actor document is built in one place (`fedi/actors/document.py`),
 so what is fetched from the address and what is sent out in an `Update` are the
 same document.
 
@@ -197,6 +198,15 @@ follower or by an account it names — the account that signed, never its server
 an instance actor follows nobody. The outbox lists public and unlisted posts, and
 followers-only ones to an accepted follower signing; never a direct one.
 
+Our own fetches are signed (`fedi.utils.signed_get`) over `(request-target)`,
+`host` and `date`, query included — asked again without it after a `401`, for
+servers that check the path alone — by the server's actor at `/actor`, whose
+WebFinger name is the domain (`acct:moviebuff.social@moviebuff.social`), and
+which no account may take. WebFinger and NodeInfo are asked unsigned. A post
+that a signed fetch brings back naming nobody was handed to whoever signed, and
+is stored as theirs alone (`fedi.audience.as_fetched`), the way a post
+delivered blind is. `FEDI_SIGNED_FETCH_ENABLED=False` stops signing altogether.
+
 A signed GET is checked against a key already held (`fedi.keys`), learned from a
 delivery that verified or from the actor document that publishes it, and never
 fetched while the request waits: `manage.py remember_follower_keys` learns the
@@ -229,8 +239,10 @@ and the tag pages, present on a title's page and in its thread.
   for being bare.
 - A post that reaches a member's own inbox naming nobody was sent blind: the
   sender strips `bto` and `bcc` (§6). It is stored with that member written
-  back as its `bto`, and is direct to them. One fetched naming nobody is public:
-  a server answers a request it cannot tie to anyone with what is public.
+  back as its `bto`, and is direct to them. One fetched naming nobody was handed
+  to whoever signed the fetch, and is direct to them the same way — to nobody
+  here, when the server's own actor signed; fetched unsigned
+  (`FEDI_SIGNED_FETCH_ENABLED=False`), it is public.
 - An edit is read where it stands: the newest post about a note decides who
   may read it, so narrowing a post leaves no earlier version on show.
 - Two things stay public-only: a boost (as Mastodon refuses an `Announce` of
@@ -242,8 +254,8 @@ and the tag pages, present on a title's page and in its thread.
   starts that wide.
 - An answer refreshed from its server keeps the addressing it arrived with
   when the copy fetched names nobody. Only a peer's public answer is refreshed:
-  ours lives here, and one for fewer than everyone is refused to an unsigned
-  fetch, a refusal that would read as a deletion.
+  ours lives here, and one for fewer than everyone is refused to a fetch not
+  signed by one of its readers, a refusal that would read as a deletion.
 
 ## Verbs
 
@@ -266,7 +278,7 @@ read where its `keyId` says it lives: at the actor's own address
 (`…/users/bob#main-key`), or published apart from it (`…/users/bob/main-key`, as
 GoToSocial does) by a document naming the actor it belongs to, whose own document
 has to carry the same key — which GoToSocial shows only to a signed request, so
-its deliveries are read once this server signs its fetches. A key held for an
+it is read with one. A key held for an
 account its server no longer serves (`404`, `410`) still reads that account's
 goodbye. RSA keys only, up to 4096 bits. The `Date` is weighed against when the
 delivery arrived, not when a worker got to it. A signature in a scheme not read

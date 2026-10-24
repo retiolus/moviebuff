@@ -16,6 +16,7 @@ from django.conf import settings
 from django.urls import reverse
 from django.utils.html import escape
 
+from fedi.models import FediInstanceActor
 from fedi.utils import absolute_url
 
 # Terms this document uses that the ActivityStreams context does not define. A
@@ -137,3 +138,34 @@ def actor_document(user, *, profile=None, actor=None) -> dict:
     if attachment:
         document["attachment"] = attachment
     return document
+
+
+def instance_actor_document() -> dict:
+    """Return the ``Application`` that stands for this server itself.
+
+    Read by any peer checking a fetch we signed for nobody in particular, so it
+    carries what a reader needs to tie the key to a name, and nothing a member
+    would: it is nobody's account.
+    """
+    actor = FediInstanceActor.current()
+    shared_inbox = absolute_url(reverse("shared_inbox"))
+    return {
+        "@context": [
+            "https://www.w3.org/ns/activitystreams",
+            "https://w3id.org/security/v1",
+            {"manuallyApprovesFollowers": EXTENSION_TERMS["manuallyApprovesFollowers"]},
+        ],
+        "id": actor.actor_id,
+        "type": "Application",
+        "preferredUsername": FediInstanceActor.username(),
+        "name": FediInstanceActor.username(),
+        "inbox": shared_inbox,
+        "outbox": absolute_url(reverse("instance_actor_outbox")),
+        "endpoints": {"sharedInbox": shared_inbox},
+        "manuallyApprovesFollowers": True,
+        "publicKey": {
+            "id": f"{actor.actor_id}#main-key",
+            "owner": actor.actor_id,
+            "publicKeyPem": actor.public_key_pem,
+        },
+    }

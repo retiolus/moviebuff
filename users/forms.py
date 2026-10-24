@@ -1,9 +1,12 @@
 import re
+import unicodedata
 
 from django import forms
 from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
 from django.contrib.auth.models import User
 from django.utils.translation import gettext_lazy as _
+
+from fedi.models import FediInstanceActor
 
 from .models import UserProfile
 
@@ -83,6 +86,18 @@ class RegisterForm(UserCreationForm):
     class Meta:
         model = User
         fields = ["username", "email", "password1", "password2"]
+
+    def clean_username(self):
+        username = super().clean_username()
+        # The server's own actor answers to this name in WebFinger (see
+        # fedi.models.FediInstanceActor): a member holding it would be found as
+        # the server, and the server as them — however it is spelled.
+        spelled = unicodedata.normalize("NFKC", username or "").casefold()
+        if username and spelled == FediInstanceActor.username():
+            raise forms.ValidationError(
+                User._meta.get_field("username").error_messages["unique"], code="unique"
+            )
+        return username
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

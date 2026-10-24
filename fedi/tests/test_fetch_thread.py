@@ -286,6 +286,7 @@ class FetchThreadTests(TestCase):
             status_code = 200
             headers = {"Content-Type": "application/activity+json"}
             content = json.dumps(served).encode()
+            signed_by = None
 
         with (
             patch("fedi.services.collections.checked_addresses", return_value=[A_PUBLIC_ADDRESS]),

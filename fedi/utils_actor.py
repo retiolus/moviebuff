@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from cryptography.hazmat.primitives import serialization
-from cryptography.hazmat.primitives.asymmetric import rsa
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import ImproperlyConfigured
@@ -13,7 +11,7 @@ from django.urls import reverse
 from moviebuff.logs import log_evt
 from users.models import UserProfile
 
-from .models import FediActor
+from .models import FediActor, new_key_pair
 from .utils import absolute_url
 
 
@@ -47,25 +45,6 @@ def canonicalize_local_actor(actor, save=False):
             ]
         )
     return actor
-
-
-def _generate_rsa_keypair() -> tuple[str, str]:
-    """Return a freshly generated RSA key pair as PEM strings."""
-    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-    private_pem = key.private_bytes(
-        encoding=serialization.Encoding.PEM,
-        format=serialization.PrivateFormat.PKCS8,
-        encryption_algorithm=serialization.NoEncryption(),
-    ).decode()
-    public_pem = (
-        key.public_key()
-        .public_bytes(
-            encoding=serialization.Encoding.PEM,
-            format=serialization.PublicFormat.SubjectPublicKeyInfo,
-        )
-        .decode()
-    )
-    return public_pem, private_pem
 
 
 @transaction.atomic
@@ -133,7 +112,7 @@ def ensure_activitypub_identity(
 
     # Rotate keys if requested
     if rotate_keys and not flags["created_actor"]:
-        public_pem, private_pem = _generate_rsa_keypair()
+        public_pem, private_pem = new_key_pair()
         actor.public_key_pem = public_pem
         actor.private_key_pem = private_pem
         actor.save(update_fields=["public_key_pem", "private_key_pem"])
