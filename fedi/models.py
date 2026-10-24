@@ -471,6 +471,27 @@ class FediRemoteActor(models.Model):
         return self.is_moviebuff or self.is_catalogue
 
 
+class FediRemoteKey(models.Model):
+    """A key a peer signs with, kept so a signed request is checked without asking.
+
+    A GET is answered inside the request, where nothing may be fetched from
+    anywhere, so the key it was signed with has to be here already. Kept under
+    the ``keyId`` a signature names, which is not always the actor's address
+    with a fragment: a server may publish its key at an address of its own.
+    """
+
+    key_id = models.URLField(max_length=500, unique=True)
+    owner = models.URLField(max_length=500, db_index=True)
+    public_key_pem = models.TextField()
+    learned_at = models.DateTimeField()
+
+    class Meta:
+        ordering = ["key_id"]
+
+    def __str__(self) -> str:
+        return self.key_id
+
+
 class FediRemoteActivity(models.Model):
     """Activity received from a followed remote actor.
 

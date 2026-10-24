@@ -191,11 +191,28 @@ direct one goes to the accounts it names and to no follower. Naming the public
 collection is permission to read, never a way to arrive.
 
 Served back, a post for fewer than everyone answers only its readers: the note's
-page to its author, an accepted follower (followers) or an account it names; its
-JSON, its activity and its collections to nobody asking without a signature —
-signed fetches are not read yet. The outbox lists public and unlisted posts, and
-followers-only ones to a signed request from an accepted follower; never a
-direct one.
+page to its author, an accepted follower (followers) or an account it names, and
+its JSON, its activity and its collections to a GET signed by an accepted
+follower or by an account it names — the account that signed, never its server:
+an instance actor follows nobody. The outbox lists public and unlisted posts, and
+followers-only ones to an accepted follower signing; never a direct one.
+
+A signed GET is checked against a key already held (`fedi.keys`), learned from a
+delivery that verified or from the actor document that publishes it, and never
+fetched while the request waits: `manage.py remember_follower_keys` learns the
+keys of followers from before. It has to cover `(request-target)`, `host` and
+`date`, within five minutes of our clock, and the request line is read with its
+query and without. Anything short of that reads as an unsigned GET, answered with
+what anybody may read: a post kept from its reader is a 404 exactly like a post
+that does not exist, a public one is never refused for its signature, and a post
+taken down answers `410` only to who could read it. What is read for a signer
+says `Vary: Accept, Signature` and `Cache-Control: private, no-store`. A GET
+whose answer depends on its signature — a closed post, the outbox — is held to
+`FEDI_SIGNED_GET_RATELIMIT` a minute per address, the one `TRUSTED_PROXIES` makes
+out (`429` with `Retry-After`); a public object is read without one and never
+counted. A key is held only when it is filed under its owner's own address
+(`…/users/bob#main-key` or `…/users/bob/main-key`), so naming somebody else's
+key takes it over from nobody.
 
 ## Who a peer's post is for
 

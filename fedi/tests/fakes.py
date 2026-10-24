@@ -4,9 +4,15 @@
 bounded stream, so a mock that only knows how to `.json()` is not enough.
 """
 
+import base64
 import json
 import socket
+from email.utils import formatdate
+from functools import cache
 from unittest.mock import Mock, patch
+
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
 # Any address that is neither private nor loopback will do.
 A_PUBLIC_ADDRESS = "93.184.216.34"
@@ -37,3 +43,60 @@ def resolving_publicly():
         "fedi.utils.socket.getaddrinfo",
         return_value=[(socket.AF_INET, None, None, "", (A_PUBLIC_ADDRESS, 443))],
     )
+
+
+@cache
+def _a_key():
+    """Return one key pair for every peer a test invents: minting one costs time."""
+    return rsa.generate_private_key(public_exponent=65537, key_size=2048)
+
+
+class APeer:
+    """An account on another server, holding a key of its own and signing GETs to us."""
+
+    def __init__(self, actor_id):
+        self.actor_id = actor_id
+        self.key_id = f"{actor_id}#main-key"
+        public = _a_key().public_key()
+        self.public_key_pem = public.public_bytes(
+            serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo
+        ).decode()
+
+    def document(self):
+        """Return the actor document its server serves, key included."""
+        return {
+            "id": self.actor_id,
+            "type": "Person",
+            "inbox": f"{self.actor_id}/inbox",
+            "publicKey": {
+                "id": self.key_id,
+                "owner": self.actor_id,
+                "publicKeyPem": self.public_key_pem,
+            },
+        }
+
+    def signs(self, target, *, covered="(request-target) host date", host="example.com", **sent):
+        """Return what a GET to ``target`` carries, signed over ``covered``.
+
+        ``sent`` overrides a header as sent — a stale ``date``, say — and
+        ``signature`` replaces the signature itself.
+        """
+        values = {"host": host, "date": formatdate(usegmt=True), **sent}
+        lines = []
+        for name in covered.split():
+            value = f"get {target}" if name == "(request-target)" else values[name]
+            lines.append(f"{name}: {value}")
+        signature = (
+            sent.get("signature")
+            or base64.b64encode(
+                _a_key().sign("\n".join(lines).encode(), padding.PKCS1v15(), hashes.SHA256())
+            ).decode()
+        )
+        return {
+            "HTTP_ACCEPT": "application/activity+json",
+            "HTTP_DATE": values["date"],
+            "HTTP_SIGNATURE": (
+                f'keyId="{self.key_id}",algorithm="rsa-sha256",'
+                f'headers="{covered}",signature="{signature}"'
+            ),
+        }

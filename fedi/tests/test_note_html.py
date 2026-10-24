@@ -164,7 +164,6 @@ class NoteHTMLTests(TestCase):
     def test_note_gone(self):
         activity = FediActivity.objects.first()
         activity.deleted_at = timezone.now()
-        activity.visibility = "deleted"
         activity.save()
 
         response = self.client.get(f"/notes/{self.note_uuid}")

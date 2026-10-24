@@ -11,6 +11,7 @@ from __future__ import annotations
 from django.utils import timezone
 
 from fedi.actors.document import actor_document
+from fedi.keys import forget_keys, remember_published_key
 from fedi.models import (
     FediBlock,
     FediFollower,
@@ -186,8 +187,9 @@ def absorb_actor_update(actor_id: str, document: dict) -> bool:
     if refresh_follower_records(actor_id, document):
         moved = True
     # Whatever else happened, the copy held for signature checks and delivery is
-    # now the old one.
+    # now the old one — and the key it publishes is the one they now sign with.
     forget_cached_actor(actor_id)
+    remember_published_key(actor_id, document)
     log_evt("profile.update.absorbed", remote_actor=actor_id, moved=moved)
     return moved
 
@@ -234,6 +236,7 @@ def forget_the_person_behind(actor_id: str, *, their_notes=()) -> dict:
         raw_last_update={},
     )
     forget_cached_actor(actor_id)
+    forget_keys(actor_id)
     from notifications import services as notify
 
     notify.forget_actor(actor_id)

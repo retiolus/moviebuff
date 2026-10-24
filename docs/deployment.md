@@ -235,6 +235,14 @@ venv/bin/python manage.py compilemessages
 sudo systemctl restart moviebuff moviebuff-worker
 ```
 
+Once, after the release that brings `fedi.0057`: learn the keys of the followers
+already there, so their servers can read posts for followers by a signed GET
+(`--limit` bounds one run, which then says how many are left):
+
+```bash
+venv/bin/python manage.py remember_follower_keys
+```
+
 - **Restart both services.** The worker holds its own copy of the code; leaving
   it on the previous release is how a new activity type ends up unhandled.
 - **`collectstatic` plus the restart are what invalidate the app's cache.** The

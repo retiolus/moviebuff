@@ -23,7 +23,8 @@ from django.utils.translation import gettext_lazy as _
 from django.utils.translation import pgettext_lazy
 
 from fedi.audience import OPEN_VISIBILITIES, WIDEST_FIRST, Visibility, addressed
-from fedi.models import FediActivity, FediFollowing
+from fedi.models import FediActivity, FediActor, FediFollower, FediFollowing
+from fedi.utils import actor_spellings, same_actor
 from fedi.utils_actor import actor_of
 
 # What a follower reads of the accounts they follow.
@@ -113,6 +114,31 @@ def may_read_ours(viewer: AbstractBaseUser | AnonymousUser | None, activity: Fed
         return True
     actor = getattr(viewer, "fediactor", None)
     return actor is not None and actor.actor_id in addressed(activity.payload)
+
+
+def may_fetch_ours(signer: str | None, activity: FediActivity) -> bool:
+    """Whether the account that signed a request from another server may read a post of ours.
+
+    The same degrees, asked of an account elsewhere: anyone for what is open, an
+    accepted follower of its author for what is for followers, and whoever it
+    names for what names them. Asked of the account that signed and never of its
+    server: a server signing as itself follows nobody, and one follower there is
+    not everybody there.
+    """
+    if activity.visibility in OPEN_VISIBILITIES:
+        return True
+    if not signer:
+        return False
+    if activity.visibility == Visibility.FOLLOWERS and follows_from_afar(signer, activity.actor):
+        return True
+    return any(same_actor(signer, name) for name in addressed(activity.payload))
+
+
+def follows_from_afar(signer: str, actor: FediActor) -> bool:
+    """Whether the account at ``signer`` is an accepted follower of our ``actor``."""
+    return actor.followers.filter(
+        remote_actor_id__in=actor_spellings(signer), state=FediFollower.ACCEPTED
+    ).exists()
 
 
 def visibility_form_field() -> forms.ChoiceField:

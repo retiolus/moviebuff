@@ -1,9 +1,7 @@
-from unittest.mock import patch
-
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 
-from fedi.models import FediActivity, FediFollower
+from fedi.models import FediActivity
 
 
 @override_settings(
@@ -51,43 +49,3 @@ class OutboxTests(TestCase):
         self.assertEqual(data["orderedItems"][0]["id"], "https://example.com/activities/2")
         self.assertEqual(data["orderedItems"][1]["id"], "https://example.com/activities/1")
         self.assertEqual(data["orderedItems"][2]["id"], "https://example.com/activities/0")
-
-    def test_outbox_followers_visibility(self):
-        FediActivity.objects.create(
-            actor=self.actor,
-            ap_id="https://example.com/activities/priv",
-            type="Note",
-            payload={
-                "id": "https://example.com/activities/priv",
-                "type": "Note",
-            },
-            visibility="followers",
-        )
-        response = self.client.get(
-            "/users/alice/outbox?page=1", HTTP_ACCEPT="application/activity+json"
-        )
-        data = response.json()
-        self.assertEqual(len(data["orderedItems"]), 3)
-
-        remote_actor_id = "https://remote.example/users/bob"
-        FediFollower.objects.create(
-            actor=self.actor,
-            remote_actor_id=remote_actor_id,
-            inbox="https://remote.example/inbox",
-            state=FediFollower.ACCEPTED,
-        )
-        header_kwargs = {
-            "HTTP_SIGNATURE": "sig",
-            "HTTP_HOST": "example.com",
-            "HTTP_ACCEPT": "application/activity+json",
-        }
-        with patch("fedi.views.verify_http_signature") as mock_verify:
-            mock_verify.return_value = ({"id": remote_actor_id}, "key")
-            response = self.client.get(
-                "/users/alice/outbox?page=1",
-                **header_kwargs,
-            )
-        data = response.json()
-        ids = [item["id"] for item in data["orderedItems"]]
-        self.assertIn("https://example.com/activities/priv", ids)
-        self.assertEqual(len(data["orderedItems"]), 4)

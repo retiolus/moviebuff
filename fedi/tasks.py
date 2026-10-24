@@ -15,10 +15,12 @@ from django.utils import timezone
 from django.utils.datastructures import CaseInsensitiveMapping
 
 from moviebuff.logs import log_evt
+from moviebuff.visibility import FOR_A_FOLLOWER
 from notifications import services as notify
 from users.models import get_or_create_profile
 
-from .audience import OPEN_VISIBILITIES, Visibility, carrying_addressing
+from .audience import carrying_addressing
+from .keys import remember_key
 from .models import (
     FediActivity,
     FediActor,
@@ -228,6 +230,13 @@ def process_inbox_activity(self, inbox_activity_id):
     try:
         signed_actor, key_id = verify_http_signature(req)
         log_evt("inbox.verify.ok", inbox_activity_id=rec.id, key_id=key_id)
+        # It has just signed something, so it is theirs: what their server asks
+        # for by GET later is checked against it, with nothing to fetch then.
+        remember_key(
+            key_id,
+            signed_actor.get("id") or "",
+            (signed_actor.get("publicKey") or {}).get("publicKeyPem") or "",
+        )
     except HttpSignatureError as exc:
         rec.status = FediInboxActivity.FAILED
         rec.last_error = str(exc)
@@ -1111,8 +1120,8 @@ def backfill_posts(follower_id, limit: int = 20, max_age_days: int = 90) -> int:
         actor=fol.actor,
         type__in=("Create", "Update"),
         payload__object__type="Note",
-        # Never what was for the accounts it names: this follower is not one.
-        visibility__in=[*OPEN_VISIBILITIES, Visibility.FOLLOWERS],
+        # Never what was for the accounts it names: they were sent it when it was written.
+        visibility__in=FOR_A_FOLLOWER,
         deleted_at__isnull=True,
     ).order_by("-created_at")
 

@@ -5,7 +5,7 @@ from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import RequestFactory, TestCase, override_settings
 
-from fedi.models import FediFollowing, FediInboxActivity
+from fedi.models import FediFollowing, FediInboxActivity, FediRemoteKey
 from fedi.tasks import process_inbox_activity
 from fedi.utils import build_signed_headers
 from fedi.views import inbox
@@ -91,3 +91,12 @@ class InboxSignatureTests(TestCase):
         self.assertEqual(record.last_error, "Bad digest")
         following.refresh_from_db()
         self.assertEqual(following.state, FediFollowing.PENDING)
+        self.assertFalse(FediRemoteKey.objects.exists())
+
+    def test_a_delivery_that_verifies_teaches_us_the_key_it_was_signed_with(self):
+        self._deliver(self._accept())
+
+        key = FediRemoteKey.objects.get()
+        self.assertEqual(key.key_id, f"{self.sender.actor_id}#main-key")
+        self.assertEqual(key.owner, self.sender.actor_id)
+        self.assertEqual(key.public_key_pem, self.sender.public_key_pem)

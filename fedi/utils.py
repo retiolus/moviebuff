@@ -15,7 +15,7 @@ import bleach
 import requests
 from cryptography.exceptions import InvalidSignature, UnsupportedAlgorithm
 from cryptography.hazmat.primitives import hashes
-from cryptography.hazmat.primitives.asymmetric import padding
+from cryptography.hazmat.primitives.asymmetric import padding, rsa
 from cryptography.hazmat.primitives.serialization import (
     load_pem_private_key,
     load_pem_public_key,
@@ -98,6 +98,12 @@ def same_actor(one: str | None, other: str | None) -> bool:
     if not one or not other:
         return False
     return one.rstrip("/") == other.rstrip("/")
+
+
+def actor_spellings(actor_id: str) -> set[str]:
+    """Return the two ways an actor id may be stored, for :func:`same_actor` in a query."""
+    bare = actor_id.rstrip("/")
+    return {bare, f"{bare}/"}
 
 
 def absolute_url(path: str) -> str:
@@ -865,14 +871,30 @@ def _signed_string_candidates(request, headers_list) -> list[str]:
     return candidates
 
 
+# The largest key a signature is checked against: past it, checking costs more
+# than a request is worth, and no server in the Fediverse mints one.
+MAX_KEY_BITS = 4096
+
+
 def _key_signed(actor_data: dict, signature: bytes, candidates: list[str]) -> bool:
     """Return whether the actor's published key signed any of ``candidates``."""
     pem = (actor_data.get("publicKey") or {}).get("publicKeyPem")
+    return key_signed(pem, signature, candidates)
+
+
+def key_signed(pem: str | None, signature: bytes, candidates: list[str]) -> bool:
+    """Return whether the RSA key in ``pem`` signed any of ``candidates``.
+
+    RSA with SHA-256 is what every signature on the Fediverse is made with, and
+    the only thing checked here: a key of any other kind signed nothing.
+    """
     if not pem:
         return False
     try:
         public_key = load_pem_public_key(pem.encode())
     except (ValueError, TypeError, UnsupportedAlgorithm):
+        return False
+    if not isinstance(public_key, rsa.RSAPublicKey) or public_key.key_size > MAX_KEY_BITS:
         return False
     for candidate in candidates:
         try:
@@ -945,22 +967,28 @@ def verify_http_signature(request) -> tuple[dict, str]:
     if not digest_ok:
         raise HttpSignatureError("Bad digest")
 
-    date_header = request.headers.get("Date")
+    check_signature_date(request.headers.get("Date"))
+    return actor_data, key_id
+
+
+# How far a signed request's Date may stand from our clock, either way.
+SIGNATURE_DATE_SKEW_S = 300
+
+
+def check_signature_date(date_header: str | None) -> None:
+    """Refuse a signed request dated too far from now: it may be one replayed."""
     if not date_header:
         raise HttpSignatureError("Missing Date header")
     try:
         parsed_date = parsedate_to_datetime(date_header)
-    except Exception as exc:  # pragma: no cover - invalid header format
+    except (TypeError, ValueError, OverflowError) as exc:
         raise HttpSignatureError("Invalid Date header") from exc
     if parsed_date is None:
         raise HttpSignatureError("Invalid Date header")
     if parsed_date.tzinfo is None:
         parsed_date = parsed_date.replace(tzinfo=UTC)
-    now = datetime.now(UTC)
-    if abs((now - parsed_date).total_seconds()) > 300:
+    if abs((datetime.now(UTC) - parsed_date).total_seconds()) > SIGNATURE_DATE_SKEW_S:
         raise HttpSignatureError("Date header out of range")
-
-    return actor_data, key_id
 
 
 def build_signed_headers(actor, url: str, body: bytes, method: str = "post") -> tuple[dict, str]:

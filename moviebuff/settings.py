@@ -414,6 +414,8 @@ NODEINFO_NODE_DESCRIPTION = env(
 NODEINFO_OPEN_REGISTRATIONS = env.bool("NODEINFO_OPEN_REGISTRATIONS", default=True)
 FEDI_INBOX_MAX_BODY = env.int("FEDI_INBOX_MAX_BODY", default=64 * 1024)
 FEDI_INBOX_RATELIMIT = env.int("FEDI_INBOX_RATELIMIT", default=30)
+# Signed GETs per minute from one address: what a peer reading its followers' posts spends.
+FEDI_SIGNED_GET_RATELIMIT = env.int("FEDI_SIGNED_GET_RATELIMIT", default=300)
 FEDI_ACTOR_CACHE_TTL = env.int("FEDI_ACTOR_CACHE_TTL", default=3600)
 FEDI_SIGNED_FETCH_ENABLED = env.bool("FEDI_SIGNED_FETCH_ENABLED", default=False)
 FEDI_SIGNED_FETCH_KEY_ID = env("FEDI_SIGNED_FETCH_KEY_ID", default="")
