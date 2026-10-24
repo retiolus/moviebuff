@@ -19,7 +19,7 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.urls import reverse
 
-from fedi.audience import AUDIENCES, DIRECT_AUDIENCE
+from fedi.audience import AUDIENCES, DIRECT_AUDIENCE, known_visibility, visibility_field
 from moviebuff.catalogue_language import in_language
 from moviebuff.catalogues import SOURCE_CHOICES as ID_SOURCE_CHOICES
 from moviebuff.catalogues import SOURCE_PEER as ID_SOURCE_PEER
@@ -516,12 +516,14 @@ class TvWatchlist(SubjectMixin, models.Model):
         related_name="+",
         editable=False,
     )
+    visibility = visibility_field()
 
     objects = ShelfQuerySet.as_manager()
 
     class Meta:
         ordering = ["-added_date", "-pk"]
         constraints = [
+            known_visibility("tv_watchlist"),
             models.CheckConstraint(
                 condition=_exactly_one_container(), name="tv_watchlist_one_container"
             ),
@@ -615,6 +617,7 @@ class TvProgress(SubjectMixin, models.Model):
         related_name="+",
         editable=False,
     )
+    visibility = visibility_field()
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -623,6 +626,7 @@ class TvProgress(SubjectMixin, models.Model):
     class Meta:
         ordering = ["-updated_at", "-pk"]
         constraints = [
+            known_visibility("tv_progress"),
             models.CheckConstraint(
                 condition=_exactly_one_container(), name="tv_progress_one_container"
             ),
@@ -727,6 +731,7 @@ class TvWatch(SubjectMixin, models.Model):
         related_name="+",
         editable=False,
     )
+    visibility = visibility_field()
     created_at = models.DateTimeField(auto_now_add=True)
     # When the member took this viewing back, or null while it counts. A viewing
     # is kept rather than destroyed for the same reason a shelf entry is: the note
@@ -741,6 +746,7 @@ class TvWatch(SubjectMixin, models.Model):
     class Meta:
         ordering = ["-watched_date", "-pk"]
         constraints = [
+            known_visibility("tv_watch"),
             models.CheckConstraint(condition=_exactly_one_subject(), name="tv_watch_one_subject"),
             models.CheckConstraint(condition=_rating_range(), name="tv_watch_rating_range"),
             models.UniqueConstraint(
@@ -828,10 +834,12 @@ class TvWatchSession(SubjectMixin, models.Model):
         related_name="+",
         editable=False,
     )
+    visibility = visibility_field()
 
     class Meta:
         ordering = ["-last_tick_at", "-pk"]
         constraints = [
+            known_visibility("tv_watch_session"),
             models.CheckConstraint(
                 condition=_exactly_one_subject(), name="tv_watch_session_one_subject"
             ),

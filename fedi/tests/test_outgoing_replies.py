@@ -7,9 +7,9 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
+from fedi.audience import AS_PUBLIC
 from fedi.models import FediActivity, FediActor, FediRemoteActivity, FediRemoteActor
 from fedi.services.replies import post_reply
-from fedi.utils import AS_PUBLIC
 
 REMOTE_HOST = "peer.example"
 REMOTE_ACTOR_ID = f"https://{REMOTE_HOST}/users/bob"
@@ -42,6 +42,7 @@ class PostReplyTests(TestCase):
                     "type": "Note",
                     "content": "hi",
                     "attributedTo": REMOTE_ACTOR_ID,
+                    "to": [AS_PUBLIC],
                 },
             },
         )
@@ -109,6 +110,7 @@ class ReplyViewTests(TestCase):
                     "type": "Note",
                     "content": "hi",
                     "attributedTo": REMOTE_ACTOR_ID,
+                    "to": [AS_PUBLIC],
                 },
             },
         )

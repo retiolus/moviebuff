@@ -8,6 +8,7 @@ from django.utils import formats, timezone
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
+from fedi.audience import shown_as
 from fedi.circle import circle_on, circle_rating, followed_places, led_by
 from fedi.selectors import NO_MARKS, marks_for, note_address
 from fedi.services.movies import movie_ap_object
@@ -19,6 +20,7 @@ from moviebuff.rating_scopes import rating_scopes
 from moviebuff.search import out_of_budget
 from moviebuff.shelf_rows import asks_before_retracting, retract, stated_at
 from moviebuff.throttle import client_address
+from moviebuff.visibility import default_for
 
 from .forms import WatchedForm
 from .models import PROVIDER_TMDB, Movie, Watched, Watchlist
@@ -118,7 +120,11 @@ def movie_details(request, movie_id):
             # at a time from the history.
             "watched_asks": len(diary) == 1 and asks_before_retracting(diary[0]),
             "last_rating": last_rating,
-            "form": WatchedForm(instance=own_log) if request.user.is_authenticated else None,
+            "form": (
+                WatchedForm(instance=own_log or Watched(user=request.user, movie=movie))
+                if request.user.is_authenticated
+                else None
+            ),
             "reviews": reviews,
             "reviews_next": reviews_next,
             "circle": circle,
@@ -155,7 +161,11 @@ def _review_lists(request, movie, circle, *, own=()):
     """
     here, away = followed_places(circle)
     written = list(
-        movie_reviews(movie, exclude_user=request.user if request.user.is_authenticated else None)
+        movie_reviews(
+            movie,
+            exclude_user=request.user if request.user.is_authenticated else None,
+            viewer=request.user,
+        )
     )
     from_peers = list(federated_reviews(movie))
     marks = marks_for(
@@ -254,7 +264,11 @@ def _review_row(entry, marks, own=False):
         # Who may read it, which is a fact about the post and not about the
         # viewing: only the reader's own row says it, because only they are
         # deciding anything by it.
-        row["visibility"] = getattr(entry.activity, "visibility", "")
+        row["visibility"] = shown_as(
+            getattr(entry.activity, "visibility", ""),
+            entry.activity.payload.get("object") if entry.activity else None,
+            ours=True,
+        )
     return row
 
 
@@ -352,7 +366,12 @@ def add_watched(request, movie_id):
     """Log a movie today, without asking for anything else."""
     movie = get_object_or_404(Movie, id=movie_id)
     if not Watched.objects.filter(user=request.user, movie=movie).exists():
-        Watched.objects.create(user=request.user, movie=movie, watched_date=timezone.now())
+        Watched.objects.create(
+            user=request.user,
+            movie=movie,
+            watched_date=timezone.now(),
+            visibility=default_for(request.user),
+        )
     return redirect("movie_details", movie_id=movie_id)
 
 

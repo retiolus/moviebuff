@@ -52,7 +52,7 @@ class MovieReviewsTests(TestCase):
         Watched.objects.create(
             user=self.author, movie=self.movie, watched_date=timezone.now(), rating=4.0
         )
-        self.assertEqual(movie_reviews(self.movie).count(), 0)
+        self.assertEqual(movie_reviews(self.movie, viewer=None).count(), 0)
 
     def test_reviews_can_exclude_one_member(self):
         Watched.objects.create(
@@ -61,8 +61,10 @@ class MovieReviewsTests(TestCase):
             watched_date=timezone.now(),
             review="Blistering.",
         )
-        self.assertEqual(movie_reviews(self.movie).count(), 1)
-        self.assertEqual(movie_reviews(self.movie, exclude_user=self.author).count(), 0)
+        self.assertEqual(movie_reviews(self.movie, viewer=None).count(), 1)
+        self.assertEqual(
+            movie_reviews(self.movie, exclude_user=self.author, viewer=None).count(), 0
+        )
 
 
 class MoviePageTests(TestCase):

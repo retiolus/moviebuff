@@ -4,7 +4,8 @@ A post reaches this server for somebody — everyone, its author's followers, or
 the accounts it names — and is stored once for all of them. Holding it is not
 permission: a direct post to one member is in no other follower's feed and no
 title's block of accounts you follow, the line above an answer opens only a post
-its reader may read, and nothing narrower than public is boosted or answered.
+its reader may read, nothing narrower than public is boosted, and an answer
+reaches no wider than what it answers.
 """
 
 import uuid
@@ -29,9 +30,9 @@ from fedi.models import (
 )
 from fedi.selectors import post_page_for, reactions_for
 from fedi.services.movies import upsert_remote_review
-from fedi.services.reactions import put_mark
+from fedi.services.reactions import NotOpenToAll, put_mark
 from fedi.services.remote_sync import delivered_blind, record_remote_activity
-from fedi.services.replies import ingest_reply, post_reply
+from fedi.services.replies import AnswerTooWide, ingest_reply, post_reply
 from fedi.views import _answered_card
 from movies.models import Movie
 from notifications.models import Notification
@@ -189,7 +190,8 @@ class HeldForItsReadersTests(TestCase):
     def test_a_post_for_followers_is_not_boosted(self):
         row = self.post(to=[FOLLOWERS])
 
-        self.assertIsNone(put_mark(self.dave.fediactor, FediMark.ANNOUNCE, row.object_id))
+        with self.assertRaises(NotOpenToAll):
+            put_mark(self.dave.fediactor, FediMark.ANNOUNCE, row.object_id)
         self.assertFalse(FediActivity.objects.filter(type="Announce").exists())
 
     def test_an_unlisted_post_is(self):
@@ -217,7 +219,8 @@ class HeldForItsReadersTests(TestCase):
     def test_a_post_for_followers_is_not_answered_in_public(self):
         row = self.post(to=[FOLLOWERS])
 
-        self.assertIsNone(post_reply(self.dave.fediactor, row.object_id, "Same!"))
+        with self.assertRaises(AnswerTooWide):
+            post_reply(self.dave.fediactor, row.object_id, "Same!", visibility="public")
         self.assertFalse(FediReply.objects.exists())
 
     def test_the_reply_form_says_why_rather_than_sending(self):
@@ -225,13 +228,15 @@ class HeldForItsReadersTests(TestCase):
         self.client.force_login(self.dave)
 
         response = self.client.post(
-            reverse("reply_post"), {"note_id": row.object_id, "content": "Same!"}, follow=True
+            reverse("reply_post"),
+            {"note_id": row.object_id, "content": "Same!", "visibility": "public"},
+            follow=True,
         )
 
-        self.assertContains(response, "it can&#x27;t be boosted or answered")
+        self.assertContains(response, "more people than the post it answers")
         self.assertFalse(FediReply.objects.exists())
 
-    def test_its_card_offers_neither(self):
+    def test_its_card_offers_no_boost(self):
         row = self.post(to=[FOLLOWERS])
 
         tally = reactions_for([row.object_id], self.dave.fediactor)[row.object_id]
@@ -261,20 +266,21 @@ class HeldForItsReadersTests(TestCase):
             },
         )
 
-    def test_a_public_answer_in_a_thread_under_a_post_for_followers_is_not_answered(self):
+    def test_a_public_answer_in_a_thread_under_a_post_for_followers_is_answered_no_wider(self):
         answer = self.answer_under(self.post(to=[FOLLOWERS]))
 
-        self.assertIsNone(post_reply(self.dave.fediactor, answer.ap_id, "Same!"))
+        with self.assertRaises(AnswerTooWide):
+            post_reply(self.dave.fediactor, answer.ap_id, "Same!", visibility="public")
         tally = reactions_for([answer.ap_id], self.dave.fediactor)[answer.ap_id]
         self.assertTrue(tally["open_to_all"])
-        self.assertFalse(tally["answerable"])
+        self.assertEqual([value for value, _ in tally["reply_choices"]], ["followers", "direct"])
 
-    def test_one_under_a_public_post_is(self):
+    def test_one_under_a_public_post_may_be_answered_in_public(self):
         answer = self.answer_under(self.post(to=[PUBLIC]))
 
         tally = reactions_for([answer.ap_id], self.dave.fediactor)[answer.ap_id]
 
-        self.assertTrue(tally["answerable"])
+        self.assertEqual(tally["reply_choices"][0][0], "public")
 
     def test_a_boost_made_before_the_post_narrowed_can_still_be_taken_back(self):
         row = self.post(to=[FOLLOWERS])
@@ -297,7 +303,7 @@ class HeldForItsReadersTests(TestCase):
         page = self.client.post(reverse("boost_post"), {"note_id": row.object_id}, follow=True)
 
         self.assertEqual(page.status_code, 200)
-        self.assertContains(page, "it can&#x27;t be boosted or answered")
+        self.assertContains(page, "it can&#x27;t be boosted.")
 
     def test_a_reply_refused_from_a_scripted_box_asks_for_the_page_that_says_why(self):
         row = self.post(to=[FOLLOWERS])
@@ -305,7 +311,12 @@ class HeldForItsReadersTests(TestCase):
 
         response = self.client.post(
             reverse("reply_post"),
-            {"note_id": row.object_id, "content": "Same!", "next": "/fedi/subscribed"},
+            {
+                "note_id": row.object_id,
+                "content": "Same!",
+                "visibility": "public",
+                "next": "/fedi/subscribed",
+            },
             HTTP_HX_REQUEST="true",
         )
 

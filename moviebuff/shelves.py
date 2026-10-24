@@ -20,6 +20,7 @@ from operator import itemgetter
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
+from moviebuff.visibility import narrowed
 from movies.models import Watched, Watchlist
 from movies.selectors import watched_movies
 from tv.selectors import (
@@ -330,7 +331,7 @@ def _newest_first(cards):
     return cards
 
 
-def watched_cards(user):
+def watched_cards(user, visible: tuple[str, ...] | None = None):
     """A member's watched films and shows as one grid, most recently watched first.
 
     Ordered by the day each thing was seen, never by the day it was entered: a
@@ -340,11 +341,11 @@ def watched_cards(user):
     """
     cards = [
         movie_card(entry.movie, entry.watched_date, rating=entry.rating)
-        for entry in watched_movies(user)
+        for entry in watched_movies(user, visible)
     ]
-    marks = watched_shows(user)
+    marks = watched_shows(user, visible)
     show_ids = [show.id for show, _when in marks]
-    grades = member_ratings(user, show_ids)
+    grades = member_ratings(user, show_ids, visible)
     episodes = episode_totals(show_ids)
     cards += [
         show_card(
@@ -358,15 +359,15 @@ def watched_cards(user):
     return _newest_first(cards)
 
 
-def watching_cards(user):
+def watching_cards(user, visible: tuple[str, ...] | None = None):
     """A member's series part way through, most recently watched first.
 
     Shows only: a film has no middle. Ordered by the day each was last seen, the
     way the watched grid is, so tonight's series is at the top.
     """
-    marks = watching_shows(user)
+    marks = watching_shows(user, visible)
     show_ids = [show.id for show, _when in marks]
-    grades = member_ratings(user, show_ids)
+    grades = member_ratings(user, show_ids, visible)
     episodes = episode_totals(show_ids)
     return _newest_first(
         [
@@ -381,13 +382,16 @@ def watching_cards(user):
     )
 
 
-def watchlist_cards(user):
+def watchlist_cards(user, visible: tuple[str, ...] | None = None):
     """A member's wished-for films and shows as one grid, most recently added first."""
     rows = (
-        Watchlist.objects.live().filter(user=user).select_related("movie").order_by("-added_date")
+        narrowed(Watchlist.objects.live(), visible)
+        .filter(user=user)
+        .select_related("movie")
+        .order_by("-added_date")
     )
     cards = [movie_card(row.movie, row.added_date) for row in rows]
-    marks = watchlist_shows(user)
+    marks = watchlist_shows(user, visible)
     episodes = episode_totals([show.id for show, _when in marks])
     cards += [
         show_card(show, when, minutes=show_length(show, episodes.get(show.id)))

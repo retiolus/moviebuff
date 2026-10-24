@@ -354,6 +354,22 @@ class MovieWriteTests(TestCase):
         self.assertTrue(Watchlist.objects.filter(user=self.user, movie=self.movie).exists())
         self.assertFalse(Watched.objects.filter(user=self.user).exists())
 
+    def test_what_it_writes_is_for_whoever_the_member_s_default_is_for(self):
+        profile = self.user.userprofile
+        profile.default_visibility = "followers"
+        profile.save()
+        self.item()
+        self.item(
+            shelf="watchlist",
+            movie=Movie.objects.create(tmdb_id=769, title="GoodFellas"),
+            source_ref="goodfellas::1990",
+        )
+
+        services.apply(self.job)
+
+        self.assertEqual(Watched.objects.get(user=self.user).visibility, "followers")
+        self.assertEqual(Watchlist.objects.get(user=self.user).visibility, "followers")
+
     def test_an_unticked_row_writes_nothing(self):
         item = self.item(rating=4.0)
         ImportItem.objects.filter(pk=item.pk).update(selected=False)

@@ -4,6 +4,8 @@ from django import forms
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from moviebuff.visibility import default_for, kept_or_default, visibility_form_field
+
 from .models import Watched
 
 # Half a star at a time, lowest first, so that the star widget reads left to
@@ -33,10 +35,11 @@ class WatchedForm(forms.ModelForm):
         help_text=_("Optional, 500 characters at most."),
         widget=forms.Textarea(attrs={"class": "form-control", "rows": 4, "maxlength": 500}),
     )
+    visibility = visibility_form_field()
 
     class Meta:
         model = Watched
-        fields = ["watched_date", "rating", "review"]
+        fields = ["watched_date", "rating", "review", "visibility"]
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -44,11 +47,16 @@ class WatchedForm(forms.ModelForm):
         # field's own initial, so the date box is filled here, in local time.
         watched_at = timezone.localtime(self.instance.watched_date) if self.instance.pk else None
         self.initial["watched_date"] = watched_at.date() if watched_at else timezone.localdate()
+        if not self.instance.pk:
+            self.initial["visibility"] = default_for(getattr(self.instance, "user", None))
         if self.instance.pk and self.instance.rating is not None:
             # A rating stored off the half-star scale would check no radio at
             # all, and the next save would silently clear it.
             half_star = min(max(round(self.instance.rating * 2) / 2, 0.5), 5.0)
             self.initial["rating"] = f"{half_star:.1f}"
+
+    def clean_visibility(self):
+        return kept_or_default(self.cleaned_data.get("visibility"), self.instance)
 
     def clean(self):
         # The model keeps an aware datetime but nothing ever shows the time, so

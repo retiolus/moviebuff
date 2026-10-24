@@ -30,6 +30,7 @@ from moviebuff import dialling
 from moviebuff.logs import log_evt
 from movies.models import Movie
 
+from .audience import AS_PUBLIC, Visibility
 from .models import FediActivity, FediDelivery, FediFollower
 
 AP_MEDIA_TYPE = 'application/ld+json; profile="https://www.w3.org/ns/activitystreams"'
@@ -1117,8 +1118,6 @@ def post_as_it_was_signed(url: str, body: bytes, headers: dict):
 
 # --- Activity publishing helpers -------------------------------------------------
 
-AS_PUBLIC = "https://www.w3.org/ns/activitystreams#Public"
-
 
 def _activity_id() -> str:
     return absolute_url(reverse("activity", args=[uuid.uuid4()]))
@@ -1201,6 +1200,11 @@ def enqueue_fanout(activity: FediActivity) -> int:
     # back, which is how a note deleted on a Sunday was republished to every
     # follower on the Wednesday, and stood on the mirror for good.
     if activity.deleted_at and activity.type not in WITHDRAWALS:
+        return 0
+    # A post for the accounts it names goes to them and to no follower: the
+    # caller that named them is the one that reaches them. A mark names nobody,
+    # so one kept to its author goes nowhere at all.
+    if activity.visibility == Visibility.DIRECT:
         return 0
     followers = activity.actor.followers.filter(state=FediFollower.ACCEPTED)
     created = 0

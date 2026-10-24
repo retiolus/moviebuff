@@ -24,6 +24,7 @@ from django.utils import timezone
 from django.utils.dateparse import parse_date, parse_datetime
 from django.utils.safestring import mark_safe
 
+from .audience import shown_as
 from .services.movies import (
     ACTION_FIELD,
     KNOWN_ACTIONS,
@@ -326,7 +327,8 @@ NO_REACTIONS = {
     "shared": False,
     "can_act": False,
     "open_to_all": False,
-    "answerable": False,
+    "reply_choices": (),
+    "reply_default": "",
 }
 
 
@@ -502,7 +504,7 @@ def build_card(
         # ordered by arrival — what is new to this server is what a timeline is
         # for — but a post is dated by whoever wrote it.
         "created": note_published(obj, created),
-        "visibility": (visibility or "").lower(),
+        "visibility": shown_as(visibility, obj, ours=is_local_iri(obj.get("id"))),
         "author": author or {},
         # Empty unless this server holds the title, which is what tells a
         # permalink whether the trail may step through it. ``href`` cannot: it
@@ -629,7 +631,7 @@ def _tv_card(
         # ordered by arrival — what is new to this server is what a timeline is
         # for — but a post is dated by whoever wrote it.
         "created": note_published(obj, created),
-        "visibility": (visibility or "").lower(),
+        "visibility": shown_as(visibility, obj, ours=is_local_iri(obj.get("id"))),
         "author": author or {},
         # See the movie card: empty when the show is not one of ours.
         "local_href": local_href,

@@ -2,7 +2,9 @@
 
 from django import forms
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import pgettext_lazy
 
+from .audience import Visibility
 from .models import NOTE_ID_MAX, FediFollower
 from .services.replies import MAX_REPLY_CHARS
 
@@ -21,6 +23,14 @@ class ReplyForm(forms.Form):
     # view checks the row belongs to the post named above, which is what stops
     # a hidden field being edited into an answer to somebody else's thread.
     parent_reply = forms.IntegerField(required=False, widget=forms.HiddenInput)
+    # Who the answer is for. Checked against what it answers by the service
+    # behind this form, which refuses anything wider; left out, it is as wide
+    # as what it answers.
+    visibility = forms.ChoiceField(
+        label=pgettext_lazy("who may read a post", "Who can see it"),
+        choices=Visibility.choices,
+        required=False,
+    )
     content = forms.CharField(
         label=_("Your reply"),
         max_length=MAX_REPLY_CHARS,

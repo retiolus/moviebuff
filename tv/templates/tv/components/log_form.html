@@ -28,6 +28,8 @@ entry, tv_edit_watch for a correction — so it needs no action of its own.{% en
     <div class="form-text" id="{{ form.spoiler.auto_id }}_helptext">{{ form.spoiler.help_text }}</div>
   </div>
 
+  {% include 'moviebuff/components/visibility_field.html' with field=form.visibility %}
+
   <div class="d-flex justify-content-end gap-2">
     <a class="btn btn-outline-secondary" href="{{ back_url }}">{% translate "Cancel" %}</a>
     <button type="submit" class="btn btn-primary">{% translate "Save" %}</button>

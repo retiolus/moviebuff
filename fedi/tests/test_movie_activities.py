@@ -386,9 +386,12 @@ class DeleteIsNotAPublicationTests(TestCase):
         # The withdrawal is fanned out on commit, which a TestCase never reaches
         # on its own — so the callbacks are run here rather than counted at zero
         # and mistaken for a note that was never withdrawn.
-        with self.captureOnCommitCallbacks(execute=True):
+        with (
+            patch("fedi.services.notes.enqueue_fanout") as withdrawn,
+            self.captureOnCommitCallbacks(execute=True),
+        ):
             entry.delete()
-        self.assertEqual(fanout.call_count, 1, "so the withdrawal has to go out too")
+        self.assertEqual(withdrawn.call_count, 1, "so the withdrawal has to go out too")
         self.assertEqual(FediActivity.objects.get().type, "Delete")
 
     @patch("movies.signals.enqueue_fanout")
@@ -411,13 +414,15 @@ class DeleteIsNotAPublicationTests(TestCase):
         profile.fedi_rating_review = False
         profile.save()
 
-        fanout.reset_mock()
-        with self.captureOnCommitCallbacks(execute=True):
+        with (
+            patch("fedi.services.notes.enqueue_fanout") as withdrawn,
+            self.captureOnCommitCallbacks(execute=True),
+        ):
             entry.delete()
-        self.assertEqual(fanout.call_count, 1)
+        self.assertEqual(withdrawn.call_count, 1)
         self.assertEqual(FediActivity.objects.get().type, "Delete")
 
-    @patch("movies.signals.enqueue_fanout")
+    @patch("fedi.services.notes.enqueue_fanout")
     def test_a_member_who_left_the_fediverse_withdraws_nothing(self, fanout):
         # The master switch is the one condition that still holds: a member who
         # has stopped federating is not made to send anything on their way out.

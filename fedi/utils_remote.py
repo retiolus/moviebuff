@@ -8,6 +8,8 @@ from urllib.parse import urlparse, urlunsplit
 from django.conf import settings
 from django.urls import reverse
 
+from fedi.audience import PUBLIC_AUDIENCE
+
 # The movie page every MovieBuff server serves, as its notes spell it.
 MOVIE_PATH = re.compile(r"^/movies/details/(?P<id>\d+)/?$")
 
@@ -82,6 +84,16 @@ def is_local_iri(iri: str | None) -> bool:
     if not iri:
         return False
     return (urlparse(iri).hostname or "").lower() == _local_host()
+
+
+def refetchable(reply) -> bool:
+    """Whether an answer can be read again where it lives, to see if it changed.
+
+    Ours lives here, so there is nobody to ask. A peer's written for fewer than
+    everyone is refused to a fetch that is not one of its readers', and a refusal
+    reads exactly like a deletion: only a public one is asked again.
+    """
+    return reply.audience == PUBLIC_AUDIENCE and not is_local_iri(reply.ap_id)
 
 
 def local_movie_id(url: str | None) -> int | None:

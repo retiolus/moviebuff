@@ -100,6 +100,10 @@ it a mark is the extension beside it.
   the standing that belongs beside that name. Carried **only** on an episode's
   note — at every other level `watchState` is already about the thing the card
   names — and left off when the member has no standing on either container.
+  Like every fact a note states, it is one everyone the note reaches may read:
+  a standing kept narrower than the note is said as `progress` — the episode
+  shows the series under way, and no more — and an evening's `watchState` is
+  `complete` only over a season finished in view of its readers.
 - A television review its author marked as a spoiler carries **`summary`**
   (`"Spoiler: Severance S01E09"`) and **`sensitive: true`** — the content warning
   Mastodon, Pleroma and their kin fold a post under. Both go when the box is
@@ -154,21 +158,44 @@ fetched from.
 
 ## Who a post is for
 
-Everything this server publishes is public, and says so the way every other
-implementation says it: the public collection in `to`, and in `cc` the account's
-followers plus whoever the activity names — the person an answer answers, the
-author of a post that was boosted. Written the other way round, a person in `to`
-and the public collection behind them in `cc`, a post is what Mastodon calls
-*unlisted*: peers keep it, show it under the thread it belongs to, and leave it
-out of every timeline. Nothing is published that way.
+Every post this server publishes carries one of four visibilities — the mark's
+or the answer's own, see `fedi.audience.Visibility` — and is addressed the way
+Mastodon writes them (`fedi.audience.addressed_as`), with whoever it names (the
+person an answer answers, the author of a boosted post) in every degree:
+
+| Visibility | `to` | `cc` |
+| --- | --- | --- |
+| public | the public collection | followers, named |
+| unlisted | followers | the public collection, named |
+| followers | followers | named |
+| direct | named | — |
+
+A mark names nobody, so a direct one is addressed to nobody and never leaves
+this server; an answer that names nobody either is addressed to its author
+alone, since a note addressed to nobody reads as public. A note keeps its addressing for life: a mark whose visibility moves
+has its note withdrawn (a `Delete` to the old audience) and a new one, at a new
+address, published for the new one — an `Update` would reach nobody new and leave
+the old copy everywhere. A `Delete`, a shelf `Remove` and a profile take-down are
+addressed as the post they withdraw. An evening's note taken down from the
+profile stays down whatever its episodes do next, and one whose last episode
+moved out of its audience is withdrawn. An answer is never wider than what it
+answers, nor than the post its thread hangs from.
 
 A `Like` is the one thing addressed to a single account, because it is not a
 post: it goes to the author of what it marks and nowhere else.
 
-Delivery follows from the addressing rather than standing in for it. A public
-activity is fanned out to every accepted follower, and sent on top of that to
-each account it names that is not one of them: naming the public collection is
-permission to read, never a way to arrive.
+Delivery follows from the addressing rather than standing in for it. A public,
+unlisted or followers-only activity is fanned out to every accepted follower,
+and sent on top of that to each account it names that is not one of them; a
+direct one goes to the accounts it names and to no follower. Naming the public
+collection is permission to read, never a way to arrive.
+
+Served back, a post for fewer than everyone answers only its readers: the note's
+page to its author, an accepted follower (followers) or an account it names; its
+JSON, its activity and its collections to nobody asking without a signature —
+signed fetches are not read yet. The outbox lists public and unlisted posts, and
+followers-only ones to a signed request from an accepted follower; never a
+direct one.
 
 ## Who a peer's post is for
 
@@ -189,14 +216,17 @@ and the tag pages, present on a title's page and in its thread.
   a server answers a request it cannot tie to anyone with what is public.
 - An edit is read where it stands: the newest post about a note decides who
   may read it, so narrowing a post leaves no earlier version on show.
-- What this server publishes about a peer's post is kept to what is public: a
-  boost (as Mastodon refuses an `Announce` of anything narrower; one made
-  before the post narrowed can still be undone), an answer — to the post, and
-  to any answer in a thread under it — while answers here can only be public,
+- Two things stay public-only: a boost (as Mastodon refuses an `Announce` of
+  anything narrower; one made before the post narrowed can still be undone),
   and the `shares` collection of a note of ours, which lists only the boosts
-  made in public, judged by the `Announce`'s own addressing.
+  made in public, judged by the `Announce`'s own addressing. An answer — to a
+  post, or to an answer in a thread under it — reaches no wider than that post
+  and the post its thread hangs from (`fedi.services.reactions.reply_cap`), and
+  starts that wide.
 - An answer refreshed from its server keeps the addressing it arrived with
-  when the copy fetched names nobody.
+  when the copy fetched names nobody. Only a peer's public answer is refreshed:
+  ours lives here, and one for fewer than everyone is refused to an unsigned
+  fetch, a refusal that would read as a deletion.
 
 ## Verbs
 
@@ -205,7 +235,7 @@ Outgoing:
 | Verb | When |
 | --- | --- |
 | `Create` / `Update` | a viewing is logged, rated or reviewed; a title is added to a watchlist; a reply is written |
-| `Delete` | a viewing is taken back |
+| `Delete` | a viewing is taken back, or a mark's visibility changes — its note withdrawn from the old audience, then a new `Create` at a new address |
 | `Follow`, `Undo` of `Follow` | follow, unfollow, or withdrawal of a pending request; the id is minted once and reused across retries (§6.10) |
 | `Accept` / `Reject` | an inbound `Follow` is answered — at once, or when a member who approves their followers decides — quoting the whole activity, since a bare id is not enough for every peer; a `Reject` also ends the follow of a follower the member removes |
 | `Like`, `Announce`, `Undo` | a post is liked or boosted, or the mark is taken back (§7.12) |

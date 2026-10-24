@@ -33,8 +33,15 @@ from django.urls import reverse
 from django.utils import timezone
 
 from activities.utils import build_tv_activity_content, hashtags_for
+from fedi.audience import addressed_as
 from fedi.models import FediActivity
-from fedi.services.notes import hashtag_tags, note_collections
+from fedi.services.notes import (
+    forget_note,
+    hashtag_tags,
+    note_collections,
+    start_over_if_moved,
+    withdraw_note,
+)
 from fedi.services.pieces import attach_pieces
 from fedi.services.standings import publish_removal
 from fedi.services.tv import (
@@ -53,12 +60,11 @@ from fedi.services.tv import (
 )
 from fedi.utils import AP_CONTEXT, absolute_url, ap_actor, enqueue_fanout
 from moviebuff.shelf_rows import swept_up_in_a_bigger_deletion
+from moviebuff.visibility import sayable_in
 
 from .models import TvEpisode, TvProgress, TvSeason, TvWatch, TvWatchlist, TvWatchSession
 from .selectors import session_episodes
-from .services import recompute_progress
-
-PUBLIC = "https://www.w3.org/ns/activitystreams#Public"
+from .services import recompute_progress, taken_down, unsay_runs_about
 
 # How each shelf standing reads as the opening verb of the sentence a peer with
 # no TV support falls back to showing.
@@ -120,6 +126,9 @@ def _upsert_tv_note(user, row, *, wire_state, verb, watched_date, publish, watch
     if subject is None or level is None:
         return None
 
+    start_over_if_moved(user, row)
+
+    addressing = addressed_as(row.visibility, actor.followers_url)
     note_id = _note_id(row)
     subject_url = absolute_url(subject.get_absolute_url())
     now = timezone.now().isoformat()
@@ -144,14 +153,15 @@ def _upsert_tv_note(user, row, *, wire_state, verb, watched_date, publish, watch
         "type": "Note",
         "attributedTo": actor.actor_id,
         "url": note_id,
-        "to": [PUBLIC],
-        "cc": [actor.followers_url],
+        **addressing,
         "content": content,
         "published": now,
         # AS2 §3.3 extensions: the identity a peer resolves the subject by, the
         # episodes a sitting covered, and the standing the mark records — none of
         # the three left to the prose.
-        "tv": tv_identity(subject, level, watched, _stands_on(user, subject, level)),
+        "tv": tv_identity(
+            subject, level, watched, _stands_on(user, subject, level, row.visibility)
+        ),
         # The subject, and the words the sentence ends on: a hashtag is what a
         # note declares, not what its text happens to spell.
         "tag": [
@@ -187,8 +197,7 @@ def _upsert_tv_note(user, row, *, wire_state, verb, watched_date, publish, watch
         "id": activity_id,
         "type": activity_type,
         "actor": ap_actor(actor),
-        "to": [PUBLIC],
-        "cc": [actor.followers_url],
+        **addressing,
         "object": note,
         "published": now,
     }
@@ -208,30 +217,16 @@ def _upsert_tv_note(user, row, *, wire_state, verb, watched_date, publish, watch
         act.ap_id = activity_id
         act.type = activity_type
         act.payload = payload
-        # A row is reused, so what a previous life did to it has to be undone
-        # here. A post taken down from the profile leaves its row marked
-        # withdrawn; saying the same thing again writes a new note into that
-        # row, and a row still wearing the mark is served nowhere and delivered
-        # to nobody — silently, and for as long as the member keeps the entry.
-        act.deleted_at = None
-        act.visibility = "public"
-        act.save(
-            update_fields=[
-                "ap_id",
-                "type",
-                "payload",
-                "deleted_at",
-                "visibility",
-                "updated_at",
-            ]
-        )
+        # Only a note still standing, for the same readers, is edited in place:
+        # :func:`fedi.services.notes.start_over_if_moved` sent every other to a new one.
+        act.save(update_fields=["ap_id", "type", "payload", "updated_at"])
     else:
         act = FediActivity.objects.create(
             actor=actor,
             ap_id=activity_id,
             type=activity_type,
             payload=payload,
-            visibility="public",
+            visibility=row.visibility,
         )
         row.activity = act
         type(row).objects.filter(pk=row.pk).update(activity=act)
@@ -239,21 +234,6 @@ def _upsert_tv_note(user, row, *, wire_state, verb, watched_date, publish, watch
     if publish:
         transaction.on_commit(lambda: enqueue_fanout(act))
     return act
-
-
-def _forget_the_note(row):
-    """Let go of the note a row published, so the next thing it says is new.
-
-    The note itself is untouched — it stays online, carrying what was true when
-    it was said. The row simply stops claiming it, so :func:`_upsert_tv_note`
-    mints a fresh identity rather than rewriting somebody else's sentence.
-    """
-    row.fedi_review_uuid = None
-    row.ap_object_id = ""
-    row.activity = None
-    type(row).objects.filter(pk=row.pk).update(
-        fedi_review_uuid=None, ap_object_id="", activity=None
-    )
 
 
 def _was_just_removed(update_fields, row) -> bool:
@@ -270,38 +250,6 @@ def _item_url(row) -> str:
     """The catalogue address of what a row is about — what a ``Remove`` points at."""
     subject = row.subject
     return absolute_url(subject.get_absolute_url()) if subject is not None else ""
-
-
-def _delete_tv_note(user, row):
-    """Rewrite ``row``'s activity into a Delete and fan it out (ActivityPub §6.4)."""
-    note_id = getattr(row, "ap_object_id", None)
-    act = getattr(row, "activity", None)
-    if not note_id or not act:
-        return
-    actor = getattr(user, "fediactor", None)
-    profile = getattr(user, "userprofile", None)
-    publish = bool(settings.ACTIVITYPUB_ENABLED and profile and actor and profile.fedi_enabled)
-    payload = {
-        "@context": AP_CONTEXT,
-        "id": absolute_url(reverse("activity", args=[uuid4()])),
-        "type": "Delete",
-        "actor": ap_actor(actor) if actor else "",
-        "object": note_id,
-        "to": [PUBLIC],
-        "cc": [actor.followers_url] if actor else [],
-    }
-    act.type = "Delete"
-    act.ap_id = payload["id"]
-    act.payload = payload
-    act.deleted_at = timezone.now()
-    act.visibility = "deleted"
-    act.save(update_fields=["type", "ap_id", "payload", "deleted_at", "visibility", "updated_at"])
-    # See ``movies.signals._delete_note``: the lines about a post go with it.
-    from notifications import services as notify
-
-    notify.forget_post(note_id)
-    if publish:
-        transaction.on_commit(lambda: enqueue_fanout(act))
 
 
 # --- Watchlist: the intention -----------------------------------------------
@@ -322,6 +270,7 @@ def _watchlist_added(sender, instance, created, **kwargs):
                 instance.user,
                 item_url=_item_url(instance),
                 wire_state=SHELF_STATE_TO_WIRE["watchlist"],
+                visibility=instance.visibility,
             )
         return
     profile = getattr(instance.user, "userprofile", None)
@@ -359,6 +308,7 @@ def _progress_changed(sender, instance, created, **kwargs):
                 instance.user,
                 item_url=_item_url(instance),
                 wire_state=SHELF_STATE_TO_WIRE.get(instance.state, ""),
+                visibility=instance.visibility,
             )
         return
     prev = getattr(instance, "_prev", None)
@@ -372,7 +322,7 @@ def _progress_changed(sender, instance, created, **kwargs):
     # anybody said. Films never had the problem: their two standings are two
     # tables, so they were always two notes.
     if prev is not None and prev != instance.state:
-        _forget_the_note(instance)
+        forget_note(instance)
     # A standing the episodes decided is not a second statement: whoever ticked
     # them has already said it, and this row exists so that shelves need not count
     # episodes to find it out.
@@ -406,7 +356,7 @@ def _watchlist_destroyed(sender, instance, origin=None, **kwargs):
     """
     if swept_up_in_a_bigger_deletion(instance, origin):
         return
-    _delete_tv_note(instance.user, instance)
+    withdraw_note(instance.user, getattr(instance, "activity", None), instance.ap_object_id)
 
 
 @receiver(post_delete, sender=TvProgress)
@@ -418,7 +368,7 @@ def _progress_deleted(sender, instance, origin=None, **kwargs):
     # themselves takes the note down with it.
     if instance.derived:
         return
-    _delete_tv_note(instance.user, instance)
+    withdraw_note(instance.user, getattr(instance, "activity", None), instance.ap_object_id)
 
 
 # --- Watch: one viewing ------------------------------------------------------
@@ -430,14 +380,22 @@ def _store_previous_watch(sender, instance, **kwargs):
     # thing was watched, both in its sentence and in its startTime, so a viewing
     # moved to another day is a viewing whose note no longer tells the truth. So
     # does the spoiler box, which is the warning the note is folded under.
+    # And so does who may read it: a note keeps its audience for life, so a
+    # viewing whose visibility moved is one whose note is written anew.
     if not instance.pk:
-        instance._prev = (None, "", None, False)
+        instance._prev = (None, "", None, False, None)
         return
     try:
         prev = TvWatch.objects.get(pk=instance.pk)
-        instance._prev = (prev.rating, prev.review, prev.watched_date, prev.spoiler)
+        instance._prev = (
+            prev.rating,
+            prev.review,
+            prev.watched_date,
+            prev.spoiler,
+            prev.visibility,
+        )
     except TvWatch.DoesNotExist:
-        instance._prev = (None, "", None, False)
+        instance._prev = (None, "", None, False, None)
 
 
 @receiver(post_save, sender=TvWatch)
@@ -451,17 +409,29 @@ def _watch_logged(sender, instance, created, **kwargs):
             instance.user,
             item_url=_item_url(instance),
             wire_state=_watch_wire_state(instance),
+            visibility=instance.visibility,
         )
         return
-    prev = getattr(instance, "_prev", (None, "", None, False))
-    said = (instance.rating, instance.review, instance.watched_date, instance.spoiler)
+    prev = getattr(instance, "_prev", (None, "", None, False, None))
+    said = (
+        instance.rating,
+        instance.review,
+        instance.watched_date,
+        instance.spoiler,
+        instance.visibility,
+    )
     if not created and prev == said:
         return
     # A bare tick inside a run says nothing on its own: the run's note speaks for
     # every episode in it, which is the whole reason a run exists. Grading or
-    # reviewing one takes it out of the run — see
-    # :func:`tv.services.leave_watch_session` — and it speaks again.
-    if instance.session_id and instance.rating is None and not instance.review:
+    # reviewing one, or giving it an audience of its own, takes it out of the
+    # run — see :func:`tv.services.speaks_on_its_own` — and it speaks again.
+    if (
+        instance.session_id
+        and instance.rating is None
+        and not instance.review
+        and instance.visibility == instance.session.visibility
+    ):
         return
     if instance.episode_id:
         # The note about to be raised says where the series stands, and the
@@ -481,6 +451,8 @@ def _watch_logged(sender, instance, created, **kwargs):
         watched_date=instance.watched_date,
         publish=_publish_watch(profile),
     )
+    if instance.episode_id and prev[4] not in (None, instance.visibility):
+        unsay_runs_about(instance)
 
 
 # --- A run of episodes, and the one note it raises ---------------------------
@@ -503,7 +475,9 @@ def _session_settled(sender, instance, created, **kwargs):
     :func:`~tv.services.settle_watch_session` is a deliberate moment — a tick
     added, taken back, or leaving the run — so settling is reason enough to speak.
     """
-    if created:
+    if created or taken_down(instance):
+        # Taken down by its author, it says nothing more: a later tick, or one
+        # leaving, is no reason to publish it again.
         return
     subject, level = instance.subject, instance.level
     if subject is None:
@@ -514,7 +488,7 @@ def _session_settled(sender, instance, created, **kwargs):
     # Which episodes, not merely how many: three evenings on one season say the
     # same thing about the season and different things about the evening.
     spans = episode_spans(episodes)
-    complete = level == "episode" or _is_watched(instance.user, subject)
+    complete = level == "episode" or _is_watched(instance.user, subject, instance.visibility)
     profile = getattr(instance.user, "userprofile", None)
     _upsert_tv_note(
         instance.user,
@@ -608,12 +582,13 @@ def _episodes_said(spans) -> str:
     )
 
 
-def _stands_on(user, subject, level) -> str:
+def _stands_on(user, subject, level, visibility) -> str:
     """Where the season or series holding an episode stands for this member.
 
     An episode is atomic — the note existing says it was watched — so its own
     standing tells a card nothing. What a card puts a badge beside is the series
-    name, at every level, so what the badge needs is how the series is going.
+    name, at every level, so what the badge needs is how the series is going —
+    as far as everyone the note reaches may read it.
 
     The season first and the series behind it: somebody five episodes into
     season three has a standing on that season, and one who marked the whole
@@ -624,25 +599,40 @@ def _stands_on(user, subject, level) -> str:
     if level != "episode":
         return ""
     season = subject.season
+    kept_back = False
     for container, field in ((season, "season"), (season.show, "show")):
-        standing = (
+        held = (
             TvProgress.objects.live()
             .filter(user=user, **{field: container})
-            .values_list("state", flat=True)
-        ).first()
-        if standing:
-            return SHELF_STATE_TO_WIRE.get(standing, "")
-    return ""
+            .values_list("state", "visibility")
+            .first()
+        )
+        if held is None:
+            continue
+        state, kept_for = held
+        if kept_for in sayable_in(visibility):
+            return SHELF_STATE_TO_WIRE.get(state, "")
+        kept_back = True
+    # A standing kept from these readers still stands, and saying nothing reads
+    # as an episode that finished the series — the one thing it may not say. The
+    # episode they may read tells them the series is under way, and no more.
+    return SHELF_STATE_TO_WIRE[TvProgress.WATCHING] if kept_back else ""
 
 
-def _is_watched(user, container) -> bool:
-    """Whether the member's standing on this container says they have finished it."""
+def _is_watched(user, container, visibility=None) -> bool:
+    """Whether the member's standing on this container says they have finished it.
+
+    Asked for a note addressed ``visibility``, only a standing everyone it
+    reaches may read counts: an evening in public must not tell that a season
+    was finished when one of its episodes was kept to its author.
+    """
     field = "season" if isinstance(container, TvSeason) else "show"
-    return (
-        TvProgress.objects.live()
-        .filter(user=user, state=TvProgress.WATCHED, **{field: container})
-        .exists()
+    standings = TvProgress.objects.live().filter(
+        user=user, state=TvProgress.WATCHED, **{field: container}
     )
+    if visibility is not None:
+        standings = standings.filter(visibility__in=sayable_in(visibility))
+    return standings.exists()
 
 
 def _watch_wire_state(watch):
@@ -651,7 +641,9 @@ def _watch_wire_state(watch):
     An episode is atomic — seen or not — so it always travels as finished. A
     season or a series travels as whatever the count underneath it says, so that
     marking a run still coming out reads to a peer the way it reads here: up to
-    date, not over. The standing is written before the viewing for this reason.
+    date, not over. The standing is written before the viewing for this reason,
+    and read whoever it is for: a season marked watched is the member saying so
+    themselves, to whoever they chose.
     """
     subject = watch.subject
     if subject is None or isinstance(subject, TvEpisode):
@@ -663,7 +655,7 @@ def _watch_wire_state(watch):
 def _watch_deleted(sender, instance, origin=None, **kwargs):
     if swept_up_in_a_bigger_deletion(instance, origin):
         return
-    _delete_tv_note(instance.user, instance)
+    withdraw_note(instance.user, getattr(instance, "activity", None), instance.ap_object_id)
     if instance.session_id:
         # The run said "Finished Season 1" to everybody holding it. Taking one of
         # its episodes back has to reach that sentence, or the note and the shelf

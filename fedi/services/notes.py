@@ -13,9 +13,17 @@ none.
 
 from __future__ import annotations
 
-from django.urls import reverse
+from uuid import uuid4
 
-from fedi.utils import AP_CONTEXT, absolute_url
+from django.conf import settings
+from django.contrib.auth.base_user import AbstractBaseUser
+from django.db import models, transaction
+from django.urls import reverse
+from django.utils import timezone
+
+from fedi.audience import addressed_as, standing_for
+from fedi.models import FediActivity
+from fedi.utils import AP_CONTEXT, absolute_url, ap_actor, enqueue_fanout
 
 
 def note_document(note: dict) -> dict:
@@ -95,3 +103,74 @@ def as_first_sight(payload: dict) -> dict:
     if not isinstance(obj, dict) or obj.get("type") != "Note":
         return payload
     return {**payload, "type": "Create"}
+
+
+def start_over_if_moved(user: AbstractBaseUser, row: models.Model) -> None:
+    """Let ``row``'s note go when it has to be published anew rather than edited in place.
+
+    A note keeps its audience for life: an ``Update`` that re-addresses it
+    reaches nobody who did not already hold it, and leaves a copy with every
+    server that did. So a mark whose visibility moved has its note withdrawn
+    from whoever had it and a new one, at a new address, written for whoever
+    may read it now. A note already taken down is written anew as well: its
+    address now names a deletion.
+    """
+    act = row.activity
+    if act is None or (act.deleted_at is None and act.visibility == row.visibility):
+        return
+    if act.deleted_at is None:
+        withdraw_note(user, act, row.ap_object_id)
+    forget_note(row)
+
+
+def withdraw_note(user: AbstractBaseUser, act: FediActivity | None, note_id: str) -> None:
+    """Rewrite the row a note was published in into its ``Delete``, and send it.
+
+    Addressed as the note was, and sent to whoever it was sent to: a withdrawal
+    reaching wider than the post would tell the others it had existed. Read
+    against ``fedi_enabled`` alone, and not against the switch the note went out
+    under — those say what a member wants published, and a withdrawal is not a
+    publication: gated on them, a note would stand on every server holding it.
+    """
+    if not note_id or not act:
+        return
+    profile = getattr(user, "userprofile", None)
+    actor = getattr(user, "fediactor", None)
+    publish = bool(settings.ACTIVITYPUB_ENABLED and profile and actor and profile.fedi_enabled)
+    act.visibility = standing_for(act.visibility)
+    act.type = "Delete"
+    act.ap_id = absolute_url(reverse("activity", args=[uuid4()]))
+    act.payload = {
+        "@context": AP_CONTEXT,
+        "id": act.ap_id,
+        "type": "Delete",
+        "actor": ap_actor(actor) if actor else "",
+        "object": note_id,
+        **addressed_as(act.visibility, actor.followers_url if actor else ""),
+    }
+    act.deleted_at = timezone.now()
+    act.save(update_fields=["type", "ap_id", "payload", "deleted_at", "visibility", "updated_at"])
+    # Whatever the note collected goes with it: a line offering a post that is
+    # no longer served is a line offering a 404.
+    from notifications import services as notify
+
+    notify.forget_post(note_id)
+    if publish:
+        transaction.on_commit(lambda: enqueue_fanout(act))
+
+
+def forget_note(row: models.Model) -> None:
+    """Let go of the note a mark published, so the next thing it says is new.
+
+    The note itself is untouched — withdrawn, or still standing and carrying
+    what was true when it was said. The row simply stops claiming it, so the
+    next note it publishes gets an identity of its own rather than rewriting
+    somebody else's sentence. Past the model's default manager, which hides a
+    mark taken back.
+    """
+    row.fedi_review_uuid = None
+    row.ap_object_id = ""
+    row.activity = None
+    type(row)._base_manager.filter(pk=row.pk).update(
+        fedi_review_uuid=None, ap_object_id="", activity=None
+    )

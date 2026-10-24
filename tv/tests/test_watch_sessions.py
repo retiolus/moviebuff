@@ -316,7 +316,10 @@ class WatchSessionTests(TestCase):
 
         leave_watch_session(watch)
 
-        self.assertFalse(TvWatchSession.objects.filter(user=self.user).exists())
+        # Nothing held open for the next tick, and nothing ticked in it.
+        run = TvWatchSession.objects.get(user=self.user)
+        self.assertIsNotNone(run.closed_at)
+        self.assertFalse(run.ticks.exists())
         # The run's note was published; nobody unsays a published sentence.
         self.assertFalse(FediActivity.objects.filter(type="Delete").exists())
 

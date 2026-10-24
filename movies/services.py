@@ -35,6 +35,7 @@ from moviebuff.ratings import (
     tmdb_movie_url,
 )
 from moviebuff.shelf_rows import retract
+from moviebuff.visibility import default_for
 
 from .models import (
     CANONICAL_PROVIDERS,
@@ -568,7 +569,7 @@ def shelve_movie(user, movie):
     """
     entry = Watchlist.objects.live().filter(user=user, movie=movie).first()
     if entry is None:
-        entry = Watchlist.objects.create(user=user, movie=movie)
+        entry = Watchlist.objects.create(user=user, movie=movie, visibility=default_for(user))
     return entry
 
 

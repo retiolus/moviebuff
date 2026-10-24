@@ -1,8 +1,9 @@
 {% load i18n %}
 {% comment %}
 Who may read a post. Takes `visibility` — "public", "unlisted", "followers",
-"direct", or anything else, which draws nothing. The glyphs a list's visibility
-is drawn with, and the same four degrees.
+"direct", "only_me" (a direct post naming nobody: a mark kept to its author), or
+anything else, which draws nothing. The glyphs a list's visibility is drawn
+with, and the same degrees.
 
 A glyph, not a word: it qualifies the post rather than saying anything about it,
 and it is the same glyph wherever a post is drawn. The word it stands for is
@@ -23,5 +24,8 @@ one said it in prose at the end of a line of federation facts.
     <span class="activity-reach" title="{{ who }}"><i class="bi bi-people-fill" aria-hidden="true"></i><span class="visually-hidden">{{ who }}</span></span>
 {% elif visibility == 'direct' %}
     {% translate "Mentioned accounts only" context "who may read a post" as who %}
+    <span class="activity-reach" title="{{ who }}"><i class="bi bi-at" aria-hidden="true"></i><span class="visually-hidden">{{ who }}</span></span>
+{% elif visibility == 'only_me' %}
+    {% translate "Only me" context "who may read a post" as who %}
     <span class="activity-reach" title="{{ who }}"><i class="bi bi-lock-fill" aria-hidden="true"></i><span class="visually-hidden">{{ who }}</span></span>
 {% endif %}

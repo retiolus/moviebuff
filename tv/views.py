@@ -21,6 +21,7 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 from django.views.decorators.vary import vary_on_headers
 
+from fedi.audience import shown_as
 from fedi.circle import circle_on, circle_rating, followed_places, led_by
 from fedi.selectors import NO_MARKS, marks_for, note_address
 from fedi.services.tv import WIRE_STATE_DISPLAY, episode_code, tv_ap_object
@@ -37,6 +38,7 @@ from moviebuff.rating_scopes import rating_scopes
 from moviebuff.search import out_of_budget
 from moviebuff.throttle import client_address
 from moviebuff.viewings import SOURCE_MANUAL
+from moviebuff.visibility import default_for
 from movies.utils import tmdb_poster_url
 
 from .forms import TvMarkWatchedForm, TvProgressForm, TvWatchForm
@@ -73,12 +75,14 @@ from .services import (
     leave_watch_session,
     quick_watch,
     recompute_progress,
+    restamp_the_sweep,
     retract,
     season_more_at,
     set_progress,
     set_watched,
     set_watchlist,
     show_more_at,
+    speaks_on_its_own,
     stated_at,
     tv_rating_strip,
     tv_ratings_fetch,
@@ -517,6 +521,7 @@ def tv_mark_watched(request, level, subject_id):
                 rating=form.cleaned_data["rating"],
                 review=form.cleaned_data["review"],
                 spoiler=form.cleaned_data["spoiler"],
+                visibility=form.cleaned_data["visibility"],
             )
             # What the standing came to, not what the button was called: a
             # member who cleared most of the boxes was told "Marked as watched"
@@ -744,11 +749,12 @@ def _mark_initial(user, subject):
     """Prefill the mark form from the member's existing viewing of the subject."""
     entry = logged_watch(subject, user)
     if entry is None:
-        return {"watched_date": timezone.localdate()}
+        return {"watched_date": timezone.localdate(), "visibility": default_for(user)}
     initial = {
         "watched_date": timezone.localtime(entry.watched_date).date(),
         "review": entry.review,
         "spoiler": entry.spoiler,
+        "visibility": entry.visibility,
     }
     if entry.rating is not None:
         half_star = min(max(round(entry.rating * 2) / 2, 0.5), 5.0)
@@ -767,10 +773,12 @@ def _log_viewing(request, subject, entry):
         form = TvWatchForm(request.POST, instance=entry)
         if form.is_valid():
             form.save()
-            if entry.rating is not None or entry.review:
-                # Saying something about one episode takes it out of the run it
-                # was ticked in, so it can carry a note of its own.
+            if speaks_on_its_own(entry):
+                # Saying something about one episode, or to somebody else, takes
+                # it out of the run it was ticked in, so it can carry a note of
+                # its own.
                 leave_watch_session(entry)
+            restamp_the_sweep(request.user, entry)
             recompute_progress(request.user, subject)
             if isinstance(subject, TvEpisode):
                 # A date corrected on an episode moves the season it finished.
@@ -927,7 +935,9 @@ def _reviews(request, subject, circle):
         own = [entry for entry in watch_diary(subject, request.user) if entry.review]
     written = list(
         subject_reviews(
-            subject, exclude_user=request.user if request.user.is_authenticated else None
+            subject,
+            viewer=request.user,
+            exclude_user=request.user if request.user.is_authenticated else None,
         )
     )
     # Every post in the list, marked in three queries rather than three per row:
@@ -971,7 +981,11 @@ def _review_row(entry, marks, own=False):
         # Who may read it, which is a fact about the post and not about the
         # viewing: only the reader's own row says it, because only they are
         # deciding anything by it.
-        row["visibility"] = getattr(entry.activity, "visibility", "")
+        row["visibility"] = shown_as(
+            getattr(entry.activity, "visibility", ""),
+            entry.activity.payload.get("object") if entry.activity else None,
+            ours=True,
+        )
     return row
 
 

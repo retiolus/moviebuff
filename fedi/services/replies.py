@@ -28,6 +28,15 @@ from django.utils.html import escape
 
 from moviebuff.logs import log_evt
 
+from ..audience import (
+    AS_PUBLIC,
+    OPEN_VISIBILITIES,
+    Visibility,
+    addressed,
+    addressed_as,
+    standing_for,
+    up_to,
+)
 from ..models import (
     FediActivity,
     FediFollower,
@@ -37,12 +46,12 @@ from ..models import (
 )
 from ..utils import (
     AP_CONTEXT,
-    AS_PUBLIC,
     absolute_url,
     ap_actor,
     normalize_ap_id,
     sanitize_remote_html,
 )
+from ..utils_remote import is_local_iri
 from .notes import note_collections
 
 
@@ -325,34 +334,39 @@ def _as_html(text: str) -> str:
     return "".join(f"<p>{line}</p>" for line in lines if line.strip())
 
 
-def post_reply(actor, parent_note_id: str, text: str, *, parent_reply=None) -> FediReply | None:
+class AnswerTooWide(Exception):
+    """An answer asked to reach more people than the post it answers."""
+
+
+def post_reply(
+    actor, parent_note_id: str, text: str, *, parent_reply=None, visibility: str = ""
+) -> FediReply | None:
     """Answer a post, from one of this server's own accounts.
 
     Kept as a :class:`FediReply` beside the answers peers send us — one table
     holds a thread, whoever wrote which part of it — and published as the
     ``Create`` the answer has to be to reach the server the post came from.
 
-    Public, and said so the way every other post this server sends says it:
-    the public collection in ``to``, and in ``cc`` the followers and the people
-    the answer names. Written the other way round — the person answered in
-    ``to``, the public collection behind it — it is what Mastodon calls
-    unlisted, which no third server ever shows.
+    ``visibility`` is who it is for, never wider than what it answers (see
+    :func:`fedi.services.reactions.reply_cap`); left out, it is as wide as that,
+    the way a Mastodon answer starts at its parent's. Addressed the way Mastodon
+    writes the four degrees, the people it answers named in every one of them —
+    and refused with :class:`AnswerTooWide` when asked to reach wider than it may.
     """
     text = (text or "").strip()[:MAX_REPLY_CHARS]
     parent_note_id = normalize_ap_id(parent_note_id or "")
     if not text or not parent_note_id:
         return None
 
-    from .reactions import answerable, author_of, known_post, minted_id
+    from .reactions import author_of, known_post, minted_id, reply_cap
 
-    # An answer goes out to everyone, so it answers only what everyone may
-    # read: one to a post for its author's followers, or to a message, would
-    # publish a conversation its author kept to a few.
     post = known_post(parent_note_id, reader=actor)
-    if post is None or not answerable(parent_note_id):
+    if post is None:
         return None
-    if parent_reply is not None and not answerable(parent_reply.ap_id):
-        return None
+    cap = reply_cap(parent_reply.ap_id if parent_reply is not None else parent_note_id)
+    visibility = visibility or cap
+    if visibility not in up_to(cap):
+        raise AnswerTooWide(parent_note_id)
     thread_author = author_of(post)
     # Whoever wrote the thing actually being answered, which stops being the
     # thread's owner as soon as an answer answers another answer. Addressing
@@ -370,15 +384,34 @@ def post_reply(actor, parent_note_id: str, text: str, *, parent_reply=None) -> F
         if parent_reply
         else minted_id(post, parent_note_id)
     )
-    audience = [answered] if answered else []
+    if answered == actor.actor_id:
+        # Going on from one's own words: the answer is for whoever they were for.
+        ours = addressed_by(parent_reply.raw or {}) if parent_reply else []
+        audience = [name for name in ours if name not in (actor.actor_id, actor.followers_url)]
+    else:
+        audience = [answered] if answered else []
     # The thread's owner still hears about it, one row down: it is their post
-    # the conversation hangs from.
-    onlookers = [thread_author] if thread_author and thread_author != answered else []
+    # the conversation hangs from — unless the answer is kept to a few, and they
+    # are not among the few the answered words were for.
+    onlookers = (
+        [thread_author]
+        if thread_author
+        and thread_author != answered
+        and (
+            visibility in OPEN_VISIBILITIES
+            or parent_reply is None
+            or thread_author in addressed({"object": parent_reply.raw or {}})
+        )
+        else []
+    )
     # Everyone the answer names, in the order they are owed it: the person it
     # answers first, since that is who the mentions read for.
-    named = [*audience, *onlookers]
-    to = [AS_PUBLIC]
-    cc = [actor.followers_url, *named]
+    named = list(dict.fromkeys([*audience, *onlookers]))
+    addressing = addressed_as(visibility, actor.followers_url, named)
+    to, cc = addressing["to"], addressing["cc"]
+    if not to and not cc:
+        # Kept to its author: written to nobody at all, a note reads as public.
+        to = [actor.actor_id]
     note = {
         "id": note_id,
         "type": "Note",
@@ -413,7 +446,7 @@ def post_reply(actor, parent_note_id: str, text: str, *, parent_reply=None) -> F
         ap_id=activity_id,
         type="Create",
         payload=payload,
-        visibility="public",
+        visibility=visibility,
     )
 
     user = actor.user
@@ -448,27 +481,36 @@ def post_reply(actor, parent_note_id: str, text: str, *, parent_reply=None) -> F
 
     notify.replied(reply, notify.local_brief(actor.user))
 
-    from ..tasks import _queue, send_to_actor
     from ..utils import enqueue_fanout
-    from ..utils_remote import is_local_iri
 
-    # Our followers, the same way they hear about a film. A post addressed to
-    # the public collection and delivered to one account is public to that one
-    # account: the addressing above only says who may read it, and this is what
-    # puts it anywhere it can be read.
+    # Our followers, the same way they hear about a film — unless the answer is
+    # for the accounts it names alone. The addressing above only says who may
+    # read it, and this is what puts it anywhere it can be read.
     enqueue_fanout(published)
-    # The accounts the answer names, minus the ones the fanout has already
-    # reached: an account of ours needs no delivery either, the answer is
-    # already in the table its own pages are drawn from.
-    delivered = set(
-        actor.followers.filter(state=FediFollower.ACCEPTED).values_list(
-            "remote_actor_id", flat=True
+    _tell_the_named(actor, named, payload, followers_reached=visibility != Visibility.DIRECT)
+    return reply
+
+
+def _tell_the_named(actor, named, payload, *, followers_reached: bool) -> None:
+    """Deliver ``payload`` to each account it names that the fanout did not reach.
+
+    An account of ours needs no delivery: the post is already in the table its
+    own pages are drawn from.
+    """
+    from ..tasks import _queue, send_to_actor
+
+    delivered = (
+        set(
+            actor.followers.filter(state=FediFollower.ACCEPTED).values_list(
+                "remote_actor_id", flat=True
+            )
         )
+        if followers_reached
+        else set()
     )
     for target in dict.fromkeys(named):
         if target and target not in delivered and not is_local_iri(target):
             _queue(send_to_actor, actor.id, target, payload)
-    return reply
 
 
 def withdraw_reply(actor, reply) -> bool:
@@ -484,23 +526,23 @@ def withdraw_reply(actor, reply) -> bool:
     """
     if reply is None or reply.author_actor_id != actor.actor_id:
         return False
-    if reply.deleted_at is not None:
+    # The Create that published it is what a peer walking our outbox reads.
+    # Left standing it would go on serving the words we are taking back.
+    published = local_note_activity(reply.ap_id)
+    if reply.deleted_at is not None and published is None:
         # Two taps on a slow phone are two requests, and the words are already
-        # gone. Saying so again is not an error.
+        # gone. Saying so again is not an error. An answer only marked gone,
+        # its Create still served, is not gone, and goes on below.
         return True
 
     now = timezone.now()
     reply.deleted_at = now
     reply.save(update_fields=["deleted_at", "updated_at"])
 
-    # The Create that published it is what a peer walking our outbox reads.
-    # Left standing it would go on serving the words we have just taken back.
-    published = local_note_activity(reply.ap_id)
+    visibility = standing_for(published.visibility if published is not None else "")
     if published is not None:
         published.deleted_at = now
         published.save(update_fields=["deleted_at", "updated_at"])
-
-    from ..utils_remote import is_local_iri
 
     # Told to whoever we told about the answer in the first place, read off the
     # answer itself rather than worked out a second time — the person answered
@@ -515,17 +557,16 @@ def withdraw_reply(actor, reply) -> bool:
         "type": "Delete",
         "actor": ap_actor(actor),
         "object": {"id": reply.ap_id, "type": "Tombstone"},
-        # Said as publicly as the answer it takes back, or the servers shown
-        # the words are not the servers told they are gone.
-        "to": [AS_PUBLIC],
-        "cc": [actor.followers_url, *told],
+        # Said to whoever the answer was for, or the servers shown the words
+        # are not the servers told they are gone — and no others.
+        **addressed_as(visibility, actor.followers_url, told),
     }
     withdrawal = FediActivity.objects.create(
         actor=actor,
         ap_id=payload["id"],
         type="Delete",
         payload=payload,
-        visibility="public",
+        visibility=visibility,
     )
     log_evt(
         "reply.withdrawn",
@@ -533,18 +574,10 @@ def withdraw_reply(actor, reply) -> bool:
         parent_note_id=reply.parent_note_id,
     )
     forget_notifications_of(reply.ap_id)
-    from ..tasks import _queue, send_to_actor
     from ..utils import enqueue_fanout
 
     enqueue_fanout(withdrawal)
-    delivered = set(
-        actor.followers.filter(state=FediFollower.ACCEPTED).values_list(
-            "remote_actor_id", flat=True
-        )
-    )
-    for target in told:
-        if target not in delivered and not is_local_iri(target):
-            _queue(send_to_actor, actor.id, target, payload)
+    _tell_the_named(actor, told, payload, followers_reached=visibility != Visibility.DIRECT)
     return True
 
 

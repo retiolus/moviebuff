@@ -10,9 +10,15 @@ from django.utils import timezone
 from django.utils.html import escape
 
 from activities.utils import build_activity_content, hashtags_for
+from fedi.audience import addressed_as
 from fedi.models import FediActivity
 from fedi.services.movies import ACTION_FIELD, ACTION_TO_WIRE, WATCHED, WATCHLIST, movie_tag
-from fedi.services.notes import hashtag_tags, note_collections
+from fedi.services.notes import (
+    hashtag_tags,
+    note_collections,
+    start_over_if_moved,
+    withdraw_note,
+)
 from fedi.services.pieces import attach_pieces
 from fedi.services.standings import publish_removal
 from fedi.services.tv import WIRE_COMPLETE, WIRE_WISHLIST
@@ -26,8 +32,6 @@ from fedi.utils import (
 from moviebuff.shelf_rows import swept_up_in_a_bigger_deletion
 
 from .models import Watched, Watchlist
-
-PUBLIC = "https://www.w3.org/ns/activitystreams#Public"
 
 
 def _build_attachment(url, movie=None):
@@ -61,6 +65,9 @@ def _upsert_review_note(user, movie, watched):
     if not actor:
         return None
 
+    start_over_if_moved(user, watched)
+
+    addressing = addressed_as(watched.visibility, actor.followers_url)
     note_id = _ensure_note_id(watched)
     content = build_activity_content(watched)
     now = timezone.now().isoformat()
@@ -69,8 +76,7 @@ def _upsert_review_note(user, movie, watched):
         "type": "Note",
         "attributedTo": actor.actor_id,
         "url": note_id,
-        "to": [PUBLIC],
-        "cc": [actor.followers_url],
+        **addressing,
         "content": content,
         "published": now,
     }
@@ -127,8 +133,7 @@ def _upsert_review_note(user, movie, watched):
         "id": activity_id,
         "type": activity_type,
         "actor": ap_actor(actor),
-        "to": [PUBLIC],
-        "cc": [actor.followers_url],
+        **addressing,
         "object": note,
         "published": now,
     }
@@ -149,30 +154,16 @@ def _upsert_review_note(user, movie, watched):
         act.ap_id = activity_id
         act.type = activity_type
         act.payload = payload
-        # A row is reused, so what a previous life did to it has to be undone
-        # here. A post taken down from the profile leaves its row marked
-        # withdrawn; saying the same thing again writes a new note into that
-        # row, and a row still wearing the mark is served nowhere and delivered
-        # to nobody — silently, and for as long as the member keeps the entry.
-        act.deleted_at = None
-        act.visibility = "public"
-        act.save(
-            update_fields=[
-                "ap_id",
-                "type",
-                "payload",
-                "deleted_at",
-                "visibility",
-                "updated_at",
-            ]
-        )
+        # Only a note still standing, for the same readers, is edited in place:
+        # :func:`fedi.services.notes.start_over_if_moved` sent every other to a new one.
+        act.save(update_fields=["ap_id", "type", "payload", "updated_at"])
     else:
         act = FediActivity.objects.create(
             actor=actor,
             ap_id=activity_id,
             type=activity_type,
             payload=payload,
-            visibility="public",
+            visibility=watched.visibility,
         )
         watched.activity = act
         Watched.objects.filter(pk=watched.pk).update(activity=act)
@@ -192,7 +183,9 @@ def _upsert_review_note(user, movie, watched):
     return act
 
 
-def _create_note(user, content, attachment_url=None, kind=None, movie=None, action=None):
+def _create_note(
+    user, content, attachment_url=None, kind=None, movie=None, action=None, *, visibility
+):
     """Write the note an action produced and return it, or ``None`` if there is none.
 
     Whether it goes out to followers is a separate question from whether it is
@@ -223,13 +216,13 @@ def _create_note(user, content, attachment_url=None, kind=None, movie=None, acti
     note_uuid = uuid4()
     activity_id = absolute_url(reverse("activity", args=[activity_uuid]))
     note_id = absolute_url(reverse("note_object", args=[note_uuid]))
+    addressing = addressed_as(visibility, actor.followers_url)
     note = {
         "id": note_id,
         "type": "Note",
         "attributedTo": actor.actor_id,
         "url": note_id,
-        "to": [PUBLIC],
-        "cc": [actor.followers_url],
+        **addressing,
         "content": content,
         "published": now,
     }
@@ -257,13 +250,12 @@ def _create_note(user, content, attachment_url=None, kind=None, movie=None, acti
         "id": activity_id,
         "type": "Create",
         "actor": ap_actor(actor),
-        "to": [PUBLIC],
-        "cc": [actor.followers_url],
+        **addressing,
         "object": note,
         "published": now,
     }
     activity = FediActivity.objects.create(
-        actor=actor, ap_id=activity_id, type="Create", payload=payload
+        actor=actor, ap_id=activity_id, type="Create", payload=payload, visibility=visibility
     )
     if publish:
         enqueue_fanout(activity)
@@ -287,6 +279,7 @@ def watchlist_added(sender, instance, created, **kwargs):
                 instance.user,
                 item_url=absolute_url(f"/movies/details/{instance.movie_id}/"),
                 wire_state=WIRE_WISHLIST,
+                visibility=instance.visibility,
             )
         return
     movie = instance.movie
@@ -300,6 +293,7 @@ def watchlist_added(sender, instance, created, **kwargs):
         kind="WATCHLIST_ADD",
         movie=movie,
         action=WATCHLIST,
+        visibility=instance.visibility,
     )
     note_id = getattr(activity, "object_id", "")
     if note_id:
@@ -327,7 +321,7 @@ def watchlist_destroyed(sender, instance, origin=None, **kwargs):
     ).first()
     if activity is None:
         return
-    _delete_note(instance.user, activity, note_id)
+    withdraw_note(instance.user, activity, note_id)
 
 
 @receiver(pre_save, sender=Watched)
@@ -336,16 +330,19 @@ def store_previous_watched(sender, instance, **kwargs):
         instance._prev_rating = None
         instance._prev_review = ""
         instance._prev_date = None
+        instance._prev_visibility = None
     else:
         try:
             prev = Watched.objects.get(pk=instance.pk)
             instance._prev_rating = prev.rating
             instance._prev_review = prev.review
             instance._prev_date = prev.watched_date
+            instance._prev_visibility = prev.visibility
         except Watched.DoesNotExist:
             instance._prev_rating = None
             instance._prev_review = ""
             instance._prev_date = None
+            instance._prev_visibility = None
 
 
 @receiver(post_save, sender=Watched)
@@ -358,6 +355,7 @@ def watched_events(sender, instance, created, **kwargs):
             instance.user,
             item_url=absolute_url(f"/movies/details/{instance.movie_id}/"),
             wire_state=WIRE_COMPLETE,
+            visibility=instance.visibility,
         )
         return
     movie = instance.movie
@@ -367,7 +365,9 @@ def watched_events(sender, instance, created, **kwargs):
     # startTime. Correcting that day and saying nothing leaves every reader —
     # here and on every server the note reached — with the wrong one.
     date_changed = instance.watched_date != getattr(instance, "_prev_date", None)
-    if created or rating_changed or review_changed or date_changed:
+    # Who may read it moved: the note is withdrawn and written anew for them.
+    visibility_changed = instance.visibility != getattr(instance, "_prev_visibility", None)
+    if created or rating_changed or review_changed or date_changed or visibility_changed:
         _upsert_review_note(instance.user, movie, instance)
 
 
@@ -375,48 +375,4 @@ def watched_events(sender, instance, created, **kwargs):
 def watched_deleted(sender, instance, origin=None, **kwargs):
     if swept_up_in_a_bigger_deletion(instance, origin):
         return
-    _delete_note(instance.user, getattr(instance, "activity", None), instance.ap_object_id)
-
-
-def _delete_note(user, act, note_id):
-    """Rewrite a row's activity into a Delete and fan it out (ActivityPub §6.4).
-
-    Both shelves reach here now — a viewing taken back, and a list entry that was
-    a slip — so the payload is written once rather than twice with a chance to
-    drift.
-
-    Read against ``fedi_enabled`` alone, and deliberately not against the switch
-    the note went out under. Those three say what a member wants *published*; a
-    Delete is not a publication but the withdrawal of one, and gating it on them
-    strands the post. It did: a member who kept ``fedi_watchlist`` on and turned
-    ``fedi_rating_review`` off announced every film they shelved and could never
-    unannounce one, because taking it back destroyed the row here while the note
-    went on being read on every server it had reached. ``_delete_tv_note`` states
-    the same rule for the series, which is where it was already right.
-    """
-    if not note_id or not act:
-        return
-    profile = getattr(user, "userprofile", None)
-    actor = getattr(user, "fediactor", None)
-    publish = bool(settings.ACTIVITYPUB_ENABLED and profile and actor and profile.fedi_enabled)
-    act.type = "Delete"
-    act.ap_id = absolute_url(reverse("activity", args=[uuid4()]))
-    act.payload = {
-        "@context": AP_CONTEXT,
-        "id": act.ap_id,
-        "type": "Delete",
-        "actor": ap_actor(actor) if actor else "",
-        "object": note_id,
-        "to": [PUBLIC],
-        "cc": [actor.followers_url] if actor else [],
-    }
-    act.deleted_at = timezone.now()
-    act.visibility = "deleted"
-    act.save(update_fields=["type", "ap_id", "payload", "deleted_at", "visibility", "updated_at"])
-    # Whatever the note collected goes with it: a line offering a post that is
-    # no longer served is a line offering a 404.
-    from notifications import services as notify
-
-    notify.forget_post(note_id)
-    if publish:
-        transaction.on_commit(lambda: enqueue_fanout(act))
+    withdraw_note(instance.user, getattr(instance, "activity", None), instance.ap_object_id)

@@ -22,11 +22,20 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from moviebuff.logs import log_evt
+from moviebuff.visibility import may_read_ours
 
-from ..audience import PUBLIC_AUDIENCE
-from ..models import FediActivity, FediMark, FediRemoteActivity, FediReply
+from ..audience import (
+    AS_PUBLIC,
+    OPEN_VISIBILITIES,
+    Visibility,
+    is_listed,
+    narrower,
+    reach_of,
+    standing_for,
+)
+from ..models import FediActivity, FediActor, FediMark, FediRemoteActivity, FediReply
 from ..selectors import may_read_post
-from ..utils import AS_PUBLIC, ap_actor, normalize_ap_id, save_activity
+from ..utils import ap_actor, normalize_ap_id, save_activity
 from ..utils_remote import is_local_iri
 from .replies import local_note_activity
 
@@ -63,7 +72,7 @@ def held_post(note_id: str) -> dict | None:
     return _holding(note_id)[1]
 
 
-def known_post(note_id: str, *, reader) -> dict | None:
+def known_post(note_id: str, *, reader: FediActor | None) -> dict | None:
     """Return a post this server holds and ``reader`` may read, or ``None``.
 
     What keeps a mark from naming an address of the caller's choosing.
@@ -74,6 +83,8 @@ def known_post(note_id: str, *, reader) -> dict | None:
     if row is None:
         return None
     user = getattr(reader, "user", None)
+    if isinstance(row, FediActivity) and not may_read_ours(user, row):
+        return None
     if isinstance(row, FediRemoteActivity) and not may_read_post(user, row):
         return None
     if (
@@ -84,12 +95,19 @@ def known_post(note_id: str, *, reader) -> dict | None:
     return obj
 
 
-def _for_fewer(row) -> bool:
-    """Whether a held post was written for fewer than everyone.
+def _reach(row) -> str:
+    """Who a held post was written for, in the four degrees a post of ours takes."""
+    if isinstance(row, FediActivity):
+        return standing_for(row.visibility)
+    if isinstance(row, FediRemoteActivity):
+        return reach_of(row.audience, listed=row.listed)
+    if isinstance(row, FediReply):
+        return reach_of(row.audience, listed=is_listed({"object": row.raw or {}}))
+    return Visibility.DIRECT
 
-    One of ours never is: this server publishes nothing narrower than public.
-    """
-    return isinstance(row, (FediRemoteActivity, FediReply)) and row.audience != PUBLIC_AUDIENCE
+
+class NotOpenToAll(Exception):
+    """A boost asked of a post not written for everyone: a boost publishes it to everyone."""
 
 
 def open_to_all(note_id: str) -> bool:
@@ -98,24 +116,30 @@ def open_to_all(note_id: str) -> bool:
     What a boost is kept to: it publishes the post to everyone.
     """
     row, _obj = _holding(note_id)
-    return row is not None and not _for_fewer(row)
+    return row is not None and _reach(row) in OPEN_VISIBILITIES
 
 
-def answerable(note_id: str) -> bool:
-    """Whether a post may be answered from here, where every answer is public.
+def reply_cap(note_id: str) -> str:
+    """Return the widest an answer to a post may be: the post's own reach.
 
-    It must be written for everyone, and so must the post its thread hangs from
-    when it is an answer itself: a public answer in a conversation under a post
-    for a few would carry that conversation out to everyone.
+    Narrowed again by the post its thread hangs from when it is an answer
+    itself. An answer never reaches wider than what it answers, so a
+    conversation kept to a few stays with them.
     """
-    if not open_to_all(note_id):
-        return False
+    row, _obj = _holding(note_id)
+    if row is None:
+        return Visibility.DIRECT
+    cap = _reach(row)
     root = (
         FediReply.objects.filter(ap_id=normalize_ap_id(note_id))
         .values_list("parent_note_id", flat=True)
         .first()
     )
-    return not root or not _for_fewer(_holding(root)[0])
+    if root:
+        held_root, _ = _holding(root)
+        if held_root is not None:
+            cap = narrower(cap, _reach(held_root))
+    return cap
 
 
 def minted_id(post: dict, note_id: str) -> str:
@@ -210,13 +234,16 @@ def put_mark(actor, kind: str, note_id: str) -> FediMark | None:
     """Record that this account marked a post, and send the mark out.
 
     Returns the mark, or ``None`` when the post is not one this server holds
-    for this account, or is a boost of a post not written for everyone.
-    Marking something already marked changes nothing and is not an error: two
-    taps on a slow phone are two requests, and the second one still arrives.
+    for this account; a boost of a post not written for everyone raises
+    :class:`NotOpenToAll`. Marking something already marked changes nothing and
+    is not an error: two taps on a slow phone are two requests, and the second
+    one still arrives.
     """
     post = known_post(note_id, reader=actor)
-    if post is None or (kind == FediMark.ANNOUNCE and not open_to_all(note_id)):
+    if post is None:
         return None
+    if kind == FediMark.ANNOUNCE and not open_to_all(note_id):
+        raise NotOpenToAll(note_id)
     note_id = normalize_ap_id(note_id)
     author = author_of(post)
     wire_id = minted_id(post, note_id)

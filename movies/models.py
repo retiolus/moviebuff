@@ -5,6 +5,7 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.urls import reverse
 
+from fedi.audience import known_visibility, visibility_field
 from fedi.models import FediActivity
 
 # Two questions with the same word for an answer: where the pairing of an *id*
@@ -290,6 +291,10 @@ class Watched(models.Model):
         related_name="watched_entries",
         editable=False,
     )
+    # Who may read this viewing, its grade and its words — see
+    # :class:`fedi.audience.Visibility`. The note it publishes is addressed the
+    # same way, and every page that shows it to somebody else asks it first.
+    visibility = visibility_field()
     # When the row was written, which is when its statement was made — as opposed
     # to watched_date, which is when the film was seen and may be years earlier.
     # The correction window runs from this one. Null on rows written before the
@@ -313,6 +318,7 @@ class Watched(models.Model):
                 condition=~models.Q(source_ref=""),
                 name="uniq_watched_source_ref",
             ),
+            known_visibility("watched"),
         ]
 
     def __str__(self):
@@ -338,8 +344,12 @@ class Watchlist(models.Model):
     # address; rows written before it did carry none, and the history says so by
     # offering nothing to open.
     ap_object_id = models.URLField(blank=True, default="", editable=False)
+    visibility = visibility_field()
 
     objects = ShelfQuerySet.as_manager()
+
+    class Meta:
+        constraints = [known_visibility("watchlist")]
 
     def __str__(self):
         return f"{self.user} · {self.movie}"

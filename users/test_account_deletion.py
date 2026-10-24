@@ -112,6 +112,7 @@ class ErasingAnAccountTests(TestCase):
         with (
             patch("movies.signals.enqueue_fanout") as films,
             patch("tv.signals.enqueue_fanout") as series,
+            patch("fedi.services.notes.enqueue_fanout") as withdrawals,
             nothing_leaves(),
         ):
             with self.captureOnCommitCallbacks(execute=True):
@@ -119,6 +120,7 @@ class ErasingAnAccountTests(TestCase):
 
         films.assert_not_called()
         series.assert_not_called()
+        withdrawals.assert_not_called()
         self.assertEqual(FediFarewell.objects.count(), 1)
 
 

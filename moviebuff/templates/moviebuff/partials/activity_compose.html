@@ -3,8 +3,10 @@
 The box an answer is written in. Takes `note_id` — the post being answered —
 `parent_reply` when the answer hangs from another answer rather than from the
 post, `toggle_id` (the switch that shows this), `field_id`, `here` (where to
-come back to without script), `target` (what a scripted send redraws) and
-`error`, on the way back from a send that was refused.
+come back to without script), `target` (what a scripted send redraws),
+`error`, on the way back from a send that was refused, and `choices` /
+`chosen`: who the answer may be for, never wider than what it answers, and
+which of those is offered first.
 
 One box, wherever an answer is written: under a post, and under an answer to
 one. It used to be two — a one-line field in the feed, a labelled textarea on
@@ -48,6 +50,15 @@ still refuses it, but the reader hears about it before the round trip.
                   rows="2" maxlength="2000" required placeholder="{{ say_label }}">{{ said }}</textarea>
     </div>
     <div class="activity-say-send">
+        {% if choices %}
+        {% translate "Who can see it" context "who may read a post" as who_label %}
+        <label class="visually-hidden" for="{{ field_id }}-who">{{ who_label }}</label>
+        <select class="form-select form-select-sm w-auto me-auto" name="visibility" id="{{ field_id }}-who" title="{{ who_label }}">
+            {% for value, label in choices %}
+            <option value="{{ value }}"{% if value == chosen %} selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+        </select>
+        {% endif %}
         {% comment %}A label and not a bare glyph: this is the one control on a
         card that commits something the reader wrote, and it is worth being
         sure about.{% endcomment %}

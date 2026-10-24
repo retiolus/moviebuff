@@ -6,6 +6,8 @@ from django import forms
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from moviebuff.visibility import default_for, kept_or_default, visibility_form_field
+
 from .models import TvProgress, TvWatch
 
 # Half a star at a time, lowest first, so the widget reads left to right and the
@@ -47,10 +49,14 @@ class TvWatchForm(forms.ModelForm):
         ),
         widget=forms.CheckboxInput(attrs={"class": "form-check-input"}),
     )
+    visibility = visibility_form_field()
 
     class Meta:
         model = TvWatch
-        fields = ["watched_date", "rating", "review", "spoiler"]
+        fields = ["watched_date", "rating", "review", "spoiler", "visibility"]
+
+    def clean_visibility(self):
+        return kept_or_default(self.cleaned_data.get("visibility"), self.instance)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -58,6 +64,8 @@ class TvWatchForm(forms.ModelForm):
         # field's own initial, so the date box is filled here, in local time.
         watched_at = timezone.localtime(self.instance.watched_date) if self.instance.pk else None
         self.initial["watched_date"] = watched_at.date() if watched_at else timezone.localdate()
+        if not self.instance.pk:
+            self.initial["visibility"] = default_for(getattr(self.instance, "user", None))
         if self.instance.pk and self.instance.rating is not None:
             # A grade off the half-star scale would check no radio at all, and
             # the next save would silently clear it.
@@ -120,6 +128,7 @@ class TvMarkWatchedForm(forms.Form):
         ),
         widget=forms.CheckboxInput(attrs={"class": "form-check-input"}),
     )
+    visibility = visibility_form_field()
 
     def clean(self):
         # The subject stores an aware datetime but nothing shows the time; a mark

@@ -72,6 +72,8 @@ level, subject_id, children, back_url and in_dialog.
     <div class="form-text" id="{{ form.spoiler.auto_id }}_helptext">{{ form.spoiler.help_text }}</div>
   </div>
 
+  {% include 'moviebuff/components/visibility_field.html' with field=form.visibility %}
+
   <div class="d-flex justify-content-end gap-2">
     {% if in_dialog %}
       <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">{% translate "Cancel" %}</button>

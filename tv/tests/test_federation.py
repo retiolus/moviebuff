@@ -147,7 +147,9 @@ class TvMarkFederationTests(TestCase):
         activity = self.activities().get()
         self.assertEqual(activity.type, "Delete")
         self.assertEqual(activity.payload["object"], note_id)
-        self.assertEqual(activity.visibility, "deleted")
+        # Withdrawn, and addressed to whoever the note was for.
+        self.assertIsNotNone(activity.deleted_at)
+        self.assertEqual(activity.visibility, "public")
         # The mark is fully retracted: ticks and progress standing go with it.
         self.assertFalse(TvWatch.objects.filter(user=self.user).exists())
         self.assertIsNone(progress_state(self.user, self.show))

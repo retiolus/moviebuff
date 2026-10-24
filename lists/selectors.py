@@ -8,6 +8,7 @@ from django.db.models import Count, Exists, OuterRef, Prefetch, Q, QuerySet
 
 from fedi.models import FediFollowing
 from moviebuff.shelves import movie_card, show_card, show_length
+from moviebuff.visibility import follows
 from movies.models import Movie
 from movies.selectors import watched_movies
 from tv.selectors import episode_totals, member_ratings, watched_shows, watching_shows
@@ -24,17 +25,6 @@ def _member(lst: List, user) -> ListMember | None:
     if not user.is_authenticated:
         return None
     return next((m for m in lst.members.all() if m.user_id == user.pk), None)
-
-
-def follows(user, owner) -> bool:
-    """Whether ``user`` follows ``owner`` and was accepted."""
-    actor = getattr(user, "fediactor", None) if user.is_authenticated else None
-    owner_actor = getattr(owner, "fediactor", None)
-    if actor is None or owner_actor is None:
-        return False
-    return FediFollowing.objects.filter(
-        actor=actor, remote_actor_id=owner_actor.actor_id, state=FediFollowing.ACCEPTED
-    ).exists()
 
 
 def role_of(lst: List, user) -> str | None:

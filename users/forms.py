@@ -69,6 +69,14 @@ class ProfileForm(forms.ModelForm):
         return self.cleaned_data["summary"].strip()
 
 
+class DefaultVisibilityForm(forms.ModelForm):
+    """Who may read what a member marks without saying, chosen in the privacy panel."""
+
+    class Meta:
+        model = UserProfile
+        fields = ("default_visibility",)
+
+
 class RegisterForm(UserCreationForm):
     email = forms.EmailField(required=True)
 

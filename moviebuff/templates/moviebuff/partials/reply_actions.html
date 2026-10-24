@@ -58,7 +58,7 @@ it: an empty strip under every answer is more furniture than thread.
             <i class="bi bi-chat" aria-hidden="true"></i>
             <span class="visually-hidden">{{ reply_label }}</span>
         </a>
-    {% elif reply.marks.can_act and reply.marks.answerable %}
+    {% elif reply.marks.can_act %}
         <label class="activity-action activity-action-sm activity-say-toggle"
                for="say-r{{ reply.id }}" title="{{ reply_label }}">
             <i class="bi bi-chat" aria-hidden="true"></i>

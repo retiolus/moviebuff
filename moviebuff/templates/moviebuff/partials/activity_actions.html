@@ -15,10 +15,9 @@ a federated timeline already knows by their shape. The word each stands for is
 on the control, where a screen reader and a hover both reach it.
 
 Signed out, the numbers are still worth showing and the buttons are not: they
-become plain counts, and the post's own page is a link like any other. Where an
-answer is refused (`answerable`) its count is only a count, and a boost is
-offered only on a post written for everyone (`open_to_all`) — or taken back
-from one that has narrowed since: both publish to everyone.
+become plain counts, and the post's own page is a link like any other. A boost
+is offered only on a post written for everyone (`open_to_all`) — or taken back
+from one that has narrowed since: it publishes to everyone.
 
 A count is a number and is grouped like one. Unbroken, four figures read as an
 identifier rather than as a quantity.
@@ -57,13 +56,13 @@ swapped is the thread below — see `_thread_swap` in fedi/views.py.{% endcommen
     signed out is said in words rather than by a control that does nothing.
     {% endcomment %}
     {% translate "Reply" as reply_label %}
-    {% if say_id and post.can_act and post.answerable and post.note_id %}
+    {% if say_id and post.can_act and post.note_id %}
     <label class="activity-action activity-say-toggle" for="{{ say_id }}" title="{{ reply_label }}">
         <i class="bi bi-chat" aria-hidden="true"></i>
         <span class="activity-action-count">{% if post.replies %}{{ post.replies|floatformat:"0g" }}{% endif %}</span>
         <span class="visually-hidden">{{ reply_label }}</span>
     </label>
-    {% elif is_permalink or not post.permalink or post.can_act and not post.answerable %}
+    {% elif is_permalink or not post.permalink %}
     {% comment %}On the post's own page there is nowhere to send them: the count
     is worth reading and stands as one, the way the two beside it do.
     {% endcomment %}

@@ -219,6 +219,15 @@ class ScrobbleTests(IngestTestCase):
         # a genuine rewatch next month get one of its own.
         self.assertEqual(entry.source_ref, f"{A_FILM_REF}:{THAT_DAY}")
 
+    def test_a_viewing_it_logs_is_for_whoever_the_member_s_default_is_for(self):
+        profile = self.user.userprofile
+        profile.default_visibility = "followers"
+        profile.save()
+
+        self.arrive(an_event("watched", a_film()))
+
+        self.assertEqual(self.viewings().get().visibility, "followers")
+
     def test_reading_one_event_twice_writes_one_viewing(self):
         stored = InboxEvent.objects.create(
             connection=self.connection, body=an_event("watched", a_film())

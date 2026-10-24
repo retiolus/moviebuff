@@ -6,9 +6,10 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
+from fedi.audience import AS_PUBLIC
 from fedi.models import FediActivity, FediDelivery, FediFollower, FediRemoteActor, FediReply
 from fedi.services.replies import addressed_by, mentions_for, post_reply, withdraw_reply
-from fedi.utils import AS_PUBLIC, absolute_url
+from fedi.utils import absolute_url
 
 CAROL = "https://remote.example/users/carol"
 DAVE = "https://other.example/users/dave"
@@ -132,6 +133,39 @@ class ReplyAddressingTests(TestCase):
         self.assertIn(CAROL, reply.raw["cc"])
         self.assertEqual(reply.raw["inReplyTo"], answered.ap_id)
         self.assertEqual(self.targets(), {DAVE, CAROL})
+
+    def test_one_kept_to_a_few_names_the_thread_s_owner_only_if_the_answered_words_did(self):
+        answered = self.dave_answered_first()
+
+        reply = post_reply(
+            self.actor, self.note_id, "Psst.", parent_reply=answered, visibility="direct"
+        )
+
+        self.assertEqual(reply.raw["to"], [DAVE])
+        self.assertEqual(self.targets(), {DAVE})
+
+    def test_and_names_them_when_it_did(self):
+        answered = self.dave_answered_first()
+        answered.raw = {**answered.raw, "to": [CAROL]}
+        answered.save(update_fields=["raw"])
+
+        reply = post_reply(
+            self.actor, self.note_id, "Psst.", parent_reply=answered, visibility="direct"
+        )
+
+        self.assertEqual(reply.raw["to"], [DAVE, CAROL])
+
+    def test_going_on_from_one_s_own_answer_talks_to_whoever_it_named(self):
+        answered = self.dave_answered_first()
+        mine = post_reply(
+            self.actor, self.note_id, "Psst.", parent_reply=answered, visibility="direct"
+        )
+        self.sent.reset_mock()
+
+        more = post_reply(self.actor, self.note_id, "And another thing.", parent_reply=mine)
+
+        self.assertEqual(more.raw["to"], [DAVE])
+        self.assertEqual(self.targets(), {DAVE})
 
     def test_an_answer_carries_the_mention_that_makes_it_a_notification(self):
         answered = self.dave_answered_first()

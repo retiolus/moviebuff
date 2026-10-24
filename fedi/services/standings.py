@@ -30,11 +30,10 @@ from django.conf import settings
 from django.db import transaction
 from django.urls import Resolver404, resolve, reverse
 
+from fedi.audience import OPEN_VISIBILITIES, Visibility, addressed_as
 from fedi.models import FediActivity
 from fedi.services.tv import WIRE_STATES
 from fedi.utils import AP_CONTEXT, absolute_url, ap_actor, enqueue_fanout, normalize_ap_id
-
-PUBLIC = "https://www.w3.org/ns/activitystreams#Public"
 
 
 def shelf_url(username: str, wire_state: str) -> str:
@@ -42,7 +41,7 @@ def shelf_url(username: str, wire_state: str) -> str:
     return absolute_url(reverse("shelf", args=[username, wire_state]))
 
 
-def remove_payload(actor, *, item_url: str, wire_state: str) -> dict:
+def remove_payload(actor, *, item_url: str, wire_state: str, visibility: str) -> dict:
     """Build the ``Remove`` saying an item has left one of an actor's shelves.
 
     ``object`` is the item, never the note: the note stays published and is not
@@ -56,28 +55,31 @@ def remove_payload(actor, *, item_url: str, wire_state: str) -> dict:
         "actor": ap_actor(actor),
         "object": item_url,
         "target": shelf_url(actor.user.username, wire_state),
-        "to": [PUBLIC],
-        "cc": [actor.followers_url],
+        **addressed_as(visibility, actor.followers_url),
     }
 
 
-def publish_removal(user, *, item_url: str, wire_state: str):
+def publish_removal(user, *, item_url: str, wire_state: str, visibility: str):
     """Tell the peers an item has left a shelf, leaving every note where it was.
+
+    Said to whoever the mark was for, and only to them: telling anyone else that
+    something left a shelf tells them it was on it. A mark kept to its author
+    was on no shelf anybody else saw, so there is nothing to say.
 
     Returns the activity, or ``None`` when there is no actor or nothing to say —
     a member with no federated identity retracts a mark exactly as before, and
     nobody hears about either half of it.
     """
     actor = getattr(user, "fediactor", None)
-    if not actor or not item_url or not wire_state:
+    if not actor or not item_url or not wire_state or visibility == Visibility.DIRECT:
         return None
-    payload = remove_payload(actor, item_url=item_url, wire_state=wire_state)
+    payload = remove_payload(actor, item_url=item_url, wire_state=wire_state, visibility=visibility)
     activity = FediActivity.objects.create(
         actor=actor,
         ap_id=payload["id"],
         type="Remove",
         payload=payload,
-        visibility="public",
+        visibility=visibility,
     )
     profile = getattr(user, "userprofile", None)
     if settings.ACTIVITYPUB_ENABLED and profile and profile.fedi_enabled:
@@ -91,18 +93,29 @@ def shelf_items(user, shelf_state) -> list[str]:
     One shelf, both catalogues, because that is what a shelf is here: the profile
     stopped having a TV section long ago, and a peer reading somebody's standing
     should not have to know this server keeps two tables.
+
+    Only what anybody may read: the collection is served to whoever asks.
     """
     from movies.models import Watched, Watchlist
     from tv.selectors import shelf_subjects
 
     items = [
-        absolute_url(subject.get_absolute_url()) for subject in shelf_subjects(user, shelf_state)
+        absolute_url(subject.get_absolute_url())
+        for subject in shelf_subjects(user, shelf_state, OPEN_VISIBILITIES)
     ]
     if shelf_state == "watchlist":
-        films = Watchlist.objects.live().filter(user=user).select_related("movie")
+        films = (
+            Watchlist.objects.live()
+            .filter(user=user, visibility__in=OPEN_VISIBILITIES)
+            .select_related("movie")
+        )
         items += [absolute_url(f"/movies/details/{row.movie_id}/") for row in films]
     elif shelf_state == "watched":
-        seen = Watched.objects.filter(user=user).values_list("movie_id", flat=True).distinct()
+        seen = (
+            Watched.objects.filter(user=user, visibility__in=OPEN_VISIBILITIES)
+            .values_list("movie_id", flat=True)
+            .distinct()
+        )
         items += [absolute_url(f"/movies/details/{movie_id}/") for movie_id in seen]
     return items
 

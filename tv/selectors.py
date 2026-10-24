@@ -9,9 +9,10 @@ from django.db.models import Count, F, Max, Q
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
-from fedi.audience import PUBLIC_AUDIENCE
+from fedi.audience import OPEN_VISIBILITIES, PUBLIC_AUDIENCE
 from fedi.services.tv import episode_code
 from moviebuff.shelf_rows import asks_before_retracting
+from moviebuff.visibility import narrowed, readable
 
 from .models import (
     PROVIDER_TMDB,
@@ -171,7 +172,7 @@ def progress_entry(user, subject):
     return TvProgress.objects.live().filter(user=user, **{field: subject}).first()
 
 
-def shelf_subjects(user, shelf_state):
+def shelf_subjects(user, shelf_state, visible: tuple[str, ...] | None = None):
     """The subjects currently on one of a member's shelves, innermost first.
 
     What a peer dereferencing the shelf collection is answered with: where the
@@ -182,7 +183,7 @@ def shelf_subjects(user, shelf_state):
         rows = TvWatchlist.objects.live().filter(user=user)
     else:
         rows = TvProgress.objects.live().filter(user=user, state=shelf_state)
-    rows = rows.select_related("show", "season", "season__show")
+    rows = narrowed(rows, visible).select_related("show", "season", "season__show")
     return [row.subject for row in rows if row.subject is not None]
 
 
@@ -493,11 +494,11 @@ def _tick_rows(ticks):
     ]
 
 
-def subject_reviews(subject, *, exclude_user=None):
-    """Return members' logged reviews of subject, most recent first."""
+def subject_reviews(subject, *, viewer, exclude_user=None):
+    """Return members' logged reviews of subject that ``viewer`` may read, most recent first."""
     field = subject_field(subject)
     reviews = (
-        TvWatch.objects.filter(**{field: subject})
+        TvWatch.objects.filter(readable(viewer), **{field: subject})
         .exclude(review="")
         .select_related("user", "user__userprofile")
     )
@@ -675,11 +676,15 @@ def member_rating(subject):
 
     One value per member, folded up their own tree, then averaged. Somebody who
     graded only episodes counts once, with what those episodes say about the thing
-    being read — not once per episode.
+    being read — not once per episode. Only grades anyone may read are counted,
+    as on a film's page: see :func:`movies.selectors.member_rating`.
     """
     return _average(
         _values_per_grader(
-            TvWatch.objects.all(), subject, grader="user_id", recency=("watched_date", "pk")
+            TvWatch.objects.filter(visibility__in=OPEN_VISIBILITIES),
+            subject,
+            grader="user_id",
+            recency=("watched_date", "pk"),
         ).values()
     )
 
@@ -722,16 +727,17 @@ def own_rating(user, subject):
     ).get(user.pk)
 
 
-def member_ratings(user, show_ids):
+def member_ratings(user, show_ids, visible: tuple[str, ...] | None = None):
     """Map each show to the grade one member gave it, folded up their own tree.
 
     :func:`member_rating` for a whole shelf at once and for one member rather than
     all of them — the same two rules, in one query instead of one per row.
+    ``visible`` keeps the grades of those visibilities, every one when ``None``.
     """
     if not show_ids:
         return {}
     rows = _graded_rows(
-        TvWatch.objects.filter(user=user).filter(
+        narrowed(TvWatch.objects.filter(user=user), visible).filter(
             Q(show_id__in=show_ids)
             | Q(season__show_id__in=show_ids)
             | Q(episode__season__show_id__in=show_ids)
@@ -961,7 +967,7 @@ def watched_episode_counts(user, show):
     return {row["episode__season"]: row["n"] for row in rows}
 
 
-def progressed_shows(user, states):
+def progressed_shows(user, states, visible: tuple[str, ...] | None = None):
     """Map each show a member stands somewhere on to when that standing last moved.
 
     A member's standing is recorded wherever they happen to be — the show as a
@@ -970,7 +976,7 @@ def progressed_shows(user, states):
     marked, which is how most of them get marked.
     """
     rows = (
-        TvProgress.objects.live()
+        narrowed(TvProgress.objects.live(), visible)
         .filter(user=user, state__in=states)
         .annotate(owner=Coalesce("show_id", "season__show_id"))
         .values("owner")
@@ -979,14 +985,14 @@ def progressed_shows(user, states):
     return {row["owner"]: row["latest"] for row in rows}
 
 
-def watchlisted_shows(user):
+def watchlisted_shows(user, visible: tuple[str, ...] | None = None):
     """Map each show a member means to watch to when they said so.
 
     A season set aside stands for its series here: the profile lists series, and
     someone who put season 2 on their list means to watch that series.
     """
     rows = (
-        TvWatchlist.objects.live()
+        narrowed(TvWatchlist.objects.live(), visible)
         .filter(user=user)
         .annotate(owner=Coalesce("show_id", "season__show_id"))
         .values("owner")
@@ -995,7 +1001,7 @@ def watchlisted_shows(user):
     return {row["owner"]: row["latest"] for row in rows}
 
 
-def _given_up_on(user):
+def _given_up_on(user, visible=None):
     """The shows a member's own decision keeps off both shelves of seen things.
 
     Giving up is the one thing no count can notice, and it is said about the
@@ -1004,7 +1010,7 @@ def _given_up_on(user):
     something to watch tonight.
     """
     return set(
-        TvProgress.objects.live()
+        narrowed(TvProgress.objects.live(), visible)
         .filter(user=user, show__isnull=False, state=TvProgress.DROPPED)
         .values_list("show_id", flat=True)
     )
@@ -1089,7 +1095,7 @@ def episode_totals(show_ids):
     return totals
 
 
-def latest_watch_dates(user, show_ids=None):
+def latest_watch_dates(user, show_ids=None, visible: tuple[str, ...] | None = None):
     """Map each show to the most recent day the member says they saw any of it.
 
     Every show they have logged anything of when ``show_ids`` is left out.
@@ -1103,7 +1109,7 @@ def latest_watch_dates(user, show_ids=None):
     """
     if show_ids is not None and not show_ids:
         return {}
-    rows = TvWatch.objects.filter(user=user).annotate(
+    rows = narrowed(TvWatch.objects.filter(user=user), visible).annotate(
         owner=Coalesce("show_id", "season__show_id", "episode__season__show_id")
     )
     if show_ids is not None:
@@ -1112,21 +1118,21 @@ def latest_watch_dates(user, show_ids=None):
     return {row["owner"]: row["latest"] for row in rows}
 
 
-def _not_given_up(user, marked):
+def _not_given_up(user, marked, visible=None):
     """Drop the series the member said, of the series itself, that they gave up on."""
-    for show_id in _given_up_on(user):
+    for show_id in _given_up_on(user, visible):
         marked.pop(show_id, None)
     return marked
 
 
-def _dated(user, marked):
+def _dated(user, marked, visible=None):
     """Pair each show with the day the member last said they saw any of it.
 
     A viewing decides whenever there is one: somebody logging a viewing from
     another decade today is saying when they watched it, not that they watched
     it today. Only a series nobody logged is dated by the day it was shelved.
     """
-    seen = latest_watch_dates(user, list(marked))
+    seen = latest_watch_dates(user, list(marked), visible)
     shows = TvShow.objects.in_bulk(marked)
     return [
         (shows[show_id], seen.get(show_id) or when)
@@ -1135,27 +1141,35 @@ def _dated(user, marked):
     ]
 
 
-def watched_shows(user):
+def watched_shows(user, visible: tuple[str, ...] | None = None):
     """Return the shows a member has finished, and when they last saw any of one.
 
     Read straight off the standing, which is counted from the episodes for them —
     so a series finished one episode at a time is here without anybody having to
     say so, and one still coming out is not, however up to date they are.
     """
-    return _dated(user, _not_given_up(user, progressed_shows(user, WATCHED_SHELF_STATES)))
+    return _dated(
+        user,
+        _not_given_up(user, progressed_shows(user, WATCHED_SHELF_STATES, visible), visible),
+        visible,
+    )
 
 
-def watching_shows(user):
+def watching_shows(user, visible: tuple[str, ...] | None = None):
     """Return the shows a member is part way through, and when they last saw one.
 
     The shelf the split of "seen" into "seen" and "under way" exists for. A series
     they gave up on is on neither: giving up is a decision, and it is not a shelf
     anybody browses for something to watch tonight.
     """
-    return _dated(user, _not_given_up(user, progressed_shows(user, WATCHING_SHELF_STATES)))
+    return _dated(
+        user,
+        _not_given_up(user, progressed_shows(user, WATCHING_SHELF_STATES, visible), visible),
+        visible,
+    )
 
 
-def watchlist_shows(user):
+def watchlist_shows(user, visible: tuple[str, ...] | None = None):
     """Return the shows a member means to watch, and when they said so.
 
     Read straight off the intention axis, and no longer narrowed by what they
@@ -1163,7 +1177,7 @@ def watchlist_shows(user):
     and put back on the list to rewatch belongs on both. Taking it off the list
     is the member's own gesture, which the interface offers rather than performs.
     """
-    return _dated(user, watchlisted_shows(user))
+    return _dated(user, watchlisted_shows(user, visible), visible)
 
 
 def episodes_between(show_ids, start, end, *, include_specials=False):

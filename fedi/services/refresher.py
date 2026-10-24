@@ -24,6 +24,7 @@ from fedi.services.profiles import refresh_follower_records
 from fedi.services.replies import forget_notifications_of
 from fedi.sse import broadcast
 from fedi.utils import checked_addresses, normalize_ap_id, signed_get
+from fedi.utils_remote import refetchable
 from fedi.views import _sanitize_html
 from moviebuff.logs import log_evt
 
@@ -141,6 +142,10 @@ def refresh_reply(iri: str, *, budget_remaining: float | None = None) -> FetchRe
         reply = FediReply.objects.get(ap_id=iri)
     except FediReply.DoesNotExist:
         return {"ok": False, "status": 404, "reason": "local-not-found"}
+    if not refetchable(reply):
+        # Nothing to ask, so nothing left scheduled to ask it.
+        FediRemoteState.objects.filter(ap_id=iri, kind=FediRemoteState.REPLY).delete()
+        return {"ok": True, "status": 0, "reason": "not-refetchable"}
 
     state = remote_state.get_or_create(iri, FediRemoteState.REPLY)
     etag = state.etag or None

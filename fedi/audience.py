@@ -13,10 +13,18 @@ Kept free of model imports: the models read it while they are being defined.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
+
+from django.db import models
+from django.utils.translation import pgettext_lazy
+
+# The public collection, as this server writes it.
+AS_PUBLIC = "https://www.w3.org/ns/activitystreams#Public"
+
 # The public collection, plus the compact forms older servers still write.
 PUBLIC = frozenset(
     {
-        "https://www.w3.org/ns/activitystreams#Public",
+        AS_PUBLIC,
         "as:Public",
         "Public",
     }
@@ -55,9 +63,97 @@ PUBLIC_AUDIENCE = "public"
 FOLLOWERS_AUDIENCE = "followers"
 DIRECT_AUDIENCE = "direct"
 AUDIENCES = (PUBLIC_AUDIENCE, FOLLOWERS_AUDIENCE, DIRECT_AUDIENCE)
-# Not an audience: who reads an unlisted post is everyone. Only how it is
-# labelled, beside the three, and what a list says of itself.
+# Not an audience of a peer's post: who reads an unlisted one is everyone. How
+# one is labelled beside the three, and the fourth degree a post of ours takes.
 UNLISTED = "unlisted"
+
+
+class Visibility(models.TextChoices):
+    """Who may read a post of ours, or the mark it carries, in Mastodon's four degrees.
+
+    Public is on every timeline; unlisted is public kept off them; followers is
+    for the accounts that follow its author; direct is for the accounts it
+    names — and a mark names nobody, so a direct one is its author's alone and
+    never leaves this server.
+    """
+
+    PUBLIC = PUBLIC_AUDIENCE, pgettext_lazy("who may read a post", "Public")
+    UNLISTED = UNLISTED, pgettext_lazy("who may read a post", "Unlisted")
+    FOLLOWERS = FOLLOWERS_AUDIENCE, pgettext_lazy("who may read a post", "Followers only")
+    DIRECT = DIRECT_AUDIENCE, pgettext_lazy("who may read a post", "Only me")
+
+
+# The degrees anybody may read without being anyone in particular.
+OPEN_VISIBILITIES = (Visibility.PUBLIC, Visibility.UNLISTED)
+
+
+def visibility_field() -> models.CharField:
+    """The column a mark keeps who may read it in.
+
+    Public unless its author says otherwise: a mark held before there was a choice
+    was published to everyone, and the database default says the same of it.
+    """
+    return models.CharField(
+        max_length=10,
+        choices=Visibility.choices,
+        default=Visibility.PUBLIC,
+        db_default=Visibility.PUBLIC,
+    )
+
+
+def known_visibility(prefix: str) -> models.CheckConstraint:
+    """The constraint that keeps a mark's visibility to the four degrees."""
+    return models.CheckConstraint(
+        condition=models.Q(visibility__in=Visibility.values), name=f"{prefix}_known_visibility"
+    )
+
+
+# From the widest to the narrowest: what an answer is capped by, and what is
+# offered beneath a cap.
+WIDEST_FIRST = (Visibility.PUBLIC, Visibility.UNLISTED, Visibility.FOLLOWERS, Visibility.DIRECT)
+
+
+def narrower(first: str, second: str) -> str:
+    """Return the narrower of two visibilities; an unknown one is taken for the narrowest."""
+    rank = {value: n for n, value in enumerate(WIDEST_FIRST)}
+    return max(first, second, key=lambda value: rank.get(value, len(WIDEST_FIRST)))
+
+
+def widest(visibilities: Iterable[str]) -> str:
+    """Return the widest of some visibilities, or the narrowest when there are none."""
+    present = set(visibilities)
+    return next((value for value in WIDEST_FIRST if value in present), Visibility.DIRECT)
+
+
+def standing_for(visibility: str) -> str:
+    """Return the visibility a stored row is addressed by, the narrowest for one not known."""
+    return visibility if visibility in Visibility.values else Visibility.DIRECT
+
+
+def up_to(widest: str) -> tuple[str, ...]:
+    """Return the visibilities no wider than ``widest``, widest first."""
+    if widest not in WIDEST_FIRST:
+        return (Visibility.DIRECT,)
+    return WIDEST_FIRST[WIDEST_FIRST.index(widest) :]
+
+
+def addressed_as(visibility: str, followers_url: str, named: Iterable[str] = ()) -> dict:
+    """Return the ``to`` and ``cc`` a post of ours is written with, the way Mastodon writes them.
+
+    ``named`` is who the post names — the person an answer answers — and each of
+    them is addressed whatever the degree: a direct post is for them alone, and
+    one for followers still reaches somebody it speaks to. A direct post naming
+    nobody is addressed to nobody, and so goes nowhere.
+    """
+    named = [address for address in dict.fromkeys(named) if address]
+    if visibility == Visibility.PUBLIC:
+        return {"to": [AS_PUBLIC], "cc": [followers_url, *named]}
+    if visibility == Visibility.UNLISTED:
+        return {"to": [followers_url], "cc": [AS_PUBLIC, *named]}
+    if visibility == Visibility.FOLLOWERS:
+        return {"to": [followers_url], "cc": named}
+    return {"to": named, "cc": []}
+
 
 # Every field an activity or its note may name a recipient in.
 ADDRESSING_FIELDS = ("to", "cc", "bto", "bcc", "audience")
@@ -99,7 +195,7 @@ def carrying_addressing(activity: object, obj: object) -> object:
     return {**obj, **carried} if carried else obj
 
 
-def delivered_to(activity, recipient: str, held=()):
+def delivered_to(activity: object, recipient: str, held: Iterable[str] = ()) -> object:
     """Name ``recipient`` on a post that reached its own inbox naming nobody.
 
     The sender strips ``bto`` and ``bcc`` before delivering (ActivityPub §6), so
@@ -147,3 +243,20 @@ def reach_of(audience: str, *, listed: bool) -> str:
     if audience == PUBLIC_AUDIENCE:
         return PUBLIC_AUDIENCE if listed else UNLISTED
     return audience
+
+
+# How a post naming nobody is labelled: a direct mark is its author's alone.
+ONLY_ME = "only_me"
+
+
+def shown_as(visibility: str, note: dict | None, *, ours: bool) -> str:
+    """Say who may read a post in the words its card is labelled with.
+
+    One of ours that names nobody but its author is its author's alone. A peer's
+    naming nobody was delivered to its reader blind: a message, not a note to self.
+    """
+    note = note or {}
+    named = addressed({"object": note}) - {note.get("attributedTo")}
+    if ours and visibility == Visibility.DIRECT and not named:
+        return ONLY_ME
+    return (visibility or "").lower()

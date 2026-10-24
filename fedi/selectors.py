@@ -17,8 +17,20 @@ from django.db.models.functions import RowNumber
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import pgettext_lazy
 
-from fedi.audience import FOLLOWERS_AUDIENCE, PUBLIC_AUDIENCE, addressed, is_listed
+from fedi.audience import (
+    FOLLOWERS_AUDIENCE,
+    OPEN_VISIBILITIES,
+    PUBLIC_AUDIENCE,
+    Visibility,
+    addressed,
+    is_listed,
+    narrower,
+    reach_of,
+    standing_for,
+    up_to,
+)
 from fedi.cards import NO_REACTIONS, local_author, remote_author
 from fedi.models import (
     FediActivity,
@@ -37,6 +49,7 @@ from fedi.spoilers import content_warning
 from fedi.utils import absolute_url, normalize_ap_id
 from fedi.utils_actor import actor_of
 from fedi.utils_remote import address_spellings, is_local_iri
+from moviebuff.visibility import may_read_ours, readable
 
 # How long a pending request keeps refreshing itself before the page gives up
 # and waits for the member to come back. An Accept normally lands in seconds;
@@ -82,23 +95,32 @@ def _minted(name: str, raw: str) -> str:
     return absolute_url(reverse(name, args=[canonical]))
 
 
-def _ours(path: str) -> str | None:
-    """Return the page one of our own addresses opens, if it still opens one."""
+def _ours(path: str, reader) -> str | None:
+    """Return the page one of our own addresses opens for ``reader``, if it opens one."""
     match = _OUR_NOTE.match(path)
     if match:
         note_id = _minted("note_object", match.group(1))
-        stored = FediActivity.objects.filter(object_id=note_id, deleted_at__isnull=True)
-        return urlparse(note_id).path if note_id and stored.exists() else None
+        stored = (
+            FediActivity.objects.filter(object_id=note_id, deleted_at__isnull=True)
+            .select_related("actor__user")
+            .order_by("-created_at")
+            .first()
+            if note_id
+            else None
+        )
+        return urlparse(note_id).path if stored and may_read_ours(reader, stored) else None
     match = _OUR_ACTIVITY.match(path)
     if not match:
         return None
     activity_id = _minted("activity", match.group(1))
     published = (
-        FediActivity.objects.filter(ap_id=activity_id, deleted_at__isnull=True).first()
+        FediActivity.objects.filter(ap_id=activity_id, deleted_at__isnull=True)
+        .select_related("actor__user")
+        .first()
         if activity_id
         else None
     )
-    if not published:
+    if not published or not may_read_ours(reader, published):
         return None
     note = urlparse(published.object_id).path.rstrip("/")
     # An activity carrying no note of ours — a Like, a Follow — is not a post,
@@ -136,7 +158,7 @@ def post_page_for(url: str, *, reader: AbstractBaseUser | AnonymousUser | None) 
     for spelling in spellings:
         path = _our_path(spelling)
         if path:
-            return _ours(path)
+            return _ours(path, reader)
     received = (
         FediRemoteActivity.objects.filter(Q(object_id__in=spellings) | Q(ap_id__in=spellings))
         .order_by("-created_at")
@@ -246,7 +268,10 @@ def posts_held(
         }
     for row in (
         FediActivity.objects.filter(
-            object_id__in=note_ids, type__in=["Create", "Update"], deleted_at__isnull=True
+            readable(reader, owner="actor__user"),
+            object_id__in=note_ids,
+            type__in=["Create", "Update"],
+            deleted_at__isnull=True,
         )
         .order_by("created_at")
         .values(
@@ -846,6 +871,50 @@ def _tallied(rows, key: str) -> dict:
     return {row[key]: row["n"] for row in rows}
 
 
+def reply_choices(cap: str) -> list[tuple[str, str]]:
+    """The visibilities an answer may take beneath ``cap``, with what each is called.
+
+    An answer always names somebody, so the narrowest degree is the accounts it
+    names rather than a note to oneself.
+    """
+    labels = {
+        **dict(Visibility.choices),
+        Visibility.DIRECT: pgettext_lazy("who may read a post", "Mentioned accounts only"),
+    }
+    return [(value, labels[value]) for value in up_to(cap)]
+
+
+def _reach_of_posts(note_ids) -> dict[str, tuple[str, str]]:
+    """Map each post, and the post its thread hangs from, to who it was written for.
+
+    ``(visibility, root)`` per note, in three queries whatever the count — a post
+    of ours, a peer's, and an answer held as nothing else — read the way
+    :func:`fedi.services.reactions._holding` reads one.
+    """
+    answers = {
+        ap_id: (audience, root, to)
+        for ap_id, audience, root, to in FediReply.objects.filter(ap_id__in=note_ids).values_list(
+            "ap_id", "audience", "parent_note_id", "raw__to"
+        )
+    }
+    wanted = {*note_ids, *(root for _audience, root, _to in answers.values() if root)}
+    reach = {
+        note_id: (reach_of(audience, listed=is_listed({"object": {"to": to}})), root)
+        for note_id, (audience, root, to) in answers.items()
+    }
+    peers = FediRemoteActivity.objects.filter(object_id__in=wanted, type__in=["Create", "Update"])
+    for note_id, audience, listed in newest_per_note(peers).values_list(
+        "object_id", "audience", "listed"
+    ):
+        reach[note_id] = (reach_of(audience, listed=listed), reach.get(note_id, ("", ""))[1])
+    ours = FediActivity.objects.filter(
+        object_id__in=wanted, type__in=["Create", "Update"], deleted_at__isnull=True
+    )
+    for note_id, visibility in ours.values_list("object_id", "visibility"):
+        reach[note_id] = (standing_for(visibility), reach.get(note_id, ("", ""))[1])
+    return reach
+
+
 def reactions_for(note_ids, viewer_actor=None) -> dict:
     """Return, for each post on a page, what has been put on it and by whom.
 
@@ -867,32 +936,23 @@ def reactions_for(note_ids, viewer_actor=None) -> dict:
         "shared": False,
         "can_act": viewer_actor is not None,
         "open_to_all": True,
-        "answerable": True,
+        "reply_choices": (),
+        "reply_default": Visibility.PUBLIC,
     }
     tally = {note_id: dict(empty) for note_id in ids}
 
-    # A post written for fewer than everyone takes a Like and nothing that
-    # publishes, and an answer in a thread under one takes no answer: see
-    # fedi.services.reactions, whose rules these are, read for a whole page.
-    # Every post of ours is public.
-    answers = {
-        ap_id: (audience, root)
-        for ap_id, audience, root in FediReply.objects.filter(ap_id__in=ids).values_list(
-            "ap_id", "audience", "parent_note_id"
-        )
-    }
-    peers = FediRemoteActivity.objects.filter(
-        object_id__in={*ids, *(root for _audience, root in answers.values())},
-        type__in=["Create", "Update"],
-    )
-    for_fewer = set(
-        newest_per_note(peers).exclude(audience=PUBLIC_AUDIENCE).values_list("object_id", flat=True)
-    )
+    # A post written for fewer than everyone takes no boost, and an answer to it
+    # reaches no wider than it does: see fedi.services.reactions, whose rules
+    # these are, read for a whole page.
+    reach = _reach_of_posts(ids)
     for note_id in ids:
-        audience, root = answers.get(note_id, (PUBLIC_AUDIENCE, ""))
-        open_to_all = audience == PUBLIC_AUDIENCE and note_id not in for_fewer
-        tally[note_id]["open_to_all"] = open_to_all
-        tally[note_id]["answerable"] = open_to_all and root not in for_fewer
+        own, root = reach.get(note_id, (Visibility.PUBLIC, ""))
+        cap = narrower(own, reach[root][0]) if root in reach else own
+        tally[note_id]["open_to_all"] = own in OPEN_VISIBILITIES
+        tally[note_id]["reply_choices"] = reply_choices(cap)
+        # An answer starts as wide as it may be, the way Mastodon's starts at
+        # its parent's: the account's default is about its marks.
+        tally[note_id]["reply_default"] = cap
 
     from_peers = (
         (FediLike, "likes"),

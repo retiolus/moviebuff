@@ -123,11 +123,11 @@
     one half of it.{% endcomment %}
     <legend class="h6">{% translate "What leaves this server" %}</legend>
     {% comment %}Said outright because the switches read like privacy and are
-    not: a shelf is on the member's profile for anyone to open whatever these
-    say, and a title's page now names the people a reader follows who have put
-    it on theirs. Somebody who cleared these boxes to be unseen has been left
-    believing something the site never did.{% endcomment %}
-    <p class="text-body-secondary small">{% translate "None of these hides anything here: your shelves and your reviews are on your profile for anyone to read. They decide only what is sent to other servers." %}</p>
+    not: who may read a mark is its visibility, chosen on the mark and by
+    default in Privacy. Somebody who cleared these boxes to be unseen would be
+    left believing something the site never did.{% endcomment %}
+    {% url 'settings' as settings_url %}
+    <p class="text-body-secondary small">{% blocktranslate with privacy_url=settings_url|add:"?tab=privacy" trimmed %}None of these hides anything here: who may read what you mark is set on each mark, and by default in <a href="{{ privacy_url }}">Privacy</a>. They decide only what is sent to other servers.{% endblocktranslate %}</p>
     {% if not profile.fedi_enabled %}
     <p class="text-body-secondary small">{% translate "Kept for when you switch posting back on." %}</p>
     {% endif %}
@@ -168,7 +168,23 @@
 {% include 'connections/components/settings_panel.html' %}
 
 {% else %}
-<p class="text-secondary">{% translate "Default visibility coming soon." %}</p>
+<form method="post">
+  {% csrf_token %}
+  <input type="hidden" name="tab" value="privacy">
+  {% comment %}What every mark said nothing about takes: one tap, an import,
+  what a media server reports. A mark written through a form says its own.
+  {% endcomment %}
+  <div class="mb-3">
+    <label class="form-label" for="id_default_visibility">{% translate "Who can see what I mark, unless I say otherwise" %}</label>
+    <select class="form-select" id="id_default_visibility" name="default_visibility" aria-describedby="default_visibility_help">
+      {% for value, label in visibilities %}
+      <option value="{{ value }}"{% if value == profile.default_visibility %} selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    <p class="form-text" id="default_visibility_help">{% translate "Used for what you mark in one tap, what you import and what your media server reports. Followers only is for the accounts you let in: turn on Approve new followers in Federation to choose them. Marks already made keep their own." %}</p>
+  </div>
+  <button type="submit" class="btn btn-primary">{% translate "Save" %}</button>
+</form>
 {% endif %}
 </div>
 {% endblock %}

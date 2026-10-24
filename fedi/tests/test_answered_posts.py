@@ -14,6 +14,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from fedi.answers import ANCESTORS_MAX, absorb_answered_note, answering, chase_answered_note
+from fedi.audience import AS_PUBLIC
 from fedi.models import (
     FediActivity,
     FediFollowing,
@@ -22,7 +23,6 @@ from fedi.models import (
     FediReply,
 )
 from fedi.services.remote_sync import record_remote_activity
-from fedi.utils import AS_PUBLIC
 
 PEER = "https://peer.example/actors/bob"
 PEER_HOST = "peer.example"

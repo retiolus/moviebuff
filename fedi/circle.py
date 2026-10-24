@@ -52,6 +52,7 @@ from fedi.models import (
 from fedi.selectors import newest_per_note
 from fedi.services.tv import WIRE_STATE_DISPLAY, episode_code
 from moviebuff.shelves import WATCHED, WATCHING, WATCHLIST
+from moviebuff.visibility import FOR_A_FOLLOWER
 from movies.models import Movie, Watched, Watchlist
 from tv.models import (
     FediRemoteTvReview,
@@ -266,6 +267,7 @@ def _on_film(movie, by_user, ids):
 
     for row in (
         Watchlist.objects.live()
+        .filter(visibility__in=FOR_A_FOLLOWER)
         .filter(movie=movie, user_id__in=by_user)
         .values("user_id", "added_date", "ap_object_id")
     ):
@@ -277,7 +279,7 @@ def _on_film(movie, by_user, ids):
     # and which day it was seen. Their older rows are still read, because a
     # rewatch logged without a grade does not undo the last grade they gave it.
     for row in (
-        Watched.objects.filter(movie=movie, user_id__in=by_user)
+        Watched.objects.filter(movie=movie, user_id__in=by_user, visibility__in=FOR_A_FOLLOWER)
         .order_by("-watched_date", "-pk")
         .values("user_id", "watched_date", "rating", "review", "ap_object_id")
     ):
@@ -314,6 +316,7 @@ def _on_series(subject, by_user, ids):
         held = container_field(subject)
         for row in (
             TvWatchlist.objects.live()
+            .filter(visibility__in=FOR_A_FOLLOWER)
             .filter(user_id__in=by_user, **{held: subject})
             .values("user_id", "added_date", "ap_object_id")
         ):
@@ -325,6 +328,7 @@ def _on_series(subject, by_user, ids):
         # axis TvProgress holds and TvWatchlist has no word for.
         for row in (
             TvProgress.objects.live()
+            .filter(visibility__in=FOR_A_FOLLOWER)
             .filter(user_id__in=by_user, **{held: subject})
             .values("user_id", "state", "updated_at", "ap_object_id")
         ):
@@ -333,7 +337,9 @@ def _on_series(subject, by_user, ids):
             )
 
     for row in (
-        TvWatch.objects.filter(user_id__in=by_user, **{field: subject})
+        TvWatch.objects.filter(
+            user_id__in=by_user, visibility__in=FOR_A_FOLLOWER, **{field: subject}
+        )
         .order_by("-watched_date", "-pk")
         .values("user_id", "watched_date", "rating", "review", "ap_object_id")
     ):
@@ -495,7 +501,7 @@ def _reached(standing, subject, by_user, ids):
         return
 
     local = (
-        TvWatch.objects.filter(user_id__in=by_user, **under)
+        TvWatch.objects.filter(user_id__in=by_user, visibility__in=FOR_A_FOLLOWER, **under)
         .values("user_id")
         .annotate(reached=Max(_PACKED))
     )

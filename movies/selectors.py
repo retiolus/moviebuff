@@ -2,9 +2,10 @@
 
 from django.db.models import Avg, Count, F, OuterRef, Subquery
 
-from fedi.audience import PUBLIC_AUDIENCE
+from fedi.audience import OPEN_VISIBILITIES, PUBLIC_AUDIENCE
 from fedi.models import FediRemoteReview
 from moviebuff.shelf_rows import asks_before_retracting
+from moviebuff.visibility import readable
 
 from .models import (
     PROVIDER_IMDB,
@@ -64,19 +65,23 @@ def member_rating(movie):
     """Return the average rating members gave ``movie`` and how many rated it.
 
     A member who logged the same movie three times counts once, with the rating
-    they gave it most recently.
+    they gave it most recently. Only grades anyone may read are counted: a
+    figure everyone sees would otherwise give away, by difference, a grade kept
+    to followers or to oneself.
     """
-    latest_rated = _latest_entry_per("user", movie=movie, rating__isnull=False)
+    latest_rated = _latest_entry_per(
+        "user", movie=movie, rating__isnull=False, visibility__in=OPEN_VISIBILITIES
+    )
     stats = Watched.objects.filter(movie=movie, rating__isnull=False, pk=latest_rated).aggregate(
         average=Avg("rating"), count=Count("rating")
     )
     return stats["average"], stats["count"]
 
 
-def movie_reviews(movie, exclude_user=None):
-    """Return the reviews written about ``movie``, most recent first."""
+def movie_reviews(movie, exclude_user=None, *, viewer):
+    """Return the reviews written about ``movie`` that ``viewer`` may read, most recent first."""
     reviews = (
-        Watched.objects.filter(movie=movie)
+        Watched.objects.filter(readable(viewer), movie=movie)
         .exclude(review="")
         .select_related("user", "user__userprofile")
     )
@@ -203,10 +208,15 @@ def movie_history(movie, user):
     return rows
 
 
-def watched_movies(user):
-    """Return one entry per movie ``user`` has logged, most recently watched first."""
+def watched_movies(user, visible: tuple[str, ...] | None = None):
+    """Return one entry per movie ``user`` has logged, most recently watched first.
+
+    ``visible`` keeps the viewings of those visibilities — see
+    :func:`moviebuff.visibility.visible_to` — and every one when ``None``.
+    """
+    kept = {} if visible is None else {"visibility__in": visible}
     return Watched.objects.filter(
-        user=user, pk=_latest_entry_per("movie", user=user)
+        user=user, pk=_latest_entry_per("movie", user=user, **kept)
     ).select_related("movie")
 
 

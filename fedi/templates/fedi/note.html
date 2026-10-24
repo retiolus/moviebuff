@@ -60,10 +60,9 @@ server. See `fedi/answers.py`.{% endcomment %}
 {% include 'moviebuff/partials/activity_card.html' with card=card delete_url=delete_url is_permalink=True %}
 
 {% if not card.open_to_all %}
-<p class="text-secondary small mt-2">{% translate "This post isn't public: it can't be boosted or answered." %}</p>
-{% elif not card.answerable %}
-<p class="text-secondary small mt-2">{% translate "This post answers one that isn't public: it can't be answered." %}</p>
-{% elif not card.can_act %}
+<p class="text-secondary small mt-2">{% translate "This post isn't public: it can't be boosted." %}</p>
+{% endif %}
+{% if not card.can_act %}
 {% comment %}The box is not offered, because an answer would have nowhere to go.
 Said in words under the strip, where the control that opens it would have been.
 {% endcomment %}

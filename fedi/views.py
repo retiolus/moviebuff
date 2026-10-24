@@ -28,7 +28,13 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
 from fedi.actors.services import accept_follower, create_following, delete_following, turn_away
-from fedi.audience import PUBLIC_AUDIENCE, audience_of, reach_of
+from fedi.audience import (
+    OPEN_VISIBILITIES,
+    PUBLIC_AUDIENCE,
+    Visibility,
+    audience_of,
+    reach_of,
+)
 from fedi.selectors import (
     FOLLOW_LIST_PAGE_SIZE,
     FOLLOWERS,
@@ -73,6 +79,7 @@ from moviebuff.shelves import (
     shelf_view,
 )
 from moviebuff.throttle import client_address, within_budget
+from moviebuff.visibility import may_read_ours, readable
 from movies.models import Movie
 from users.models import get_or_create_profile
 
@@ -104,9 +111,9 @@ from .models import (
 )
 from .services.movies import ensure_movie_from_note
 from .services.notes import note_document
-from .services.reactions import answerable, known_post, open_to_all, put_mark, take_mark
+from .services.reactions import NotOpenToAll, known_post, put_mark, take_mark
 from .services.remote_sync import actor_defaults, sync_is_due
-from .services.replies import local_note_activity, post_reply, withdraw_reply
+from .services.replies import AnswerTooWide, local_note_activity, post_reply, withdraw_reply
 from .services.standings import shelf_items
 from .services.threads import ask_for_thread, thread_walking
 from .services.tv import WIRE_TO_SHELF_STATE
@@ -130,14 +137,16 @@ from .utils_remote import (
     is_local_iri,
     local_movie_id,
     local_movie_id_in,
+    refetchable,
 )
 
 PAGE_SIZE = 10
 TIMELINE_PAGE_SIZE = 20
 
-# Said where a boost or an answer sent for a post not written for everyone is
-# refused: both are published to everyone. See fedi.services.reactions.
-NOT_PUBLIC_ANSWER = gettext_lazy("This post isn't public: it can't be boosted or answered.")
+# Said where a boost of a post not written for everyone is refused: a boost
+# publishes it to everyone. See fedi.services.reactions.
+NOT_PUBLIC_BOOST = gettext_lazy("This post isn't public: it can't be boosted.")
+ANSWER_TOO_WIDE = gettext_lazy("An answer can't reach more people than the post it answers.")
 
 
 def _is_activitypub_content_type(request) -> bool:
@@ -389,9 +398,8 @@ def subscribed_timeline(request):
     return _feed_response(
         request,
         (
-            _local_stream(
-                actor__actor_id__in=authors,
-                visibility__in=["public", "followers"],
+            _local_stream(actor__actor_id__in=authors).filter(
+                readable(request.user, owner="actor__user")
             ),
             _remote_stream(authors=following_ids, reader=request.user),
             shared_rows(following_ids, page_window(request, TIMELINE_PAGE_SIZE), request.user),
@@ -1195,9 +1203,10 @@ def outbox(request, username):
         except HttpSignatureError:
             include_followers = False
 
-    visibility_filter = ["public"]
+    # Never what was written for the accounts it names: they were sent it.
+    visibility_filter = [*OPEN_VISIBILITIES]
     if include_followers:
-        visibility_filter.append("followers")
+        visibility_filter.append(Visibility.FOLLOWERS)
     activities = actor.activities.filter(
         deleted_at__isnull=True, visibility__in=visibility_filter
     ).order_by("-created_at")
@@ -1558,6 +1567,10 @@ def activity(request, activity_id):
 
     if activity.deleted_at:
         return HttpResponse(status=410)
+    # Asked without a signature, so asked by nobody in particular: what was
+    # written for fewer than everyone answers as though it did not exist.
+    if activity.visibility not in OPEN_VISIBILITIES:
+        raise Http404
 
     response = JsonResponse(activity.payload, content_type="application/activity+json")
     response["Vary"] = "Accept"
@@ -1625,19 +1638,16 @@ def _toggle_mark(request, kind: str):
     if actor is None:
         raise Http404
     note_id = normalize_ap_id(request.POST.get("note_id", ""))
-    if not take_mark(actor, kind, note_id) and put_mark(actor, kind, note_id) is None:
-        if (
-            kind != FediMark.ANNOUNCE
-            or known_post(note_id, reader=actor) is None
-            or open_to_all(note_id)
-        ):
+    try:
+        if not take_mark(actor, kind, note_id) and put_mark(actor, kind, note_id) is None:
             # Nothing here by that name, so nothing to mark.
             raise Http404
+    except NotOpenToAll:
         # Held and readable, and not written for everyone: the strip it was
         # pressed on was drawn before its author narrowed it. Redrawn below,
         # it no longer offers the boost; a page drawn again says why.
         if not request.headers.get("HX-Request"):
-            messages.error(request, NOT_PUBLIC_ANSWER)
+            messages.error(request, NOT_PUBLIC_BOOST)
 
     if request.headers.get("HX-Request"):
         return _mark_bar(request, note_id, actor)
@@ -1696,21 +1706,25 @@ def reply_post(request):
         )
 
     note_id = normalize_ap_id(form.cleaned_data["note_id"])
-    parent_reply = _answered_reply(form.cleaned_data.get("parent_reply"), note_id, actor)
-    if known_post(note_id, reader=actor) is not None and not (
-        answerable(note_id) and (parent_reply is None or answerable(parent_reply.ap_id))
-    ):
-        # Refused by ``post_reply`` too; said here, where there is a page to say
-        # it on. A scripted send is asked to load that page, which is where the
-        # message is drawn: swapped into a thread, it would land nowhere.
-        messages.error(request, NOT_PUBLIC_ANSWER)
+    try:
+        reply = post_reply(
+            actor,
+            note_id,
+            form.cleaned_data["content"],
+            parent_reply=_answered_reply(form.cleaned_data.get("parent_reply"), note_id, actor),
+            visibility=form.cleaned_data.get("visibility") or "",
+        )
+    except AnswerTooWide:
+        # Said where there is a page to say it on. A scripted send is asked to
+        # load that page, which is where the message is drawn: swapped into a
+        # thread, it would land nowhere.
+        messages.error(request, ANSWER_TOO_WIDE)
         back = _safe_next(request) or _page_here_for(note_id) or "/"
         if request.headers.get("HX-Request"):
             response = HttpResponse(status=204)
             response["HX-Redirect"] = back
             return response
         return redirect(back)
-    reply = post_reply(actor, note_id, form.cleaned_data["content"], parent_reply=parent_reply)
     if reply is None:
         raise Http404
     if request.headers.get("HX-Request"):
@@ -1853,7 +1867,7 @@ def _reply_tree(note_id: str, viewer=None) -> list:
         .select_related("parent_reply")
         .order_by("published", "id")
     )
-    schedule_revalidation([(r.ap_id, FediRemoteState.REPLY) for r in replies])
+    schedule_revalidation([(r.ap_id, FediRemoteState.REPLY) for r in replies if refetchable(r)])
     # Counted for the whole thread at once, however deeply it nests.
     mark_replies(replies, viewer)
 
@@ -2024,6 +2038,11 @@ def note_object(request, note_uuid):
     )
     if not act:
         return HttpResponse(status=404)
+    # A post for fewer than everyone answers its readers here and nobody else,
+    # and a document asked for without a signature is asked for by nobody.
+    reader = None if wants_activitypub(request) else request.user
+    if not may_read_ours(reader, act):
+        return HttpResponse(status=404)
 
     obj = act.payload.get("object", {})
     if wants_activitypub(request):
@@ -2074,7 +2093,20 @@ def note_object(request, note_uuid):
 
     response = render(request, "fedi/note.html", context)
     response["Vary"] = "Accept"
+    # Kept off the timelines, or kept to a few, is kept out of search engines.
+    if act.visibility != Visibility.PUBLIC:
+        response["X-Robots-Tag"] = "noindex"
     return response
+
+
+def _open_local_note(note_id: str):
+    """Return the post of ours at ``note_id`` if anybody may read it, or ``None``.
+
+    What a note's collections are served for: they are asked for without a
+    signature, so by nobody in particular.
+    """
+    act = local_note_activity(note_id)
+    return act if act is not None and act.visibility in OPEN_VISIBILITIES else None
 
 
 def note_likes(request, note_uuid):
@@ -2090,7 +2122,7 @@ def note_likes(request, note_uuid):
         raise Http404
 
     note_id = absolute_url(reverse("note_object", args=[note_uuid]))
-    if not local_note_activity(note_id):
+    if not _open_local_note(note_id):
         raise Http404
 
     likes_url = absolute_url(reverse("note_likes", args=[note_uuid]))
@@ -2120,7 +2152,7 @@ def note_shares(request, note_uuid):
         raise Http404
 
     note_id = absolute_url(reverse("note_object", args=[note_uuid]))
-    if not local_note_activity(note_id):
+    if not _open_local_note(note_id):
         raise Http404
 
     shares_url = absolute_url(reverse("note_shares", args=[note_uuid]))
@@ -2160,7 +2192,7 @@ def note_replies(request, note_uuid):
         raise Http404
 
     note_id = absolute_url(reverse("note_object", args=[note_uuid]))
-    if not local_note_activity(note_id):
+    if not _open_local_note(note_id):
         raise Http404
 
     # What answers this note, rather than everything in its thread: an answer to
@@ -2197,6 +2229,8 @@ def note(request, activity_id):
 
     if activity.deleted_at:
         return HttpResponse(status=410)
+    if not may_read_ours(request.user, activity):
+        raise Http404
 
     obj = activity.payload.get("object", {})
     note_id = obj.get("id")

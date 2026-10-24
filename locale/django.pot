@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-24 14:10+0200\n"
+"POT-Creation-Date: 2026-10-24 17:54+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -565,6 +565,32 @@ msgstr ""
 msgid "Refresh now"
 msgstr ""
 
+#: fedi/audience.py moviebuff/templates/moviebuff/partials/reach.html
+msgctxt "who may read a post"
+msgid "Public"
+msgstr ""
+
+#: fedi/audience.py moviebuff/templates/moviebuff/partials/reach.html
+msgctxt "who may read a post"
+msgid "Unlisted"
+msgstr ""
+
+#: fedi/audience.py
+msgctxt "who may read a post"
+msgid "Followers only"
+msgstr ""
+
+#: fedi/audience.py moviebuff/templates/moviebuff/partials/reach.html
+msgctxt "who may read a post"
+msgid "Only me"
+msgstr ""
+
+#: fedi/forms.py moviebuff/templates/moviebuff/partials/activity_compose.html
+#: moviebuff/visibility.py
+msgctxt "who may read a post"
+msgid "Who can see it"
+msgstr ""
+
 #: fedi/forms.py
 msgid "Your reply"
 msgstr ""
@@ -587,6 +613,11 @@ msgstr ""
 
 #: fedi/selectors.py
 msgid "Their server would not take the request."
+msgstr ""
+
+#: fedi/selectors.py moviebuff/templates/moviebuff/partials/reach.html
+msgctxt "who may read a post"
+msgid "Mentioned accounts only"
 msgstr ""
 
 #: fedi/templates/fedi/components/follow_button.html
@@ -770,11 +801,7 @@ msgid "Activity"
 msgstr ""
 
 #: fedi/templates/fedi/note.html fedi/views.py
-msgid "This post isn't public: it can't be boosted or answered."
-msgstr ""
-
-#: fedi/templates/fedi/note.html
-msgid "This post answers one that isn't public: it can't be answered."
+msgid "This post isn't public: it can't be boosted."
 msgstr ""
 
 #: fedi/templates/fedi/note.html
@@ -860,6 +887,10 @@ msgstr ""
 msgid ""
 "Nothing from this account about a film or a series has reached this server "
 "yet."
+msgstr ""
+
+#: fedi/views.py
+msgid "An answer can't reach more people than the post it answers."
 msgstr ""
 
 #: fedi/views.py
@@ -2656,22 +2687,7 @@ msgstr ""
 
 #: moviebuff/templates/moviebuff/partials/reach.html
 msgctxt "who may read a post"
-msgid "Public"
-msgstr ""
-
-#: moviebuff/templates/moviebuff/partials/reach.html
-msgctxt "who may read a post"
-msgid "Unlisted"
-msgstr ""
-
-#: moviebuff/templates/moviebuff/partials/reach.html
-msgctxt "who may read a post"
 msgid "Followers"
-msgstr ""
-
-#: moviebuff/templates/moviebuff/partials/reach.html
-msgctxt "who may read a post"
-msgid "Mentioned accounts only"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/partials/reply_actions.html
@@ -2916,6 +2932,12 @@ msgstr ""
 
 #: moviebuff/viewings.py
 msgid "Logged here"
+msgstr ""
+
+#: moviebuff/visibility.py
+msgid ""
+"Only me keeps it on your own pages and sends it to no other server. Changing "
+"it later takes the post down and publishes it again."
 msgstr ""
 
 #: movies/forms.py movies/templates/movies/movie_details.html tv/forms.py
@@ -3964,9 +3986,11 @@ msgid "What leaves this server"
 msgstr ""
 
 #: users/templates/users/settings.html
+#, python-format
 msgid ""
-"None of these hides anything here: your shelves and your reviews are on your "
-"profile for anyone to read. They decide only what is sent to other servers."
+"None of these hides anything here: who may read what you mark is set on each "
+"mark, and by default in <a href=\"%(privacy_url)s\">Privacy</a>. They decide "
+"only what is sent to other servers."
 msgstr ""
 
 #: users/templates/users/settings.html
@@ -3996,7 +4020,15 @@ msgid "Nothing you do here leaves this server while the switch above is off."
 msgstr ""
 
 #: users/templates/users/settings.html
-msgid "Default visibility coming soon."
+msgid "Who can see what I mark, unless I say otherwise"
+msgstr ""
+
+#: users/templates/users/settings.html
+msgid ""
+"Used for what you mark in one tap, what you import and what your media "
+"server reports. Followers only is for the accounts you let in: turn on "
+"Approve new followers in Federation to choose them. Marks already made keep "
+"their own."
 msgstr ""
 
 #: users/templates/users/user_profile.html
@@ -4087,11 +4119,11 @@ msgid "@%(name)s has nothing on their watchlist."
 msgstr ""
 
 #: users/views.py
-msgid "Activity deleted."
+msgid "Activity deleted and federated."
 msgstr ""
 
 #: users/views.py
-msgid "Activity deleted and federated."
+msgid "Activity deleted."
 msgstr ""
 
 #: users/views.py

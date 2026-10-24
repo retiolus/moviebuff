@@ -23,6 +23,7 @@ from django.utils.translation import ngettext
 from django.views.decorators.http import require_POST
 
 from fedi.actors.services import accept_every_request
+from fedi.audience import Visibility, addressed_as, standing_for
 from fedi.cards import build_card, local_author
 from fedi.models import (
     FediActivity,
@@ -38,9 +39,10 @@ from fedi.selectors import (
     reactions_for,
     replies_under,
 )
+from fedi.services.replies import withdraw_reply
 from fedi.services.webfinger import ServerUnreachable, discover_actor
 from fedi.spoilers import guard
-from fedi.utils import AP_CONTEXT, ap_actor, enqueue_fanout
+from fedi.utils import AP_CONTEXT, ap_actor, enqueue_fanout, normalize_ap_id
 from fedi.utils_remote import (
     local_movie_id,
     local_movie_id_in,
@@ -69,11 +71,12 @@ from moviebuff.shelves import (
     watching_cards,
     watchlist_cards,
 )
+from moviebuff.visibility import narrowed, visible_to
 from movies.models import Movie, Watchlist
 from movies.selectors import watched_movies
 from tv.selectors import watched_shows, watching_shows, watchlist_shows
 
-from .forms import ProfileForm, RegisterForm
+from .forms import DefaultVisibilityForm, ProfileForm, RegisterForm
 from .models import Appearance, UserProfile, get_or_create_profile
 
 
@@ -371,8 +374,11 @@ _SHELF_READERS = {
 SHELF_TABS = tuple(_SHELF_READERS)
 
 
-def _profile_activities(actor, *, include_followers: bool):
-    """Return what ``actor`` has posted that the reader is allowed to see."""
+def _profile_activities(actor, *, visible):
+    """Return what ``actor`` has posted that the reader is allowed to see.
+
+    ``visible`` is :func:`moviebuff.visibility.visible_to` for that reader.
+    """
     if not actor:
         return FediActivity.objects.none()
     qs = actor.activities.filter(
@@ -383,12 +389,10 @@ def _profile_activities(actor, *, include_followers: bool):
         payload__object__inReplyTo__isnull=True,
         deleted_at__isnull=True,
     )
-    if not include_followers:
-        qs = qs.filter(visibility="public")
-    return qs
+    return narrowed(qs, visible)
 
 
-def _profile_counts(user, actor, *, viewer, include_followers: bool, known=None) -> dict:
+def _profile_counts(user, actor, *, viewer, visible, known=None) -> dict:
     """Return how much there is to read under each tab of ``user``'s page.
 
     Only the strip of tabs reads these, and a scroll asking for twelve more
@@ -408,18 +412,22 @@ def _profile_counts(user, actor, *, viewer, include_followers: bool, known=None)
         # An edit posts a second activity about the same note, so what is
         # counted is the notes, not the activities — the same thing the feed
         # itself shows when it draws one card per note.
-        counts["activity"] = newest_per_note(
-            _profile_activities(actor, include_followers=include_followers)
-        ).count()
+        counts["activity"] = newest_per_note(_profile_activities(actor, visible=visible)).count()
     for key, query in (
         # Watched and watchlist each count a member's films and their shows
         # together — one page holds both, so one number does. Watching holds only
         # series: a film has no middle to be in.
-        ("watching", lambda: len(watching_shows(user))),
-        ("watched", lambda: watched_movies(user).count() + len(watched_shows(user))),
+        ("watching", lambda: len(watching_shows(user, visible))),
+        (
+            "watched",
+            lambda: watched_movies(user, visible).count() + len(watched_shows(user, visible)),
+        ),
         (
             "watchlist",
-            lambda: Watchlist.objects.live().filter(user=user).count() + len(watchlist_shows(user)),
+            lambda: (
+                narrowed(Watchlist.objects.live(), visible).filter(user=user).count()
+                + len(watchlist_shows(user, visible))
+            ),
         ),
         ("lists", lambda: _lists_count(user, viewer)),
     ):
@@ -436,7 +444,7 @@ def _lists_count(user, viewer) -> int:
     return count
 
 
-def _activity_page(request, actor, *, include_followers: bool, shelf: str = ""):
+def _activity_page(request, actor, *, visible, shelf: str = ""):
     """Return one page of what an account posted, as the cards that draw it.
 
     ``shelf`` narrows it to the marks that put something on one shelf, which is
@@ -444,7 +452,7 @@ def _activity_page(request, actor, *, include_followers: bool, shelf: str = ""):
     built from, in the order they were written rather than the order they are
     kept in.
     """
-    qs = newest_per_note(_profile_activities(actor, include_followers=include_followers))
+    qs = newest_per_note(_profile_activities(actor, visible=visible))
     if shelf:
         qs = qs.filter(action=shelf)
     page_obj, next_page_url = page_of(
@@ -511,6 +519,8 @@ def user_profile(request, username):
     is_owner = request.user.is_authenticated and request.user == user
     if tab in OWNER_TABS and not is_owner:
         tab = "activity"
+    # What of this member's marks the reader may see, asked once for the page.
+    visible = visible_to(request.user, user)
 
     activities = []
     page_obj = None
@@ -527,11 +537,11 @@ def user_profile(request, username):
         shelf = shelf_view(request, tab)
         fragment = "moviebuff/partials/activity_feed.html"
         page_obj, next_page_url, activities = _activity_page(
-            request, actor, include_followers=is_owner, shelf=tab
+            request, actor, visible=visible, shelf=tab
         )
     elif tab in SHELF_TABS:
         read = _SHELF_READERS[tab]
-        cards, shelf = read_shelf(request, tab, read(user))
+        cards, shelf = read_shelf(request, tab, read(user, visible))
         # The tab above names the shelf, so it counts the shelf — not the part
         # of it left by whatever the reader narrowed it to.
         known_counts[tab] = shelf["holds"]
@@ -550,9 +560,7 @@ def user_profile(request, username):
         known_counts["lists"] = page_obj.paginator.count + len(shared_lists)
     else:
         fragment = "moviebuff/partials/activity_feed.html"
-        page_obj, next_page_url, activities = _activity_page(
-            request, actor, include_followers=is_owner
-        )
+        page_obj, next_page_url, activities = _activity_page(request, actor, visible=visible)
         # The paginator has just counted the rows it is showing a slice of, and
         # counting them is all the number above the tab is.
         known_counts["activity"] = page_obj.paginator.count
@@ -586,7 +594,7 @@ def user_profile(request, username):
                     user,
                     actor,
                     viewer=request.user,
-                    include_followers=is_owner,
+                    visible=visible,
                     known=known_counts,
                 )
             ),
@@ -639,11 +647,24 @@ def delete_activity(request, username):
     if not actor or not note_id:
         return HttpResponseBadRequest("Missing actor or note_id")
 
-    qs = actor.activities.filter(payload__object__id=note_id, type__in=["Create", "Update"])
-    qs.update(deleted_at=timezone.now(), visibility="deleted")
+    # An answer of theirs is taken back the way an answer is: tombstoned in its
+    # thread, and the Delete sent to whoever it named.
+    answer = FediReply.objects.filter(
+        ap_id=normalize_ap_id(note_id), author_actor_id=actor.actor_id
+    ).first()
+    if answer is not None:
+        withdraw_reply(actor, answer)
+        messages.success(request, _("Activity deleted and federated."))
+        return HttpResponseRedirect(request.META.get("HTTP_REFERER", "/"))
 
-    # See ``movies.signals._delete_note``: nothing goes on pointing at a post
-    # this server has stopped serving.
+    qs = actor.activities.filter(payload__object__id=note_id, type__in=["Create", "Update"])
+    # The Delete is said to whoever the post was for, and to nobody else.
+    standing = qs.order_by("-created_at").values_list("visibility", flat=True).first()
+    visibility = standing_for(standing or "")
+    qs.update(deleted_at=timezone.now())
+
+    # See ``fedi.services.notes.withdraw_note``: nothing goes on pointing at a
+    # post this server has stopped serving.
     from notifications import services as notify
 
     notify.forget_post(note_id)
@@ -659,8 +680,7 @@ def delete_activity(request, username):
         "type": "Delete",
         "actor": ap_actor(actor),
         "object": note_id,
-        "to": ["https://www.w3.org/ns/activitystreams#Public"],
-        "cc": [actor.followers_url],
+        **addressed_as(visibility, actor.followers_url),
     }
 
     delete_act = FediActivity.objects.create(
@@ -668,7 +688,7 @@ def delete_activity(request, username):
         ap_id=delete_payload["id"],
         type="Delete",
         payload=delete_payload,
-        visibility="public",
+        visibility=visibility,
     )
 
     enqueue_fanout(delete_act)
@@ -773,6 +793,12 @@ def settings_view(request):
                 if getattr(profile, field) != value:
                     setattr(profile, field, value)
                     updated_fields.append(field)
+        elif tab == "privacy":
+            privacy_form = DefaultVisibilityForm(request.POST, instance=profile)
+            if not privacy_form.is_valid():
+                messages.error(request, " ".join(privacy_form.errors["default_visibility"]))
+                return redirect(f"{reverse('settings')}?tab=privacy")
+            updated_fields.extend(privacy_form.changed_data)
         elif tab == "notifications":
             # Read the way the federation switches are read, and for the same
             # reason: a switch that is off sends nothing, so what the form says
@@ -889,6 +915,8 @@ def settings_view(request):
         from notifications.selectors import push_panel
 
         context.update(push_panel(request.user))
+    elif tab == "privacy":
+        context["visibilities"] = Visibility.choices
     return render(request, "users/settings.html", context)
 
 

@@ -33,6 +33,7 @@ from connectors.plugin_payload import (
 )
 from moviebuff.shelf_rows import retract
 from moviebuff.viewings import SOURCE_JELLYFIN
+from moviebuff.visibility import default_for
 from movies.models import PROVIDER_IMDB as FILM_IMDB
 from movies.models import PROVIDER_TMDB as FILM_TMDB
 from movies.models import Movie, Watched
@@ -196,6 +197,7 @@ def _log_film(user, movie, watch, stamped):
                 rating=watch.rating,
                 source=SOURCE_JELLYFIN,
                 source_ref=reference,
+                visibility=default_for(user),
             )
     except IntegrityError:
         # The database has answered: something of ours already carries this name.

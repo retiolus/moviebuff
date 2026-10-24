@@ -36,6 +36,7 @@ from imports.matching import Matcher
 from imports.models import ImportItem, ImportJob
 from imports.sources import DROPPED, WATCHED, WATCHING, WATCHLIST, Entry, source
 from moviebuff.catalogues import MOVIE, TV
+from moviebuff.visibility import default_for
 from movies.models import Watched, Watchlist
 from movies.selectors import logged_entry
 from movies.services import catalogue_movie
@@ -390,7 +391,7 @@ def _write_movie(user, item, movie, source_key):
         # binding it here would make it a local for the whole function.
         created = not Watchlist.objects.live().filter(user=user, movie=movie).exists()
         if created:
-            Watchlist.objects.create(user=user, movie=movie)
+            Watchlist.objects.create(user=user, movie=movie, visibility=default_for(user))
         return _("Added to your watchlist.") if created else ""
     if item.shelf != WATCHED:
         # A film has no "watching" and no "dropped" here. Leaving it alone is
@@ -406,6 +407,7 @@ def _write_movie(user, item, movie, source_key):
             review=(item.review or "")[:MOVIE_REVIEW_LIMIT],
             source=source_key,
             source_ref=item.source_ref,
+            visibility=default_for(user),
         )
         return _("Logged as watched.")
     return _fill_in(entry, item, source_key, limit=MOVIE_REVIEW_LIMIT)

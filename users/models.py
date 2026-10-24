@@ -5,6 +5,8 @@ from django.db.models.signals import post_save, pre_delete
 from django.dispatch import receiver
 from django.utils.translation import gettext_lazy as _
 
+from fedi.audience import visibility_field
+
 
 def language_choices():
     """The languages this server is translated into, as the profile field's options."""
@@ -52,6 +54,10 @@ class UserProfile(models.Model):
     # makes a post for followers one for people they chose. Those already
     # following stay: locking is about who comes in next.
     approves_followers = models.BooleanField(default=False, db_default=False)
+    # Who may read what this member marks when they say nothing else: a viewing
+    # ticked in one tap, an import, what a media server reports. See
+    # :class:`fedi.audience.Visibility`.
+    default_visibility = visibility_field()
     fedi_watchlist = models.BooleanField(default=True)
     fedi_watched = models.BooleanField(default=True)
     fedi_rating_review = models.BooleanField(default=True)

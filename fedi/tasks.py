@@ -18,7 +18,7 @@ from moviebuff.logs import log_evt
 from notifications import services as notify
 from users.models import get_or_create_profile
 
-from .audience import carrying_addressing
+from .audience import OPEN_VISIBILITIES, Visibility, carrying_addressing
 from .models import (
     FediActivity,
     FediActor,
@@ -1111,7 +1111,8 @@ def backfill_posts(follower_id, limit: int = 20, max_age_days: int = 90) -> int:
         actor=fol.actor,
         type__in=("Create", "Update"),
         payload__object__type="Note",
-        visibility__in=["public", "followers"],
+        # Never what was for the accounts it names: this follower is not one.
+        visibility__in=[*OPEN_VISIBILITIES, Visibility.FOLLOWERS],
         deleted_at__isnull=True,
     ).order_by("-created_at")
 

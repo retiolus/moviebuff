@@ -182,6 +182,18 @@ ways: `Create` / `Update` / `Delete`, `Follow` / `Accept` / `Reject` / `Undo`,
 to every server holding what it published — signed before it goes, since the key
 goes with it.
 
+Every mark — a viewing, its grade and review, a watchlist entry, films and
+series alike — and every answer has one of four visibilities, Mastodon's own:
+public, unlisted, followers only, and direct (for a mark, which names nobody:
+only me). It is chosen in the form that writes it, and a mark made in one tap,
+imported or reported by a media server takes the account's default, set in
+Settings › Privacy. The note it publishes is addressed and delivered that way;
+the profile, the shelves, a title's reviews and the accounts-you-follow block
+show it only to whoever may read it; a title's average counts only public and
+unlisted grades; and a note for fewer than everyone is served only to them —
+never to an unsigned request. Changing a mark's visibility withdraws its note and
+publishes a new one. An answer reaches no wider than what it answers.
+
 A member can approve their followers (`manuallyApprovesFollowers`): a Follow
 from anywhere, this server included, then waits in their notifications and on
 a Requests tab beside their followers until they accept or refuse it, and
@@ -207,9 +219,8 @@ is read by a member who follows them (or whom it names), never by a guest, and
 never counted in a title's average; a direct one only by the accounts it names,
 and never in a title's block of accounts you follow. Nothing narrower than
 public is boosted from here — a boost made before a post narrowed can still be
-taken back — or answered, nor anything in a thread under such a post, while
-everything this server publishes is public; and a peer's boost of ours made for
-its followers is not listed in the note's `shares`. A post that reaches a member's own inbox naming
+taken back — and a peer's boost of ours made for its followers is not listed in
+the note's `shares`. A post that reaches a member's own inbox naming
 nobody — sent blind, `bto`/`bcc` stripped as the sender must — is direct to
 that member.
 

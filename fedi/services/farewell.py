@@ -18,8 +18,9 @@ from django.utils import timezone
 
 from moviebuff.logs import log_evt
 
+from ..audience import AS_PUBLIC
 from ..models import FediFarewell, FediFollower
-from ..utils import AP_CONTEXT, AS_PUBLIC, absolute_url, ap_actor, build_signed_headers
+from ..utils import AP_CONTEXT, absolute_url, ap_actor, build_signed_headers
 
 # How long a farewell may go untouched before nothing is running for it any
 # more. A retry chain that is alive comes back at most ``MAX_BACKOFF_S`` apart —
@@ -30,10 +31,12 @@ STRANDED_AFTER = timedelta(minutes=35)
 
 
 def inboxes_holding(actor) -> list[str]:
-    """Every inbox that has been handed something this actor published, once each.
+    """Every follower's inbox, once each: where this actor's posts were delivered.
 
     Only the followers: they are who the posts were delivered to, and the only
-    peers this server knows an inbox for without going and asking. Those still
+    peers this server knows an inbox for without going and asking. An answer
+    sent to an account it named that does not follow the member is not reached
+    this way, and stays on that account's server. Those still
     waiting for an answer too — a member who approves their followers may leave
     requests unanswered, and the account they asked to follow is about to stop
     existing. A shared inbox stands in for everybody behind it, so a server with

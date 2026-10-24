@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-24 14:10+0200\n"
+"POT-Creation-Date: 2026-10-24 16:29+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -641,6 +641,32 @@ msgstr "Ce code a été abandonné. Vous pouvez en demander un autre."
 msgid "Refresh now"
 msgstr "Rafraîchir maintenant"
 
+#: fedi/audience.py moviebuff/templates/moviebuff/partials/reach.html
+msgctxt "who may read a post"
+msgid "Public"
+msgstr "Public"
+
+#: fedi/audience.py moviebuff/templates/moviebuff/partials/reach.html
+msgctxt "who may read a post"
+msgid "Unlisted"
+msgstr "Non répertoriée"
+
+#: fedi/audience.py
+msgctxt "who may read a post"
+msgid "Followers only"
+msgstr "Abonnés seulement"
+
+#: fedi/audience.py moviebuff/templates/moviebuff/partials/reach.html
+msgctxt "who may read a post"
+msgid "Only me"
+msgstr "Moi seul"
+
+#: fedi/forms.py moviebuff/templates/moviebuff/partials/activity_compose.html
+#: moviebuff/visibility.py
+msgctxt "who may read a post"
+msgid "Who can see it"
+msgstr "Visible par"
+
 #: fedi/forms.py
 msgid "Your reply"
 msgstr "Votre réponse"
@@ -664,6 +690,11 @@ msgstr "Leur serveur n'a pas répondu."
 #: fedi/selectors.py
 msgid "Their server would not take the request."
 msgstr "Leur serveur a refusé la demande."
+
+#: fedi/selectors.py moviebuff/templates/moviebuff/partials/reach.html
+msgctxt "who may read a post"
+msgid "Mentioned accounts only"
+msgstr "Comptes mentionnés seulement"
 
 #: fedi/templates/fedi/components/follow_button.html
 msgid "Following"
@@ -851,16 +882,8 @@ msgid "Activity"
 msgstr "Activité"
 
 #: fedi/templates/fedi/note.html fedi/views.py
-msgid "This post isn't public: it can't be boosted or answered."
-msgstr ""
-"Cette publication n'est pas publique : on ne peut ni la partager ni y "
-"répondre."
-
-#: fedi/templates/fedi/note.html
-msgid "This post answers one that isn't public: it can't be answered."
-msgstr ""
-"Cette publication répond à une publication qui n'est pas publique : on ne "
-"peut pas y répondre."
+msgid "This post isn't public: it can't be boosted."
+msgstr "Cette publication n'est pas publique : on ne peut pas la partager."
 
 #: fedi/templates/fedi/note.html
 msgid "Turn federation on in your settings to reply."
@@ -963,6 +986,12 @@ msgid ""
 msgstr ""
 "Rien de ce compte à propos d'un film ou d'une série n'est encore arrivé sur "
 "ce serveur."
+
+#: fedi/views.py
+msgid "An answer can't reach more people than the post it answers."
+msgstr ""
+"Une réponse ne peut pas toucher plus de monde que la publication à laquelle "
+"elle répond."
 
 #: fedi/views.py
 #, python-format
@@ -2814,23 +2843,8 @@ msgstr "Réessayer"
 
 #: moviebuff/templates/moviebuff/partials/reach.html
 msgctxt "who may read a post"
-msgid "Public"
-msgstr "Public"
-
-#: moviebuff/templates/moviebuff/partials/reach.html
-msgctxt "who may read a post"
-msgid "Unlisted"
-msgstr "Non répertoriée"
-
-#: moviebuff/templates/moviebuff/partials/reach.html
-msgctxt "who may read a post"
 msgid "Followers"
 msgstr "Abonnés"
-
-#: moviebuff/templates/moviebuff/partials/reach.html
-msgctxt "who may read a post"
-msgid "Mentioned accounts only"
-msgstr "Comptes mentionnés seulement"
 
 #: moviebuff/templates/moviebuff/partials/reply_actions.html
 msgid "Delete this reply for everyone?"
@@ -3097,6 +3111,15 @@ msgstr "j b"
 #: moviebuff/viewings.py
 msgid "Logged here"
 msgstr "Consigné ici"
+
+#: moviebuff/visibility.py
+msgid ""
+"Only me keeps it on your own pages and sends it to no other server. Changing "
+"it later takes the post down and publishes it again."
+msgstr ""
+"« Moi seul » la garde sur vos propres pages et ne l'envoie à aucun autre "
+"serveur. La changer plus tard retire la publication puis la publie de "
+"nouveau."
 
 #: movies/forms.py movies/templates/movies/movie_details.html tv/forms.py
 msgid "Watched on"
@@ -4206,13 +4229,16 @@ msgid "What leaves this server"
 msgstr "Ce qui sort de ce serveur"
 
 #: users/templates/users/settings.html
+#, python-format
 msgid ""
-"None of these hides anything here: your shelves and your reviews are on your "
-"profile for anyone to read. They decide only what is sent to other servers."
+"None of these hides anything here: who may read what you mark is set on each "
+"mark, and by default in <a href=\"%(privacy_url)s\">Privacy</a>. They decide "
+"only what is sent to other servers."
 msgstr ""
-"Rien de tout cela ne cache quoi que ce soit ici : vos étagères et vos "
-"critiques sont sur votre profil, lisibles par tout le monde. Ces réglages "
-"décident seulement de ce qui part vers les autres serveurs."
+"Aucun de ces réglages ne cache quoi que ce soit ici : qui peut lire ce que "
+"vous marquez se règle sur chaque marque, et par défaut dans <a "
+"href=\"%(privacy_url)s\">Confidentialité</a>. Ils décident seulement de ce "
+"qui est envoyé aux autres serveurs."
 
 #: users/templates/users/settings.html
 msgid "Kept for when you switch posting back on."
@@ -4245,8 +4271,20 @@ msgstr ""
 "ci-dessus est éteint."
 
 #: users/templates/users/settings.html
-msgid "Default visibility coming soon."
-msgstr "Visibilité par défaut à venir."
+msgid "Who can see what I mark, unless I say otherwise"
+msgstr "Qui voit ce que je marque, sauf si je précise autre chose"
+
+#: users/templates/users/settings.html
+msgid ""
+"Used for what you mark in one tap, what you import and what your media "
+"server reports. Followers only is for the accounts you let in: turn on "
+"Approve new followers in Federation to choose them. Marks already made keep "
+"their own."
+msgstr ""
+"Utilisé pour ce que vous marquez en un geste, ce que vous importez et ce que "
+"rapporte votre serveur multimédia. « Abonnés seulement » vaut pour les "
+"comptes que vous laissez entrer : activez « Approuver les nouveaux abonnés » "
+"dans Fédération pour les choisir. Les marques déjà faites gardent le leur."
 
 #: users/templates/users/user_profile.html
 msgid "Nothing logged yet."
@@ -4338,12 +4376,12 @@ msgid "@%(name)s has nothing on their watchlist."
 msgstr "@%(name)s n’a rien dans sa liste à voir."
 
 #: users/views.py
-msgid "Activity deleted."
-msgstr "Activité supprimée."
-
-#: users/views.py
 msgid "Activity deleted and federated."
 msgstr "Activité supprimée, et la suppression a été fédérée."
+
+#: users/views.py
+msgid "Activity deleted."
+msgstr "Activité supprimée."
 
 #: users/views.py
 msgid "Picture updated from Gravatar."
