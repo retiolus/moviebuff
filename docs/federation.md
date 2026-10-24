@@ -266,7 +266,9 @@ and the tag pages, present on a title's page and in its thread.
   peer's public answer is asked as the server; one for fewer than everyone as a
   member it is for (`fedi.services.readers`), or not at all when none of ours
   is. Refused to that member (`401`, `403`, `404`), it is kept — they may have
-  stopped following — and only a `410` or a `Tombstone` says it is gone.
+  stopped following — until it has been refused three times, a day apart at
+  least, over a week (`fedi.remote_state.count_refusal`); a `410` or a
+  `Tombstone` says it is gone at once.
 
 ## Verbs
 

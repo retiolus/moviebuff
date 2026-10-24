@@ -787,6 +787,11 @@ class FediRemoteState(models.Model):
     next_retry_at = models.DateTimeField(null=True, blank=True)
     content_fingerprint = models.CharField(max_length=64, blank=True)
     stale_ttl_seconds = models.PositiveIntegerField(default=0)
+    # A copy read as a member and refused to them: since when, how many times
+    # (one a day at most), and when last — see fedi.remote_state.count_refusal.
+    refused_since = models.DateTimeField(null=True, blank=True)
+    refusals = models.PositiveSmallIntegerField(default=0, db_default=0)
+    last_refused_at = models.DateTimeField(null=True, blank=True)
     host = models.CharField(max_length=255, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

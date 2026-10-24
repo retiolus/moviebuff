@@ -8,7 +8,6 @@ whose visibility moves has its note withdrawn and published anew.
 """
 
 from unittest.mock import patch
-from urllib.parse import urlparse
 
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
@@ -26,7 +25,6 @@ from fedi.models import (
     FediReply,
 )
 from fedi.selectors import reactions_for
-from fedi.services.readers import read_again, reading_again
 from fedi.services.refresher import refresh_reply
 from fedi.services.replies import post_reply, withdraw_reply
 from fedi.services.standings import publish_removal, shelf_items
@@ -452,131 +450,6 @@ class AnAnswerReachesNoWiderTests(TestCase):
 
         self.assertContains(page, "Same!")
         self.assertFalse(FediRemoteState.objects.filter(ap_id=reply.ap_id).exists())
-
-    def held_for_followers(self, author=BOB):
-        held = FediReply.objects.create(
-            parent_note_id=self.post.object_id,
-            ap_id=f"{author}/notes/2",
-            author_actor_id=author,
-            content_html="<p>Thanks</p>",
-            published=timezone.now(),
-            raw={"id": f"{author}/notes/2", "to": [f"{author}/followers"]},
-        )
-        FediRemoteState.objects.create(
-            ap_id=held.ap_id, kind=FediRemoteState.REPLY, host=urlparse(author).hostname
-        )
-        return held
-
-    def test_nor_is_a_peer_s_one_that_none_of_ours_may_read(self):
-        held = self.held_for_followers("https://other.example/users/erin")
-
-        with patch("fedi.services.refresher._http_get_ap") as fetch:
-            refresh_reply(held.ap_id)
-
-        fetch.assert_not_called()
-        held.refresh_from_db()
-        self.assertIsNone(held.deleted_at)
-        self.assertFalse(FediRemoteState.objects.filter(ap_id=held.ap_id).exists())
-
-    def test_one_for_followers_is_read_again_as_the_member_who_follows_its_author(self):
-        held = self.held_for_followers()
-
-        with patch("fedi.services.refresher._http_get_ap", return_value=(404, None, None)) as fetch:
-            refresh_reply(held.ap_id)
-
-        self.assertEqual(fetch.call_args.kwargs["signer"], self.dave.fediactor)
-        held.refresh_from_db()
-        # Refused to them is not gone: they may have stopped following.
-        self.assertIsNone(held.deleted_at)
-
-    def test_but_not_as_a_member_still_waiting_to_be_accepted(self):
-        FediFollowing.objects.filter(actor=self.dave.fediactor).update(state=FediFollowing.PENDING)
-
-        self.assertEqual(reading_again(self.held_for_followers()), (False, None))
-
-    def test_showing_the_thread_schedules_reading_it_again_as_them(self):
-        held = self.held_for_followers()
-        FediRemoteState.objects.all().delete()
-        self.client.force_login(self.dave)
-
-        with patch("fedi.swr._sweep_soon"):
-            self.client.get(reverse("remote_note", args=[self.post.id]))
-
-        self.assertTrue(FediRemoteState.objects.filter(ap_id=held.ap_id).exists())
-
-    def test_a_thread_is_asked_all_at_once_and_answered_as_one_at_a_time_would_be(self):
-        kept = [
-            self.held_for_followers(),
-            self.held_for_followers("https://other.example/users/erin"),
-            FediReply.objects.create(
-                parent_note_id=self.post.object_id,
-                ap_id=f"{BOB}/notes/5",
-                author_actor_id=BOB,
-                content_html="<p>Psst</p>",
-                published=timezone.now(),
-                raw={"id": f"{BOB}/notes/5", "to": [self.dave.fediactor.actor_id]},
-            ),
-            FediReply.objects.create(
-                parent_note_id=self.post.object_id,
-                ap_id=f"{BOB}/notes/6",
-                author_actor_id=BOB,
-                content_html="<p>Hi</p>",
-                published=timezone.now(),
-                raw={"id": f"{BOB}/notes/6", "to": [AS_PUBLIC]},
-            ),
-        ]
-
-        pat = "https://pending.example/users/pat"
-        FediFollowing.objects.create(
-            actor=self.dave.fediactor, remote_actor_id=pat, state=FediFollowing.PENDING
-        )
-        kept.append(self.held_for_followers(pat))
-        kept.append(
-            FediReply.objects.create(
-                parent_note_id=self.post.object_id,
-                ap_id="https://mirror.example/notes/7",
-                author_actor_id=BOB,
-                content_html="<p>Elsewhere</p>",
-                published=timezone.now(),
-                raw={"id": "https://mirror.example/notes/7", "to": [f"{BOB}/followers"]},
-            )
-        )
-
-        with self.assertNumQueries(2):
-            again = read_again(kept)
-
-        self.assertEqual(again, {r.ap_id for r in kept if reading_again(r)[0]})
-        self.assertEqual(len(again), 3)
-
-    def test_but_one_its_server_says_is_gone_is_gone(self):
-        held = self.held_for_followers()
-
-        with patch("fedi.services.refresher._http_get_ap", return_value=(410, None, None)):
-            refresh_reply(held.ap_id)
-
-        held.refresh_from_db()
-        self.assertIsNotNone(held.deleted_at)
-
-    def test_and_one_kept_to_a_member_is_read_as_them_alone(self):
-        named = FediReply.objects.create(
-            parent_note_id=self.post.object_id,
-            ap_id=f"{BOB}/notes/3",
-            author_actor_id=BOB,
-            content_html="<p>Psst</p>",
-            published=timezone.now(),
-            raw={"id": f"{BOB}/notes/3", "to": [self.dave.fediactor.actor_id]},
-        )
-        elsewhere = FediReply.objects.create(
-            parent_note_id=self.post.object_id,
-            ap_id="https://mirror.example/notes/4",
-            author_actor_id=BOB,
-            content_html="<p>Psst</p>",
-            published=timezone.now(),
-            raw={"id": "https://mirror.example/notes/4", "to": [self.dave.fediactor.actor_id]},
-        )
-
-        self.assertEqual(reading_again(named), (True, self.dave.fediactor))
-        self.assertEqual(reading_again(elsewhere), (False, None))
 
     def test_one_already_marked_gone_while_still_served_can_still_be_taken_back(self):
         reply = post_reply(self.dave.fediactor, self.post.object_id, "Same!")

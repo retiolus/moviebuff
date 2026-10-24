@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from datetime import timedelta
+from datetime import datetime, timedelta
 from urllib.parse import urlparse
 
 from django.conf import settings
@@ -46,28 +46,62 @@ def mark_success(
     state.last_success_at = now
     state.error_count = 0
     state.next_retry_at = None
+    # Read again: whatever refused it before has stopped refusing.
+    state.refused_since = state.last_refused_at = None
+    state.refusals = 0
+    fields = [
+        "last_checked_at",
+        "last_success_at",
+        "error_count",
+        "next_retry_at",
+        "refused_since",
+        "refusals",
+        "last_refused_at",
+        "updated_at",
+    ]
     if fingerprint is not None:
         state.content_fingerprint = fingerprint
-        state.save(
-            update_fields=[
-                "last_checked_at",
-                "last_success_at",
-                "error_count",
-                "next_retry_at",
-                "content_fingerprint",
-                "updated_at",
-            ]
-        )
-    else:
-        state.save(
-            update_fields=[
-                "last_checked_at",
-                "last_success_at",
-                "error_count",
-                "next_retry_at",
-                "updated_at",
-            ]
-        )
+        fields.append("content_fingerprint")
+    state.save(update_fields=fields)
+
+
+# A copy read as a member and refused to them is taken for gone only after this
+# many refusals, a day apart at least, the first of them this long ago.
+REFUSALS_BEFORE_GONE = 3
+REFUSAL_SPACING = timedelta(days=1)
+REFUSED_FOR = timedelta(days=7)
+
+
+def count_refusal(state: FediRemoteState, *, now: datetime | None = None) -> bool:
+    """Record that a copy read as a member was refused to them, and say whether it is gone.
+
+    A server answers the same for a post deleted and for one no longer shown to
+    that reader, so one refusal proves nothing: it is gone once it has been
+    refused ``REFUSALS_BEFORE_GONE`` times, counted at most once a day so that
+    an evening of page views counts once, over ``REFUSED_FOR`` at least.
+    """
+    now = now or timezone.now()
+    if state.refused_since is None:
+        state.refused_since = state.last_refused_at = now
+        state.refusals = 1
+    elif now - state.last_refused_at >= REFUSAL_SPACING:
+        state.last_refused_at = now
+        state.refusals += 1
+    state.last_checked_at = now
+    state.error_count = 0
+    state.next_retry_at = None
+    state.save(
+        update_fields=[
+            "refused_since",
+            "refusals",
+            "last_refused_at",
+            "last_checked_at",
+            "error_count",
+            "next_retry_at",
+            "updated_at",
+        ]
+    )
+    return state.refusals >= REFUSALS_BEFORE_GONE and now - state.refused_since >= REFUSED_FOR
 
 
 BACKOFF_BASE = getattr(settings, "FEDI_REMOTE_BACKOFF_BASE", 60)

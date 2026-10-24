@@ -183,17 +183,17 @@ def refresh_reply(iri: str, *, budget_remaining: float | None = None) -> FetchRe
         )
         return {"ok": True, "status": status, "not_modified": True}
 
-    if member is not None and status in (401, 403, 404):
+    refused = member is not None and status in (401, 403, 404)
+    if refused and not remote_state.count_refusal(state, now=now):
         # Refused to the member it was read as. A server says the same of an
         # answer deleted and of one no longer shown to them — they stopped
-        # following, or it was narrowed past them — so the copy stays: only a
-        # 410 or a Tombstone says it is gone.
-        remote_state.mark_success(state, now=now)
+        # following, or it was narrowed past them — so the copy stays until it
+        # has been refused long enough, or a 410 or a Tombstone says it is gone.
         log_evt("reply.refresh.withheld", reply_id=iri, host=state.host, status=status)
         return {"ok": True, "status": status, "reason": "withheld"}
 
     # Remote gone
-    if status in (404, 410):
+    if refused or status in (404, 410):
         if not reply.deleted_at:
             reply.deleted_at = now
             reply.save(update_fields=["deleted_at"])
