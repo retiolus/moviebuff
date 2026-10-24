@@ -14,7 +14,7 @@ from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from fedi.models import FediRemoteActivity, FediRemoteActor, FediReply
+from fedi.models import FediFollowing, FediRemoteActivity, FediRemoteActor, FediReply
 from fedi.services.threads import absorb_thread, ask_for_thread, thread_walked, thread_walking
 from fedi.tests.fakes import A_PUBLIC_ADDRESS
 
@@ -80,7 +80,7 @@ class FetchThreadTests(TestCase):
             ),
             patch(
                 "fedi.services.threads.fetch_ap_object",
-                side_effect=lambda address: fetched.get(address),
+                side_effect=lambda address, **kw: fetched.get(address),
             ),
             patch("fedi.answers.fetch_actor", return_value=actor_doc()),
         ):
@@ -163,7 +163,7 @@ class FetchThreadTests(TestCase):
             ),
             patch(
                 "fedi.services.threads.fetch_ap_object",
-                side_effect=lambda address: {
+                side_effect=lambda address, **kw: {
                     DEEPER: note(DEEPER, author=STRANGER, answers=ANSWER)
                 }.get(address),
             ),
@@ -370,3 +370,69 @@ class ThreadReachesTheReaderTests(TestCase):
             page = self.client.get(reverse("remote_note", args=[self.post.id])).content.decode()
 
         self.assertIn("1 reply", page)
+
+    def test_a_thread_under_a_post_for_followers_is_asked_as_the_member_it_is_for(self):
+        reader = get_user_model().objects.create_user(username="dave", password="pwd").fediactor
+        FediFollowing.objects.create(
+            actor=reader, remote_actor_id=PEER, state=FediFollowing.ACCEPTED
+        )
+        self.post.payload["object"]["to"] = [f"{PEER}/followers"]
+        self.post.save()
+        at_home = "https://peer.example/notes/an-answer"
+        asked = {}
+
+        def listing(collection, **kw):
+            asked[collection] = kw.get("signer")
+            return [at_home, ANSWER]
+
+        def fetching(address, **kw):
+            asked[address] = kw.get("signer")
+
+        with (
+            patch("fedi.services.threads.collection_items", side_effect=listing),
+            patch("fedi.services.threads.fetch_ap_object", side_effect=fetching),
+        ):
+            absorb_thread(POST)
+
+        self.assertEqual(asked[f"{POST}/replies"], reader)
+        self.assertEqual(asked[at_home], reader)
+        # Another server is asked as this one: it would learn who reads what here.
+        self.assertIsNone(asked[ANSWER])
+
+    def test_a_public_one_is_asked_as_the_server(self):
+        asked = {}
+
+        def listing(collection, **kw):
+            asked[collection] = kw.get("signer")
+            return []
+
+        with patch("fedi.services.threads.collection_items", side_effect=listing):
+            absorb_thread(POST)
+
+        self.assertIsNone(asked[f"{POST}/replies"])
+
+    def test_an_answer_handed_over_inside_its_create_keeps_its_audience(self):
+        reader = get_user_model().objects.create_user(username="dave", password="pwd").fediactor
+        FediFollowing.objects.create(
+            actor=reader, remote_actor_id=PEER, state=FediFollowing.ACCEPTED
+        )
+        self.post.payload["object"]["to"] = [f"{PEER}/followers"]
+        self.post.save()
+        at_home = "https://peer.example/notes/an-answer"
+        wrapped = {
+            "type": "Create",
+            "actor": PEER,
+            "to": [f"{PEER}/followers"],
+            "object": note(at_home, author=PEER, answers=POST),
+        }
+
+        with (
+            patch("fedi.services.threads.collection_items", return_value=[at_home]),
+            patch("fedi.services.threads.fetch_ap_object", return_value=wrapped),
+            patch("fedi.answers.fetch_actor", return_value=actor_doc(PEER, "bob", "Bob")),
+        ):
+            absorb_thread(POST)
+
+        kept = FediReply.objects.get(ap_id=at_home)
+        self.assertEqual(kept.audience, "followers")
+        self.assertFalse(FediReply.objects.readable_by(None).filter(pk=kept.pk).exists())

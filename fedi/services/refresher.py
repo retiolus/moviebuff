@@ -21,10 +21,10 @@ from fedi import remote_state
 from fedi.audience import carrying_addressing
 from fedi.models import FediRemoteState, FediReply
 from fedi.services.profiles import refresh_follower_records
+from fedi.services.readers import reading_again
 from fedi.services.replies import forget_notifications_of
 from fedi.sse import broadcast
 from fedi.utils import checked_addresses, normalize_ap_id, signed_get
-from fedi.utils_remote import refetchable
 from fedi.views import _sanitize_html
 from moviebuff.logs import log_evt
 
@@ -82,6 +82,7 @@ def _http_get_ap(
     etag: str | None = None,
     last_modified: str | None = None,
     timeout: float = 10.0,
+    signer=None,
 ) -> tuple[int, dict | None, requests.Response | None]:
     """GET an ActivityPub object. Returns (status, json_or_none, response).
 
@@ -107,7 +108,7 @@ def _http_get_ap(
         return 0, None, None
 
     try:
-        resp = signed_get(url, headers=headers, timeout=timeout, addresses=addresses)
+        resp = signed_get(url, headers=headers, timeout=timeout, addresses=addresses, signer=signer)
     except Exception as exc:  # pragma: no cover
         log_evt(
             "refresh.http.error",
@@ -142,7 +143,8 @@ def refresh_reply(iri: str, *, budget_remaining: float | None = None) -> FetchRe
         reply = FediReply.objects.get(ap_id=iri)
     except FediReply.DoesNotExist:
         return {"ok": False, "status": 404, "reason": "local-not-found"}
-    if not refetchable(reply):
+    readable, member = reading_again(reply)
+    if not readable:
         # Nothing to ask, so nothing left scheduled to ask it.
         FediRemoteState.objects.filter(ap_id=iri, kind=FediRemoteState.REPLY).delete()
         return {"ok": True, "status": 0, "reason": "not-refetchable"}
@@ -161,7 +163,7 @@ def refresh_reply(iri: str, *, budget_remaining: float | None = None) -> FetchRe
         budget_remaining=budget_remaining,
     )
     t0 = time.monotonic()
-    status, data, resp = _http_get_ap(iri, etag=etag, last_modified=lastmod)
+    status, data, resp = _http_get_ap(iri, etag=etag, last_modified=lastmod, signer=member)
 
     elapsed_ms = int((time.monotonic() - t0) * 1000)
     now = timezone.now()
@@ -180,6 +182,15 @@ def refresh_reply(iri: str, *, budget_remaining: float | None = None) -> FetchRe
             budget_remaining=budget_remaining,
         )
         return {"ok": True, "status": status, "not_modified": True}
+
+    if member is not None and status in (401, 403, 404):
+        # Refused to the member it was read as. A server says the same of an
+        # answer deleted and of one no longer shown to them — they stopped
+        # following, or it was narrowed past them — so the copy stays: only a
+        # 410 or a Tombstone says it is gone.
+        remote_state.mark_success(state, now=now)
+        log_evt("reply.refresh.withheld", reply_id=iri, host=state.host, status=status)
+        return {"ok": True, "status": status, "reason": "withheld"}
 
     # Remote gone
     if status in (404, 410):

@@ -17,6 +17,7 @@ import requests
 from django.conf import settings
 
 from fedi.audience import as_fetched
+from fedi.models import FediActor
 from fedi.utils import AP_ACCEPT, checked_addresses, signed_get
 from moviebuff.logs import log_evt
 
@@ -49,8 +50,14 @@ def _is_activitypub(response) -> bool:
     return any(p.startswith("profile=") and AS2_PROFILE in p for p in parts[1:])
 
 
-def fetch_page(url: str, *, reference_uri: str = "") -> dict | None:
-    """Fetch one collection page, or ``None`` when it cannot be trusted."""
+def fetch_page(
+    url: str, *, reference_uri: str = "", signer: FediActor | None = None
+) -> dict | None:
+    """Fetch one collection page, or ``None`` when it cannot be trusted.
+
+    Asked as ``signer`` when given — a member the collection is for — and as the
+    server otherwise.
+    """
     if not url or not url.startswith("https://"):
         return None
     if not _same_host(reference_uri, url):
@@ -70,7 +77,9 @@ def fetch_page(url: str, *, reference_uri: str = "") -> dict | None:
         "User-Agent": settings.ACTIVITYPUB_USER_AGENT,
     }
     try:
-        response = signed_get(url, headers=headers, timeout=TIMEOUT_S, addresses=addresses)
+        response = signed_get(
+            url, headers=headers, timeout=TIMEOUT_S, addresses=addresses, signer=signer
+        )
     except requests.RequestException as exc:
         log_evt("collection.fetch.error", url=url, error=str(exc))
         return None
@@ -131,27 +140,29 @@ def _named_only(page: dict) -> str:
     return address if isinstance(address, str) and address else ""
 
 
-def _first_page(collection_or_uri, *, reference_uri: str, start_url: str):
+def _first_page(collection_or_uri, *, reference_uri: str, start_url: str, signer=None):
     """Return the page a walk begins at, resuming mid-collection when asked."""
     if start_url:
-        return fetch_page(start_url, reference_uri=reference_uri)
+        return fetch_page(start_url, reference_uri=reference_uri, signer=signer)
     page = (
         collection_or_uri
         if isinstance(collection_or_uri, dict)
-        else fetch_page(collection_or_uri, reference_uri=reference_uri)
+        else fetch_page(collection_or_uri, reference_uri=reference_uri, signer=signer)
     )
     if not isinstance(page, dict):
         return None
     # Once, and under the same host and content-type checks as any other page.
     named = _named_only(page)
     if named:
-        page = fetch_page(named, reference_uri=reference_uri)
+        page = fetch_page(named, reference_uri=reference_uri, signer=signer)
         if not isinstance(page, dict):
             return None
     first = page.get("first")
     if not first:
         return page
-    return first if isinstance(first, dict) else fetch_page(first, reference_uri=reference_uri)
+    if isinstance(first, dict):
+        return first
+    return fetch_page(first, reference_uri=reference_uri, signer=signer)
 
 
 def collection_pages(
@@ -160,6 +171,7 @@ def collection_pages(
     reference_uri: str = "",
     max_pages: int = DEFAULT_MAX_PAGES,
     start_url: str = "",
+    signer: FediActor | None = None,
 ):
     """Yield ``(items, next_url)`` for each page of a collection, in order.
 
@@ -171,7 +183,9 @@ def collection_pages(
     to resume; the page is fetched under the same host and content-type checks
     as any other, because a stored cursor is still another server's URL.
     """
-    page = _first_page(collection_or_uri, reference_uri=reference_uri, start_url=start_url)
+    page = _first_page(
+        collection_or_uri, reference_uri=reference_uri, start_url=start_url, signer=signer
+    )
     seen_pages: set[str] = {start_url} if start_url else set()
     walked = 0
     while isinstance(page, dict) and walked < max_pages:
@@ -189,7 +203,7 @@ def collection_pages(
         if not following or walked >= max_pages:
             return
         seen_pages.add(following)
-        page = fetch_page(following, reference_uri=reference_uri)
+        page = fetch_page(following, reference_uri=reference_uri, signer=signer)
 
 
 def collection_items(
@@ -198,6 +212,7 @@ def collection_items(
     reference_uri: str = "",
     max_pages: int = DEFAULT_MAX_PAGES,
     max_items: int = DEFAULT_MAX_ITEMS,
+    signer: FediActor | None = None,
 ) -> list:
     """Return up to ``max_items`` entries from a collection, newest page first.
 
@@ -206,7 +221,7 @@ def collection_items(
     """
     items: list = []
     for entries, _following in collection_pages(
-        collection_or_uri, reference_uri=reference_uri, max_pages=max_pages
+        collection_or_uri, reference_uri=reference_uri, max_pages=max_pages, signer=signer
     ):
         items.extend(entries)
         if len(items) >= max_items:

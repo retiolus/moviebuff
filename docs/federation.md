@@ -200,12 +200,21 @@ followers-only ones to an accepted follower signing; never a direct one.
 
 Our own fetches are signed (`fedi.utils.signed_get`) over `(request-target)`,
 `host` and `date`, query included — asked again without it after a `401`, for
-servers that check the path alone — by the server's actor at `/actor`, whose
+servers that check the path alone — by a member when the fetch is for one, and
+otherwise by the server's actor at `/actor`, whose
 WebFinger name is the domain (`acct:moviebuff.social@moviebuff.social`), and
 which no account may take. WebFinger and NodeInfo are asked unsigned. A post
 that a signed fetch brings back naming nobody was handed to whoever signed, and
 is stored as theirs alone (`fedi.audience.as_fetched`), the way a post
 delivered blind is. `FEDI_SIGNED_FETCH_ENABLED=False` stops signing altogether.
+
+A fetch is made as a member only out of band, only of the server of the post's
+author, and only for a post kept to fewer than everyone that one of ours is for
+— always the same one: the earliest to follow its author, or the first it names
+(`fedi.services.readers`). That is the conversation under such a post, and a
+refresh of such an answer. The post an answer answers is asked as the server:
+which member it is for cannot be known before it is read, and asking as one
+anyway would tell another server who here reads what.
 
 A signed GET is checked against a key already held (`fedi.keys`), learned from a
 delivery that verified or from the actor document that publishes it, and never
@@ -253,9 +262,11 @@ and the tag pages, present on a title's page and in its thread.
   and the post its thread hangs from (`fedi.services.reactions.reply_cap`), and
   starts that wide.
 - An answer refreshed from its server keeps the addressing it arrived with
-  when the copy fetched names nobody. Only a peer's public answer is refreshed:
-  ours lives here, and one for fewer than everyone is refused to a fetch not
-  signed by one of its readers, a refusal that would read as a deletion.
+  when the copy fetched names nobody. Ours lives here and is never refreshed. A
+  peer's public answer is asked as the server; one for fewer than everyone as a
+  member it is for (`fedi.services.readers`), or not at all when none of ours
+  is. Refused to that member (`401`, `403`, `404`), it is kept — they may have
+  stopped following — and only a `410` or a `Tombstone` says it is gone.
 
 ## Verbs
 

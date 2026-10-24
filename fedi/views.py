@@ -120,6 +120,7 @@ from .models import (
 from .services.movies import ensure_movie_from_note
 from .services.notes import note_document
 from .services.reactions import NotOpenToAll, known_post, put_mark, take_mark
+from .services.readers import read_again
 from .services.remote_sync import actor_defaults, sync_is_due
 from .services.replies import AnswerTooWide, local_note_activity, post_reply, withdraw_reply
 from .services.standings import shelf_items
@@ -144,7 +145,6 @@ from .utils_remote import (
     is_local_iri,
     local_movie_id,
     local_movie_id_in,
-    refetchable,
 )
 
 PAGE_SIZE = 10
@@ -1963,7 +1963,8 @@ def _reply_tree(note_id: str, viewer=None) -> list:
         .select_related("parent_reply")
         .order_by("published", "id")
     )
-    schedule_revalidation([(r.ap_id, FediRemoteState.REPLY) for r in replies if refetchable(r)])
+    again = read_again(replies)
+    schedule_revalidation([(r.ap_id, FediRemoteState.REPLY) for r in replies if r.ap_id in again])
     # Counted for the whole thread at once, however deeply it nests.
     mark_replies(replies, viewer)
 

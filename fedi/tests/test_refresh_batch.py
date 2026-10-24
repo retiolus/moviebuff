@@ -82,7 +82,7 @@ class RefreshBatchTests(TestCase):
             ap_id=ap_id, kind=FediRemoteState.REPLY, host="example.com"
         )
 
-        def fake_get(url, etag=None, last_modified=None, timeout=10.0):
+        def fake_get(url, etag=None, last_modified=None, timeout=10.0, signer=None):
             return 429, None, DummyResp({"Retry-After": "120"})
 
         with patch.object(refresher, "_http_get_ap", fake_get):

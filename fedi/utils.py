@@ -495,6 +495,7 @@ def _follow_to_the_document(
     addresses: list[str],
     across_hosts: bool = False,
     signed: bool = True,
+    signer=None,
 ):
     """Dial ``url``, walk any redirect it answers, and return ``(response, url)``.
 
@@ -534,6 +535,7 @@ def _follow_to_the_document(
             stream=True,
             addresses=addresses,
             signed=signed,
+            signer=signer,
         )
         if response.status_code not in REDIRECT_STATUSES:
             return response, url
@@ -600,8 +602,11 @@ def is_public_https_url(url: str) -> bool:
     return bool(checked_addresses(url))
 
 
-def fetch_ap_object(url: str) -> dict | None:
+def fetch_ap_object(url: str, *, signer: FediActor | None = None) -> dict | None:
     """Fetch an ActivityStreams object a remote payload pointed at.
+
+    Asked as ``signer`` when given — a member the object is for — and as the
+    server otherwise.
 
     A redirect names a second address the check above never saw, so the chain is
     walked one hop at a time and each address checked in its turn — see
@@ -617,7 +622,7 @@ def fetch_ap_object(url: str) -> dict | None:
     }
     try:
         response, url = _follow_to_the_document(
-            url, headers=headers, timeout=FETCH_TIMEOUT_S, addresses=addresses
+            url, headers=headers, timeout=FETCH_TIMEOUT_S, addresses=addresses, signer=signer
         )
         # Read as a stream, so the connection stays ours until it is given back.
         # Left open it is not returned to the pool and not closed either, and a

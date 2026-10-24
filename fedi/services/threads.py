@@ -33,10 +33,12 @@ from django.core.cache import cache
 from moviebuff.logs import log_evt
 
 from ..answers import note_in, writer_of
+from ..audience import carrying_addressing
 from ..models import FediRemoteActivity, FediReply
 from ..utils import fetch_ap_object, normalize_ap_id
 from ..utils_remote import is_local_iri
 from .collections import collection_items
+from .readers import asked_as, member_it_is_for
 from .replies import keep_answer_in_thread
 
 # What one walk may drag in. Mastodon caps a single post at 500 answers and a
@@ -135,13 +137,20 @@ def absorb_thread(note_id: str) -> dict:
     if not queue:
         return read
 
+    # A post for fewer than everyone, and what answers it on its author's own
+    # server, is asked for as a member it is for — see fedi.services.readers.
+    member, author = _reader_under(note_id)
     seen = {note_id, *(address for address, _collection, _depth in queue)}
     while queue and read["asked"] < MAX_ANSWERS:
         under, collection, depth = queue.pop(0)
         if not collection or depth > MAX_DEPTH:
             continue
         for entry in collection_items(
-            collection, reference_uri=under, max_pages=MAX_PAGES, max_items=MAX_ANSWERS
+            collection,
+            reference_uri=under,
+            max_pages=MAX_PAGES,
+            max_items=MAX_ANSWERS,
+            signer=asked_as(member, author, under),
         ):
             if read["asked"] >= MAX_ANSWERS:
                 break
@@ -159,7 +168,7 @@ def absorb_thread(note_id: str) -> dict:
                 continue
 
             read["asked"] += 1
-            answer = _answer_at(address)
+            answer = _answer_at(address, signer=asked_as(member, author, address))
             if answer is None:
                 continue
             if _keep(answer, under):
@@ -196,15 +205,27 @@ def _held_note(note_id: str) -> dict | None:
     already on the page somebody just opened, and the address of its collection
     came with it.
     """
-    row = (
-        FediRemoteActivity.objects.filter(object_id=note_id, type__in=("Create", "Update"))
-        .order_by("-created_at")
-        .first()
-    )
+    row = _held_row(note_id)
     if row is None:
         return None
     note = (row.payload or {}).get("object")
     return note if isinstance(note, dict) else None
+
+
+def _held_row(note_id: str):
+    return (
+        FediRemoteActivity.objects.filter(object_id=note_id, type__in=("Create", "Update"))
+        .order_by("-created_at")
+        .first()
+    )
+
+
+def _reader_under(note_id: str):
+    """Return the member a peer's post is for and its author: who its thread is asked as."""
+    row = None if is_local_iri(note_id) else _held_row(note_id)
+    if row is None:
+        return None, ""
+    return member_it_is_for(row.audience, row.remote_actor_id, row.addressees), row.remote_actor_id
 
 
 def _address_of(entry) -> str:
@@ -213,7 +234,7 @@ def _address_of(entry) -> str:
     return normalize_ap_id(address) if isinstance(address, str) and address else ""
 
 
-def _answer_at(address: str) -> dict | None:
+def _answer_at(address: str, *, signer=None) -> dict | None:
     """Fetch one answer, whatever the collection said about it.
 
     Always fetched, never read out of the collection that named it. A thread
@@ -222,7 +243,10 @@ def _answer_at(address: str) -> dict | None:
     entry arriving with its body filled in is a claim about somebody else's
     post, not a copy of it.
     """
-    answer = note_in(fetch_ap_object(address))
+    document = fetch_ap_object(address, signer=signer)
+    # Taken out of a Create with the Create's addressing, as everywhere a note
+    # is: read bare, an answer for followers would be kept as public.
+    answer = carrying_addressing(document, note_in(document))
     if answer is None or normalize_ap_id(answer.get("id") or "") != address:
         log_evt("thread.answer.unreadable", object_id=address)
         return None

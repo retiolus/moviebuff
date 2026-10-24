@@ -16,7 +16,7 @@ reply stops being shown here.
 
 import importlib
 from datetime import timedelta
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from django.apps import apps
 from django.contrib.auth import get_user_model
@@ -25,7 +25,7 @@ from django.test import TestCase
 from django.utils import timezone
 
 from fedi import remote_state
-from fedi.models import FediFollower, FediRemoteState, FediReply
+from fedi.models import FediFollower, FediFollowing, FediRemoteState, FediReply
 from fedi.services import refresher
 from fedi.utils import normalize_ap_id
 
@@ -38,7 +38,7 @@ class DummyResp:
 
 
 def _fake_get(status, data=None, headers=None):
-    def inner(url, etag=None, last_modified=None, timeout=10.0):
+    def inner(url, etag=None, last_modified=None, timeout=10.0, signer=None):
         return status, data, DummyResp(headers or {})
 
     return inner
@@ -100,6 +100,10 @@ class RefreshReplyTransitionTests(TestCase):
         cache.clear()
 
     def test_an_edit_read_bare_keeps_the_addressing_the_answer_arrived_with(self):
+        reader = get_user_model().objects.create_user("reader", password="pwd")
+        FediFollowing.objects.create(
+            actor=reader.fediactor, remote_actor_id=REMOTE_ACTOR, state=FediFollowing.ACCEPTED
+        )
         followers = f"{REMOTE_ACTOR}/followers"
         reply = FediReply.objects.create(
             parent_note_id="https://example.com/notes/1",
@@ -109,10 +113,12 @@ class RefreshReplyTransitionTests(TestCase):
             raw={"id": "https://remote.example/notes/44", "type": "Note", "to": [followers]},
         )
         edited = {"id": reply.ap_id, "type": "Note", "content": "<p>edited</p>"}
+        fetch = Mock(side_effect=_fake_get(200, edited, {}))
 
-        with patch.object(refresher, "_http_get_ap", _fake_get(200, edited, {})):
+        with patch.object(refresher, "_http_get_ap", fetch):
             refresher.refresh_reply(reply.ap_id)
 
+        fetch.assert_called_once()
         reply.refresh_from_db()
         self.assertEqual(reply.audience, "followers")
 
