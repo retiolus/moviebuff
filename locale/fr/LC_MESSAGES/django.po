@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-24 16:29+0200\n"
+"POT-Creation-Date: 2026-10-24 23:09+0200\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -4225,6 +4225,17 @@ msgstr ""
 "les demandes encore en attente."
 
 #: users/templates/users/settings.html
+#, python-format
+msgid ""
+"This decides who may follow you, not who may read what you post: that is "
+"chosen on each mark, and by default in <a href=\"%(privacy_url)s\">Privacy</"
+"a>."
+msgstr ""
+"Ce réglage décide qui peut vous suivre, pas qui peut lire ce que vous "
+"publiez : cela se choisit sur chaque marque, et par défaut dans <a "
+"href=\"%(privacy_url)s\">Confidentialité</a>."
+
+#: users/templates/users/settings.html
 msgid "What leaves this server"
 msgstr "Ce qui sort de ce serveur"
 
@@ -4275,16 +4286,20 @@ msgid "Who can see what I mark, unless I say otherwise"
 msgstr "Qui voit ce que je marque, sauf si je précise autre chose"
 
 #: users/templates/users/settings.html
+#, python-format
 msgid ""
 "Used for what you mark in one tap, what you import and what your media "
-"server reports. Followers only is for the accounts you let in: turn on "
-"Approve new followers in Federation to choose them. Marks already made keep "
-"their own."
+"server reports. This decides who may read what you post, not who may follow "
+"you: to choose your followers, the accounts Followers only is for, turn on "
+"<a href=\"%(federation_url)s\">Approve new followers</a> in Federation. "
+"Marks already made keep their own."
 msgstr ""
 "Utilisé pour ce que vous marquez en un geste, ce que vous importez et ce que "
-"rapporte votre serveur multimédia. « Abonnés seulement » vaut pour les "
-"comptes que vous laissez entrer : activez « Approuver les nouveaux abonnés » "
-"dans Fédération pour les choisir. Les marques déjà faites gardent le leur."
+"rapporte votre serveur multimédia. Ce réglage décide qui peut lire ce que "
+"vous publiez, pas qui peut vous suivre : pour choisir vos abonnés, ceux pour "
+"qui est « Abonnés seulement », activez <a "
+"href=\"%(federation_url)s\">Approuver les nouveaux abonnés</a> dans "
+"Fédération. Les marques déjà faites gardent le leur."
 
 #: users/templates/users/user_profile.html
 msgid "Nothing logged yet."

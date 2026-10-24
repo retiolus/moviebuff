@@ -653,3 +653,12 @@ class TheFederationPanelSaysWhatItDecidesTests(TestCase):
 
         self.assertIn("What leaves this server", body)
         self.assertIn("None of these hides anything here", body)
+
+    def test_who_may_follow_and_who_may_read_each_point_at_the_other(self):
+        federation = self.client.get(reverse("settings"), {"tab": "federation"}).content.decode()
+        privacy = self.client.get(reverse("settings"), {"tab": "privacy"}).content.decode()
+
+        self.assertIn('href="/settings/?tab=privacy#id_default_visibility"', federation)
+        self.assertIn('id="id_default_visibility"', privacy)
+        self.assertIn('href="/settings/?tab=federation#id_approves_followers"', privacy)
+        self.assertIn('id="id_approves_followers"', federation)

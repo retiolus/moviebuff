@@ -97,6 +97,7 @@
 </form>
 
 {% elif tab == 'federation' %}
+{% url 'settings' as settings_url %}
 <form method="post">
   {% csrf_token %}
   <input type="hidden" name="tab" value="federation">
@@ -112,6 +113,10 @@
     <input class="form-check-input" type="checkbox" id="id_approves_followers" name="approves_followers" aria-describedby="approves_followers_help" {% if profile.approves_followers %}checked{% endif %}>
     <label class="form-check-label" for="id_approves_followers">{% translate "Approve new followers" %}</label>
     <p class="form-text mb-0" id="approves_followers_help">{% translate "Anyone who wants to follow you asks first, and you accept or refuse. Your current followers stay. Turning this off accepts every request still waiting." %}</p>
+    {% comment %}A "private account" elsewhere is two things here, and somebody
+    looking for one finds only the half on this tab: who may follow is this
+    switch, who may read is each mark's visibility.{% endcomment %}
+    <p class="form-text mb-0">{% blocktranslate with privacy_url=settings_url|add:"?tab=privacy#id_default_visibility" trimmed %}This decides who may follow you, not who may read what you post: that is chosen on each mark, and by default in <a href="{{ privacy_url }}">Privacy</a>.{% endblocktranslate %}</p>
   </div>
 
   {% comment %}Left switchable while broadcasting is off: a disabled box is not
@@ -126,7 +131,6 @@
     not: who may read a mark is its visibility, chosen on the mark and by
     default in Privacy. Somebody who cleared these boxes to be unseen would be
     left believing something the site never did.{% endcomment %}
-    {% url 'settings' as settings_url %}
     <p class="text-body-secondary small">{% blocktranslate with privacy_url=settings_url|add:"?tab=privacy" trimmed %}None of these hides anything here: who may read what you mark is set on each mark, and by default in <a href="{{ privacy_url }}">Privacy</a>. They decide only what is sent to other servers.{% endblocktranslate %}</p>
     {% if not profile.fedi_enabled %}
     <p class="text-body-secondary small">{% translate "Kept for when you switch posting back on." %}</p>
@@ -168,6 +172,7 @@
 {% include 'connections/components/settings_panel.html' %}
 
 {% else %}
+{% url 'settings' as settings_url %}
 <form method="post">
   {% csrf_token %}
   <input type="hidden" name="tab" value="privacy">
@@ -181,7 +186,7 @@
       <option value="{{ value }}"{% if value == profile.default_visibility %} selected{% endif %}>{{ label }}</option>
       {% endfor %}
     </select>
-    <p class="form-text" id="default_visibility_help">{% translate "Used for what you mark in one tap, what you import and what your media server reports. Followers only is for the accounts you let in: turn on Approve new followers in Federation to choose them. Marks already made keep their own." %}</p>
+    <p class="form-text" id="default_visibility_help">{% blocktranslate with federation_url=settings_url|add:"?tab=federation#id_approves_followers" trimmed %}Used for what you mark in one tap, what you import and what your media server reports. This decides who may read what you post, not who may follow you: to choose your followers, the accounts Followers only is for, turn on <a href="{{ federation_url }}">Approve new followers</a> in Federation. Marks already made keep their own.{% endblocktranslate %}</p>
   </div>
   <button type="submit" class="btn btn-primary">{% translate "Save" %}</button>
 </form>
