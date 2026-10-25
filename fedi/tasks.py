@@ -30,6 +30,7 @@ from .models import (
     FediFollowing,
     FediInboxActivity,
 )
+from .services.blocks import lift_block, record_block
 from .services.boosts import forget_boost, ingest_boost
 from .services.farewell import pick_up_the_stranded
 from .services.mentions import speaks_to
@@ -38,9 +39,7 @@ from .services.peer_reactions import forget_reaction, record_reaction
 from .services.profiles import (
     absorb_actor_update,
     forget_remote_actor,
-    lift_block,
     names_the_actor,
-    record_block,
 )
 from .services.remote_sync import delivered_blind, forget_remote_object, record_remote_activity
 from .services.replies import forget_reply, ingest_reply

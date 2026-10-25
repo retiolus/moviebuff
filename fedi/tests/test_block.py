@@ -8,7 +8,7 @@ from django.test import RequestFactory, TestCase, override_settings
 
 from fedi.actors.services import create_following
 from fedi.models import FediActivity, FediBlock, FediFollower, FediFollowing
-from fedi.services.profiles import blocks, lift_block, record_block
+from fedi.services.blocks import blocks, lift_block, record_block
 from fedi.tasks import process_inbox_activity
 from fedi.tests.fakes import A_SIGNATURE
 from fedi.views import inbox

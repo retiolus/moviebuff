@@ -34,7 +34,7 @@ def create_following(actor: FediActor, target_actor_id: str) -> FediFollowing | 
     already said it will carry nothing between the two, so sending the Follow
     would leave a request pending against an answer that is never coming.
     """
-    from fedi.services.profiles import blocks
+    from fedi.services.blocks import blocks
 
     if blocks(actor, target_actor_id):
         return None

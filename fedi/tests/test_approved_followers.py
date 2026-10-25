@@ -22,7 +22,7 @@ from fedi.models import (
     FediRemoteActor,
 )
 from fedi.selectors import approvals_of, follow_panel
-from fedi.services.profiles import record_block
+from fedi.services.blocks import record_block
 from fedi.services.remote_sync import actor_defaults
 from fedi.tasks import deliver_activity, process_inbox_activity
 from fedi.tests.fakes import A_SIGNATURE, actor_response, resolving_publicly
