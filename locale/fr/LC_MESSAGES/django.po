@@ -4123,6 +4123,33 @@ msgstr ""
 msgid "Marked as a spoiler by its author"
 msgstr "Signalé comme spoiler par son auteur"
 
+#: users/admin.py
+msgid "Accept"
+msgstr "Accepter"
+
+#: users/admin.py
+#, python-format
+msgid "%(name)s is taken now: that request was left as it is."
+msgstr "%(name)s est déjà pris : cette demande a été laissée telle quelle."
+
+#: users/admin.py
+#, python-format
+msgid "%(count)d account made."
+msgid_plural "%(count)d accounts made."
+msgstr[0] "%(count)d compte créé."
+msgstr[1] "%(count)d comptes créés."
+
+#: users/admin.py
+msgid "Turn down"
+msgstr "Refuser"
+
+#: users/admin.py
+#, python-format
+msgid "%(count)d request turned down."
+msgid_plural "%(count)d requests turned down."
+msgstr[0] "%(count)d demande refusée."
+msgstr[1] "%(count)d demandes refusées."
+
 #: users/forms.py
 msgid "Display name"
 msgstr "Nom affiché"
@@ -4173,6 +4200,18 @@ msgstr ""
 "Un nom Gravatar se compose de lettres, de chiffres, de points, de tirets et "
 "de tirets bas."
 
+#: users/forms.py
+msgid "Why do you want to join?"
+msgstr "Pourquoi voulez-vous nous rejoindre ?"
+
+#: users/forms.py
+msgid "A moderator reads this before accepting your account."
+msgstr "Un modérateur le lit avant d'accepter votre compte."
+
+#: users/forms.py
+msgid "Your account is waiting for a moderator to accept it."
+msgstr "Votre compte attend qu'un modérateur l'accepte."
+
 #: users/models.py
 msgid "Follow my device"
 msgstr "Suivre mon appareil"
@@ -4184,6 +4223,30 @@ msgstr "Clair"
 #: users/models.py
 msgid "Dark"
 msgstr "Sombre"
+
+#: users/models.py
+msgid "username"
+msgstr "nom d’utilisateur"
+
+#: users/models.py
+msgid "email address"
+msgstr "adresse e-mail"
+
+#: users/models.py
+msgid "why they want to join"
+msgstr "pourquoi la personne veut nous rejoindre"
+
+#: users/models.py
+msgid "asked on"
+msgstr "demandé le"
+
+#: users/models.py
+msgid "sign-up request"
+msgstr "demande d’inscription"
+
+#: users/models.py
+msgid "sign-up requests"
+msgstr "demandes d’inscription"
 
 #: users/templates/registration/password_change_done.html
 msgid "Password changed"
@@ -4357,9 +4420,31 @@ msgid "Create your account"
 msgstr "Créez votre compte"
 
 #: users/templates/users/register.html
+msgid ""
+"This server isn't taking new accounts. You can still follow its members from "
+"an account on any other server of the Fediverse."
+msgstr ""
+"Ce serveur n'accepte pas de nouveaux comptes. Vous pouvez tout de même "
+"suivre ses membres depuis un compte sur n'importe quel autre serveur du "
+"Fédivers."
+
+#: users/templates/users/register.html
 msgid "Join MovieBuff to track, rate, and share what you watch."
 msgstr ""
 "Rejoignez MovieBuff pour suivre, noter et partager ce que vous regardez."
+
+#: users/templates/users/register.html
+msgid ""
+"A moderator accepts each new account here. Once yours is accepted, you sign "
+"in with the name and password you choose below."
+msgstr ""
+"Ici, un modérateur accepte chaque nouveau compte. Une fois le vôtre accepté, "
+"vous vous connectez avec le nom et le mot de passe que vous choisissez ci-"
+"dessous."
+
+#: users/templates/users/register.html
+msgid "Ask for an account"
+msgstr "Demander un compte"
 
 #: users/templates/users/register.html
 msgid "Create account"
@@ -4657,6 +4742,18 @@ msgstr "Rien dans votre liste à voir."
 #, python-format
 msgid "@%(name)s has nothing on their watchlist."
 msgstr "@%(name)s n’a rien dans sa liste à voir."
+
+#: users/views.py
+msgid "That is a lot of sign-ups from one place in an hour. Try again later."
+msgstr ""
+"Cela fait beaucoup d’inscriptions depuis un même endroit en une heure. "
+"Réessayez plus tard."
+
+#: users/views.py
+msgid "Thank you. You can sign in as soon as a moderator accepts your account."
+msgstr ""
+"Merci. Vous pourrez vous connecter dès qu'un modérateur aura accepté votre "
+"compte."
 
 #: users/views.py
 msgid "Activity deleted and federated."

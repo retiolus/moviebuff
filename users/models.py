@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 import requests
 from django.conf import settings
 from django.db import models
@@ -30,6 +32,37 @@ class Appearance(models.TextChoices):
     AUTO = "auto", _("Follow my device")
     LIGHT = "light", _("Light")
     DARK = "dark", _("Dark")
+
+
+# How much an applicant may say about why they want to join: a few lines for a
+# moderator to read, not a letter.
+SIGN_UP_NOTE_MAX = 500
+# How long a sign-up nobody answers is kept (see users.services.expire_sign_ups).
+SIGN_UP_KEPT_FOR = timedelta(days=30)
+
+
+class SignUpRequest(models.Model):
+    """An account asked for and not made yet, waiting for a moderator.
+
+    Nothing of it exists outside this row — no member, no profile, no actor — so
+    an account that is never accepted was never findable from anywhere. The
+    password is kept the way Django keeps one, hashed, and becomes the member's
+    when the account is made.
+    """
+
+    username = models.CharField(_("username"), max_length=150, unique=True)
+    email = models.EmailField(_("email address"))
+    password = models.CharField(max_length=128)
+    note = models.TextField(_("why they want to join"), max_length=SIGN_UP_NOTE_MAX, blank=True)
+    created_at = models.DateTimeField(_("asked on"), auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+        verbose_name = _("sign-up request")
+        verbose_name_plural = _("sign-up requests")
+
+    def __str__(self) -> str:
+        return self.username
 
 
 class UserProfile(models.Model):

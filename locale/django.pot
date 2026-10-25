@@ -3896,6 +3896,33 @@ msgstr ""
 msgid "Marked as a spoiler by its author"
 msgstr ""
 
+#: users/admin.py
+msgid "Accept"
+msgstr ""
+
+#: users/admin.py
+#, python-format
+msgid "%(name)s is taken now: that request was left as it is."
+msgstr ""
+
+#: users/admin.py
+#, python-format
+msgid "%(count)d account made."
+msgid_plural "%(count)d accounts made."
+msgstr[0] ""
+msgstr[1] ""
+
+#: users/admin.py
+msgid "Turn down"
+msgstr ""
+
+#: users/admin.py
+#, python-format
+msgid "%(count)d request turned down."
+msgid_plural "%(count)d requests turned down."
+msgstr[0] ""
+msgstr[1] ""
+
 #: users/forms.py
 msgid "Display name"
 msgstr ""
@@ -3939,6 +3966,18 @@ msgid ""
 "A Gravatar name is made of letters, digits, dots, dashes and underscores."
 msgstr ""
 
+#: users/forms.py
+msgid "Why do you want to join?"
+msgstr ""
+
+#: users/forms.py
+msgid "A moderator reads this before accepting your account."
+msgstr ""
+
+#: users/forms.py
+msgid "Your account is waiting for a moderator to accept it."
+msgstr ""
+
 #: users/models.py
 msgid "Follow my device"
 msgstr ""
@@ -3949,6 +3988,30 @@ msgstr ""
 
 #: users/models.py
 msgid "Dark"
+msgstr ""
+
+#: users/models.py
+msgid "username"
+msgstr ""
+
+#: users/models.py
+msgid "email address"
+msgstr ""
+
+#: users/models.py
+msgid "why they want to join"
+msgstr ""
+
+#: users/models.py
+msgid "asked on"
+msgstr ""
+
+#: users/models.py
+msgid "sign-up request"
+msgstr ""
+
+#: users/models.py
+msgid "sign-up requests"
 msgstr ""
 
 #: users/templates/registration/password_change_done.html
@@ -4108,7 +4171,23 @@ msgid "Create your account"
 msgstr ""
 
 #: users/templates/users/register.html
+msgid ""
+"This server isn't taking new accounts. You can still follow its members from "
+"an account on any other server of the Fediverse."
+msgstr ""
+
+#: users/templates/users/register.html
 msgid "Join MovieBuff to track, rate, and share what you watch."
+msgstr ""
+
+#: users/templates/users/register.html
+msgid ""
+"A moderator accepts each new account here. Once yours is accepted, you sign "
+"in with the name and password you choose below."
+msgstr ""
+
+#: users/templates/users/register.html
+msgid "Ask for an account"
 msgstr ""
 
 #: users/templates/users/register.html
@@ -4367,6 +4446,14 @@ msgstr ""
 #: users/templates/users/user_profile.html
 #, python-format
 msgid "@%(name)s has nothing on their watchlist."
+msgstr ""
+
+#: users/views.py
+msgid "That is a lot of sign-ups from one place in an hour. Try again later."
+msgstr ""
+
+#: users/views.py
+msgid "Thank you. You can sign in as soon as a moderator accepts your account."
 msgstr ""
 
 #: users/views.py

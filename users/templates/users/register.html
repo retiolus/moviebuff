@@ -10,7 +10,13 @@
       <div class="card shadow-sm">
         <div class="card-body p-4">
           <h1 id="register-title" class="h4 mb-3">{% translate "Create your account" %}</h1>
+          {% if closed %}
+          <p class="mb-0">{% translate "This server isn't taking new accounts. You can still follow its members from an account on any other server of the Fediverse." %}</p>
+          {% else %}
           <p class="text-muted small mb-4">{% blocktranslate trimmed %}Join MovieBuff to track, rate, and share what you watch.{% endblocktranslate %}</p>
+          {% if approval %}
+          <p class="small mb-4">{% translate "A moderator accepts each new account here. Once yours is accepted, you sign in with the name and password you choose below." %}</p>
+          {% endif %}
 
           {% if form.non_field_errors %}
             <div class="alert alert-danger" role="alert">
@@ -37,9 +43,10 @@
             {% endfor %}
 
             <div class="d-grid gap-2">
-              <button type="submit" class="btn btn-primary">{% translate "Create account" %}</button>
+              <button type="submit" class="btn btn-primary">{% if approval %}{% translate "Ask for an account" %}{% else %}{% translate "Create account" %}{% endif %}</button>
             </div>
           </form>
+          {% endif %}
 
           <hr class="my-4">
           <p class="mb-0 small">Already have an account?

@@ -7,7 +7,8 @@ from django.utils.translation import gettext_lazy as _
 
 from fedi.models import FediInstanceActor
 
-from .models import UserProfile
+from .models import SIGN_UP_NOTE_MAX, SignUpRequest, UserProfile
+from .selectors import waiting
 
 # What a Gravatar name may be made of. The value is pasted straight into the
 # path of the address the picture is fetched from, so a slash or a pair of dots
@@ -81,6 +82,13 @@ class DefaultVisibilityForm(forms.ModelForm):
 
 class RegisterForm(UserCreationForm):
     email = forms.EmailField(required=True)
+    note = forms.CharField(
+        label=_("Why do you want to join?"),
+        help_text=_("A moderator reads this before accepting your account."),
+        max_length=SIGN_UP_NOTE_MAX,
+        required=False,
+        widget=forms.Textarea(attrs={"rows": 3}),
+    )
 
     # Django's own, which reads the name through UsernameField: normalised to
     # NFKC, so a name spelled in other characters cannot sit beside the same one.
@@ -94,14 +102,21 @@ class RegisterForm(UserCreationForm):
         # fedi.models.FediInstanceActor): a member holding it would be found as
         # the server, and the server as them — however it is spelled.
         spelled = (username or "").casefold()
-        if username and spelled == FediInstanceActor.username():
+        # A name somebody has asked for and is waiting on is not free either.
+        taken = spelled == FediInstanceActor.username() or (
+            username and SignUpRequest.objects.filter(username__iexact=username).exists()
+        )
+        if username and taken:
             raise forms.ValidationError(
                 User._meta.get_field("username").error_messages["unique"], code="unique"
             )
         return username
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, asks_why: bool = False, **kwargs):
+        """``asks_why`` on a server where a moderator accepts each account."""
         super().__init__(*args, **kwargs)
+        if not asks_why:
+            del self.fields["note"]
         # Apply Bootstrap classes to widgets
         for field in self.fields.values():
             css = field.widget.attrs.get("class", "")
@@ -112,6 +127,18 @@ class RegisterForm(UserCreationForm):
 
 
 class LoginForm(AuthenticationForm):
+    def clean(self):
+        try:
+            return super().clean()
+        except forms.ValidationError:
+            # Only with the right password: a stranger typing the name learns
+            # nothing they would not learn from a wrong one.
+            if waiting(self.cleaned_data.get("username"), self.cleaned_data.get("password")):
+                raise forms.ValidationError(
+                    _("Your account is waiting for a moderator to accept it."), code="waiting"
+                ) from None
+            raise
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         # Apply Bootstrap classes to widgets

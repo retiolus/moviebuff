@@ -138,11 +138,12 @@ class NodeInfoTests(TestCase):
         self.assertTrue(data["metadata"]["nodeName"])
         self.assertTrue(data["metadata"]["nodeDescription"])
 
-    @override_settings(NODEINFO_OPEN_REGISTRATIONS=False)
     def test_open_registrations_follows_the_setting(self):
         rf = RequestFactory()
-        data = json.loads(nodeinfo_2_1(rf.get("/nodeinfo/2.1")).content)
-        self.assertFalse(data["openRegistrations"])
+        for mode, said in (("open", True), ("approval", True), ("closed", False)):
+            with self.subTest(mode=mode), override_settings(REGISTRATION_MODE=mode):
+                data = json.loads(nodeinfo_2_1(rf.get("/nodeinfo/2.1")).content)
+                self.assertIs(data["openRegistrations"], said)
 
 
 class MovieBuffHostTests(TestCase):

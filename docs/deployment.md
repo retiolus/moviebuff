@@ -110,8 +110,8 @@ its signature is verified. Stop it and the site keeps serving pages while
 federation stops dead, without an error anywhere: rows pile up in
 `fedi_fedidelivery` and `fedi_fediinboxactivity` and nothing is logged.
 
-**Run `celery beat` too.** One thing here is on a clock rather than on a
-trigger, and it is the only thing standing behind an actor deletion:
+**Run `celery beat` too.** Two things here are on a clock rather than on a
+trigger, and one of them is the only thing standing behind an actor deletion:
 
 ```bash
 venv/bin/celery -A moviebuff beat -l info -s /home/moviebuff/celerybeat-schedule
@@ -122,7 +122,9 @@ directory, `After=redis-server.service` — or, on a single-node install, by add
 `-B` to the worker's command line and running no extra unit. Exactly one beat may
 run at a time: two of them tick the same schedule twice.
 
-What it carries is the sweep in `fedi.tasks.sweep_farewells`, every ten minutes.
+What it carries is the sweep in `fedi.tasks.sweep_farewells`, every ten minutes,
+and once a day `users.tasks.expire_unanswered_sign_ups`, which drops the
+sign-ups no moderator answered in thirty days.
 When a member is erased, the `Delete` that tells other servers is signed in
 advance and queued once, because the key that signs it is destroyed with the
 account — and a queued task is a message a broker can lose. Without beat, a
@@ -170,9 +172,10 @@ written both ways, since a server bound to `localhost` rather than to
 `127.0.0.1` is reached over either. Entries are addresses or CIDR networks; a
 host name is refused rather than resolved, and so is `0.0.0.0/0`. It is empty by
 default, and **while it is empty every visitor shares one rate-limit counter**:
-searches, link lookups, rating fetches, claim attempts and inbox deliveries are
-all counted against the proxy's own address, so one busy caller throttles the
-site for a minute and thirty deliveries a minute is the whole of federation.
+searches, link lookups, rating fetches, claim attempts, inbox deliveries and
+sign-ups are all counted against the proxy's own address, so one busy caller
+throttles the site for a minute, thirty deliveries a minute is the whole of
+federation, and five sign-ups an hour is the whole server's.
 Nothing is read from a header unless the request itself arrived from an address
 on the list, so a request that reached this application from anywhere else is
 counted as itself and its header is never read — which is why the sample
@@ -237,7 +240,11 @@ venv/bin/python manage.py fetch_frontend_assets
 venv/bin/python manage.py collectstatic --noinput
 venv/bin/python manage.py compilemessages
 sudo systemctl restart moviebuff moviebuff-worker
+sudo systemctl restart moviebuff-beat   # when beat runs as its own unit
 ```
+
+Beat reads its schedule once, when it starts: a release that adds an entry to
+`CELERY_BEAT_SCHEDULE` runs it only once beat has been restarted.
 
 Once, after the release that brings `fedi.0057`: learn the keys of the followers
 already there, so their servers can read posts for followers by a signed GET
@@ -289,9 +296,12 @@ curl -s https://<host>/jellyfin/MovieBuff_<version>.zip | md5sum
 
 ## 8. Maintenance
 
-The beat schedule holds one entry, the farewell sweep of §4, and nothing else
-here runs on a timer of its own. The same sweep can be run by hand — after a
-worker was down, say, or to see what is waiting:
+The beat schedule holds two entries, the farewell sweep and the expiry of
+unanswered sign-ups of §4, and nothing else here runs on a timer of its own.
+Without beat, unanswered sign-ups are never dropped: each keeps its name taken
+and its applicant's address until a moderator answers it in the admin. The
+farewell sweep can also be run by hand — after a worker was down, say, or to see
+what is waiting:
 
 ```bash
 venv/bin/python manage.py sweep_farewells --dry-run

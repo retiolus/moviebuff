@@ -6,6 +6,8 @@ from django.contrib import messages
 from django.contrib.auth import logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
+from django.core.exceptions import ValidationError
+from django.db import IntegrityError, transaction
 from django.db.models import Count
 from django.http import (
     Http404,
@@ -74,6 +76,7 @@ from moviebuff.shelves import (
     watching_cards,
     watchlist_cards,
 )
+from moviebuff.throttle import client_address, within_budget
 from moviebuff.visibility import narrowed, visible_to
 from movies.models import Movie, Watchlist
 from movies.selectors import watched_movies
@@ -81,6 +84,7 @@ from tv.selectors import watched_shows, watching_shows, watchlist_shows
 
 from .forms import DefaultVisibilityForm, ProfileForm, RegisterForm
 from .models import Appearance, UserProfile, get_or_create_profile
+from .services import ask_to_join
 
 
 def home(request):
@@ -333,15 +337,50 @@ def search_profiles(request, query=None):
     )
 
 
+# Sign-ups one address may send in an hour: a household signing up together, and
+# far short of a script reserving every name worth having.
+SIGN_UPS_PER_HOUR = 5
+
+
 def register(request):
-    if request.method == "POST":
-        form = RegisterForm(request.POST)
-        if form.is_valid():
+    """Make an account, ask a moderator for one, or say that nobody can, per the server's mode."""
+    mode = settings.REGISTRATION_MODE
+    if mode == "closed":
+        return render(request, "users/register.html", {"closed": True})
+    approval = mode == "approval"
+    form = RegisterForm(request.POST or None, asks_why=approval)
+    if request.method == "POST" and form.is_valid():
+        if not within_budget(
+            "users:sign-up", client_address(request), SIGN_UPS_PER_HOUR, window=3600
+        ):
+            messages.error(
+                request, _("That is a lot of sign-ups from one place in an hour. Try again later.")
+            )
+            context = {"form": form, "approval": approval}
+            return render(request, "users/register.html", context, status=429)
+        if not approval:
             form.save()
             return redirect("login")
-    else:
-        form = RegisterForm()
-    return render(request, "users/register.html", {"form": form})
+        try:
+            with transaction.atomic():
+                ask_to_join(
+                    username=form.cleaned_data["username"],
+                    email=form.cleaned_data["email"],
+                    raw_password=form.cleaned_data["password1"],
+                    note=form.cleaned_data["note"],
+                )
+        except (ValidationError, IntegrityError) as err:
+            # Asked for by another request between the form's check and this one.
+            if isinstance(err, ValidationError) and "username" not in err.message_dict:
+                raise
+            form.add_error("username", User._meta.get_field("username").error_messages["unique"])
+            return render(request, "users/register.html", {"form": form, "approval": approval})
+        messages.success(
+            request,
+            _("Thank you. You can sign in as soon as a moderator accepts your account."),
+        )
+        return redirect("login")
+    return render(request, "users/register.html", {"form": form, "approval": approval})
 
 
 @login_required

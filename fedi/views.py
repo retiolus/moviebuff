@@ -987,7 +987,7 @@ def _nodeinfo_document(version):
         # node legible to every other reader.
         "protocols": ["activitypub", "neodb"],
         "services": {"inbound": [], "outbound": []},
-        "openRegistrations": settings.NODEINFO_OPEN_REGISTRATIONS,
+        "openRegistrations": settings.REGISTRATION_MODE != "closed",
         "usage": {
             "users": {
                 "total": User.objects.count(),

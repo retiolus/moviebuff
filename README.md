@@ -170,6 +170,13 @@ ordinary post — it travels, and it stays yours.
   and touching the lit entry of the bottom bar scrolls back to the top. Pages
   and tabs slide or fade on a touch screen only; with a mouse they open at once.
 - **English and French**, chosen per account.
+- **Sign-ups the server chooses.** `REGISTRATION_MODE` is `open`, `approval`
+  (the default: an applicant says why they want to join, and the account is made
+  only when a moderator accepts it in Django admin › Sign-up requests) or
+  `closed`; NodeInfo's `openRegistrations` says the same. One address sends five
+  sign-ups an hour at most (see `TRUSTED_PROXIES` in
+  [docs/deployment.md](docs/deployment.md), or every visitor is one address), and
+  a request nobody answers is dropped after thirty days, its name free again.
 - **Light or dark**, chosen per account or following the device, and every
   colour, corner and shadow read from one theme file another look can replace
   — see [docs/theming.md](docs/theming.md).

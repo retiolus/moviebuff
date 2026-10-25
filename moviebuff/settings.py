@@ -411,7 +411,13 @@ NODEINFO_NODE_DESCRIPTION = env(
     "NODEINFO_NODE_DESCRIPTION",
     default="A federated social network for film and TV lovers.",
 )
-NODEINFO_OPEN_REGISTRATIONS = env.bool("NODEINFO_OPEN_REGISTRATIONS", default=True)
+# Who may make an account: anybody ("open"), anybody a moderator then accepts
+# ("approval"), or nobody ("closed"). Read by the sign-up page and by NodeInfo,
+# which says it is open unless it is closed, as Mastodon does.
+REGISTRATION_MODES = ("open", "approval", "closed")
+REGISTRATION_MODE = env.str("REGISTRATION_MODE", default="approval")
+if REGISTRATION_MODE not in REGISTRATION_MODES:
+    raise ImproperlyConfigured(f"REGISTRATION_MODE must be one of {', '.join(REGISTRATION_MODES)}")
 FEDI_INBOX_MAX_BODY = env.int("FEDI_INBOX_MAX_BODY", default=64 * 1024)
 FEDI_INBOX_RATELIMIT = env.int("FEDI_INBOX_RATELIMIT", default=30)
 # Signed GETs per minute from one address: what a peer reading its followers' posts spends.
@@ -450,15 +456,20 @@ else:
 
 CELERY_TASK_ALWAYS_EAGER = env.bool("CELERY_TASK_ALWAYS_EAGER", default=DJANGO_ENV == "test")
 
-# The one thing here that runs on a clock, and it needs `celery beat` beside the
-# worker to run at all — see docs/deployment.md §4. A farewell is carried by a
-# single retry chain, so a broker that drops the message strands a `Delete`
-# nobody will ever be told about; this is what comes back for it. Ten minutes is
-# well inside the hour a farewell's signature stays good for, and a tick over
-# nothing reads a table that is empty except while an erasure is in flight.
+# What runs on a clock, which needs `celery beat` beside the worker to run at
+# all — see docs/deployment.md §4. A farewell is carried by a single retry
+# chain, so a broker that drops the message strands a `Delete` nobody will ever
+# be told about; the sweep is what comes back for it. Ten minutes is well inside
+# the hour a farewell's signature stays good for, and a tick over nothing reads
+# a table that is empty except while an erasure is in flight. Unanswered
+# sign-ups are a matter of days, so once a day is plenty.
 CELERY_BEAT_SCHEDULE = {
     "sweep-farewells": {
         "task": "fedi.tasks.sweep_farewells",
         "schedule": 600,
+    },
+    "expire-sign-ups": {
+        "task": "users.tasks.expire_unanswered_sign_ups",
+        "schedule": 24 * 3600,
     },
 }

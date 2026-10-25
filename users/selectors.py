@@ -6,10 +6,13 @@ from urllib.parse import urlparse
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.contrib.auth.hashers import check_password, make_password
 from django.db.models import Q
 from django.urls import reverse
 
 from fedi.models import FediRemoteActor
+
+from .models import SignUpRequest
 
 # How short a search can be before it stops naming anyone in particular: two
 # letters match half the members of a server.
@@ -67,3 +70,19 @@ def accounts_named(words, *, limit=3) -> list[dict]:
             for actor in elsewhere
         ]
     return found
+
+
+def waiting(username: str, raw_password: str) -> bool:
+    """Whether that name and password are a sign-up no moderator has answered yet.
+
+    Asked only once signing in has failed, and only with the password: whether a
+    name is waiting is nobody's business but its applicant's.
+    """
+    # Several, when two spellings of one name were asked for at the same moment.
+    asked = list(SignUpRequest.objects.filter(username__iexact=username or ""))
+    if not asked:
+        # Hashed all the same: a sign-in that takes longer for a waiting name than
+        # for any other would tell a stranger which names are waiting.
+        make_password(raw_password or "")
+        return False
+    return any(check_password(raw_password or "", request.password) for request in asked)
