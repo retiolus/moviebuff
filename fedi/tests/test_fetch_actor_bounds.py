@@ -1,4 +1,7 @@
-"""The address of a signer comes out of a header, so fetching it is bounded."""
+"""The address of a signer comes out of a header, so fetching it is bounded.
+
+What answers there speaks for its host, so it has to be served as an actor too.
+"""
 
 import socket
 from unittest.mock import Mock, patch
@@ -21,7 +24,9 @@ class FetchActorBoundsTests(TestCase):
 
     def test_a_public_peer_is_read(self):
         with resolving_publicly(), patch("fedi.utils.dialling.get") as get:
-            get.return_value = actor_response({"id": PEER, "inbox": f"{PEER}/inbox"})
+            get.return_value = actor_response(
+                {"id": PEER, "type": "Person", "inbox": f"{PEER}/inbox"}
+            )
 
             self.assertEqual(fetch_actor(PEER)["inbox"], f"{PEER}/inbox")
 
@@ -57,7 +62,7 @@ class FetchActorBoundsTests(TestCase):
         with resolving_publicly(), patch("fedi.utils.dialling.get") as get:
             get.side_effect = [
                 a_redirect_to("/users/bob/"),
-                actor_response({"id": moved, "inbox": f"{moved}inbox"}),
+                actor_response({"id": moved, "type": "Person", "inbox": f"{moved}inbox"}),
             ]
 
             self.assertEqual(fetch_actor(PEER)["inbox"], f"{moved}inbox")
@@ -71,7 +76,7 @@ class FetchActorBoundsTests(TestCase):
         with resolving_publicly(), patch("fedi.utils.dialling.get") as get:
             get.side_effect = [
                 a_redirect_to("https://elsewhere.example/users/bob"),
-                actor_response({"id": PEER, "inbox": f"{PEER}/inbox"}),
+                actor_response({"id": PEER, "type": "Person", "inbox": f"{PEER}/inbox"}),
             ]
 
             with self.assertRaises(HttpSignatureError):
@@ -83,7 +88,7 @@ class FetchActorBoundsTests(TestCase):
         with resolving_publicly(), patch("fedi.utils.dialling.get") as get:
             get.side_effect = [
                 a_redirect_to("http://peer.example/users/bob/"),
-                actor_response({"id": PEER}),
+                actor_response({"id": PEER, "type": "Person"}),
             ]
 
             with self.assertRaises(HttpSignatureError):
@@ -105,7 +110,7 @@ class FetchActorBoundsTests(TestCase):
             get.side_effect = [
                 a_redirect_to("/users/bob/"),
                 a_redirect_to("/users/bob"),
-                actor_response({"id": PEER}),
+                actor_response({"id": PEER, "type": "Person"}),
             ]
 
             with self.assertRaises(HttpSignatureError):
@@ -116,6 +121,7 @@ class FetchActorBoundsTests(TestCase):
     def test_an_answer_that_never_ends_is_cut_off(self):
         endless = Mock()
         endless.status_code = 200
+        endless.headers = {"Content-Type": "application/activity+json"}
         endless.raise_for_status.return_value = None
         endless.raw.read.return_value = b"x" * (FETCH_MAX_BYTES + 1)
         with resolving_publicly(), patch("fedi.utils.dialling.get") as get:
@@ -130,3 +136,61 @@ class FetchActorBoundsTests(TestCase):
 
             with self.assertRaises(HttpSignatureError):
                 fetch_actor(PEER)
+
+    def served_as(self, content_type, document):
+        response = actor_response(document)
+        response.headers = {"Content-Type": content_type}
+        return response
+
+    def test_an_actor_served_as_activitystreams_is_read(self):
+        actor = {"id": PEER, "type": "Service", "inbox": f"{PEER}/inbox"}
+        for content_type in (
+            "application/activity+json; charset=utf-8",
+            'application/ld+json; profile="https://www.w3.org/ns/activitystreams"',
+        ):
+            with (
+                self.subTest(content_type=content_type),
+                resolving_publicly(),
+                patch("fedi.utils.dialling.get") as get,
+            ):
+                get.return_value = self.served_as(content_type, actor)
+
+                self.assertEqual(fetch_actor(PEER)["inbox"], f"{PEER}/inbox")
+
+    def test_json_not_served_as_activitystreams_does_not_speak_for_its_host(self):
+        # What a server hands back for a file one of its users uploaded.
+        actor = {"id": PEER, "type": "Person", "inbox": f"{PEER}/inbox"}
+        for content_type in ("application/json", "application/ld+json", "text/plain", ""):
+            with (
+                self.subTest(content_type=content_type),
+                resolving_publicly(),
+                patch("fedi.utils.dialling.get") as get,
+            ):
+                get.return_value = self.served_as(content_type, actor)
+
+                with self.assertRaises(HttpSignatureError):
+                    fetch_actor(PEER)
+
+                get.return_value.raw.read.assert_not_called()
+
+    def test_a_document_that_is_not_an_actor_does_not_speak_for_its_host(self):
+        for kind in ("Note", "Key", None, ["Note", "Image"]):
+            document = {"id": PEER, "inbox": f"{PEER}/inbox"}
+            if kind is not None:
+                document["type"] = kind
+            with (
+                self.subTest(kind=kind),
+                resolving_publicly(),
+                patch("fedi.utils.dialling.get") as get,
+            ):
+                get.return_value = actor_response(document)
+
+                with self.assertRaises(HttpSignatureError):
+                    fetch_actor(PEER)
+
+    def test_an_actor_that_says_it_is_more_than_one_thing_is_still_read(self):
+        actor = {"id": PEER, "type": ["Person", "https://example.org/ns#Critic"]}
+        with resolving_publicly(), patch("fedi.utils.dialling.get") as get:
+            get.return_value = actor_response(actor)
+
+            self.assertEqual(fetch_actor(PEER)["id"], PEER)

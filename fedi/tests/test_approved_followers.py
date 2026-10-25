@@ -59,7 +59,12 @@ class ARemoteFollowerAsksTests(TestCase):
             patch("fedi.tasks.deliver_activity.delay"),
         ):
             fetched.return_value = actor_response(
-                {"id": BOB, "preferredUsername": "bob", "inbox": "https://remote.example/inbox"}
+                {
+                    "id": BOB,
+                    "type": "Person",
+                    "preferredUsername": "bob",
+                    "inbox": "https://remote.example/inbox",
+                }
             )
             verified.return_value = ({"id": BOB}, f"{BOB}#main-key")
             process_inbox_activity(record.id)

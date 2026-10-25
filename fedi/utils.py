@@ -726,12 +726,33 @@ def webfinger_document(host: str, resource: str, *, timeout: float = 10.0) -> tu
     return status, document if isinstance(document, dict) else {}
 
 
+# What an account can call itself (ActivityStreams 2.0 Vocabulary §2, Actor
+# Types). Anything else is an object, however it came to be read as an account.
+ACTOR_TYPES = frozenset({"Person", "Service", "Group", "Organization", "Application"})
+
+
+def is_actor_type(kind: object) -> bool:
+    """Return whether an object's ``type`` makes it an actor.
+
+    JSON-LD lets ``type`` be a list, and one that names an actor type among
+    others is still an actor.
+    """
+    kinds = kind if isinstance(kind, list) else [kind]
+    return any(isinstance(each, str) and each in ACTOR_TYPES for each in kinds)
+
+
 def fetch_actor(actor_id: str) -> dict:
     """Fetch a remote actor and return its JSON data.
 
     The address is one a stranger put in the ``keyId`` of a header, so it is
     checked and the answer is bounded exactly as for any other address out of a
     payload, redirects included — see :func:`_follow_to_the_document`.
+
+    Whatever answers at that address speaks for its host, so the answer has to
+    be served as ActivityStreams and be an actor. A server that keeps what its
+    users upload under its own name serves their JSON too, as ``application/json``
+    or an unprofiled ``application/ld+json``: read as an actor, a file anyone can
+    put there would sign as an account of that server. Mastodon refuses the same.
     """
     addresses = checked_addresses(actor_id)
     if not addresses:
@@ -763,6 +784,15 @@ def fetch_actor(actor_id: str) -> dict:
             # actor.
             if status != 200:
                 raise requests.HTTPError(f"status {status}", response=response)
+            content_type = response.headers.get("Content-Type", "")
+            if not is_activitypub_media_type(content_type):
+                log_evt(
+                    "actor.fetch.not_activitystreams",
+                    remote_actor=actor_id,
+                    target_url=actor_id,
+                    content_type=content_type,
+                )
+                raise HttpSignatureError(f"Not served as an actor: {actor_id}", status=status)
             body = response.raw.read(FETCH_MAX_BYTES + 1, decode_content=True)
         finally:
             response.close()
@@ -793,6 +823,9 @@ def fetch_actor(actor_id: str) -> dict:
     if not isinstance(data, dict):
         log_evt("actor.fetch.unreadable", remote_actor=actor_id, target_url=actor_id)
         raise HttpSignatureError(f"Unreadable actor {actor_id}", status=status)
+    if not is_actor_type(data.get("type")):
+        log_evt("actor.fetch.not_an_actor", remote_actor=actor_id, target_url=actor_id)
+        raise HttpSignatureError(f"Not an actor: {actor_id}", status=status)
     elapsed_ms = int((time.monotonic() - start) * 1000)
     log_evt(
         "actor.fetch.result",

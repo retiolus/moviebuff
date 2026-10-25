@@ -27,6 +27,7 @@ def actor_response(document):
     """Return a response shaped the way `fetch_actor` reads one."""
     response = Mock()
     response.status_code = 200
+    response.headers = {"Content-Type": "application/activity+json; charset=utf-8"}
     response.raise_for_status.return_value = None
     response.raw.read.return_value = json.dumps(document).encode()
     response.json.return_value = document

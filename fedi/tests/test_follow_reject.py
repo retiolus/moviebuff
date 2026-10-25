@@ -35,7 +35,7 @@ class RejectFollowTests(TestCase):
     @patch("django.db.transaction.on_commit", lambda f: f())
     @patch("fedi.tasks.deliver_activity.delay")
     def test_reject_sent(self, mock_delay, mock_get):
-        mock_get.return_value = actor_response({"inbox": self.remote_inbox})
+        mock_get.return_value = actor_response({"type": "Person", "inbox": self.remote_inbox})
         follow = {
             "type": "Follow",
             "id": "https://remote.example/follow/1",

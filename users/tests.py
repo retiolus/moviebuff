@@ -400,6 +400,7 @@ class ProfileSearchTests(TestCase):
         }
         actor = {
             "id": "https://remote.example/actors/alice",
+            "type": "Person",
             "preferredUsername": "alice",
             "name": "Alice",
             "icon": {"url": "https://remote.example/alice.jpg"},

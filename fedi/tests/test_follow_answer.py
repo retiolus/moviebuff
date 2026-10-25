@@ -43,7 +43,7 @@ class FollowAnswerTests(TestCase):
             patch("fedi.tasks.deliver_activity.delay"),
         ):
             mock_get.return_value = actor_response(
-                {"id": self.remote_actor, "inbox": "https://remote.example/inbox"}
+                {"id": self.remote_actor, "type": "Person", "inbox": "https://remote.example/inbox"}
             )
             mock_verify.return_value = (
                 {"id": self.remote_actor},

@@ -25,15 +25,11 @@ from fedi.utils import (
     ap_actor,
     enqueue_fanout,
     forget_cached_actor,
+    is_actor_type,
     same_actor,
     save_activity,
 )
 from moviebuff.logs import log_evt
-
-# What an account can call itself. Anything outside this is an object that
-# happens to have arrived in an Update, and belongs to the branch that reads
-# posts (ActivityStreams 2.0 Vocabulary §2, Actor Types).
-ACTOR_TYPES = frozenset({"Person", "Service", "Group", "Organization", "Application"})
 
 # The parts of a profile another server keeps its own copy of. Changing one of
 # them is what an Update is for; changing anything else — a language, whether
@@ -125,7 +121,7 @@ def names_the_actor(obj, actor_id: str) -> bool:
     The sender has already been checked against the signature, so insisting the
     document names them is what stops one server rewriting another's profile.
     """
-    if not isinstance(obj, dict) or obj.get("type") not in ACTOR_TYPES:
+    if not isinstance(obj, dict) or not is_actor_type(obj.get("type")):
         return False
     return same_actor(obj.get("id"), actor_id)
 

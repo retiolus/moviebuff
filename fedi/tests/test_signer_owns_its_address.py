@@ -79,7 +79,11 @@ class ASignerOwnsItsAddressTests(TestCase):
             method="POST",
             path="/users/alice/inbox",
         )
-        document = {"id": claiming, "publicKey": {"publicKeyPem": self.public_pem}}
+        document = {
+            "id": claiming,
+            "type": "Person",
+            "publicKey": {"publicKeyPem": self.public_pem},
+        }
         with resolving_publicly(), patch("fedi.utils.dialling.get") as get:
             get.return_value = actor_response(document)
             process_inbox_activity(rec.id)
