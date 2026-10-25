@@ -582,13 +582,23 @@ def checked_addresses(url: str) -> list[str]:
     A server the moderators suspended is refused here too, which is what keeps
     every fetch and every delivery away from it (:class:`FediDomainBlock`).
     """
-    parsed = urlparse(url)
-    if parsed.scheme != "https" or not parsed.hostname:
-        return []
-    if domain_block_of(parsed.hostname) == FediDomainBlock.Severity.SUSPEND:
+    if "\\" in url:
+        # requests ends the host at a backslash and urlparse does not: the host
+        # checked here would not be the host the request goes to.
         return []
     try:
-        infos = socket.getaddrinfo(parsed.hostname, parsed.port or 443, proto=socket.IPPROTO_TCP)
+        parsed = urlparse(url)
+        host, port = parsed.hostname, parsed.port
+    except ValueError:
+        # A bracket that does not hold an IPv6 address, or a port that is not
+        # a number: no server to check, so none to reach.
+        return []
+    if parsed.scheme != "https" or not host:
+        return []
+    if domain_block_of(host) == FediDomainBlock.Severity.SUSPEND:
+        return []
+    try:
+        infos = socket.getaddrinfo(host, port or 443, proto=socket.IPPROTO_TCP)
     except (socket.gaierror, UnicodeError, ValueError):
         return []
     if not infos:

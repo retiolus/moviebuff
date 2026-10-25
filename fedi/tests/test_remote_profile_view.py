@@ -6,6 +6,8 @@ from django.urls import reverse
 from django.utils import timezone
 
 from fedi.models import FediRemoteActivity, FediRemoteActor
+from fedi.tests.fakes import resolving_publicly
+from fedi.utils import checked_addresses
 from movies.models import Movie
 
 ACTOR_ID = "https://remote.example/actors/bob"
@@ -67,6 +69,19 @@ class RemoteProfileViewTests(TestCase):
                 type="Create",
                 payload=payload,
             )
+
+    def test_a_host_that_holds_no_server_is_not_found_rather_than_an_error(self):
+        self.assertEqual(checked_addresses("https://a]/users/bob"), [])
+        self.assertEqual(checked_addresses("https://remote.example:port/users/bob"), [])
+
+        page = self.client.get(reverse("remote_profile", args=["a]", "bob"]))
+
+        self.assertLess(page.status_code, 500)
+
+    def test_an_address_read_one_way_here_and_another_way_on_the_wire_reaches_nothing(self):
+        with resolving_publicly():
+            self.assertNotEqual(checked_addresses("https://fine.example/users/bob"), [])
+            self.assertEqual(checked_addresses("https://bad.example\\@fine.example/users/bob"), [])
 
     def test_remote_profile_tabs(self):
         url = reverse("remote_profile", args=["remote.example", "bob"])
