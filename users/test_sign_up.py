@@ -239,3 +239,18 @@ class RegistrationModeTests(TestCase):
         self.assertTrue(get_user_model().objects.filter(username="bob").exists())
         self.assertFalse(get_user_model().objects.filter(username="carol").exists())
         self.assertFalse(SignUpRequest.objects.exists())
+
+
+class SignUpPageWordsTests(TestCase):
+    def test_every_field_offers_its_own_name_as_a_hint(self):
+        page = self.client.get(reverse("register")).content.decode()
+
+        self.assertIn('placeholder="Email"', page)
+        self.assertNotIn('placeholder="None"', page)
+
+    def test_the_way_between_signing_in_and_signing_up_is_in_the_reader_s_language(self):
+        sign_up_page = self.client.get(reverse("register"), HTTP_ACCEPT_LANGUAGE="fr")
+        sign_in_page = self.client.get(reverse("login"), HTTP_ACCEPT_LANGUAGE="fr")
+
+        self.assertContains(sign_up_page, "Déjà un compte ?")
+        self.assertContains(sign_in_page, "Pas encore de compte ?")

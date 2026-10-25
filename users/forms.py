@@ -81,7 +81,9 @@ class DefaultVisibilityForm(forms.ModelForm):
 
 
 class RegisterForm(UserCreationForm):
-    email = forms.EmailField(required=True)
+    # Labelled here because the placeholder below is read off the label, and a
+    # field declared without one has none yet: it said "None".
+    email = forms.EmailField(label=_("Email"), required=True)
     note = forms.CharField(
         label=_("Why do you want to join?"),
         help_text=_("A moderator reads this before accepting your account."),

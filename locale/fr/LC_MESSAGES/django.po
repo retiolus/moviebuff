@@ -3540,6 +3540,7 @@ msgstr "Connectez-vous pour suivre ce film, le noter et écrire une critique."
 
 #: movies/templates/movies/movie_details.html
 #: tv/templates/tv/components/log_card.html users/templates/users/login.html
+#: users/templates/users/register.html
 msgid "Log in"
 msgstr "Se connecter"
 
@@ -4200,6 +4201,10 @@ msgstr ""
 "Un nom Gravatar se compose de lettres, de chiffres, de points, de tirets et "
 "de tirets bas."
 
+#: users/forms.py users/templates/users/settings.html
+msgid "Email"
+msgstr "Adresse e-mail"
+
 #: users/forms.py
 msgid "Why do you want to join?"
 msgstr "Pourquoi voulez-vous nous rejoindre ?"
@@ -4372,6 +4377,14 @@ msgstr "Bon retour parmi nous"
 msgid "Sign in to continue to MovieBuff."
 msgstr "Connectez-vous pour continuer sur MovieBuff."
 
+#: users/templates/users/login.html
+msgid "Don't have an account?"
+msgstr "Pas encore de compte ?"
+
+#: users/templates/users/login.html
+msgid "Create one"
+msgstr "En créer un"
+
 #: users/templates/users/profile_search_results.html
 #, python-format
 msgid "No answer from %(unreachable)s"
@@ -4450,6 +4463,10 @@ msgstr "Demander un compte"
 msgid "Create account"
 msgstr "Créer le compte"
 
+#: users/templates/users/register.html
+msgid "Already have an account?"
+msgstr "Déjà un compte ?"
+
 #: users/templates/users/settings.html
 msgid "Federation"
 msgstr "Fédération"
@@ -4469,10 +4486,6 @@ msgstr "Confidentialité"
 #: users/templates/users/settings.html
 msgid "Blocked and muted"
 msgstr "Bloqués et masqués"
-
-#: users/templates/users/settings.html
-msgid "Email"
-msgstr "Adresse e-mail"
 
 #: users/templates/users/settings.html
 msgid "Follow my browser"

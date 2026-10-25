@@ -3337,6 +3337,7 @@ msgstr ""
 
 #: movies/templates/movies/movie_details.html
 #: tv/templates/tv/components/log_card.html users/templates/users/login.html
+#: users/templates/users/register.html
 msgid "Log in"
 msgstr ""
 
@@ -3966,6 +3967,10 @@ msgid ""
 "A Gravatar name is made of letters, digits, dots, dashes and underscores."
 msgstr ""
 
+#: users/forms.py users/templates/users/settings.html
+msgid "Email"
+msgstr ""
+
 #: users/forms.py
 msgid "Why do you want to join?"
 msgstr ""
@@ -4127,6 +4132,14 @@ msgstr ""
 msgid "Sign in to continue to MovieBuff."
 msgstr ""
 
+#: users/templates/users/login.html
+msgid "Don't have an account?"
+msgstr ""
+
+#: users/templates/users/login.html
+msgid "Create one"
+msgstr ""
+
 #: users/templates/users/profile_search_results.html
 #, python-format
 msgid "No answer from %(unreachable)s"
@@ -4194,6 +4207,10 @@ msgstr ""
 msgid "Create account"
 msgstr ""
 
+#: users/templates/users/register.html
+msgid "Already have an account?"
+msgstr ""
+
 #: users/templates/users/settings.html
 msgid "Federation"
 msgstr ""
@@ -4212,10 +4229,6 @@ msgstr ""
 
 #: users/templates/users/settings.html
 msgid "Blocked and muted"
-msgstr ""
-
-#: users/templates/users/settings.html
-msgid "Email"
 msgstr ""
 
 #: users/templates/users/settings.html
