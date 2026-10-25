@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-25 14:45+0100\n"
+"POT-Creation-Date: 2026-10-25 17:07+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -717,6 +717,26 @@ msgstr "Facultatif. Seuls les modérateurs de ce serveur le lisent."
 #: fedi/forms.py
 msgid "Nothing was named to report."
 msgstr "Rien n'a été désigné à signaler."
+
+#: fedi/forms.py
+msgid "That is not a server's name."
+msgstr "Ce n'est pas un nom de serveur."
+
+#: fedi/forms.py
+msgid "That is this server."
+msgstr "C'est ce serveur-ci."
+
+#: fedi/forms.py
+msgid "This server is under that domain."
+msgstr "Ce serveur fait partie de ce domaine."
+
+#: fedi/models.py
+msgid "Suspend"
+msgstr "Suspendre"
+
+#: fedi/models.py
+msgid "Limit"
+msgstr "Limiter"
 
 #: fedi/selectors.py
 msgid "Their server says it has no account by that name."
@@ -4456,11 +4476,13 @@ msgstr "Approuver les nouveaux abonnés"
 #: users/templates/users/settings.html
 msgid ""
 "Anyone who wants to follow you asks first, and you accept or refuse. Your "
-"current followers stay. Turning this off accepts every request still waiting."
+"current followers stay. Turning this off accepts every request still "
+"waiting, but for those from a server this one's moderators limit."
 msgstr ""
 "Quiconque veut vous suivre doit d'abord le demander, et vous acceptez ou "
 "refusez. Vos abonnés actuels restent. Désactiver cette option accepte toutes "
-"les demandes encore en attente."
+"les demandes encore en attente, sauf celles d’un serveur que les modérateurs "
+"de celui-ci limitent."
 
 #: users/templates/users/settings.html
 #, python-format

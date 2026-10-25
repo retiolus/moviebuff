@@ -25,6 +25,7 @@ from fedi.models import (
     FediFollower,
     FediFollowing,
     FediMute,
+    off_the_blocked_domains,
     out_of_sight,
 )
 from fedi.utils import AP_CONTEXT, actor_spellings, ap_actor, same_actor
@@ -194,16 +195,22 @@ def _tell(actor: FediActor, target_actor_id: str, payload: dict) -> None:
 
 
 def unseen_by(
-    qs: QuerySet, user: AbstractBaseUser | AnonymousUser | None, *fields: str
+    qs: QuerySet,
+    user: AbstractBaseUser | AnonymousUser | None,
+    *fields: str,
+    widely: bool = False,
 ) -> QuerySet:
     """Narrow ``qs`` to rows naming, in none of ``fields``, an account kept from ``user``.
 
-    Blocked or muted by them, or blocking them (:func:`fedi.models.out_of_sight`).
-    Nobody in particular is kept from nothing.
+    Blocked or muted by them, or blocking them (:func:`fedi.models.out_of_sight`);
+    and, for anybody, an account on a server the moderators keep away
+    (:func:`fedi.models.off_the_blocked_domains`, whose ``widely`` this passes on).
     """
     actor = actor_of(user)
-    if actor is None:
-        return qs
     for field in fields:
-        qs = qs.exclude(out_of_sight(actor, field))
+        if actor is not None:
+            qs = qs.exclude(out_of_sight(actor, field))
+        kept_off = off_the_blocked_domains(actor, field, widely=widely)
+        if kept_off is not None:
+            qs = qs.exclude(kept_off)
     return qs

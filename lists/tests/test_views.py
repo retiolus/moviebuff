@@ -179,6 +179,9 @@ class ReadingAListTests(ListPagesTestCase):
                 self.client.get(self.lst.get_absolute_url())
             return len(ctx.captured_queries)
 
+        # Once before counting: what is read once and then held in the cache is
+        # not a cost of the list's length.
+        queries()
         short = queries()
         for n in range(10):
             self.add(Movie.objects.create(tmdb_id=1000 + n, title=f"Film {n}"))

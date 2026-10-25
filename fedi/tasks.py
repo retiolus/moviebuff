@@ -33,6 +33,7 @@ from .models import (
 )
 from .services.blocks import kept_apart, lift_block, record_block
 from .services.boosts import forget_boost, ingest_boost
+from .services.domains import LIMIT, kept_away
 from .services.farewell import pick_up_the_stranded
 from .services.mentions import speaks_to
 from .services.notes import as_first_sight
@@ -155,11 +156,12 @@ def asks_first(actor: FediActor, follower: FediFollower) -> bool:
 
     A member who approves their followers is asked, unless this account already
     follows them: a Follow sent again is its server checking, and is answered as
-    it was the first time.
+    it was the first time. So is every member, by an account of a server the
+    moderators limited.
     """
-    return (
+    return follower.state != FediFollower.ACCEPTED and (
         get_or_create_profile(actor.user).approves_followers
-        and follower.state != FediFollower.ACCEPTED
+        or kept_away(follower.remote_actor_id) == LIMIT
     )
 
 

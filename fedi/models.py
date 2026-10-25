@@ -1,12 +1,18 @@
 from __future__ import annotations
 
+import re
+from urllib.parse import urlsplit
+
+import idna
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.db import models
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.translation import gettext_lazy as _
 
 from fedi.audience import (
     AUDIENCES,
@@ -500,14 +506,28 @@ class FediRemoteActor(models.Model):
     outbox_cursor = models.URLField(max_length=500, blank=True, default="")
     outbox_complete = models.BooleanField(default=False)
     host = models.CharField(max_length=255, db_index=True)
+    # The server the account is on, by its address and spelled the one way
+    # (:func:`server_of`): what a block on a domain is looked up by. ``host``
+    # stays as the handle reads, which is what a page's address carries.
+    server = models.CharField(max_length=253, blank=True, default="", db_default="")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ["username", "host"]
+        # Asked by equality only: a plain index, without the pattern one a
+        # db_index CharField gets on PostgreSQL.
+        indexes = [models.Index(fields=["server"])]
 
     def __str__(self) -> str:  # pragma: no cover - trivial
         return f"@{self.username}@{self.host}"
+
+    def save(self, *args, **kwargs):
+        self.server = server_of(self.id)
+        fields = kwargs.get("update_fields")
+        if fields is not None:
+            kwargs["update_fields"] = [*fields, "server"]
+        super().save(*args, **kwargs)
 
     @property
     def publishes_entries(self) -> bool:
@@ -825,9 +845,10 @@ class FediReplyQuerySet(models.QuerySet):
         Public answers to anyone. Beyond those, an account reads what it wrote,
         what names it, and what was written for the followers of an account it
         follows — and none of what an account it is kept from wrote
-        (:func:`out_of_sight`). Nobody reads, under a post, an answer from an
-        account its author blocked (:func:`apart_from_the_thread`). ``actor`` is
-        this server's :class:`FediActor` for the reader.
+        (:func:`out_of_sight`), nor what a server kept away sent
+        (:func:`off_the_blocked_domains`). Nobody reads, under a post, an answer
+        from an account its author blocked (:func:`apart_from_the_thread`).
+        ``actor`` is this server's :class:`FediActor` for the reader.
         """
         readable = models.Q(audience=PUBLIC_AUDIENCE)
         if actor is not None:
@@ -842,7 +863,9 @@ class FediReplyQuerySet(models.QuerySet):
             readable_here = self.filter(readable).exclude(out_of_sight(actor, "author_actor_id"))
         else:
             readable_here = self.filter(readable)
-        return readable_here.exclude(apart_from_the_thread())
+        readable_here = readable_here.exclude(apart_from_the_thread())
+        blocked = off_the_blocked_domains(actor, "author_actor_id")
+        return readable_here if blocked is None else readable_here.exclude(blocked)
 
 
 class FediReply(models.Model):
@@ -878,6 +901,8 @@ class FediReply(models.Model):
     depth = models.PositiveSmallIntegerField(default=1)  # 1 = top-level (répond à la note locale)
 
     author_actor_id = models.URLField()
+    # Read off the author's address, as :attr:`FediRemoteActor.server` is.
+    author_server = models.CharField(max_length=253, blank=True, default="", db_default="")
     author_display_name = models.CharField(max_length=255, blank=True)
     author_username = models.CharField(max_length=255, blank=True)
     author_avatar_url = models.URLField(blank=True)
@@ -922,6 +947,7 @@ class FediReply(models.Model):
         indexes = [
             models.Index(fields=["parent_note_id"]),
             models.Index(fields=["published"]),
+            models.Index(fields=["author_server"]),
         ]
 
     def __str__(self):
@@ -933,9 +959,12 @@ class FediReply(models.Model):
         note = {"type": "Create", "object": self.raw if isinstance(self.raw, dict) else {}}
         self.audience = audience_of(note)
         self.addressees = addressees_of(note)
+        self.author_server = server_of(self.author_actor_id)
         fields = kwargs.get("update_fields")
         if fields is not None and "raw" in fields:
             kwargs["update_fields"] = [*fields, "audience", "addressees"]
+        if fields is not None and "author_actor_id" in fields:
+            kwargs["update_fields"] = [*kwargs["update_fields"], "author_server"]
         super().save(*args, **kwargs)
 
 
@@ -1040,6 +1069,206 @@ class FediMute(models.Model):
 
     def __str__(self) -> str:  # pragma: no cover - trivial
         return f"Mute<{self.actor_id} → {self.remote_actor_id}>"
+
+
+class FediDomainBlock(models.Model):
+    """A whole server this one stops dealing with, or keeps at a distance.
+
+    Its subdomains go with it. Suspended, nothing comes in from it or goes out to
+    it, and the follows across are cut. Limited, it is kept off the feeds of
+    strangers: a member reads it only where they follow one of its accounts,
+    and a follow from it is a request for its member to answer.
+    """
+
+    class Severity(models.TextChoices):
+        SUSPEND = "suspend", _("Suspend")
+        LIMIT = "limit", _("Limit")
+
+    domain = models.CharField(max_length=253, unique=True)
+    severity = models.CharField(max_length=10, choices=Severity.choices)
+    # For the moderators: nobody else is shown it.
+    reason = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["domain"]
+
+    def __str__(self) -> str:
+        return f"{self.domain} ({self.severity})"
+
+
+DOMAIN_BLOCKS_KEY = "fedi:domain-blocks"
+SERVERS_KEPT_KEY = "fedi:servers-kept"
+# Forgetting the list on every change is what makes a block bite at once; this
+# bounds how long a copy read just before a change, and written back after it,
+# or a process the forgetting does not reach, can go on serving the old one.
+DOMAIN_BLOCKS_TTL = 60
+
+
+# What IDNA reads as a full stop besides the ASCII one: ideographic, full-width
+# and half-width ideographic (UTS #46).
+IDNA_STOPS = ("\u3002", "\uff0e", "\uff61")
+
+
+def host_name(host: str) -> str:
+    """Spell a server's name the one way the block list does.
+
+    Lower case, no dot on the end, and in ASCII by IDNA 2008 (UTS #46): a server
+    may write its own address in Unicode, which reaches the same machine as the
+    punycode a moderator's block is kept under. Label by label, so that one IDNA
+    refuses, such as one with an underscore, stays as written without keeping
+    the domain above it in Unicode, where no block would know it.
+    """
+    host = (host or "").strip()
+    try:
+        host = idna.uts46_remap(host, std3_rules=False, transitional=False)
+    except idna.IDNAError:
+        host = host.lower()
+        for stop in IDNA_STOPS:
+            host = host.replace(stop, ".")
+    return ".".join(_ascii_label(label) for label in host.split(".")).rstrip(".")
+
+
+def _ascii_label(label: str) -> str:
+    try:
+        return idna.encode(label).decode("ascii") if label else label
+    except idna.IDNAError:
+        return label
+
+
+def server_of(address: str) -> str:
+    """Return the name of the server an address is on, spelled by :func:`host_name`."""
+    try:
+        host = urlsplit(address or "").hostname
+    except ValueError:
+        # A bracketed host that is not an IPv6 address: no server to name.
+        return ""
+    return host_name(host or "")
+
+
+def domain_blocks() -> dict[str, str]:
+    """Map every blocked domain to how far it is kept, read once and held in the cache.
+
+    Asked on every feed, every delivery and every fetch, so it is not a query
+    each time; whatever changes a block forgets it (:func:`forget_domain_blocks`).
+    """
+    known = cache.get(DOMAIN_BLOCKS_KEY)
+    if known is None:
+        known = dict(FediDomainBlock.objects.values_list("domain", "severity"))
+        cache.set(DOMAIN_BLOCKS_KEY, known, DOMAIN_BLOCKS_TTL)
+    return known
+
+
+def forget_domain_blocks() -> None:
+    cache.delete_many([DOMAIN_BLOCKS_KEY, SERVERS_KEPT_KEY])
+
+
+def domain_block_of(host: str) -> str | None:
+    """Return how far a host is kept, through its own block or its parent domain's."""
+    host = host_name(host)
+    blocks = domain_blocks()
+    while host:
+        if host in blocks:
+            return blocks[host]
+        host = host.partition(".")[2]
+    return None
+
+
+def kept_servers() -> dict[str, str]:
+    """Map every server this one holds accounts of to how far it is kept, if it is.
+
+    The blocked domains themselves, and each server under one of them that an
+    account here is on. A page then asks for a server name in a short list, which
+    the index on it answers, rather than matching every row against every block.
+    A server seen for the first time under a blocked domain has the list read
+    again (see :mod:`fedi.receivers`). Built on :func:`domain_blocks` and kept as
+    long, so a change reaches it within two of those spans at worst.
+    """
+    blocks = domain_blocks()
+    if not blocks:
+        return {}
+    known = cache.get(SERVERS_KEPT_KEY)
+    if known is None:
+        # Unordered, or the models' own ordering would make every row distinct.
+        held = set(FediRemoteActor.objects.order_by().values_list("server", flat=True).distinct())
+        held |= set(FediReply.objects.order_by().values_list("author_server", flat=True).distinct())
+        known = dict(blocks)
+        known.update(
+            (server, kept) for server in held if server and (kept := domain_block_of(server))
+        )
+        cache.set(SERVERS_KEPT_KEY, known, DOMAIN_BLOCKS_TTL)
+    return known
+
+
+def addressed_on(domains: list[str], field: str) -> models.Q:
+    """Match the rows whose ``field``, an address, is on one of ``domains`` or below it.
+
+    However the address spells the server: in punycode or in Unicode, with a
+    dot on the end, after a user name — and whichever of the stops IDNA reads as
+    a dot separates its labels. A regular expression on every row, for the
+    tables no name of a server is kept on; :func:`off_the_blocked_domains` is
+    what a page asks.
+    """
+    stop = f"[.{''.join(IDNA_STOPS)}]"
+    matched = models.Q(pk__in=[])
+    for domain in domains:
+        for spelling in _spellings(domain):
+            name = stop.join(re.escape(label) for label in spelling.split("."))
+            pattern = rf"^https?://([^/@]*@)?([^/@]*{stop})?{name}{stop}?(:[0-9]+)?(/|$)"
+            matched |= models.Q(**{f"{field}__iregex": pattern})
+    return matched
+
+
+def _spellings(domain: str) -> set[str]:
+    try:
+        return {domain, idna.decode(domain)}
+    except idna.IDNAError:
+        return {domain}
+
+
+# The column that names the server of the account at each address a page is
+# narrowed by. ``None`` for an account of this server, which no block reaches.
+SERVER_OF_ACCOUNT = {
+    "remote_actor__id": "remote_actor__server",
+    "booster__id": "booster__server",
+    "activity__remote_actor__id": "activity__remote_actor__server",
+    "author_actor_id": "author_server",
+    "actor__actor_id": None,
+    "user__fediactor__actor_id": None,
+}
+
+
+def suspended_servers() -> list[str]:
+    """Name every server nothing is read from, from :func:`kept_servers`."""
+    suspend = FediDomainBlock.Severity.SUSPEND
+    return [name for name, kept in kept_servers().items() if kept == suspend]
+
+
+def off_the_blocked_domains(actor: FediActor | None, field: str, *, widely: bool = False):
+    """Match the rows whose ``field`` names an account a reader is not shown for its server.
+
+    Anything on a suspended domain; on a limited one, anything by an account
+    ``actor`` does not follow, or everything when the page is a feed of
+    strangers (``widely``). ``None`` when nothing is blocked, so a page pays
+    nothing for a list that is empty. ``field`` is one of
+    :data:`SERVER_OF_ACCOUNT`, which says where the server's name is kept.
+    """
+    if field not in SERVER_OF_ACCOUNT:
+        raise ValueError(f"No column names the server of {field!r}: add it to SERVER_OF_ACCOUNT.")
+    server = SERVER_OF_ACCOUNT[field]
+    kept = kept_servers() if server else {}
+    if not kept:
+        return None
+    suspended = suspended_servers()
+    limited = [name for name, s in kept.items() if s == FediDomainBlock.Severity.LIMIT]
+    matched = models.Q(**{f"{server}__in": suspended})
+    if limited:
+        distant = models.Q(**{f"{server}__in": limited})
+        if actor is not None and not widely:
+            followed = actor.following.filter(state=FediFollowing.ACCEPTED)
+            distant &= ~models.Q(**{f"{field}__in": followed.values("remote_actor_id")})
+        matched |= distant
+    return matched
 
 
 # How long the words of a report may run. A paragraph, which is what a

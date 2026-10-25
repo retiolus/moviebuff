@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-25 14:45+0100\n"
+"POT-Creation-Date: 2026-10-25 17:07+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -640,6 +640,26 @@ msgstr ""
 
 #: fedi/forms.py
 msgid "Nothing was named to report."
+msgstr ""
+
+#: fedi/forms.py
+msgid "That is not a server's name."
+msgstr ""
+
+#: fedi/forms.py
+msgid "That is this server."
+msgstr ""
+
+#: fedi/forms.py
+msgid "This server is under that domain."
+msgstr ""
+
+#: fedi/models.py
+msgid "Suspend"
+msgstr ""
+
+#: fedi/models.py
+msgid "Limit"
 msgstr ""
 
 #: fedi/selectors.py
@@ -4194,7 +4214,8 @@ msgstr ""
 #: users/templates/users/settings.html
 msgid ""
 "Anyone who wants to follow you asks first, and you accept or refuse. Your "
-"current followers stay. Turning this off accepts every request still waiting."
+"current followers stay. Turning this off accepts every request still "
+"waiting, but for those from a server this one's moderators limit."
 msgstr ""
 
 #: users/templates/users/settings.html

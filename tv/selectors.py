@@ -707,8 +707,14 @@ def remote_rating(subject):
     """
     return _average(
         _values_per_grader(
-            # Public grades only, as on a film's page.
-            FediRemoteTvReview.objects.filter(audience=PUBLIC_AUDIENCE),
+            # Public grades only, and none from a server kept away, as on a
+            # film's page.
+            unseen_by(
+                FediRemoteTvReview.objects.filter(audience=PUBLIC_AUDIENCE),
+                None,
+                "remote_actor__id",
+                widely=True,
+            ),
             subject,
             grader="remote_actor_id",
             recency=("published", "pk"),
@@ -1048,7 +1054,7 @@ def remote_reviews(subject, *, viewer):
                 audience=PUBLIC_AUDIENCE, **{subject_field(subject): subject}
             ),
             viewer,
-            "remote_actor_id",
+            "remote_actor__id",
         )
         .exclude(review="")
         .select_related("remote_actor")

@@ -228,6 +228,13 @@ sends about one of our accounts or posts, to an account's inbox or the shared
 one, lands in the same queue — and so does one about an answer written to one of
 ours from elsewhere, which Mastodon passes on to the server it answered.
 
+A moderator can keep a whole server away, its subdomains with it (Django admin ›
+Domain blocks). Suspended, its deliveries are refused with a `403` before
+anything is kept, nothing is fetched from it or sent to it, the follows across
+are cut, and what it sent is shown nowhere. Limited, it is off the feed of every
+server and the tag pages, its accounts are read only by members who follow
+them, and a follow from it waits for the member to accept it.
+
 An entry's note ends on hashtags (`#Movie`, `#TV`, `#Watched`, `#Rated`), declared
 in its `tag` array and linked to `/tags/<word>` here. That page lists what is
 filed under the word: this server's public posts, and what other servers sent

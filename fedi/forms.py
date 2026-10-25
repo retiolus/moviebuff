@@ -1,6 +1,10 @@
 """Forms for what a member sends into the fediverse from a page here."""
 
+import re
+from urllib.parse import urlsplit
+
 from django import forms
+from django.conf import settings
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import pgettext_lazy
 
@@ -10,9 +14,11 @@ from .models import (
     REPORT_COMMENT_MAX,
     FediActor,
     FediBlocking,
+    FediDomainBlock,
     FediFollower,
     FediRemoteActor,
     FediReport,
+    host_name,
 )
 from .services.replies import MAX_REPLY_CHARS
 
@@ -137,3 +143,40 @@ class ReportForm(forms.Form):
         if not cleaned.get("account") and not cleaned.get("post"):
             raise forms.ValidationError(_("Nothing was named to report."))
         return cleaned
+
+
+# Dot-separated labels of letters, digits and inner hyphens, ending in a
+# top-level name that is not all digits (RFC 1123, in its IDNA form).
+HOST_NAME = re.compile(
+    r"(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9-]*[a-z][a-z0-9-]*"
+)
+
+
+class DomainBlockForm(forms.ModelForm):
+    """A server to suspend or limit, written however a moderator pastes it."""
+
+    class Meta:
+        model = FediDomainBlock
+        fields = ["domain", "severity", "reason"]
+
+    def clean_domain(self) -> str:
+        typed = self.cleaned_data["domain"].strip().lower()
+        # Shared block lists write a domain and its subdomains as "*.domain",
+        # which is what a block here already covers.
+        typed = typed.removeprefix("*.")
+        try:
+            host = host_name(urlsplit(typed if "//" in typed else f"//{typed}").hostname or "")
+        except ValueError as err:
+            raise forms.ValidationError(_("That is not a server's name.")) from err
+        # Anything else, a name the codec could not spell in ASCII, a wildcard or
+        # an obfuscated name a list printed, would be kept as a block that
+        # matches no server while the list says it does.
+        if not HOST_NAME.fullmatch(host):
+            raise forms.ValidationError(_("That is not a server's name."))
+        here = host_name(urlsplit(settings.ACTIVITYPUB_DOMAIN).hostname or "")
+        if host == here:
+            raise forms.ValidationError(_("That is this server."))
+        # A block covers the servers under a domain, and this one may be one.
+        if here.endswith(f".{host}"):
+            raise forms.ValidationError(_("This server is under that domain."))
+        return host

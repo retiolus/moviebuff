@@ -47,8 +47,10 @@ from fedi.models import (
     FediReply,
     FediShare,
     out_of_sight,
+    suspended_servers,
 )
 from fedi.services.blocks import kept_apart, unseen_by
+from fedi.services.domains import is_suspended
 from fedi.spoilers import content_warning
 from fedi.utils import absolute_url, normalize_ap_id, same_actor
 from fedi.utils_actor import actor_of
@@ -1165,8 +1167,8 @@ def shared_rows(
         unseen_by(
             FediBoost.objects.filter(booster_id__in=following_ids),
             reader,
-            "booster_id",
-            "activity__remote_actor_id",
+            "booster__id",
+            "activity__remote_actor__id",
         )
         .exclude(activity__remote_actor_id__in=following_ids)
         .filter(activity__object_id__in=standing.values("object_id"))
@@ -1209,10 +1211,10 @@ def audiences_readable_by(user, remote_actor_id: str) -> tuple[str, ...]:
     this server for that member — and by nobody else. A post naming its readers
     one by one is not in either; see :func:`may_read_direct`. ``user`` may be
     ``None``: nobody in particular. None of it, to a member a block stands
-    between them and the author.
+    between them and the author, nor to anybody from a suspended server.
     """
     actor = actor_of(user)
-    if kept_apart(actor, remote_actor_id):
+    if is_suspended(remote_actor_id) or kept_apart(actor, remote_actor_id):
         return ()
     if (
         actor is not None
@@ -1251,9 +1253,12 @@ def readable_posts(
     Narrow after picking a note's standing post (:func:`newest_per_note`), not
     before — or an edit that narrowed a post leaves the version it replaced
     standing in its place. ``user`` may be ``None``: nobody in particular. None
-    by an account a block stands between ``user`` and, as :func:`may_read_post`.
+    by an account a block stands between ``user`` and, nor from a suspended
+    server, as :func:`may_read_post`.
     """
     actor = actor_of(user)
+    if suspended := suspended_servers():
+        qs = qs.exclude(remote_actor__server__in=suspended)
     readable = Q(audience=PUBLIC_AUDIENCE)
     if actor is None:
         return qs.filter(readable)

@@ -2,10 +2,12 @@ from django.contrib import admin
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
 
+from .forms import DomainBlockForm
 from .models import (
     FediActivity,
     FediActor,
     FediDelivery,
+    FediDomainBlock,
     FediFarewell,
     FediFollower,
     FediFollowing,
@@ -213,3 +215,36 @@ class FediReportAdmin(admin.ModelAdmin):
 
     def has_add_permission(self, request):
         return False
+
+
+@admin.register(FediDomainBlock)
+class FediDomainBlockAdmin(admin.ModelAdmin):
+    """Servers suspended or limited.
+
+    Saving and deleting go through the service, which cuts the follows a
+    suspension ends and has every reader read the new list at once.
+    """
+
+    form = DomainBlockForm
+    list_display = ("domain", "severity", "created_at")
+    list_filter = ("severity",)
+    search_fields = ("domain", "reason")
+
+    def save_model(self, request, obj, form, change):
+        from fedi.services.domains import block_domain, unblock_domain
+
+        if change and "domain" in form.changed_data:
+            unblock_domain(form.initial["domain"])
+        saved = block_domain(domain=obj.domain, severity=obj.severity, reason=obj.reason)
+        obj.pk = saved.pk
+
+    def delete_model(self, request, obj):
+        from fedi.services.domains import unblock_domain
+
+        unblock_domain(obj.domain)
+
+    def delete_queryset(self, request, queryset):
+        from fedi.services.domains import unblock_domain
+
+        for block in queryset:
+            unblock_domain(block.domain)

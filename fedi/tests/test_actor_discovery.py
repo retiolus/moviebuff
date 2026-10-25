@@ -11,7 +11,7 @@ from unittest.mock import Mock, patch
 
 import requests
 from django.http import Http404
-from django.test import SimpleTestCase
+from django.test import TestCase
 
 from fedi.services.webfinger import ServerUnreachable, discover_actor
 from fedi.tests.fakes import resolving_publicly
@@ -28,7 +28,7 @@ def answered(status=200, payload=None):
     return response
 
 
-class ActorDiscoveryTests(SimpleTestCase):
+class ActorDiscoveryTests(TestCase):
     def setUp(self):
         # The question now travels to an address that has been checked, so a
         # name in a test has to look like one on the public internet before any

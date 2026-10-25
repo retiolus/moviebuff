@@ -7,6 +7,7 @@ from django.conf import settings
 from django.db import transaction
 
 from fedi.models import FediActor, FediDelivery, FediFollower, FediFollowing
+from fedi.services.domains import kept_away
 from fedi.tasks import answer_follow, asks_first, send_follow, send_undo_follow, start_reading
 from notifications import services as notify
 
@@ -190,8 +191,16 @@ def turn_away(actor: FediActor, follower_id: str, *, pending_only: bool = False)
 
 
 def accept_every_request(actor: FediActor) -> int:
-    """Let in everyone waiting, as a member who stops approving followers expects."""
+    """Let in everyone waiting, as a member who stops approving followers expects.
+
+    But for accounts on a server the moderators keep away: a limited one's
+    requests wait whatever the member chose, theirs to answer one by one.
+    """
     waiting = actor.followers.filter(state=FediFollower.PENDING).values_list(
         "remote_actor_id", flat=True
     )
-    return sum(accept_follower(actor, follower_id) for follower_id in list(waiting))
+    return sum(
+        accept_follower(actor, follower_id)
+        for follower_id in list(waiting)
+        if kept_away(follower_id) is None
+    )

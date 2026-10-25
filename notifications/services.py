@@ -27,6 +27,7 @@ from django.utils import timezone
 from fedi.cards import local_author, note_movie, remote_author
 from fedi.models import FediActor, FediReply
 from fedi.services.blocks import kept_from
+from fedi.services.domains import is_suspended, unheard_by
 from fedi.services.profiles import icon_url
 from fedi.services.replies import local_note_activity
 from fedi.services.tv import tv_reference
@@ -171,7 +172,8 @@ def notify(
     Nothing is written when there is nobody to tell, nothing to identify the
     event by, or when whoever acted is the person who would be told: a member
     liking their own post already knows. Nor when the recipient has blocked or
-    muted whoever acted, or been blocked by them.
+    muted whoever acted, or been blocked by them, or when whoever acted is on a
+    server the moderators keep away (:func:`fedi.services.domains.unheard_by`).
     """
     actor = actor or {}
     actor_id = actor.get("actor_id") or ""
@@ -184,7 +186,12 @@ def notify(
     own = getattr(own_actor, "actor_id", "")
     if own and same_actor(actor_id, own):
         return None
-    if own_actor is not None and kept_from(own_actor, actor_id):
+    # A request from a limited server is held for the member to answer, so it
+    # is the one thing from there they are told of whoever they follow.
+    unheard = (
+        is_suspended(actor_id) if kind == Notification.REQUEST else unheard_by(own_actor, actor_id)
+    )
+    if (own_actor is not None and kept_from(own_actor, actor_id)) or unheard:
         return None
 
     now = timezone.now()

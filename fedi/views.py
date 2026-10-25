@@ -63,6 +63,7 @@ from fedi.selectors import (
 )
 from fedi.services.addressing import recipients
 from fedi.services.blocks import unseen_by
+from fedi.services.domains import is_suspended
 from fedi.services.notes import as_first_sight
 from fedi.services.webfinger import discover_actor
 from fedi.sse import event_stream
@@ -226,7 +227,7 @@ def _local_stream(viewer, **narrowing):
     )
 
 
-def _remote_stream(viewer, *, authors=None, reader=None, **narrowing):
+def _remote_stream(viewer, *, authors=None, reader=None, widely=False, **narrowing):
     """What other servers have sent us, in the same shape and the same order.
 
     ``narrowing`` is applied to the post that stands for each note, after the
@@ -234,14 +235,16 @@ def _remote_stream(viewer, *, authors=None, reader=None, **narrowing):
     out of it, leaves no earlier version showing where the latest does not.
     ``authors`` is applied before, since an edit never changes who wrote a post.
     Given a ``reader``, only what they may read is kept (:func:`readable_posts`).
-    Whatever the feed, nothing by an account kept from ``viewer`` is.
+    Whatever the feed, nothing by an account kept from ``viewer`` is; a feed of
+    strangers is ``widely``, and keeps out every server the moderators limited.
     """
     posts = unseen_by(
         FediRemoteActivity.objects.filter(
             type__in=["Create", "Update"], payload__object__type="Note"
         ),
         viewer,
-        "remote_actor_id",
+        "remote_actor__id",
+        widely=widely,
     )
     if authors is not None:
         posts = posts.filter(remote_actor_id__in=authors)
@@ -450,7 +453,7 @@ def network_timeline(request):
         request,
         (
             _local_stream(request.user, visibility="public").filter(about_a_title=True),
-            _remote_stream(request.user, listed=True, about_a_title=True),
+            _remote_stream(request.user, listed=True, about_a_title=True, widely=True),
         ),
         "network",
     )
@@ -475,7 +478,7 @@ def tag_timeline(request, name):
     filed = {"hashtags__contains": f" {key} "}
     streams = (
         _local_stream(request.user, visibility="public", **filed),
-        _remote_stream(request.user, listed=True, about_a_title=True, **filed),
+        _remote_stream(request.user, listed=True, about_a_title=True, widely=True, **filed),
     )
     return _feed_response(request, streams, "tag", tag=key)
 
@@ -488,10 +491,11 @@ def remote_profile(request, actor_host, username):
     who it is. Every visit after that one is answered from
     :class:`FediRemoteActor`, and the profile is brought up to date in the
     background: reading this page waits on no other server, and still shows
-    what we know when that server is down.
+    what we know when that server is down. An account on a server the
+    moderators suspended has no page here.
     """
 
-    if not settings.ACTIVITYPUB_ENABLED:
+    if not settings.ACTIVITYPUB_ENABLED or is_suspended(f"https://{actor_host}/"):
         raise Http404
 
     remote_actor = _cached_remote_actor(actor_host, username)
@@ -502,6 +506,9 @@ def remote_profile(request, actor_host, username):
         # names itself nothing is still reachable by its handle.
         defaults["display_name"] = defaults["display_name"] or username
         remote_actor, _ = FediRemoteActor.objects.update_or_create(id=actor_id, defaults=defaults)
+    # The handle's domain need not be the server's: the block is on the server.
+    if is_suspended(remote_actor.id):
+        raise Http404
     schedule_revalidation([(remote_actor.id, FediRemoteState.ACTOR)])
     if sync_is_due(remote_actor):
         # Both the profile and the outbox are a network walk, and neither one
@@ -2352,11 +2359,16 @@ def _inbox_refusal(request):
     ip = client_address(request)
     if not within_budget("fedi:inbox", ip, settings.FEDI_INBOX_RATELIMIT):
         return HttpResponse(status=429)
-    if "keyId" not in parse_signature_header(request.headers.get("Signature", "")):
+    key_id = parse_signature_header(request.headers.get("Signature", "")).get("keyId")
+    if not key_id:
         # A signature in a scheme this server does not read is no signature: a
         # sender trying the newer one first falls back on a 401, and never on
         # a delivery taken and then dropped.
         return HttpResponse(status=401)
+    if is_suspended(key_id):
+        # Nothing from a server the moderators suspended is read, and a 4xx is
+        # what tells a sender not to try again.
+        return HttpResponse(status=403)
     try:
         json.loads(request.body)
     except Exception:

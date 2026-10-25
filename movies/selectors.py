@@ -145,7 +145,7 @@ def federated_reviews(movie, *, viewer):
         unseen_by(
             FediRemoteReview.objects.filter(movie=movie, audience=PUBLIC_AUDIENCE),
             viewer,
-            "remote_actor_id",
+            "remote_actor__id",
         )
         .exclude(review="")
         .select_related("remote_actor")
@@ -159,12 +159,16 @@ def federated_rating(movie):
     once, with the grade it gave most recently. It only covers what reached this
     server — accounts nobody here follows are not in it.
     """
-    stats = FediRemoteReview.objects.filter(
+    graded = FediRemoteReview.objects.filter(
         movie=movie,
         rating__isnull=False,
         audience=PUBLIC_AUDIENCE,
         pk=_latest_remote_per_actor(movie),
-    ).aggregate(average=Avg("rating"), count=Count("rating"))
+    )
+    # A figure everyone reads: what a server kept away graded is left out of it,
+    # as it is out of everything shown to whoever is not following them.
+    graded = unseen_by(graded, None, "remote_actor__id", widely=True)
+    stats = graded.aggregate(average=Avg("rating"), count=Count("rating"))
     return stats["average"], stats["count"]
 
 

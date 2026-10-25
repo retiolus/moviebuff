@@ -16,7 +16,14 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy, ngettext, pgettext_lazy
 
 from fedi.cards import build_card
-from fedi.models import FediActivity, FediReply, out_of_sight
+from fedi.models import (
+    FediActivity,
+    FediDomainBlock,
+    FediReply,
+    addressed_on,
+    domain_blocks,
+    out_of_sight,
+)
 from fedi.selectors import post_pages
 from fedi.utils_actor import actor_of
 from fedi.utils_remote import local_movie_id, local_movie_id_in
@@ -96,13 +103,22 @@ def seen_at(user):
 def heard_by(user):
     """Return what was raised for ``user`` by accounts they still hear from.
 
-    A mute or a block either way made after a line was written
+    A mute, a block either way or a suspension made after a line was written
     takes it away as surely as one made before, which kept it from being written.
     """
     rows = Notification.objects.filter(recipient=user)
     actor = actor_of(user)
     if actor is not None:
         rows = rows.exclude(out_of_sight(actor, "actor_id"))
+    # By the address itself: a Like or a follow from a stranger leaves no
+    # account row behind to read a server's name from.
+    suspended = [
+        domain
+        for domain, severity in domain_blocks().items()
+        if severity == FediDomainBlock.Severity.SUSPEND
+    ]
+    if suspended:
+        rows = rows.exclude(addressed_on(suspended, "actor_id"))
     return rows
 
 

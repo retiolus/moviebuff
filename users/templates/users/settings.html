@@ -113,7 +113,7 @@
   <div class="form-check form-switch mb-3">
     <input class="form-check-input" type="checkbox" id="id_approves_followers" name="approves_followers" aria-describedby="approves_followers_help" {% if profile.approves_followers %}checked{% endif %}>
     <label class="form-check-label" for="id_approves_followers">{% translate "Approve new followers" %}</label>
-    <p class="form-text mb-0" id="approves_followers_help">{% translate "Anyone who wants to follow you asks first, and you accept or refuse. Your current followers stay. Turning this off accepts every request still waiting." %}</p>
+    <p class="form-text mb-0" id="approves_followers_help">{% translate "Anyone who wants to follow you asks first, and you accept or refuse. Your current followers stay. Turning this off accepts every request still waiting, but for those from a server this one's moderators limit." %}</p>
     {% comment %}A "private account" elsewhere is two things here, and somebody
     looking for one finds only the half on this tab: who may follow is this
     switch, who may read is each entry's visibility.{% endcomment %}

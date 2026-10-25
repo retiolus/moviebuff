@@ -37,9 +37,11 @@ from .models import (
     FediActivity,
     FediActor,
     FediDelivery,
+    FediDomainBlock,
     FediFollower,
     FediInstanceActor,
     FediRemoteKey,
+    domain_block_of,
 )
 
 AS_NAMESPACE = "https://www.w3.org/ns/activitystreams"
@@ -576,9 +578,14 @@ def checked_addresses(url: str) -> list[str]:
     on the way out — the same name can answer twice and mean it differently, and
     the second answer is the one a connection would use. See
     :mod:`moviebuff.dialling`, and hand these to :func:`signed_get`.
+
+    A server the moderators suspended is refused here too, which is what keeps
+    every fetch and every delivery away from it (:class:`FediDomainBlock`).
     """
     parsed = urlparse(url)
     if parsed.scheme != "https" or not parsed.hostname:
+        return []
+    if domain_block_of(parsed.hostname) == FediDomainBlock.Severity.SUSPEND:
         return []
     try:
         infos = socket.getaddrinfo(parsed.hostname, parsed.port or 443, proto=socket.IPPROTO_TCP)

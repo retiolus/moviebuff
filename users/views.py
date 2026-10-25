@@ -40,6 +40,7 @@ from fedi.selectors import (
     reactions_for,
     replies_under,
 )
+from fedi.services.domains import is_suspended
 from fedi.services.replies import withdraw_reply
 from fedi.services.webfinger import ServerUnreachable, discover_actor
 from fedi.spoilers import guard
@@ -260,7 +261,9 @@ def search_profiles(request, query=None):
             if not data.get("profile_url"):
                 data["profile_url"] = r["author_profile_url"] or act_id
 
-        for data in remote.values():
+        for actor_id, data in remote.items():
+            if is_suspended(actor_id):
+                continue
             if username and username.lower() not in data["username"].lower():
                 continue
             if host and host.lower() != data["host"].lower():
