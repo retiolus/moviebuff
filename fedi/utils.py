@@ -26,6 +26,7 @@ from django.core.exceptions import ImproperlyConfigured
 from django.db import IntegrityError, transaction
 from django.http import HttpRequest
 from django.urls import reverse
+from django.utils.http import parse_header_parameters
 
 from moviebuff import dialling
 from moviebuff.logs import log_evt
@@ -41,7 +42,8 @@ from .models import (
     FediRemoteKey,
 )
 
-AP_MEDIA_TYPE = 'application/ld+json; profile="https://www.w3.org/ns/activitystreams"'
+AS_NAMESPACE = "https://www.w3.org/ns/activitystreams"
+AP_MEDIA_TYPE = f'application/ld+json; profile="{AS_NAMESPACE}"'
 
 # What this server asks for when it fetches a document from a peer: both
 # spellings ActivityPub §3.2 makes equivalent, and **no parameters on either**.
@@ -70,7 +72,7 @@ MOVIEBUFF_NS = "https://moviebuff.social/ns#"
 # the entry. So there is one context, shared, rather than one per kind of
 # activity — the way the last two got out of step with what was being sent.
 AP_CONTEXT = [
-    "https://www.w3.org/ns/activitystreams",
+    AS_NAMESPACE,
     {
         "moviebuff": MOVIEBUFF_NS,
         "movie": "moviebuff:movie",
@@ -648,6 +650,19 @@ def fetch_ap_object(url: str, *, signer: FediActor | None = None) -> dict | None
     return as_fetched(data, response.signed_by) if isinstance(data, dict) else None
 
 
+def is_activitypub_media_type(value: str) -> bool:
+    """Return whether a ``Content-Type`` value, or one ``Accept`` range, names ActivityStreams.
+
+    ActivityPub §3.2 makes ``application/activity+json`` and the profiled
+    ``application/ld+json`` equivalent. A JSON-LD profile is a space-separated
+    list, so the ActivityStreams one only has to be among them.
+    """
+    media_type, params = parse_header_parameters(value)
+    if media_type == "application/activity+json":
+        return True
+    return media_type == "application/ld+json" and AS_NAMESPACE in params.get("profile", "").split()
+
+
 def wants_activitypub(request) -> bool:
     """Return whether the client asked for the ActivityStreams representation.
 
@@ -656,23 +671,7 @@ def wants_activitypub(request) -> bool:
     ``application/activity+json``.
     """
     accept = request.META.get("HTTP_ACCEPT", "")
-    for media_range in accept.split(","):
-        parts = [p.strip() for p in media_range.split(";")]
-        if not parts:
-            continue
-        params = {}
-        for param in parts[1:]:
-            if "=" in param:
-                key, value = param.split("=", 1)
-                params[key.strip()] = value.strip().strip('"')
-        if parts[0] == "application/activity+json":
-            return True
-        if (
-            parts[0] == "application/ld+json"
-            and params.get("profile") == "https://www.w3.org/ns/activitystreams"
-        ):
-            return True
-    return False
+    return any(is_activitypub_media_type(media_range) for media_range in accept.split(","))
 
 
 def webfinger_document(host: str, resource: str, *, timeout: float = 10.0) -> tuple[int, dict]:

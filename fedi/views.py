@@ -135,6 +135,7 @@ from .tasks import (
 )
 from .utils import (
     absolute_url,
+    is_activitypub_media_type,
     normalize_ap_id,
     parse_signature_header,
     sanitize_remote_html,
@@ -154,17 +155,6 @@ TIMELINE_PAGE_SIZE = 20
 # publishes it to everyone. See fedi.services.reactions.
 NOT_PUBLIC_BOOST = gettext_lazy("This post isn't public: it can't be boosted.")
 ANSWER_TOO_WIDE = gettext_lazy("An answer can't reach more people than the post it answers.")
-
-
-def _is_activitypub_content_type(request) -> bool:
-    """Return True if request is sent with an ActivityPub content type."""
-    if request.content_type == "application/activity+json":
-        return True
-    if request.content_type == "application/ld+json":
-        profile = request.content_params.get("profile")
-        if profile == "https://www.w3.org/ns/activitystreams":
-            return True
-    return False
 
 
 def _movie_id_from_links(obj: dict) -> int | None:
@@ -2335,7 +2325,7 @@ def _inbox_refusal(request):
         raise Http404
     if request.method != "POST":
         return HttpResponse(status=405)
-    if not _is_activitypub_content_type(request):
+    if not is_activitypub_media_type(request.headers.get("Content-Type", "")):
         return HttpResponse(status=415)
     if len(request.body) > settings.FEDI_INBOX_MAX_BODY:
         return HttpResponse(status=413)
