@@ -19,7 +19,7 @@ from datetime import UTC, datetime, timedelta
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -48,6 +48,14 @@ from tv.services import (
     set_watchlist,
     unmark_watched,
 )
+from tv.signals import STATE_VERBS
+
+
+class StandingVerbTests(SimpleTestCase):
+    def test_every_standing_a_series_can_take_opens_its_note_with_a_verb(self):
+        for state, _ in TvProgress.STATE_CHOICES:
+            with self.subTest(state=state):
+                self.assertIn(state, STATE_VERBS)
 
 
 # The zone is pinned because these assertions name a day. A note states the day

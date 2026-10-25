@@ -340,7 +340,7 @@ def _progress_changed(sender, instance, created, **kwargs):
         instance.user,
         instance,
         wire_state=SHELF_STATE_TO_WIRE.get(instance.state, ""),
-        verb=STATE_VERBS.get(instance.state, "Marked"),
+        verb=STATE_VERBS[instance.state],
         watched_date=None,
         publish=_publish_standing(profile, is_watchlist=False),
     )
