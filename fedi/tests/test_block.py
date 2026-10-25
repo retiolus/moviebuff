@@ -8,7 +8,7 @@ from django.test import RequestFactory, TestCase, override_settings
 
 from fedi.actors.services import create_following
 from fedi.models import FediActivity, FediBlock, FediFollower, FediFollowing
-from fedi.services.blocks import blocks, lift_block, record_block
+from fedi.services.blocks import kept_apart, lift_block, record_block
 from fedi.tasks import process_inbox_activity
 from fedi.tests.fakes import A_SIGNATURE
 from fedi.views import inbox
@@ -66,7 +66,7 @@ class BlockTests(TestCase):
         self.assertEqual(response.status_code, 202)
         self.assertFalse(FediFollower.objects.exists())
         self.assertFalse(FediFollowing.objects.exists())
-        self.assertTrue(blocks(self.actor, BOB))
+        self.assertTrue(kept_apart(self.actor, BOB))
 
     def test_a_block_is_never_answered(self):
         self.deliver(
@@ -111,7 +111,7 @@ class BlockTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 202)
-        self.assertFalse(blocks(self.actor, BOB))
+        self.assertFalse(kept_apart(self.actor, BOB))
         with (
             patch("django.db.transaction.on_commit", lambda f: f()),
             patch("fedi.tasks.send_follow.delay"),
@@ -129,4 +129,4 @@ class BlockTests(TestCase):
 
     def test_a_block_naming_nobody_is_no_block(self):
         self.assertFalse(record_block(self.actor, ""))
-        self.assertFalse(blocks(self.actor, ""))
+        self.assertFalse(kept_apart(self.actor, ""))

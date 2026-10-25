@@ -3,6 +3,7 @@ from django.contrib.auth import get_user_model
 from django.utils.translation import gettext_lazy as _
 
 from .models import NOTE_MAX_LENGTH, List, Role, Visibility
+from .selectors import blocked_between
 
 NEW_LIST = "new"
 
@@ -146,6 +147,10 @@ class ShareForm(forms.Form):
             )
         if user.pk == self.lst.owner_id:
             raise forms.ValidationError(_("This list is already yours."))
+        if blocked_between(user, self.lst.owner):
+            raise forms.ValidationError(
+                _("@%(name)s can't be given a place on your lists.") % {"name": user.username}
+            )
         return user
 
 

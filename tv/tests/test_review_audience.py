@@ -29,5 +29,5 @@ class SeriesReviewAudienceTests(TestCase):
             audience="followers",
         )
 
-        self.assertFalse(remote_reviews(show).exists())
+        self.assertFalse(remote_reviews(show, viewer=None).exists())
         self.assertEqual(remote_rating(show)[1], 0)

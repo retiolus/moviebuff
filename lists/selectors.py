@@ -6,7 +6,8 @@ picker on a film cannot disagree about what somebody is allowed to see.
 
 from django.db.models import Count, Exists, OuterRef, Prefetch, Q, QuerySet
 
-from fedi.models import FediFollowing
+from fedi.models import FediFollowing, out_of_sight
+from fedi.services.blocks import kept_apart
 from moviebuff.shelves import movie_card, show_card, show_length
 from moviebuff.visibility import follows
 from movies.models import Movie
@@ -28,13 +29,34 @@ def _member(lst: List, user) -> ListMember | None:
 
 
 def role_of(lst: List, user) -> str | None:
-    """Return ``"owner"``, ``"editor"``, ``"viewer"`` or ``None`` for ``user`` on ``lst``."""
+    """Return ``"owner"``, ``"editor"``, ``"viewer"`` or ``None`` for ``user`` on ``lst``.
+
+    A place given before a block between the two is not one any more, whoever
+    blocked whom; lifting the block gives it back.
+    """
     if not user.is_authenticated:
         return None
     if lst.owner_id == user.pk:
         return OWNER
     member = _member(lst, user)
-    return member.role if member else None
+    if member is None or blocked_between(user, lst.owner):
+        return None
+    return member.role
+
+
+def blocked_between(user, other) -> bool:
+    """Whether either of two members of this server blocked the other."""
+    actor, theirs = getattr(user, "fediactor", None), getattr(other, "fediactor", None)
+    return actor is not None and theirs is not None and kept_apart(actor, theirs.actor_id)
+
+
+def _given_a_place(user) -> Q:
+    """The lists ``user`` is a member of, from an owner no block stands between them and."""
+    given = Q(members__user=user)
+    actor = getattr(user, "fediactor", None)
+    if actor is None:
+        return given
+    return given & ~out_of_sight(actor, "owner__fediactor__actor_id", muted_too=False)
 
 
 def can_view(lst: List, user) -> bool:
@@ -42,9 +64,14 @@ def can_view(lst: List, user) -> bool:
 
     Anyone reads an open list. A list for followers is read by the accounts that
     follow its owner, and a private one by nobody but its owner — and, for both,
-    by whoever the owner shared it with, whatever they follow.
+    by whoever the owner shared it with, whatever they follow. None of them by
+    a member a block stands between them and the owner.
     """
-    if lst.visibility in OPEN_VISIBILITIES or role_of(lst, user):
+    if role_of(lst, user):
+        return True
+    if user.is_authenticated and blocked_between(user, lst.owner):
+        return False
+    if lst.visibility in OPEN_VISIBILITIES:
         return True
     return lst.visibility == Visibility.FOLLOWERS and follows(user, lst.owner)
 
@@ -64,7 +91,7 @@ def _readable_by(viewer) -> Q:
     readable = Q(visibility__in=OPEN_VISIBILITIES)
     if not viewer.is_authenticated:
         return readable
-    readable |= Q(owner=viewer) | Q(members__user=viewer)
+    readable |= _given_a_place(viewer)
     actor = getattr(viewer, "fediactor", None)
     if actor is not None:
         followed = FediFollowing.objects.filter(
@@ -73,7 +100,8 @@ def _readable_by(viewer) -> Q:
             state=FediFollowing.ACCEPTED,
         )
         readable |= Q(Exists(followed), visibility=Visibility.FOLLOWERS)
-    return readable
+        readable &= ~out_of_sight(actor, "owner__fediactor__actor_id", muted_too=False)
+    return readable | Q(owner=viewer)
 
 
 def _with_previews(lists: QuerySet) -> QuerySet:
@@ -90,8 +118,10 @@ def _with_previews(lists: QuerySet) -> QuerySet:
 
 
 def lists_on_profile(owner, viewer) -> QuerySet:
-    """The lists of ``owner`` that ``viewer`` may read, for their profile."""
+    """The lists of ``owner`` that ``viewer`` may read, for their profile: none across a block."""
     owned = List.objects.filter(owner=owner)
+    if viewer.is_authenticated and blocked_between(viewer, owner):
+        return List.objects.none()
     if viewer != owner:
         owned = owned.filter(pk__in=List.objects.filter(_readable_by(viewer)).values("pk"))
     return _with_previews(owned.select_related("owner")).order_by("title", "pk")
@@ -99,15 +129,15 @@ def lists_on_profile(owner, viewer) -> QuerySet:
 
 def lists_shared_with(user) -> QuerySet:
     """Somebody else's lists ``user`` was given a place on."""
-    return _with_previews(List.objects.filter(members__user=user).select_related("owner")).order_by(
-        "title", "pk"
-    )
+    return _with_previews(
+        List.objects.filter(_given_a_place(user)).select_related("owner")
+    ).order_by("title", "pk")
 
 
 def lists_editable_by(user) -> QuerySet:
     """The lists ``user`` may put a work on: their own, then those they edit."""
     return (
-        List.objects.filter(Q(owner=user) | Q(members__user=user, members__role=Role.EDITOR))
+        List.objects.filter(Q(owner=user) | (_given_a_place(user) & Q(members__role=Role.EDITOR)))
         .select_related("owner")
         .distinct()
         .order_by("title", "pk")

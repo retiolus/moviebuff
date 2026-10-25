@@ -10,6 +10,7 @@ from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from fedi.audience import OPEN_VISIBILITIES, PUBLIC_AUDIENCE
+from fedi.services.blocks import unseen_by
 from fedi.services.tv import episode_code
 from moviebuff.shelf_rows import asks_before_retracting
 from moviebuff.visibility import narrowed, readable
@@ -495,10 +496,17 @@ def _tick_rows(ticks):
 
 
 def subject_reviews(subject, *, viewer, exclude_user=None):
-    """Return members' logged reviews of subject that ``viewer`` may read, most recent first."""
+    """Return members' logged reviews of subject that ``viewer`` may read, most recent first.
+
+    None by an account kept from ``viewer`` (:func:`fedi.services.blocks.unseen_by`).
+    """
     field = subject_field(subject)
     reviews = (
-        TvWatch.objects.filter(readable(viewer), **{field: subject})
+        unseen_by(
+            TvWatch.objects.filter(readable(viewer), **{field: subject}),
+            viewer,
+            "user__fediactor__actor_id",
+        )
         .exclude(review="")
         .select_related("user", "user__userprofile")
     )
@@ -1025,17 +1033,22 @@ WATCHED_SHELF_STATES = (TvProgress.WATCHED,)
 WATCHING_SHELF_STATES = (TvProgress.WATCHING,)
 
 
-def remote_reviews(subject):
+def remote_reviews(subject, *, viewer):
     """Return the reviews peers published about this subject, most recent first.
 
     The TV read of ``federated_reviews``, down to the same rule: only what
     reached this server, from accounts someone here follows, filed against the
     canonical subject — and only what was written. An entry carrying nothing but a
     grade weighs on :func:`remote_rating`, which is where a page says grades.
+    None by an account kept from ``viewer``.
     """
     return (
-        FediRemoteTvReview.objects.filter(
-            audience=PUBLIC_AUDIENCE, **{subject_field(subject): subject}
+        unseen_by(
+            FediRemoteTvReview.objects.filter(
+                audience=PUBLIC_AUDIENCE, **{subject_field(subject): subject}
+            ),
+            viewer,
+            "remote_actor_id",
         )
         .exclude(review="")
         .select_related("remote_actor")

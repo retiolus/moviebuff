@@ -26,6 +26,7 @@ from django.utils import timezone
 
 from fedi.cards import local_author, note_movie, remote_author
 from fedi.models import FediActor, FediReply
+from fedi.services.blocks import kept_from
 from fedi.services.profiles import icon_url
 from fedi.services.replies import local_note_activity
 from fedi.services.tv import tv_reference
@@ -169,7 +170,8 @@ def notify(
 
     Nothing is written when there is nobody to tell, nothing to identify the
     event by, or when whoever acted is the person who would be told: a member
-    liking their own post already knows.
+    liking their own post already knows. Nor when the recipient has blocked or
+    muted whoever acted, or been blocked by them.
     """
     actor = actor or {}
     actor_id = actor.get("actor_id") or ""
@@ -178,8 +180,11 @@ def notify(
     subject_text = subject_text if isinstance(subject_text, str) else ""
     if recipient is None or not ap_id or not actor_id:
         return None
-    own = getattr(getattr(recipient, "fediactor", None), "actor_id", "")
+    own_actor = getattr(recipient, "fediactor", None)
+    own = getattr(own_actor, "actor_id", "")
     if own and same_actor(actor_id, own):
+        return None
+    if own_actor is not None and kept_from(own_actor, actor_id):
         return None
 
     now = timezone.now()
@@ -405,6 +410,14 @@ def forget_actor(actor_id: str) -> int:
     if not actor_id:
         return 0
     removed, _ = Notification.objects.filter(actor_id=actor_id).delete()
+    return removed
+
+
+def forget_actor_for(user, actor_id: str) -> int:
+    """Drop what an account raised for one member, who has just blocked it."""
+    if user is None or not actor_id:
+        return 0
+    removed, _ = Notification.objects.filter(recipient=user, actor_id=actor_id).delete()
     return removed
 
 

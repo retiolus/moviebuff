@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-25 00:53+0200\n"
+"POT-Creation-Date: 2026-10-25 14:45+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -679,6 +679,10 @@ msgstr "Répondez quelque chose"
 msgid "An empty reply says nothing. Write something."
 msgstr "Une réponse vide ne dit rien. Écrivez quelque chose."
 
+#: fedi/forms.py
+msgid "There is no such account here."
+msgstr "Ce compte est inconnu ici."
+
 #: fedi/selectors.py
 msgid "Their server says it has no account by that name."
 msgstr "Leur serveur dit n'avoir aucun compte à ce nom."
@@ -695,6 +699,95 @@ msgstr "Leur serveur a refusé la demande."
 msgctxt "who may read a post"
 msgid "Mentioned accounts only"
 msgstr "Comptes mentionnés seulement"
+
+#: fedi/templates/fedi/block_confirm.html
+#, python-format
+msgid "Block %(handle)s?"
+msgstr "Bloquer %(handle)s ?"
+
+#: fedi/templates/fedi/block_confirm.html
+msgid "You stop following each other, and it can't follow you again."
+msgstr ""
+"Vous cessez de vous suivre l'un l'autre, et ce compte ne pourra plus vous "
+"suivre."
+
+#: fedi/templates/fedi/block_confirm.html
+msgid ""
+"What it posts, shares and answers no longer shows anywhere you look, and it "
+"no longer notifies you."
+msgstr ""
+"Ce qu'il publie, partage ou répond n'apparaît plus nulle part chez vous, et "
+"il ne vous notifie plus."
+
+#: fedi/templates/fedi/block_confirm.html
+msgid "It can't answer, like or share what you post here."
+msgstr ""
+"Il ne peut plus répondre à ce que vous publiez ici, ni l'aimer, ni le "
+"partager."
+
+#: fedi/templates/fedi/block_confirm.html
+msgid ""
+"Its server is told, so that it stops showing it what you post. It may let it "
+"know it was blocked."
+msgstr ""
+"Son serveur est prévenu, pour qu'il cesse de lui montrer ce que vous "
+"publiez. Ce serveur peut lui indiquer qu'il a été bloqué."
+
+#: fedi/templates/fedi/block_confirm.html
+msgid ""
+"You can unblock it later, but the follows don't come back: each of you would "
+"have to follow again."
+msgstr ""
+"Vous pourrez le débloquer plus tard, mais les abonnements ne reviennent "
+"pas : chacun devra s'abonner à nouveau."
+
+#: fedi/templates/fedi/block_confirm.html
+msgid "Block"
+msgstr "Bloquer"
+
+#: fedi/templates/fedi/block_confirm.html
+msgid "Don't block"
+msgstr "Ne pas bloquer"
+
+#: fedi/templates/fedi/components/account_controls.html
+msgid ""
+"You blocked this account. Neither of you sees the other here, and it can't "
+"follow you."
+msgstr ""
+"Vous avez bloqué ce compte. Aucun de vous ne voit plus l'autre ici, et il ne "
+"peut pas vous suivre."
+
+#: fedi/templates/fedi/components/account_controls.html fedi/views_blocks.py
+msgid "Unblock"
+msgstr "Débloquer"
+
+#: fedi/templates/fedi/components/account_controls.html fedi/views_blocks.py
+msgid "Unmute"
+msgstr "Ne plus masquer"
+
+#: fedi/templates/fedi/components/account_controls.html
+msgid "Mute"
+msgstr "Masquer"
+
+#: fedi/templates/fedi/components/account_controls.html
+msgid "Block…"
+msgstr "Bloquer…"
+
+#: fedi/templates/fedi/components/account_controls.html
+msgid ""
+"This account blocked you. Neither of you sees the other here, and you can't "
+"follow it."
+msgstr ""
+"Ce compte vous a bloqué. Aucun de vous ne voit plus l'autre ici, et vous ne "
+"pouvez pas le suivre."
+
+#: fedi/templates/fedi/components/account_controls.html
+msgid ""
+"Muted: what it posts, shares and answers stays out of your feeds, and it no "
+"longer notifies you. It doesn't know."
+msgstr ""
+"Masqué : ce qu'il publie, partage ou répond n'apparaît plus dans vos fils, "
+"et il ne vous notifie plus. Il n'en sait rien."
 
 #: fedi/templates/fedi/components/answer_request.html
 msgctxt "follow request"
@@ -970,6 +1063,12 @@ msgstr "Ce compte n'a aucun film à voir visible d'ici."
 
 #: fedi/templates/fedi/remote_profile.html
 #: users/templates/users/user_profile.html
+msgid ""
+"Nothing of this account is shown to you while a block stands between you."
+msgstr "Rien de ce compte ne vous est montré tant qu’un blocage vous sépare."
+
+#: fedi/templates/fedi/remote_profile.html
+#: users/templates/users/user_profile.html
 msgid "Nothing said about this shelf yet."
 msgstr "Rien n'a encore été dit sur cette étagère."
 
@@ -1047,6 +1146,50 @@ msgstr "Votre réponse a été envoyée."
 #: fedi/views.py
 msgid "Your reply has been deleted."
 msgstr "Votre réponse a été supprimée."
+
+#: fedi/views_blocks.py
+msgid "Blocked"
+msgstr "Bloqués"
+
+#: fedi/views_blocks.py
+msgid "You haven't blocked anyone."
+msgstr "Vous n'avez bloqué personne."
+
+#: fedi/views_blocks.py
+msgid "Muted"
+msgstr "Masqués"
+
+#: fedi/views_blocks.py
+msgid "You haven't muted anyone."
+msgstr "Vous n'avez masqué personne."
+
+#: fedi/views_blocks.py
+msgid "You can't block yourself."
+msgstr "Vous ne pouvez pas vous bloquer vous-même."
+
+#: fedi/views_blocks.py
+#, python-format
+msgid "You blocked %(handle)s."
+msgstr "Vous avez bloqué %(handle)s."
+
+#: fedi/views_blocks.py
+#, python-format
+msgid "You unblocked %(handle)s."
+msgstr "Vous avez débloqué %(handle)s."
+
+#: fedi/views_blocks.py
+msgid "You can't mute yourself."
+msgstr "Vous ne pouvez pas vous masquer vous-même."
+
+#: fedi/views_blocks.py
+#, python-format
+msgid "You muted %(handle)s."
+msgstr "Vous avez masqué %(handle)s."
+
+#: fedi/views_blocks.py
+#, python-format
+msgid "You unmuted %(handle)s."
+msgstr "Vous ne masquez plus %(handle)s."
 
 #: imports/forms.py
 msgid "Where it came from"
@@ -1619,6 +1762,11 @@ msgstr "Aucun compte ne s’appelle @%(name)s ici."
 #: lists/forms.py
 msgid "This list is already yours."
 msgstr "Cette liste est déjà la vôtre."
+
+#: lists/forms.py
+#, python-format
+msgid "@%(name)s can't be given a place on your lists."
+msgstr "Impossible de donner à @%(name)s une place sur vos listes."
 
 #: lists/forms.py
 msgid "Note"
@@ -4124,6 +4272,10 @@ msgstr "Connexions"
 #: users/templates/users/settings.html
 msgid "Privacy"
 msgstr "Confidentialité"
+
+#: users/templates/users/settings.html
+msgid "Blocked and muted"
+msgstr "Bloqués et masqués"
 
 #: users/templates/users/settings.html
 msgid "Email"

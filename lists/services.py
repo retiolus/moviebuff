@@ -6,6 +6,7 @@ from django.db.models import Max
 from movies.models import Movie
 
 from .models import List, ListEntry, ListMember, Role
+from .selectors import blocked_between
 
 
 class ListError(Exception):
@@ -103,6 +104,8 @@ def member_share(*, lst: List, user, role: str) -> tuple[ListMember, bool]:
         raise ListError("owner")
     if role not in Role.values:
         raise ListError("role")
+    if blocked_between(user, lst.owner):
+        raise ListError("blocked")
     member, created = ListMember.objects.update_or_create(
         list=lst, user=user, defaults={"role": role}
     )

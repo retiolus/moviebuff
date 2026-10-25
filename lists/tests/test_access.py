@@ -4,7 +4,9 @@ from django.contrib.auth.models import AnonymousUser, User
 from django.test import TestCase
 
 from fedi.models import FediFollowing
+from fedi.services.blocks import block, unblock
 from fedi.utils_actor import ensure_activitypub_identity
+from lists.forms import ShareForm
 from lists.models import List, ListMember, Role, Visibility
 from lists.selectors import (
     can_edit,
@@ -14,6 +16,7 @@ from lists.selectors import (
     lists_on_profile,
     lists_shared_with,
 )
+from lists.services import ListError, member_share
 
 
 def member(username):
@@ -105,3 +108,34 @@ class ListAccessTests(TestCase):
         self.assertFalse(lists_editable_by(self.viewer).exists())
         self.assertEqual(lists_editable_by(self.editor).count(), 4)
         self.assertEqual(lists_editable_by(self.owner).count(), 4)
+
+    def test_a_block_takes_back_the_places_either_gave_the_other_until_lifted(self):
+        private = self.lists[Visibility.PRIVATE]
+        theirs = List.objects.create(owner=self.editor, title="x", visibility=Visibility.PRIVATE)
+        ListMember.objects.create(list=theirs, user=self.owner, role=Role.EDITOR)
+
+        block(self.owner.fediactor, self.editor.fediactor.actor_id)
+
+        self.assertFalse(can_view(private, self.editor))
+        self.assertFalse(can_edit(private, self.editor))
+        self.assertFalse(lists_editable_by(self.editor).filter(owner=self.owner).exists())
+        self.assertFalse(lists_shared_with(self.editor).exists())
+        self.assertFalse(lists_shared_with(self.owner).exists())
+        self.assertNotIn(private, lists_on_profile(self.owner, self.editor))
+        self.assertTrue(can_view(private, self.viewer))
+
+        unblock(self.owner.fediactor, self.editor.fediactor.actor_id)
+
+        self.assertTrue(can_edit(private, self.editor))
+        self.assertEqual(lists_shared_with(self.owner).get(), theirs)
+
+    def test_nobody_is_given_a_place_across_a_block(self):
+        private = self.lists[Visibility.PRIVATE]
+        block(self.stranger.fediactor, self.owner.fediactor.actor_id)
+
+        form = ShareForm({"handle": "stranger", "role": Role.VIEWER}, lst=private)
+
+        self.assertFalse(form.is_valid())
+        self.assertIn("handle", form.errors)
+        with self.assertRaises(ListError):
+            member_share(lst=private, user=self.stranger, role=Role.VIEWER)

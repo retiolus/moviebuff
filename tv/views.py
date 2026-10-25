@@ -26,6 +26,7 @@ from fedi.circle import circle_on, circle_rating, followed_places, led_by
 from fedi.selectors import NO_STRIP, note_address, strips_for
 from fedi.services.tv import WIRE_STATE_DISPLAY, episode_code, tv_ap_object
 from fedi.utils import absolute_url, wants_activitypub
+from fedi.utils_actor import actor_of
 from fedi.views import acting_actor
 from moviebuff.facts import show_facts
 from moviebuff.pagination import (
@@ -942,7 +943,11 @@ def _reviews(request, subject, circle):
     )
     # The reactions on every post in the list, read in three queries rather than three
     # per row: a review is a post, and the rows offer what a post offers.
-    strips = strips_for([note_address(entry) for entry in own + written], acting_actor(request))
+    strips = strips_for(
+        [note_address(entry) for entry in own + written],
+        acting_actor(request),
+        reader=actor_of(request.user),
+    )
     here, _away = followed_places(circle)
     spoiler = spoiler_on(request.user, subject)
     return [_review_row(entry, strips, own=True) for entry in own] + led_by(
@@ -1075,8 +1080,10 @@ def _remote_reviews(request, subject, circle):
 
     Led, as the members' reviews are, by the accounts the reader follows.
     """
-    reviews = list(remote_reviews(subject))
-    strips = strips_for((review.ap_id for review in reviews), acting_actor(request))
+    reviews = list(remote_reviews(subject, viewer=request.user))
+    strips = strips_for(
+        (review.ap_id for review in reviews), acting_actor(request), reader=actor_of(request.user)
+    )
     spoiler = spoiler_on(request.user, subject)
     rows = []
     for review in reviews:

@@ -39,6 +39,7 @@ from ..audience import (
 )
 from ..models import (
     FediActivity,
+    FediActor,
     FediFollower,
     FediRemoteActivity,
     FediRemoteActor,
@@ -52,6 +53,7 @@ from ..utils import (
     sanitize_remote_html,
 )
 from ..utils_remote import is_local_iri
+from .blocks import kept_apart
 from .notes import note_collections
 
 
@@ -168,6 +170,17 @@ def _thread_of(in_reply_to: str):
     return None, "", None, 0
 
 
+def _kept_out_of(parent, parent_reply, author_id: str) -> bool:
+    """Whether a block stands between ``author_id`` and whoever they would answer here.
+
+    The author of the post, and of the answer answered when it is one of ours.
+    """
+    answered = [parent.actor] if parent is not None else []
+    if parent_reply is not None and is_local_iri(parent_reply.author_actor_id):
+        answered += FediActor.objects.filter(actor_id=parent_reply.author_actor_id)
+    return any(kept_apart(actor, author_id) for actor in answered)
+
+
 def ingest_reply(obj: dict, *, author: dict) -> FediReply | None:
     """Store a reply to one of our notes. Returns ``None`` when it is not one.
 
@@ -182,6 +195,9 @@ def ingest_reply(obj: dict, *, author: dict) -> FediReply | None:
 
     parent, parent_note_id, parent_reply, depth = _thread_of(in_reply_to)
     if not parent_note_id:
+        return None
+    if _kept_out_of(parent, parent_reply, author.get("id") or ""):
+        log_evt("reply.refused.blocked", object_id=ap_id, parent_note_id=parent_note_id)
         return None
 
     reply, created = FediReply.objects.update_or_create(
@@ -289,6 +305,9 @@ def keep_answer_in_thread(remote_actor, obj: dict) -> FediReply | None:
             # see :mod:`fedi.answers`.
             return None
         parent_note_id, depth = in_reply_to, 1
+    if _kept_out_of(parent, above, remote_actor.id):
+        log_evt("reply.refused.blocked", object_id=ap_id, parent_note_id=parent_note_id)
+        return None
 
     reply, created = FediReply.objects.update_or_create(
         ap_id=ap_id,

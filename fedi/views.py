@@ -41,6 +41,7 @@ from fedi.selectors import (
     FOLLOWING,
     REQUESTS,
     THREAD_PAGE_SIZE,
+    account_controls,
     answer_rows,
     audiences_readable_by,
     flatten_thread,
@@ -61,6 +62,7 @@ from fedi.selectors import (
     under_a_post_about_a_title,
 )
 from fedi.services.addressing import recipients
+from fedi.services.blocks import unseen_by
 from fedi.services.notes import as_first_sight
 from fedi.services.webfinger import discover_actor
 from fedi.sse import event_stream
@@ -141,7 +143,7 @@ from .utils import (
     sanitize_remote_html,
     wants_activitypub,
 )
-from .utils_actor import canonicalize_local_actor
+from .utils_actor import actor_of, canonicalize_local_actor
 from .utils_remote import (
     is_local_iri,
     local_movie_id,
@@ -180,8 +182,11 @@ def _extract_delete_target_id(obj) -> str:
     return ""
 
 
-def _local_stream(**narrowing):
+def _local_stream(viewer, **narrowing):
     """This server's own posts, newest first, shaped for a feed to merge.
+
+    ``viewer`` is who the feed is drawn for: nothing by an account kept from
+    them is in it (:func:`unseen_by`).
 
     ``at`` is what the streams a feed reads are put in order by, and each says
     it in its own terms: a post of ours was written the moment it was stored, a
@@ -195,19 +200,18 @@ def _local_stream(**narrowing):
     name what they answer above the byline (:mod:`fedi.answers`), so the same act
     by two people on two servers reaches a reader the same way.
     """
+    posts = FediActivity.objects.filter(
+        type__in=["Create", "Update"],
+        payload__object__type="Note",
+        deleted_at__isnull=True,
+        # A feed says what is happening. Somebody importing a decade of
+        # viewings did not watch a decade of films this afternoon, and
+        # their account's page is where that history is read.
+        backfilled=False,
+        **narrowing,
+    )
     return (
-        newest_per_note(
-            FediActivity.objects.filter(
-                type__in=["Create", "Update"],
-                payload__object__type="Note",
-                deleted_at__isnull=True,
-                # A feed says what is happening. Somebody importing a decade of
-                # viewings did not watch a decade of films this afternoon, and
-                # their account's page is where that history is read.
-                backfilled=False,
-                **narrowing,
-            )
-        )
+        newest_per_note(unseen_by(posts, viewer, "actor__actor_id"))
         .order_by("-created_at")
         .values(
             "id",
@@ -222,7 +226,7 @@ def _local_stream(**narrowing):
     )
 
 
-def _remote_stream(*, authors=None, reader=None, **narrowing):
+def _remote_stream(viewer, *, authors=None, reader=None, **narrowing):
     """What other servers have sent us, in the same shape and the same order.
 
     ``narrowing`` is applied to the post that stands for each note, after the
@@ -230,9 +234,14 @@ def _remote_stream(*, authors=None, reader=None, **narrowing):
     out of it, leaves no earlier version showing where the latest does not.
     ``authors`` is applied before, since an edit never changes who wrote a post.
     Given a ``reader``, only what they may read is kept (:func:`readable_posts`).
+    Whatever the feed, nothing by an account kept from ``viewer`` is.
     """
-    posts = FediRemoteActivity.objects.filter(
-        type__in=["Create", "Update"], payload__object__type="Note"
+    posts = unseen_by(
+        FediRemoteActivity.objects.filter(
+            type__in=["Create", "Update"], payload__object__type="Note"
+        ),
+        viewer,
+        "remote_actor_id",
     )
     if authors is not None:
         posts = posts.filter(remote_actor_id__in=authors)
@@ -283,13 +292,13 @@ def _feed_cards(request, rows) -> list:
     movies = Movie.objects.in_bulk(movie_ids)
     reply_counts = {
         r["parent_note_id"]: r["c"]
-        for r in FediReply.objects.readable_by(acting_actor(request))
+        for r in FediReply.objects.readable_by(actor_of(request.user))
         .filter(parent_note_id__in=note_ids, deleted_at__isnull=True)
         .values("parent_note_id")
         .annotate(c=Count("id"))
     }
     viewer = acting_actor(request)
-    threads = replies_under(note_ids, viewer)
+    threads = replies_under(note_ids, viewer, reader=actor_of(request.user))
     reactions = reactions_for(note_ids, viewer)
     answered = answering(notes, reader=request.user)
     activities = []
@@ -395,10 +404,10 @@ def subscribed_timeline(request):
     return _feed_response(
         request,
         (
-            _local_stream(actor__actor_id__in=authors).filter(
+            _local_stream(request.user, actor__actor_id__in=authors).filter(
                 readable(request.user, owner="actor__user")
             ),
-            _remote_stream(authors=following_ids, reader=request.user),
+            _remote_stream(request.user, authors=following_ids, reader=request.user),
             shared_rows(following_ids, page_window(request, TIMELINE_PAGE_SIZE), request.user),
         ),
         "subscribed",
@@ -408,7 +417,7 @@ def subscribed_timeline(request):
 
 def local_timeline(request):
     """Everything posted on this server, whoever wrote it."""
-    return _feed_response(request, (_local_stream(visibility="public"),), "local")
+    return _feed_response(request, (_local_stream(request.user, visibility="public"),), "local")
 
 
 def network_timeline(request):
@@ -440,8 +449,8 @@ def network_timeline(request):
     return _feed_response(
         request,
         (
-            _local_stream(visibility="public").filter(about_a_title=True),
-            _remote_stream(listed=True, about_a_title=True),
+            _local_stream(request.user, visibility="public").filter(about_a_title=True),
+            _remote_stream(request.user, listed=True, about_a_title=True),
         ),
         "network",
     )
@@ -465,8 +474,8 @@ def tag_timeline(request, name):
         return redirect("tag_timeline", name=key, permanent=True)
     filed = {"hashtags__contains": f" {key} "}
     streams = (
-        _local_stream(visibility="public", **filed),
-        _remote_stream(listed=True, about_a_title=True, **filed),
+        _local_stream(request.user, visibility="public", **filed),
+        _remote_stream(request.user, listed=True, about_a_title=True, **filed),
     )
     return _feed_response(request, streams, "tag", tag=key)
 
@@ -505,7 +514,11 @@ def remote_profile(request, actor_host, username):
     # conversations that began from one. The rest of what it says stays on its
     # own server, as it did.
     about_titles_only = not remote_actor.publishes_entries
-    tab = "activity" if about_titles_only else request.GET.get("tab", "activity")
+    controls = account_controls(request.user, remote_actor.id)
+    # Across a block nothing of theirs is read (see audiences_readable_by), and a
+    # shelf would only be an empty grid saying less than the activity tab does.
+    shelved = not about_titles_only and not controls["apart"]
+    tab = request.GET.get("tab", "activity") if shelved else "activity"
     desired_action = {"watching": WATCHING, "watched": WATCHED, "watchlist": WATCHLIST}.get(tab)
 
     # Held here is not readable by all: a post for the peer's followers reached
@@ -529,7 +542,7 @@ def remote_profile(request, actor_host, username):
 
     # What they said back, which puts nothing on a shelf and so belongs to the
     # activity tab alone.
-    answered = FediReply.objects.readable_by(acting_actor(request)).filter(
+    answered = FediReply.objects.readable_by(actor_of(request.user)).filter(
         author_actor_id=remote_actor.id, deleted_at__isnull=True
     )
     if about_titles_only:
@@ -540,7 +553,7 @@ def remote_profile(request, actor_host, username):
     shelf = shelf_view(request, tab) if on_shelf else None
     if on_shelf and shelf["view"] == POSTERS:
         return _peer_shelf_page(
-            request, remote_actor, actor_host, username, shelves[tab], tab, counts
+            request, remote_actor, actor_host, username, shelves[tab], tab, counts, controls
         )
 
     rows = notes.filter(action=desired_action) if desired_action else notes
@@ -559,7 +572,7 @@ def remote_profile(request, actor_host, username):
             answer_rows(
                 remote_actor.id,
                 page_window(request, TIMELINE_PAGE_SIZE),
-                acting_actor(request),
+                actor_of(request.user),
                 about_titles=about_titles_only,
             ),
         )
@@ -594,14 +607,14 @@ def remote_profile(request, actor_host, username):
     movies = Movie.objects.in_bulk(movie_ids)
     reply_counts = {
         r["parent_note_id"]: r["c"]
-        for r in FediReply.objects.readable_by(acting_actor(request))
+        for r in FediReply.objects.readable_by(actor_of(request.user))
         .filter(parent_note_id__in=note_ids, deleted_at__isnull=True)
         .values("parent_note_id")
         .annotate(c=Count("id"))
     }
 
     viewer = acting_actor(request)
-    threads = replies_under(note_ids, viewer)
+    threads = replies_under(note_ids, viewer, reader=actor_of(request.user))
     reactions = reactions_for(note_ids, viewer)
     answered = answering(
         (act["payload"].get("object", {}) for act in page_obj.object_list), reader=request.user
@@ -645,6 +658,7 @@ def remote_profile(request, actor_host, username):
         "counts": counts,
         **_reading_state(remote_actor),
         "follow": _remote_follow_panel(request, actor_host, username, actor_id=remote_actor.id),
+        "controls": controls,
     }
     return paged_render(
         request,
@@ -670,7 +684,7 @@ def _reading_state(remote_actor):
     }
 
 
-def _peer_shelf_page(request, remote_actor, actor_host, username, cards, tab, counts):
+def _peer_shelf_page(request, remote_actor, actor_host, username, cards, tab, counts, controls):
     """Draw one of a peer's shelves as the grid a member's own page draws.
 
     The same include, the same controls and the same paging as a local page: a
@@ -694,6 +708,7 @@ def _peer_shelf_page(request, remote_actor, actor_host, username, cards, tab, co
             "counts": counts,
             **_reading_state(remote_actor),
             "follow": _remote_follow_panel(request, actor_host, username, actor_id=remote_actor.id),
+            "controls": controls,
         },
     )
 
@@ -750,9 +765,9 @@ def _resolve_remote_actor(actor_host, username):
     return actor_id
 
 
-def _safe_next(request):
-    """Return the caller's ``next`` when it points back into this site."""
-    candidate = request.POST.get("next", "")
+def safe_next(request):
+    """Return the caller's ``next``, sent or asked with, when it points back into this site."""
+    candidate = request.POST.get("next") or request.GET.get("next", "")
     if candidate and url_has_allowed_host_and_scheme(
         candidate,
         allowed_hosts={request.get_host()},
@@ -770,7 +785,7 @@ def _follow_response(request, panel, redirect_to, *, message=None, level=message
         messages.add_message(request, level, message)
     # A follow acted on from a list belongs back on that list, not on the
     # profile of whoever was followed.
-    return redirect(_safe_next(request) or redirect_to)
+    return redirect(safe_next(request) or redirect_to)
 
 
 @login_required
@@ -1453,7 +1468,7 @@ def _own_actor(request, username):
 def answer_follow_request(request: HttpRequest, username: str) -> HttpResponse:
     """Let in, or turn away, an account that asked to follow this member."""
     actor = _own_actor(request, username)
-    back = _safe_next(request) or reverse("follow_requests", args=[username])
+    back = safe_next(request) or reverse("follow_requests", args=[username])
     form = FollowAnswerForm(request.POST)
     if not form.is_valid():
         messages.error(request, " ".join(e for errors in form.errors.values() for e in errors))
@@ -1482,7 +1497,7 @@ def remove_follower(request: HttpRequest, username: str) -> HttpResponse:
         messages.success(request, _("Follower removed."))
     else:
         messages.info(request, _("That account no longer follows you."))
-    return redirect(_safe_next(request) or reverse("followers", args=[username]))
+    return redirect(safe_next(request) or reverse("followers", args=[username]))
 
 
 def shelf(request, username, shelf):
@@ -1687,7 +1702,7 @@ def _action_bar(request, note_id: str, actor, *, oob: bool = False):
     post = {
         "note_id": note_id,
         "permalink": _page_here_for(note_id),
-        "replies": FediReply.objects.readable_by(actor)
+        "replies": FediReply.objects.readable_by(actor_of(request.user))
         .filter(parent_note_id=note_id, deleted_at__isnull=True)
         .count(),
         **tally,
@@ -1786,7 +1801,7 @@ def reply_post(request):
             " ".join(form.errors.get("content", [])) or _("That reply could not be sent."),
         )
         return redirect(
-            _safe_next(request)
+            safe_next(request)
             or _page_here_for(normalize_ap_id(request.POST.get("note_id", "")))
             or "/"
         )
@@ -1805,7 +1820,7 @@ def reply_post(request):
         # load that page, which is where the message is drawn: swapped into a
         # thread, it would land nowhere.
         messages.error(request, ANSWER_TOO_WIDE)
-        back = _safe_next(request) or _page_here_for(note_id) or "/"
+        back = safe_next(request) or _page_here_for(note_id) or "/"
         if request.headers.get("HX-Request"):
             response = HttpResponse(status=204)
             response["HX-Redirect"] = back
@@ -1821,7 +1836,7 @@ def reply_post(request):
     # An answer written under a card in a feed belongs back in that feed. The
     # thread the post has a page of its own for is where one written there
     # belongs, and the box on each says which of the two this was.
-    back = _safe_next(request) or _page_here_for(note_id) or "/"
+    back = safe_next(request) or _page_here_for(note_id) or "/"
     return redirect(f"{back}#reply-{reply.id}")
 
 
@@ -1850,21 +1865,22 @@ def _thread_swap(request, note_id: str, actor, reply):
     of it on the post's own page — is what the box was in, and the box says so.
     """
     full = request.POST.get("view") == "page"
+    reader = actor_of(request.user)
     if full:
-        rows = flatten_thread(_reply_tree(note_id, actor))
+        rows = flatten_thread(_reply_tree(note_id, actor, reader=reader))
         pages = _pages_reaching(rows, reply.id)
         shown = rows[: THREAD_PAGE_SIZE * pages]
         next_page = pages + 1 if len(rows) > len(shown) else 0
     else:
-        shown = replies_under([note_id], actor).get(note_id, [])
+        shown = replies_under([note_id], actor, reader=reader).get(note_id, [])
         next_page = 0
 
-    post = known_post(note_id, reader=actor) or {"id": note_id}
+    post = known_post(note_id, reader=reader) or {"id": note_id}
     card = {
         **note_addresses(post, _page_here_for(note_id)),
         "thread": shown,
         "thread_next": next_page,
-        "replies": FediReply.objects.readable_by(actor)
+        "replies": FediReply.objects.readable_by(reader)
         .filter(parent_note_id=note_id, deleted_at__isnull=True)
         .count(),
     }
@@ -1902,7 +1918,7 @@ def delete_reply(request):
         raise Http404
 
     messages.success(request, _("Your reply has been deleted."))
-    return redirect(_safe_next(request) or _page_here_for(reply.parent_note_id) or "/")
+    return redirect(safe_next(request) or _page_here_for(reply.parent_note_id) or "/")
 
 
 @require_POST
@@ -1939,7 +1955,7 @@ def _answered_reply(reply_id, note_id: str, actor):
     return answered
 
 
-def _reply_tree(note_id: str, viewer=None) -> list:
+def _reply_tree(note_id: str, viewer, *, reader) -> list:
     """Return what was said back to a note, as roots each carrying its answers.
 
     Flat in the database and a tree on the page: a reply names the one it
@@ -1948,7 +1964,7 @@ def _reply_tree(note_id: str, viewer=None) -> list:
     dropped, because it is still something somebody said about this post.
     """
     replies = list(
-        FediReply.objects.readable_by(viewer)
+        FediReply.objects.readable_by(reader)
         .filter(parent_note_id=note_id, deleted_at__isnull=True)
         .select_related("parent_reply")
         .order_by("published", "id")
@@ -1988,14 +2004,14 @@ def _thread_asked_for(request) -> int:
     return max(1, min(wanted, 20))
 
 
-def _thread_page(note_id: str, viewer, pages: int) -> tuple[list, int]:
+def _thread_page(note_id: str, viewer, pages: int, *, reader) -> tuple[list, int]:
     """Return the conversation as far down as it was asked for, and what is left.
 
     The whole thread is read and the page is cut from it. A thread is bounded
     everywhere it is filled — nothing here fetches more than sixty answers to a
     post — so this is a page of a list, not a window on a table.
     """
-    rows = flatten_thread(_reply_tree(note_id, viewer))
+    rows = flatten_thread(_reply_tree(note_id, viewer, reader=reader))
     shown = rows[: THREAD_PAGE_SIZE * pages]
     return shown, pages + 1 if len(rows) > len(shown) else 0
 
@@ -2074,7 +2090,7 @@ def remote_note(request, activity_id):
         obj,
         movie=movie,
         created=act.created_at,
-        replies=FediReply.objects.readable_by(acting_actor(request))
+        replies=FediReply.objects.readable_by(actor_of(request.user))
         .filter(parent_note_id=note_id, deleted_at__isnull=True)
         .count(),
         visibility=reach_of(act.audience, listed=act.listed),
@@ -2088,7 +2104,9 @@ def remote_note(request, activity_id):
         reactions=reactions_for([note_id], acting_actor(request)).get(note_id),
         answering=answering([obj], reader=request.user).get(note_id),
     )
-    rows, next_page = _thread_page(note_id, acting_actor(request), _thread_asked_for(request))
+    rows, next_page = _thread_page(
+        note_id, acting_actor(request), _thread_asked_for(request), reader=actor_of(request.user)
+    )
     card["thread"] = rows
     card["thread_next"] = next_page
     # The walk asked for above is out fetching; the page redraws the thread as
@@ -2143,11 +2161,13 @@ def note_object(request, note_uuid):
         mid = _movie_id_from_links(obj)
         movie = Movie.objects.filter(id=mid).first() if mid else None
     reply_count = (
-        FediReply.objects.readable_by(acting_actor(request))
+        FediReply.objects.readable_by(actor_of(request.user))
         .filter(parent_note_id=note_id, deleted_at__isnull=True)
         .count()
     )
-    rows, next_page = _thread_page(note_id, acting_actor(request), _thread_asked_for(request))
+    rows, next_page = _thread_page(
+        note_id, acting_actor(request), _thread_asked_for(request), reader=actor_of(request.user)
+    )
 
     owner = getattr(act.actor, "user", None)
     context = {

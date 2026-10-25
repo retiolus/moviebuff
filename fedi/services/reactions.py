@@ -37,6 +37,7 @@ from ..models import FediActivity, FediActor, FediReaction, FediRemoteActivity, 
 from ..selectors import may_read_post
 from ..utils import ap_actor, normalize_ap_id, save_activity
 from ..utils_remote import is_local_iri
+from .blocks import kept_apart
 from .replies import local_note_activity
 
 AS2 = "https://www.w3.org/ns/activitystreams"
@@ -75,12 +76,13 @@ def held_post(note_id: str) -> dict | None:
 def known_post(note_id: str, *, reader: FediActor | None) -> dict | None:
     """Return a post this server holds and ``reader`` may read, or ``None``.
 
-    What keeps a reaction from naming an address of the caller's choosing.
+    What keeps a reaction from naming an address of the caller's choosing, and
+    an account from answering, liking or boosting one it is kept apart from.
     ``reader`` is this server's :class:`FediActor` for whoever acts, or
     ``None`` for nobody in particular.
     """
     row, obj = _holding(note_id)
-    if row is None:
+    if row is None or kept_apart(reader, author_of(obj)):
         return None
     user = getattr(reader, "user", None)
     if isinstance(row, FediActivity) and not may_read_ours(user, row):

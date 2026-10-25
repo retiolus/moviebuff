@@ -13,6 +13,7 @@ from fedi.circle import circle_on, circle_rating, followed_places, led_by
 from fedi.selectors import NO_STRIP, note_address, strips_for
 from fedi.services.movies import movie_ap_object
 from fedi.utils import absolute_url, wants_activitypub
+from fedi.utils_actor import actor_of
 from fedi.views import acting_actor
 from moviebuff.facts import movie_facts
 from moviebuff.pagination import REVIEWS_PER_PAGE, opening_slice, page_of, paged_render
@@ -167,11 +168,12 @@ def _review_lists(request, movie, circle, *, own=()):
             viewer=request.user,
         )
     )
-    from_peers = list(federated_reviews(movie))
+    from_peers = list(federated_reviews(movie, viewer=request.user))
     strips = strips_for(
         [note_address(entry) for entry in list(own) + written]
         + [entry.ap_id for entry in from_peers],
         acting_actor(request),
+        reader=actor_of(request.user),
     )
     members = [_review_row(entry, strips, own=True) for entry in own] + led_by(
         [_review_row(entry, strips) for entry in written],

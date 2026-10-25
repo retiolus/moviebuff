@@ -28,7 +28,8 @@ opposite orders, with the counts on this page only.
       <h1 class="h3 mb-1">{{ remote_actor.display_name|default:remote_actor.username }}</h1>
       <p class="text-secondary mb-0">@{{ remote_actor.username }}@{{ remote_actor.host }}</p>
     </div>
-    {% include 'fedi/components/follow_button.html' %}
+    {% if not controls.apart %}{% include 'fedi/components/follow_button.html' %}{% endif %}
+    {% include 'fedi/components/account_controls.html' %}
 </header>
 
 {% if summary_html %}
@@ -112,7 +113,9 @@ read — and the account's whole feed when it is not.{% endcomment %}
 <div role="feed" data-infinite-list>
   {% if not activities %}
   <p class="text-secondary py-3">
-    {% if never_synced %}
+    {% if controls.apart %}
+      {% translate "Nothing of this account is shown to you while a block stands between you." %}
+    {% elif never_synced %}
       {% translate "Fetching this account's posts from its server. Reload in a moment." %}
     {% elif shelf %}
       {% translate "Nothing said about this shelf yet." %}
@@ -130,7 +133,7 @@ read — and the account's whole feed when it is not.{% endcomment %}
 here about a title, which the view has already narrowed to.{% endcomment %}
 <div role="feed" data-infinite-list>
   {% if not activities %}
-  <p class="text-secondary py-3">{% translate "Nothing from this account about a film or a series has reached this server yet." %}</p>
+  <p class="text-secondary py-3">{% if controls.apart %}{% translate "Nothing of this account is shown to you while a block stands between you." %}{% else %}{% translate "Nothing from this account about a film or a series has reached this server yet." %}{% endif %}</p>
   {% endif %}
   {% include 'moviebuff/partials/activity_feed.html' %}
 </div>

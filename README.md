@@ -205,6 +205,20 @@ followers already there stay. A follower can be removed, which sends their
 server a `Reject`. Following an account elsewhere that approves its own reads
 as a request to follow.
 
+A member can block an account, here or anywhere, from its page, after a page
+that says what it does. Every follow between the two ends (an `Undo` of ours, a
+`Reject` of theirs), their server is sent a `Block` (`/blocks/<uuid>` under the
+member's actor, lifted by an `Undo` that embeds it), and neither can follow,
+answer, like or boost the other. A mute sends nothing and cuts nothing. Either
+way, and for an account that blocked the member, what that account posts,
+boosts and answers stays out of the member's feeds, threads and a title's
+reviews, and it raises no notification; a block also clears what it had
+raised. Across a block, either way, each side signed in sees on the other's page
+only that a block stands — no entries, shelves or lists. What the blocked
+account answered under its blocker's words is read by nobody, and the places
+either gave the other on a list do not hold while the block lasts. Both lists are in Settings › Blocked and muted, with
+the button that takes each back.
+
 An entry's note ends on hashtags (`#Movie`, `#TV`, `#Watched`, `#Rated`), declared
 in its `tag` array and linked to `/tags/<word>` here. That page lists what is
 filed under the word: this server's public posts, and what other servers sent

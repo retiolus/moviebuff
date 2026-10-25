@@ -1,0 +1,45 @@
+{% load i18n %}{% comment %}
+Block and Mute, under the follow button on an account's page. Plain forms: each
+one is a full page load without scripting. Blocking goes through a page of its
+own first, because it ends every follow between the two accounts and unblocking
+gives none of them back.
+
+Reads `controls` (see fedi.selectors.account_controls).
+{% endcomment %}{% if controls.can_act %}
+<div class="account-controls d-flex flex-wrap align-items-center gap-2 w-100">
+  {% if controls.blocked %}
+    <p class="small text-body-secondary mb-0 me-auto">
+      <i class="bi bi-slash-circle me-1" aria-hidden="true"></i>{% translate "You blocked this account. Neither of you sees the other here, and it can't follow you." %}
+    </p>
+    <form method="post" action="{% url 'unblock_account' %}">
+      {% csrf_token %}
+      <input type="hidden" name="account" value="{{ controls.account }}">
+      <input type="hidden" name="next" value="{{ request.get_full_path }}">
+      <button type="submit" class="btn btn-outline-secondary btn-sm">{% translate "Unblock" %}</button>
+    </form>
+  {% else %}
+    <form method="post" action="{% if controls.muted %}{% url 'unmute_account' %}{% else %}{% url 'mute_account' %}{% endif %}">
+      {% csrf_token %}
+      <input type="hidden" name="account" value="{{ controls.account }}">
+      <input type="hidden" name="next" value="{{ request.get_full_path }}">
+      {% if controls.muted %}
+      <button type="submit" class="btn btn-link btn-sm text-secondary px-0">
+        <i class="bi bi-volume-up me-1" aria-hidden="true"></i>{% translate "Unmute" %}
+      </button>
+      {% else %}
+      <button type="submit" class="btn btn-link btn-sm text-secondary px-0">
+        <i class="bi bi-volume-mute me-1" aria-hidden="true"></i>{% translate "Mute" %}
+      </button>
+      {% endif %}
+    </form>
+    <a class="btn btn-link btn-sm text-secondary px-0" href="{% url 'block_account' %}?account={{ controls.account|urlencode:'' }}&amp;next={{ request.get_full_path|urlencode:'' }}">
+      <i class="bi bi-slash-circle me-1" aria-hidden="true"></i>{% translate "Block…" %}
+    </a>
+    {% if controls.blocked_by %}
+    <p class="small text-body-secondary w-100 mb-0">{% translate "This account blocked you. Neither of you sees the other here, and you can't follow it." %}</p>
+    {% elif controls.muted %}
+    <p class="small text-body-secondary w-100 mb-0">{% translate "Muted: what it posts, shares and answers stays out of your feeds, and it no longer notifies you. It doesn't know." %}</p>
+    {% endif %}
+  {% endif %}
+</div>
+{% endif %}

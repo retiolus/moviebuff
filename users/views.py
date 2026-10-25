@@ -33,6 +33,7 @@ from fedi.models import (
     FediReply,
 )
 from fedi.selectors import (
+    account_controls,
     follow_counts,
     follow_panel,
     newest_per_note,
@@ -43,6 +44,7 @@ from fedi.services.replies import withdraw_reply
 from fedi.services.webfinger import ServerUnreachable, discover_actor
 from fedi.spoilers import guard
 from fedi.utils import AP_CONTEXT, ap_actor, enqueue_fanout, normalize_ap_id
+from fedi.utils_actor import actor_of
 from fedi.utils_remote import (
     local_movie_id,
     local_movie_id_in,
@@ -474,7 +476,7 @@ def _activity_page(request, actor, *, visible, shelf: str = ""):
     movies = Movie.objects.in_bulk(movie_ids)
     reply_counts = {
         r["parent_note_id"]: r["c"]
-        for r in FediReply.objects.readable_by(acting_actor(request))
+        for r in FediReply.objects.readable_by(actor_of(request.user))
         .filter(parent_note_id__in=note_ids, deleted_at__isnull=True)
         .values("parent_note_id")
         .annotate(c=Count("id"))
@@ -488,7 +490,7 @@ def _activity_page(request, actor, *, visible, shelf: str = ""):
         avatar=getattr(owner_profile, "avatar_url", "") or "",
     )
     viewer = acting_actor(request)
-    threads = replies_under(note_ids, viewer)
+    threads = replies_under(note_ids, viewer, reader=actor_of(request.user))
     reactions = reactions_for(note_ids, viewer)
     activities = []
     for act in page_obj.object_list:
@@ -517,10 +519,12 @@ def user_profile(request, username):
     if tab not in PROFILE_TABS:
         tab = "activity"
     is_owner = request.user.is_authenticated and request.user == user
-    if tab in OWNER_TABS and not is_owner:
+    controls = account_controls(request.user, getattr(actor, "actor_id", ""))
+    if (tab in OWNER_TABS and not is_owner) or controls["apart"]:
         tab = "activity"
-    # What of this member's entries the reader may see, asked once for the page.
-    visible = visible_to(request.user, user)
+    # What of this member's entries the reader may see, asked once for the page:
+    # none, while a block stands between the two, whoever made it.
+    visible = () if controls["apart"] else visible_to(request.user, user)
 
     activities = []
     page_obj = None
@@ -600,6 +604,7 @@ def user_profile(request, username):
             ),
             "delete_activity_url": delete_activity_url,
             "follow": follow,
+            "controls": controls,
             "follow_counts": follow_counts(actor, include_pending=is_owner),
         },
     )
@@ -697,7 +702,15 @@ def delete_activity(request, username):
     return HttpResponseRedirect(request.META.get("HTTP_REFERER", "/"))
 
 
-SETTINGS_TABS = ("account", "federation", "notifications", "import", "connections", "privacy")
+SETTINGS_TABS = (
+    "account",
+    "federation",
+    "notifications",
+    "import",
+    "connections",
+    "privacy",
+    "blocks",
+)
 
 
 def set_language_cookie(response, language):
@@ -917,6 +930,10 @@ def settings_view(request):
         context.update(push_panel(request.user))
     elif tab == "privacy":
         context["visibilities"] = Visibility.choices
+    elif tab == "blocks":
+        from fedi.views_blocks import panel
+
+        context.update(panel(request.user))
     return render(request, "users/settings.html", context)
 
 

@@ -3,10 +3,12 @@
 ActivityPub §5.7 and §5.8 give a note a ``likes`` and a ``shares`` collection,
 and this is what fills them. A reaction is kept only when it names a note this
 server actually serves — otherwise anyone could fill the table with reactions on
-objects nobody here has ever published.
+objects nobody here has ever published — and was not left by an account kept
+apart from the note's author.
 """
 
 from fedi.models import FediLike, FediShare
+from fedi.services.blocks import kept_apart
 from fedi.services.replies import local_note_activity
 from fedi.utils import normalize_ap_id
 
@@ -29,7 +31,10 @@ def record_reaction(activity: dict, actor_id: str) -> bool:
     model = PEER_REACTIONS.get(activity.get("type", ""))
     ap_id = activity.get("id")
     note_id = _reacted_note(activity)
-    if not model or not ap_id or not actor_id or not local_note_activity(note_id):
+    if not model or not ap_id or not actor_id:
+        return False
+    held = local_note_activity(note_id)
+    if held is None or kept_apart(held.actor, actor_id):
         return False
     model.objects.update_or_create(
         ap_id=ap_id,

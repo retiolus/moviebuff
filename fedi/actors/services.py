@@ -30,13 +30,12 @@ def create_following(actor: FediActor, target_actor_id: str) -> FediFollowing | 
     staying ``pending`` until an ``Accept`` comes back (ActivityPub §7.1
     *Following*).
 
-    Returns ``None`` when that account has blocked this one: their server has
-    already said it will carry nothing between the two, so sending the Follow
-    would leave a request pending against an answer that is never coming.
+    Returns ``None`` when a block stands between the two, either way: their
+    server has already said it will carry nothing between them, or ours has.
     """
-    from fedi.services.blocks import blocks
+    from fedi.services.blocks import kept_apart
 
-    if blocks(actor, target_actor_id):
+    if kept_apart(actor, target_actor_id):
         return None
 
     if _is_local(target_actor_id):

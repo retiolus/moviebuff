@@ -4,6 +4,7 @@ from django.db.models import Avg, Count, F, OuterRef, Subquery
 
 from fedi.audience import OPEN_VISIBILITIES, PUBLIC_AUDIENCE
 from fedi.models import FediRemoteReview
+from fedi.services.blocks import unseen_by
 from moviebuff.shelf_rows import asks_before_retracting
 from moviebuff.visibility import readable
 
@@ -79,9 +80,16 @@ def member_rating(movie):
 
 
 def movie_reviews(movie, exclude_user=None, *, viewer):
-    """Return the reviews written about ``movie`` that ``viewer`` may read, most recent first."""
+    """Return the reviews written about ``movie`` that ``viewer`` may read, most recent first.
+
+    None by an account kept from ``viewer`` (:func:`fedi.services.blocks.unseen_by`).
+    """
     reviews = (
-        Watched.objects.filter(readable(viewer), movie=movie)
+        unseen_by(
+            Watched.objects.filter(readable(viewer), movie=movie),
+            viewer,
+            "user__fediactor__actor_id",
+        )
         .exclude(review="")
         .select_related("user", "user__userprofile")
     )
@@ -123,17 +131,22 @@ def _latest_remote_per_actor(movie):
     )
 
 
-def federated_reviews(movie):
+def federated_reviews(movie, *, viewer):
     """Return the reviews peers published about ``movie``, most recent first.
 
     Held to the rule :func:`movie_reviews` holds members to: a review is
     something written. A note carrying nothing but a grade is a rating, and the
     page already says it where it says ratings — in the peers' average. Public
     ones only: a film's page is read by anyone, and a review written for its
-    author's followers reached this server for them.
+    author's followers reached this server for them. None by an account kept
+    from ``viewer``.
     """
     return (
-        FediRemoteReview.objects.filter(movie=movie, audience=PUBLIC_AUDIENCE)
+        unseen_by(
+            FediRemoteReview.objects.filter(movie=movie, audience=PUBLIC_AUDIENCE),
+            viewer,
+            "remote_actor_id",
+        )
         .exclude(review="")
         .select_related("remote_actor")
     )

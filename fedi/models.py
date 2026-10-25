@@ -817,7 +817,10 @@ class FediReplyQuerySet(models.QuerySet):
 
         Public answers to anyone. Beyond those, an account reads what it wrote,
         what names it, and what was written for the followers of an account it
-        follows. ``actor`` is this server's :class:`FediActor` for the reader.
+        follows — and none of what an account it is kept from wrote
+        (:func:`out_of_sight`). Nobody reads, under a post, an answer from an
+        account its author blocked (:func:`apart_from_the_thread`). ``actor`` is
+        this server's :class:`FediActor` for the reader.
         """
         readable = models.Q(audience=PUBLIC_AUDIENCE)
         if actor is not None:
@@ -829,7 +832,10 @@ class FediReplyQuerySet(models.QuerySet):
                 | models.Q(addressees__contains=f" {actor.actor_id} ")
                 | models.Q(audience=FOLLOWERS_AUDIENCE, author_actor_id__in=followed)
             )
-        return self.filter(readable)
+            readable_here = self.filter(readable).exclude(out_of_sight(actor, "author_actor_id"))
+        else:
+            readable_here = self.filter(readable)
+        return readable_here.exclude(apart_from_the_thread())
 
 
 class FediReply(models.Model):
@@ -978,6 +984,106 @@ class FediBlock(models.Model):
 
     def __str__(self) -> str:  # pragma: no cover - trivial
         return f"Block<{self.remote_actor_id} → {self.actor_id}>"
+
+
+class FediBlocking(models.Model):
+    """An account one of ours has blocked, on this server or another (ActivityPub §7.5).
+
+    The other direction from :class:`FediBlock`, and the same meaning: nothing is
+    carried between the two again. A peer is told, so that its server keeps our
+    member's posts from them too, which nothing here could do on its own.
+    """
+
+    actor = models.ForeignKey(FediActor, on_delete=models.CASCADE, related_name="blocks")
+    remote_actor_id = models.URLField()
+    # The Undo that lifts it names this Block (ActivityPub §6.10). Empty for an
+    # account of this server, to whom nothing is sent.
+    block_ap_id = models.URLField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["actor", "remote_actor_id"], name="uniq_blocking_of_actor"
+            ),
+        ]
+
+    def __str__(self) -> str:  # pragma: no cover - trivial
+        return f"Blocking<{self.actor_id} → {self.remote_actor_id}>"
+
+
+class FediMute(models.Model):
+    """An account one of ours no longer hears from, without its knowing.
+
+    Nothing about it leaves this server: unlike a block, nothing is cut, and the
+    account may go on following ours. What it posts, boosts and answers is kept
+    off our member's pages, and what it does to them raises no notification.
+    """
+
+    actor = models.ForeignKey(FediActor, on_delete=models.CASCADE, related_name="mutes")
+    remote_actor_id = models.URLField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        constraints = [
+            models.UniqueConstraint(fields=["actor", "remote_actor_id"], name="uniq_mute_of_actor"),
+        ]
+
+    def __str__(self) -> str:  # pragma: no cover - trivial
+        return f"Mute<{self.actor_id} → {self.remote_actor_id}>"
+
+
+def out_of_sight(actor: FediActor, field: str, *, muted_too: bool = True) -> models.Q:
+    """Match the rows whose ``field`` names an account ``actor`` is not to be shown.
+
+    Whoever they blocked or muted, and whoever blocked them, here or elsewhere:
+    a block keeps both sides apart, and the reader is not shown the account that
+    no longer wants to be read by them. Without ``muted_too``, only the blocks:
+    what a block takes away, a mute leaves. Subqueries, so narrowing a page by
+    this costs it no query of its own.
+    """
+    muted = (
+        models.Q(**{f"{field}__in": actor.mutes.values("remote_actor_id")})
+        if muted_too
+        else models.Q(pk__in=[])
+    )
+    return (
+        models.Q(**{f"{field}__in": actor.blocks.values("remote_actor_id")})
+        | muted
+        | models.Q(**{f"{field}__in": actor.blocked_by.values("remote_actor_id")})
+        | models.Q(
+            **{
+                f"{field}__in": FediBlocking.objects.filter(remote_actor_id=actor.actor_id).values(
+                    "actor__actor_id"
+                )
+            }
+        )
+    )
+
+
+def apart_from_the_thread() -> models.Q:
+    """Match the answers whose author was blocked by whoever they answer here.
+
+    The author of the post under it, and of the answer answered when that is one
+    of ours. Whenever the block was made: what an account blocked wrote under
+    its blocker's words, before or after, is read by nobody there. What the
+    blocker wrote under theirs stays, as it does on Mastodon.
+    """
+    return _blocked_by("parent__actor__actor_id") | _blocked_by("parent_reply__author_actor_id")
+
+
+def _blocked_by(answered: str) -> models.Q:
+    """Match the answers whose author the account of ours at ``answered`` has blocked."""
+    return models.Q(
+        models.Exists(
+            FediBlocking.objects.filter(
+                actor__actor_id=models.OuterRef(answered),
+                remote_actor_id=models.OuterRef("author_actor_id"),
+            )
+        )
+    )
 
 
 class FediReaction(models.Model):

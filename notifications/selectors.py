@@ -16,8 +16,9 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy, ngettext, pgettext_lazy
 
 from fedi.cards import build_card
-from fedi.models import FediActivity, FediReply
+from fedi.models import FediActivity, FediReply, out_of_sight
 from fedi.selectors import post_pages
+from fedi.utils_actor import actor_of
 from fedi.utils_remote import local_movie_id, local_movie_id_in
 from movies.models import Movie
 
@@ -92,6 +93,19 @@ def seen_at(user):
     return getattr(getattr(user, "userprofile", None), "notifications_seen_at", None)
 
 
+def heard_by(user):
+    """Return what was raised for ``user`` by accounts they still hear from.
+
+    A mute or a block either way made after a line was written
+    takes it away as surely as one made before, which kept it from being written.
+    """
+    rows = Notification.objects.filter(recipient=user)
+    actor = actor_of(user)
+    if actor is not None:
+        rows = rows.exclude(out_of_sight(actor, "actor_id"))
+    return rows
+
+
 def group_stream(user, kinds=()):
     """Return one row per pile, newest first, ready to be paginated.
 
@@ -99,7 +113,7 @@ def group_stream(user, kinds=()):
     grouped query silently groups by whatever it is ordered on — which would
     put every row in a pile of its own.
     """
-    rows = Notification.objects.filter(recipient=user)
+    rows = heard_by(user)
     if kinds:
         rows = rows.filter(kind__in=kinds)
     return (
@@ -118,7 +132,7 @@ def unread_count(user) -> int:
     """
     if not getattr(user, "is_authenticated", False):
         return 0
-    rows = Notification.objects.filter(recipient=user)
+    rows = heard_by(user)
     marker = seen_at(user)
     if marker is not None:
         rows = rows.filter(created_at__gt=marker)
@@ -141,7 +155,8 @@ def faces_for(user, keys, limit: int = FACES) -> dict:
         order_by=[F("created_at").desc(), F("id").desc()],
     )
     rows = (
-        Notification.objects.filter(recipient=user, group_key__in=keys)
+        heard_by(user)
+        .filter(group_key__in=keys)
         .annotate(rank=newest)
         .filter(rank__lte=limit)
         .order_by("group_key", "-created_at", "-id")

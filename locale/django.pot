@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-25 00:54+0200\n"
+"POT-Creation-Date: 2026-10-25 14:45+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -603,6 +603,10 @@ msgstr ""
 msgid "An empty reply says nothing. Write something."
 msgstr ""
 
+#: fedi/forms.py
+msgid "There is no such account here."
+msgstr ""
+
 #: fedi/selectors.py
 msgid "Their server says it has no account by that name."
 msgstr ""
@@ -618,6 +622,79 @@ msgstr ""
 #: fedi/selectors.py moviebuff/templates/moviebuff/partials/reach.html
 msgctxt "who may read a post"
 msgid "Mentioned accounts only"
+msgstr ""
+
+#: fedi/templates/fedi/block_confirm.html
+#, python-format
+msgid "Block %(handle)s?"
+msgstr ""
+
+#: fedi/templates/fedi/block_confirm.html
+msgid "You stop following each other, and it can't follow you again."
+msgstr ""
+
+#: fedi/templates/fedi/block_confirm.html
+msgid ""
+"What it posts, shares and answers no longer shows anywhere you look, and it "
+"no longer notifies you."
+msgstr ""
+
+#: fedi/templates/fedi/block_confirm.html
+msgid "It can't answer, like or share what you post here."
+msgstr ""
+
+#: fedi/templates/fedi/block_confirm.html
+msgid ""
+"Its server is told, so that it stops showing it what you post. It may let it "
+"know it was blocked."
+msgstr ""
+
+#: fedi/templates/fedi/block_confirm.html
+msgid ""
+"You can unblock it later, but the follows don't come back: each of you would "
+"have to follow again."
+msgstr ""
+
+#: fedi/templates/fedi/block_confirm.html
+msgid "Block"
+msgstr ""
+
+#: fedi/templates/fedi/block_confirm.html
+msgid "Don't block"
+msgstr ""
+
+#: fedi/templates/fedi/components/account_controls.html
+msgid ""
+"You blocked this account. Neither of you sees the other here, and it can't "
+"follow you."
+msgstr ""
+
+#: fedi/templates/fedi/components/account_controls.html fedi/views_blocks.py
+msgid "Unblock"
+msgstr ""
+
+#: fedi/templates/fedi/components/account_controls.html fedi/views_blocks.py
+msgid "Unmute"
+msgstr ""
+
+#: fedi/templates/fedi/components/account_controls.html
+msgid "Mute"
+msgstr ""
+
+#: fedi/templates/fedi/components/account_controls.html
+msgid "Block…"
+msgstr ""
+
+#: fedi/templates/fedi/components/account_controls.html
+msgid ""
+"This account blocked you. Neither of you sees the other here, and you can't "
+"follow it."
+msgstr ""
+
+#: fedi/templates/fedi/components/account_controls.html
+msgid ""
+"Muted: what it posts, shares and answers stays out of your feeds, and it no "
+"longer notifies you. It doesn't know."
 msgstr ""
 
 #: fedi/templates/fedi/components/answer_request.html
@@ -874,6 +951,12 @@ msgstr ""
 
 #: fedi/templates/fedi/remote_profile.html
 #: users/templates/users/user_profile.html
+msgid ""
+"Nothing of this account is shown to you while a block stands between you."
+msgstr ""
+
+#: fedi/templates/fedi/remote_profile.html
+#: users/templates/users/user_profile.html
 msgid "Nothing said about this shelf yet."
 msgstr ""
 
@@ -946,6 +1029,50 @@ msgstr ""
 
 #: fedi/views.py
 msgid "Your reply has been deleted."
+msgstr ""
+
+#: fedi/views_blocks.py
+msgid "Blocked"
+msgstr ""
+
+#: fedi/views_blocks.py
+msgid "You haven't blocked anyone."
+msgstr ""
+
+#: fedi/views_blocks.py
+msgid "Muted"
+msgstr ""
+
+#: fedi/views_blocks.py
+msgid "You haven't muted anyone."
+msgstr ""
+
+#: fedi/views_blocks.py
+msgid "You can't block yourself."
+msgstr ""
+
+#: fedi/views_blocks.py
+#, python-format
+msgid "You blocked %(handle)s."
+msgstr ""
+
+#: fedi/views_blocks.py
+#, python-format
+msgid "You unblocked %(handle)s."
+msgstr ""
+
+#: fedi/views_blocks.py
+msgid "You can't mute yourself."
+msgstr ""
+
+#: fedi/views_blocks.py
+#, python-format
+msgid "You muted %(handle)s."
+msgstr ""
+
+#: fedi/views_blocks.py
+#, python-format
+msgid "You unmuted %(handle)s."
 msgstr ""
 
 #: imports/forms.py
@@ -1481,6 +1608,11 @@ msgstr ""
 
 #: lists/forms.py
 msgid "This list is already yours."
+msgstr ""
+
+#: lists/forms.py
+#, python-format
+msgid "@%(name)s can't be given a place on your lists."
 msgstr ""
 
 #: lists/forms.py
@@ -3895,6 +4027,10 @@ msgstr ""
 
 #: users/templates/users/settings.html
 msgid "Privacy"
+msgstr ""
+
+#: users/templates/users/settings.html
+msgid "Blocked and muted"
 msgstr ""
 
 #: users/templates/users/settings.html

@@ -46,7 +46,7 @@ class ReviewAudienceTests(TestCase):
     def test_a_review_for_followers_is_not_listed_on_the_film(self):
         self.review(to=[f"{BOB}/followers"], text="for my followers")
 
-        self.assertFalse(federated_reviews(self.movie).exists())
+        self.assertFalse(federated_reviews(self.movie, viewer=None).exists())
 
     def test_nor_counted_in_its_average(self):
         self.review(to=[f"{BOB}/followers"], rating=1.0)
@@ -56,7 +56,7 @@ class ReviewAudienceTests(TestCase):
     def test_a_public_one_is_both(self):
         self.review(to=[PUBLIC], rating=4.0)
 
-        self.assertEqual(federated_reviews(self.movie).count(), 1)
+        self.assertEqual(federated_reviews(self.movie, viewer=None).count(), 1)
         self.assertEqual(federated_rating(self.movie), (4.0, 1))
 
     def test_a_review_stored_by_code_that_knew_nothing_of_audiences_is_hidden(self):
@@ -65,4 +65,4 @@ class ReviewAudienceTests(TestCase):
             ap_id=f"{BOB}/notes/old", remote_actor=self.peer, movie=self.movie, review="?"
         )
 
-        self.assertFalse(federated_reviews(self.movie).exists())
+        self.assertFalse(federated_reviews(self.movie, viewer=None).exists())

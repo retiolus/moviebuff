@@ -40,7 +40,8 @@ opened in place replaces the panel and leaves this head as it was.{% endcomment 
   {% if is_owner %}
     <a class="btn btn-sm btn-outline-secondary" href="{% url 'settings' %}"><i class="bi bi-gear me-1" aria-hidden="true"></i>{% translate "Settings" %}</a>
   {% else %}
-    {% include 'fedi/components/follow_button.html' %}
+    {% if not controls.apart %}{% include 'fedi/components/follow_button.html' %}{% endif %}
+    {% include 'fedi/components/account_controls.html' %}
   {% endif %}
 </header>
 
@@ -66,6 +67,8 @@ opened in place replaces the panel and leaves this head as it was.{% endcomment 
   <p class="text-secondary">
     {% if is_owner %}
       {% translate "Nothing logged yet." %} <a href="{% url 'search' %}">{% translate "Find a movie or series to start with" %}</a>
+    {% elif controls.apart %}
+      {% translate "Nothing of this account is shown to you while a block stands between you." %}
     {% else %}
       {% blocktranslate with name=profile_user.username %}@{{ name }} has not logged anything yet.{% endblocktranslate %}
     {% endif %}

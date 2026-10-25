@@ -7,12 +7,13 @@ import re
 import uuid as uuid_module
 from collections.abc import Iterable
 from datetime import timedelta
+from types import SimpleNamespace
 from urllib.parse import urlparse
 
 from django.conf import settings
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.contrib.auth.models import AnonymousUser
-from django.db.models import Count, F, Max, Q, QuerySet, Window
+from django.db.models import Count, Exists, F, Max, Q, QuerySet, Window
 from django.db.models.functions import RowNumber
 from django.urls import reverse
 from django.utils import timezone
@@ -35,6 +36,7 @@ from fedi.cards import NO_REACTIONS, local_author, remote_author
 from fedi.models import (
     FediActivity,
     FediActor,
+    FediBlocking,
     FediBoost,
     FediFollower,
     FediFollowing,
@@ -44,9 +46,11 @@ from fedi.models import (
     FediRemoteActor,
     FediReply,
     FediShare,
+    out_of_sight,
 )
+from fedi.services.blocks import kept_apart, unseen_by
 from fedi.spoilers import content_warning
-from fedi.utils import absolute_url, normalize_ap_id
+from fedi.utils import absolute_url, normalize_ap_id, same_actor
 from fedi.utils_actor import actor_of
 from fedi.utils_remote import address_spellings, is_local_iri
 from moviebuff.visibility import may_read_ours, readable
@@ -266,21 +270,20 @@ def posts_held(
             # A peer's post is read on the page this server minted for it.
             "href": reverse("remote_note", args=[row["id"]]),
         }
-    for row in (
-        FediActivity.objects.filter(
-            readable(reader, owner="actor__user"),
-            object_id__in=note_ids,
-            type__in=["Create", "Update"],
-            deleted_at__isnull=True,
-        )
-        .order_by("created_at")
-        .values(
-            "object_id",
-            "payload",
-            "actor__user__username",
-            "actor__user__userprofile__display_name",
-            "actor__user__userprofile__avatar_url",
-        )
+    ours = FediActivity.objects.filter(
+        readable(reader, owner="actor__user"),
+        object_id__in=note_ids,
+        type__in=["Create", "Update"],
+        deleted_at__isnull=True,
+    )
+    if (actor := actor_of(reader)) is not None:
+        ours = ours.exclude(out_of_sight(actor, "actor__actor_id", muted_too=False))
+    for row in ours.order_by("created_at").values(
+        "object_id",
+        "payload",
+        "actor__user__username",
+        "actor__user__userprofile__display_name",
+        "actor__user__userprofile__avatar_url",
     ):
         held[row["object_id"]] = {
             "note": (row["payload"] or {}).get("object") or {},
@@ -463,6 +466,64 @@ def follow_panel(
     }
 
 
+def account_controls(viewer, target_actor_id: str) -> dict:
+    """Return what the Block and Mute controls on an account's page need, in one query.
+
+    Nothing to offer to a visitor, nor to a member on their own page.
+    ``blocked_by`` is whether that account blocked the viewer, here or from its
+    own server; ``apart``, whether a block stands either way, which is what
+    empties the page.
+    """
+    actor = actor_of(viewer)
+    if actor is None or not target_actor_id or same_actor(target_actor_id, actor.actor_id):
+        return {
+            "can_act": False,
+            "account": target_actor_id,
+            "blocked": False,
+            "blocked_by": False,
+            "muted": False,
+            "apart": False,
+        }
+    standing = (
+        FediActor.objects.filter(pk=actor.pk)
+        .annotate(
+            blocked=Exists(actor.blocks.filter(remote_actor_id=target_actor_id)),
+            muted=Exists(actor.mutes.filter(remote_actor_id=target_actor_id)),
+            blocked_here=Exists(
+                FediBlocking.objects.filter(
+                    actor__actor_id=target_actor_id, remote_actor_id=actor.actor_id
+                )
+            ),
+            blocked_there=Exists(actor.blocked_by.filter(remote_actor_id=target_actor_id)),
+        )
+        .values("blocked", "muted", "blocked_here", "blocked_there")
+        .get()
+    )
+    blocked_by = standing.pop("blocked_here") | standing.pop("blocked_there")
+    return {
+        "can_act": True,
+        "account": target_actor_id,
+        "blocked_by": blocked_by,
+        "apart": standing["blocked"] or blocked_by,
+        **standing,
+    }
+
+
+def kept_apart_rows(actor) -> dict[str, list[dict]]:
+    """Describe the accounts a member blocked, and the ones they muted, newest first."""
+    if actor is None:
+        return {"blocked": [], "muted": []}
+    return {
+        "blocked": _describe(list(actor.blocks.all())),
+        "muted": _describe(list(actor.mutes.all())),
+    }
+
+
+def described_account(actor_id: str) -> dict:
+    """Put a name and a face on one account, as a list of them would."""
+    return _describe([SimpleNamespace(remote_actor_id=actor_id)])[0]
+
+
 def approves_followers(actor_id: str) -> bool:
     """Whether the account at ``actor_id`` answers each follow itself."""
     return approvals_of([actor_id]).get(actor_id, False)
@@ -613,7 +674,19 @@ def _handle_of(actor_id: str) -> tuple[str, str]:
 REPLY_PREVIEW = 2
 
 
-def replies_under(note_ids, viewer_actor=None, limit: int = REPLY_PREVIEW) -> dict:
+# Who reads a page and who acts on it are one account, except for a member who
+# turned federation off: they read as themselves and act as nobody (see
+# fedi.views.acting_actor). What takes both says so with ``reader``.
+AS_VIEWER = object()
+
+
+def _reading(reader, viewer_actor):
+    return viewer_actor if reader is AS_VIEWER else reader
+
+
+def replies_under(
+    note_ids, viewer_actor=None, limit: int = REPLY_PREVIEW, *, reader=AS_VIEWER
+) -> dict:
     """Return the last few answers to each post on a page, oldest first.
 
     Read for the whole screenful at once, and cut to size in the database
@@ -639,7 +712,7 @@ def replies_under(note_ids, viewer_actor=None, limit: int = REPLY_PREVIEW) -> di
         order_by=[F("published").desc(), F("id").desc()],
     )
     rows = list(
-        FediReply.objects.readable_by(viewer_actor)
+        FediReply.objects.readable_by(_reading(reader, viewer_actor))
         .filter(parent_note_id__in=ids, deleted_at__isnull=True)
         .exclude(ap_id__in=ids)
         .annotate(rank=newest)
@@ -745,7 +818,7 @@ def reply_counts(note_ids, viewer_actor=None) -> dict[str, int]:
 NO_STRIP = {**NO_REACTIONS, "note_id": "", "permalink": "", "replies": 0}
 
 
-def strips_for(note_ids, viewer_actor=None) -> dict[str, dict]:
+def strips_for(note_ids, viewer_actor=None, *, reader=AS_VIEWER) -> dict[str, dict]:
     """Return everything a row needs to draw a post's strip, by note id.
 
     The three readings a page of posts wants — what has been put on them, how
@@ -764,7 +837,7 @@ def strips_for(note_ids, viewer_actor=None) -> dict[str, dict]:
     if not ids:
         return {}
     reactions = reactions_for(ids, viewer_actor)
-    answers = reply_counts(ids, viewer_actor)
+    answers = reply_counts(ids, _reading(reader, viewer_actor))
     pages = post_pages(ids)
     return {
         given: {
@@ -1078,6 +1151,7 @@ def shared_rows(
     A boost carries the post as it was when it was passed on, and the post is
     drawn as it stands — its newest version, and only if ``reader`` may read
     that one: an author who narrowed a post since it was boosted is believed.
+    Nor is a boost shown that either account is kept from ``reader`` by.
     """
     standing = readable_posts(
         newest_per_note(
@@ -1088,7 +1162,12 @@ def shared_rows(
         reader,
     )
     boosts = list(
-        FediBoost.objects.filter(booster_id__in=following_ids)
+        unseen_by(
+            FediBoost.objects.filter(booster_id__in=following_ids),
+            reader,
+            "booster_id",
+            "activity__remote_actor_id",
+        )
         .exclude(activity__remote_actor_id__in=following_ids)
         .filter(activity__object_id__in=standing.values("object_id"))
         .select_related("activity", "activity__remote_actor", "booster")
@@ -1129,9 +1208,12 @@ def audiences_readable_by(user, remote_actor_id: str) -> tuple[str, ...]:
     author's followers is read here by a member who follows them — it reached
     this server for that member — and by nobody else. A post naming its readers
     one by one is not in either; see :func:`may_read_direct`. ``user`` may be
-    ``None``: nobody in particular.
+    ``None``: nobody in particular. None of it, to a member a block stands
+    between them and the author.
     """
     actor = actor_of(user)
+    if kept_apart(actor, remote_actor_id):
+        return ()
     if (
         actor is not None
         and FediFollowing.objects.filter(
@@ -1155,9 +1237,8 @@ def may_read_post(user: AbstractBaseUser | AnonymousUser | None, post: FediRemot
     for the followers of an account the reader follows, or naming the reader —
     whatever its audience, since a post names whoever it was delivered to.
     """
-    return post.audience in audiences_readable_by(user, post.remote_actor_id) or may_read_direct(
-        user, post.payload
-    )
+    audiences = audiences_readable_by(user, post.remote_actor_id)
+    return bool(audiences) and (post.audience in audiences or may_read_direct(user, post.payload))
 
 
 def readable_posts(
@@ -1169,15 +1250,17 @@ def readable_posts(
     follows its author or is named in it, and is stored once for all of them.
     Narrow after picking a note's standing post (:func:`newest_per_note`), not
     before — or an edit that narrowed a post leaves the version it replaced
-    standing in its place. ``user`` may be ``None``: nobody in particular.
+    standing in its place. ``user`` may be ``None``: nobody in particular. None
+    by an account a block stands between ``user`` and, as :func:`may_read_post`.
     """
     actor = actor_of(user)
     readable = Q(audience=PUBLIC_AUDIENCE)
-    if actor is not None:
-        followed = FediFollowing.objects.filter(actor=actor, state=FediFollowing.ACCEPTED).values(
-            "remote_actor_id"
-        )
-        readable |= Q(audience=FOLLOWERS_AUDIENCE, remote_actor_id__in=followed) | Q(
-            addressees__contains=f" {actor.actor_id} "
-        )
-    return qs.filter(readable)
+    if actor is None:
+        return qs.filter(readable)
+    followed = FediFollowing.objects.filter(actor=actor, state=FediFollowing.ACCEPTED).values(
+        "remote_actor_id"
+    )
+    readable |= Q(audience=FOLLOWERS_AUDIENCE, remote_actor_id__in=followed) | Q(
+        addressees__contains=f" {actor.actor_id} "
+    )
+    return qs.filter(readable).exclude(out_of_sight(actor, "remote_actor__id", muted_too=False))

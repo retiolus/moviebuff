@@ -16,6 +16,7 @@ from fedi.models import (
     FediRemoteActor,
     FediRemoteReview,
 )
+from fedi.services.blocks import mute
 from fedi.utils_actor import ensure_activitypub_identity
 from movies.models import Watched, Watchlist
 from movies.tests.test_logging import complete_movie
@@ -213,6 +214,14 @@ class AFilmSaysWhoYouFollowHasSeenItTests(CircleTestCase):
         self.assertEqual(
             [row["handle"] for row in circle_on(self.movie, self.reader)], ["@friend", "@watcher"]
         )
+
+    def test_an_account_the_reader_muted_is_not_on_the_block(self):
+        bob = self.follow(self._member("bob"))
+        Watched.objects.create(user=bob, movie=self.movie, watched_date=timezone.now(), rating=1.0)
+
+        mute(self.actor, bob.fediactor.actor_id)
+
+        self.assertEqual(circle_on(self.movie, self.reader), [])
 
     def test_a_reader_following_nobody_is_told_nothing(self):
         bob = self._member("bob")

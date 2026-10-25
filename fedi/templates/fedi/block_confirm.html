@@ -1,0 +1,42 @@
+{% extends 'moviebuff/base.html' %}
+{% load i18n %}
+
+{% block page_title %}{% blocktranslate with handle=who.handle %}Block {{ handle }}?{% endblocktranslate %}{% endblock %}
+
+{% comment %}Asks before a block, which a stray tap should not make: it ends every
+follow between the two accounts, and unblocking gives none of them back. A page
+rather than a scripted dialog, because a form is the one control that asks a
+question with scripting off.
+
+Reads who (fedi.selectors.described_account) and next.
+{% endcomment %}
+
+{% block content %}
+<div class="container-lg">
+  <div class="row justify-content-center">
+    <div class="col-12 col-md-8 col-lg-6">
+      <section aria-labelledby="block-title">
+        <h1 id="block-title" class="h4 mb-3">{% blocktranslate with handle=who.handle %}Block {{ handle }}?{% endblocktranslate %}</h1>
+        <ul class="mb-3">
+          <li>{% translate "You stop following each other, and it can't follow you again." %}</li>
+          <li>{% translate "What it posts, shares and answers no longer shows anywhere you look, and it no longer notifies you." %}</li>
+          <li>{% translate "It can't answer, like or share what you post here." %}</li>
+          {% if not who.is_local %}
+          <li>{% translate "Its server is told, so that it stops showing it what you post. It may let it know it was blocked." %}</li>
+          {% endif %}
+        </ul>
+        <p class="text-secondary">{% translate "You can unblock it later, but the follows don't come back: each of you would have to follow again." %}</p>
+        <form method="post" action="{% url 'block_account' %}" class="d-grid gap-2 mb-3">
+          {% csrf_token %}
+          <input type="hidden" name="account" value="{{ who.actor_id }}">
+          <input type="hidden" name="next" value="{{ next }}">
+          <button type="submit" class="btn btn-danger">
+            <i class="bi bi-slash-circle me-1" aria-hidden="true"></i>{% translate "Block" %}
+          </button>
+        </form>
+        <a class="btn btn-link p-0" href="{{ next }}">{% translate "Don't block" %}</a>
+      </section>
+    </div>
+  </div>
+</div>
+{% endblock %}

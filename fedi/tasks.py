@@ -30,7 +30,7 @@ from .models import (
     FediFollowing,
     FediInboxActivity,
 )
-from .services.blocks import lift_block, record_block
+from .services.blocks import kept_apart, lift_block, record_block
 from .services.boosts import forget_boost, ingest_boost
 from .services.farewell import pick_up_the_stranded
 from .services.mentions import speaks_to
@@ -418,7 +418,13 @@ def process_inbox_activity(self, inbox_activity_id):
                 inbox_url = remote_actor.get("inbox") or ""
                 shared_inbox = remote_actor.get("endpoints", {}).get("sharedInbox", "")
                 target_inbox_url = inbox_url or shared_inbox
-            if not obj_id or not same_host_path(obj_id, actor_url):
+            # A follow from an account our member blocked is refused the way any
+            # other unanswerable one is: their server waits on the answer.
+            if (
+                not obj_id
+                or not same_host_path(obj_id, actor_url)
+                or kept_apart(actor, remote_actor_id or "")
+            ):
                 # ActivityPub §7.5 Follow Activity: MUST send Reject when follow cannot be accepted
                 if remote_actor_id and target_inbox_url:
                     follower, _ = FediFollower.objects.get_or_create(

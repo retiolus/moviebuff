@@ -108,7 +108,12 @@ def circle_on(subject, viewer):
     actor = _reading_as(viewer)
     if actor is None:
         return []
-    follows = list(actor.following.filter(state=FediFollowing.ACCEPTED))
+    # A mute keeps the follow and takes the account out of what is read.
+    follows = list(
+        actor.following.filter(state=FediFollowing.ACCEPTED).exclude(
+            remote_actor_id__in=actor.mutes.values("remote_actor_id")
+        )
+    )
     if not follows:
         return []
 
