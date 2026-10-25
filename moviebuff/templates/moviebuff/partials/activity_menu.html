@@ -6,7 +6,9 @@ answer both do — `is_permalink` (the reader is already on the page this would
 offer), `edit_url` where the post is a review with a form behind it, and, when
 it is theirs to take back, one of `delete_url` (with either
 `delete_field`/`delete_value` naming what goes, or `delete_by_address` where the
-address does) and `delete_href`, plus the `confirm` to ask first.
+address does) and `delete_href`, plus the `confirm` to ask first. `report_post`
+is the post's address: one the reader may take back is theirs, and the others
+are offered to report.
 
 One menu for both, because there is one set of things to do: read it here,
 read it where it was written, copy the address, take it back. An answer used to
@@ -21,7 +23,8 @@ and `<details>` is the one control that does. The shape is `.menu-disclosure` in
 `app.css`, shared with the tracking card's state menu; `-up` is this one's own,
 because the control it hangs from is the last thing on a card.
 {% endcomment %}
-{% if menu.permalink or menu.origin_url or edit_url or delete_url or delete_href %}
+{% if report_post and user.is_authenticated and not delete_url and not delete_href %}{% firstof report_post as reportable %}{% endif %}
+{% if menu.permalink or menu.origin_url or edit_url or delete_url or delete_href or reportable %}
 <details class="menu-disclosure menu-disclosure-up">
     {% translate "More" context "post menu" as more_label %}
     <summary class="menu-toggle-dots{% if small %} menu-toggle-dots-sm{% endif %}" aria-label="{{ more_label }}" title="{{ more_label }}">
@@ -59,6 +62,12 @@ because the control it hangs from is the last thing on a card.
         {% if edit_url %}
             <a class="dropdown-item" href="{{ edit_url }}">
                 <i class="bi bi-pencil" aria-hidden="true"></i> {% translate "Edit" %}
+            </a>
+        {% endif %}
+        {% if reportable %}
+            <div class="dropdown-divider"></div>
+            <a class="dropdown-item" href="{% url 'report_account' %}?post={{ reportable|urlencode:'' }}&amp;next={{ request.get_full_path|urlencode:'' }}">
+                <i class="bi bi-flag" aria-hidden="true"></i> {% translate "Report…" %}
             </a>
         {% endif %}
         {% comment %}An ellipsis, because this one does not do it: it opens the

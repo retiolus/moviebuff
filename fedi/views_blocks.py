@@ -51,7 +51,7 @@ def _asked(request):
     return actor, form.cleaned_data["account"]
 
 
-def _page_of(who: dict) -> str:
+def page_of(who: dict) -> str:
     """Where an account is read here, or the list of them when it has no page."""
     if who["is_local"]:
         return reverse("actor", args=[who["username"]])
@@ -70,7 +70,7 @@ def block_account(request):
     """
     actor, account = _asked(request)
     who = described_account(account)
-    back = safe_next(request) or _page_of(who)
+    back = safe_next(request) or page_of(who)
     if request.method != "POST":
         return render(request, "fedi/block_confirm.html", {"who": who, "next": back})
     if block(actor, account) is None:
@@ -88,7 +88,7 @@ def unblock_account(request):
     who = described_account(account)
     if unblock(actor, account):
         messages.success(request, _("You unblocked %(handle)s.") % {"handle": who["handle"]})
-    return redirect(safe_next(request) or _page_of(who))
+    return redirect(safe_next(request) or page_of(who))
 
 
 @login_required
@@ -101,7 +101,7 @@ def mute_account(request):
         messages.error(request, _("You can't mute yourself."))
     else:
         messages.success(request, _("You muted %(handle)s.") % {"handle": who["handle"]})
-    return redirect(safe_next(request) or _page_of(who))
+    return redirect(safe_next(request) or page_of(who))
 
 
 @login_required
@@ -112,4 +112,4 @@ def unmute_account(request):
     who = described_account(account)
     if unmute(actor, account):
         messages.success(request, _("You unmuted %(handle)s.") % {"handle": who["handle"]})
-    return redirect(safe_next(request) or _page_of(who))
+    return redirect(safe_next(request) or page_of(who))

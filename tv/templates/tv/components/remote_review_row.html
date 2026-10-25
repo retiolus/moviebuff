@@ -73,7 +73,7 @@ are not the same statement.
       {% if review.permalink %}
         {% include 'moviebuff/partials/activity_actions.html' with post=review here=request.get_full_path %}
       {% endif %}
-      {% include 'moviebuff/partials/activity_menu.html' with menu=review %}
+      {% include 'moviebuff/partials/activity_menu.html' with menu=review report_post=review.note_id %}
     </div>
   </div>
 </article>

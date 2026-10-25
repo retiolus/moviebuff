@@ -29,6 +29,7 @@ from .models import (
     FediFollower,
     FediFollowing,
     FediInboxActivity,
+    FediInstanceActor,
 )
 from .services.blocks import kept_apart, lift_block, record_block
 from .services.boosts import forget_boost, ingest_boost
@@ -43,6 +44,7 @@ from .services.profiles import (
 )
 from .services.remote_sync import delivered_blind, forget_remote_object, record_remote_activity
 from .services.replies import forget_reply, ingest_reply
+from .services.reports import take_report
 from .services.standings import absorb_removal
 from .utils import (
     AP_CONTEXT,
@@ -323,6 +325,21 @@ def process_inbox_activity(self, inbox_activity_id):
                 inbox_activity_id=rec.id,
                 remote_actor_id=remote_actor_id,
                 removed=removed,
+            )
+            return True
+
+        if activity_type == "Flag":
+            # Another server's moderators passing on a report about one of ours.
+            # Kept for ours to read, never answered.
+            report = take_report(activity, remote_actor_id or "")
+            rec.status = FediInboxActivity.PROCESSED
+            rec.last_error = ""
+            rec.save(update_fields=["status", "last_error"])
+            log_evt(
+                "inbox.flag.processed",
+                inbox_activity_id=rec.id,
+                remote_actor_id=remote_actor_id,
+                kept=report is not None,
             )
             return True
 
@@ -943,11 +960,16 @@ def send_to_actor(self, actor_id, target_actor_id, payload):
     What a Like, a boost and a reply all need and a follower fanout does not: a
     single recipient who is not a follower and has no :class:`FediFollower` row
     to read an inbox from, so the inbox is fetched from their actor document.
+    With no ``actor_id`` it is sent as this server itself, for what no member
+    should be named in: a report passed on.
     """
-    try:
-        actor = FediActor.objects.select_related("user").get(id=actor_id)
-    except FediActor.DoesNotExist:
-        return False
+    if actor_id is None:
+        actor = FediInstanceActor.current()
+    else:
+        try:
+            actor = FediActor.objects.select_related("user").get(id=actor_id)
+        except FediActor.DoesNotExist:
+            return False
 
     kind = payload.get("type", "") if isinstance(payload, dict) else ""
     log_evt("direct.send.attempt", ap_type=kind, remote_actor=target_actor_id)

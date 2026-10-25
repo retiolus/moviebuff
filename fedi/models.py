@@ -812,6 +812,13 @@ class FediRemoteState(models.Model):
 
 
 class FediReplyQuerySet(models.QuerySet):
+    def answering_ours(self):
+        """The answers to a post of this server's, or to an answer one of its accounts wrote."""
+        return self.filter(
+            models.Q(parent_reply__isnull=True, parent__isnull=False)
+            | models.Q(parent_reply__author_actor_id__in=FediActor.objects.values("actor_id"))
+        )
+
     def readable_by(self, actor=None):
         """The answers ``actor`` may read — everyone's, when there is no actor.
 
@@ -1033,6 +1040,54 @@ class FediMute(models.Model):
 
     def __str__(self) -> str:  # pragma: no cover - trivial
         return f"Mute<{self.actor_id} → {self.remote_actor_id}>"
+
+
+# How long the words of a report may run. A paragraph, which is what a
+# moderator reads; Mastodon holds its own to the same.
+REPORT_COMMENT_MAX = 1000
+
+
+class FediReport(models.Model):
+    """An account reported to this server's moderators, with the posts it is about.
+
+    Made by one of our members, or sent as a ``Flag`` by another server about
+    one of ours. A member's report may also go to the reported account's own
+    server, sent by this server's actor so that the member is never named there.
+    """
+
+    # Ours, or empty for a report another server sent.
+    reporter = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="reports_made",
+    )
+    # The account that sent the Flag, for a report from another server.
+    sent_by = models.URLField(blank=True)
+    account = models.URLField()
+    posts = models.JSONField(default=list, blank=True)
+    comment = models.TextField(max_length=REPORT_COMMENT_MAX, blank=True)
+    # The Flag's id: minted here for ours, as received for another server's, so
+    # the same Flag delivered twice is one report.
+    ap_id = models.URLField(unique=True)
+    forwarded = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    resolved_at = models.DateTimeField(null=True, blank=True)
+    resolved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="reports_resolved",
+    )
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        indexes = [models.Index(fields=["resolved_at", "-created_at"])]
+
+    def __str__(self) -> str:  # pragma: no cover - trivial
+        return f"Report<{self.account}>"
 
 
 def out_of_sight(actor: FediActor, field: str, *, muted_too: bool = True) -> models.Q:

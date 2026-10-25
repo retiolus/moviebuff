@@ -1,5 +1,5 @@
 {% load i18n %}{% comment %}
-Block and Mute, under the follow button on an account's page. Plain forms: each
+Block, Mute and Report, under the follow button on an account's page. Plain forms: each
 one is a full page load without scripting. Blocking goes through a page of its
 own first, because it ends every follow between the two accounts and unblocking
 gives none of them back.
@@ -34,6 +34,9 @@ Reads `controls` (see fedi.selectors.account_controls).
     </form>
     <a class="btn btn-link btn-sm text-secondary px-0" href="{% url 'block_account' %}?account={{ controls.account|urlencode:'' }}&amp;next={{ request.get_full_path|urlencode:'' }}">
       <i class="bi bi-slash-circle me-1" aria-hidden="true"></i>{% translate "Block…" %}
+    </a>
+    <a class="btn btn-link btn-sm text-secondary px-0" href="{% url 'report_account' %}?account={{ controls.account|urlencode:'' }}&amp;next={{ request.get_full_path|urlencode:'' }}">
+      <i class="bi bi-flag me-1" aria-hidden="true"></i>{% translate "Report…" %}
     </a>
     {% if controls.blocked_by %}
     <p class="small text-body-secondary w-100 mb-0">{% translate "This account blocked you. Neither of you sees the other here, and you can't follow it." %}</p>

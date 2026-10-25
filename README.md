@@ -219,6 +219,15 @@ account answered under its blocker's words is read by nobody, and the places
 either gave the other on a list do not hold while the block lasts. Both lists are in Settings › Blocked and muted, with
 the button that takes each back.
 
+A member can report an account, or one of its posts, from its page or the post's
+menu. The report lands in this server's queue (Django admin › Reports, marked
+resolved by a moderator), and for an account elsewhere a checkbox sends it on to
+that server as a `Flag` — signed by `/actor`, naming the account then the posts,
+carrying what the member wrote but never the member. A `Flag` another server
+sends about one of our accounts or posts, to an account's inbox or the shared
+one, lands in the same queue — and so does one about an answer written to one of
+ours from elsewhere, which Mastodon passes on to the server it answered.
+
 An entry's note ends on hashtags (`#Movie`, `#TV`, `#Watched`, `#Rated`), declared
 in its `tag` array and linked to `/tags/<word>` here. That page lists what is
 filed under the word: this server's public posts, and what other servers sent

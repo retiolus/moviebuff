@@ -1,5 +1,6 @@
 from django.contrib import admin
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import ngettext
 
 from .models import (
     FediActivity,
@@ -11,6 +12,7 @@ from .models import (
     FediLike,
     FediRemoteState,
     FediReply,
+    FediReport,
     FediShare,
 )
 
@@ -155,3 +157,59 @@ class FediRemoteStateAdmin(admin.ModelAdmin):
     )
     list_filter = ("host", "kind", HasErrorsFilter)
     actions = [refresh_now]
+
+
+class StillOpenFilter(admin.SimpleListFilter):
+    title = _("status")
+    parameter_name = "open"
+
+    def lookups(self, request, model_admin):
+        return (("yes", _("To deal with")), ("no", _("Resolved")))
+
+    def queryset(self, request, queryset):
+        if self.value() == "yes":
+            return queryset.filter(resolved_at__isnull=True)
+        if self.value() == "no":
+            return queryset.filter(resolved_at__isnull=False)
+        return queryset
+
+
+@admin.action(description=_("Mark as resolved"), permissions=["change"])
+def mark_resolved(modeladmin, request, queryset):
+    from fedi.services.reports import resolve
+
+    count = resolve(queryset, by=request.user)
+    modeladmin.message_user(
+        request,
+        ngettext("%(count)d report resolved.", "%(count)d reports resolved.", count)
+        % {"count": count},
+    )
+
+
+@admin.register(FediReport)
+class FediReportAdmin(admin.ModelAdmin):
+    """The moderators' queue: what members here and other servers reported.
+
+    Read-only but for the one decision a moderator records here, that a report
+    was dealt with. What is done about the account is done where it lives.
+    """
+
+    list_display = ("created_at", "account", "reporter", "sent_by", "forwarded", "resolved_at")
+    list_filter = (StillOpenFilter, "forwarded")
+    search_fields = ("account", "comment", "sent_by", "reporter__username")
+    readonly_fields = (
+        "reporter",
+        "sent_by",
+        "account",
+        "posts",
+        "comment",
+        "ap_id",
+        "forwarded",
+        "created_at",
+        "resolved_at",
+        "resolved_by",
+    )
+    actions = [mark_resolved]
+
+    def has_add_permission(self, request):
+        return False

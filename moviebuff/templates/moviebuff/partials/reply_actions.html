@@ -94,6 +94,6 @@ it: an empty strip under every answer is more furniture than thread.
     that cannot be undone next to the two that can.{% endcomment %}
     {% if reply.mine %}{% url 'delete_reply' as reply_delete_url %}{% endif %}
     {% translate "Delete this reply for everyone?" as confirm_reply %}
-    {% include 'moviebuff/partials/activity_menu.html' with menu=reply is_permalink=reply_to|yesno:",1" delete_url=reply_delete_url delete_field="reply" delete_value=reply.id confirm=confirm_reply small=True %}
+    {% include 'moviebuff/partials/activity_menu.html' with menu=reply is_permalink=reply_to|yesno:",1" delete_url=reply_delete_url delete_field="reply" delete_value=reply.id confirm=confirm_reply small=True report_post=reply.ap_id %}
 </div>
 {% endif %}

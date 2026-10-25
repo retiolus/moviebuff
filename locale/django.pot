@@ -565,6 +565,29 @@ msgstr ""
 msgid "Refresh now"
 msgstr ""
 
+#: fedi/admin.py
+msgid "status"
+msgstr ""
+
+#: fedi/admin.py
+msgid "To deal with"
+msgstr ""
+
+#: fedi/admin.py
+msgid "Resolved"
+msgstr ""
+
+#: fedi/admin.py
+msgid "Mark as resolved"
+msgstr ""
+
+#: fedi/admin.py
+#, python-format
+msgid "%(count)d report resolved."
+msgid_plural "%(count)d reports resolved."
+msgstr[0] ""
+msgstr[1] ""
+
 #: fedi/audience.py moviebuff/templates/moviebuff/partials/reach.html
 msgctxt "who may read a post"
 msgid "Public"
@@ -605,6 +628,18 @@ msgstr ""
 
 #: fedi/forms.py
 msgid "There is no such account here."
+msgstr ""
+
+#: fedi/forms.py
+msgid "What is wrong with it?"
+msgstr ""
+
+#: fedi/forms.py
+msgid "Optional. Only this server's moderators read it."
+msgstr ""
+
+#: fedi/forms.py
+msgid "Nothing was named to report."
 msgstr ""
 
 #: fedi/selectors.py
@@ -683,6 +718,11 @@ msgstr ""
 
 #: fedi/templates/fedi/components/account_controls.html
 msgid "Block…"
+msgstr ""
+
+#: fedi/templates/fedi/components/account_controls.html
+#: moviebuff/templates/moviebuff/partials/activity_menu.html
+msgid "Report…"
 msgstr ""
 
 #: fedi/templates/fedi/components/account_controls.html
@@ -970,6 +1010,48 @@ msgid ""
 "yet."
 msgstr ""
 
+#: fedi/templates/fedi/report.html
+#, python-format
+msgid "Report %(handle)s"
+msgstr ""
+
+#: fedi/templates/fedi/report.html
+msgid ""
+"You are reporting one post by this account. The moderators of this server "
+"will read it, and what you write below."
+msgstr ""
+
+#: fedi/templates/fedi/report.html
+msgid ""
+"You are reporting this account. The moderators of this server will look at "
+"it, and read what you write below."
+msgstr ""
+
+#: fedi/templates/fedi/report.html
+#, python-format
+msgid "Send it to %(host)s too"
+msgstr ""
+
+#: fedi/templates/fedi/report.html
+msgid ""
+"Its moderators are the ones who can act on the account itself. They are sent "
+"the report and what you wrote, but not who you are."
+msgstr ""
+
+#: fedi/templates/fedi/report.html
+msgid "Send the report"
+msgstr ""
+
+#: fedi/templates/fedi/report.html lists/templates/lists/add.html
+#: lists/templates/lists/edit.html
+#: moviebuff/templates/moviebuff/partials/activity_compose.html
+#: movies/templates/movies/components/log_form.html
+#: tv/templates/tv/components/log_form.html
+#: tv/templates/tv/components/mark_watched_form.html
+#: users/templates/registration/password_change_form.html
+msgid "Cancel"
+msgstr ""
+
 #: fedi/views.py
 msgid "An answer can't reach more people than the post it answers."
 msgstr ""
@@ -1073,6 +1155,15 @@ msgstr ""
 #: fedi/views_blocks.py
 #, python-format
 msgid "You unmuted %(handle)s."
+msgstr ""
+
+#: fedi/views_reports.py
+msgid "That is a lot of reports in an hour. Try again later."
+msgstr ""
+
+#: fedi/views_reports.py
+#, python-format
+msgid "Thank you. The moderators of %(server)s will look at it."
 msgstr ""
 
 #: imports/forms.py
@@ -1664,15 +1755,6 @@ msgstr ""
 
 #: lists/templates/lists/add.html
 msgid "Add"
-msgstr ""
-
-#: lists/templates/lists/add.html lists/templates/lists/edit.html
-#: moviebuff/templates/moviebuff/partials/activity_compose.html
-#: movies/templates/movies/components/log_form.html
-#: tv/templates/tv/components/log_form.html
-#: tv/templates/tv/components/mark_watched_form.html
-#: users/templates/registration/password_change_form.html
-msgid "Cancel"
 msgstr ""
 
 #: lists/templates/lists/components/entry_rows.html

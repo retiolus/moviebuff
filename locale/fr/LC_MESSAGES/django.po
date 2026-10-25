@@ -641,6 +641,29 @@ msgstr "Ce code a été abandonné. Vous pouvez en demander un autre."
 msgid "Refresh now"
 msgstr "Rafraîchir maintenant"
 
+#: fedi/admin.py
+msgid "status"
+msgstr "état"
+
+#: fedi/admin.py
+msgid "To deal with"
+msgstr "À traiter"
+
+#: fedi/admin.py
+msgid "Resolved"
+msgstr "Traité"
+
+#: fedi/admin.py
+msgid "Mark as resolved"
+msgstr "Marquer comme traité"
+
+#: fedi/admin.py
+#, python-format
+msgid "%(count)d report resolved."
+msgid_plural "%(count)d reports resolved."
+msgstr[0] "%(count)d signalement traité."
+msgstr[1] "%(count)d signalements traités."
+
 #: fedi/audience.py moviebuff/templates/moviebuff/partials/reach.html
 msgctxt "who may read a post"
 msgid "Public"
@@ -682,6 +705,18 @@ msgstr "Une réponse vide ne dit rien. Écrivez quelque chose."
 #: fedi/forms.py
 msgid "There is no such account here."
 msgstr "Ce compte est inconnu ici."
+
+#: fedi/forms.py
+msgid "What is wrong with it?"
+msgstr "Qu'est-ce qui ne va pas ?"
+
+#: fedi/forms.py
+msgid "Optional. Only this server's moderators read it."
+msgstr "Facultatif. Seuls les modérateurs de ce serveur le lisent."
+
+#: fedi/forms.py
+msgid "Nothing was named to report."
+msgstr "Rien n'a été désigné à signaler."
 
 #: fedi/selectors.py
 msgid "Their server says it has no account by that name."
@@ -772,6 +807,11 @@ msgstr "Masquer"
 #: fedi/templates/fedi/components/account_controls.html
 msgid "Block…"
 msgstr "Bloquer…"
+
+#: fedi/templates/fedi/components/account_controls.html
+#: moviebuff/templates/moviebuff/partials/activity_menu.html
+msgid "Report…"
+msgstr "Signaler…"
 
 #: fedi/templates/fedi/components/account_controls.html
 msgid ""
@@ -1084,6 +1124,54 @@ msgstr ""
 "Rien de ce compte à propos d'un film ou d'une série n'est encore arrivé sur "
 "ce serveur."
 
+#: fedi/templates/fedi/report.html
+#, python-format
+msgid "Report %(handle)s"
+msgstr "Signaler %(handle)s"
+
+#: fedi/templates/fedi/report.html
+msgid ""
+"You are reporting one post by this account. The moderators of this server "
+"will read it, and what you write below."
+msgstr ""
+"Vous signalez une publication de ce compte. Les modérateurs de ce serveur la "
+"liront, ainsi que ce que vous écrivez ci-dessous."
+
+#: fedi/templates/fedi/report.html
+msgid ""
+"You are reporting this account. The moderators of this server will look at "
+"it, and read what you write below."
+msgstr ""
+"Vous signalez ce compte. Les modérateurs de ce serveur l'examineront et "
+"liront ce que vous écrivez ci-dessous."
+
+#: fedi/templates/fedi/report.html
+#, python-format
+msgid "Send it to %(host)s too"
+msgstr "Le transmettre aussi à %(host)s"
+
+#: fedi/templates/fedi/report.html
+msgid ""
+"Its moderators are the ones who can act on the account itself. They are sent "
+"the report and what you wrote, but not who you are."
+msgstr ""
+"Ce sont ses modérateurs qui peuvent agir sur le compte lui-même. Ils "
+"reçoivent le signalement et ce que vous avez écrit, mais pas qui vous êtes."
+
+#: fedi/templates/fedi/report.html
+msgid "Send the report"
+msgstr "Envoyer le signalement"
+
+#: fedi/templates/fedi/report.html lists/templates/lists/add.html
+#: lists/templates/lists/edit.html
+#: moviebuff/templates/moviebuff/partials/activity_compose.html
+#: movies/templates/movies/components/log_form.html
+#: tv/templates/tv/components/log_form.html
+#: tv/templates/tv/components/mark_watched_form.html
+#: users/templates/registration/password_change_form.html
+msgid "Cancel"
+msgstr "Annuler"
+
 #: fedi/views.py
 msgid "An answer can't reach more people than the post it answers."
 msgstr ""
@@ -1190,6 +1278,15 @@ msgstr "Vous avez masqué %(handle)s."
 #, python-format
 msgid "You unmuted %(handle)s."
 msgstr "Vous ne masquez plus %(handle)s."
+
+#: fedi/views_reports.py
+msgid "That is a lot of reports in an hour. Try again later."
+msgstr "Cela fait beaucoup de signalements en une heure. Réessayez plus tard."
+
+#: fedi/views_reports.py
+#, python-format
+msgid "Thank you. The moderators of %(server)s will look at it."
+msgstr "Merci. Les modérateurs de %(server)s vont l'examiner."
 
 #: imports/forms.py
 msgid "Where it came from"
@@ -1818,15 +1915,6 @@ msgstr "Par @%(name)s"
 #: lists/templates/lists/add.html
 msgid "Add"
 msgstr "Ajouter"
-
-#: lists/templates/lists/add.html lists/templates/lists/edit.html
-#: moviebuff/templates/moviebuff/partials/activity_compose.html
-#: movies/templates/movies/components/log_form.html
-#: tv/templates/tv/components/log_form.html
-#: tv/templates/tv/components/mark_watched_form.html
-#: users/templates/registration/password_change_form.html
-msgid "Cancel"
-msgstr "Annuler"
 
 #: lists/templates/lists/components/entry_rows.html
 #, python-format
