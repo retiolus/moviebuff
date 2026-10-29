@@ -75,8 +75,13 @@ class Command(BaseCommand):
         path = vendor_dir / asset["path"]
         path.parent.mkdir(parents=True, exist_ok=True)
         self.stdout.write(f"Downloading {name} from {asset['url']}")
-        with urlopen(asset["url"], context=TLS_CONTEXT, timeout=DOWNLOAD_TIMEOUT) as resp:  # nosec: B310 - remote url is trusted
-            data = resp.read()
+        try:
+            with urlopen(asset["url"], context=TLS_CONTEXT, timeout=DOWNLOAD_TIMEOUT) as resp:  # nosec: B310 - remote url is trusted
+                data = resp.read()
+        except OSError as failed:
+            raise CommandError(
+                f"Could not download {name} from {asset['url']}: {failed}"
+            ) from failed
         checksum = hashlib.sha256(data).hexdigest()
         if checksum != asset["sha256"]:
             raise CommandError(f"Checksum mismatch for {name}")

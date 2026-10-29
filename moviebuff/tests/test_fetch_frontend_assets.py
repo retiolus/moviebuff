@@ -15,6 +15,8 @@ from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.test import SimpleTestCase, override_settings
 
+from moviebuff.management.commands.fetch_frontend_assets import DOWNLOAD_TIMEOUT
+
 BODY = b"/* not really bootstrap */"
 
 
@@ -71,7 +73,13 @@ class FetchFrontendAssetsTests(SimpleTestCase):
     def test_no_download_may_hang_the_upgrade_step(self):
         self._fetch()
 
-        self.assertIn("timeout", self.download.call_args.kwargs)
+        self.assertEqual(self.download.call_args.kwargs["timeout"], DOWNLOAD_TIMEOUT)
+
+    def test_a_download_that_fails_names_what_could_not_be_fetched(self):
+        self.download.side_effect = TimeoutError("timed out")
+
+        with self.assertRaisesMessage(CommandError, "bootstrap_css"):
+            self._fetch()
 
     def test_an_unreadable_record_of_the_last_fetch_is_said_and_fetched_over(self):
         (self.vendor / ".assets.json").write_text("{ not json", encoding="utf-8")
