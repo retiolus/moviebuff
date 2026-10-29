@@ -22,12 +22,15 @@ install there — and never an error page about a missing directory.
 from __future__ import annotations
 
 import json
+import logging
 import re
 from pathlib import Path
 
 from django.conf import settings
 from django.http import FileResponse, Http404, JsonResponse
 from django.templatetags.static import static
+
+logger = logging.getLogger(__name__)
 
 # The only shape of name that will be served out of that directory. Not a
 # convenience: everything else here is a filename arriving from outside, and an
@@ -40,21 +43,34 @@ def _held() -> Path:
     return Path(settings.JELLYFIN_PLUGIN_DIR)
 
 
+def _read_manifest() -> list | None:
+    """The repository document as built, or None where there is none to serve.
+
+    One reader for the manifest and for the panel that offers its address, so
+    the panel never offers an address this module would answer 404 at.
+    """
+    where = _held() / "manifest.json"
+    try:
+        held = json.loads(where.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError):
+        # Built but unreadable — a directory the server may not enter, a
+        # half-copied file: the operator's to fix, and no reason to fail a page.
+        logger.warning("Plugin manifest %s cannot be read", where, exc_info=True)
+        return None
+    return held if isinstance(held, list) else None
+
+
 def published() -> bool:
     """Whether this server has a plugin repository to hand out at all."""
-    return (_held() / "manifest.json").is_file()
+    return _read_manifest() is not None
 
 
 def manifest(request):
     """Return the repository document, with its download addresses pointed here."""
-    where = _held() / "manifest.json"
-    if not where.is_file():
-        raise Http404
-    try:
-        held = json.loads(where.read_text(encoding="utf-8"))
-    except ValueError as unreadable:
-        raise Http404 from unreadable
-    if not isinstance(held, list):
+    held = _read_manifest()
+    if held is None:
         raise Http404
     icon = request.build_absolute_uri(static("img/pwa/icon-192.png"))
     for plugin in held:

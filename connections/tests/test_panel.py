@@ -23,10 +23,12 @@ written for that kind. A test that only ever ran against one kind would pass jus
 as happily on a page with the brand written straight into it.
 """
 
+import os
 import re
 import tempfile
 from datetime import timedelta
 from pathlib import Path
+from unittest import skipIf
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -81,6 +83,36 @@ class PanelTests(TestCase):
             response = self.client.get(PANEL)
 
         self.assertNotContains(response, reverse("plugin_manifest"))
+        self.assertContains(response, "no Jellyfin plugin to offer yet")
+
+    def test_a_manifest_that_cannot_be_served_is_not_offered_either(self):
+        held = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        (held / "manifest.json").write_text("{ half copied", encoding="utf-8")
+        services.connect(self.user)
+
+        with (
+            override_settings(JELLYFIN_PLUGIN_DIR=held),
+            self.assertLogs("moviebuff.plugin_release"),
+        ):
+            response = self.client.get(PANEL)
+
+        self.assertNotContains(response, reverse("plugin_manifest"))
+
+    @skipIf(os.geteuid() == 0, "root reads a directory whatever its mode")
+    def test_a_plugin_directory_the_server_may_not_enter_does_not_break_the_page(self):
+        held = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        locked = held / "locked"
+        locked.mkdir(mode=0)
+        self.addCleanup(locked.chmod, 0o700)
+        services.connect(self.user)
+
+        with (
+            override_settings(JELLYFIN_PLUGIN_DIR=locked),
+            self.assertLogs("moviebuff.plugin_release"),
+        ):
+            response = self.client.get(PANEL)
+
+        self.assertEqual(response.status_code, 200)
         self.assertContains(response, "no Jellyfin plugin to offer yet")
 
     def test_connecting_makes_one_connection_whose_address_nobody_can_derive(self):
