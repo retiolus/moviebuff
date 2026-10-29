@@ -19,25 +19,64 @@ from .models import (
 )
 
 
+class ToldToPeersAdmin(admin.ModelAdmin):
+    """Rows other servers hold a copy of, shown here and never changed here.
+
+    What a peer believes about these — that a follow stands, that a post says
+    what it says, that an account exists under this key — changes only when an
+    activity tells it so. A row edited or deleted in the admin tells it nothing:
+    the follow it still counts, the post it still serves and the answers it
+    still threads are the ones that were, and a cascade from here takes rows
+    with it that no peer ever hears about. The services that change them send
+    the activity that goes with the change.
+
+    Deleting is refused on this panel's own pages only. The admin asks every
+    panel a cascade reaches whether it may delete, so a blanket refusal here
+    would also refuse deleting a user — the one deletion that does tell peers,
+    by a farewell signed before the cascade takes the key.
+    """
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        match = getattr(request, "resolver_match", None)
+        own_page = f"{self.opts.app_label}_{self.opts.model_name}_"
+        if match is None or (match.url_name or "").startswith(own_page):
+            return False
+        return super().has_delete_permission(request, obj)
+
+
 @admin.register(FediActor)
-class FediActorAdmin(admin.ModelAdmin):
+class FediActorAdmin(ToldToPeersAdmin):
+    """A member's actor; an account is erased by deleting its user.
+
+    That is where the farewell is signed, before the cascade takes the key —
+    deleting the actor itself would leave the account behind, and the next save
+    of its profile would mint a new key under the same address.
+    """
+
     list_display = ("user", "actor_id", "discoverable", "created_at")
+    exclude = ("private_key_pem",)
 
 
 @admin.register(FediFollower)
-class FediFollowerAdmin(admin.ModelAdmin):
+class FediFollowerAdmin(ToldToPeersAdmin):
     list_display = ("actor", "remote_actor_id", "state", "created_at")
     list_filter = ("state",)
 
 
 @admin.register(FediFollowing)
-class FediFollowingAdmin(admin.ModelAdmin):
+class FediFollowingAdmin(ToldToPeersAdmin):
     list_display = ("actor", "remote_actor_id", "state", "created_at")
     list_filter = ("state",)
 
 
 @admin.register(FediActivity)
-class FediActivityAdmin(admin.ModelAdmin):
+class FediActivityAdmin(ToldToPeersAdmin):
     list_display = ("actor", "ap_id", "type", "created_at")
 
 
@@ -91,7 +130,7 @@ class FediFarewellAdmin(admin.ModelAdmin):
 
 
 @admin.register(FediReply)
-class FediReplyAdmin(admin.ModelAdmin):
+class FediReplyAdmin(ToldToPeersAdmin):
     list_display = (
         "parent_note_id",
         "ap_id",
