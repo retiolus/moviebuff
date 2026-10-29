@@ -33,7 +33,9 @@ cp env/.env.prod .env      # or env/.env.dev
 
 Set at least `SECRET_KEY`, `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`,
 `STATIC_ROOT`, `TMDB_API_KEY`, `ACTIVITYPUB_DOMAIN`, `DATABASE_URL` and
-`CELERY_BROKER_URL`. `env/.env.example` describes every variable.
+`CELERY_BROKER_URL`; production refuses to start without either of the last two
+rather than fall back to SQLite or to no broker. `env/.env.example` describes
+every variable.
 
 ```env
 DATABASE_URL=postgresql://moviebuff:password@localhost:5432/moviebuff
