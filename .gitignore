@@ -62,7 +62,7 @@ cover/
 local_settings.py
 db.sqlite3
 db.sqlite3-journal
-# The sentinel `moviebuff/apps.py` looks for before it will start on PostgreSQL.
+# The backup `migrate_sqlite_to_postgres` leaves of the SQLite database.
 # Empty where a test suite touched it, but on a server that came through
 # `migrate_sqlite_to_postgres` it is the old SQLite database under a new name —
 # accounts, addresses and all — so it must never be offered for a commit.
