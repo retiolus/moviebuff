@@ -189,3 +189,6 @@ cython_debug/
 bin/
 obj/
 dist/
+
+# File-based cache of a production server running from this directory
+/cache/
