@@ -157,11 +157,11 @@ class FediShareAdmin(admin.ModelAdmin):
 
 
 class HasErrorsFilter(admin.SimpleListFilter):
-    title = "errors"
+    title = _("errors")
     parameter_name = "has_errors"
 
     def lookups(self, request, model_admin):
-        return (("yes", "With errors"), ("no", "No errors"))
+        return (("yes", _("With errors")), ("no", _("No errors")))
 
     def queryset(self, request, queryset):
         if self.value() == "yes":
