@@ -1,5 +1,7 @@
-"""Production refuses to start without being told which database to use.
+"""What production settings make of the environment they are given.
 
+Production refuses to start without being told which database to use, and a
+directory left blank in a templated ``.env`` stays where it would be unset.
 Settings are read once per interpreter, so each case builds them in a child of
 its own. The child never reads a ``.env``: one beside the checkout would hand
 it a ``DATABASE_URL`` and the refusal would never be reached.
@@ -26,6 +28,8 @@ except ImproperlyConfigured as refused:
     print(refused)
     sys.exit(3)
 print(conf.DATABASES["default"]["ENGINE"])
+print(conf.CACHES["default"].get("LOCATION", ""))
+print(conf.JELLYFIN_PLUGIN_DIR)
 """
 
 PRODUCTION = {
@@ -40,7 +44,7 @@ PRODUCTION = {
 }
 
 
-class ProductionDatabaseTests(SimpleTestCase):
+class ProductionSettingsTests(SimpleTestCase):
     def _settings(self, **env):
         # Only what is named here: an inherited DATABASE_URL would decide the case.
         given = {"PATH": os.environ.get("PATH", ""), **PRODUCTION, **env}
@@ -69,3 +73,15 @@ class ProductionDatabaseTests(SimpleTestCase):
 
         self.assertEqual(code, 0, told)
         self.assertIn("sqlite3", told)
+
+    def test_a_directory_left_blank_stays_in_its_default_place(self):
+        code, told = self._settings(
+            DATABASE_URL="postgres://user:pass@localhost:5432/db",
+            CACHE_DIR="",
+            JELLYFIN_PLUGIN_DIR="",
+        )
+
+        self.assertEqual(code, 0, told)
+        lines = told.splitlines()
+        self.assertIn(str(PROJECT_ROOT / "cache"), lines)
+        self.assertIn(str(PROJECT_ROOT / "jellyfin-plugin" / "dist"), lines)
