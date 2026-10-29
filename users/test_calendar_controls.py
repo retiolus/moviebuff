@@ -144,7 +144,7 @@ class CalendarControlsTests(TestCase):
             )
             Watchlist.objects.create(user=self.user, movie=movie)
 
-        self.assertContains(self._page(view="month"), "more")
+        self.assertContains(self._page(view="month", month=self.soon.strftime("%Y-%m")), "more")
 
 
 class SaidInMoreThanColourTests(TestCase):
@@ -166,19 +166,21 @@ class SaidInMoreThanColourTests(TestCase):
         # The agenda has a badge for this; a grid cell has no room for one, and
         # a pill that said it only in ink would say nothing to a reader who
         # cannot tell the three inks apart.
-        response = self._page(view="month")
+        response = self._page(view="month", month=self.soon.strftime("%Y-%m"))
 
         self.assertContains(response, "Dune: Part Three · In cinemas · Watchlist")
 
     def test_a_day_of_the_month_either_side_names_its_month(self):
         # Otherwise the only thing separating the 30th of August from the 30th
         # of September is a tint, and on a phone the cell is too small to spare
-        # anything else.
-        grid = self._page(view="month").context["calendar"]["grid"]
+        # anything else. A month that fills its weeks exactly has no such day,
+        # so the test reads one that starts mid-week whatever the language.
+        response = self._page(view="month", month="2026-10")
+        grid = response.context["calendar"]["grid"]
         outside = [day for week in grid["weeks"] for day in week if not day["in_month"]]
 
         self.assertTrue(outside)
-        self.assertContains(self._page(view="month"), outside[0]["day"].strftime("%b"))
+        self.assertContains(response, outside[0]["day"].strftime("%b"))
 
     def test_the_agenda_marks_today(self):
         # It opens a week in the past, so a reader scrolling it needs somewhere
