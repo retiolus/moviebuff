@@ -6,7 +6,8 @@
 
 [tool.ruff]
 line-length = 100
-target-version = "py313"
+# The oldest Python a server may run, so no fix suggests syntax it lacks.
+target-version = "py311"
 
 # Migrations are generated, and section 4 forbids editing one that has been
 # merged. Linting them reports 135 findings that nobody is allowed to fix.

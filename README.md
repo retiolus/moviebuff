@@ -280,7 +280,7 @@ The wire format, the verbs and the identity rules are in
 
 ## Built with
 
-Django 5.2 on Python 3.13, server-rendered templates with a little HTMX,
+Django 5.2 on Python 3.11 or later, server-rendered templates with a little HTMX,
 PostgreSQL, and a Celery worker on Redis for everything that leaves the machine.
 TMDB is the only catalogue source.
 

@@ -6,7 +6,7 @@ site, and are not repeated.
 
 ## 1. What you need
 
-- Debian or Ubuntu, Python 3.13, and a dedicated system user owning the code
+- Debian or Ubuntu, Python 3.11 or later, and a dedicated system user owning the code
   (`moviebuff`, home `/home/moviebuff`, in the examples below).
 - `gettext` — `compilemessages` needs `msgfmt`. Without it the French catalogue
   is never built and the interface silently serves English, with no error.
