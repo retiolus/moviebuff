@@ -112,7 +112,10 @@ if DJANGO_ENV == "production":
     CACHES = {
         "default": {
             "BACKEND": "django.core.cache.backends.filebased.FileBasedCache",
-            "LOCATION": BASE_DIR / "cache",
+            # Outside the code directory wherever that directory is replaced on
+            # upgrade: the rate-limit counters live here too, and a cache wiped
+            # by every release refills every budget with it.
+            "LOCATION": env("CACHE_DIR", default=str(BASE_DIR / "cache")),
             # Said out loud because the default is three hundred entries, and a
             # file-backed cache past its limit throws a third of itself away on
             # every write, picked by the hash of the filename. What lives here is

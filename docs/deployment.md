@@ -55,6 +55,11 @@ Three things surprise people:
   tell other servers to follow the move. Changing it costs the existing
   relationships.
 
+Two directories that git does not carry sit in the code directory unless told
+otherwise: the file-based cache production writes (`CACHE_DIR`, by default
+`cache/`) and the Jellyfin plugin repository (`JELLYFIN_PLUGIN_DIR`, see §7).
+Where the code directory is replaced on every upgrade, point both outside it.
+
 Signing keys are created on their own: one per account, and one for the
 server's own actor (`/actor`), which signs every fetch made for nobody in
 particular. `FEDI_SIGNED_FETCH_ENABLED=False` stops signing fetches altogether;
