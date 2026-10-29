@@ -8,6 +8,7 @@ somebody else's plugin. Following them now produces events this server refuses t
 read, which is worse than saying nothing — so they are gone rather than folded.
 {% endcomment %}
 <div class="mb-3">
+  {% if plugin_published %}
   <label for="id_plugin_repo_{{ row.connection.pk }}" class="form-label">
     {% translate "The plugin repository to add in Jellyfin" %}
   </label>
@@ -18,4 +19,9 @@ read, which is worse than saying nothing — so they are gone rather than folded
   <div class="form-text" id="plugin_repo_help_{{ row.connection.pk }}">
     {% blocktranslate %}Dashboard → Plugins → Repositories, add that address, install <strong>MovieBuff</strong>, restart. An administrator does this once for the whole server — after that everyone binds their own account with a code, and nobody has to ask them for anything again.{% endblocktranslate %}
   </div>
+  {% else %}
+  <p class="form-text mb-0">
+    {% translate "This server has no Jellyfin plugin to offer yet, so there is no repository to add. Ask whoever runs MovieBuff here to publish it; until then, what you watch on Jellyfin is not sent here as you watch it." %}
+  </p>
+  {% endif %}
 </div>

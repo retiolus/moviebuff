@@ -37,6 +37,7 @@ from connections.forms import BrowseAddressForm, SwitchesForm, pair_form_for, pu
 from connections.models import MediaServerConnection
 from connectors.jellyfin_connector import UnreachableServer
 from imports.selectors import unfinished_job
+from moviebuff import plugin_release
 from moviebuff.throttle import client_address, within_budget
 
 # Which panel of Settings these views belong to, and so where all but one of
@@ -130,6 +131,9 @@ def panel(user, *, service_key="", pull_form=None, pair_form=None, browse_form=N
             for key, service in known_services.KNOWN.items()
             if key not in {connection.service for connection in connections}
         ],
+        # The plugin is a build artefact a server may not hold, and a repository
+        # address that answers 404 sends an administrator hunting on their side.
+        "plugin_published": plugin_release.published(),
     }
 
 

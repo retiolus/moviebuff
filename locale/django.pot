@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-25 17:07+0100\n"
+"POT-Creation-Date: 2026-10-29 21:03+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -477,6 +477,13 @@ msgid ""
 "<strong>MovieBuff</strong>, restart. An administrator does this once for the "
 "whole server — after that everyone binds their own account with a code, and "
 "nobody has to ask them for anything again."
+msgstr ""
+
+#: connections/templates/connections/components/setup/jellyfin.html
+msgid ""
+"This server has no Jellyfin plugin to offer yet, so there is no repository "
+"to add. Ask whoever runs MovieBuff here to publish it; until then, what you "
+"watch on Jellyfin is not sent here as you watch it."
 msgstr ""
 
 #: connections/views.py users/views.py

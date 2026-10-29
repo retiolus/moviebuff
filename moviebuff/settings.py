@@ -441,6 +441,14 @@ WEBPUSH_ENABLED = bool(WEBPUSH_PUBLIC_KEY and WEBPUSH_PRIVATE_KEY)
 # A day: what happened yesterday is still worth knowing, last week is not.
 WEBPUSH_TTL = env.int("WEBPUSH_TTL", default=86400)
 
+# Where the Jellyfin plugin repository is served from: a build artefact, not in
+# git, so it survives an upgrade only if it lives outside a code directory that
+# is replaced on every one. The default is where jellyfin-plugin/package.py
+# writes. See docs/deployment.md §7.
+JELLYFIN_PLUGIN_DIR = Path(
+    env("JELLYFIN_PLUGIN_DIR", default=str(BASE_DIR / "jellyfin-plugin" / "dist"))
+)
+
 # Celery configuration
 # The suite is held to AGENTS.md §10 by the runner rather than by good manners:
 # a test that reaches the network fails naming the host it wanted. See

@@ -29,11 +29,6 @@ from django.conf import settings
 from django.http import FileResponse, Http404, JsonResponse
 from django.templatetags.static import static
 
-# Where the packaging script leaves its work. Named from the project root rather
-# than from this file's own place, so moving this module does not quietly break
-# the release.
-DIST = Path(settings.BASE_DIR) / "jellyfin-plugin" / "dist"
-
 # The only shape of name that will be served out of that directory. Not a
 # convenience: everything else here is a filename arriving from outside, and an
 # allowlist of one pattern is the whole of what keeps this from being a way to
@@ -41,9 +36,18 @@ DIST = Path(settings.BASE_DIR) / "jellyfin-plugin" / "dist"
 ARCHIVE = re.compile(r"^MovieBuff_[0-9]+(?:\.[0-9]+){0,3}\.zip$")
 
 
+def _held() -> Path:
+    return Path(settings.JELLYFIN_PLUGIN_DIR)
+
+
+def published() -> bool:
+    """Whether this server has a plugin repository to hand out at all."""
+    return (_held() / "manifest.json").is_file()
+
+
 def manifest(request):
     """Return the repository document, with its download addresses pointed here."""
-    where = DIST / "manifest.json"
+    where = _held() / "manifest.json"
     if not where.is_file():
         raise Http404
     try:
@@ -73,7 +77,7 @@ def archive(request, name):
     """Return one built archive, and nothing else that happens to be beside it."""
     if not ARCHIVE.match(name):
         raise Http404
-    where = DIST / name
+    where = _held() / name
     if not where.is_file():
         raise Http404
     return FileResponse(where.open("rb"), content_type="application/zip")

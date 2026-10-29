@@ -24,12 +24,14 @@ as happily on a page with the brand written straight into it.
 """
 
 import re
+import tempfile
 from datetime import timedelta
+from pathlib import Path
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -57,6 +59,29 @@ class PanelTests(TestCase):
         response = self.client.get(PANEL)
 
         self.assertContains(response, reverse("connection_hook", args=[connection.secret]))
+
+    def test_the_plugin_repository_is_offered_where_this_server_publishes_one(self):
+        held = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        (held / "manifest.json").write_text("[]", encoding="utf-8")
+        services.connect(self.user)
+
+        with override_settings(JELLYFIN_PLUGIN_DIR=held):
+            response = self.client.get(PANEL)
+
+        self.assertContains(response, reverse("plugin_manifest"))
+        self.assertNotContains(response, "no Jellyfin plugin to offer yet")
+
+    def test_a_server_with_no_plugin_to_offer_says_so_rather_than_a_dead_address(self):
+        # The address would answer 404, and an administrator who added it would
+        # be left looking for the fault on their own server.
+        empty = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        services.connect(self.user)
+
+        with override_settings(JELLYFIN_PLUGIN_DIR=empty):
+            response = self.client.get(PANEL)
+
+        self.assertNotContains(response, reverse("plugin_manifest"))
+        self.assertContains(response, "no Jellyfin plugin to offer yet")
 
     def test_connecting_makes_one_connection_whose_address_nobody_can_derive(self):
         crowd = [

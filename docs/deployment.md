@@ -271,10 +271,16 @@ instance.
 
 MovieBuff serves its own Jellyfin plugin at `/jellyfin/manifest.json`, which is
 the address an administrator adds to their media server. What it serves is a
-build artefact: `jellyfin-plugin/dist/` is not in the repository — a compiled
-assembly does not belong in git — so **a `git pull` never brings it and the
-address answers `404` until the archives are put there**, while the Connections
-panel goes on inviting people to add it.
+build artefact read from `JELLYFIN_PLUGIN_DIR` (by default
+`jellyfin-plugin/dist/` in the code directory, where the packaging script
+writes). It is not in the repository — a compiled assembly does not belong in
+git — so **a `git pull` never brings it and the address answers `404` until the
+archives are put there**. Until then the Connections panel says the server has
+no plugin to offer instead of showing the address.
+
+A deployment that replaces the code directory on every upgrade loses whatever
+was inside it: point `JELLYFIN_PLUGIN_DIR` at a directory outside it, and copy
+the archives there.
 
 Build once, publish everywhere. The manifest's download addresses are rewritten
 to whichever host answered, so the same archive serves a staging server and
@@ -283,7 +289,7 @@ production without being rebuilt:
 ```bash
 python3 jellyfin-plugin/package.py --base https://<host>/jellyfin --notes "…"
 tar cz -C jellyfin-plugin/dist . | ssh <server> \
-    'tar xz -C /home/moviebuff/moviebuff/jellyfin-plugin/dist'
+    'tar xz -C /home/moviebuff/moviebuff/jellyfin-plugin/dist'  # or JELLYFIN_PLUGIN_DIR
 ```
 
 Copy the whole directory, not only the newest zip: a manifest holds every

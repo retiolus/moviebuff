@@ -19,7 +19,6 @@ different versions.
 import json
 import tempfile
 from pathlib import Path
-from unittest.mock import patch
 
 from django.test import SimpleTestCase, override_settings
 
@@ -46,7 +45,7 @@ class ManifestTests(SimpleTestCase):
         # which paths can be reached out of it, and a mock would answer for a
         # filesystem that is not the one this runs against.
         self.where = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        self.enterContext(patch("moviebuff.plugin_release.DIST", self.where))
+        self.enterContext(override_settings(JELLYFIN_PLUGIN_DIR=self.where))
 
     def held(self, text):
         (self.where / "manifest.json").write_text(text, encoding="utf-8")
@@ -91,7 +90,7 @@ class ArchiveTests(SimpleTestCase):
 
     def setUp(self):
         self.where = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        self.enterContext(patch("moviebuff.plugin_release.DIST", self.where))
+        self.enterContext(override_settings(JELLYFIN_PLUGIN_DIR=self.where))
         (self.where / "MovieBuff_1.0.0.0.zip").write_bytes(b"PK\x03\x04 not really")
         (self.where / "manifest.json").write_text("[]", encoding="utf-8")
         # Something beside them that must stay out of reach whatever is asked for.
