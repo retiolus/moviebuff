@@ -6,8 +6,9 @@ site, and are not repeated.
 
 ## 1. What you need
 
-- Debian or Ubuntu, Python 3.11 or later, and a dedicated system user owning the code
-  (`moviebuff`, home `/home/moviebuff`, in the examples below).
+- Debian 12 or Ubuntu 24.04 or later (Python 3.11 or later), and a dedicated
+  system user owning the code (`moviebuff`, home `/home/moviebuff`, in the
+  examples below).
 - `gettext` — `compilemessages` needs `msgfmt`. Without it the French catalogue
   is never built and the interface silently serves English, with no error.
 - **Redis**, which is not optional: MovieBuff refuses to start without
@@ -28,14 +29,16 @@ git clone https://codeberg.org/retiolus/moviebuff.git
 cd moviebuff
 python3 -m venv venv
 venv/bin/pip install -r requirements.txt
-cp env/.env.prod .env      # or env/.env.dev
+cp env/.env.prod .env
 ```
 
 Set at least `SECRET_KEY`, `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`,
-`STATIC_ROOT`, `TMDB_API_KEY`, `ACTIVITYPUB_DOMAIN`, `DATABASE_URL` and
-`CELERY_BROKER_URL`; production refuses to start without either of the last two
-rather than fall back to SQLite or to no broker. `env/.env.example` describes
-every variable.
+`STATIC_ROOT`, `TMDB_API_KEY`, `DOMAIN_NAME`, `ACTIVITYPUB_DOMAIN`,
+`DATABASE_URL` and `CELERY_BROKER_URL`; production refuses to start if either
+of the last two is missing, rather than fall back to SQLite or to no broker.
+`env/.env.example` describes every variable. `env/.env.dev` is for a
+development machine and carries no `CELERY_BROKER_URL`: add one before running
+anything but the tests from it.
 
 ```env
 DATABASE_URL=postgresql://moviebuff:password@localhost:5432/moviebuff
@@ -60,10 +63,26 @@ Three things surprise people:
   tell other servers to follow the move. Changing it costs the existing
   relationships.
 
-Two directories that git does not carry sit in the code directory unless told
-otherwise: the file-based cache production writes (`CACHE_DIR`, by default
-`cache/`) and the Jellyfin plugin repository (`JELLYFIN_PLUGIN_DIR`, see §7).
-Where the code directory is replaced on every upgrade, point both outside it.
+The steps above keep everything in one git checkout. Where the code directory
+is instead replaced on every upgrade, whatever git does not carry has to live
+outside it or be rebuilt each time:
+
+- **the virtualenv**, created elsewhere, with every `venv/bin/…` below pointing
+  at it — or rebuilt from `requirements.txt` at each upgrade;
+- **`STATIC_ROOT`**, as an absolute path the proxy can keep pointing at: a
+  relative one, like the `staticfiles` of `env/.env.prod`, follows the working
+  directory, and `collectstatic` refills it either way;
+- **the file cache** production writes (`CACHE_DIR`, by default `cache/`) and
+  **the Jellyfin plugin repository** (`JELLYFIN_PLUGIN_DIR`, see §7);
+- **beat's schedule file** (`-s`, see §4);
+- **`.env`**, which is read from the code directory only. Variables already in
+  the environment win over it, so systemd's `EnvironmentFile=` can carry them
+  for the services; a command run by hand still needs them, from a `.env`
+  written back into the new directory or a link to the real file.
+
+What is rebuilt anyway: `static/vendor/` (`fetch_frontend_assets`, which needs
+the CDN at each upgrade), the compiled catalogues (`compilemessages`) and the
+files `collectstatic` puts in `STATIC_ROOT`.
 
 Signing keys are created on their own: one per account, and one for the
 server's own actor (`/actor`), which signs every fetch made for nobody in
@@ -81,11 +100,12 @@ venv/bin/python manage.py migrate
 venv/bin/python manage.py createsuperuser
 venv/bin/python manage.py fetch_frontend_assets
 venv/bin/python manage.py collectstatic --noinput
-venv/bin/python manage.py compilemessages
+venv/bin/python manage.py compilemessages --ignore=venv
 ```
 
-Run `migrate` **first**. On PostgreSQL the project refuses to start while a
-`db.sqlite3` is still sitting in the code directory: `moviebuff/apps.py` checks
+Run `migrate` **first**: `createsuperuser` needs its tables. Separately, on
+PostgreSQL the project refuses to start while a `db.sqlite3` is still sitting
+in the code directory (§9 says what to do with one): `moviebuff/apps.py` checks
 at every start-up and raises `ImproperlyConfigured`, so a server switched to
 PostgreSQL before its rows were copied across does not come up on an empty
 database. The check exempts itself only for `migrate` and
@@ -97,8 +117,10 @@ to do.
 site from a CDN at runtime and a tampered download fails loudly.
 
 `compilemessages` has to run on every machine: the `.mo` files are not in the
-repository, only the `.po`. Adding or changing a translated string is a separate
-workflow — see [translations.md](translations.md).
+repository, only the `.po`. It walks every `locale/` under the working
+directory, so `--ignore=venv` keeps it out of the virtualenv's own packages.
+Adding or changing a translated string is a separate workflow — see
+[translations.md](translations.md).
 
 ## 4. Run it
 
@@ -131,8 +153,13 @@ venv/bin/celery -A moviebuff beat -l info -s /home/moviebuff/celerybeat-schedule
 
 Either as a third unit — `moviebuff-beat.service`, same user and working
 directory, `After=redis-server.service` — or, on a single-node install, by adding
-`-B` to the worker's command line and running no extra unit. Exactly one beat may
-run at a time: two of them tick the same schedule twice.
+`-B -s /home/moviebuff/celerybeat-schedule` to the worker's command line and
+running no extra unit. Exactly one beat may run at a time: two of them tick the
+same schedule twice. Keep the `-s`, and keep its file out of a code directory
+that is replaced: without it beat writes `celerybeat-schedule` into the working
+directory. A beat that starts without its file starts each daily entry's clock
+again, so one that loses it at every restart, on a server restarted more often
+than once a day, never expires a sign-up.
 
 What it carries is the sweep in `fedi.tasks.sweep_farewells`, every ten minutes,
 and once a day `users.tasks.expire_unanswered_sign_ups`, which drops the
@@ -240,7 +267,10 @@ A manifest that does not answer `200` means the site will not offer to install.
 ## 6. Updating a running server
 
 In this order, as the user that owns the code. Skipping a step is the usual
-cause of a deployment that "worked" but behaves oddly.
+cause of a deployment that "worked" but behaves oddly. Where the code directory
+is replaced rather than pulled (§2), the new directory takes the place of
+`git pull`: put the new code in place, give it back its `.env` or the link to
+it, and run the rest from there.
 
 ```bash
 cd /home/moviebuff/moviebuff
@@ -250,7 +280,7 @@ venv/bin/pip install -r requirements.txt
 venv/bin/python manage.py migrate --noinput
 venv/bin/python manage.py fetch_frontend_assets
 venv/bin/python manage.py collectstatic --noinput
-venv/bin/python manage.py compilemessages
+venv/bin/python manage.py compilemessages --ignore=venv
 sudo systemctl restart moviebuff moviebuff-worker
 sudo systemctl restart moviebuff-beat   # when beat runs as its own unit
 ```
