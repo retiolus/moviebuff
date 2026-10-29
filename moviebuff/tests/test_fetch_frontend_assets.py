@@ -67,3 +67,18 @@ class FetchFrontendAssetsTests(SimpleTestCase):
             call_command("fetch_frontend_assets", stdout=io.StringIO())
 
         self.assertFalse((self.vendor / "bootstrap/bootstrap.min.css").exists())
+
+    def test_no_download_may_hang_the_upgrade_step(self):
+        self._fetch()
+
+        self.assertIn("timeout", self.download.call_args.kwargs)
+
+    def test_an_unreadable_record_of_the_last_fetch_is_said_and_fetched_over(self):
+        (self.vendor / ".assets.json").write_text("{ not json", encoding="utf-8")
+        said = io.StringIO()
+
+        with override_settings(STATIC_VENDOR_DIR=self.vendor, FRONTEND_ASSETS=_assets()):
+            call_command("fetch_frontend_assets", stdout=io.StringIO(), stderr=said)
+
+        self.assertIn(".assets.json", said.getvalue())
+        self.assertEqual((self.vendor / "bootstrap/bootstrap.min.css").read_bytes(), BODY)

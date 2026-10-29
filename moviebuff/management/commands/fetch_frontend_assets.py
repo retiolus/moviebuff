@@ -3,7 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import ssl
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from urllib.request import urlopen
 
@@ -16,6 +16,9 @@ from django.core.management.base import BaseCommand, CommandError
 # also including the standard root certificates from certifi.
 TLS_CONTEXT = ssl.create_default_context()
 TLS_CONTEXT.load_verify_locations(cafile=certifi.where())
+
+# Seconds a CDN may take to answer one file before the upgrade step gives up.
+DOWNLOAD_TIMEOUT = 30
 
 
 class Command(BaseCommand):
@@ -35,10 +38,11 @@ class Command(BaseCommand):
         manifest_versions = {}
         if manifest_path.exists():
             try:
-                manifest = json.loads(manifest_path.read_text())
-                manifest_versions = manifest.get("versions", {})
-            except Exception:
-                pass
+                manifest_versions = json.loads(manifest_path.read_text())["versions"]
+            except (OSError, ValueError, KeyError, TypeError) as unreadable:
+                # Only a record of what was fetched last: without it every file
+                # is fetched again, which costs a download and nothing else.
+                self.stderr.write(f"Ignoring unreadable {manifest_path}: {unreadable!r}")
 
         required_versions = {
             "bootstrap": settings.BOOTSTRAP_VERSION,
@@ -55,7 +59,7 @@ class Command(BaseCommand):
 
         manifest = {
             "versions": required_versions,
-            "timestamp": datetime.utcnow().isoformat() + "Z",
+            "timestamp": datetime.now(UTC).isoformat(),
         }
         manifest_path.write_text(json.dumps(manifest))
         self.stdout.write(self.style.SUCCESS("Frontend assets fetched"))
@@ -71,7 +75,7 @@ class Command(BaseCommand):
         path = vendor_dir / asset["path"]
         path.parent.mkdir(parents=True, exist_ok=True)
         self.stdout.write(f"Downloading {name} from {asset['url']}")
-        with urlopen(asset["url"], context=TLS_CONTEXT) as resp:  # nosec: B310 - remote url is trusted
+        with urlopen(asset["url"], context=TLS_CONTEXT, timeout=DOWNLOAD_TIMEOUT) as resp:  # nosec: B310 - remote url is trusted
             data = resp.read()
         checksum = hashlib.sha256(data).hexdigest()
         if checksum != asset["sha256"]:
