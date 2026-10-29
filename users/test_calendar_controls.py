@@ -1,5 +1,6 @@
 """What the calendar covers, what shape it takes, and where its dates come from."""
 
+import calendar
 import datetime
 
 from django.contrib.auth.models import User
@@ -9,6 +10,17 @@ from django.utils import timezone
 
 from movies.models import Movie, Watchlist
 from users.models import UserProfile
+
+
+def _a_month_starting_mid_week():
+    """The first of a month from this one on that starts on neither of the days a
+    week opens on here (Sunday in English, Monday in French), so its grid always
+    draws days of the month before. Near today: the page refuses a month years off.
+    """
+    month = timezone.localdate().replace(day=1)
+    while month.weekday() in (calendar.SUNDAY, calendar.MONDAY):
+        month = (month + datetime.timedelta(days=32)).replace(day=1)
+    return month
 
 
 class CalendarControlsTests(TestCase):
@@ -175,7 +187,7 @@ class SaidInMoreThanColourTests(TestCase):
         # of September is a tint, and on a phone the cell is too small to spare
         # anything else. A month that fills its weeks exactly has no such day,
         # so the test reads one that starts mid-week whatever the language.
-        response = self._page(view="month", month="2026-10")
+        response = self._page(view="month", month=_a_month_starting_mid_week().strftime("%Y-%m"))
         grid = response.context["calendar"]["grid"]
         outside = [day for week in grid["weeks"] for day in week if not day["in_month"]]
 
