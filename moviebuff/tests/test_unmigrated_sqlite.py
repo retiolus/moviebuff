@@ -89,6 +89,7 @@ class UnmigratedSqliteTests(SimpleTestCase):
             [sys.executable, "-c", script],
             capture_output=True,
             env={**os.environ, "DJANGO_ENV": "test"},
+            timeout=60,
         )
         told = result.stdout.decode()
         self.assertIn(str(where), told, result.stderr.decode())

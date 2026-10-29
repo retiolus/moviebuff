@@ -48,6 +48,7 @@ class ProductionDatabaseTests(SimpleTestCase):
             [sys.executable, "-c", SCRIPT.format(root=str(PROJECT_ROOT))],
             capture_output=True,
             env=given,
+            timeout=60,
         )
         return result.returncode, result.stdout.decode() + result.stderr.decode()
 
