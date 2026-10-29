@@ -44,10 +44,10 @@ Three things surprise people:
 
 - **`DEBUG` is inert.** It is derived from `DJANGO_ENV` (`production` means
   `False`) and never read from the environment. `DJANGO_ENV` is the switch.
-- **`env/.env.prod` sets `AUTO_FETCH_ASSETS=False`**, which turns
-  `fetch_frontend_assets` into a no-op — a production box should not reach a CDN
-  on its own. Fetch the vendored files with the setting temporarily on, or copy
-  `static/vendor/` from elsewhere. Without them every page loads unstyled.
+- **`env/.env.prod` sets `AUTO_FETCH_ASSETS=False`**, which stops `runserver`
+  from fetching the vendored files on its own — a production box should not
+  reach a CDN unasked. `fetch_frontend_assets` still fetches them when it is run,
+  as §3 and §6 do; without them every page loads unstyled.
 - **`ACTIVITYPUB_DOMAIN` is chosen once**, before the first account exists. An
   actor's id is its address on the network: remote servers have stored the old
   one, their followers point at it, and every activity already published
@@ -74,7 +74,7 @@ is the name its actor answers to in WebFinger.
 ```bash
 venv/bin/python manage.py migrate
 venv/bin/python manage.py createsuperuser
-AUTO_FETCH_ASSETS=True venv/bin/python manage.py fetch_frontend_assets
+venv/bin/python manage.py fetch_frontend_assets
 venv/bin/python manage.py collectstatic --noinput
 venv/bin/python manage.py compilemessages
 ```

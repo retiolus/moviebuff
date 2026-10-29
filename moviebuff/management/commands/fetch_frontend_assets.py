@@ -24,10 +24,10 @@ class Command(BaseCommand):
     help = "Fetch and cache frontend assets"
 
     def handle(self, *args, **options):
-        if not getattr(settings, "AUTO_FETCH_ASSETS", True):
-            self.stdout.write("AUTO_FETCH_ASSETS is disabled")
-            return
-
+        # AUTO_FETCH_ASSETS governs the fetch runserver makes on its own
+        # (manage.py). Asked for by name, the command always does its job: an
+        # upgrade step that printed a line and fetched nothing would leave the
+        # site unstyled with nothing to say why.
         vendor_dir = Path(settings.STATIC_VENDOR_DIR)
         vendor_dir.mkdir(parents=True, exist_ok=True)
         manifest_path = vendor_dir / ".assets.json"
