@@ -74,11 +74,13 @@ venv/bin/python manage.py collectstatic --noinput
 venv/bin/python manage.py compilemessages
 ```
 
-Run `migrate` **first**. On PostgreSQL the project refuses to start until the
-database has been prepared: `moviebuff/apps.py` looks for a `db.bak` sentinel at
-every start-up and raises `ImproperlyConfigured` when it is missing — the check
-exempts itself only for `migrate` and `migrate_sqlite_to_postgres`. On an
-installation that never had SQLite, create it once: `touch db.bak`.
+Run `migrate` **first**. On PostgreSQL the project refuses to start while a
+`db.sqlite3` is still sitting in the code directory: `moviebuff/apps.py` checks
+at every start-up and raises `ImproperlyConfigured`, so a server switched to
+PostgreSQL before its rows were copied across does not come up on an empty
+database. The check exempts itself only for `migrate` and
+`migrate_sqlite_to_postgres`. An installation that never had SQLite has nothing
+to do.
 
 `fetch_frontend_assets` downloads Bootstrap, Bootstrap Icons and htmx into
 `static/vendor/`, each checked against a pinned SHA-256, so nothing reaches the
@@ -386,6 +388,7 @@ The second command applies any pending migration on the SQLite side first, then
 copies the rows across, declaring the `sqlite_source` alias for the length of its
 own run — that alias is not in the settings and cannot be used from anywhere
 else. It ends by renaming `db.sqlite3` to `db.bak` and printing `Backup at …`.
-That rename is not decorative: it is exactly what the start-up check looks for
-next. As long as `db.sqlite3` exists, or `db.bak` is missing, the project refuses
-to start on PostgreSQL. Do not delete `db.bak`.
+That rename is what lets the project start: as long as `db.sqlite3` exists, it
+will not start on PostgreSQL. `db.bak` is a backup and nothing else — keep it
+until the PostgreSQL data has been checked, then move it out of the code
+directory or delete it.

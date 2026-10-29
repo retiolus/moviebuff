@@ -10,13 +10,13 @@ Three things the child is given on purpose, each of them closing a way for this 
 while proving nothing. ``DJANGO_ENV`` is handed to it instead of inherited, because
 under any other value the settings module raises the same exception class for an unset
 ``CELERY_BROKER_URL`` (``moviebuff/settings.py:412``) and the test would be reading that
-refusal. Its fake checkout holds the ``db.bak`` sentinel as well as ``db.sqlite3``,
-because the guard also refuses when the sentinel is missing (``moviebuff/apps.py:21``)
-and only the SQLite file is the subject here. And the directory the guard actually read
-is printed back, because the child mutates the settings *module* rather than
-``django.conf``: that reaches the app registry only for as long as nothing touches the
-lazy settings before the assignment, and a day it stops reaching it is a day this test
-would still pass, on the sentinel that is not there in a checkout either.
+refusal. Its fake checkout holds exactly the files a case names, because the other half
+of the contract is that an installation with no SQLite file at all — one that started on
+PostgreSQL, or a code directory replaced on upgrade — starts without being asked for
+anything. And the directory the guard actually read is printed back, because the child
+mutates the settings *module* rather than ``django.conf``: that reaches the app registry
+only for as long as nothing touches the lazy settings before the assignment, and a day
+it stops reaching it is a day the refusal would be read from some other directory.
 
 The child builds settings and stops. It dials nothing, and must not: it is a fresh
 interpreter, outside the closed resolver the runner installs in this one
@@ -29,7 +29,10 @@ import sys
 import tempfile
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
 from django.test import SimpleTestCase
+
+from moviebuff.apps import refuse_unmigrated_sqlite
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
@@ -58,39 +61,84 @@ os.environ['DATABASE_URL'] = 'postgres://user:pass@localhost:5432/dbname'
 import moviebuff.settings as conf
 conf.BASE_DIR = Path(r'{base}')
 
-sqlite_path = conf.BASE_DIR / 'db.sqlite3'
-sqlite_path.touch()
-sqlite_path.with_suffix('.bak').touch()
+for name in {files!r}:
+    (conf.BASE_DIR / name).touch()
 
 import django
+from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 try:
     django.setup()
 except ImproperlyConfigured as refused:
-    from django.conf import settings
     print(settings.BASE_DIR)
     print(refused)
-    sys.exit(0)
-else:
-    sys.exit(1)
+    sys.exit({refused})
+print(settings.BASE_DIR)
 """
+
+# Any other non-zero exit is the child dying of something else, which must not read as
+# either outcome.
+REFUSED = 3
 
 
 class UnmigratedSqliteTests(SimpleTestCase):
-    def test_ready_raises_for_unmigrated_sqlite(self):
+    def _start(self, *files):
         where = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        script = SCRIPT.format(root=PROJECT_ROOT, base=where)
-
+        script = SCRIPT.format(root=PROJECT_ROOT, base=where, files=files, refused=REFUSED)
         result = subprocess.run(
             [sys.executable, "-c", script],
             capture_output=True,
             env={**os.environ, "DJANGO_ENV": "test"},
         )
-
-        # An exit code says a child died, never what it died of, and here the reason is
-        # the assertion: the child's stderr is the only thing that can explain a 1.
-        self.assertEqual(result.returncode, 0, result.stderr.decode())
-
         told = result.stdout.decode()
+        self.assertIn(str(where), told, result.stderr.decode())
+        return result.returncode, told
+
+    def test_ready_raises_for_unmigrated_sqlite(self):
+        code, told = self._start("db.sqlite3")
+
+        self.assertEqual(code, REFUSED)
         self.assertIn("SQLite database detected", told)
-        self.assertIn(str(where), told, "the guard read some other directory's files")
+
+    def test_an_installation_that_never_had_sqlite_starts(self):
+        code, told = self._start()
+
+        self.assertEqual(code, 0, told)
+
+
+class RefuseUnmigratedSqliteTests(SimpleTestCase):
+    """The decision itself, without a child interpreter for every case."""
+
+    POSTGRES = "django.db.backends.postgresql"
+
+    def setUp(self):
+        self.where = Path(self.enterContext(tempfile.TemporaryDirectory()))
+
+    def _refuse(self, *, engine=POSTGRES, argv=("gunicorn",)):
+        refuse_unmigrated_sqlite(engine=engine, base_dir=self.where, argv=list(argv))
+
+    def test_postgres_beside_a_sqlite_file_is_refused(self):
+        (self.where / "db.sqlite3").touch()
+
+        with self.assertRaisesMessage(ImproperlyConfigured, "migrate_sqlite_to_postgres"):
+            self._refuse()
+
+    def test_postgres_with_no_sqlite_file_is_served(self):
+        self._refuse()
+
+    def test_the_backup_the_migration_leaves_is_not_mistaken_for_a_database(self):
+        (self.where / "db.bak").touch()
+
+        self._refuse()
+
+    def test_the_commands_that_prepare_postgres_are_let_through(self):
+        (self.where / "db.sqlite3").touch()
+
+        for command in ("migrate", "migrate_sqlite_to_postgres"):
+            with self.subTest(command=command):
+                self._refuse(argv=("manage.py", command))
+
+    def test_a_server_still_on_sqlite_is_served(self):
+        (self.where / "db.sqlite3").touch()
+
+        self._refuse(engine="django.db.backends.sqlite3")
