@@ -39,8 +39,11 @@ every variable.
 
 ```env
 DATABASE_URL=postgresql://moviebuff:password@localhost:5432/moviebuff
-CELERY_BROKER_URL=redis://localhost:6379/0      # redis://:<password>@… if set
+CELERY_BROKER_URL=redis://localhost:6379/0
 ```
+
+With a Redis password, `redis://:<password>@localhost:6379/0`. Keep comments on
+lines of their own: on a value line, everything after `=` is the value.
 
 Three things surprise people:
 
