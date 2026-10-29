@@ -144,7 +144,7 @@ its signature is verified. Stop it and the site keeps serving pages while
 federation stops dead, without an error anywhere: rows pile up in
 `fedi_fedidelivery` and `fedi_fediinboxactivity` and nothing is logged.
 
-**Run `celery beat` too.** Two things here are on a clock rather than on a
+**Run `celery beat` too.** Three things here are on a clock rather than on a
 trigger, and one of them is the only thing standing behind an actor deletion:
 
 ```bash
@@ -161,9 +161,11 @@ directory. A beat that starts without its file starts each daily entry's clock
 again, so one that loses it at every restart, on a server restarted more often
 than once a day, never expires a sign-up.
 
-What it carries is the sweep in `fedi.tasks.sweep_farewells`, every ten minutes,
-and once a day `users.tasks.expire_unanswered_sign_ups`, which drops the
-sign-ups no moderator answered in thirty days.
+What it carries is the sweep in `fedi.tasks.sweep_farewells`, every ten minutes;
+once a day `users.tasks.expire_unanswered_sign_ups`, which drops the sign-ups no
+moderator answered in thirty days; and every night at 04:37 (`TIME_ZONE`)
+`moviebuff.tasks.warm_calendar`, the release calendar's pass over 200 titles
+(§8).
 When a member is erased, the `Delete` that tells other servers is signed in
 advance and queued once, because the key that signs it is destroyed with the
 account — and a queued task is a message a broker can lose. Without beat, a
@@ -344,8 +346,9 @@ curl -s https://<host>/jellyfin/MovieBuff_<version>.zip | md5sum
 
 ## 8. Maintenance
 
-The beat schedule holds two entries, the farewell sweep and the expiry of
-unanswered sign-ups of §4, and nothing else here runs on a timer of its own.
+The beat schedule holds three entries, the farewell sweep, the expiry of
+unanswered sign-ups and the release calendar's nightly pass of §4, and nothing
+else here runs on a timer of its own.
 Without beat, unanswered sign-ups are never dropped: each keeps its name taken
 and its applicant's address until a moderator answers it in the admin. The
 farewell sweep can also be run by hand — after a worker was down, say, or to see
@@ -375,9 +378,12 @@ date on a title nobody has opened — a film on a watchlist since March, an
 episode three weeks out — and nothing else in the catalogue is ever fetched
 except by somebody opening its page. Opening the calendar queues a small pass
 behind the reader, capped and rate-limited, which fills a shelf in over days.
-A timer is what fills it in an evening:
+Beat's nightly pass does the rest; a server that had an operator's own timer
+for it drops that timer once beat runs it, or the pass runs twice. The command
+is still there to catch up by hand, or to see what is due:
 
 ```bash
+venv/bin/python manage.py warm_calendar --dry-run --limit 1000
 venv/bin/python manage.py warm_calendar --limit 200
 ```
 

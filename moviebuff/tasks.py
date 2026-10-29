@@ -1,8 +1,9 @@
 """Work the site queues for itself, out of band.
 
-One task so far: bringing the dates a member's release calendar reads up to
-date, behind them, once they have opened it. It is deliberately not the page's
-job — a page that fetches is a page that waits on TMDB.
+Bringing the dates a release calendar reads up to date: behind a member, once
+they have opened it, and every night for everybody's shelves at once. It is
+deliberately not the page's job — a page that fetches is a page that waits on
+TMDB.
 """
 
 from celery import shared_task
@@ -18,3 +19,9 @@ def warm_calendar_for(user_id, limit):
     if user is None:
         return {}
     return warm(limit=limit, user=user)
+
+
+@shared_task
+def warm_calendar(limit):
+    """Ask TMDB about the dates due on every shelf, as ``manage.py warm_calendar`` does."""
+    return warm(limit=limit)

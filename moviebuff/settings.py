@@ -16,6 +16,7 @@ from pathlib import Path
 from urllib.parse import urlparse, urlunparse
 
 import environ
+from celery.schedules import crontab
 from django.core.exceptions import ImproperlyConfigured
 from django.utils.translation import gettext_lazy as _
 
@@ -481,7 +482,10 @@ CELERY_TASK_ALWAYS_EAGER = env.bool("CELERY_TASK_ALWAYS_EAGER", default=DJANGO_E
 # be told about; the sweep is what comes back for it. Ten minutes is well inside
 # the hour a farewell's signature stays good for, and a tick over nothing reads
 # a table that is empty except while an erasure is in flight. Unanswered
-# sign-ups are a matter of days, so once a day is plenty.
+# sign-ups are a matter of days, so once a day is plenty. The release calendar's
+# dates are the one thing nothing else refetches: a night's pass at a fixed hour
+# (TIME_ZONE, which Celery follows), quiet for TMDB and for readers, and kept
+# even by a beat that lost its schedule file.
 CELERY_BEAT_SCHEDULE = {
     "sweep-farewells": {
         "task": "fedi.tasks.sweep_farewells",
@@ -490,5 +494,10 @@ CELERY_BEAT_SCHEDULE = {
     "expire-sign-ups": {
         "task": "users.tasks.expire_unanswered_sign_ups",
         "schedule": 24 * 3600,
+    },
+    "warm-calendar": {
+        "task": "moviebuff.tasks.warm_calendar",
+        "schedule": crontab(hour=4, minute=37),
+        "kwargs": {"limit": 200},
     },
 }

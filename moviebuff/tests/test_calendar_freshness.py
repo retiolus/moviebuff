@@ -3,11 +3,14 @@
 import datetime
 from unittest.mock import Mock, patch
 
+from celery.schedules import crontab
+from django.conf import settings
 from django.contrib.auth.models import User
 from django.core.cache import cache
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 
+from moviebuff import tasks
 from moviebuff.calendar_freshness import NEAR_TTL, due_films, due_shows, queue_warm, warm
 from movies.models import Movie, Watchlist
 from tv.models import TvProgress, TvSeason, TvShow
@@ -226,3 +229,20 @@ class QueueWarmSurvivesABrokerOutageTests(TestCase):
                 self.assertTrue(queue_warm(self.user))
 
         queued.assert_called_once()
+
+
+class NightlyWarmTests(SimpleTestCase):
+    """Beat walks every shelf once a night, so no operator timer is needed."""
+
+    def test_the_whole_calendar_is_warmed_on_a_clock(self):
+        scheduled = settings.CELERY_BEAT_SCHEDULE["warm-calendar"]
+
+        self.assertEqual(scheduled["task"], tasks.warm_calendar.name)
+        self.assertIsInstance(scheduled["schedule"], crontab)
+        self.assertEqual(scheduled["kwargs"], {"limit": 200})
+
+    def test_the_nightly_pass_walks_everybody_s_shelves(self):
+        with patch("moviebuff.tasks.warm", return_value={"films": 0}) as walked:
+            tasks.warm_calendar(limit=200)
+
+        walked.assert_called_once_with(limit=200)

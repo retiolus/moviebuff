@@ -64,8 +64,8 @@ ordinary post — it travels, and it stays yours.
   another. Pick a country in Settings and the calendar counts from that one,
   naming the service that carries it there; a date this server holds for nowhere
   in particular says so rather than flying under your flag. Those dates are the
-  one thing here nothing else ever refetches, so `manage.py warm_calendar` is
-  what keeps them true — see `docs/deployment.md` §8.
+  one thing here nothing else ever refetches, so a nightly pass on `celery beat`
+  keeps them true — see `docs/deployment.md` §8.
 - **Lists of films and series.** A list holds whole films and whole series —
   never a season or an episode — in the order its editors choose, each with an
   optional note saying why it is there, and is read with the controls a shelf

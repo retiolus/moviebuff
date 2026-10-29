@@ -6,8 +6,8 @@ running it again carries on with whatever is due next. A title TMDB will not
 answer for is left unstamped and picked up on the following run rather than
 written off.
 
-Nothing schedules this. Without a cron of the operator's own, a calendar is only
-as fresh as what the page queues behind whoever opened it.
+Beat runs the same pass every night (``moviebuff.tasks.warm_calendar``); this is
+for catching up by hand and for seeing what is due.
 """
 
 from __future__ import annotations
