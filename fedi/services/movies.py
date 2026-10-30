@@ -28,7 +28,7 @@ from fedi.services.pieces import (
     tags_in,
 )
 from fedi.utils import absolute_url, actor_spellings, ensure_movie, fetch_ap_object, same_actor
-from fedi.utils_remote import local_movie, local_movie_id
+from fedi.utils_remote import local_movie, local_movie_id, peer_link
 from moviebuff.catalogues import (
     CATALOGUES,
     MOVIE,
@@ -544,7 +544,7 @@ def upsert_remote_review(
             "review": review,
             "watched_date": watched_date_of(obj),
             "published": parse_datetime(published) if isinstance(published, str) else None,
-            "url": url if isinstance(url, str) else "",
+            "url": peer_link(url),
             "audience": audience_of({"object": obj}),
         },
     )

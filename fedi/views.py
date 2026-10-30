@@ -149,6 +149,7 @@ from .utils_remote import (
     is_local_iri,
     local_movie_id,
     local_movie_id_in,
+    peer_link,
 )
 
 PAGE_SIZE = 10
@@ -656,6 +657,7 @@ def remote_profile(request, actor_host, username):
 
     context = {
         "remote_actor": remote_actor,
+        **_peer_links(remote_actor),
         "summary_html": mark_safe(remote_actor.summary),
         "activities": activities,
         "page_obj": page_obj,
@@ -691,6 +693,14 @@ def _reading_state(remote_actor):
     }
 
 
+def _peer_links(remote_actor) -> dict:
+    """What a peer's profile links to, off columns that also hold what predates the check."""
+    return {
+        "avatar_link": peer_link(remote_actor.avatar_url),
+        "profile_link": peer_link(remote_actor.profile_url),
+    }
+
+
 def _peer_shelf_page(request, remote_actor, actor_host, username, cards, tab, counts, controls):
     """Draw one of a peer's shelves as the grid a member's own page draws.
 
@@ -706,6 +716,7 @@ def _peer_shelf_page(request, remote_actor, actor_host, username, cards, tab, co
         "users/components/poster_card_list.html",
         {
             "remote_actor": remote_actor,
+            **_peer_links(remote_actor),
             "summary_html": mark_safe(remote_actor.summary),
             "activities": [],
             "page_obj": page_obj,

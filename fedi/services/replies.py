@@ -55,7 +55,7 @@ from ..utils import (
     sanitize_remote_html,
     written_by,
 )
-from ..utils_remote import is_local_iri
+from ..utils_remote import is_local_iri, peer_link
 from .blocks import kept_apart
 from .notes import note_collections
 
@@ -93,8 +93,8 @@ def actor_brief(actor: dict) -> dict:
         "author_actor_id": actor.get("id", ""),
         "author_display_name": actor.get("name", "") or username,
         "author_username": username,
-        "author_avatar_url": icon.get("url", "") if isinstance(icon, dict) else "",
-        "author_profile_url": actor.get("url") or actor.get("id", ""),
+        "author_avatar_url": peer_link(icon.get("url")) if isinstance(icon, dict) else "",
+        "author_profile_url": peer_link(actor.get("url")) or peer_link(actor.get("id")),
     }
 
 
@@ -285,8 +285,8 @@ def _peer_brief(remote_actor) -> dict:
         "author_actor_id": remote_actor.id,
         "author_display_name": remote_actor.display_name or remote_actor.username,
         "author_username": remote_actor.username,
-        "author_avatar_url": remote_actor.avatar_url or "",
-        "author_profile_url": remote_actor.profile_url or remote_actor.id,
+        "author_avatar_url": peer_link(remote_actor.avatar_url),
+        "author_profile_url": peer_link(remote_actor.profile_url) or peer_link(remote_actor.id),
     }
 
 

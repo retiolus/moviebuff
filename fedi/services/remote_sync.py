@@ -42,6 +42,7 @@ from fedi.utils import (
     sanitize_remote_html,
     written_by,
 )
+from fedi.utils_remote import peer_link
 from moviebuff.logs import log_evt
 
 # Verbs that carry a Note we can show. Anything else is another server's
@@ -80,7 +81,7 @@ def actor_defaults(actor_id: str, data: dict, *, probe_software: bool = True) ->
         "display_name": data.get("name") or data.get("preferredUsername") or "",
         "avatar_url": icon_url(data),
         "summary": sanitize_remote_html(data.get("summary") or ""),
-        "profile_url": url if isinstance(url, str) else "",
+        "profile_url": peer_link(url),
         "host": urlparse(actor_id).hostname or "",
         "approves_followers": data.get("manuallyApprovesFollowers") is True,
     }
@@ -121,7 +122,7 @@ def _store(remote_actor: FediRemoteActor, ap_id: str, payload: dict, *, chase_an
     conversation of unknown depth at another server's expense.
     """
     # An outbox is not a licence to publish under someone else's name.
-    if urlparse(ap_id).hostname != remote_actor.host:
+    if not peer_link(ap_id) or urlparse(ap_id).hostname != remote_actor.host:
         return False
     if not written_by(remote_actor.id, payload.get("object")):
         log_evt("remote.record.not_theirs", remote_actor=remote_actor.id, ap_id=ap_id)

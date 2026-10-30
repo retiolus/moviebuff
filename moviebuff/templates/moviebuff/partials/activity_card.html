@@ -55,7 +55,7 @@ a frame with the post rather than sitting under it.
                 click is not a dead image. Which season or episode it was is a
                 link of its own, beside the title.
                 {% endcomment %}
-                <a href="{{ card.show_href|default:card.href }}" class="d-block text-decoration-none"{% if card.headline %} aria-label="{{ card.headline }}"{% endif %}>
+                {% with to=card.show_href|default:card.href %}<a{% if to %} href="{{ to }}"{% endif %} class="d-block text-decoration-none"{% if to and card.headline %} aria-label="{{ card.headline }}"{% endif %}>{% endwith %}
                     {% if card.poster %}
                         {# Decorative: the title is right beside it, and naming the movie twice only makes the card longer to listen to. #}
                         <img src="{{ card.poster }}" class="img-fluid w-100 h-100 object-fit-cover rounded" alt="" loading="lazy">
@@ -75,7 +75,7 @@ a frame with the post rather than sitting under it.
             steps back beside it, which is how every page that lists movies sets
             the two.{% endcomment %}
             <p class="activity-title">
-                <a href="{{ card.show_href|default:card.href }}">{{ card.title }}</a>
+                {% with to=card.show_href|default:card.href %}{% if to %}<a href="{{ to }}">{{ card.title }}</a>{% else %}{{ card.title }}{% endif %}{% endwith %}
                 {% if card.year %}<span class="activity-year">{{ card.year }}</span>{% endif %}
             </p>
             {% endif %}

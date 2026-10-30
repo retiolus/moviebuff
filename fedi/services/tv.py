@@ -28,6 +28,7 @@ from fedi.services.pieces import (
     tags_in,
 )
 from fedi.utils import absolute_url, actor_spellings, fetch_ap_object, same_actor
+from fedi.utils_remote import peer_link
 from moviebuff.catalogues import (
     CATALOGUES,
     TV,
@@ -770,7 +771,7 @@ def upsert_remote_tv_review(remote_actor, obj: dict, *, allow_fetch: bool = True
         "stands": stands_of(obj),
         "watched_date": watched_date_of(obj),
         "published": parse_datetime(published) if isinstance(published, str) else None,
-        "url": url if isinstance(url, str) else "",
+        "url": peer_link(url),
         "audience": audience_of({"object": obj}),
     }
     defaults[subject_field(subject)] = subject

@@ -19,7 +19,7 @@ the same thing drawn the same way — see `activity_replies.html`.
 {% block page_title %}{% if card.headline %}{{ card.headline }}{% else %}{% translate "Activity" %}{% endif %}{% endblock %}
 
 {% block head_extra %}
-{% if not card.origin_url %}<link rel="alternate" type="application/activity+json" href="{{ note_id }}">{% endif %}
+{% if card.author.is_local and not card.origin_url %}<link rel="alternate" type="application/activity+json" href="{{ note_id }}">{% endif %}
 {% comment %}Whoever holds the original holds the version worth indexing; ours
 is a copy, and says so.{% endcomment %}
 {% if card.origin_url %}<link rel="canonical" href="{{ card.origin_url }}">{% endif %}

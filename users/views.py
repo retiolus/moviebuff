@@ -51,6 +51,7 @@ from fedi.utils_actor import actor_of
 from fedi.utils_remote import (
     local_movie_id,
     local_movie_id_in,
+    peer_link,
 )
 from fedi.views import TIMELINE_PAGE_SIZE, acting_actor
 from lists.selectors import lists_on_profile, lists_shared_with
@@ -279,7 +280,7 @@ def search_profiles(request, query=None):
                 {
                     "username": data["username"],
                     "display_name": data["display_name"],
-                    "avatar_url": data["avatar_url"],
+                    "avatar_url": peer_link(data["avatar_url"]),
                     "description": data["display_name"],
                     # No count, because this server has no way to know one. What
                     # stood here was how many rows here name that account, and

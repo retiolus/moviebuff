@@ -27,6 +27,7 @@ from fedi.selectors import NO_STRIP, note_address, strips_for
 from fedi.services.tv import WIRE_STATE_DISPLAY, episode_code, tv_ap_object
 from fedi.utils import absolute_url, wants_activitypub
 from fedi.utils_actor import actor_of
+from fedi.utils_remote import peer_link
 from fedi.views import acting_actor
 from moviebuff.facts import show_facts
 from moviebuff.pagination import (
@@ -1092,7 +1093,7 @@ def _remote_reviews(request, subject, circle):
         if host and username:
             profile_url = reverse("remote_profile", args=[host, username])
         else:
-            profile_url = actor.profile_url or actor.id
+            profile_url = peer_link(actor.profile_url) or peer_link(actor.id)
         rows.append(
             {
                 # The IRI as well as the handle: a page that leads with the
@@ -1101,9 +1102,9 @@ def _remote_reviews(request, subject, circle):
                 "actor_id": actor.id,
                 "display_name": actor.display_name or username,
                 "handle": f"@{username}@{host}" if host else f"@{username}",
-                "avatar_url": actor.avatar_url,
+                "avatar_url": peer_link(actor.avatar_url),
                 "profile_url": profile_url,
-                "origin_url": review.url or review.ap_id,
+                "origin_url": peer_link(review.url) or peer_link(review.ap_id),
                 "rating": review.rating,
                 "review": review.review,
                 "date": review.published,

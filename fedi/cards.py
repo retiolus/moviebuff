@@ -58,7 +58,7 @@ from .services.tv import (
 )
 from .spoilers import content_warning
 from .utils import normalize_ap_id, sanitize_remote_html
-from .utils_remote import is_local_iri, localize_movie_links
+from .utils_remote import is_local_iri, localize_movie_links, peer_link
 
 # What a note that records nothing we understand is: a note, and only that.
 NOTE = "note"
@@ -347,12 +347,16 @@ def note_addresses(obj: dict, local_url: str = "") -> dict:
     note_id = normalize_ap_id(minted)
     if is_local_iri(note_id):
         return {"note_id": note_id, "permalink": note_id, "origin_url": ""}
-    url = obj.get("url")
     return {
         "note_id": note_id,
         "permalink": local_url,
-        "origin_url": (url if isinstance(url, str) and url else minted),
+        "origin_url": peer_link(obj.get("url")) or peer_link(minted),
     }
+
+
+def _peer_address(obj: dict, tag_href: str, note_id: str) -> str:
+    """Return where a card about a title this server does not hold can lead."""
+    return peer_link(tag_href) or peer_link(obj.get("url")) or peer_link(note_id)
 
 
 def _attachment_url(obj: dict) -> str:
@@ -364,6 +368,11 @@ def _attachment_url(obj: dict) -> str:
             url = first.get("url")
             return url if isinstance(url, str) else ""
     return ""
+
+
+def _peer_poster(obj: dict) -> str:
+    """Return the picture a note attaches, or the cover it hangs on the work it names."""
+    return peer_link(_attachment_url(obj)) or peer_link(tag_image(obj))
 
 
 def _display_label(subject, level, show) -> str:
@@ -457,7 +466,7 @@ def build_card(
         headline = title = tag_name
         year = None
         details = dict(NO_DETAILS)
-        href = tag_href or obj.get("url") or note_id
+        href = _peer_address(obj, tag_href, note_id)
 
     rating = rating_of(obj)
     review = note_review(obj)
@@ -487,7 +496,7 @@ def build_card(
         "href": href,
         # A peer of ours attaches the poster to the post; a catalogue hangs it
         # on the work its ``tag`` names and attaches nothing.
-        "poster": movie.poster_url_small if movie else (_attachment_url(obj) or tag_image(obj)),
+        "poster": movie.poster_url_small if movie else _peer_poster(obj),
         "rating": rating,
         "review": review,
         "watched_date": watched_date,
@@ -559,7 +568,7 @@ def _tv_card(
             "episode_number": said["episode_number"],
             "episode_code": episode_code(said["season_number"], said["episode_number"]),
         }
-        href = tag_href or obj.get("url") or note_id
+        href = _peer_address(obj, tag_href, note_id)
         local_href = ""
         # A series this server does not hold has no page here for its name to
         # open; the one address the note gives serves for both.
@@ -567,7 +576,7 @@ def _tv_card(
         show_id = None
         # As a film's card does it: a catalogue hangs the cover on the work its
         # ``tag`` names rather than attaching it to the post.
-        poster = _attachment_url(obj) or tag_image(obj)
+        poster = _peer_poster(obj)
 
     # Which episodes the sitting covered, read off the note rather than off the
     # subject. Three evenings on season one are three notes about the same
@@ -674,6 +683,6 @@ def remote_author(
         "name": display_name or username,
         # Their page on this server, so reading a peer never leaves the site.
         "url": reverse("remote_profile", args=[host, username]) if host else "",
-        "avatar": avatar or "",
+        "avatar": peer_link(avatar),
         "is_local": False,
     }

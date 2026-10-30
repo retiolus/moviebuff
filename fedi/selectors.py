@@ -54,7 +54,7 @@ from fedi.services.domains import is_suspended
 from fedi.spoilers import content_warning
 from fedi.utils import absolute_url, normalize_ap_id, same_actor
 from fedi.utils_actor import actor_of
-from fedi.utils_remote import address_spellings, is_local_iri
+from fedi.utils_remote import address_spellings, is_local_iri, peer_link
 from moviebuff.visibility import may_read_ours, readable
 
 # How long a pending request keeps refreshing itself before the page gives up
@@ -651,7 +651,7 @@ def _describe_one(row, local_actor, remote_actor) -> dict:
         "host": host,
         "handle": f"@{username}@{host}" if username and host else actor_id,
         "display_name": display_name or actor_id,
-        "avatar_url": avatar_url,
+        "avatar_url": peer_link(avatar_url),
         "approves": bool(getattr(remote_actor, "approves_followers", False)),
     }
 
@@ -768,7 +768,7 @@ def reply_author(reply) -> dict:
     return {
         **author,
         "name": author.get("name") or name,
-        "url": author.get("url") or reply.author_profile_url,
+        "url": author.get("url") or peer_link(reply.author_profile_url),
     }
 
 
@@ -879,7 +879,7 @@ def strip_replies(replies, viewer_actor=None) -> None:
         # and what a card in a feed sends whoever wants to answer it.
         reply.permalink = f"{page}#reply-{reply.id}" if page else ""
         # Ours was published here, so there is no elsewhere to offer.
-        reply.origin_url = "" if is_local_iri(reply.ap_id) else reply.ap_id
+        reply.origin_url = "" if is_local_iri(reply.ap_id) else peer_link(reply.ap_id)
         # Where a preview is being drawn there is no thread to be a level of.
         # :func:`flatten_thread` says otherwise for the pages that have one.
         reply.level = 1

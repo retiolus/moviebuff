@@ -95,7 +95,7 @@ def is_local_iri(iri: str | None) -> bool:
     What separates a post we hold the original of from one we hold a copy of,
     and so what decides whether it has a second address to be read at.
     """
-    if not iri:
+    if not peer_link(iri):
         return False
     return (urlparse(iri).hostname or "").lower() == _local_host()
 
