@@ -3,7 +3,7 @@ import time
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from fedi.models import FediRemoteActor, FediRemoteReview
+from fedi.models import FediRemoteActivity, FediRemoteActor, FediRemoteReview
 from fedi.services.remote_sync import forget_remote_object, record_remote_activity
 from movies.models import Movie
 
@@ -101,6 +101,16 @@ class RemoteReviewIngestionTests(TestCase):
         forget_remote_object(ACTOR_ID, NOTE_ID)
 
         self.assertFalse(FediRemoteReview.objects.exists())
+
+    def test_a_delete_spelling_its_author_with_a_slash_takes_the_post_down(self):
+        # Takahē writes an actor with a slash on the end, and a boost files
+        # the post it passes on under the address without one.
+        record_remote_activity(ACTOR_ID, activity(note()))
+
+        forget_remote_object(f"{ACTOR_ID}/", NOTE_ID)
+
+        self.assertFalse(FediRemoteReview.objects.exists())
+        self.assertFalse(FediRemoteActivity.objects.exists())
 
     def test_a_note_about_no_movie_is_not_a_review(self):
         anonymous = note()

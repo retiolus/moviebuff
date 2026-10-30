@@ -7,13 +7,15 @@ from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import RequestFactory, TestCase, override_settings
 
-from fedi.models import FediFollowing, FediRemoteActivity, FediRemoteActor
+from fedi.models import FediFollowing, FediRemoteActivity, FediRemoteActor, FediRemoteReview
 from fedi.services.remote_sync import record_remote_activity
 from fedi.tasks import process_inbox_activity
 from fedi.tests.fakes import A_SIGNATURE
 from fedi.views import inbox
+from movies.models import Movie
 
 ACTOR_ID = "https://remote.example/users/bob"
+OTHER_ID = "https://remote.example/users/carol"
 AP_CT = 'application/ld+json; profile="https://www.w3.org/ns/activitystreams"'
 
 
@@ -134,6 +136,59 @@ class InboundActivityTests(TestCase):
         )
 
         self.assertEqual(FediRemoteActivity.objects.count(), 0)
+
+    def _delete(self, note_id):
+        self._deliver(
+            {
+                "id": f"{note_id}/delete",
+                "type": "Delete",
+                "actor": ACTOR_ID,
+                "object": note_id,
+            }
+        )
+
+    def _carol(self):
+        return FediRemoteActor.objects.create(
+            id=OTHER_ID, username="carol", host="remote.example", is_moviebuff=True
+        )
+
+    def test_a_delete_from_an_author_nobody_follows_any_more_is_honoured(self):
+        self._follow()
+        self._deliver(note_activity(1))
+        FediFollowing.objects.all().delete()
+
+        self._delete("https://remote.example/notes/1")
+
+        self.assertFalse(FediRemoteActivity.objects.exists())
+
+    def test_a_delete_takes_down_only_its_senders_posts(self):
+        self._carol()
+        record_remote_activity(ACTOR_ID, note_activity(1))
+        theirs = note_activity(2)
+        theirs["actor"] = theirs["object"]["attributedTo"] = OTHER_ID
+        record_remote_activity(OTHER_ID, theirs)
+
+        self._delete("https://remote.example/notes/1")
+        self._delete("https://remote.example/notes/2")
+
+        self.assertEqual(
+            list(FediRemoteActivity.objects.values_list("remote_actor_id", flat=True)),
+            [OTHER_ID],
+        )
+
+    def test_a_delete_naming_somebody_elses_post_leaves_its_review(self):
+        self._follow()
+        movie = Movie.objects.create(tmdb_id=98, title="Gladiator")
+        FediRemoteReview.objects.create(
+            ap_id="https://remote.example/notes/2",
+            remote_actor=self._carol(),
+            movie=movie,
+            rating=4.0,
+        )
+
+        self._delete("https://remote.example/notes/2")
+
+        self.assertTrue(FediRemoteReview.objects.exists())
 
     def test_record_ignores_an_activity_without_a_note(self):
         self.assertIsNone(

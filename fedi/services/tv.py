@@ -27,7 +27,7 @@ from fedi.services.pieces import (
     mark_in,
     tags_in,
 )
-from fedi.utils import absolute_url, fetch_ap_object
+from fedi.utils import absolute_url, actor_spellings, fetch_ap_object
 from moviebuff.catalogues import (
     CATALOGUES,
     TV,
@@ -770,11 +770,13 @@ def upsert_remote_tv_review(remote_actor, obj: dict, *, allow_fetch: bool = True
     return remote_review
 
 
-def forget_remote_tv_review(object_id: str) -> int:
-    """Drop the TV entry a peer deleted (ActivityPub §6.4)."""
+def forget_remote_tv_review(remote_actor_id: str, object_id: str) -> int:
+    """Drop the TV entry a peer deleted (ActivityPub §6.4), if the sender wrote it."""
     from tv.models import FediRemoteTvReview
 
     if not object_id:
         return 0
-    removed, _ = FediRemoteTvReview.objects.filter(ap_id=object_id).delete()
+    removed, _ = FediRemoteTvReview.objects.filter(
+        remote_actor_id__in=actor_spellings(remote_actor_id), ap_id=object_id
+    ).delete()
     return removed

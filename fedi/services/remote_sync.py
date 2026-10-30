@@ -34,6 +34,7 @@ from fedi.services.tv import (
     upsert_remote_tv_review,
 )
 from fedi.utils import (
+    actor_spellings,
     fetch_actor,
     is_catalogue_actor,
     is_moviebuff_actor,
@@ -441,10 +442,10 @@ def forget_remote_object(remote_actor_id: str, object_id: str) -> int:
     if not object_id:
         return 0
     removed, _ = FediRemoteActivity.objects.filter(
-        remote_actor_id=remote_actor_id, payload__object__id=object_id
+        remote_actor_id__in=actor_spellings(remote_actor_id), payload__object__id=object_id
     ).delete()
-    forget_remote_review(object_id)
-    forget_remote_tv_review(object_id)
+    forget_remote_review(remote_actor_id, object_id)
+    forget_remote_tv_review(remote_actor_id, object_id)
     if removed:
         log_evt("remote.record.deleted", remote_actor=remote_actor_id, object_id=object_id)
     return removed

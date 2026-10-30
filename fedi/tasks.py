@@ -581,6 +581,12 @@ def process_inbox_activity(self, inbox_activity_id):
                 # are entitled to take down.
                 notify.forget_event(obj_id or "", by=remote_actor_id or "")
                 notify.forget_post(obj_id or "", by=remote_actor_id or "")
+                # The post itself goes whether or not anybody here still
+                # follows its author: one read off an outbox, or kept while a
+                # follow held, is still theirs to withdraw, and everything
+                # this takes down is narrowed to what the sender wrote. An
+                # answer is both a line in a thread and a post in the feed.
+                forget_remote_object(remote_actor_id or "", obj_id or "")
 
             # Somebody talking to a member from a server nobody here follows.
             # None of the note is kept — see fedi.services.mentions for why.
@@ -599,15 +605,8 @@ def process_inbox_activity(self, inbox_activity_id):
                     remote_actor_id=remote_actor_id, state=FediFollowing.ACCEPTED
                 ).exists()
             )
-            if followed:
-                # A Delete has two things to take down and ``answered`` accounts
-                # for one of them: an answer a followed account withdraws is a
-                # line in a thread *and* a post in the feed, and taking back the
-                # first used to leave the second standing for good.
-                if activity_type == "Delete":
-                    forget_remote_object(remote_actor_id, obj_id or "")
-                elif activity_type in ("Create", "Update") and not answered:
-                    record_remote_activity(remote_actor_id, activity)
+            if followed and activity_type in ("Create", "Update") and not answered:
+                record_remote_activity(remote_actor_id, activity)
             rec.status = FediInboxActivity.PROCESSED
             rec.last_error = ""
             rec.save(update_fields=["status", "last_error"])

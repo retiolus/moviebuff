@@ -569,8 +569,24 @@ class TvRemoteIngestionTests(TestCase):
 
     def test_a_delete_forgets_the_entry(self):
         upsert_remote_tv_review(self.actor, self._tv_note())
-        forget_remote_tv_review("https://peer.example/notes/1")
+        forget_remote_tv_review(self.actor.id, "https://peer.example/notes/1")
         self.assertFalse(FediRemoteTvReview.objects.exists())
+
+    def test_a_delete_spelling_its_author_with_a_slash_forgets_the_entry(self):
+        upsert_remote_tv_review(self.actor, self._tv_note())
+
+        forget_remote_tv_review(f"{self.actor.id}/", "https://peer.example/notes/1")
+
+        self.assertFalse(FediRemoteTvReview.objects.exists())
+
+    def test_a_delete_from_another_account_leaves_the_entry(self):
+        upsert_remote_tv_review(self.actor, self._tv_note())
+
+        forget_remote_tv_review(
+            "https://peer.example/actors/mallory", "https://peer.example/notes/1"
+        )
+
+        self.assertTrue(FediRemoteTvReview.objects.exists())
 
     def test_storing_a_remote_activity_files_its_tv_entry(self):
         payload = {

@@ -304,7 +304,7 @@ Incoming, after the HTTP signature and digest are verified and never before:
 | Verb | Effect |
 | --- | --- |
 | `Create` / `Update` | the note is stored, **only** from an actor a local member follows, and filed against the local title |
-| `Delete` | the named note is forgotten; one naming the sender themselves forgets the account, its entries and reviews, the follow either way, and tombstones its replies |
+| `Delete` | the named note is forgotten with the entry filed from it, if the sender wrote it, whether or not anybody here still follows them; one naming the sender themselves forgets the account, its entries and reviews, the follow either way, and tombstones its replies |
 | `Follow` | a follower is recorded and an `Accept` returned, or a `Reject` if the object is not ours; for a member who approves their followers (`manuallyApprovesFollowers` on the actor) it waits, unanswered, for their decision — unless it comes from an account already following them |
 | `Accept` / `Reject` | a pending relationship becomes accepted — and the author's outbox is queued for a first read — or is dropped |
 | `Undo` | of a `Follow`, `Like` or `Announce`; only what its own sender left is taken back |

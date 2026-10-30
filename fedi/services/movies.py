@@ -27,7 +27,7 @@ from fedi.services.pieces import (
     mark_in,
     tags_in,
 )
-from fedi.utils import absolute_url, ensure_movie, fetch_ap_object
+from fedi.utils import absolute_url, actor_spellings, ensure_movie, fetch_ap_object
 from fedi.utils_remote import local_movie, local_movie_id
 from moviebuff.catalogues import (
     CATALOGUES,
@@ -543,9 +543,15 @@ def upsert_remote_review(
     return remote_review
 
 
-def forget_remote_review(object_id: str) -> int:
-    """Drop the viewing a peer deleted (ActivityPub §6.4)."""
+def forget_remote_review(remote_actor_id: str, object_id: str) -> int:
+    """Drop the viewing a peer deleted (ActivityPub §6.4).
+
+    Scoped to the sender: a signature says who sent the ``Delete``, not that
+    the post it names is theirs to take down.
+    """
     if not object_id:
         return 0
-    removed, _ = FediRemoteReview.objects.filter(ap_id=object_id).delete()
+    removed, _ = FediRemoteReview.objects.filter(
+        remote_actor_id__in=actor_spellings(remote_actor_id), ap_id=object_id
+    ).delete()
     return removed
