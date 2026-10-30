@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-30 22:27+0100\n"
+"POT-Creation-Date: 2026-10-30 22:58+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -1654,7 +1654,8 @@ msgstr ""
 "film n'a pas le dernier mot là-dessus."
 
 #: imports/templates/imports/find.html lists/templates/lists/add.html
-#: moviebuff/pwa/views.py moviebuff/templates/404.html
+#: moviebuff/pwa/views.py moviebuff/templates/403.html
+#: moviebuff/templates/404.html
 #: moviebuff/templates/moviebuff/components/nav.html
 #: moviebuff/templates/moviebuff/search_results.html
 #: movies/templates/movies/add_to_watched.html
@@ -2557,6 +2558,28 @@ msgstr "Ajoutés récemment"
 msgid "Your rating"
 msgstr "Votre note"
 
+#: moviebuff/templates/403.html
+msgid "Not allowed"
+msgstr "Non autorisé"
+
+#: moviebuff/templates/403.html
+msgid ""
+"Your account may not open or change this. If you think it should, ask "
+"whoever can give it the right to."
+msgstr ""
+"Votre compte ne peut ni ouvrir ni modifier ceci. Si vous pensez qu’il le "
+"devrait, demandez-le à qui peut lui en donner le droit."
+
+#: moviebuff/templates/403.html moviebuff/templates/404.html
+msgid "Your library"
+msgstr "Votre bibliothèque"
+
+#: moviebuff/templates/403.html
+#: moviebuff/templates/moviebuff/components/nav.html
+#: users/templates/users/login.html
+msgid "Login"
+msgstr "Connexion"
+
 #: moviebuff/templates/404.html
 msgid "Page not found"
 msgstr "Page introuvable"
@@ -2568,10 +2591,6 @@ msgid ""
 msgstr ""
 "Rien n’habite à cette adresse — elle a peut-être été supprimée, ou le lien "
 "est erroné."
-
-#: moviebuff/templates/404.html
-msgid "Your library"
-msgstr "Votre bibliothèque"
 
 #: moviebuff/templates/404.html users/templates/users/home.html
 msgid "See what people are watching"
@@ -2713,11 +2732,6 @@ msgstr "Paramètres"
 #: moviebuff/templates/moviebuff/components/nav.html
 msgid "Logout"
 msgstr "Déconnexion"
-
-#: moviebuff/templates/moviebuff/components/nav.html
-#: users/templates/users/login.html
-msgid "Login"
-msgstr "Connexion"
 
 #: moviebuff/templates/moviebuff/components/nav.html
 #: users/templates/users/home.html users/templates/users/register.html

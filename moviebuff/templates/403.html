@@ -1,0 +1,17 @@
+{% extends 'moviebuff/base.html' %}
+{% load i18n %}
+
+{% block page_title %}{% translate "Not allowed" %}{% endblock %}
+
+{% block content %}
+<h1 class="display-6 mb-3">{% translate "Not allowed" %}</h1>
+<p class="text-secondary">{% translate "Your account may not open or change this. If you think it should, ask whoever can give it the right to." %}</p>
+<p class="mt-4">
+  {% if user.is_authenticated %}
+    <a class="btn btn-primary" href="{% url 'my_movies' %}">{% translate "Your library" %}</a>
+  {% else %}
+    <a class="btn btn-primary" href="{% url 'login' %}">{% translate "Login" %}</a>
+  {% endif %}
+  <a class="btn btn-link" href="{% url 'search' %}">{% translate "Search" %}</a>
+</p>
+{% endblock %}

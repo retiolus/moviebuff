@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-30 22:27+0100\n"
+"POT-Creation-Date: 2026-10-30 22:58+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1504,7 +1504,8 @@ msgid ""
 msgstr ""
 
 #: imports/templates/imports/find.html lists/templates/lists/add.html
-#: moviebuff/pwa/views.py moviebuff/templates/404.html
+#: moviebuff/pwa/views.py moviebuff/templates/403.html
+#: moviebuff/templates/404.html
 #: moviebuff/templates/moviebuff/components/nav.html
 #: moviebuff/templates/moviebuff/search_results.html
 #: movies/templates/movies/add_to_watched.html
@@ -2386,6 +2387,26 @@ msgstr ""
 msgid "Your rating"
 msgstr ""
 
+#: moviebuff/templates/403.html
+msgid "Not allowed"
+msgstr ""
+
+#: moviebuff/templates/403.html
+msgid ""
+"Your account may not open or change this. If you think it should, ask "
+"whoever can give it the right to."
+msgstr ""
+
+#: moviebuff/templates/403.html moviebuff/templates/404.html
+msgid "Your library"
+msgstr ""
+
+#: moviebuff/templates/403.html
+#: moviebuff/templates/moviebuff/components/nav.html
+#: users/templates/users/login.html
+msgid "Login"
+msgstr ""
+
 #: moviebuff/templates/404.html
 msgid "Page not found"
 msgstr ""
@@ -2394,10 +2415,6 @@ msgstr ""
 msgid ""
 "Nothing lives at this address — it may have been removed, or the link may be "
 "wrong."
-msgstr ""
-
-#: moviebuff/templates/404.html
-msgid "Your library"
 msgstr ""
 
 #: moviebuff/templates/404.html users/templates/users/home.html
@@ -2534,11 +2551,6 @@ msgstr ""
 
 #: moviebuff/templates/moviebuff/components/nav.html
 msgid "Logout"
-msgstr ""
-
-#: moviebuff/templates/moviebuff/components/nav.html
-#: users/templates/users/login.html
-msgid "Login"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/components/nav.html
