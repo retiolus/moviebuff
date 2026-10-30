@@ -12,7 +12,7 @@ sqlparse==0.5.3
 tmdbsimple==2.9.1
 typing_extensions==4.13.1
 urllib3==2.8.0
-bleach==6.1.0
+bleach==6.4.0
 celery==5.3.6
 redis==5.0.1
 psycopg[binary]==3.2.9
