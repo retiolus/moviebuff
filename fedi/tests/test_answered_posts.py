@@ -500,6 +500,34 @@ class AnswerUnderItsPostTests(TestCase):
 
         self.assertEqual(FediReply.objects.count(), 1)
 
+    def test_an_answer_naming_another_accounts_answer_leaves_it_as_it_was(self):
+        answered = self.stranger_post()
+        self.peer_answers(answered)
+        carol = "https://peer.example/users/carol"
+        theirs = FediReply.objects.get()
+        theirs.author_actor_id = carol
+        theirs.save()
+
+        record_remote_activity(
+            PEER,
+            {
+                "id": "https://peer.example/act/taken",
+                "type": "Create",
+                "actor": PEER,
+                "object": {
+                    "id": theirs.ap_id,
+                    "type": "Note",
+                    "attributedTo": PEER,
+                    "inReplyTo": answered,
+                    "content": "<p>mine now</p>",
+                },
+            },
+        )
+
+        theirs.refresh_from_db()
+        self.assertEqual(theirs.author_actor_id, carol)
+        self.assertIn("OUI !", theirs.content_html)
+
     def test_nobody_is_told_about_a_conversation_that_is_not_theirs(self):
         from notifications.models import Notification
 

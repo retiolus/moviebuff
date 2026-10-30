@@ -27,7 +27,7 @@ from fedi.services.pieces import (
     mark_in,
     tags_in,
 )
-from fedi.utils import absolute_url, actor_spellings, fetch_ap_object
+from fedi.utils import absolute_url, actor_spellings, fetch_ap_object, same_actor
 from moviebuff.catalogues import (
     CATALOGUES,
     TV,
@@ -36,6 +36,7 @@ from moviebuff.catalogues import (
     tmdb_episode_url,
     tmdb_season_url,
 )
+from moviebuff.logs import log_evt
 
 AS2 = "https://www.w3.org/ns/activitystreams"
 
@@ -735,6 +736,11 @@ def upsert_remote_tv_review(remote_actor, obj: dict, *, allow_fetch: bool = True
     ap_id = obj.get("id")
     if not isinstance(ap_id, str) or not ap_id or not is_tv_note(obj):
         return None
+    held = FediRemoteTvReview.objects.filter(ap_id=ap_id).values_list("remote_actor_id", flat=True)
+    if held and not same_actor(held[0], remote_actor.id):
+        # Somebody else's entry: a post naming its address is not an edit of it.
+        log_evt("remote.review.not_theirs", remote_actor=remote_actor.id, ap_id=ap_id)
+        return None
 
     subject = ensure_subject_from_note(obj, allow_fetch=allow_fetch)
     rating = rating_of(obj)
@@ -742,7 +748,9 @@ def upsert_remote_tv_review(remote_actor, obj: dict, *, allow_fetch: bool = True
     wire_state = watch_state_of(obj)
 
     if subject is None or (rating is None and not review and not wire_state):
-        FediRemoteTvReview.objects.filter(ap_id=ap_id).delete()
+        FediRemoteTvReview.objects.filter(
+            ap_id=ap_id, remote_actor_id__in=actor_spellings(remote_actor.id)
+        ).delete()
         return None
 
     url = obj.get("url")

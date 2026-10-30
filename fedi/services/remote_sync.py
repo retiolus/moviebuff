@@ -40,6 +40,7 @@ from fedi.utils import (
     is_moviebuff_actor,
     normalize_ap_id,
     sanitize_remote_html,
+    written_by,
 )
 from moviebuff.logs import log_evt
 
@@ -121,6 +122,9 @@ def _store(remote_actor: FediRemoteActor, ap_id: str, payload: dict, *, chase_an
     """
     # An outbox is not a licence to publish under someone else's name.
     if urlparse(ap_id).hostname != remote_actor.host:
+        return False
+    if not written_by(remote_actor.id, payload.get("object")):
+        log_evt("remote.record.not_theirs", remote_actor=remote_actor.id, ap_id=ap_id)
         return False
     if not _for_us(remote_actor, payload.get("object")):
         return False

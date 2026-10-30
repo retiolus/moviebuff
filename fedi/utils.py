@@ -43,6 +43,7 @@ from .models import (
     FediRemoteKey,
     domain_block_of,
 )
+from .utils_remote import peer_link
 
 AS_NAMESPACE = "https://www.w3.org/ns/activitystreams"
 AP_MEDIA_TYPE = f'application/ld+json; profile="{AS_NAMESPACE}"'
@@ -176,6 +177,43 @@ def same_host_path(url_a: str, url_b: str) -> bool:
     path_a = parsed_a.path.rstrip("/").lower()
     path_b = parsed_b.path.rstrip("/").lower()
     return host_a == host_b and path_a == path_b
+
+
+def written_by(sender_id: str, obj) -> bool:
+    """Whether a post is its sender's own: minted on their server and attributed to them.
+
+    A signature says who sent an activity, not whose post it carries. A post
+    naming another's address would take that post's place here, and the entry or
+    the answer filed under the address with it. Mastodon and Takahē refuse the
+    same shape.
+    """
+    if not isinstance(obj, dict):
+        return True
+    note_id = obj.get("id")
+    if note_id and not isinstance(note_id, str):
+        return False
+    try:
+        if note_id and (
+            not peer_link(note_id) or urlparse(note_id).hostname != urlparse(sender_id).hostname
+        ):
+            return False
+        sender = normalize_ap_id(sender_id)
+        authors = {normalize_ap_id(author) for author in _ids_named(obj.get("attributedTo"))}
+    except ValueError:
+        return False
+    return not authors or sender in authors
+
+
+def _ids_named(value) -> list[str]:
+    """Return the ids a field names, bare, as an object, or as a list of either."""
+    values = value if isinstance(value, list) else [value]
+    named = []
+    for item in values:
+        if isinstance(item, dict):
+            item = item.get("id")
+        if isinstance(item, str) and item:
+            named.append(item)
+    return named
 
 
 EVENT_TTLS = {

@@ -102,6 +102,19 @@ class RemoteReviewIngestionTests(TestCase):
 
         self.assertFalse(FediRemoteReview.objects.exists())
 
+    def test_an_edit_from_the_author_spelled_with_a_slash_replaces_the_review(self):
+        record_remote_activity(ACTOR_ID, activity(note()))
+        FediRemoteActor.objects.create(id=f"{ACTOR_ID}/", username="bob", host="peer.example")
+
+        record_remote_activity(
+            f"{ACTOR_ID}/",
+            activity(
+                note(review="Changed my mind."), ap_id="https://peer.example/act/2", type_="Update"
+            ),
+        )
+
+        self.assertEqual(FediRemoteReview.objects.get().review, "Changed my mind.")
+
     def test_a_delete_spelling_its_author_with_a_slash_takes_the_post_down(self):
         # Takahē writes an actor with a slash on the end, and a boost files
         # the post it passes on under the address without one.

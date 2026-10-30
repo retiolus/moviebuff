@@ -68,6 +68,22 @@ def address_spellings(text: str | None, *, limit: int = 8) -> list[str]:
     return spellings[:limit]
 
 
+def peer_link(address) -> str:
+    """Return a peer's address when a browser would open it as a page, or ``""``.
+
+    Autoescaping leaves a scheme alone: ``javascript:`` in an ``href`` is the
+    peer's script running as whoever clicks it. Drawing goes through here as well
+    as storing, because a card is built from the payload as it was received.
+    """
+    if not isinstance(address, str):
+        return ""
+    try:
+        parsed = urlparse(address)
+    except ValueError:
+        return ""
+    return address if parsed.scheme in ("http", "https") and parsed.hostname else ""
+
+
 def _local_host() -> str:
     """Return the host this server answers for."""
     return (urlparse(settings.ACTIVITYPUB_DOMAIN).hostname or "").lower()

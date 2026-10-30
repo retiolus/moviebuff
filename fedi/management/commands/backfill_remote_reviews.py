@@ -10,6 +10,7 @@ from django.core.management.base import BaseCommand, CommandParser
 from fedi.audience import carrying_addressing
 from fedi.models import FediRemoteActivity
 from fedi.services.movies import upsert_remote_review
+from fedi.utils import written_by
 
 
 class Command(BaseCommand):
@@ -37,14 +38,22 @@ class Command(BaseCommand):
         if opts["host"]:
             activities = activities.filter(remote_actor__host=opts["host"])
 
-        filed = seen = 0
+        filed = seen = refused = 0
         # Oldest first, so an edit stored after the note it replaces wins.
         for entry in activities.order_by("created_at", "pk").iterator():
             obj = carrying_addressing(entry.payload, entry.payload.get("object"))
             if not isinstance(obj, dict):
                 continue
             seen += 1
+            # A row may predate the rule ingestion now holds a post to. Filing it
+            # would pair what it claims for good, and take an address from its author.
+            if not written_by(entry.remote_actor_id, obj):
+                refused += 1
+                continue
             if upsert_remote_review(entry.remote_actor, obj, allow_fetch=opts["fetch"]):
                 filed += 1
 
-        self.stdout.write(f"{seen} notes read, {filed} filed against a movie")
+        self.stdout.write(
+            f"{seen} notes read, {filed} filed against a movie, "
+            f"{refused} not their sender's, left alone"
+        )

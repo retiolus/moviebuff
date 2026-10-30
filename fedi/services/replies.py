@@ -2,8 +2,9 @@
 
 A reply belongs under the note it answers, and it comes from accounts nobody
 here follows: answering someone is not asking to be followed by them. So it is
-stored on its own terms, keyed on the note it hangs from, and the only thing
-asked of the sender is the signature every inbox delivery has to carry anyway.
+stored on its own terms, keyed on the note it hangs from, and all that is
+asked of the sender is the signature every inbox delivery has to carry anyway,
+and that the answer be theirs: minted on their server, under their name.
 
 Two ways in, because there are two ways an answer reaches this server. One is
 addressed to us — somebody answering a note of ours, whoever they are, checked
@@ -50,7 +51,9 @@ from ..utils import (
     absolute_url,
     ap_actor,
     normalize_ap_id,
+    same_actor,
     sanitize_remote_html,
+    written_by,
 )
 from ..utils_remote import is_local_iri
 from .blocks import kept_apart
@@ -181,6 +184,19 @@ def _kept_out_of(parent, parent_reply, author_id: str) -> bool:
     return any(kept_apart(actor, author_id) for actor in answered)
 
 
+def _not_theirs(ap_id: str, author_id: str, obj: dict) -> bool:
+    """Whether an answer is not its sender's to store, or to edit, under that address.
+
+    Asked of every answer whoever sent it: one addressed to us needs no follow,
+    so the address it gives is all a stranger's server has to write.
+    """
+    held = FediReply.objects.filter(ap_id=ap_id).values_list("author_actor_id", flat=True).first()
+    if written_by(author_id, obj) and (held is None or same_actor(held, author_id)):
+        return False
+    log_evt("reply.refused.not_theirs", object_id=ap_id, remote_actor=author_id)
+    return True
+
+
 def ingest_reply(obj: dict, *, author: dict) -> FediReply | None:
     """Store a reply to one of our notes. Returns ``None`` when it is not one.
 
@@ -191,6 +207,8 @@ def ingest_reply(obj: dict, *, author: dict) -> FediReply | None:
     ap_id = normalize_ap_id(obj.get("id") or "")
     in_reply_to = normalize_ap_id(obj.get("inReplyTo") or "")
     if not ap_id or not in_reply_to:
+        return None
+    if _not_theirs(ap_id, author.get("id") or "", obj):
         return None
 
     parent, parent_note_id, parent_reply, depth = _thread_of(in_reply_to)
@@ -291,7 +309,7 @@ def keep_answer_in_thread(remote_actor, obj: dict) -> FediReply | None:
     """
     ap_id = normalize_ap_id(obj.get("id") or "")
     in_reply_to = normalize_ap_id(obj.get("inReplyTo") or "")
-    if not ap_id or not in_reply_to:
+    if not ap_id or not in_reply_to or _not_theirs(ap_id, remote_actor.id, obj):
         return None
 
     above = FediReply.objects.filter(ap_id=in_reply_to).first()

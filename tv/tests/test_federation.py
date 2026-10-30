@@ -572,6 +572,16 @@ class TvRemoteIngestionTests(TestCase):
         forget_remote_tv_review(self.actor.id, "https://peer.example/notes/1")
         self.assertFalse(FediRemoteTvReview.objects.exists())
 
+    def test_an_edit_from_the_author_spelled_with_a_slash_replaces_the_entry(self):
+        upsert_remote_tv_review(self.actor, self._tv_note())
+        slashed = FediRemoteActor.objects.create(
+            id=f"{self.actor.id}/", username="bob", host="peer.example"
+        )
+
+        upsert_remote_tv_review(slashed, self._tv_note(review="Changed"))
+
+        self.assertEqual(FediRemoteTvReview.objects.get().review, "Changed")
+
     def test_a_delete_spelling_its_author_with_a_slash_forgets_the_entry(self):
         upsert_remote_tv_review(self.actor, self._tv_note())
 

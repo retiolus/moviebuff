@@ -353,6 +353,13 @@ required; `first` then `next`, stopping on a page already read; and an activity
 whose id is not on the author's host is discarded, so an outbox cannot publish
 under someone else's name. It runs again at most every six hours.
 
+The same holds for every post kept, delivered or read, and for every answer,
+including one to our own posts from a server nobody here follows: a post whose
+own id is not on its sender's host, or that is attributed to somebody else, is
+refused, as Mastodon and Takahē refuse it, and an entry or an answer already
+filed under a post's address is changed or taken down only by the account that
+wrote it.
+
 Only a server advertising MovieBuff — or a catalogue advertising `neodb` —
 through NodeInfo has its outbox read, because only those posts can be understood
 as entries. Any other actor still keeps a profile (display name, handle, avatar,

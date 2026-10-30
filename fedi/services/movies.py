@@ -27,7 +27,7 @@ from fedi.services.pieces import (
     mark_in,
     tags_in,
 )
-from fedi.utils import absolute_url, actor_spellings, ensure_movie, fetch_ap_object
+from fedi.utils import absolute_url, actor_spellings, ensure_movie, fetch_ap_object, same_actor
 from fedi.utils_remote import local_movie, local_movie_id
 from moviebuff.catalogues import (
     CATALOGUES,
@@ -36,6 +36,7 @@ from moviebuff.catalogues import (
     catalogue_urls,
     ids_in,
 )
+from moviebuff.logs import log_evt
 from movies.models import CANONICAL_PROVIDERS, Movie, MovieAlias
 from movies.selectors import resolve_movie
 from movies.services import remember_external_id
@@ -515,6 +516,11 @@ def upsert_remote_review(
     ap_id = obj.get("id")
     if not isinstance(ap_id, str) or not ap_id:
         return None
+    held = FediRemoteReview.objects.filter(ap_id=ap_id).values_list("remote_actor_id", flat=True)
+    if held and not same_actor(held[0], remote_actor.id):
+        # Somebody else's entry: a post naming its address is not an edit of it.
+        log_evt("remote.review.not_theirs", remote_actor=remote_actor.id, ap_id=ap_id)
+        return None
 
     # Ingestion is where a movie may be fetched: it runs off the request cycle.
     movie = ensure_movie_from_note(obj, allow_fetch=allow_fetch)
@@ -522,7 +528,9 @@ def upsert_remote_review(
     review = review_of(obj)
 
     if movie is None or (rating is None and not review):
-        FediRemoteReview.objects.filter(ap_id=ap_id).delete()
+        FediRemoteReview.objects.filter(
+            ap_id=ap_id, remote_actor_id__in=actor_spellings(remote_actor.id)
+        ).delete()
         return None
 
     url = obj.get("url")
