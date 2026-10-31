@@ -205,6 +205,16 @@ class RegistrationModeTests(TestCase):
         self.assertContains(refused, "Try again later", status_code=429)
         self.assertEqual(SignUpRequest.objects.count(), SIGN_UPS_PER_HOUR)
 
+    @override_settings(REGISTRATION_MODE="approval")
+    def test_the_turn_of_the_hour_hands_no_fresh_allowance(self):
+        with patch("moviebuff.throttle.time.time", return_value=7190.0):
+            for number in range(SIGN_UPS_PER_HOUR):
+                self.assertEqual(asking(self.client, f"bob{number}").status_code, 302)
+        with patch("moviebuff.throttle.time.time", return_value=7210.0):
+            refused = asking(self.client, "just-past-the-hour")
+
+        self.assertEqual(refused.status_code, 429)
+
     def test_a_sign_up_nobody_answered_for_a_month_is_dropped_and_its_name_freed(self):
         old = ask_to_join(username="bob", email="b@example.org", raw_password=A_PASSPHRASE)
         ask_to_join(username="carol", email="c@example.org", raw_password=A_PASSPHRASE)

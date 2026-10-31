@@ -76,7 +76,7 @@ from moviebuff.shelves import (
     watching_cards,
     watchlist_cards,
 )
-from moviebuff.throttle import client_address, within_budget
+from moviebuff.throttle import client_address, within_rolling_budget
 from moviebuff.visibility import narrowed, visible_to
 from movies.models import Movie, Watchlist
 from movies.selectors import watched_movies
@@ -350,7 +350,7 @@ def register(request):
     approval = mode == "approval"
     form = RegisterForm(request.POST or None, asks_why=approval)
     if request.method == "POST" and form.is_valid():
-        if not within_budget(
+        if not within_rolling_budget(
             "users:sign-up", client_address(request), SIGN_UPS_PER_HOUR, window=3600
         ):
             messages.error(
