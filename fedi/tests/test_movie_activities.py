@@ -102,15 +102,17 @@ class MovieActivityTests(TestCase):
         self.assertEqual(FediActivity.objects.count(), 1)
 
     def test_watched_logged_creates_activity(self):
-        watched = Watched.objects.create(
+        # Half past midnight here is still the day before in UTC: the note
+        # names the member's day, not the instant's UTC date.
+        Watched.objects.create(
             user=self.user,
             movie=self.movie,
-            watched_date=timezone.now(),
+            watched_date=datetime(2026, 10, 3, 22, 30, tzinfo=UTC),
         )
         activity = FediActivity.objects.order_by("-id").first()
         obj = activity.payload["object"]
         self.assertIn("Watched", obj["content"])
-        self.assertIn(str(watched.watched_date.date()), obj["content"])
+        self.assertIn("on 2026-10-04.", obj["content"])
         attachment = obj["attachment"][0]
         self.assertEqual(attachment["url"], self.movie.poster_url_card)
         self.assertEqual(attachment["type"], "Document")

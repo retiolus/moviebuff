@@ -1,9 +1,9 @@
+from datetime import UTC, datetime
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
-from django.utils import timezone
 
 from fedi.models import FediActivity
 from fedi.services.movies import movie_ap_object
@@ -120,9 +120,13 @@ class NoteReferencesTheMovieTests(TestCase):
             tmdb_poster_path="",
         )
 
+    @override_settings(TIME_ZONE="Europe/Paris")
     def test_a_viewing_points_at_the_movie_and_says_when(self):
-        watched = Watched.objects.create(
-            user=self.user, movie=self.movie, watched_date=timezone.now()
+        # Half past midnight in Paris, still the day before in UTC.
+        Watched.objects.create(
+            user=self.user,
+            movie=self.movie,
+            watched_date=datetime(2026, 10, 3, 22, 30, tzinfo=UTC),
         )
 
         obj = FediActivity.objects.order_by("-id").first().payload["object"]
@@ -138,4 +142,4 @@ class NoteReferencesTheMovieTests(TestCase):
             },
         )
         self.assertEqual({tag["type"] for tag in obj["tag"][1:]}, {"Hashtag"})
-        self.assertTrue(obj["startTime"].startswith(str(watched.watched_date.date())))
+        self.assertEqual(obj["startTime"], "2026-10-04T00:30:00+02:00")
