@@ -43,6 +43,7 @@ from fedi.selectors import (
     replies_under,
 )
 from fedi.services.domains import is_suspended
+from fedi.services.notes import tell_who_reacted
 from fedi.services.replies import withdraw_reply
 from fedi.services.webfinger import ServerUnreachable, discover_actor
 from fedi.spoilers import guard
@@ -706,7 +707,8 @@ def delete_activity(request, username):
         return HttpResponseRedirect(request.META.get("HTTP_REFERER", "/"))
 
     qs = actor.activities.filter(payload__object__id=note_id, type__in=["Create", "Update"])
-    # The Delete is said to whoever the post was for, and to nobody else.
+    # The Delete is said to whoever the post was for and whoever reacted to it,
+    # and to nobody else.
     standing = qs.order_by("-created_at").values_list("visibility", flat=True).first()
     visibility = standing_for(standing or "")
     qs.update(deleted_at=timezone.now())
@@ -740,6 +742,10 @@ def delete_activity(request, username):
     )
 
     enqueue_fanout(delete_act)
+    # Only for a post of theirs: the reactions on somebody else's are not
+    # this member's to send anything about.
+    if standing is not None:
+        tell_who_reacted(delete_act, note_id)
 
     messages.success(request, _("Activity deleted and federated."))
     return HttpResponseRedirect(request.META.get("HTTP_REFERER", "/"))
