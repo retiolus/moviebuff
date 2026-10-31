@@ -219,7 +219,7 @@ class NotificationLineTests(TestCase):
             )
         rows = list(Notification.objects.all())
         with CaptureQueriesContext(connection) as caught:
-            previews_for(rows)
+            previews_for(rows, self.user)
         return len(caught)
 
     def test_the_cost_does_not_grow_with_the_screenful(self):
