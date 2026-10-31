@@ -40,8 +40,10 @@ from .models import (
     FediDomainBlock,
     FediFollower,
     FediInstanceActor,
+    FediReach,
     FediRemoteKey,
     domain_block_of,
+    server_of,
 )
 from .utils_remote import peer_link
 
@@ -129,6 +131,11 @@ def actor_spellings(actor_id: str) -> set[str]:
     """Return the two ways an actor id may be stored, for :func:`same_actor` in a query."""
     bare = actor_id.rstrip("/")
     return {bare, f"{bare}/"}
+
+
+def holds(activity: FediActivity, remote_actor_id: str) -> bool:
+    """Whether a send of ``activity`` ever landed on ``remote_actor_id``'s server."""
+    return activity.reaches.filter(server=server_of(remote_actor_id)).exists()
 
 
 def absolute_url(path: str) -> str:
@@ -1459,6 +1466,22 @@ def enqueue_fanout(activity: FediActivity) -> int:
     if activity.visibility == Visibility.DIRECT:
         return 0
     followers = activity.actor.followers.filter(state=FediFollower.ACCEPTED)
+    # A send that landed is ``sent``, and a worker still running code older
+    # than ``FediReach`` wrote only that: counted before the reset below, or the
+    # follower holding the post would get this edit as a Create and drop it.
+    landed = {
+        server_of(remote_actor_id)
+        for remote_actor_id in activity.deliveries.filter(status=FediDelivery.SENT).values_list(
+            "follower__remote_actor_id", flat=True
+        )
+    }
+    FediReach.objects.bulk_create(
+        [
+            FediReach(activity=activity, server=server)
+            for server in landed - set(activity.reaches.values_list("server", flat=True))
+        ],
+        ignore_conflicts=True,
+    )
     created = 0
     log_evt("fanout.start", ap_id=activity.ap_id, followers=followers.count())
     local_domain = urlparse(settings.ACTIVITYPUB_DOMAIN).hostname
@@ -1472,9 +1495,10 @@ def enqueue_fanout(activity: FediActivity) -> int:
                 log_evt("fanout.enqueue.error", follower_id=f.id, error=str(exc))
         else:
             # An edit fans its activity out again, and the row for the pair is
-            # already there. It is reset rather than joined by a twin: what it
-            # records is whether this note has reached this follower, and the
-            # send about to happen is what now answers that.
+            # already there. It is reset rather than joined by a twin: its status
+            # says how the latest send went, and the send about to happen is what
+            # answers that now. Whether it ever landed is kept apart, in
+            # ``FediReach``.
             delivery, _ = FediDelivery.objects.update_or_create(
                 activity=activity,
                 follower=f,

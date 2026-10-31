@@ -30,6 +30,8 @@ from .models import (
     FediFollowing,
     FediInboxActivity,
     FediInstanceActor,
+    FediReach,
+    server_of,
 )
 from .services.blocks import kept_apart, lift_block, record_block
 from .services.boosts import forget_boost, ingest_boost
@@ -53,6 +55,7 @@ from .utils import (
     HttpSignatureError,
     ap_actor,
     fetch_actor,
+    holds,
     inbox_for,
     post_activity,
     post_as_it_was_signed,
@@ -666,6 +669,10 @@ def deliver_activity(self, activity_id, follower_id, delivery_id=None, first_sig
     pair, the result of each send went onto the first of the pile while the row
     the fanout had just written stayed ``queued`` for good. The post was
     delivered; the books said it never left.
+
+    ``first_sight`` is not read: whether the follower's server holds the post
+    decides the verb, for a catch-up as for an edit. It stays in the signature
+    so that a send queued with it still runs.
     """
     log_evt("delivery.start", activity_id=activity_id, follower_id=follower_id)
     try:
@@ -736,7 +743,11 @@ def deliver_activity(self, activity_id, follower_id, delivery_id=None, first_sig
                 timeout_s=10,
             )
         start = time.monotonic()
-        payload = as_first_sight(act.payload) if first_sight else act.payload
+        # Read here, not at the fanout: a retry left in the broker sends the
+        # post as it stands now, which may already be an edit, to a follower
+        # who may still have no copy to apply it to.
+        unseen = not holds(act, fol.remote_actor_id)
+        payload = as_first_sight(act.payload) if unseen else act.payload
         resp = post_activity(act.actor, target, payload)
         elapsed_ms = int((time.monotonic() - start) * 1000)
         ok = bool(resp and 200 <= resp.status_code < 300)
@@ -747,6 +758,7 @@ def deliver_activity(self, activity_id, follower_id, delivery_id=None, first_sig
             fol.last_http_status = d.last_http_status
             fol.save(update_fields=["last_http_status"])
             d.save(update_fields=["status", "last_http_status", "last_error"])
+            FediReach.objects.get_or_create(activity=act, server=server_of(fol.remote_actor_id))
             if act.type == "Accept":
                 log_evt(
                     "accept.send.result",
@@ -1094,13 +1106,8 @@ def _queue(task, *args):
         log_evt("task.enqueue.failed", task=task.name, error=str(exc))
 
 
-def deliver_activity_locally(activity_id, follower_id, first_sight=False):
-    """Record a delivery for a local follower without HTTP.
-
-    ``first_sight`` is accepted for the same reason the HTTP path takes it —
-    a caller should not have to know which of the two it is talking to — and
-    means nothing here, where no envelope is written.
-    """
+def deliver_activity_locally(activity_id, follower_id):
+    """Record a delivery for a local follower without HTTP."""
     try:
         act = FediActivity.objects.get(id=activity_id)
         fol = FediFollower.objects.get(id=follower_id)
@@ -1142,8 +1149,9 @@ def backfill_posts(follower_id, limit: int = 20, max_age_days: int = 90) -> int:
     # Filtering on ``Create`` alone therefore hid exactly the entries a member is
     # keeping up — every season of a series watched episode by episode — from
     # every follower who arrived after the first tick. They go out under
-    # ``Create``, which is what they are to somebody seeing them now; see
-    # ``as_first_sight``.
+    # ``Create`` to a server that never had them, see ``as_first_sight``, and
+    # as the ``Update`` they are to one that has: a returning follower's server
+    # applies no other verb to the copy it kept while they were away.
     qs = FediActivity.objects.filter(
         actor=fol.actor,
         type__in=("Create", "Update"),
@@ -1163,9 +1171,9 @@ def backfill_posts(follower_id, limit: int = 20, max_age_days: int = 90) -> int:
     for act in reversed(activities):
         local_domain = urlparse(settings.ACTIVITYPUB_DOMAIN).hostname
         if urlparse(fol.remote_actor_id).hostname == local_domain:
-            deliver_activity_locally(act.id, fol.id, first_sight=True)
+            deliver_activity_locally(act.id, fol.id)
         else:
-            deliver_activity.delay(act.id, fol.id, first_sight=True)
+            deliver_activity.delay(act.id, fol.id)
         delivered += 1
         time.sleep(0.2)
     log_evt("backfill.done", follower_id=fol.id, delivered=delivered)

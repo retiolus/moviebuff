@@ -5,8 +5,8 @@ is stored as an ``Update`` from its second tick onward. Offered under that verb
 to a server holding no copy, it is discarded in silence — Takahe looks the post
 up with ``create=False`` and swallows the ``DoesNotExist``. So every surface that
 shows a note to somebody who has not got it says ``Create``: the outbox anyone
-may walk, and the catch-up a new follower is sent. ``Update`` stays for the live
-delivery that has a copy to correct.
+may walk, and the catch-up a follower whose server has none is sent. ``Update``
+stays for a delivery to a server that has a copy to correct.
 """
 
 from unittest.mock import patch
@@ -94,7 +94,6 @@ class CatchUpReachesEditedEntriesTests(TestCase):
 
         sent = [c.args[0] for c in delay.call_args_list]
         self.assertIn(act.id, sent)
-        self.assertTrue(all(c.kwargs.get("first_sight") for c in delay.call_args_list))
 
     def test_the_catch_up_shows_it_under_the_verb_a_stranger_can_read(self):
         watched = Watched.objects.create(

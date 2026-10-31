@@ -378,6 +378,36 @@ class FediDelivery(models.Model):
         return f"{self.status} delivery of activity {self.activity_id}"
 
 
+class FediReach(models.Model):
+    """An activity of ours that a remote server is known to hold.
+
+    A delivery's ``status`` only says how the latest send went, and an edit
+    resets it. Whether a send ever landed is what decides the verb of the next
+    one: a server that never got the post drops the ``Update`` an edit sends,
+    and Mastodon ignores a ``Create`` naming a post it already holds. Kept per
+    server, as :func:`server_of` spells it, because Mastodon and Takahē keep one
+    copy of a post whichever of their accounts it came for; and apart from the
+    delivery, which goes with the follower. An account that unfollows and follows
+    again, or another account of that server following later, gets the next edit
+    as an ``Update``. Naming no account, it outlives the one it was sent for.
+    """
+
+    activity = models.ForeignKey(FediActivity, on_delete=models.CASCADE, related_name="reaches")
+    server = models.CharField(max_length=253)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["activity", "server"], name="fedi_reach_unique_per_server"
+            ),
+        ]
+
+    def __str__(self):
+        return f"activity {self.activity_id} held by {self.server}"
+
+
 class FediFarewell(models.Model):
     """A ``Delete`` of an actor, signed before the account went, waiting to be posted.
 

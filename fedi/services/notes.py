@@ -101,10 +101,11 @@ def as_first_sight(payload: dict) -> dict:
     does the same, and neither is being difficult — an update to nothing is not an
     edit, and the object carries its own ``updated`` for whoever wants the edit.
 
-    So the outbox and the catch-up a new follower is sent both say ``Create``, and
-    ``Update`` is kept for the live delivery that has a copy to correct. Anything
-    that is not an edit of a note — a boost, a like, a farewell — is handed back
-    untouched.
+    So the outbox, the catch-up a new follower is sent and a delivery to a follower
+    no send has reached yet all say ``Create``, and ``Update`` is kept for the live
+    delivery that has a copy to correct.
+    Anything that is not an edit of a note — a boost, a like, a farewell — is handed
+    back untouched.
     """
     if not isinstance(payload, dict) or payload.get("type") != "Update":
         return payload
