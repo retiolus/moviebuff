@@ -15,7 +15,7 @@ from fedi.utils import same_actor
 from fedi.utils_actor import actor_of
 from fedi.views import safe_next
 from fedi.views_blocks import page_of
-from moviebuff.throttle import within_budget
+from moviebuff.throttle import within_rolling_budget
 
 # Reports a member may file in an hour. Far past what anyone reporting in good
 # faith files, and short of what would bury the moderators' queue.
@@ -35,7 +35,7 @@ def report(request):
     context = {"form": form, "who": who, "posts": posts, "next": back}
     if request.method != "POST":
         return render(request, "fedi/report.html", context)
-    if not within_budget("fedi:report", request.user.pk, REPORTS_PER_HOUR, window=3600):
+    if not within_rolling_budget("fedi:report", request.user.pk, REPORTS_PER_HOUR, window=3600):
         messages.error(request, _("That is a lot of reports in an hour. Try again later."))
         return render(request, "fedi/report.html", context, status=429)
     file_report(

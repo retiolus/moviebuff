@@ -374,6 +374,15 @@ class ReportPageTests(TestCase):
         self.assertEqual(response.status_code, 429)
         self.assertEqual(FediReport.objects.count(), REPORTS_PER_HOUR)
 
+    def test_the_turn_of_the_hour_hands_no_fresh_allowance(self):
+        with patch("moviebuff.throttle.time.time", return_value=7190.0):
+            for _ in range(REPORTS_PER_HOUR):
+                self.client.post(reverse("report_account"), {"account": CAROL})
+        with patch("moviebuff.throttle.time.time", return_value=7210.0):
+            response = self.client.post(reverse("report_account"), {"account": CAROL})
+
+        self.assertEqual(response.status_code, 429)
+
     def test_a_peer_s_post_offers_to_report_it(self):
         held = FediRemoteActivity.objects.get(object_id=self.note_id)
         page = self.client.get(reverse("remote_note", args=[held.pk])).content.decode()
