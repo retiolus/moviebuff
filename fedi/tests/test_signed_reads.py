@@ -24,9 +24,17 @@ from django.urls import reverse
 from django.utils import timezone
 
 from fedi.keys import remember_key
-from fedi.models import FediActivity, FediFollower, FediRemoteKey
+from fedi.models import (
+    FediActivity,
+    FediBlock,
+    FediBlocking,
+    FediFollower,
+    FediFollowing,
+    FediRemoteKey,
+)
+from fedi.services.domains import SUSPEND, block_domain
 from fedi.services.profiles import absorb_actor_update, forget_the_person_behind
-from fedi.serving import reader_for
+from fedi.serving import ReaderRefused, reader_for, reader_given
 from fedi.tests.fakes import APeer
 from fedi.utils import absolute_url, key_signed
 from movies.models import Movie, Watched
@@ -212,6 +220,172 @@ class ReadingByASignedGetTests(TestCase):
     ACTIVITYPUB_DOMAIN="https://example.com",
     ROOT_URLCONF="moviebuff.urls",
 )
+class ReadingAsAnAccountKeptOutTests(TestCase):
+    """Alice blocks Carol, or Carol's server is suspended: Carol's server reads nothing of hers."""
+
+    def setUp(self):
+        cache.clear()
+        self.alice = get_user_model().objects.create_user(username="alice", password="pwd")
+        profile = self.alice.userprofile
+        profile.fedi_enabled = True
+        profile.save()
+        remember_key(CAROL.key_id, CAROL.actor_id, CAROL.public_key_pem)
+        delivery = patch("fedi.tasks.deliver_activity.delay")
+        delivery.start()
+        self.addCleanup(delivery.stop)
+        entry = Watched.objects.create(
+            user=self.alice,
+            movie=Movie.objects.create(tmdb_id=1, title="Film"),
+            watched_date=timezone.now(),
+            visibility="public",
+        )
+        entry.refresh_from_db()
+        self.note = urlparse(entry.ap_object_id).path
+
+    def get(self, path, peer=None):
+        headers = peer.signs(path) if peer else {"HTTP_ACCEPT": "application/activity+json"}
+        return self.client.get(path, **headers)
+
+    def outbox(self, peer=None):
+        return self.get("/users/alice/outbox?page=1", peer).json()["orderedItems"]
+
+    def test_an_account_she_blocked_reads_not_even_her_public_posts(self):
+        FediBlocking.objects.create(actor=self.alice.fediactor, remote_actor_id=CAROL.actor_id)
+
+        self.assertEqual(self.get(self.note, CAROL).status_code, 404)
+        self.assertEqual(self.outbox(CAROL), [])
+
+    def test_nor_one_that_blocked_her(self):
+        FediBlock.objects.create(actor=self.alice.fediactor, remote_actor_id=CAROL.actor_id)
+
+        self.assertEqual(self.get(self.note, CAROL).status_code, 404)
+
+    def test_nor_an_account_on_a_server_the_moderators_suspended(self):
+        block_domain(domain="other.example", severity=SUSPEND)
+
+        self.assertEqual(self.get(self.note, CAROL).status_code, 404)
+        self.assertEqual(self.outbox(CAROL), [])
+
+    def test_a_read_nobody_signed_still_reads_what_is_open(self):
+        FediBlocking.objects.create(actor=self.alice.fediactor, remote_actor_id=CAROL.actor_id)
+
+        self.assertEqual(self.get(self.note).status_code, 200)
+        self.assertEqual(len(self.outbox()), 1)
+
+    def test_a_block_on_somebody_else_does_not_reach_this_reader(self):
+        FediBlocking.objects.create(actor=self.alice.fediactor, remote_actor_id=BOB.actor_id)
+
+        self.assertEqual(self.get(self.note, CAROL).status_code, 200)
+
+    def test_a_post_addressed_to_her_is_closed_to_her_once_blocked(self):
+        # The block cuts follows but not a post's addressing, so the post would
+        # otherwise still open to the account it named.
+        note_id = absolute_url(reverse("note_object", args=[uuid.uuid4()]))
+        activity = FediActivity.objects.create(
+            actor=self.alice.fediactor,
+            ap_id=absolute_url(f"/activities/{uuid.uuid4()}"),
+            type="Create",
+            visibility="direct",
+            payload={"type": "Create", "object": {"id": note_id, "to": [CAROL.actor_id]}},
+        )
+        path = urlparse(activity.ap_id).path
+        self.assertEqual(self.get(path, CAROL).status_code, 200)
+
+        FediBlocking.objects.create(actor=self.alice.fediactor, remote_actor_id=CAROL.actor_id)
+
+        self.assertEqual(self.get(path, CAROL).status_code, 404)
+
+    def test_a_refusal_is_kept_from_every_cache(self):
+        FediBlocking.objects.create(actor=self.alice.fediactor, remote_actor_id=CAROL.actor_id)
+
+        for path in (
+            self.note,
+            "/users/alice/outbox",
+            "/users/alice/outbox?page=1",
+            "/users/alice/shelf/complete",
+            "/users/alice/followers",
+            "/users/alice/followers?page=1",
+            "/users/alice/following",
+            "/users/alice/following?page=1",
+        ):
+            answer = self.get(path, CAROL)
+            self.assertEqual(answer["Cache-Control"], "private, no-store", path)
+            self.assertIn("Signature", answer["Vary"], path)
+
+    def test_naming_a_blocked_account_s_key_without_its_signature_reads_as_nobody(self):
+        """Or anyone could learn whom she blocked by naming accounts until one is refused."""
+        FediBlocking.objects.create(actor=self.alice.fediactor, remote_actor_id=CAROL.actor_id)
+        forged = {
+            "HTTP_ACCEPT": "application/activity+json",
+            "HTTP_SIGNATURE": (
+                f'keyId="{CAROL.key_id}",headers="(request-target) host date",signature="AAAA"'
+            ),
+        }
+        for path in (
+            self.note,
+            "/users/alice/outbox?page=1",
+            "/users/alice/shelf/complete",
+            "/users/alice/followers",
+            "/users/alice/following",
+        ):
+            claimed, unsigned = self.client.get(path, **forged), self.get(path)
+            self.assertEqual(claimed.status_code, 200, path)
+            self.assertEqual(claimed.content, unsigned.content, path)
+            self.assertEqual(claimed.get("Cache-Control"), unsigned.get("Cache-Control"), path)
+            self.assertEqual(claimed["Vary"], unsigned["Vary"], path)
+
+    def test_her_shelves_and_follow_lists_come_back_empty(self):
+        FediFollower.objects.create(
+            actor=self.alice.fediactor,
+            remote_actor_id=BOB.actor_id,
+            inbox=f"{BOB.actor_id}/inbox",
+            state=FediFollower.ACCEPTED,
+        )
+        FediFollowing.objects.create(
+            actor=self.alice.fediactor,
+            remote_actor_id=BOB.actor_id,
+            state=FediFollowing.ACCEPTED,
+        )
+        FediBlocking.objects.create(actor=self.alice.fediactor, remote_actor_id=CAROL.actor_id)
+
+        self.assertEqual(self.get("/users/alice/shelf/complete", CAROL).json()["totalItems"], 0)
+        self.assertEqual(self.get("/users/alice/following", CAROL).json()["totalItems"], 0)
+        self.assertEqual(
+            self.get("/users/alice/following?page=1", CAROL).json()["orderedItems"], []
+        )
+        self.assertEqual(self.get("/users/alice/following").json()["totalItems"], 1)
+        self.assertEqual(
+            self.get("/users/alice/followers?page=1", CAROL).json()["orderedItems"], []
+        )
+        self.assertEqual(self.get("/users/alice/followers", CAROL).json()["totalItems"], 0)
+        self.assertEqual(
+            self.get("/users/alice/followers?page=1").json()["orderedItems"], [BOB.actor_id]
+        )
+        self.assertEqual(len(self.get("/users/alice/shelf/complete").json()["orderedItems"]), 1)
+
+    def test_a_key_named_with_a_host_no_url_can_hold_is_a_plain_get(self):
+        for key_id in ("https://[x#main-key", "https://[zz]/u#k"):
+            headers = {
+                "HTTP_ACCEPT": "application/activity+json",
+                "HTTP_SIGNATURE": (
+                    f'keyId="{key_id}",headers="(request-target) host date",signature="AAAA"'
+                ),
+            }
+            for path in (self.note, f"{self.note}/likes", "/users/alice/outbox?page=1"):
+                self.assertEqual(self.client.get(path, **headers).status_code, 200)
+
+    @override_settings(FEDI_SIGNED_GET_RATELIMIT=0)
+    def test_refusing_an_open_post_spends_no_budget(self):
+        FediBlocking.objects.create(actor=self.alice.fediactor, remote_actor_id=CAROL.actor_id)
+
+        self.assertEqual(self.get(self.note, CAROL).status_code, 404)
+
+
+@override_settings(
+    ACTIVITYPUB_ENABLED=True,
+    ACTIVITYPUB_DOMAIN="https://example.com",
+    ROOT_URLCONF="moviebuff.urls",
+)
 class WhoAThingIsReadForTests(TestCase):
     """The rule every signed read asks, given only an author and a degree."""
 
@@ -247,6 +421,18 @@ class WhoAThingIsReadForTests(TestCase):
         ):
             with self.subTest(visibility=visibility, peer=peer), self.assertRaises(Http404):
                 self.read(visibility, peer, named)
+
+    def test_reader_given_refuses_a_signer_kept_apart_from_an_open_list(self):
+        FediBlocking.objects.create(actor=self.actor, remote_actor_id=CAROL.actor_id)
+
+        for visibility in ("public", "unlisted"):
+            with self.subTest(visibility=visibility):
+                with self.assertRaises(ReaderRefused):
+                    reader_given(CAROL.actor_id, actor=self.actor, visibility=visibility)
+                self.assertIsNone(reader_given(None, actor=self.actor, visibility=visibility))
+                self.assertIsNone(
+                    reader_given(BOB.actor_id, actor=self.actor, visibility=visibility)
+                )
 
 
 class LearningTheKeysTests(TestCase):

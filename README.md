@@ -191,7 +191,10 @@ to every server following it — signed before it goes, since the key goes with
 it. Every fetch this server makes is signed, by its own actor at `/actor`
 (`acct:<domain>@<domain>`, whose `/actor/outbox` is always empty) unless it is
 made for one member; a GET signed by an account a post is for reads it, checked
-against a key already held, never fetched while the request waits.
+against a key already held, never fetched while the request waits. One that
+verifiably comes from an account kept apart from a member — a block either way —
+or from a suspended server reads nothing of theirs: not their posts, their
+outbox, their shelves or their follow lists.
 
 Every entry — a viewing, its grade and review, a place on the watchlist, films
 and series alike — and every answer has one of four visibilities, Mastodon's own:

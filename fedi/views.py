@@ -63,7 +63,7 @@ from fedi.selectors import (
     under_a_post_about_a_title,
 )
 from fedi.services.addressing import recipients
-from fedi.services.blocks import unseen_by
+from fedi.services.blocks import reads_nothing_of, unseen_by
 from fedi.services.domains import is_suspended
 from fedi.services.notes import as_first_sight
 from fedi.services.webfinger import discover_actor
@@ -132,6 +132,8 @@ from .serving import (
     as2,
     page_number,
     reader_for,
+    refused,
+    shaped_by_signer,
     signed_reads_budgeted,
     signer_for,
 )
@@ -1275,8 +1277,15 @@ def outbox(request, username):
 
     actor = user.fediactor
     signer = signer_for(request)
+    # Empty rather than missing, as Mastodon answers a reader the account blocks.
+    kept_out = reads_nothing_of(actor, signer)
+    if kept_out:
+        shown = ()
     # Never what was written for the accounts it names: they were sent it.
-    shown = FOR_A_FOLLOWER if signer and follows_from_afar(signer, actor) else OPEN_VISIBILITIES
+    elif signer and follows_from_afar(signer, actor):
+        shown = FOR_A_FOLLOWER
+    else:
+        shown = OPEN_VISIBILITIES
     activities = actor.activities.filter(deleted_at__isnull=True, visibility__in=shown).order_by(
         "-created_at"
     )
@@ -1301,7 +1310,7 @@ def outbox(request, username):
             data["next"] = f"{outbox_url}?page={page + 1}"
         if page > 1:
             data["prev"] = f"{outbox_url}?page={page - 1}"
-        return as2(data, signer=signer)
+        return as2(data, signer=signer or kept_out)
 
     last_page = max(1, ceil(total / PAGE_SIZE)) if total else 1
     data = {
@@ -1312,7 +1321,7 @@ def outbox(request, username):
         "first": f"{outbox_url}?page=1",
         "last": f"{outbox_url}?page={last_page}",
     }
-    return as2(data, signer=signer)
+    return as2(data, signer=signer or kept_out)
 
 
 def _wants_collection_json(request) -> bool:
@@ -1473,8 +1482,11 @@ def shelf(request, username, shelf):
     user = get_object_or_404(get_user_model(), username=username)
     profile = getattr(user, "userprofile", None)
     # A member who publishes nothing has no public standing either: the shelf is
-    # served empty rather than made a way around their own setting.
-    items = shelf_items(user, shelf_state) if profile and profile.fedi_enabled else []
+    # served empty rather than made a way around their own setting. So does one
+    # whose reader is kept from them, or the outbox it empties is read off here.
+    kept_out = bool(profile and profile.fedi_enabled) and refused(request, user.fediactor)
+    published = profile and profile.fedi_enabled and not kept_out
+    items = shelf_items(user, shelf_state) if published else []
     url = absolute_url(reverse("shelf", args=[username, shelf]))
     data = {
         "@context": ["https://www.w3.org/ns/activitystreams"],
@@ -1485,8 +1497,7 @@ def shelf(request, username, shelf):
         "orderedItems": items,
     }
     response = JsonResponse(data, content_type="application/activity+json")
-    response["Vary"] = "Accept"
-    return response
+    return shaped_by_signer(response, refused=kept_out)
 
 
 def followers(request, username):
@@ -1510,6 +1521,9 @@ def followers(request, username):
     actor = user.fediactor
     followers_url = absolute_url(reverse("followers", args=[username]))
     followers_qs = actor.followers.filter(state=FediFollower.ACCEPTED).order_by("-created_at")
+    kept_out = refused(request, actor)
+    if kept_out:
+        followers_qs = followers_qs.none()
     total = followers_qs.count()
     page = request.GET.get("page")
 
@@ -1531,8 +1545,7 @@ def followers(request, username):
         if page > 1:
             data["prev"] = f"{followers_url}?page={page - 1}"
         response = JsonResponse(data, content_type="application/activity+json")
-        response["Vary"] = "Accept"
-        return response
+        return shaped_by_signer(response, refused=kept_out)
 
     last_page = max(1, ceil(total / PAGE_SIZE)) if total else 1
     data = {
@@ -1544,8 +1557,7 @@ def followers(request, username):
         "last": f"{followers_url}?page={last_page}",
     }
     response = JsonResponse(data, content_type="application/activity+json")
-    response["Vary"] = "Accept"
-    return response
+    return shaped_by_signer(response, refused=kept_out)
 
 
 def following(request, username):
@@ -1569,6 +1581,9 @@ def following(request, username):
     actor = user.fediactor
     following_url = absolute_url(reverse("following", args=[username]))
     following_qs = actor.following.filter(state=FediFollowing.ACCEPTED).order_by("-created_at")
+    kept_out = refused(request, actor)
+    if kept_out:
+        following_qs = following_qs.none()
     total = following_qs.count()
     page = request.GET.get("page")
 
@@ -1590,8 +1605,7 @@ def following(request, username):
         if page > 1:
             data["prev"] = f"{following_url}?page={page - 1}"
         response = JsonResponse(data, content_type="application/activity+json")
-        response["Vary"] = "Accept"
-        return response
+        return shaped_by_signer(response, refused=kept_out)
 
     last_page = max(1, ceil(total / PAGE_SIZE)) if total else 1
     data = {
@@ -1603,8 +1617,7 @@ def following(request, username):
         "last": f"{following_url}?page={last_page}",
     }
     response = JsonResponse(data, content_type="application/activity+json")
-    response["Vary"] = "Accept"
-    return response
+    return shaped_by_signer(response, refused=kept_out)
 
 
 @signed_reads_budgeted

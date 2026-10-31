@@ -223,13 +223,20 @@ keys of followers from before. It has to cover `(request-target)`, `host` and
 `date`, within five minutes of our clock, and the request line is read with its
 query and without. Anything short of that reads as an unsigned GET, answered with
 what anybody may read: a post kept from its reader is a 404 exactly like a post
-that does not exist, a public one is never refused for its signature, and a post
-taken down answers `410` only to who could read it. What is read for a signer
-says `Vary: Accept, Signature` and `Cache-Control: private, no-store`. A GET
-whose answer depends on its signature — a closed post, the outbox — is held to
-`FEDI_SIGNED_GET_RATELIMIT` a minute per address, the one `TRUSTED_PROXIES` makes
-out (`429` with `Retry-After`); a public object is read without one and never
-counted. A key is held only when it is filed under its owner's own address
+that does not exist, a public one is refused only to a verified signature from
+an account kept apart from its author (a block either way) or on a suspended
+server, and a post taken down answers `410` only to who could read it. That
+account's signed reads of the outbox, the shelves and the follow collections
+come back empty. A signature that only names such an account's key, without
+holding, is answered as an unsigned GET, headers included: refusing on the name
+would let anyone learn whom a member blocked by naming accounts until one was
+refused. An unsigned GET still reads what is open. What is read for a signer,
+and every refusal, says `Vary: Accept, Signature` and `Cache-Control: private,
+no-store`. A GET whose answer depends on its signature — a closed post, the
+outbox — is held to `FEDI_SIGNED_GET_RATELIMIT` a minute per address, the one
+`TRUSTED_PROXIES` makes out (`429` with `Retry-After`); a public object, a shelf
+and a follow collection are read without one and never counted, so a refusal
+there costs no budget a `429` could betray. A key is held only when it is filed under its owner's own address
 (`…/users/bob#main-key` or `…/users/bob/main-key`), so naming somebody else's
 key takes it over from nobody.
 

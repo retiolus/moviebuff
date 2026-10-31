@@ -11,11 +11,13 @@ from functools import wraps
 
 from django.conf import settings
 from django.http import Http404, HttpRequest, HttpResponse, JsonResponse
+from django.urls import get_resolver
 from django.utils.cache import patch_vary_headers
 
 from fedi.audience import OPEN_VISIBILITIES
-from fedi.keys import signer_of
+from fedi.keys import claimed_signer, signer_of
 from fedi.models import FediActor
+from fedi.services.blocks import reads_nothing_of
 from moviebuff.throttle import WINDOW, client_address, within_budget
 from moviebuff.visibility import may_fetch_ours
 
@@ -44,8 +46,40 @@ def as2(data, *, signer) -> JsonResponse:
     return response
 
 
+def shaped_by_signer(response, *, refused: bool):
+    """Say the answer turns on who signed, and keep a refusal out of every cache."""
+    patch_vary_headers(response, ["Accept", "Signature"])
+    if refused:
+        response["Cache-Control"] = "private, no-store"
+    return response
+
+
+def refused(request: HttpRequest, actor: FediActor) -> bool:
+    """Whether the request is signed, verifiably, by an account kept from ``actor``.
+
+    The key it names is looked at first, so a read signed by anybody else costs
+    no check. A claim naming such an account is believed only once its signature
+    holds: refusing on the claim alone would let anyone learn whom a member
+    blocked, or who blocked them, by naming accounts until one was refused. A
+    forged claim is answered as a read nobody signed. Never counted against the
+    signed-read budget either, or a ``429`` would tell the same thing.
+    """
+    claimed = claimed_signer(request)
+    if not claimed or not reads_nothing_of(actor, claimed):
+        return False
+    return reads_nothing_of(actor, signer_of(request))
+
+
 class BudgetSpent(Exception):
     """A reader signing its GETs has asked for more than its budget this minute."""
+
+
+class ReaderRefused(Http404):
+    """An open post asked for by an account kept from its author, signing as itself.
+
+    Answered as any missing page is, but never cached: anybody else asking for
+    the same address reads the post.
+    """
 
 
 def signed_reads_budgeted(view):
@@ -59,6 +93,9 @@ def signed_reads_budgeted(view):
             response = HttpResponse(status=429)
             response["Retry-After"] = str(WINDOW)
             return response
+        except ReaderRefused as refusal:
+            not_found = get_resolver(getattr(request, "urlconf", None)).resolve_error_handler(404)
+            return shaped_by_signer(not_found(request, refusal), refused=True)
 
     return budgeted
 
@@ -81,11 +118,13 @@ def reader_for(
 ) -> str | None:
     """Return who something of ``actor``'s is read for, reading the signature only when it decides.
 
-    What is open takes no signer, so no signature is read and nothing is spent:
-    it is never refused for the signature it came with.
+    What is open takes no signer, so nothing is spent. It is refused only to an
+    account kept from its author, signing as itself — see :func:`refused`.
     Anybody else asking for what is closed is answered as though it did not exist.
     """
     if visibility in OPEN_VISIBILITIES:
+        if refused(request, actor):
+            raise ReaderRefused
         return None
     return reader_given(signer_for(request), actor=actor, visibility=visibility, named=named)
 
@@ -99,7 +138,11 @@ def reader_given(
     that what it answers a reader past the budget says nothing about the thing.
     """
     if visibility in OPEN_VISIBILITIES:
+        if reads_nothing_of(actor, signer):
+            raise ReaderRefused
         return None
-    if not may_fetch_ours(signer, actor=actor, visibility=visibility, named=named):
+    if not may_fetch_ours(
+        signer, actor=actor, visibility=visibility, named=named
+    ) or reads_nothing_of(actor, signer):
         raise Http404
     return signer
