@@ -99,11 +99,15 @@ def as_first_sight(payload: dict) -> dict:
     naming a post it has never seen with ``by_ap(create=False)``, catches the
     ``DoesNotExist`` and moves on, so the note is dropped without a word. Mastodon
     does the same, and neither is being difficult — an update to nothing is not an
-    edit, and the object carries its own ``updated`` for whoever wants the edit.
+    edit.
 
     So the outbox, the catch-up a new follower is sent and a delivery to a follower
     no send has reached yet all say ``Create``, and ``Update`` is kept for the live
-    delivery that has a copy to correct.
+    delivery that has a copy to correct. The edit's
+    ``updated`` goes too, from the note and from the activity: Mastodon marks a new
+    status "Edited" whenever its ``updated`` differs from its ``published``, and a
+    reader seeing a post for the first time has seen no edit. The pieces the note
+    carries keep theirs, which is where a catalogue peer compares two entries.
     Anything that is not an edit of a note — a boost, a like, a farewell — is handed
     back untouched.
     """
@@ -112,7 +116,10 @@ def as_first_sight(payload: dict) -> dict:
     obj = payload.get("object")
     if not isinstance(obj, dict) or obj.get("type") != "Note":
         return payload
-    return {**payload, "type": "Create"}
+    first_sight = {key: value for key, value in payload.items() if key != "updated"}
+    first_sight["type"] = "Create"
+    first_sight["object"] = {key: value for key, value in obj.items() if key != "updated"}
+    return first_sight
 
 
 def start_over_if_moved(user: AbstractBaseUser, row: models.Model) -> None:

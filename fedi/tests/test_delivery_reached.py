@@ -96,6 +96,8 @@ class DeliveryReachedTests(TestCase):
         sent = self._send(*queued)
 
         self.assertEqual(sent["type"], "Create")
+        self.assertNotIn("updated", sent)
+        self.assertNotIn("updated", sent["object"])
         delivery = FediDelivery.objects.get(activity=act, follower=fol)
         self.assertEqual(delivery.status, FediDelivery.SENT)
         self.assertTrue(holds(act, fol.remote_actor_id))

@@ -9,7 +9,7 @@ may walk, and the catch-up a follower whose server has none is sent. ``Update``
 stays for a delivery to a server that has a copy to correct.
 """
 
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
@@ -27,12 +27,35 @@ class AsFirstSightTests(TestCase):
 
         self.assertEqual(as_first_sight(payload)["type"], "Create")
 
-    def test_the_object_is_carried_over_untouched(self):
-        obj = {"type": "Note", "id": "n1", "updated": "2026-09-17T20:55:57+00:00"}
-        out = as_first_sight({"type": "Update", "object": obj, "actor": "a"})
+    def test_a_post_offered_as_new_carries_no_updated_on_the_note_or_the_activity(self):
+        piece = {"type": "Rating", "updated": "2026-09-17T20:55:57+00:00"}
+        obj = {
+            "type": "Note",
+            "id": "n1",
+            "published": "2026-09-01T10:00:00+00:00",
+            "updated": "2026-09-17T20:55:57+00:00",
+            "relatedWith": [piece],
+        }
+        payload = {
+            "type": "Update",
+            "object": obj,
+            "actor": "a",
+            "published": "2026-09-01T10:00:00+00:00",
+            "updated": "2026-09-17T20:55:57+00:00",
+        }
 
-        self.assertEqual(out["object"], obj)
+        out = as_first_sight(payload)
+
+        self.assertNotIn("updated", out)
+        self.assertNotIn("updated", out["object"])
+        self.assertEqual(out["published"], "2026-09-01T10:00:00+00:00")
+        self.assertEqual(out["object"]["published"], "2026-09-01T10:00:00+00:00")
+        self.assertEqual(out["object"]["relatedWith"], [piece])
         self.assertEqual(out["actor"], "a")
+        # The stored row is what the live delivery still sends as the edit.
+        self.assertEqual(payload["type"], "Update")
+        self.assertIn("updated", payload)
+        self.assertIn("updated", obj)
 
     def test_a_create_is_handed_back_as_it_stands(self):
         payload = {"type": "Create", "object": {"type": "Note"}}
@@ -105,6 +128,32 @@ class CatchUpReachesEditedEntriesTests(TestCase):
 
         self.assertEqual(as_first_sight(act.payload)["type"], "Create")
         self.assertEqual(act.payload["type"], "Update")  # the row itself is untouched
+
+    def test_the_outbox_and_the_catch_up_offer_an_edited_entry_unedited(self):
+        watched = Watched.objects.create(
+            user=self.user, movie=self.movie, watched_date=timezone.now()
+        )
+        watched.rating = 4.0
+        watched.save()
+        act = FediActivity.objects.filter(actor=self.actor).order_by("-id").first()
+        self.assertIn("updated", act.payload["object"])
+
+        from fedi import tasks
+
+        fol = self._follower()
+        with patch.object(tasks, "post_activity", return_value=Mock(status_code=202)) as sent:
+            tasks.deliver_activity(act.id, fol.id)
+        caught_up = sent.call_args.args[2]
+
+        resp = self.client.get(
+            "/users/alice/outbox?page=1", HTTP_ACCEPT="application/activity+json"
+        )
+        walked = next(i for i in resp.json()["orderedItems"] if i["id"] == act.ap_id)
+
+        for offered in (caught_up, walked):
+            self.assertEqual(offered["type"], "Create")
+            self.assertNotIn("updated", offered)
+            self.assertNotIn("updated", offered["object"])
 
     def test_the_outbox_offers_it_the_same_way(self):
         # The outbox is the other half: a peer that discovers this account later
