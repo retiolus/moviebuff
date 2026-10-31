@@ -32,6 +32,7 @@ from fedi.audience import (
     OPEN_VISIBILITIES,
     PUBLIC_AUDIENCE,
     Visibility,
+    addressed,
     audience_of,
     reach_of,
 )
@@ -81,11 +82,10 @@ from moviebuff.shelves import (
     read_shelf,
     shelf_view,
 )
-from moviebuff.throttle import WINDOW, client_address, within_budget
+from moviebuff.throttle import client_address, within_budget
 from moviebuff.visibility import (
     FOR_A_FOLLOWER,
     follows_from_afar,
-    may_fetch_ours,
     may_read_ours,
     readable,
 )
@@ -105,7 +105,6 @@ from .cards import (
 )
 from .forms import FollowAnswerForm, FollowerForm, ReplyDeleteForm, ReplyForm
 from .hashtags import hashtag_key
-from .keys import signer_of
 from .models import (
     FediActivity,
     FediFollower,
@@ -129,6 +128,13 @@ from .services.replies import AnswerTooWide, local_note_activity, post_reply, wi
 from .services.standings import shelf_items
 from .services.threads import ask_for_thread, thread_walking
 from .services.tv import WIRE_TO_SHELF_STATE
+from .serving import (
+    as2,
+    page_number,
+    reader_for,
+    signed_reads_budgeted,
+    signer_for,
+)
 from .shelves import peer_shelves
 from .spoilers import guard
 from .tasks import (
@@ -1245,78 +1251,7 @@ def actor(request, username):
     return response
 
 
-def _page_number(asked: str) -> int:
-    """Return the collection page asked for, or answer that there is no such page."""
-    try:
-        page = int(asked)
-    except ValueError:
-        raise Http404 from None
-    if page < 1:
-        raise Http404
-    return page
-
-
-def _as2(data, *, signer) -> JsonResponse:
-    """Answer in ActivityStreams, saying that who signed the request shapes the answer.
-
-    Read for one account, it is that account's: no cache on the way may hand it
-    to whoever asks next.
-    """
-    response = JsonResponse(data, content_type="application/activity+json")
-    patch_vary_headers(response, ["Accept", "Signature"])
-    if signer:
-        response["Cache-Control"] = "private, no-store"
-    return response
-
-
-class _BudgetSpent(Exception):
-    """A reader signing its GETs has asked for more than its budget this minute."""
-
-
-def _signed_reads_budgeted(view):
-    """Answer ``429`` to a reader that signs past its budget, the way the inbox does."""
-
-    @wraps(view)
-    def budgeted(request, *args, **kwargs):
-        try:
-            return view(request, *args, **kwargs)
-        except _BudgetSpent:
-            response = HttpResponse(status=429)
-            response["Retry-After"] = str(WINDOW)
-            return response
-
-    return budgeted
-
-
-def _signer_for(request) -> str | None:
-    """Return who signed the request, out of their budget.
-
-    A signature costs a lookup and a check to read, and an unsigned GET costs
-    neither, so it is the reads that take one which are counted.
-    """
-    if "Signature" in request.headers and not within_budget(
-        "fedi:signed-get", client_address(request), settings.FEDI_SIGNED_GET_RATELIMIT
-    ):
-        raise _BudgetSpent
-    return signer_of(request)
-
-
-def _reader_of(request, act) -> str | None:
-    """Return who ``act`` is read for, when it takes a signer to read it.
-
-    An open post takes none, so no signature is read and nothing is spent: a
-    public object is never refused for the signature it came with. Anybody else
-    asking for a closed one is answered as though it did not exist.
-    """
-    if act.visibility in OPEN_VISIBILITIES:
-        return None
-    signer = _signer_for(request)
-    if not may_fetch_ours(signer, act):
-        raise Http404
-    return signer
-
-
-@_signed_reads_budgeted
+@signed_reads_budgeted
 def outbox(request, username):
     """Return a paginated outbox for a local user."""
     if not settings.ACTIVITYPUB_ENABLED:
@@ -1339,7 +1274,7 @@ def outbox(request, username):
         raise Http404
 
     actor = user.fediactor
-    signer = _signer_for(request)
+    signer = signer_for(request)
     # Never what was written for the accounts it names: they were sent it.
     shown = FOR_A_FOLLOWER if signer and follows_from_afar(signer, actor) else OPEN_VISIBILITIES
     activities = actor.activities.filter(deleted_at__isnull=True, visibility__in=shown).order_by(
@@ -1350,7 +1285,7 @@ def outbox(request, username):
     page = request.GET.get("page")
 
     if page:
-        page = _page_number(page)
+        page = page_number(page)
         last_page = max(1, ceil(total / PAGE_SIZE)) if total else 1
         start = (page - 1) * PAGE_SIZE
         end = start + PAGE_SIZE
@@ -1366,7 +1301,7 @@ def outbox(request, username):
             data["next"] = f"{outbox_url}?page={page + 1}"
         if page > 1:
             data["prev"] = f"{outbox_url}?page={page - 1}"
-        return _as2(data, signer=signer)
+        return as2(data, signer=signer)
 
     last_page = max(1, ceil(total / PAGE_SIZE)) if total else 1
     data = {
@@ -1377,7 +1312,7 @@ def outbox(request, username):
         "first": f"{outbox_url}?page=1",
         "last": f"{outbox_url}?page={last_page}",
     }
-    return _as2(data, signer=signer)
+    return as2(data, signer=signer)
 
 
 def _wants_collection_json(request) -> bool:
@@ -1579,7 +1514,7 @@ def followers(request, username):
     page = request.GET.get("page")
 
     if page:
-        page = _page_number(page)
+        page = page_number(page)
         last_page = max(1, ceil(total / PAGE_SIZE)) if total else 1
         start = (page - 1) * PAGE_SIZE
         end = start + PAGE_SIZE
@@ -1638,7 +1573,7 @@ def following(request, username):
     page = request.GET.get("page")
 
     if page:
-        page = _page_number(page)
+        page = page_number(page)
         last_page = max(1, ceil(total / PAGE_SIZE)) if total else 1
         start = (page - 1) * PAGE_SIZE
         end = start + PAGE_SIZE
@@ -1672,7 +1607,7 @@ def following(request, username):
     return response
 
 
-@_signed_reads_budgeted
+@signed_reads_budgeted
 def activity(request, activity_id):
     """Return a single Activity by its AP ID."""
     if not settings.ACTIVITYPUB_ENABLED:
@@ -1690,10 +1625,15 @@ def activity(request, activity_id):
 
     # What was written for fewer than everyone answers its readers, and to
     # anybody else as though it did not exist — gone included.
-    signer = _reader_of(request, activity)
+    signer = reader_for(
+        request,
+        actor=activity.actor,
+        visibility=activity.visibility,
+        named=addressed(activity.payload),
+    )
     if activity.deleted_at:
         return HttpResponse(status=410)
-    return _as2(activity.payload, signer=signer)
+    return as2(activity.payload, signer=signer)
 
 
 def acting_actor(request):
@@ -2148,7 +2088,7 @@ def remote_note(request, activity_id):
     return response
 
 
-@_signed_reads_budgeted
+@signed_reads_budgeted
 def note_object(request, note_uuid):
     """Render a Note by its canonical object ID."""
     if not settings.ACTIVITYPUB_ENABLED:
@@ -2166,7 +2106,10 @@ def note_object(request, note_uuid):
     # on a page, whoever is signed in; as a document, whoever signed the request.
     obj = act.payload.get("object", {})
     if wants_activitypub(request):
-        return _as2(note_document(obj), signer=_reader_of(request, act))
+        signer = reader_for(
+            request, actor=act.actor, visibility=act.visibility, named=addressed(act.payload)
+        )
+        return as2(note_document(obj), signer=signer)
     if not may_read_ours(request.user, act):
         raise Http404
 
@@ -2222,7 +2165,7 @@ def note_object(request, note_uuid):
 
 
 def _note_reader(request, note_id: str) -> str | None:
-    """Return who the post of ours at ``note_id`` is read for, as :func:`_reader_of` does.
+    """Return who the post of ours at ``note_id`` is read for, as :func:`reader_for` decides.
 
     What a note's collections are served for: a collection is no more open than
     the post it hangs from.
@@ -2230,10 +2173,12 @@ def _note_reader(request, note_id: str) -> str | None:
     act = local_note_activity(note_id)
     if act is None:
         raise Http404
-    return _reader_of(request, act)
+    return reader_for(
+        request, actor=act.actor, visibility=act.visibility, named=addressed(act.payload)
+    )
 
 
-@_signed_reads_budgeted
+@signed_reads_budgeted
 def note_likes(request, note_uuid):
     """Return the ``likes`` Collection for a local Note.
 
@@ -2258,10 +2203,10 @@ def note_likes(request, note_uuid):
         "totalItems": likes_qs.count(),
         "items": [like.raw for like in likes_qs],
     }
-    return _as2(data, signer=signer)
+    return as2(data, signer=signer)
 
 
-@_signed_reads_budgeted
+@signed_reads_budgeted
 def note_shares(request, note_uuid):
     """Return the ``shares`` Collection for a local Note.
 
@@ -2293,10 +2238,10 @@ def note_shares(request, note_uuid):
         "totalItems": len(shares),
         "items": shares,
     }
-    return _as2(data, signer=signer)
+    return as2(data, signer=signer)
 
 
-@_signed_reads_budgeted
+@signed_reads_budgeted
 def note_replies(request, note_uuid):
     """Return the ``replies`` Collection for a local Note.
 
@@ -2331,7 +2276,7 @@ def note_replies(request, note_uuid):
         "totalItems": len(answers),
         "items": list(answers),
     }
-    return _as2(data, signer=signer)
+    return as2(data, signer=signer)
 
 
 def note(request, activity_id):

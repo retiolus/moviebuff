@@ -18,13 +18,15 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.core.management import call_command
-from django.test import SimpleTestCase, TestCase, override_settings
+from django.http import Http404
+from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
 from fedi.keys import remember_key
 from fedi.models import FediActivity, FediFollower, FediRemoteKey
 from fedi.services.profiles import absorb_actor_update, forget_the_person_behind
+from fedi.serving import reader_for
 from fedi.tests.fakes import APeer
 from fedi.utils import absolute_url, key_signed
 from movies.models import Movie, Watched
@@ -203,6 +205,48 @@ class ReadingByASignedGetTests(TestCase):
         public = self.viewing("public", tmdb_id=3)
 
         self.assertEqual(self.get(self.note_path(public), BOB).status_code, 200)
+
+
+@override_settings(
+    ACTIVITYPUB_ENABLED=True,
+    ACTIVITYPUB_DOMAIN="https://example.com",
+    ROOT_URLCONF="moviebuff.urls",
+)
+class WhoAThingIsReadForTests(TestCase):
+    """The rule every signed read asks, given only an author and a degree."""
+
+    def setUp(self):
+        cache.clear()
+        self.actor = get_user_model().objects.create_user(username="alice").fediactor
+        FediFollower.objects.create(
+            actor=self.actor,
+            remote_actor_id=BOB.actor_id,
+            inbox=f"{BOB.actor_id}/inbox",
+            state=FediFollower.ACCEPTED,
+        )
+        for peer in (BOB, CAROL):
+            remember_key(peer.key_id, peer.actor_id, peer.public_key_pem)
+
+    def read(self, visibility, peer=None, named=()):
+        path = "/lists/1"
+        headers = peer.signs(path) if peer else {"HTTP_ACCEPT": "application/activity+json"}
+        request = RequestFactory().get(path, **headers)
+        return reader_for(request, actor=self.actor, visibility=visibility, named=named)
+
+    def test_reader_for_reads_a_post_by_its_visibility(self):
+        for visibility in ("public", "unlisted"):
+            self.assertIsNone(self.read(visibility))
+            self.assertIsNone(self.read(visibility, BOB))
+        self.assertEqual(self.read("followers", BOB), BOB.actor_id)
+        self.assertEqual(self.read("direct", CAROL, named=[CAROL.actor_id]), CAROL.actor_id)
+        for visibility, peer, named in (
+            ("followers", None, ()),
+            ("followers", CAROL, ()),
+            ("direct", BOB, [CAROL.actor_id]),
+            ("direct", None, [CAROL.actor_id]),
+        ):
+            with self.subTest(visibility=visibility, peer=peer), self.assertRaises(Http404):
+                self.read(visibility, peer, named)
 
 
 class LearningTheKeysTests(TestCase):
