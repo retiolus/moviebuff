@@ -402,6 +402,9 @@ LOGGING = {
             "level": FEDI_LOG_LEVEL,
             "propagate": False,
         },
+        # Its debug line is the whole address, query string and TMDB's key with it,
+        # and a worker started with ``-l debug`` would otherwise write it down.
+        "urllib3.connectionpool": {"level": "INFO"},
     },
 }
 

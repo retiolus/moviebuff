@@ -1,3 +1,6 @@
+import functools
+
+import requests
 import tmdbsimple as tmdb
 
 # TMDB is a third party on the far side of the internet, and a request that never
@@ -6,6 +9,52 @@ CONNECT_TIMEOUT = 3.05
 READ_TIMEOUT = 10
 
 
+def why_tmdb_failed(error: Exception) -> str:
+    """Say what went wrong in words that quote nothing a ``requests`` error holds."""
+    response = getattr(error, "response", None)
+    return f"HTTP {response.status_code}" if response is not None else type(error).__name__
+
+
+def _forget_the_key(error: requests.RequestException) -> None:
+    """Leave nothing of a TMDB request's address on the error it raised.
+
+    tmdbsimple sends the key in the query string. ``requests`` quotes the address
+    in its text, keeps it on the request and the response, and chains what urllib3
+    said about it; past here, an error is logged, retried by Celery, stored on an
+    import job and shown to a member. The class and the status stay: they are
+    what a caller decides by.
+    """
+    status = error.response.status_code if error.response is not None else None
+    error.args = (f"TMDB: {why_tmdb_failed(error)}",)
+    error.__cause__ = None
+    error.__context__ = None
+    error.request = None
+    if status:
+        error.response = requests.Response()
+        error.response.status_code = status
+
+
+def _keeps_its_key(cls):
+    """Guard every read of ``cls``, so a read added later cannot be the one that leaks."""
+
+    def guarded(read):
+        @functools.wraps(read)
+        def call(self, *args, **kwargs):
+            try:
+                return read(self, *args, **kwargs)
+            except requests.RequestException as error:
+                _forget_the_key(error)
+                raise
+
+        return call
+
+    for name, read in list(vars(cls).items()):
+        if not name.startswith("_") and callable(read):
+            setattr(cls, name, guarded(read))
+    return cls
+
+
+@_keeps_its_key
 class TMDbConnector:
     def __init__(self, api_key):
         tmdb.API_KEY = api_key
