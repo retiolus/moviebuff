@@ -13,7 +13,7 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count
-from django.http import Http404, JsonResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import formats, timezone
@@ -155,6 +155,10 @@ def tv_show(request, show_id):
     # refresh, so its request never sets off a TMDB call.
     if _wants_ap(request):
         return _ap_document(show, "show")
+    # A HEAD only asks whether the address stands (NeoDB sends one before reading a
+    # title it was handed): answered from the row, never with a TMDB refresh.
+    if request.method == "HEAD":
+        return HttpResponse()
     if show.tmdb_id:
         show = ensure_show(show.tmdb_id) or show
     show.poster_url_large = tmdb_poster_url(show.tmdb_poster_path, size="w500")

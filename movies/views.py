@@ -1,7 +1,7 @@
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.http import Http404, JsonResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import formats, timezone
@@ -55,6 +55,14 @@ def movie_details(request, movie_id):
     # dereferencing an identifier must not set off a call to TMDB.
     if settings.ACTIVITYPUB_ENABLED and wants_activitypub(request):
         response = JsonResponse(movie_ap_object(movie), content_type="application/activity+json")
+        response["Vary"] = "Accept"
+        return response
+
+    # A HEAD only asks whether the address stands: NeoDB sends one before it reads
+    # a title it was handed, as many times as a list holds titles. Answered from
+    # the row, so it sets off no TMDB refresh.
+    if request.method == "HEAD":
+        response = HttpResponse()
         response["Vary"] = "Accept"
         return response
 
