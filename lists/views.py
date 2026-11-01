@@ -22,7 +22,7 @@ from movies.models import Movie
 from tv.models import TvShow
 
 from .forms import NEW_LIST, EditorListForm, ListForm, NoteForm, PickListForm, RoleForm, ShareForm
-from .models import NOTE_MAX_LENGTH, List, ListEntry, ListMember
+from .models import NOTE_MAX_LENGTH, List, ListEntry, ListMember, Visibility
 from .selectors import (
     can_edit,
     can_manage,
@@ -107,7 +107,7 @@ def list_detail(request, list_id):
     cards, shelf = read_shelf(request, LIST, list_cards(lst, request.user))
     page_obj, next_page_url = page_of(request, cards, ENTRIES_PER_PAGE)
     editable = can_edit(lst, request.user)
-    return paged_render(
+    response = paged_render(
         request,
         "lists/detail.html",
         "lists/components/entry_rows.html",
@@ -128,6 +128,12 @@ def list_detail(request, list_id):
             "next_page_url": next_page_url,
         },
     )
+    # Unlisted promises to keep a list out of discovery, and the rest are not for
+    # crawlers either: list ids are numbered in sequence, so counting through them
+    # is easy.
+    if lst.visibility != Visibility.PUBLIC:
+        response["X-Robots-Tag"] = "noindex"
+    return response
 
 
 @login_required

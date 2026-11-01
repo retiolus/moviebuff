@@ -162,6 +162,21 @@ class ReadingAListTests(ListPagesTestCase):
         self.assertContains(response, "Breaking Bad")
         self.assertNotContains(response, reverse("list_edit", args=[lst.pk]))
 
+    def test_a_list_that_is_not_public_asks_search_engines_not_to_index_it(self):
+        self.client.force_login(self.owner)
+        for visibility in (Visibility.UNLISTED, Visibility.FOLLOWERS, Visibility.PRIVATE):
+            with self.subTest(visibility=visibility):
+                lst = List.objects.create(owner=self.owner, title="Kept", visibility=visibility)
+                response = self.client.get(lst.get_absolute_url())
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response["X-Robots-Tag"], "noindex")
+
+    def test_a_public_list_may_be_indexed(self):
+        lst = List.objects.create(owner=self.owner, title="Open", visibility=Visibility.PUBLIC)
+        response = self.client.get(lst.get_absolute_url())
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("X-Robots-Tag", response)
+
     def test_a_viewer_gets_no_way_to_change_it(self):
         self.add(self.movie)
         self.client.force_login(self.viewer)
