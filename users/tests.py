@@ -548,6 +548,26 @@ class UserActivityTabTests(TestCase):
         self.assertContains(resp, "hello content")
         self.assertContains(resp, "activity-card")
 
+    def test_an_unlisted_card_keeps_the_activity_tab_out_of_search_engines(self):
+        self.assertNotIn("X-Robots-Tag", self.client.get(self.url + "?tab=activity"))
+        FediActivity.objects.update(visibility="unlisted")
+
+        resp = self.client.get(self.url + "?tab=activity")
+
+        self.assertContains(resp, "hello content")
+        self.assertEqual(resp["X-Robots-Tag"], "noindex")
+
+    def test_an_unlisted_card_keeps_a_shelfs_activity_view_out_of_search_engines(self):
+        url = self.url + "?tab=watched&view=activity"
+        FediActivity.objects.update(action="watched")
+        self.assertNotIn("X-Robots-Tag", self.client.get(url))
+        FediActivity.objects.update(visibility="unlisted")
+
+        resp = self.client.get(url)
+
+        self.assertContains(resp, "hello content")
+        self.assertEqual(resp["X-Robots-Tag"], "noindex")
+
     def test_activity_tab_shows_delete_for_owner(self):
         self.client.login(username="dave", password="pwd")
         resp = self.client.get(self.url + "?tab=activity")

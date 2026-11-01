@@ -581,12 +581,17 @@ def user_profile(request, username):
     # it does not go and ask the database the same question over again.
     known_counts = {}
 
+    # Who may read each list or card the page draws. Unlisted promises to keep
+    # them out of search engines, and a profile is open to them.
+    drawn = ()
+
     if tab in SHELF_TABS and shelf_view(request, tab)["view"] == ACTIVITY:
         shelf = shelf_view(request, tab)
         fragment = "moviebuff/partials/activity_feed.html"
         page_obj, next_page_url, activities = _activity_page(
             request, actor, visible=visible, shelf=tab
         )
+        drawn = (act["visibility"] for act in page_obj.object_list)
     elif tab in SHELF_TABS:
         read = _SHELF_READERS[tab]
         cards, shelf = read_shelf(request, tab, read(user, visible))
@@ -606,12 +611,14 @@ def user_profile(request, username):
         if is_owner and not page_obj.has_previous():
             shared_lists = list(lists_shared_with(user))
         known_counts["lists"] = page_obj.paginator.count + len(shared_lists)
+        drawn = (lst.visibility for lst in page_obj.object_list)
     else:
         fragment = "moviebuff/partials/activity_feed.html"
         page_obj, next_page_url, activities = _activity_page(request, actor, visible=visible)
         # The paginator has just counted the rows it is showing a slice of, and
         # counting them is all the number above the tab is.
         known_counts["activity"] = page_obj.paginator.count
+        drawn = (act["visibility"] for act in page_obj.object_list)
     delete_activity_url = reverse("delete_activity", args=[user.username]) if is_owner else None
 
     follow = follow_panel(
@@ -623,7 +630,7 @@ def user_profile(request, username):
         handle=f"@{user.username}",
     )
 
-    return paged_render(
+    response = paged_render(
         request,
         "users/user_profile.html",
         fragment,
@@ -652,6 +659,9 @@ def user_profile(request, username):
             "follow_counts": follow_counts(actor, include_pending=is_owner),
         },
     )
+    if any(visibility != Visibility.PUBLIC for visibility in drawn):
+        response["X-Robots-Tag"] = "noindex"
+    return response
 
 
 def _calendar_page(request, user):

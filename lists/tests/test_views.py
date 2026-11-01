@@ -405,6 +405,16 @@ class ProfileListsTabTests(ListPagesTestCase):
         self.assertContains(response, "Out loud")
         self.assertNotContains(response, "Ghibli")
 
+    def test_an_unlisted_list_keeps_the_tab_out_of_search_engines(self):
+        List.objects.create(owner=self.owner, title="Out loud", visibility=Visibility.PUBLIC)
+        self.assertNotIn("X-Robots-Tag", self.tab(self.owner))
+        List.objects.create(owner=self.owner, title="By the link", visibility=Visibility.UNLISTED)
+
+        response = self.tab(self.owner)
+
+        self.assertContains(response, "By the link")
+        self.assertEqual(response["X-Robots-Tag"], "noindex")
+
     def test_somebody_on_a_private_list_sees_it_on_its_owner_page(self):
         self.client.force_login(self.viewer)
         self.assertContains(self.tab(self.owner), "Ghibli")

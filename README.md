@@ -72,7 +72,8 @@ ordinary post — it travels, and it stays yours.
   is — by decade and genre, by name, release date, length, the TMDB grade, and
   the reader's own grade and last viewing. Who may see it is one of the Fediverse's
   four degrees: public, unlisted (anyone with the link and on its owner's page,
-  kept out of discovery), followers only, or private. Its owner shares it with
+  kept out of discovery; its page and its owner's Lists and Activity tabs are
+  kept out of search engines), followers only, or private. Its owner shares it with
   other accounts on this server, each of whom can view it whatever its
   visibility or also edit it — its titles, their order, the notes, its name and
   description. Who reads it, who is on it and whether it exists stay the
