@@ -71,9 +71,12 @@ class HostBudget:
 _HOST_BUDGET = HostBudget(HOST_BUDGET_TOKENS, HOST_BUDGET_WINDOW)
 
 
+def _lock_key(iri: str) -> str:
+    return "fedi:lock:" + hashlib.sha1(iri.encode("utf-8")).hexdigest()
+
+
 def _acquire_lock(iri: str, ttl: int = LOCK_TTL) -> bool:
-    key = "fedi:lock:" + hashlib.sha1(iri.encode("utf-8")).hexdigest()
-    return cache.add(key, 1, ttl)
+    return cache.add(_lock_key(iri), 1, ttl)
 
 
 def _http_get_ap(
@@ -528,15 +531,30 @@ def refresh_remote_batch(limit: int = 100, hard_ttl_days: int = 30) -> dict:
         if needed <= 0:
             break
         states.extend(list(qs[:needed]))
+    return refresh_states(states)
 
+
+def refresh_states(states: list[FediRemoteState]) -> dict:
+    """Read each of these again, as far as its lock and its host's budget allow.
+
+    A row its host's budget turns away is named in ``throttled_ids``, with the
+    seconds until the budget has room in ``retry_in``, and its lock is let go:
+    the lock says a row was read a moment ago, and this one was not.
+    """
+    now = timezone.now()
     processed = throttled = updated = deleted = errors = 0
+    throttled_ids: list[int] = []
+    retry_in = 0
     for state in states:
         if not _acquire_lock(state.ap_id):
             continue
         allowed, wait, tokens = _HOST_BUDGET.consume(state.host)
         if not allowed:
+            cache.delete(_lock_key(state.ap_id))
             state.next_retry_at = now + timezone.timedelta(seconds=int(wait) + 1)
             state.save(update_fields=["next_retry_at", "updated_at"])
+            throttled_ids.append(state.pk)
+            retry_in = max(retry_in, int(wait) + 1)
             log_evt(
                 "refresh.throttled",
                 ap_id=state.ap_id,
@@ -566,6 +584,8 @@ def refresh_remote_batch(limit: int = 100, hard_ttl_days: int = 30) -> dict:
     return {
         "processed": processed,
         "throttled": throttled,
+        "throttled_ids": throttled_ids,
+        "retry_in": retry_in,
         "updated": updated,
         "deleted": deleted,
         "errors": errors,

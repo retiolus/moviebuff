@@ -87,6 +87,28 @@ def schedule_revalidation(items: Iterable[tuple[str, str]]) -> None:
         _sweep_soon()
 
 
+def revalidate_now(state_ids: list[int]) -> bool:
+    """Have a worker read these copies again now, rather than when they fall due.
+
+    For somebody looking at a row that has failed for a week: its backoff would
+    otherwise put the next attempt further off with every failure. The worker
+    reads exactly these rows, so a backlog of others already due cannot take
+    their place, under the same per-row lock and host budget as any other
+    refresh: a row read in the last minute is not read twice, and a host's
+    rows past its budget wait for it. Answers whether the work reached the
+    queue, which is all that tells the person who asked that anything will
+    happen.
+    """
+    from fedi.tasks import _queue, refresh_remote_states
+
+    if not state_ids:
+        return True
+    queued = _queue(refresh_remote_states, state_ids)
+    if queued:
+        log_evt("swr.revalidate.asked", count=len(state_ids))
+    return queued
+
+
 def _sweep_soon() -> None:
     """Hand the reading itself to a worker, at most once a window.
 

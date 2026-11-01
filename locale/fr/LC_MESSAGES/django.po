@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-29 21:03+0100\n"
+"POT-Creation-Date: 2026-11-01 15:39+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -651,6 +651,20 @@ msgstr "Ce code a été abandonné. Vous pouvez en demander un autre."
 #: fedi/admin.py
 msgid "Refresh now"
 msgstr "Rafraîchir maintenant"
+
+#: fedi/admin.py
+msgid ""
+"Nothing was asked for: the task queue did not answer. Try again in a moment."
+msgstr ""
+"Rien n'a été demandé : la file des tâches n'a pas répondu. Réessayez dans un "
+"instant."
+
+#: fedi/admin.py
+#, python-format
+msgid "%(count)d copy asked to be read again."
+msgid_plural "%(count)d copies asked to be read again."
+msgstr[0] "Relecture demandée pour %(count)d copie."
+msgstr[1] "Relecture demandée pour %(count)d copies."
 
 #: fedi/admin.py
 msgid "status"

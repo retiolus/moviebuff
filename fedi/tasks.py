@@ -31,6 +31,7 @@ from .models import (
     FediInboxActivity,
     FediInstanceActor,
     FediReach,
+    FediRemoteState,
     server_of,
 )
 from .services.blocks import kept_apart, lift_block, record_block
@@ -1047,6 +1048,7 @@ def sync_remote_actor_task(self, actor_id, depth=0):
 # belongs here rather than on the page: a note with hundreds of answers costs a
 # bounded amount of other servers' bandwidth however often it is opened.
 REFRESH_SWEEP_LIMIT = getattr(settings, "FEDI_REFRESH_SWEEP_LIMIT", 50)
+REFRESH_TIME_LIMIT = 30 * 60
 
 
 @shared_task(bind=True, max_retries=2, **KILLED_MEANS_UNDONE)
@@ -1064,6 +1066,29 @@ def refresh_due_remotes(self, limit: int = REFRESH_SWEEP_LIMIT):
     from fedi.services.refresher import refresh_remote_batch
 
     return refresh_remote_batch(limit=limit)
+
+
+@shared_task(bind=True, max_retries=2, time_limit=REFRESH_TIME_LIMIT, **KILLED_MEANS_UNDONE)
+def refresh_remote_states(self, state_ids):
+    """Read again exactly the remote rows somebody asked about.
+
+    The sweep reads whatever has been due longest, so a row pressed for by
+    hand could sit behind a backlog of others; this reads the ones named. Those
+    their host's budget turns away are asked for again once it has room, since
+    nothing else would come back for them before some page set off a sweep.
+    """
+    from fedi.services.refresher import refresh_states
+
+    states = list(FediRemoteState.objects.filter(pk__in=state_ids).order_by("pk"))
+    result = refresh_states(states)
+    if result["throttled_ids"]:
+        try:
+            refresh_remote_states.apply_async(
+                args=[result["throttled_ids"]], countdown=result["retry_in"]
+            )
+        except Exception as exc:  # pragma: no cover - broker outage
+            log_evt("task.enqueue.failed", task=refresh_remote_states.name, error=str(exc))
+    return result
 
 
 @shared_task(bind=True, max_retries=2, **KILLED_MEANS_UNDONE)
@@ -1098,12 +1123,17 @@ def fetch_thread_task(self, note_id):
         thread_walked(note_id)
 
 
-def _queue(task, *args):
-    """Run ``task`` through the broker, or inline when there is none."""
+def _queue(task, *args) -> bool:
+    """Run ``task`` through the broker, or inline when there is none.
+
+    Answers whether it was handed over, for a caller with somebody to tell.
+    """
     try:
         task.delay(*args)
     except Exception as exc:  # pragma: no cover - broker outage
         log_evt("task.enqueue.failed", task=task.name, error=str(exc))
+        return False
+    return True
 
 
 def deliver_activity_locally(activity_id, follower_id):

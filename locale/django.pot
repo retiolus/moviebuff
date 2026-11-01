@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-29 21:03+0100\n"
+"POT-Creation-Date: 2026-11-01 15:39+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -571,6 +571,18 @@ msgstr ""
 #: fedi/admin.py
 msgid "Refresh now"
 msgstr ""
+
+#: fedi/admin.py
+msgid ""
+"Nothing was asked for: the task queue did not answer. Try again in a moment."
+msgstr ""
+
+#: fedi/admin.py
+#, python-format
+msgid "%(count)d copy asked to be read again."
+msgid_plural "%(count)d copies asked to be read again."
+msgstr[0] ""
+msgstr[1] ""
 
 #: fedi/admin.py
 msgid "status"
