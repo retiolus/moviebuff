@@ -405,9 +405,7 @@ class ProfileSearchTests(TestCase):
             "name": "Alice",
             "icon": {"url": "https://remote.example/alice.jpg"},
         }
-        jrd_resp = Mock()
-        jrd_resp.status_code = 200
-        jrd_resp.json.return_value = jrd
+        jrd_resp = actor_response(jrd)
         actor_resp = actor_response(actor)
 
         def side_effect(url, *args, **kwargs):

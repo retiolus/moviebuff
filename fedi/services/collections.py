@@ -18,7 +18,7 @@ from django.conf import settings
 
 from fedi.audience import as_fetched
 from fedi.models import FediActor
-from fedi.utils import AP_ACCEPT, checked_addresses, signed_get
+from fedi.utils import AP_ACCEPT, checked_addresses, read_capped, signed_get
 from moviebuff.logs import log_evt
 
 AS2_PROFILE = "https://www.w3.org/ns/activitystreams"
@@ -27,6 +27,7 @@ DEFAULT_MAX_PAGES = 3
 DEFAULT_MAX_ITEMS = 60
 MAX_BODY_BYTES = 1024 * 1024
 TIMEOUT_S = 10.0
+BODY_SECONDS = 30.0
 
 
 def _same_host(reference_uri: str, url: str) -> bool:
@@ -78,22 +79,33 @@ def fetch_page(
     }
     try:
         response = signed_get(
-            url, headers=headers, timeout=TIMEOUT_S, addresses=addresses, signer=signer
+            url,
+            headers=headers,
+            timeout=TIMEOUT_S,
+            addresses=addresses,
+            signer=signer,
+            stream=True,
+            within=TIMEOUT_S + BODY_SECONDS,
         )
-    except requests.RequestException as exc:
+        # Streamed, so that the cap is applied as the body is read rather than
+        # after all of it, inflated, is held; and given back whichever way this
+        # block is left.
+        try:
+            if response.status_code != 200 or not _is_activitypub(response):
+                log_evt(
+                    "collection.fetch.rejected",
+                    url=url,
+                    status=response.status_code,
+                    content_type=response.headers.get("Content-Type", ""),
+                )
+                return None
+            body = read_capped(response, MAX_BODY_BYTES, seconds=BODY_SECONDS)
+        finally:
+            response.close()
+    except (requests.RequestException, OSError) as exc:
         log_evt("collection.fetch.error", url=url, error=str(exc))
         return None
 
-    if response.status_code != 200 or not _is_activitypub(response):
-        log_evt(
-            "collection.fetch.rejected",
-            url=url,
-            status=response.status_code,
-            content_type=response.headers.get("Content-Type", ""),
-        )
-        return None
-
-    body = response.content[: MAX_BODY_BYTES + 1]
     if len(body) > MAX_BODY_BYTES:
         log_evt("collection.fetch.too_large", url=url)
         return None

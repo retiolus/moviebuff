@@ -7,12 +7,14 @@ import logging
 import socket
 import time
 import uuid
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from email.utils import formatdate, parsedate_to_datetime
 from urllib.parse import urlencode, urljoin, urlparse, urlunparse
 
 import bleach
 import requests
+import urllib3
 from cryptography.exceptions import InvalidSignature, UnsupportedAlgorithm
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
@@ -378,19 +380,38 @@ def _nodeinfo_href(links) -> str:
     return found.get("2.1") or found.get("2.0", "")
 
 
-def _dialled_get(url: str, *, headers: dict, timeout: float) -> requests.Response:
-    """GET ``url`` at an address it has been checked at, or refuse to ask.
+def _dialled_document(url: str, *, headers: dict, timeout: float):
+    """GET ``url`` at an address it has been checked at, and return the JSON it answers.
 
     The short way to the rule for a caller with no redirects to walk: judge the
     name, then dial what was judged rather than ask the name again on the way
     out (:mod:`moviebuff.dialling`). A url whose addresses cannot all be checked
     is not fetched at all, and says so the way a fetch says anything — by
     raising, so a caller that already handles an unreachable peer handles this.
+
+    Read as every other peer's document is, capped as it is decoded
+    (:func:`read_capped`): a body past the cap raises :class:`ValueError`, as
+    one that is not JSON does.
     """
     addresses = checked_addresses(url)
     if not addresses:
         raise requests.exceptions.InvalidURL(f"Refusing to fetch {url}")
-    return dialling.get(url, addresses, headers=headers, timeout=timeout)
+    response = dialling.get(
+        url,
+        addresses,
+        headers=headers,
+        timeout=timeout,
+        within=timeout + FETCH_BODY_SECONDS,
+        stream=True,
+    )
+    try:
+        response.raise_for_status()
+        body = read_capped(response, FETCH_MAX_BYTES, seconds=FETCH_BODY_SECONDS)
+    finally:
+        response.close()
+    if len(body) > FETCH_MAX_BYTES:
+        raise ValueError(f"{url} answered more than {FETCH_MAX_BYTES} bytes")
+    return json.loads(body)
 
 
 def nodeinfo_of_host(host: str, endpoint: str = "") -> dict:
@@ -414,20 +435,17 @@ def nodeinfo_of_host(host: str, endpoint: str = "") -> dict:
     try:
         if not endpoint:
             well_known = f"https://{host}/.well-known/nodeinfo"
-            resp = _dialled_get(well_known, headers=headers, timeout=3)
-            resp.raise_for_status()
-            endpoint = _nodeinfo_href(resp.json().get("links"))
+            found = _dialled_document(well_known, headers=headers, timeout=3)
+            endpoint = _nodeinfo_href(found.get("links") if isinstance(found, dict) else None)
         if endpoint:
             # The second hop is an address the peer wrote, in its own document or
             # in its actor, and it is the reason this function is on the list of
             # doors out of here. It is checked on its own terms — scheme and
             # every address it resolves to — rather than on the strength of the
             # host that named it.
-            resp = _dialled_get(endpoint, headers=headers, timeout=3)
-            resp.raise_for_status()
-            read = resp.json()
+            read = _dialled_document(endpoint, headers=headers, timeout=3)
             document = read if isinstance(read, dict) else {}
-    except (requests.RequestException, ValueError, KeyError):
+    except (requests.RequestException, ValueError, KeyError, RecursionError):
         document = {}
     cache.set(cache_key, document, MOVIEBUFF_HOST_TTL)
     return document
@@ -472,6 +490,7 @@ def signed_get(
     addresses: list[str] | None = None,
     signer: FediActor | FediInstanceActor | None = None,
     signed: bool = True,
+    within: float | None = None,
     **kwargs,
 ):
     """GET ``url``, signed by ``signer`` or, for nobody in particular, by the server itself.
@@ -487,25 +506,30 @@ def signed_get(
     answers at the moment of dialling — see :mod:`moviebuff.dialling`. Without them
     the name is resolved again by ``requests``, which is all an address this
     server wrote itself needs, and not enough for one out of a payload.
+
+    ``within`` bounds a pinned exchange as a whole, headers and body, in seconds
+    (:func:`moviebuff.dialling.request`).
     """
     headers = dict(headers or {})
     signing = signed and settings.FEDI_SIGNED_FETCH_ENABLED
     if signing:
         signer = signer or FediInstanceActor.current()
         headers.update(build_signed_headers(signer, url, b"", method="get")[0])
-    response = _plain_get(url, headers, timeout, addresses, **kwargs)
+    response = _plain_get(url, headers, timeout, addresses, within, **kwargs)
     if signing and response.status_code == 401 and urlparse(url).query:
         # Some servers check a signature against the path alone, query left off.
         response.close()
         headers.update(build_signed_headers(signer, url, b"", method="get", query=False)[0])
-        response = _plain_get(url, headers, timeout, addresses, **kwargs)
+        response = _plain_get(url, headers, timeout, addresses, within, **kwargs)
     response.signed_by = signer.actor_id if signing else None
     return response
 
 
-def _plain_get(url, headers, timeout, addresses, **kwargs):
+def _plain_get(url, headers, timeout, addresses, within, **kwargs):
     if addresses:
-        return dialling.get(url, addresses, headers=headers, timeout=timeout, **kwargs)
+        return dialling.get(
+            url, addresses, headers=headers, timeout=timeout, within=within, **kwargs
+        )
     return requests.get(url, headers=headers, timeout=timeout, **kwargs)
 
 
@@ -513,6 +537,34 @@ def _plain_get(url, headers, timeout, addresses, **kwargs):
 # as a peer's, so what a fetch may reach and bring back is bounded.
 FETCH_TIMEOUT_S = 5.0
 FETCH_MAX_BYTES = 256 * 1024
+# A timeout bounds each read from the socket, not the body: a peer sending a
+# byte at a time would otherwise hold a worker for as long as it pleased. The
+# whole exchange, headers included, gets the timeout and this on top.
+FETCH_BODY_SECONDS = 20.0
+
+
+def read_capped(response, limit: int, *, seconds: float) -> bytes:
+    """Return the decoded body of a streamed ``response``, up to ``limit + 1`` bytes.
+
+    Decoded as it arrives and only so far, so that a small compressed body is
+    never inflated past what is kept; and read for ``seconds`` at most, which
+    raises :class:`requests.Timeout`. An answer cut short or that does not
+    decode raises a :class:`requests.RequestException` too.
+    """
+    deadline = time.monotonic() + seconds
+    body = bytearray()
+    try:
+        while len(body) <= limit:
+            if time.monotonic() > deadline:
+                raise requests.Timeout(f"The body took more than {seconds} s")
+            chunk = response.raw.read1(limit + 1 - len(body), decode_content=True)
+            if not chunk:
+                break
+            body += chunk
+    except urllib3.exceptions.HTTPError as exc:
+        raise requests.RequestException(str(exc)) from exc
+    return bytes(body)
+
 
 # An actor is fetched on the critical path of verifying an inbound signature, and
 # a peer under load is slower than one serving a note, so this one keeps the
@@ -569,9 +621,13 @@ def _follow_to_the_document(
     split-domain setup works). The hop is still not taken on trust — the new host
     is checked in its own right and dialled at its own addresses, because nothing
     the first host said about the second is worth anything.
+
+    The whole walk, the document's headers and body included, is over within
+    ``timeout`` and ``FETCH_BODY_SECONDS``.
     """
     stayed_with = urlparse(url).hostname
     walked = set()
+    ends = time.monotonic() + timeout + FETCH_BODY_SECONDS
     for _ in range(MAX_REDIRECTS + 1):
         if url in walked:
             raise requests.TooManyRedirects(f"Redirect loop at {url}")
@@ -585,6 +641,7 @@ def _follow_to_the_document(
             addresses=addresses,
             signed=signed,
             signer=signer,
+            within=max(ends - time.monotonic(), 0),
         )
         if response.status_code not in REDIRECT_STATUSES:
             return response, url
@@ -695,7 +752,7 @@ def fetch_ap_object(url: str, *, signer: FediActor | None = None) -> dict | None
             if response.status_code != 200:
                 log_evt("remote.object.failed", target_url=url, status=response.status_code)
                 return None
-            body = response.raw.read(FETCH_MAX_BYTES + 1, decode_content=True)
+            body = read_capped(response, FETCH_MAX_BYTES, seconds=FETCH_BODY_SECONDS)
         finally:
             response.close()
     except (requests.RequestException, OSError) as exc:
@@ -754,9 +811,8 @@ def webfinger_document(host: str, resource: str, *, timeout: float = 10.0) -> tu
     which is what both callers already turn into their own way of saying the
     server could not be asked.
 
-    What comes back is read whole, as it was before this: how much a peer may
-    hand back is a separate question from where it is dialled, and it is open
-    here as it is on every other document this server reads.
+    What comes back is read as every other peer's document is, capped as it is
+    decoded (:func:`read_capped`); a body past the cap is no document.
     """
     url = f"https://{host}/.well-known/webfinger?{urlencode({'resource': resource})}"
     addresses = checked_addresses(url)
@@ -779,12 +835,15 @@ def webfinger_document(host: str, resource: str, *, timeout: float = 10.0) -> tu
     try:
         if status != 200:
             return status, {}
-        try:
-            document = response.json()
-        except ValueError:
-            return status, {}
+        body = read_capped(response, FETCH_MAX_BYTES, seconds=FETCH_BODY_SECONDS)
     finally:
         response.close()
+    if len(body) > FETCH_MAX_BYTES:
+        return status, {}
+    try:
+        document = json.loads(body)
+    except (ValueError, RecursionError):
+        return status, {}
     return status, document if isinstance(document, dict) else {}
 
 
@@ -855,7 +914,7 @@ def fetch_actor(actor_id: str) -> dict:
                     content_type=content_type,
                 )
                 raise HttpSignatureError(f"Not served as an actor: {actor_id}", status=status)
-            body = response.raw.read(FETCH_MAX_BYTES + 1, decode_content=True)
+            body = read_capped(response, FETCH_MAX_BYTES, seconds=FETCH_BODY_SECONDS)
         finally:
             response.close()
     except (requests.RequestException, OSError) as exc:
@@ -1274,7 +1333,37 @@ def _sign(actor, signed_string: str) -> str:
     ).decode()
 
 
-def _dialled_post(url: str, *, body: bytes, headers: dict) -> requests.Response:
+# How long a peer has to take a delivery and say how it went, and how much of what
+# it says is kept. A timeout bounds each read from the socket, not the exchange.
+DELIVERY_TIMEOUT_S = 10
+DELIVERY_SECONDS = DELIVERY_TIMEOUT_S + FETCH_BODY_SECONDS
+REFUSAL_MAX_BYTES = 2048
+REFUSAL_SECONDS = 5.0
+
+
+@dataclass(frozen=True)
+class DeliveryAnswer:
+    """How a peer answered a delivery, and no more of it than is ever read.
+
+    ``text`` says why it refused, in a bounded piece; a peer's answer to a delivery
+    it took is nobody's business here, so that one is never read at all.
+    """
+
+    status_code: int
+    text: str = ""
+
+
+def _refusal(response) -> str:
+    """Return the start of what a peer said refusing a delivery, in what a column stores."""
+    try:
+        said = read_capped(response, REFUSAL_MAX_BYTES, seconds=REFUSAL_SECONDS)
+    except (requests.RequestException, OSError):
+        # The status arrived, and it is what the delivery is judged on.
+        return ""
+    return said[:REFUSAL_MAX_BYTES].decode("utf-8", "replace").replace("\x00", "")
+
+
+def _dialled_post(url: str, *, body: bytes, headers: dict) -> DeliveryAnswer:
     """POST ``body`` to an address ``url`` has been checked at, following nothing.
 
     The delivery door, and the only one of these that writes: what goes through
@@ -1286,26 +1375,37 @@ def _dialled_post(url: str, *, body: bytes, headers: dict) -> requests.Response:
 
     An inbox comes out of a peer's own actor document, which is exactly the kind
     of address that should never be dialled by name.
+
+    Anyone whose server signs a Follow gets answered through here, so what comes
+    back is streamed and the exchange bounded as a whole: read whole, a small
+    compressed answer inflates until the worker is killed, and the message
+    goes back on the queue to kill the next one.
     """
     addresses = checked_addresses(url)
     if not addresses:
         raise requests.exceptions.InvalidURL(f"Refusing to deliver to {url}")
-    return dialling.request(
+    response = dialling.request(
         "POST",
         url,
         addresses=addresses,
         data=body,
         headers=headers,
-        timeout=10,
+        timeout=DELIVERY_TIMEOUT_S,
+        within=DELIVERY_SECONDS,
         allow_redirects=False,
+        stream=True,
     )
+    try:
+        status = response.status_code
+        return DeliveryAnswer(status, "" if 200 <= status < 300 else _refusal(response))
+    finally:
+        response.close()
 
 
 def post_activity(actor, url: str, activity: dict):
     """Send ``activity`` to ``url`` signed as ``actor``.
 
-    Returns the :class:`requests.Response` object so callers can inspect
-    the status code and body.
+    Returns the :class:`DeliveryAnswer`, or ``None`` when no answer came.
     """
     body = json.dumps(activity).encode()
     headers, _ = build_signed_headers(actor, url, body)

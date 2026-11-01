@@ -16,7 +16,7 @@ from fedi.cards import build_card, note_action, note_movie
 from fedi.services.movies import WATCHED, ensure_movie_from_note
 from fedi.services.pieces import mark_in
 from fedi.services.tv import ensure_subject_from_note
-from fedi.tests.fakes import resolving_publicly
+from fedi.tests.fakes import ServedBody, resolving_publicly
 from fedi.utils import AP_ACCEPT, fetch_ap_object
 from movies.models import Movie, MovieAlias
 from tv.models import TvEpisode, TvSeason, TvShow
@@ -192,7 +192,7 @@ class CatalogueFetchTests(TestCase):
             patch("fedi.utils.signed_get") as get,
         ):
             get.return_value.status_code = 200
-            get.return_value.raw.read.return_value = b"{}"
+            get.return_value.raw = ServedBody(b"{}")
             fetch_ap_object(WORK)
 
         asked = get.call_args.kwargs["headers"]["Accept"]

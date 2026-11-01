@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import time
 from datetime import UTC
 from typing import TypedDict
@@ -24,7 +25,14 @@ from fedi.services.profiles import refresh_follower_records
 from fedi.services.readers import reading_again
 from fedi.services.replies import forget_notifications_of
 from fedi.sse import broadcast
-from fedi.utils import checked_addresses, normalize_ap_id, signed_get
+from fedi.utils import (
+    FETCH_BODY_SECONDS,
+    FETCH_MAX_BYTES,
+    checked_addresses,
+    normalize_ap_id,
+    read_capped,
+    signed_get,
+)
 from fedi.views import _sanitize_html
 from moviebuff.logs import log_evt
 
@@ -95,6 +103,10 @@ def _http_get_ap(
     checked on the day they arrived, and this reads them back weeks later: a name
     is only public at the moment somebody looks, and the refresher is the one
     caller that looks a second time.
+
+    Read as every other peer's document is: streamed, capped as it is decoded,
+    and the whole exchange over within ``timeout`` and ``FETCH_BODY_SECONDS``.
+    A body past the cap is no document.
     """
     headers = {
         "Accept": AcceptHeader,
@@ -111,8 +123,23 @@ def _http_get_ap(
         return 0, None, None
 
     try:
-        resp = signed_get(url, headers=headers, timeout=timeout, addresses=addresses, signer=signer)
-    except Exception as exc:  # pragma: no cover
+        resp = signed_get(
+            url,
+            headers=headers,
+            timeout=timeout,
+            addresses=addresses,
+            signer=signer,
+            stream=True,
+            within=timeout + FETCH_BODY_SECONDS,
+        )
+        try:
+            answered = 200 <= resp.status_code < 300
+            body = b""
+            if answered:
+                body = read_capped(resp, FETCH_MAX_BYTES, seconds=FETCH_BODY_SECONDS)
+        finally:
+            resp.close()
+    except Exception as exc:
         log_evt(
             "refresh.http.error",
             level="WARNING",
@@ -121,10 +148,16 @@ def _http_get_ap(
             error_msg=str(exc),
         )
         return 0, None, None
-
+    if not answered:
+        return resp.status_code, None, resp
+    if len(body) > FETCH_MAX_BYTES:
+        log_evt("refresh.http.too_large", level="WARNING", target_url=url)
+        return resp.status_code, None, resp
     try:
-        data = resp.json() if (200 <= resp.status_code < 300) else None
-    except Exception:
+        data = json.loads(body)
+    except (ValueError, RecursionError):
+        # Nested deeper than the parser recurses, a body raises RecursionError.
+        log_evt("refresh.http.unreadable", level="WARNING", target_url=url)
         data = None
     return resp.status_code, data, resp
 

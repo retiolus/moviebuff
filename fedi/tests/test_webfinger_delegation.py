@@ -11,6 +11,7 @@ say "ask over there" can say "ask 127.0.0.1", and this is the one door a strange
 can aim by typing a handle into a search box.
 """
 
+import json
 import socket
 from unittest.mock import Mock, patch
 
@@ -18,7 +19,7 @@ import requests
 from django.test import TestCase, override_settings
 
 from fedi.services.webfinger import ServerUnreachable, discover_actor
-from fedi.tests.fakes import A_PUBLIC_ADDRESS, a_redirect_to
+from fedi.tests.fakes import A_PUBLIC_ADDRESS, ServedBody, a_redirect_to
 from fedi.utils import webfinger_document
 
 ASKED = "peer.example"
@@ -37,9 +38,11 @@ def _a_descriptor():
     jrd = Mock()
     jrd.status_code = 200
     jrd.headers = {}
-    jrd.json.return_value = {
-        "links": [{"rel": "self", "type": "application/activity+json", "href": PEER}]
-    }
+    jrd.raw = ServedBody(
+        json.dumps(
+            {"links": [{"rel": "self", "type": "application/activity+json", "href": PEER}]}
+        ).encode()
+    )
     return jrd
 
 

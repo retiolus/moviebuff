@@ -7,7 +7,7 @@ from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import RequestFactory, TestCase, override_settings
 
-from fedi.tests.fakes import resolving_publicly
+from fedi.tests.fakes import ServedBody, resolving_publicly
 from fedi.utils import advertises_moviebuff, nodeinfo_of_host
 from fedi.views import nodeinfo_2_0, nodeinfo_2_1, nodeinfo_wellknown
 
@@ -159,10 +159,10 @@ class MovieBuffHostTests(TestCase):
         class _Resp:
             def __init__(self, data, status):
                 self.status_code = status
-                self._data = data
+                self.raw = ServedBody(json.dumps(data).encode())
 
-            def json(self):
-                return self._data
+            def close(self):
+                pass
 
             def raise_for_status(self):
                 if self.status_code >= 400:

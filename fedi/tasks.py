@@ -89,6 +89,11 @@ MAX_BACKOFF_S = 30 * 60
 # enough, and the delivery that was in flight is the one nobody hears about.
 KILLED_MEANS_UNDONE = {"acks_late": True, "reject_on_worker_lost": True}
 
+# Well past what the bounded reads and the one delivery of a send can take: what
+# is left to stop is a hang nothing here bounds. Unlike a lost worker, a task past
+# its limit is acknowledged, so it does not come back to hold the next worker.
+SEND_TIME_LIMIT = 5 * 60
+
 # How long a farewell is worth retrying. It carries headers signed once, with a
 # ``Date`` a peer checks and refuses when it is too far in the past, and there is
 # no key left to sign fresh ones with — the account it belonged to is what the
@@ -655,7 +660,7 @@ def process_inbox_activity(self, inbox_activity_id):
         raise self.retry(exc=exc, countdown=next_backoff_s) from exc
 
 
-@shared_task(bind=True, max_retries=MAX_RETRY, **KILLED_MEANS_UNDONE)
+@shared_task(bind=True, max_retries=MAX_RETRY, time_limit=SEND_TIME_LIMIT, **KILLED_MEANS_UNDONE)
 def deliver_activity(self, activity_id, follower_id, delivery_id=None, first_sight=False):
     """Deliver the activity to one follower, and write down how it went.
 
@@ -829,7 +834,7 @@ def deliver_activity(self, activity_id, follower_id, delivery_id=None, first_sig
         return False
 
 
-@shared_task(bind=True, max_retries=MAX_RETRY, **KILLED_MEANS_UNDONE)
+@shared_task(bind=True, max_retries=MAX_RETRY, time_limit=SEND_TIME_LIMIT, **KILLED_MEANS_UNDONE)
 def send_follow(self, following_id):
     """Deliver a recorded ``Follow`` to its target inbox (ActivityPub §7.1).
 
@@ -920,7 +925,7 @@ def _fail_follow(following, trouble):
     return False
 
 
-@shared_task(bind=True, max_retries=MAX_RETRY, **KILLED_MEANS_UNDONE)
+@shared_task(bind=True, max_retries=MAX_RETRY, time_limit=SEND_TIME_LIMIT, **KILLED_MEANS_UNDONE)
 def send_undo_follow(self, actor_id, target_actor_id, follow_ap_id):
     """Deliver an ``Undo`` of a ``Follow`` (ActivityPub §6.10, §7.12).
 
@@ -967,7 +972,7 @@ def send_undo_follow(self, actor_id, target_actor_id, follow_ap_id):
     raise self.retry(countdown=_calc_backoff(self.request.retries + 1))
 
 
-@shared_task(bind=True, max_retries=MAX_RETRY, **KILLED_MEANS_UNDONE)
+@shared_task(bind=True, max_retries=MAX_RETRY, time_limit=SEND_TIME_LIMIT, **KILLED_MEANS_UNDONE)
 def send_to_actor(self, actor_id, target_actor_id, payload):
     """Deliver one activity to one account's inbox, retrying with backoff.
 
@@ -1048,10 +1053,12 @@ def sync_remote_actor_task(self, actor_id, depth=0):
 # belongs here rather than on the page: a note with hundreds of answers costs a
 # bounded amount of other servers' bandwidth however often it is opened.
 REFRESH_SWEEP_LIMIT = getattr(settings, "FEDI_REFRESH_SWEEP_LIMIT", 50)
+# A backstop under a sweep that every read already bounds (half a minute each,
+# see fedi.services.refresher._http_get_ap): no peer holds a worker past it.
 REFRESH_TIME_LIMIT = 30 * 60
 
 
-@shared_task(bind=True, max_retries=2, **KILLED_MEANS_UNDONE)
+@shared_task(bind=True, max_retries=2, time_limit=REFRESH_TIME_LIMIT, **KILLED_MEANS_UNDONE)
 def refresh_due_remotes(self, limit: int = REFRESH_SWEEP_LIMIT):
     """Read again the remote things that have fallen due.
 
@@ -1210,7 +1217,7 @@ def backfill_posts(follower_id, limit: int = 20, max_age_days: int = 90) -> int:
     return delivered
 
 
-@shared_task(bind=True, max_retries=MAX_RETRY, **KILLED_MEANS_UNDONE)
+@shared_task(bind=True, max_retries=MAX_RETRY, time_limit=SEND_TIME_LIMIT, **KILLED_MEANS_UNDONE)
 def deliver_farewell(self, farewell_id):
     """Post one ``Delete`` of an actor to one inbox, after the account has gone.
 

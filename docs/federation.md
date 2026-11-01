@@ -154,7 +154,7 @@ rendering a page.
 
 **An address taken out of a payload is checked before it is dialled**: HTTPS only,
 every address the name resolves to has to be global, redirects refused, the reply
-size-bounded, and a document is only trusted to speak for the address it was
+size-bounded as it is decoded and over within 25 seconds, headers included, and a document is only trusted to speak for the address it was
 fetched from.
 
 ## Who a post is for
@@ -354,7 +354,8 @@ destroyed. A shared inbox stands in for everybody behind it.
 ActivityPub only delivers what is published *after* a follow is accepted, which
 leaves a diary you have just followed looking empty. So when the `Accept` arrives,
 a worker reads the account's outbox once, treating the collection as hostile
-input: at most 3 pages, 60 items, 1 MiB and 10 seconds per page; HTTPS only and
+input: at most 3 pages, 60 items, and 1 MiB per page, capped as it is decoded,
+over within 40 seconds, headers included, and waited on 10 seconds at a time; HTTPS only and
 every page on the host that served the actor; an ActivityStreams content type
 required; `first` then `next`, stopping on a page already read; and an activity
 whose id is not on the author's host is discarded, so an outbox cannot publish

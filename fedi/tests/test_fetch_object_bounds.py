@@ -6,11 +6,18 @@ slash on the end that way — so the walk to a document is the same walk, and so
 are the refusals along it.
 """
 
+import time
 from unittest.mock import patch
 
 from django.test import TestCase, override_settings
 
-from fedi.tests.fakes import a_redirect_to, actor_response, resolving_publicly
+from fedi.tests.fakes import (
+    Dripping,
+    HeaderDrip,
+    a_redirect_to,
+    actor_response,
+    resolving_publicly,
+)
 from fedi.utils import fetch_ap_object
 
 NOTE = "https://peer.example/notes/1"
@@ -45,3 +52,28 @@ class FetchObjectBoundsTests(TestCase):
             get.side_effect = [a_redirect_to(f"/notes/1/{n}") for n in range(10)]
 
             self.assertIsNone(fetch_ap_object(NOTE))
+
+    def test_a_document_sent_a_little_at_a_time_is_given_up(self):
+        clock = Dripping.clock()
+        answer = actor_response({"id": NOTE, "type": "Note"})
+        answer.raw = Dripping(answer.raw, clock)
+
+        with (
+            resolving_publicly(),
+            patch("fedi.utils.dialling.get", return_value=answer),
+            patch("fedi.utils.time", monotonic=clock),
+        ):
+            self.assertIsNone(fetch_ap_object(NOTE))
+
+    @override_settings(FEDI_SIGNED_FETCH_ENABLED=False)
+    def test_a_document_whose_headers_drip_is_given_up_with_its_deadline(self):
+        with (
+            HeaderDrip(seconds=4, body=b'{"id": "x", "type": "Note"}') as peer,
+            patch("fedi.utils.checked_addresses", return_value=["127.0.0.1"]),
+            patch("fedi.utils.FETCH_TIMEOUT_S", 0.5),
+            patch("fedi.utils.FETCH_BODY_SECONDS", 0.5),
+        ):
+            started = time.monotonic()
+            self.assertIsNone(fetch_ap_object(peer.url("/notes/1")))
+
+        self.assertLess(time.monotonic() - started, 3)
