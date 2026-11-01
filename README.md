@@ -256,7 +256,7 @@ peer's post is on a public feed only when its author put it there — the public
 collection in `to`. An unlisted one (public in `cc` only) is read by anyone
 holding its address, under the title it is about and in the thread it belongs
 to, but on no feed of strangers and no tag page, and its page asks search
-engines not to index it.
+engines not to index it, as does its author's page here while it draws it.
 
 Outside the feeds too, what a peer wrote is shown to whoever it was written
 for: a post, an answer, a viewing or a review written for its author's followers

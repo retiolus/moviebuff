@@ -677,12 +677,17 @@ def remote_profile(request, actor_host, username):
         "follow": _remote_follow_panel(request, actor_host, username, actor_id=remote_actor.id),
         "controls": controls,
     }
-    return paged_render(
+    response = paged_render(
         request,
         "fedi/remote_profile.html",
         "moviebuff/partials/activity_feed.html",
         context,
     )
+    # A post its author kept off the timelines is kept out of search engines on
+    # its own page here, and drawn on this one it would be indexed all the same.
+    if any(card["visibility"] != PUBLIC_AUDIENCE for card in activities):
+        response["X-Robots-Tag"] = "noindex"
+    return response
 
 
 def _reading_state(remote_actor):
@@ -2012,8 +2017,14 @@ def _answered_card(obj: dict, reader):
         note,
         movie=Movie.objects.filter(id=movie_id).first() if movie_id else None,
         author=held["author"],
+        visibility=held["visibility"],
         local_url=held["href"] if not is_local_iri(target) else "",
     )
+
+
+def _kept_off(card: dict | None) -> bool:
+    """Whether a card drawn on a page is of a post kept from search engines."""
+    return card is not None and card["visibility"] != PUBLIC_AUDIENCE
 
 
 def remote_note(request, activity_id):
@@ -2096,7 +2107,8 @@ def remote_note(request, activity_id):
     )
     # Kept off the timelines by its author is kept out of search engines too:
     # pages here are numbered in sequence, and counting through them is easy.
-    if not act.listed:
+    # So is the post it answers, drawn above it.
+    if not act.listed or _kept_off(answered_card):
         response["X-Robots-Tag"] = "noindex"
     return response
 
@@ -2171,8 +2183,9 @@ def note_object(request, note_uuid):
 
     response = render(request, "fedi/note.html", context)
     response["Vary"] = "Accept"
-    # Kept off the timelines, or kept to a few, is kept out of search engines.
-    if act.visibility != Visibility.PUBLIC:
+    # Kept off the timelines, or kept to a few, is kept out of search engines,
+    # and so is the post it answers, drawn above it.
+    if act.visibility != Visibility.PUBLIC or _kept_off(context["answered_card"]):
         response["X-Robots-Tag"] = "noindex"
     return response
 

@@ -14,7 +14,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from fedi.answers import ANCESTORS_MAX, absorb_answered_note, answering, chase_answered_note
-from fedi.audience import AS_PUBLIC
+from fedi.audience import AS_PUBLIC, UNLISTED
 from fedi.models import (
     FediActivity,
     FediFollowing,
@@ -150,7 +150,7 @@ class AnsweredPostTests(TestCase):
         """A peer's page passes a generator, and the second walk found it empty."""
         written = self.answer_note(self.own_answer(self.peer_post(tag=gladiator_tag())))
 
-        said = answering((note for note in [written]), reader=None)
+        said = answering((note for note in [written]), reader=self.user)
 
         self.assertEqual(next(iter(said.values()))["title"], "Gladiator (2000)")
 
@@ -220,7 +220,7 @@ class AnsweredPostTests(TestCase):
         )
 
         answer = self.answer_note(self.own_answer(under.ap_id))
-        said = next(iter(answering([answer], reader=None).values()))
+        said = next(iter(answering([answer], reader=self.user).values()))
 
         self.assertEqual(said["author"]["name"], "Someone")
         # Straight to the words answered, not to the top of the thread.
@@ -232,6 +232,20 @@ class AnsweredPostTests(TestCase):
         self.own_answer(self.peer_post())
 
         self.assertNotIn("activity-poster", self.feed())
+
+    def test_an_unlisted_post_of_ours_is_named_only_to_a_signed_in_reader(self):
+        """An answer to it may be mirrored on a page anybody, a search engine too, can open."""
+        answered = self.own_post("<p>Gladiator</p>", tag=gladiator_tag())
+        FediActivity.objects.filter(object_id=answered).update(visibility=UNLISTED)
+        answer = self.answer_note(self.own_answer(answered))
+
+        anyone = next(iter(answering([answer], reader=None).values()))
+        member = next(iter(answering([answer], reader=self.user).values()))
+
+        self.assertEqual(anyone["title"], "")
+        self.assertEqual(anyone["author"]["name"], "alice")
+        self.assertEqual(anyone["href"], answered)
+        self.assertEqual(member["title"], "Gladiator (2000)")
 
     def answer_note(self, note_id):
         """Read back the note an answer was stored as."""

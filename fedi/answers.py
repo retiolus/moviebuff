@@ -32,6 +32,7 @@ from django.contrib.auth.models import AnonymousUser
 
 from moviebuff.logs import log_evt
 
+from .audience import PUBLIC_AUDIENCE
 from .cards import local_author, note_movie, remote_author
 from .models import FediActivity, FediRemoteActivity, FediRemoteActor, FediReply
 from .selectors import posts_held
@@ -116,16 +117,20 @@ def answering(
         ),
         reader=reader,
     )
+    signed_in = bool(getattr(reader, "is_authenticated", False))
     return {
-        note_id: _reference(obj, target, answers.get(target), posts)
+        note_id: _reference(obj, target, answers.get(target), posts, signed_in=signed_in)
         for obj in objs
         if (note_id := obj.get("id")) and (target := wanted.get(note_id))
     }
 
 
-def _reference(obj: dict, target: str, answer, posts: dict) -> dict:
+def _reference(obj: dict, target: str, answer, posts: dict, *, signed_in: bool) -> dict:
     """Return what a card prints above a reply: who was answered, and where."""
     post = posts.get(answer.parent_note_id if answer else target)
+    # A page anybody may open is one a search engine may index, and there a
+    # post its author kept out of search lends the line no title.
+    titled = post and (signed_in or post["visibility"] == PUBLIC_AUDIENCE)
     if answer is not None:
         author = _answer_author(answer)
         # Straight to the words that were answered rather than to the top of a
@@ -138,7 +143,7 @@ def _reference(obj: dict, target: str, answer, posts: dict) -> dict:
         "author": author,
         # Only where the post is held: a title is what a note says it is about,
         # and a note this server has never seen says nothing.
-        "title": note_title(post["note"]) if post else "",
+        "title": note_title(post["note"]) if titled else "",
         "href": f"{post['href']}{anchor}" if post else _elsewhere(target),
         # What is left when there is neither: the reader still learns that the
         # conversation is happening, and on which server.

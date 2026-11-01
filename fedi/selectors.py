@@ -259,6 +259,8 @@ def posts_held(
             "remote_actor__username",
             "remote_actor__display_name",
             "remote_actor__avatar_url",
+            "audience",
+            "listed",
         )
     ):
         held[row["object_id"]] = {
@@ -271,6 +273,7 @@ def posts_held(
             ),
             # A peer's post is read on the page this server minted for it.
             "href": reverse("remote_note", args=[row["id"]]),
+            "visibility": reach_of(row["audience"], listed=row["listed"]),
         }
     ours = FediActivity.objects.filter(
         readable(reader, owner="actor__user"),
@@ -286,6 +289,7 @@ def posts_held(
         "actor__user__username",
         "actor__user__userprofile__display_name",
         "actor__user__userprofile__avatar_url",
+        "visibility",
     ):
         held[row["object_id"]] = {
             "note": (row["payload"] or {}).get("object") or {},
@@ -296,6 +300,7 @@ def posts_held(
             ),
             # A post of ours is at home under its own address.
             "href": row["object_id"],
+            "visibility": row["visibility"],
         }
     return held
 
