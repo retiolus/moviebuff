@@ -1,0 +1,148 @@
+"""Who on this server may moderate it, and the record of what they did.
+
+Roles are Mastodon's: named, ranked by position, each granting a set of
+capabilities. Whoever holds one can only manage the roles ranked below it, and
+only hand out the capabilities it holds, so nobody can raise themselves or
+anybody else above their own station. Superusers stand above every role.
+"""
+
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator
+from django.db import models
+from django.db.models import Q
+from django.db.models.functions import Lower
+from django.utils import timezone
+from django.utils.translation import gettext_lazy as _
+
+ROLE_NAME_MAX_LENGTH = 64
+LOWEST_POSITION = 1
+HIGHEST_POSITION = 999
+
+
+class Capability(models.TextChoices):
+    """What a role lets its holders do; ``ADMINISTRATOR`` stands for all of it."""
+
+    ADMINISTRATOR = "administrator", _("Administrator")
+    VIEW_DASHBOARD = "view_dashboard", _("See what is waiting")
+    VIEW_AUDIT_LOG = "view_audit_log", _("Read the moderation log")
+    MANAGE_REPORTS = "manage_reports", _("Handle reports")
+    MANAGE_USERS = "manage_users", _("Warn, limit, freeze and suspend accounts")
+    DELETE_USER_DATA = "delete_user_data", _("Erase an account and what it posted")
+    MANAGE_APPEALS = "manage_appeals", _("Answer appeals")
+    MANAGE_FEDERATION = "manage_federation", _("Moderate other servers and their accounts")
+    MANAGE_SIGN_UPS = "manage_sign_ups", _("Answer sign-up requests")
+    MANAGE_RULES = "manage_rules", _("Edit the rules and the About page")
+    MANAGE_ANNOUNCEMENTS = "manage_announcements", _("Publish announcements")
+    MANAGE_TAXONOMIES = "manage_taxonomies", _("Hide hashtags")
+    MANAGE_SETTINGS = "manage_settings", _("Change this server's settings")
+    MANAGE_ROLES = "manage_roles", _("Manage roles and who holds them")
+    VIEW_DEVOPS = "view_devops", _("See this server's health")
+
+
+class Role(models.Model):
+    name = models.CharField(max_length=ROLE_NAME_MAX_LENGTH)
+    # Higher outranks lower. A holder manages only the roles strictly below
+    # their own, which is what keeps two administrators from undoing each other.
+    position = models.PositiveSmallIntegerField(
+        validators=[MinValueValidator(LOWEST_POSITION), MaxValueValidator(HIGHEST_POSITION)]
+    )
+    permissions = models.JSONField(default=list, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-position", "name"]
+        constraints = [
+            models.UniqueConstraint(Lower("name"), name="moderation_role_unique_name"),
+            models.CheckConstraint(
+                condition=Q(position__gte=LOWEST_POSITION) & Q(position__lte=HIGHEST_POSITION),
+                name="moderation_role_position_in_range",
+            ),
+        ]
+
+    def __str__(self):
+        return self.name
+
+    def clean(self):
+        unknown = set(self.permissions) - set(Capability.values)
+        if unknown:
+            raise ValidationError({"permissions": _("Unknown permission.")})
+        self.permissions = sorted(set(self.permissions))
+        self.name = self.name.strip()
+        if Role.objects.filter(name__iexact=self.name).exclude(pk=self.pk).exists():
+            raise ValidationError({"name": _("Another role already has that name.")})
+
+    def capabilities(self) -> frozenset[str]:
+        if Capability.ADMINISTRATOR in self.permissions:
+            return frozenset(Capability.values)
+        return frozenset(self.permissions)
+
+
+class StaffMember(models.Model):
+    """A member holding a role; at most one each, as on Mastodon."""
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="staff_membership"
+    )
+    role = models.ForeignKey(Role, on_delete=models.CASCADE, related_name="holders")
+    granted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="staff_roles_granted",
+    )
+    granted_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["user__username"]
+
+    def __str__(self):
+        return f"{self.user} ({self.role})"
+
+
+class ActionKind(models.TextChoices):
+    ROLE_CREATED = "role.created", _("Role created")
+    ROLE_CHANGED = "role.changed", _("Role changed")
+    ROLE_DELETED = "role.deleted", _("Role deleted")
+    ROLE_GRANTED = "role.granted", _("Role given")
+    ROLE_REVOKED = "role.revoked", _("Role taken away")
+
+
+class ModerationAction(models.Model):
+    """One thing a moderator did, written by the service that did it.
+
+    Rows are added and never changed, except by the retention sweep that strips
+    who and what from the old ones. The labels are copies taken at the time, so
+    an entry still reads after its target or its author is gone.
+    """
+
+    Kind = ActionKind
+
+    by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="moderation_actions",
+    )
+    by_label = models.CharField(max_length=150, blank=True)
+    kind = models.CharField(max_length=40, choices=ActionKind.choices)
+    target_label = models.CharField(max_length=255, blank=True)
+    target_ref = models.CharField(max_length=500, blank=True)
+    data = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(default=timezone.now, db_index=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        indexes = [models.Index(fields=["kind", "-created_at"])]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(kind__in=ActionKind.values),
+                name="moderation_action_known_kind",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.created_at:%Y-%m-%d %H:%M} {self.by_label} {self.kind} {self.target_label}"

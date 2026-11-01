@@ -1,0 +1,32 @@
+{% load i18n %}
+{% comment %}One line of the log. Takes `line`, a ModerationAction carrying what
+moderation.views.log reads off it: `by_shown`, `target_shown` and `changes`.
+Names are what was copied at the time, so a line still reads after its author or
+its target is gone; once its retention has passed it has neither, and says so.{% endcomment %}
+<li class="mod-log-line">
+    <time class="mod-log-when text-secondary small" datetime="{{ line.created_at|date:'c' }}">{{ line.created_at|date:"DATETIME_FORMAT" }}</time>
+    <p class="mb-0">
+    {% with by=line.by_shown target=line.target_shown role=line.data.role %}
+    {% if line.kind == "role.created" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> made the role <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "role.changed" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> changed the role <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "role.deleted" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> deleted the role <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "role.granted" and role %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> gave <strong>{{ target }}</strong> the role <strong>{{ role }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "role.granted" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> gave <strong>{{ target }}</strong> a role.{% endblocktranslate %}
+    {% elif line.kind == "role.revoked" and role %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> took the role <strong>{{ role }}</strong> from <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "role.revoked" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> took a role from <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% endif %}
+    {% endwith %}
+    </p>
+    {% if line.changes %}
+    <ul class="small text-secondary mb-0 mod-log-changes">
+        {% for change in line.changes %}<li>{{ change }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+</li>

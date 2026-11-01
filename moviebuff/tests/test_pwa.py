@@ -113,7 +113,13 @@ class ServiceWorkerTests(SimpleTestCase):
 
     def test_worker_never_caches_private_pages(self):
         config = self._config()
-        for path in ("/admin/", reverse("login"), reverse("logout"), reverse("settings")):
+        for path in (
+            "/admin/",
+            reverse("login"),
+            reverse("logout"),
+            reverse("settings"),
+            reverse("moderation_home"),
+        ):
             self.assertIn(path, config["neverCache"])
 
     def test_worker_drops_cached_pages_when_the_session_changes(self):

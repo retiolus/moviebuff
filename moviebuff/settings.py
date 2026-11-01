@@ -154,6 +154,8 @@ INSTALLED_APPS = [
     # After "fedi": what raises a notification lives there, and this reads its
     # models to say who did what.
     "notifications",
+    # After the apps it moderates: it reads their models, and no app imports it.
+    "moderation",
     "moviebuff",
     "django.contrib.admin",
     "django.contrib.auth",
@@ -204,6 +206,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "moviebuff.context_processors.navigation",
+                "moderation.context_processors.moderation",
             ],
         },
     },
@@ -485,7 +488,8 @@ CELERY_TASK_ALWAYS_EAGER = env.bool("CELERY_TASK_ALWAYS_EAGER", default=DJANGO_E
 # sign-ups are a matter of days, so once a day is plenty. The release calendar's
 # dates are the one thing nothing else refetches: a night's pass at a fixed hour
 # (TIME_ZONE, which Celery follows), quiet for TMDB and for readers, and kept
-# even by a beat that lost its schedule file.
+# even by a beat that lost its schedule file. The moderation log forgets by whom
+# and to whom once its lines pass their retention, which a night's pass covers.
 CELERY_BEAT_SCHEDULE = {
     "sweep-farewells": {
         "task": "fedi.tasks.sweep_farewells",
@@ -499,5 +503,9 @@ CELERY_BEAT_SCHEDULE = {
         "task": "moviebuff.tasks.warm_calendar",
         "schedule": crontab(hour=4, minute=37),
         "kwargs": {"limit": 200},
+    },
+    "anonymise-moderation-log": {
+        "task": "moderation.tasks.anonymise_old_moderation_log",
+        "schedule": crontab(hour=4, minute=53),
     },
 }

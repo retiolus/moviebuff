@@ -59,6 +59,7 @@ anything first.
                 <li><span class="dropdown-header fw-semibold">@{{ user.username }}</span></li>
                 <li><hr class="dropdown-divider"></li>
                 <li><a class="dropdown-item" href="{% url 'settings' %}">{% translate "Settings" %}</a></li>
+                {% if MODERATION %}<li><a class="dropdown-item" href="{% url 'moderation_home' %}">{% translate "Moderation" %}</a></li>{% endif %}
                 <li>
                     {# Signing out changes state, so it cannot be a link a prefetcher may follow. #}
                     <form method="post" action="{% url 'logout' %}">

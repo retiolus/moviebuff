@@ -40,6 +40,9 @@ urlpatterns = [
     # typed into another machine and then left there for years: the shorter it
     # is, the fewer ways it is mistyped, and it must never move again.
     path("connections/", include("connections.urls")),
+    # Beside /admin/ rather than inside it: Django's admin is the operator's tool
+    # for this server's tables, this is the staff's for its people and peers.
+    path("moderation/", include("moderation.urls")),
     # The plugin's own repository, which is the address a Jellyfin administrator
     # adds once. Two files and no more: the manifest a server reads, and the
     # archive it names.

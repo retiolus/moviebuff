@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-31 20:01+0100\n"
+"POT-Creation-Date: 2026-11-01 19:16+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -332,6 +332,7 @@ msgstr ""
 
 #: connections/templates/connections/components/connection.html
 #: lists/templates/lists/edit.html
+#: moderation/templates/moderation/role_form.html
 #: movies/templates/movies/components/log_form.html
 #: notifications/templates/notifications/settings_panel.html
 #: tv/templates/tv/components/log_form.html
@@ -1847,7 +1848,7 @@ msgstr "Vous seulement, et les personnes avec qui vous la partagez."
 msgid "Who can see it"
 msgstr "Qui peut la voir"
 
-#: lists/forms.py moviebuff/shelves.py
+#: lists/forms.py moderation/forms.py moviebuff/shelves.py
 msgid "Name"
 msgstr "Nom"
 
@@ -2072,6 +2073,7 @@ msgid "Delete this list? The movies and series stay on the site."
 msgstr "Supprimer cette liste ? Les films et séries restent sur le site."
 
 #: lists/templates/lists/detail.html
+#: moderation/templates/moderation/role_delete.html
 #: moviebuff/templates/moviebuff/partials/activity_menu.html
 #: movies/templates/movies/components/log_history_actions.html
 #: tv/templates/tv/components/log_history_actions.html
@@ -2213,6 +2215,508 @@ msgstr "Ajouté à « %(name)s »."
 #, python-format
 msgid "Taken off “%(name)s”."
 msgstr "Retiré de « %(name)s »."
+
+#: moderation/apps.py moderation/templates/moderation/components/sections.html
+#: moderation/templates/moderation/home.html
+#: moderation/templates/moderation/role_delete.html
+#: moderation/templates/moderation/role_form.html
+#: moviebuff/templates/moviebuff/components/nav.html
+#: users/templates/users/user_profile.html
+msgid "Moderation"
+msgstr "Modération"
+
+#: moderation/forms.py
+msgid "Moderator"
+msgstr "Modérateur"
+
+#: moderation/forms.py
+msgid "Admin"
+msgstr "Admin"
+
+#: moderation/forms.py
+msgid "Rank"
+msgstr "Rang"
+
+#: moderation/forms.py
+msgid "Permissions"
+msgstr "Permissions"
+
+#: moderation/forms.py
+#, python-format
+msgid ""
+"From %(low)d to %(high)d. A higher rank outranks a lower one, and you can "
+"only manage the roles ranked below your own."
+msgstr ""
+"De %(low)d à %(high)d. Un rang plus élevé l’emporte sur un rang plus bas, et "
+"vous ne pouvez gérer que les rôles placés sous le vôtre."
+
+#: moderation/forms.py
+msgid "Member"
+msgstr "Membre"
+
+#: moderation/forms.py
+msgid "A member of this server. A role they already hold is replaced."
+msgstr "Un membre de ce serveur. Le rôle qu’il détient déjà est remplacé."
+
+#: moderation/forms.py
+msgid "Nobody on this server goes by that name."
+msgstr "Personne ne porte ce nom sur ce serveur."
+
+#: moderation/models.py
+msgid "Administrator"
+msgstr "Administrateur"
+
+#: moderation/models.py
+msgid "See what is waiting"
+msgstr "Voir ce qui attend"
+
+#: moderation/models.py
+msgid "Read the moderation log"
+msgstr "Lire le journal de modération"
+
+#: moderation/models.py
+msgid "Handle reports"
+msgstr "Traiter les signalements"
+
+#: moderation/models.py
+msgid "Warn, limit, freeze and suspend accounts"
+msgstr "Avertir, limiter, geler et suspendre des comptes"
+
+#: moderation/models.py
+msgid "Erase an account and what it posted"
+msgstr "Effacer un compte et ce qu’il a publié"
+
+#: moderation/models.py
+msgid "Answer appeals"
+msgstr "Répondre aux appels"
+
+#: moderation/models.py
+msgid "Moderate other servers and their accounts"
+msgstr "Modérer les autres serveurs et leurs comptes"
+
+#: moderation/models.py
+msgid "Answer sign-up requests"
+msgstr "Répondre aux demandes d’inscription"
+
+#: moderation/models.py
+msgid "Edit the rules and the About page"
+msgstr "Modifier les règles et la page À propos"
+
+#: moderation/models.py
+msgid "Publish announcements"
+msgstr "Publier des annonces"
+
+#: moderation/models.py
+msgid "Hide hashtags"
+msgstr "Masquer des hashtags"
+
+#: moderation/models.py
+msgid "Change this server's settings"
+msgstr "Modifier les réglages de ce serveur"
+
+#: moderation/models.py
+msgid "Manage roles and who holds them"
+msgstr "Gérer les rôles et qui les détient"
+
+#: moderation/models.py
+msgid "See this server's health"
+msgstr "Voir l’état de santé de ce serveur"
+
+#: moderation/models.py
+msgid "Unknown permission."
+msgstr "Permission inconnue."
+
+#: moderation/models.py moderation/services/roles.py
+msgid "Another role already has that name."
+msgstr "Un autre rôle porte déjà ce nom."
+
+#: moderation/models.py
+msgid "Role created"
+msgstr "Rôle créé"
+
+#: moderation/models.py
+msgid "Role changed"
+msgstr "Rôle modifié"
+
+#: moderation/models.py
+msgid "Role deleted"
+msgstr "Rôle supprimé"
+
+#: moderation/models.py
+msgid "Role given"
+msgstr "Rôle attribué"
+
+#: moderation/models.py
+msgid "Role taken away"
+msgstr "Rôle retiré"
+
+#: moderation/sections.py moderation/templates/moderation/home.html
+msgid "Waiting"
+msgstr "À traiter"
+
+#: moderation/sections.py moderation/templates/moderation/log.html
+msgctxt "moderation"
+msgid "Log"
+msgstr "Journal"
+
+#: moderation/sections.py moderation/templates/moderation/log.html
+#: moderation/templates/moderation/role_delete.html
+#: moderation/templates/moderation/role_form.html
+#: moderation/templates/moderation/roles.html
+msgid "Roles"
+msgstr "Rôles"
+
+#: moderation/services/roles.py
+msgid "That role no longer exists."
+msgstr "Ce rôle n’existe plus."
+
+#: moderation/services/roles.py
+msgid "You may not manage roles."
+msgstr "Vous ne pouvez pas gérer les rôles."
+
+#: moderation/services/roles.py
+msgid "That is not below your own role."
+msgstr "Ce n’est pas sous votre propre rôle."
+
+#: moderation/services/roles.py
+msgid "That role grants permissions you don't hold."
+msgstr "Ce rôle accorde des permissions que vous n’avez pas."
+
+#: moderation/services/roles.py
+msgid "You may not change your own role."
+msgstr "Vous ne pouvez pas changer votre propre rôle."
+
+#: moderation/services/roles.py
+msgid "A superuser stands above every role."
+msgstr "Un superutilisateur se tient au-dessus de tous les rôles."
+
+#: moderation/services/roles.py
+#, python-format
+msgid "@%(name)s holds the role %(role)s, which you may not change."
+msgstr "@%(name)s détient le rôle %(role)s, que vous ne pouvez pas modifier."
+
+#: moderation/services/roles.py
+msgid "That account is deactivated."
+msgstr "Ce compte est désactivé."
+
+#: moderation/templates/moderation/components/log_line.html
+#, python-format
+msgid "<strong>%(by)s</strong> made the role <strong>%(target)s</strong>."
+msgstr "<strong>%(by)s</strong> a créé le rôle <strong>%(target)s</strong>."
+
+#: moderation/templates/moderation/components/log_line.html
+#, python-format
+msgid "<strong>%(by)s</strong> changed the role <strong>%(target)s</strong>."
+msgstr "<strong>%(by)s</strong> a modifié le rôle <strong>%(target)s</strong>."
+
+#: moderation/templates/moderation/components/log_line.html
+#, python-format
+msgid "<strong>%(by)s</strong> deleted the role <strong>%(target)s</strong>."
+msgstr ""
+"<strong>%(by)s</strong> a supprimé le rôle <strong>%(target)s</strong>."
+
+#: moderation/templates/moderation/components/log_line.html
+#, python-format
+msgid ""
+"<strong>%(by)s</strong> gave <strong>%(target)s</strong> the role "
+"<strong>%(role)s</strong>."
+msgstr ""
+"<strong>%(by)s</strong> a donné le rôle <strong>%(role)s</strong> à "
+"<strong>%(target)s</strong>."
+
+#: moderation/templates/moderation/components/log_line.html
+#, python-format
+msgid "<strong>%(by)s</strong> gave <strong>%(target)s</strong> a role."
+msgstr "<strong>%(by)s</strong> a donné un rôle à <strong>%(target)s</strong>."
+
+#: moderation/templates/moderation/components/log_line.html
+#, python-format
+msgid ""
+"<strong>%(by)s</strong> took the role <strong>%(role)s</strong> from "
+"<strong>%(target)s</strong>."
+msgstr ""
+"<strong>%(by)s</strong> a retiré le rôle <strong>%(role)s</strong> à "
+"<strong>%(target)s</strong>."
+
+#: moderation/templates/moderation/components/log_line.html
+#, python-format
+msgid "<strong>%(by)s</strong> took a role from <strong>%(target)s</strong>."
+msgstr ""
+"<strong>%(by)s</strong> a retiré un rôle à <strong>%(target)s</strong>."
+
+#: moderation/templates/moderation/home.html
+msgid "open report"
+msgid_plural "open reports"
+msgstr[0] "signalement ouvert"
+msgstr[1] "signalements ouverts"
+
+#: moderation/templates/moderation/home.html users/models.py
+msgid "sign-up request"
+msgid_plural "sign-up requests"
+msgstr[0] "demande d’inscription"
+msgstr[1] "demandes d’inscription"
+
+#: moderation/templates/moderation/home.html
+msgid "Open"
+msgstr "Ouvrir"
+
+#: moderation/templates/moderation/home.html
+msgid "Your role handles no queue. The tabs above are what it lets you do."
+msgstr ""
+"Votre rôle ne traite aucune file. Les onglets ci-dessus montrent ce qu’il "
+"vous permet de faire."
+
+#: moderation/templates/moderation/log.html
+msgid "Moderation log"
+msgstr "Journal de modération"
+
+#: moderation/templates/moderation/log.html
+msgid "What"
+msgstr "Quoi"
+
+#: moderation/templates/moderation/log.html
+msgid "Everything"
+msgstr "Tout"
+
+#: moderation/templates/moderation/log.html
+msgid "By"
+msgstr "Par"
+
+#: moderation/templates/moderation/log.html
+#: moviebuff/templates/moviebuff/partials/spoiler_summary.html
+msgid "Show"
+msgstr "Afficher"
+
+#: moderation/templates/moderation/log.html
+msgid "Nothing matches."
+msgstr "Rien ne correspond."
+
+#: moderation/templates/moderation/log.html
+#: notifications/templates/notifications/page.html
+msgid "See everything"
+msgstr "Tout voir"
+
+#: moderation/templates/moderation/log.html
+msgid "Nothing has been done yet."
+msgstr "Rien n’a encore été fait."
+
+#: moderation/templates/moderation/role_delete.html
+#, python-format
+msgid "Delete %(name)s?"
+msgstr "Supprimer %(name)s ?"
+
+#: moderation/templates/moderation/role_delete.html
+#, python-format
+msgid "%(counter)s member holds it and will be left without a role:"
+msgid_plural "%(counter)s members hold it and will be left without a role:"
+msgstr[0] "%(counter)s membre le détient et se retrouvera sans rôle :"
+msgstr[1] "%(counter)s membres le détiennent et se retrouveront sans rôle :"
+
+#: moderation/templates/moderation/role_delete.html
+msgid "Nobody holds it."
+msgstr "Personne ne le détient."
+
+#: moderation/templates/moderation/role_delete.html
+msgid ""
+"This can't be undone: the role would have to be made again, and given again."
+msgstr "C’est définitif : il faudrait recréer le rôle, puis le redonner."
+
+#: moderation/templates/moderation/role_delete.html
+msgid "Delete the role"
+msgstr "Supprimer le rôle"
+
+#: moderation/templates/moderation/role_delete.html
+msgid "Keep it"
+msgstr "Le garder"
+
+#: moderation/templates/moderation/role_form.html
+#: moderation/templates/moderation/roles.html
+msgid "New role"
+msgstr "Nouveau rôle"
+
+#: moderation/templates/moderation/role_form.html
+msgid "Administrator grants every permission, including the ones added later."
+msgstr ""
+"Administrateur accorde toutes les permissions, y compris celles ajoutées "
+"plus tard."
+
+#: moderation/templates/moderation/role_form.html
+msgid "Also carries, and keeps, permissions your role doesn't hold:"
+msgstr "Porte aussi, et garde, des permissions que votre rôle n’a pas :"
+
+#: moderation/templates/moderation/role_form.html
+msgid "Make the role"
+msgstr "Créer le rôle"
+
+#: moderation/templates/moderation/role_form.html
+msgid "Back to the roles"
+msgstr "Retour aux rôles"
+
+#: moderation/templates/moderation/role_form.html
+msgid "Delete this role"
+msgstr "Supprimer ce rôle"
+
+#: moderation/templates/moderation/role_form.html
+msgid "Who holds it"
+msgstr "Qui le détient"
+
+#: moderation/templates/moderation/role_form.html
+#, python-format
+msgid "given by @%(name)s on %(when)s"
+msgstr "donné par @%(name)s le %(when)s"
+
+#: moderation/templates/moderation/role_form.html
+#, python-format
+msgid "given on %(when)s"
+msgstr "donné le %(when)s"
+
+#: moderation/templates/moderation/role_form.html
+msgid "Take it away"
+msgstr "Le retirer"
+
+#: moderation/templates/moderation/role_form.html
+#, python-format
+msgid "from @%(name)s"
+msgstr "à @%(name)s"
+
+#: moderation/templates/moderation/role_form.html
+msgid "Nobody holds it yet."
+msgstr "Personne ne le détient encore."
+
+#: moderation/templates/moderation/role_form.html
+msgid "Give it to"
+msgstr "Le donner à"
+
+#: moderation/templates/moderation/role_form.html
+msgid "Give the role"
+msgstr "Donner le rôle"
+
+#: moderation/templates/moderation/role_form.html
+msgid ""
+"This role grants permissions you don't hold: you can't give it, take it away "
+"or delete it."
+msgstr ""
+"Ce rôle accorde des permissions que vous n’avez pas : vous ne pouvez ni le "
+"donner, ni le retirer, ni le supprimer."
+
+#: moderation/templates/moderation/roles.html
+msgid "Start from Moderator"
+msgstr "Partir de Modérateur"
+
+#: moderation/templates/moderation/roles.html
+msgid "Start from Admin"
+msgstr "Partir d’Admin"
+
+#: moderation/templates/moderation/roles.html
+msgid "Owner"
+msgstr "Propriétaire"
+
+#: moderation/templates/moderation/roles.html
+msgid "Every permission, above every role"
+msgstr "Toutes les permissions, au-dessus de tous les rôles"
+
+#: moderation/templates/moderation/roles.html
+msgid "Nobody"
+msgstr "Personne"
+
+#: moderation/templates/moderation/roles.html
+msgid "Superusers are made from the server's command line, never from here."
+msgstr ""
+"Les superutilisateurs se créent en ligne de commande sur le serveur, jamais "
+"d’ici."
+
+#: moderation/templates/moderation/roles.html
+#, python-format
+msgid "Rank %(rank)s"
+msgstr "Rang %(rank)s"
+
+#: moderation/templates/moderation/roles.html
+#: moviebuff/templates/moviebuff/components/rating_scopes.html
+#, python-format
+msgid "%(counter)s member"
+msgid_plural "%(counter)s members"
+msgstr[0] "%(counter)s membre"
+msgstr[1] "%(counter)s membres"
+
+#: moderation/templates/moderation/roles.html
+msgid "Ranked at or above your own role: you can't change it."
+msgstr ""
+"Placé au niveau de votre rôle ou au-dessus : vous ne pouvez pas le modifier."
+
+#: moderation/templates/moderation/roles.html
+msgid "No role yet."
+msgstr "Aucun rôle pour l’instant."
+
+#: moderation/views/log.py
+#, python-format
+msgid "Name: %(old)s → %(new)s"
+msgstr "Nom : %(old)s → %(new)s"
+
+#: moderation/views/log.py
+#, python-format
+msgid "Rank: %(old)s → %(new)s"
+msgstr "Rang : %(old)s → %(new)s"
+
+#: moderation/views/log.py
+#, python-format
+msgid "Permissions given: %(list)s"
+msgstr "Permissions données : %(list)s"
+
+#: moderation/views/log.py
+#, python-format
+msgid "Permissions taken away: %(list)s"
+msgstr "Permissions retirées : %(list)s"
+
+#: moderation/views/log.py
+#, python-format
+msgid "Rank: %(rank)s"
+msgstr "Rang : %(rank)s"
+
+#: moderation/views/log.py
+#, python-format
+msgid "Permissions: %(list)s"
+msgstr "Permissions : %(list)s"
+
+#: moderation/views/log.py
+#, python-format
+msgid "Held by: %(list)s"
+msgstr "Détenu par : %(list)s"
+
+#: moderation/views/log.py
+msgid "somebody"
+msgstr "quelqu’un"
+
+#: moderation/views/roles.py
+#, python-format
+msgid "Role %(name)s made."
+msgstr "Rôle %(name)s créé."
+
+#: moderation/views/roles.py
+#, python-format
+msgid "Role %(name)s saved."
+msgstr "Rôle %(name)s enregistré."
+
+#: moderation/views/roles.py
+#, python-format
+msgid "Role %(name)s deleted; %(count)d member no longer holds a role."
+msgid_plural "Role %(name)s deleted; %(count)d members no longer hold a role."
+msgstr[0] "Rôle %(name)s supprimé ; %(count)d membre n’a plus de rôle."
+msgstr[1] "Rôle %(name)s supprimé ; %(count)d membres n’ont plus de rôle."
+
+#: moderation/views/roles.py
+#, python-format
+msgid "Role %(name)s deleted."
+msgstr "Rôle %(name)s supprimé."
+
+#: moderation/views/roles.py
+#, python-format
+msgid "@%(name)s now holds the role %(role)s."
+msgstr "@%(name)s détient désormais le rôle %(role)s."
+
+#: moderation/views/roles.py
+#, python-format
+msgid "@%(name)s no longer holds the role %(role)s."
+msgstr "@%(name)s ne détient plus le rôle %(role)s."
 
 #: moviebuff/calendar.py
 msgid "In cinemas"
@@ -2784,13 +3288,6 @@ msgid "Other servers"
 msgstr "Autres serveurs"
 
 #: moviebuff/templates/moviebuff/components/rating_scopes.html
-#, python-format
-msgid "%(counter)s member"
-msgid_plural "%(counter)s members"
-msgstr[0] "%(counter)s membre"
-msgstr[1] "%(counter)s membres"
-
-#: moviebuff/templates/moviebuff/components/rating_scopes.html
 #: users/templates/users/profile_search_results.html
 #, python-format
 msgid "%(counter)s account"
@@ -3154,10 +3651,6 @@ msgstr "Spoiler — vous avez vu jusqu'à la saison %(season)s"
 #: moviebuff/templates/moviebuff/partials/spoiler_summary.html
 msgid "Spoiler — you have not started this series"
 msgstr "Spoiler — vous n'avez pas commencé cette série"
-
-#: moviebuff/templates/moviebuff/partials/spoiler_summary.html
-msgid "Show"
-msgstr "Afficher"
 
 #: moviebuff/templates/moviebuff/partials/spoiler_summary.html
 msgid "Hide"
@@ -3706,10 +4199,6 @@ msgstr "Filtrer les notifications"
 #: notifications/templates/notifications/page.html
 msgid "Nothing of this kind yet."
 msgstr "Rien de ce genre pour l'instant."
-
-#: notifications/templates/notifications/page.html
-msgid "See everything"
-msgstr "Tout voir"
 
 #: notifications/templates/notifications/page.html
 msgid ""
@@ -4281,10 +4770,6 @@ msgstr "pourquoi la personne veut nous rejoindre"
 #: users/models.py
 msgid "asked on"
 msgstr "demandé le"
-
-#: users/models.py
-msgid "sign-up request"
-msgstr "demande d’inscription"
 
 #: users/models.py
 msgid "sign-up requests"

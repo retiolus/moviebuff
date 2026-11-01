@@ -163,6 +163,7 @@ def service_worker(request):
             reverse("register"),
             reverse("settings"),
             reverse("password_change"),
+            reverse("moderation_home"),
             "/.well-known/",
             "/nodeinfo/",
             "/inbox",

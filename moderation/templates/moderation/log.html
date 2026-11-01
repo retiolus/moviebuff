@@ -1,0 +1,46 @@
+{% extends 'moviebuff/base.html' %}
+{% load static i18n %}
+
+{% comment %}
+Every change the staff made, newest first, narrowed by kind or by who made it.
+Old lines keep what was done and when, and say nothing of by whom or to whom
+once their retention has passed (moderation.services.log).
+{% endcomment %}
+
+{% block page_title %}{% translate "Moderation log" %}{% endblock %}
+{% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}
+
+{% block content %}
+{% include 'moderation/components/sections.html' %}
+<div id="tab-panel">
+<h2 class="h5 mb-3">{% translate "Log" context "moderation" %}</h2>
+<form class="row g-2 align-items-end mb-4" method="get" action="{% url 'moderation_log' %}">
+    <div class="col-12 col-sm-5">
+        <label class="form-label" for="log-group">{% translate "What" %}</label>
+        <select class="form-select" id="log-group" name="group">
+            <option value="">{% translate "Everything" %}</option>
+            <option value="roles"{% if group == "roles" %} selected{% endif %}>{% translate "Roles" %}</option>
+        </select>
+    </div>
+    <div class="col-12 col-sm-5">
+        <label class="form-label" for="log-by">{% translate "By" %}</label>
+        <input class="form-control" id="log-by" name="by" value="{{ by }}" placeholder="@name" autocomplete="off">
+    </div>
+    <div class="col-12 col-sm-2 d-grid">
+        <button class="btn btn-outline-secondary" type="submit">{% translate "Show" %}</button>
+    </div>
+</form>
+{% if not lines %}
+<p class="text-secondary">
+    {% if group or by %}
+        {% translate "Nothing matches." %} <a href="{% url 'moderation_log' %}">{% translate "See everything" %}</a>
+    {% else %}
+        {% translate "Nothing has been done yet." %}
+    {% endif %}
+</p>
+{% endif %}
+<ol class="list-unstyled mod-log" data-infinite-list>
+    {% include 'moderation/partials/log_lines.html' %}
+</ol>
+</div>
+{% endblock %}

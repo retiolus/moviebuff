@@ -1,0 +1,85 @@
+/* The moderation area: what is waiting, the log, the roles. Tokens only, so it
+   follows the theme and the dark mode like every other page. */
+
+.mod-waiting {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+    gap: 0.75rem;
+    margin: 0;
+    padding: 0;
+}
+
+.mod-waiting-item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 0.5rem;
+    padding: 1rem;
+    border: 1px solid var(--mb-border);
+    border-radius: var(--mb-radius);
+    background-color: var(--mb-surface);
+}
+
+.mod-waiting-count {
+    font-size: 1.75rem;
+    font-weight: var(--mb-heading-weight);
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+}
+
+.mod-waiting-label {
+    color: var(--mb-ink-muted);
+}
+
+.mod-waiting-link {
+    flex-basis: 100%;
+}
+
+.mod-log,
+.mod-roles,
+.mod-holders {
+    margin: 0;
+    padding: 0;
+}
+
+.mod-log-line,
+.mod-role,
+.mod-holder {
+    padding: 0.75rem 0;
+    border-bottom: 1px solid var(--mb-border);
+}
+
+.mod-log-changes {
+    padding-left: 1.25rem;
+}
+
+.mod-role-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 0.75rem;
+}
+
+.mod-role-name {
+    font-weight: 600;
+}
+
+.mod-holder {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+}
+
+.mod-permissions {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+    gap: 0.25rem 1rem;
+}
+
+/* Level with the field rather than with its help line, which sits below it. */
+@media (min-width: 576px) {
+    .mod-grant-submit {
+        padding-top: 2rem;
+    }
+}

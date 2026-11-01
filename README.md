@@ -177,6 +177,13 @@ ordinary post — it travels, and it stays yours.
   sign-ups an hour at most (see `TRUSTED_PROXIES` in
   [docs/deployment.md](docs/deployment.md), or every visitor is one address), and
   a request nobody answers is dropped after thirty days, its name free again.
+- **A moderation area with roles.** `/moderation/` opens for the staff only —
+  anyone else is answered `404` there — on what is waiting (open reports,
+  sign-up requests), the moderation log and the roles. Roles are Mastodon's:
+  named, ranked, each granting permissions; whoever manages them changes only
+  the roles ranked below their own, and hands out only what they hold.
+  Superusers stand above every role. The log keeps who did what to whom for
+  three years, then only what was done and when.
 - **Light or dark**, chosen per account or following the device, and every
   colour, corner and shadow read from one theme file another look can replace
   — see [docs/theming.md](docs/theming.md).

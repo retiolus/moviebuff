@@ -1,0 +1,35 @@
+{% extends 'moviebuff/base.html' %}
+{% load i18n trail %}
+
+{% block page_title %}{% blocktranslate with name=role.name %}Delete {{ name }}?{% endblocktranslate %}{% endblock %}
+
+{% comment %}Asks before a role goes, which a stray tap should not do: whoever
+holds it is left without one, and nothing gives it back.{% endcomment %}
+
+{% block breadcrumb %}
+{% url 'moderation_home' as home_url %}{% translate "Moderation" as home_label %}
+{% url 'moderation_roles' as roles_url %}{% translate "Roles" as roles_label %}
+{% url 'moderation_role' role.pk as role_url %}{% translate "Delete" as here %}
+{% crumbs home_url home_label roles_url roles_label role_url role.name as ancestors %}
+{% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current=here %}
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+<div class="col-12 col-md-8 col-lg-6">
+<h1 class="h4 mb-3">{% blocktranslate with name=role.name %}Delete {{ name }}?{% endblocktranslate %}</h1>
+{% if holders %}
+<p>{% blocktranslate trimmed count counter=holders|length %}{{ counter }} member holds it and will be left without a role:{% plural %}{{ counter }} members hold it and will be left without a role:{% endblocktranslate %}
+{% for holder in holders %}@{{ holder.user.username }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
+{% else %}
+<p>{% translate "Nobody holds it." %}</p>
+{% endif %}
+<p class="text-secondary">{% translate "This can't be undone: the role would have to be made again, and given again." %}</p>
+<form method="post" action="{% url 'moderation_role_delete' role.pk %}" class="d-grid gap-2 mb-3">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-danger">{% translate "Delete the role" %}</button>
+</form>
+<a class="btn btn-link p-0" href="{% url 'moderation_role' role.pk %}">{% translate "Keep it" %}</a>
+</div>
+</div>
+{% endblock %}
