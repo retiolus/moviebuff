@@ -427,6 +427,18 @@ has a delivery row, and a row with deliveries is not one this looks for — so a
 repeat is a no-op rather than a second copy. `--actor alice` narrows it to one
 member, `--limit` caps the pass.
 
+**A member locked out by two-step sign-in.** Somebody who lost their phone and
+their backup codes cannot sign in, and nothing on the site can turn the second
+step off for them. Be sure who is asking first — the address they signed up with
+was never verified, so it proves nothing on its own — then:
+
+```bash
+venv/bin/python manage.py disable_two_factor <username>
+```
+
+Their password alone signs them in again, and the moderation log records that it
+was done from the command line.
+
 ## 9. Migrating an existing SQLite database to PostgreSQL
 
 Only for an installation that already ran on SQLite. Point `DATABASE_URL` at

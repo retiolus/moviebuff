@@ -2,22 +2,20 @@ from django.contrib.auth import views as auth_views
 from django.urls import path
 from django.views.generic.base import RedirectView
 
-from . import views
-from .forms import LoginForm
+from . import views, views_two_factor
+from .forms import PasswordChangeWithCodeForm
 from .views import logout_view
 
 urlpatterns = [
     path("", views.home, name="home"),
     path("register/", views.register, name="register"),
+    path("login/", views_two_factor.LoginView.as_view(), name="login"),
+    path("login/verify/", views_two_factor.login_verify, name="login_verify"),
     path(
-        "login/",
-        auth_views.LoginView.as_view(
-            template_name="users/login.html",
-            authentication_form=LoginForm,
-        ),
-        name="login",
+        "password_change/",
+        auth_views.PasswordChangeView.as_view(form_class=PasswordChangeWithCodeForm),
+        name="password_change",
     ),
-    path("password_change/", auth_views.PasswordChangeView.as_view(), name="password_change"),
     path(
         "password_change/done/",
         auth_views.PasswordChangeDoneView.as_view(),
@@ -44,6 +42,9 @@ urlpatterns = [
         name="my_films_legacy",
     ),
     path("settings/", views.settings_view, name="settings"),
+    path("settings/two-factor/", views_two_factor.two_factor_enrol, name="two_factor_enrol"),
+    path("settings/two-factor/codes/", views_two_factor.two_factor_codes, name="two_factor_codes"),
+    path("settings/two-factor/off/", views_two_factor.two_factor_off, name="two_factor_off"),
     path("language/", views.set_language, name="set_language"),
     # The one switch a feed carries, next to the feed rather than in Settings:
     # it changes what is on the page being read, and is answered by it.

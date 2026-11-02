@@ -184,6 +184,14 @@ ordinary post — it travels, and it stays yours.
   the roles ranked below their own, and hands out only what they hold.
   Superusers stand above every role. The log keeps who did what to whom for
   three years, then only what was done and when.
+- **Two-step sign-in**, for any member who wants it (Settings › Security): an
+  authenticator app scans a QR code, and ten single-use backup codes are shown
+  once. Signing in then asks for a code after the password, the admin's own
+  sign-in included; so do changing the password, making new backup codes and
+  turning it off. Turning it on signs the account out everywhere else, and a
+  lost phone is undone with `manage.py disable_two_factor`. Django admin keeps
+  a staff member off their own password, name, standing and deletion, which a
+  borrowed session would use to shut the owner out.
 - **Light or dark**, chosen per account or following the device, and every
   colour, corner and shadow read from one theme file another look can replace
   — see [docs/theming.md](docs/theming.md).

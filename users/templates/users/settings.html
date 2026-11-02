@@ -15,6 +15,7 @@
   <li class="nav-item"><a class="nav-link{% if tab == 'connections' %} active{% endif %}" href="?tab=connections"{% if tab == 'connections' %} aria-current="page"{% endif %}>{% translate "Connections" %}</a></li>
   <li class="nav-item"><a class="nav-link{% if tab == 'privacy' %} active{% endif %}" href="?tab=privacy"{% if tab == 'privacy' %} aria-current="page"{% endif %}>{% translate "Privacy" %}</a></li>
   <li class="nav-item"><a class="nav-link{% if tab == 'blocks' %} active{% endif %}" href="?tab=blocks"{% if tab == 'blocks' %} aria-current="page"{% endif %}>{% translate "Blocked and muted" %}</a></li>
+  <li class="nav-item"><a class="nav-link{% if tab == 'security' %} active{% endif %}" href="?tab=security"{% if tab == 'security' %} aria-current="page"{% endif %}>{% translate "Security" %}</a></li>
 </ul>
 
 <div class="col-lg-7" id="tab-panel">
@@ -174,6 +175,9 @@
 
 {% elif tab == 'blocks' %}
 {% include 'fedi/components/kept_apart_panel.html' %}
+
+{% elif tab == 'security' %}
+{% include 'users/components/security_panel.html' %}
 
 {% else %}
 {% url 'settings' as settings_url %}

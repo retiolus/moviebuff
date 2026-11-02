@@ -5,6 +5,7 @@ from django.conf import settings
 from django.db import models
 from django.db.models.signals import post_save, pre_delete
 from django.dispatch import receiver
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from fedi.audience import visibility_field
@@ -63,6 +64,26 @@ class SignUpRequest(models.Model):
 
     def __str__(self) -> str:
         return self.username
+
+
+class WrongAppCode(models.Model):
+    """One wrong code from a member's authenticator app, kept for a day.
+
+    In the database rather than in a cache, because what it limits is guessing:
+    a count a cache can drop to make room is a limit an attacker can make it drop.
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="wrong_app_codes"
+    )
+    at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-at"]
+        indexes = [models.Index(fields=["user", "at"])]
+
+    def __str__(self) -> str:
+        return f"{self.user} {self.at:%Y-%m-%d %H:%M}"
 
 
 class UserProfile(models.Model):

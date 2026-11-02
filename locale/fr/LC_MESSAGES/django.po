@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-01 19:16+0100\n"
+"POT-Creation-Date: 2026-11-02 22:37+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -1213,6 +1213,7 @@ msgstr "Envoyer le signalement"
 #: tv/templates/tv/components/log_form.html
 #: tv/templates/tv/components/mark_watched_form.html
 #: users/templates/registration/password_change_form.html
+#: users/templates/users/components/two_factor_fields.html
 msgid "Cancel"
 msgstr "Annuler"
 
@@ -1796,6 +1797,7 @@ msgstr "Importer ce qui est coché"
 
 #: imports/templates/imports/review.html
 #: moviebuff/templates/moviebuff/pwa/prompts.html
+#: users/templates/users/two_factor_enrol.html
 msgid "Not now"
 msgstr "Pas maintenant"
 
@@ -2350,6 +2352,10 @@ msgstr "Rôle attribué"
 msgid "Role taken away"
 msgstr "Rôle retiré"
 
+#: moderation/models.py
+msgid "Two-step sign-in turned off"
+msgstr "Connexion en deux étapes désactivée"
+
 #: moderation/sections.py moderation/templates/moderation/home.html
 msgid "Waiting"
 msgstr "À traiter"
@@ -2444,6 +2450,24 @@ msgid "<strong>%(by)s</strong> took a role from <strong>%(target)s</strong>."
 msgstr ""
 "<strong>%(by)s</strong> a retiré un rôle à <strong>%(target)s</strong>."
 
+#: moderation/templates/moderation/components/log_line.html
+#, python-format
+msgid ""
+"Two-step sign-in was turned off for <strong>%(target)s</strong>, from the "
+"server's command line."
+msgstr ""
+"La connexion en deux étapes a été désactivée pour <strong>%(target)s</"
+"strong>, depuis la ligne de commande du serveur."
+
+#: moderation/templates/moderation/components/log_line.html
+#, python-format
+msgid ""
+"<strong>%(by)s</strong> turned off two-step sign-in for <strong>%(target)s</"
+"strong>."
+msgstr ""
+"<strong>%(by)s</strong> a désactivé la connexion en deux étapes pour "
+"<strong>%(target)s</strong>."
+
 #: moderation/templates/moderation/home.html
 msgid "open report"
 msgid_plural "open reports"
@@ -2477,6 +2501,11 @@ msgstr "Quoi"
 #: moderation/templates/moderation/log.html
 msgid "Everything"
 msgstr "Tout"
+
+#: moderation/templates/moderation/log.html
+#: moviebuff/templates/moviebuff/search_results.html
+msgid "Accounts"
+msgstr "Comptes"
 
 #: moderation/templates/moderation/log.html
 msgid "By"
@@ -3229,6 +3258,7 @@ msgstr "Votre compte"
 
 #: moviebuff/templates/moviebuff/components/nav.html
 #: users/templates/registration/password_change_form.html
+#: users/templates/users/components/two_factor_crumbs.html
 #: users/templates/users/settings.html users/templates/users/user_profile.html
 msgid "Settings"
 msgstr "Paramètres"
@@ -3827,10 +3857,6 @@ msgstr "Tous"
 #: moviebuff/templates/moviebuff/search_results.html
 msgid "Movies"
 msgstr "Films"
-
-#: moviebuff/templates/moviebuff/search_results.html
-msgid "Accounts"
-msgstr "Comptes"
 
 #: moviebuff/templates/moviebuff/search_results.html
 msgid "Look for every account instead"
@@ -4743,6 +4769,30 @@ msgstr "Un modérateur le lit avant d'accepter votre compte."
 msgid "Your account is waiting for a moderator to accept it."
 msgstr "Votre compte attend qu'un modérateur l'accepte."
 
+#: users/forms.py
+msgid "Your password"
+msgstr "Votre mot de passe"
+
+#: users/forms.py
+msgid "Code"
+msgstr "Code"
+
+#: users/forms.py
+msgid "That is not your password."
+msgstr "Ce n’est pas votre mot de passe."
+
+#: users/forms.py
+msgid "Code from the app"
+msgstr "Code de l’application"
+
+#: users/forms.py
+msgid "Code from the app, or a backup code"
+msgstr "Code de l’application, ou code de secours"
+
+#: users/forms.py users/views_two_factor.py
+msgid "Too many tries. Wait a few minutes and try again."
+msgstr "Trop d’essais. Attendez quelques minutes et réessayez."
+
 #: users/models.py
 msgid "Follow my device"
 msgstr "Suivre mon appareil"
@@ -4792,6 +4842,7 @@ msgid "Change your password"
 msgstr "Changer votre mot de passe"
 
 #: users/templates/registration/password_change_form.html
+#: users/templates/users/components/security_panel.html
 msgid "Password"
 msgstr "Mot de passe"
 
@@ -4814,6 +4865,72 @@ msgid "%(counter)s more"
 msgid_plural "%(counter)s more"
 msgstr[0] "%(counter)s de plus"
 msgstr[1] "%(counter)s de plus"
+
+#: users/templates/users/components/security_panel.html
+#: users/templates/users/settings.html
+msgid "Change password"
+msgstr "Changer le mot de passe"
+
+#: users/templates/users/components/security_panel.html
+#: users/templates/users/login_verify.html
+msgid "Two-step sign-in"
+msgstr "Connexion en deux étapes"
+
+#: users/templates/users/components/security_panel.html
+msgid "On"
+msgstr "Activée"
+
+#: users/templates/users/components/security_panel.html
+msgid ""
+"Signing in asks for your password, then for a code from your authenticator "
+"app or one of your backup codes."
+msgstr ""
+"La connexion demande votre mot de passe, puis un code de votre application "
+"d’authentification ou l’un de vos codes de secours."
+
+#: users/templates/users/components/security_panel.html
+#, python-format
+msgid "%(counter)s backup code left."
+msgid_plural "%(counter)s backup codes left."
+msgstr[0] "%(counter)s code de secours restant."
+msgstr[1] "%(counter)s codes de secours restants."
+
+#: users/templates/users/components/security_panel.html
+#: users/templates/users/two_factor_renew.html
+msgid "Make new backup codes"
+msgstr "Créer de nouveaux codes de secours"
+
+#: users/templates/users/components/security_panel.html
+#: users/templates/users/two_factor_off.html
+msgid "Turn off"
+msgstr "Désactiver"
+
+#: users/templates/users/components/security_panel.html
+msgid "Off"
+msgstr "Désactivée"
+
+#: users/templates/users/components/security_panel.html
+msgid ""
+"Your password alone signs you in. With two-step sign-in, somebody who learns "
+"it still can't get in without your phone."
+msgstr ""
+"Votre mot de passe suffit à vous connecter. Avec la connexion en deux "
+"étapes, quelqu’un qui l’apprendrait ne pourrait toujours pas entrer sans "
+"votre téléphone."
+
+#: users/templates/users/components/security_panel.html
+#: users/templates/users/two_factor_enrol.html
+msgid "Turn on two-step sign-in"
+msgstr "Activer la connexion en deux étapes"
+
+#: users/templates/users/components/two_factor_crumbs.html
+#: users/templates/users/settings.html
+msgid "Security"
+msgstr "Sécurité"
+
+#: users/templates/users/components/two_factor_fields.html
+msgid "Continue"
+msgstr "Continuer"
 
 #: users/templates/users/home.html
 msgid "Welcome to MovieBuff"
@@ -4906,6 +5023,26 @@ msgstr "Pas encore de compte ?"
 #: users/templates/users/login.html
 msgid "Create one"
 msgstr "En créer un"
+
+#: users/templates/users/login_verify.html
+msgid ""
+"Enter the six-digit code your authenticator app shows for this account, or "
+"one of your backup codes."
+msgstr ""
+"Saisissez le code à six chiffres que votre application d’authentification "
+"affiche pour ce compte, ou l’un de vos codes de secours."
+
+#: users/templates/users/login_verify.html
+msgid "Sign in"
+msgstr "Se connecter"
+
+#: users/templates/users/login_verify.html
+msgid ""
+"Lost your phone and your backup codes? Ask whoever runs this server to turn "
+"two-step sign-in off for your account."
+msgstr ""
+"Téléphone et codes de secours perdus ? Demandez à qui gère ce serveur de "
+"désactiver la connexion en deux étapes pour votre compte."
 
 #: users/templates/users/profile_search_results.html
 #, python-format
@@ -5078,10 +5215,6 @@ msgstr ""
 "regarder."
 
 #: users/templates/users/settings.html
-msgid "Change password"
-msgstr "Changer le mot de passe"
-
-#: users/templates/users/settings.html
 msgid "Post what I do to the Fediverse"
 msgstr "Publier ce que je fais sur le Fediverse"
 
@@ -5189,6 +5322,97 @@ msgstr ""
 "dans Fédération. Ce que vous avez déjà regardé, noté, critiqué ou ajouté "
 "garde le sien."
 
+#: users/templates/users/two_factor_codes.html
+msgid "Your backup codes"
+msgstr "Vos codes de secours"
+
+#: users/templates/users/two_factor_codes.html
+#: users/templates/users/two_factor_renew.html
+msgid "Backup codes"
+msgstr "Codes de secours"
+
+#: users/templates/users/two_factor_codes.html
+msgid ""
+"Each one signs you in once in place of a code from your app, if you lose "
+"your phone. Keep them somewhere safe — a password manager, or on paper."
+msgstr ""
+"Chacun vous connecte une fois à la place d’un code de l’application, si vous "
+"perdez votre téléphone. Gardez-les en lieu sûr : un gestionnaire de mots de "
+"passe, ou sur papier."
+
+#: users/templates/users/two_factor_codes.html
+msgid ""
+"They are shown only now. Leaving this page without them means making new "
+"ones."
+msgstr ""
+"Ils ne sont affichés que maintenant. Quitter cette page sans les noter "
+"oblige à en créer de nouveaux."
+
+#: users/templates/users/two_factor_codes.html
+msgid "I have kept them"
+msgstr "Je les ai notés"
+
+#: users/templates/users/two_factor_enrol.html
+msgid "Turn on"
+msgstr "Activer"
+
+#: users/templates/users/two_factor_enrol.html
+msgid ""
+"Open an authenticator app on your phone — Aegis, FreeOTP, Google "
+"Authenticator, 1Password… — and add an account with this QR code."
+msgstr ""
+"Ouvrez une application d’authentification sur votre téléphone (Aegis, "
+"FreeOTP, Google Authenticator, 1Password…) et ajoutez un compte avec ce QR "
+"code."
+
+#: users/templates/users/two_factor_enrol.html
+msgid "QR code holding the secret"
+msgstr "QR code contenant le secret"
+
+#: users/templates/users/two_factor_enrol.html
+msgid "On this phone?"
+msgstr "Sur ce téléphone ?"
+
+#: users/templates/users/two_factor_enrol.html
+msgid "Open it in your app"
+msgstr "L’ouvrir dans votre application"
+
+#: users/templates/users/two_factor_enrol.html
+msgid "Or type this key in by hand:"
+msgstr "Ou saisissez cette clé à la main :"
+
+#: users/templates/users/two_factor_enrol.html
+#, python-format
+msgid ""
+"Type your password and the six-digit code the app now shows under %(issuer)s."
+msgstr ""
+"Saisissez votre mot de passe et le code à six chiffres que l’application "
+"affiche maintenant sous %(issuer)s."
+
+#: users/templates/users/two_factor_off.html
+msgid "Turn off two-step sign-in"
+msgstr "Désactiver la connexion en deux étapes"
+
+#: users/templates/users/two_factor_off.html
+msgid ""
+"Your password alone will sign you in again, and your backup codes stop "
+"working. You can turn it back on at any time, with a new secret."
+msgstr ""
+"Votre mot de passe suffira de nouveau à vous connecter, et vos codes de "
+"secours cesseront de fonctionner. Vous pourrez la réactiver à tout moment, "
+"avec un nouveau secret."
+
+#: users/templates/users/two_factor_renew.html
+msgid ""
+"Your current backup codes stop working, used or not, and ten new ones are "
+"shown once. To be sure it is you, give your password and a code from your "
+"app, or one of your backup codes."
+msgstr ""
+"Vos codes de secours actuels cessent de fonctionner, utilisés ou non, et dix "
+"nouveaux sont affichés une seule fois. Pour s’assurer que c’est bien vous, "
+"donnez votre mot de passe et un code de votre application, ou l’un de vos "
+"codes de secours."
+
 #: users/templates/users/user_profile.html
 msgid "Nothing logged yet."
 msgstr "Rien d’enregistré pour l’instant."
@@ -5278,6 +5502,38 @@ msgstr "Rien dans votre liste à voir."
 msgid "@%(name)s has nothing on their watchlist."
 msgstr "@%(name)s n’a rien dans sa liste à voir."
 
+#: users/two_factor.py
+msgid ""
+"Too many wrong codes from the app in the last day. Use one of your backup "
+"codes, or try again tomorrow."
+msgstr ""
+"Trop de codes erronés de l’application ces dernières 24 heures. Utilisez "
+"l’un de vos codes de secours, ou réessayez demain."
+
+#: users/two_factor.py
+msgid "That code is not right, or was already used."
+msgstr "Ce code n’est pas bon, ou il a déjà servi."
+
+#: users/two_factor.py
+msgid ""
+"Too soon after a wrong code. Wait a few seconds, then type the code again."
+msgstr ""
+"Trop tôt après un code erroné. Attendez quelques secondes, puis saisissez le "
+"code de nouveau."
+
+#: users/two_factor.py
+#, python-format
+msgid ""
+"Too many wrong codes. Wait %(minutes)d minute, then type the code again."
+msgid_plural ""
+"Too many wrong codes. Wait %(minutes)d minutes, then type the code again."
+msgstr[0] ""
+"Trop de codes erronés. Attendez %(minutes)d minute, puis saisissez le code "
+"de nouveau."
+msgstr[1] ""
+"Trop de codes erronés. Attendez %(minutes)d minutes, puis saisissez le code "
+"de nouveau."
+
 #: users/views.py
 msgid "That is a lot of sign-ups from one place in an hour. Try again later."
 msgstr ""
@@ -5312,3 +5568,56 @@ msgid "%(count)d follow request accepted."
 msgid_plural "%(count)d follow requests accepted."
 msgstr[0] "%(count)d demande d'abonnement acceptée."
 msgstr[1] "%(count)d demandes d'abonnement acceptées."
+
+#: users/views_two_factor.py
+msgid "Sign in again: the code was not given in time."
+msgstr "Reconnectez-vous : le code n’a pas été saisi à temps."
+
+#: users/views_two_factor.py
+msgid "Too many codes were tried. Wait a few minutes, then sign in again."
+msgstr ""
+"Trop de codes ont été essayés. Attendez quelques minutes, puis reconnectez-"
+"vous."
+
+#: users/views_two_factor.py
+#, python-format
+msgid "You signed in with a backup code; %(count)d is left."
+msgid_plural "You signed in with a backup code; %(count)d are left."
+msgstr[0] ""
+"Vous vous êtes connecté avec un code de secours ; il en reste %(count)d."
+msgstr[1] ""
+"Vous vous êtes connecté avec un code de secours ; il en reste %(count)d."
+
+#: users/views_two_factor.py
+msgid "Make new ones now, in Settings › Security."
+msgstr "Créez-en de nouveaux dès maintenant, dans Paramètres › Sécurité."
+
+#: users/views_two_factor.py
+msgid "Make new ones in Settings › Security when they run low."
+msgstr ""
+"Créez-en de nouveaux dans Paramètres › Sécurité quand il en restera peu."
+
+#: users/views_two_factor.py
+msgid "Too many codes were tried. Wait a few minutes and try again."
+msgstr "Trop de codes ont été essayés. Attendez quelques minutes et réessayez."
+
+#: users/views_two_factor.py
+msgid "Two-step sign-in is on. You were signed out everywhere else."
+msgstr ""
+"La connexion en deux étapes est activée. Vous avez été déconnecté partout "
+"ailleurs."
+
+#: users/views_two_factor.py
+msgid ""
+"That code is not right. Check the time on your phone, then try the next one."
+msgstr ""
+"Ce code n’est pas bon. Vérifiez l’heure de votre téléphone, puis essayez le "
+"code suivant."
+
+#: users/views_two_factor.py
+msgid "New backup codes made; the old ones no longer work."
+msgstr "Nouveaux codes de secours créés ; les anciens ne fonctionnent plus."
+
+#: users/views_two_factor.py
+msgid "Two-step sign-in is off."
+msgstr "La connexion en deux étapes est désactivée."

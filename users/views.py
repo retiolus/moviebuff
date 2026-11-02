@@ -85,6 +85,7 @@ from tv.selectors import watched_shows, watching_shows, watchlist_shows
 from .forms import DefaultVisibilityForm, ProfileForm, RegisterForm
 from .models import Appearance, UserProfile, get_or_create_profile
 from .services import ask_to_join
+from .views_two_factor import security_panel
 
 
 def home(request):
@@ -752,6 +753,7 @@ SETTINGS_TABS = (
     "connections",
     "privacy",
     "blocks",
+    "security",
 )
 
 
@@ -976,6 +978,8 @@ def settings_view(request):
         from fedi.views_blocks import panel
 
         context.update(panel(request.user))
+    elif tab == "security":
+        context.update(security_panel(request.user))
     return render(request, "users/settings.html", context)
 
 

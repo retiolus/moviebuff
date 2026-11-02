@@ -30,6 +30,7 @@ def waiting_for(user) -> list[dict]:
 # The groups the log can be narrowed to, each the kinds it covers.
 LOG_GROUPS = {
     "roles": [kind for kind in ModerationAction.Kind.values if kind.startswith("role.")],
+    "accounts": [kind for kind in ModerationAction.Kind.values if kind.startswith("account.")],
 }
 
 

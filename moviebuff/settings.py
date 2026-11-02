@@ -144,6 +144,12 @@ else:
 # Application definition
 
 INSTALLED_APPS = [
+    # Two-step sign-in, optional for every member: an authenticator app's codes
+    # and single-use backup codes (users.two_factor). Ahead of "users", whose
+    # admin takes back the device panels these register.
+    "django_otp",
+    "django_otp.plugins.otp_totp",
+    "django_otp.plugins.otp_static",
     "users",
     "movies",
     "fedi",
@@ -414,6 +420,9 @@ parsed_domain = urlparse(ACTIVITYPUB_DOMAIN)
 if parsed_domain.scheme != "https" or not parsed_domain.netloc:
     raise ImproperlyConfigured("ACTIVITYPUB_DOMAIN must be an https URL")
 ACTIVITYPUB_DOMAIN = urlunparse(("https", parsed_domain.netloc, "", "", "", ""))
+# What an authenticator app files a member's codes under: this server's name,
+# so that two MovieBuff accounts on two servers are not told apart by guesswork.
+OTP_TOTP_ISSUER = parsed_domain.hostname
 # Default User-Agent for ActivityPub outbound requests
 # Use a simple, consistent product token by default.
 ACTIVITYPUB_USER_AGENT = env("ACTIVITYPUB_USER_AGENT", default="MovieBuff")

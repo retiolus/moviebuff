@@ -126,6 +126,7 @@ class ServiceWorkerTests(SimpleTestCase):
         config = self._config()
         self.assertIn(reverse("login"), config["sessionBoundary"])
         self.assertIn(reverse("logout"), config["sessionBoundary"])
+        self.assertIn(reverse("login_verify"), config["sessionBoundary"])
 
     def test_worker_keeps_pages_across_releases(self):
         config = self._config()

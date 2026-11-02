@@ -1,0 +1,16 @@
+{% extends 'moviebuff/base.html' %}
+{% load i18n %}
+
+{% block page_title %}{% translate "Make new backup codes" %}{% endblock %}
+
+{% block breadcrumb %}{% translate "Backup codes" as here %}{% include 'users/components/two_factor_crumbs.html' %}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+<div class="col-12 col-md-8 col-lg-6">
+<h1 class="h4 mb-3">{% translate "Make new backup codes" %}</h1>
+<p>{% translate "Your current backup codes stop working, used or not, and ten new ones are shown once. To be sure it is you, give your password and a code from your app, or one of your backup codes." %}</p>
+{% include 'users/components/two_factor_fields.html' %}
+</div>
+</div>
+{% endblock %}

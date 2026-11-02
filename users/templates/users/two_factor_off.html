@@ -1,0 +1,17 @@
+{% extends 'moviebuff/base.html' %}
+{% load i18n %}
+
+{% block page_title %}{% translate "Turn off two-step sign-in" %}{% endblock %}
+
+{% block breadcrumb %}{% translate "Turn off" as here %}{% include 'users/components/two_factor_crumbs.html' %}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+<div class="col-12 col-md-8 col-lg-6">
+<h1 class="h4 mb-3">{% translate "Turn off two-step sign-in" %}</h1>
+<p>{% translate "Your password alone will sign you in again, and your backup codes stop working. You can turn it back on at any time, with a new secret." %}</p>
+{% translate "Turn off" as submit_label %}
+{% include 'users/components/two_factor_fields.html' with danger=True %}
+</div>
+</div>
+{% endblock %}

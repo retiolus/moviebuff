@@ -1,0 +1,17 @@
+{% load i18n %}{% comment %}The form of the pages that ask for the password, and
+for a code when `form` has one. Takes form, and optionally submit_label and danger.{% endcomment %}
+{% if form.non_field_errors %}<div class="alert alert-danger" role="alert">{% for err in form.non_field_errors %}{{ err }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</div>{% endif %}
+<form method="post" novalidate>
+  {% csrf_token %}
+  {% for field in form %}
+  <div class="mb-3">
+    <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+    {{ field }}
+    {% if field.errors %}<div id="{{ field.auto_id }}_error">{% for err in field.errors %}<div class="invalid-feedback d-block">{{ err }}</div>{% endfor %}</div>{% endif %}
+  </div>
+  {% endfor %}
+  <div class="d-flex flex-wrap gap-2">
+    <button class="btn {% if danger %}btn-danger{% else %}btn-primary{% endif %}" type="submit">{% firstof submit_label _("Continue") %}</button>
+    <a class="btn btn-link" href="{% url 'settings' %}?tab=security">{% translate "Cancel" %}</a>
+  </div>
+</form>

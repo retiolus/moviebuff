@@ -1,6 +1,12 @@
 from django.contrib import admin, messages
+from django.contrib.admin.utils import unquote
+from django.contrib.auth import admin as auth_admin
+from django.contrib.auth import get_user_model
+from django.shortcuts import redirect
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
+from django_otp.plugins.otp_static.models import StaticDevice
+from django_otp.plugins.otp_totp.models import TOTPDevice
 
 from .models import SignUpRequest, UserProfile
 from .services import NameTaken, accept, turn_down
@@ -74,3 +80,52 @@ class SignUpRequestAdmin(admin.ModelAdmin):
 
     def has_add_permission(self, request):
         return False
+
+
+# The devices hold the secret behind every code a member's app shows, and their
+# backup codes in clear; neither is anybody's to read here. Turning a member's
+# second step off is `manage.py disable_two_factor`, which the log records.
+for _device in (TOTPDevice, StaticDevice):
+    if admin.site.is_registered(_device):
+        admin.site.unregister(_device)
+
+
+class OwnAccountGuardedUserAdmin(auth_admin.UserAdmin):
+    """Django's user admin, minus what it lets anybody do to their own account.
+
+    A staff session that somebody else got hold of could otherwise set the
+    account's password with neither the old one nor a code, rename it, switch it
+    off or delete it — each of them shuts the owner out. The password goes
+    through the site's own form, which asks for both; the rest stays as it is.
+    The account is found the way the admin finds it, so no other spelling of
+    the same id slips past.
+    """
+
+    own_fixed_fields = ("username", "is_active", "is_staff", "is_superuser")
+
+    def _is_own(self, request, object_id) -> bool:
+        target = self.get_object(request, unquote(str(object_id)))
+        return target is not None and target.pk == request.user.pk
+
+    def user_change_password(self, request, id, form_url=""):
+        if self._is_own(request, id):
+            return redirect("password_change")
+        return super().user_change_password(request, id, form_url)
+
+    def get_readonly_fields(self, request, obj=None):
+        fields = tuple(super().get_readonly_fields(request, obj))
+        if obj is not None and obj.pk == request.user.pk:
+            return fields + self.own_fixed_fields
+        return fields
+
+    def has_delete_permission(self, request, obj=None):
+        if obj is not None and obj.pk == request.user.pk:
+            return False
+        return super().has_delete_permission(request, obj)
+
+
+# Imported first so that its registration of the user model is already made
+# when it is replaced here: autodiscovery reaches this app before django.contrib.auth.
+if admin.site.is_registered(get_user_model()):
+    admin.site.unregister(get_user_model())
+admin.site.register(get_user_model(), OwnAccountGuardedUserAdmin)

@@ -108,6 +108,7 @@ class ActionKind(models.TextChoices):
     ROLE_DELETED = "role.deleted", _("Role deleted")
     ROLE_GRANTED = "role.granted", _("Role given")
     ROLE_REVOKED = "role.revoked", _("Role taken away")
+    TWO_FACTOR_OFF = "account.two_factor_off", _("Two-step sign-in turned off")
 
 
 class ModerationAction(models.Model):

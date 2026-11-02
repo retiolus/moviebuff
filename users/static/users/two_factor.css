@@ -1,0 +1,29 @@
+/* Two-step sign-in: the QR code an app scans, the key typed by hand, the
+   backup codes shown once. Tokens only, but for the QR code itself, which
+   stays black on white in every theme because scanners expect it. */
+
+.two-factor-qr {
+    display: block;
+    width: fit-content;
+    padding: 0.5rem;
+    border-radius: var(--mb-radius);
+    background-color: #fff;
+    line-height: 0;
+}
+
+.two-factor-qr svg {
+    width: min(14rem, 100%);
+    height: auto;
+}
+
+.two-factor-secret {
+    word-spacing: 0.25rem;
+    overflow-wrap: anywhere;
+}
+
+.two-factor-codes {
+    display: grid;
+    grid-template-columns: repeat(2, max-content);
+    gap: 0.5rem 2rem;
+    font-size: 1.1rem;
+}

@@ -10,6 +10,21 @@ from moviebuff import search as search_views
 from moviebuff.pwa import views as pwa_views
 
 urlpatterns = [
+    # The admin's own sign-in asks for a password and nothing more, so it would
+    # be a way around the second step; it sends to the site's sign-in instead,
+    # carrying where to come back to.
+    path(
+        "admin/login/",
+        RedirectView.as_view(pattern_name="login", query_string=True),
+        name="admin_login_elsewhere",
+    ),
+    # Its password change asks for the old password alone, which is how a
+    # borrowed session would shut out the owner whatever the second step says.
+    path(
+        "admin/password_change/",
+        RedirectView.as_view(pattern_name="password_change"),
+        name="admin_password_change_elsewhere",
+    ),
     path("admin/", admin.site.urls),
     # One search across the whole catalogue — movies and series together, and
     # people behind the @ prefix. The movie- and show-only addresses that came

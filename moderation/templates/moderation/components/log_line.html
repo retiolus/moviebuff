@@ -21,6 +21,10 @@ its target is gone; once its retention has passed it has neither, and says so.{%
         {% blocktranslate trimmed %}<strong>{{ by }}</strong> took the role <strong>{{ role }}</strong> from <strong>{{ target }}</strong>.{% endblocktranslate %}
     {% elif line.kind == "role.revoked" %}
         {% blocktranslate trimmed %}<strong>{{ by }}</strong> took a role from <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "account.two_factor_off" and line.data.via %}
+        {% blocktranslate trimmed %}Two-step sign-in was turned off for <strong>{{ target }}</strong>, from the server's command line.{% endblocktranslate %}
+    {% elif line.kind == "account.two_factor_off" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> turned off two-step sign-in for <strong>{{ target }}</strong>.{% endblocktranslate %}
     {% endif %}
     {% endwith %}
     </p>

@@ -20,6 +20,7 @@ once their retention has passed (moderation.services.log).
         <select class="form-select" id="log-group" name="group">
             <option value="">{% translate "Everything" %}</option>
             <option value="roles"{% if group == "roles" %} selected{% endif %}>{% translate "Roles" %}</option>
+            <option value="accounts"{% if group == "accounts" %} selected{% endif %}>{% translate "Accounts" %}</option>
         </select>
     </div>
     <div class="col-12 col-sm-5">

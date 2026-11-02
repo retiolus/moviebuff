@@ -1,7 +1,7 @@
 import re
 
 from django import forms
-from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
+from django.contrib.auth.forms import AuthenticationForm, PasswordChangeForm, UserCreationForm
 from django.contrib.auth.models import User
 from django.utils.translation import gettext_lazy as _
 
@@ -9,6 +9,13 @@ from fedi.models import FediInstanceActor
 
 from .models import SIGN_UP_NOTE_MAX, SignUpRequest, UserProfile
 from .selectors import waiting
+from .two_factor import (
+    has_two_factor,
+    obstacle,
+    verify_second_factor,
+    why_refused,
+    within_tries,
+)
 
 # What a Gravatar name may be made of. The value is pasted straight into the
 # path of the address the picture is fetched from, so a slash or a pair of dots
@@ -149,3 +156,97 @@ class LoginForm(AuthenticationForm):
             field.widget.attrs["class"] = (css + " form-control").strip()
             if not field.widget.attrs.get("placeholder"):
                 field.widget.attrs["placeholder"] = field.label
+
+
+def _code_field(label, *, inputmode: str = "text") -> forms.CharField:
+    return forms.CharField(
+        label=label,
+        max_length=32,
+        widget=forms.TextInput(
+            attrs={
+                "class": "form-control",
+                "autocomplete": "one-time-code",
+                "inputmode": inputmode,
+                "autocapitalize": "off",
+                "spellcheck": "false",
+            }
+        ),
+    )
+
+
+def _password_field() -> forms.CharField:
+    return forms.CharField(
+        label=_("Your password"),
+        strip=False,
+        widget=forms.PasswordInput(
+            attrs={"class": "form-control", "autocomplete": "current-password"}
+        ),
+    )
+
+
+class SecondStepForm(forms.Form):
+    """The code asked for after the password, from the app or a backup code."""
+
+    code = _code_field(_("Code"))
+
+
+class PasswordCheckForm(forms.Form):
+    """The password again, before a change that a borrowed session should not make."""
+
+    password = _password_field()
+
+    def __init__(self, *args, user, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.user = user
+
+    def clean_password(self):
+        password = self.cleaned_data["password"]
+        if not self.user.check_password(password):
+            raise forms.ValidationError(_("That is not your password."))
+        return password
+
+
+class ConfirmAppForm(PasswordCheckForm):
+    """The password, and the first code from the app, which proves it holds the secret.
+
+    The password because a session somebody else holds could otherwise turn the
+    second step on with an app of theirs, and lock the owner out of their account.
+    """
+
+    code = _code_field(_("Code from the app"), inputmode="numeric")
+
+
+class PasswordAndCodeForm(PasswordCheckForm):
+    """The password and a code, before the second step is changed or turned off.
+
+    The code because the password alone is what the second step is there to be
+    more than: a session opened with it must not be able to undo it.
+    """
+
+    code = _code_field(_("Code from the app, or a backup code"))
+
+
+class PasswordChangeWithCodeForm(PasswordChangeForm):
+    """Django's password change, asking for a code too when the second step is on.
+
+    Changing the password signs out every other session, so with the old
+    password alone a borrowed session could shut the owner out of their own
+    account, second step or not.
+    """
+
+    def __init__(self, user, *args, **kwargs):
+        super().__init__(user, *args, **kwargs)
+        if has_two_factor(user):
+            self.fields["code"] = _code_field(_("Code from the app, or a backup code"))
+
+    def clean(self):
+        cleaned = super().clean()
+        if "code" not in self.fields or self.errors:
+            return cleaned
+        if not within_tries(self.user):
+            raise forms.ValidationError(_("Too many tries. Wait a few minutes and try again."))
+        code = cleaned.get("code", "")
+        in_the_way = obstacle(self.user, code)
+        if verify_second_factor(self.user, code) is None:
+            self.add_error("code", why_refused(in_the_way))
+        return cleaned

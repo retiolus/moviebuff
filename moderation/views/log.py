@@ -12,7 +12,11 @@ from ..selectors import LOG_GROUPS, log_lines
 LINES_PER_PAGE = 50
 
 # Kinds whose target is a member, written as a handle.
-ABOUT_A_MEMBER = {ModerationAction.Kind.ROLE_GRANTED, ModerationAction.Kind.ROLE_REVOKED}
+ABOUT_A_MEMBER = {
+    ModerationAction.Kind.ROLE_GRANTED,
+    ModerationAction.Kind.ROLE_REVOKED,
+    ModerationAction.Kind.TWO_FACTOR_OFF,
+}
 
 
 def _permission_labels(values) -> str:
