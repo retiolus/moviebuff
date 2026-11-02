@@ -11,10 +11,10 @@ retry and something never read at all go before a reply that is merely old —
 otherwise a large shelf of old content starves the two queues that actually
 carry news.
 
-The per-host budget is a module global (``refresher._HOST_BUDGET``) read live by
-:func:`fedi.swr._has_budget` on every page that draws remote content, so a test
-shrinking it patches rather than rebinds it: a budget left behind here is a
-budget every later test inherits.
+The per-host budget is one shared instance (``fedi.services.host_budget.HOST_BUDGET``)
+read live by :func:`fedi.swr._has_budget` on every page that draws remote content,
+so a test shrinking it patches rather than rebinds it: a budget left behind here
+is a budget every later test inherits.
 """
 
 from datetime import timedelta
@@ -27,6 +27,7 @@ from django.utils import timezone
 from fedi import remote_state
 from fedi.models import FediRemoteState, FediReply
 from fedi.services import refresher
+from fedi.services.host_budget import HostBudget
 
 
 class DummyResp:
@@ -109,7 +110,7 @@ class RefreshBatchTests(TestCase):
         # and called again without it, which is how a batch came to dial twice
         # for any error raised inside a refresh.
         with (
-            patch.object(refresher, "_HOST_BUDGET", refresher.HostBudget(1, 60)),
+            patch.object(refresher, "HOST_BUDGET", HostBudget(1, 60)),
             patch.object(refresher, "_acquire_lock", lambda iri: True),
             patch.object(refresher, "refresh_reply", self.only_recording(calls)),
         ):
@@ -135,7 +136,7 @@ class RefreshBatchTests(TestCase):
             raise TypeError("something inside went wrong")
 
         with (
-            patch.object(refresher, "_HOST_BUDGET", refresher.HostBudget(10, 60)),
+            patch.object(refresher, "HOST_BUDGET", HostBudget(10, 60)),
             patch.object(refresher, "_acquire_lock", lambda iri: True),
             patch.object(refresher, "refresh_reply", raising),
         ):
@@ -162,7 +163,7 @@ class RefreshBatchTests(TestCase):
         order = []
 
         with (
-            patch.object(refresher, "_HOST_BUDGET", refresher.HostBudget(10, 60)),
+            patch.object(refresher, "HOST_BUDGET", HostBudget(10, 60)),
             patch.object(refresher, "_acquire_lock", lambda iri: True),
             patch.object(refresher, "refresh_reply", self.only_recording(order)),
         ):

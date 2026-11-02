@@ -106,7 +106,7 @@ class RemoteStateAdminTests(TestCase):
         room = [(True, 0, 9), (True, 0, 8), (False, 6.2, 0), (False, 4.0, 0)]
 
         with (
-            patch("fedi.services.refresher._HOST_BUDGET.consume", side_effect=room),
+            patch("fedi.services.host_budget.HOST_BUDGET.consume", side_effect=room),
             patch("fedi.services.refresher.refresh_actor", return_value={"ok": True}),
             patch("fedi.services.refresher.refresh_reply", return_value={"ok": True}),
             patch("fedi.tasks.refresh_remote_states.apply_async") as again,
@@ -119,7 +119,7 @@ class RemoteStateAdminTests(TestCase):
         """Its lock would otherwise make the second try skip it unread."""
         with (
             patch(
-                "fedi.services.refresher._HOST_BUDGET.consume",
+                "fedi.services.host_budget.HOST_BUDGET.consume",
                 side_effect=[(False, 1.0, 0), (True, 0, 9)],
             ),
             patch("fedi.services.refresher.refresh_actor", return_value={"ok": True}) as actor,

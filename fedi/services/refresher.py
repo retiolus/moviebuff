@@ -21,6 +21,7 @@ from django.utils.dateparse import parse_datetime
 from fedi import remote_state
 from fedi.audience import carrying_addressing
 from fedi.models import FediRemoteState, FediReply
+from fedi.services.host_budget import HOST_BUDGET
 from fedi.services.profiles import refresh_follower_records
 from fedi.services.readers import reading_again
 from fedi.services.replies import forget_notifications_of
@@ -51,32 +52,7 @@ class FetchResult(TypedDict, total=False):
     not_modified: bool
 
 
-HOST_BUDGET_TOKENS = getattr(settings, "FEDI_HOST_BUDGET_TOKENS", 50)
-HOST_BUDGET_WINDOW = getattr(settings, "FEDI_HOST_BUDGET_WINDOW", 300)
 LOCK_TTL = getattr(settings, "FEDI_REFRESH_LOCK_TTL", 60)
-
-
-class HostBudget:
-    def __init__(self, capacity: int, window: int):
-        self.capacity = capacity
-        self.window = window
-        self.rate = capacity / window if window else capacity
-
-    def consume(self, host: str) -> tuple[bool, float, float]:
-        key = f"fedi:hb:{host}"
-        now = time.monotonic()
-        tokens, last = cache.get(key, (self.capacity, now))
-        tokens = min(self.capacity, tokens + (now - last) * self.rate)
-        if tokens >= 1:
-            tokens -= 1
-            cache.set(key, (tokens, now), timeout=self.window or None)
-            return True, 0.0, tokens
-        wait = (1 - tokens) / self.rate if self.rate else self.window
-        cache.set(key, (tokens, now), timeout=self.window or None)
-        return False, wait, tokens
-
-
-_HOST_BUDGET = HostBudget(HOST_BUDGET_TOKENS, HOST_BUDGET_WINDOW)
 
 
 def _lock_key(iri: str) -> str:
@@ -581,7 +557,7 @@ def refresh_states(states: list[FediRemoteState]) -> dict:
     for state in states:
         if not _acquire_lock(state.ap_id):
             continue
-        allowed, wait, tokens = _HOST_BUDGET.consume(state.host)
+        allowed, wait, tokens = HOST_BUDGET.consume(state.host)
         if not allowed:
             cache.delete(_lock_key(state.ap_id))
             state.next_retry_at = now + timezone.timedelta(seconds=int(wait) + 1)

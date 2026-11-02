@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import hashlib
 import random
-import time
 from collections.abc import Iterable
 
 from django.conf import settings
@@ -11,6 +10,7 @@ from django.utils import timezone
 
 from fedi import remote_state
 from fedi.models import FediRemoteState
+from fedi.services.host_budget import HOST_BUDGET
 from moviebuff.logs import log_evt
 
 PER_REQUEST_LIMIT = getattr(settings, "FEDI_SWR_PER_REQUEST_LIMIT", 20)
@@ -27,16 +27,7 @@ def _is_locked(iri: str) -> bool:
 
 
 def _has_budget(host: str) -> bool:
-    from fedi.services import refresher
-
-    key = f"fedi:hb:{host}"
-    now = time.monotonic()
-    tokens, last = cache.get(key, (refresher._HOST_BUDGET.capacity, now))
-    tokens = min(
-        refresher._HOST_BUDGET.capacity,
-        tokens + (now - last) * refresher._HOST_BUDGET.rate,
-    )
-    return tokens >= 1
+    return HOST_BUDGET.has_room(host)
 
 
 def _is_stale(state: FediRemoteState, now) -> bool:
