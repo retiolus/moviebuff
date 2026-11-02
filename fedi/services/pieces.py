@@ -93,6 +93,14 @@ RATING_WORST = 0.5
 RATING_UNSCALED_WORST = 0
 
 
+def as_int(value) -> int | None:
+    """Read a whole number out of whatever a peer sent, or nothing."""
+    try:
+        return int(value) if value is not None else None
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
 def listed(carried) -> list[dict]:
     """Return what a peer sent as a list, whether it sent one or a list of them.
 
@@ -109,15 +117,30 @@ def listed(carried) -> list[dict]:
     return [item for item in carried if isinstance(item, dict)]
 
 
+def external_urls(data: dict) -> list[str]:
+    """Return the addresses a catalogue object lists for the same title."""
+    return [
+        resource["url"]
+        for resource in listed(data.get("external_resources"))
+        if isinstance(resource.get("url"), str)
+    ]
+
+
 def tags_in(note: dict) -> list[dict]:
     """Return the tags a note carries."""
     return listed(note.get("tag"))
 
 
+def type_of(item: dict) -> str:
+    """Return the type a peer's object says it is; one that is not a word is none."""
+    kind = item.get("type")
+    return kind if isinstance(kind, str) else ""
+
+
 def catalogue_tag(note: dict) -> dict:
     """Return the one catalogue entry a note's ``tag`` names, if it names one."""
     for tag in tags_in(note):
-        if tag.get("type") not in CATALOGUE_TYPES:
+        if type_of(tag) not in CATALOGUE_TYPES:
             continue
         if isinstance(tag.get("href"), str) and tag["href"]:
             return tag

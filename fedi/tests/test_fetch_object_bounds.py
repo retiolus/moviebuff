@@ -17,8 +17,9 @@ from fedi.tests.fakes import (
     a_redirect_to,
     actor_response,
     resolving_publicly,
+    streamed_answer,
 )
-from fedi.utils import fetch_ap_object
+from fedi.utils import HttpSignatureError, fetch_actor, fetch_ap_object
 
 NOTE = "https://peer.example/notes/1"
 
@@ -36,6 +37,21 @@ class FetchObjectBoundsTests(TestCase):
             self.assertEqual(fetch_ap_object(NOTE)["id"], moved)
 
         self.assertEqual(get.call_args_list[1].args[0], moved)
+
+    def test_a_document_nested_past_what_json_can_read_gives_nothing(self):
+        with (
+            resolving_publicly(),
+            patch("fedi.utils.dialling.get", return_value=streamed_answer(b"[" * 20_000)),
+        ):
+            self.assertIsNone(fetch_ap_object(NOTE))
+
+    def test_an_actor_nested_past_what_json_can_read_is_unreadable(self):
+        with (
+            resolving_publicly(),
+            patch("fedi.utils.dialling.get", return_value=streamed_answer(b"[" * 20_000)),
+            self.assertRaises(HttpSignatureError),
+        ):
+            fetch_actor("https://peer.example/users/bob")
 
     def test_a_redirect_onto_another_host_gives_nothing(self):
         with resolving_publicly(), patch("fedi.utils.dialling.get") as get:

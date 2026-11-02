@@ -22,6 +22,7 @@ from html import unescape
 from django.utils.text import Truncator
 
 from fedi.services.pieces import markup_stripped
+from fedi.utils import costing_only_the_note
 from tv.spoilers import positions
 
 from .services.tv import (
@@ -114,11 +115,32 @@ def guard(cards, user):
     for card in cards:
         if _written_by(card, user):
             continue
-        show_id, season, episode = _about(card)
-        position = reached.get(show_id)
-        if position is not None and position.is_behind(season, episode):
-            card["spoiler"] = position.where()
-            _unname(card)
+        placed = False
+        with costing_only_the_note({"id": card.get("note_id")}):
+            _fold_if_past(card, reached)
+            placed = True
+        if not placed:
+            _fold_unplaced(card)
+
+
+def _fold_if_past(card, reached):
+    show_id, season, episode = _about(card)
+    position = reached.get(show_id)
+    if position is not None and position.is_behind(season, episode):
+        card["spoiler"] = position.where()
+        _unname(card)
+
+
+def _fold_unplaced(card):
+    """Fold a card that could not be placed: the reader asked to be spared, not to be sure.
+
+    What is folded can only be a post nobody could read a place off, so this costs
+    a click on a post that is odd anyway. The title it answers goes too, since that
+    is what could not be read and might name the episode.
+    """
+    card["spoiler"] = {"unplaced": True}
+    if card.get("answering"):
+        card["answering"] = {**card["answering"], "title": ""}
 
 
 def _unname(card):

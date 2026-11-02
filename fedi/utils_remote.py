@@ -6,12 +6,15 @@ import re
 from urllib.parse import urlparse, urlunsplit
 
 from django.conf import settings
-from django.urls import reverse
+from django.urls import NoReverseMatch, reverse
 
 # The movie page every MovieBuff server serves, as its notes spell it.
 MOVIE_PATH = re.compile(r"^/movies/details/(?P<id>\d+)/?$")
 
 _HREF = re.compile(r'href="([^"]*)"')
+
+# Past it an address names no row, and SQLite refuses to be asked.
+_LARGEST_ROW_ID = 2**63 - 1
 
 # A host and a path with nothing in front of them is still an address to whoever
 # pasted it. Nothing shorter counts: a title with a dot in it must stay a title.
@@ -131,6 +134,30 @@ def peer_link(address) -> str:
     return address if parsed.scheme in ("http", "https") and parsed.hostname else ""
 
 
+def remote_profile_url(host: str, username: str) -> str:
+    """Return a peer's page on this server, or ``""`` for a name no address can hold.
+
+    A name is whatever the peer's document said, and may have been stored before
+    :func:`account_name` read it: one with a slash in it has no page to link to.
+    """
+    try:
+        return reverse("remote_profile", args=[host, username])
+    except NoReverseMatch:
+        return ""
+
+
+def account_name(document: dict, *, otherwise: str = "") -> str:
+    """Return the name an actor document gives its account, if a page here can bear it."""
+    name = document.get("preferredUsername")
+    return name if isinstance(name, str) and name and "/" not in name else otherwise
+
+
+def display_name_in(document: dict) -> str:
+    """Return what an actor document calls its account, in words or not at all."""
+    name = document.get("name")
+    return name if isinstance(name, str) and name else account_name(document)
+
+
 def _local_host() -> str:
     """Return the host this server answers for."""
     return (urlparse(settings.ACTIVITYPUB_DOMAIN).hostname or "").lower()
@@ -154,9 +181,12 @@ def local_movie_id(url: str | None) -> int | None:
     names a different movie here. A foreign URL therefore yields nothing rather
     than a plausible wrong answer.
     """
-    if not url:
+    if not url or not isinstance(url, str):
         return None
-    parsed = urlparse(url)
+    try:
+        parsed = urlparse(url)
+    except ValueError:
+        return None
     host = (parsed.hostname or "").lower()
     if host and host != _local_host():
         return None
@@ -164,9 +194,10 @@ def local_movie_id(url: str | None) -> int | None:
     if not match:
         return None
     try:
-        return int(match.group("id"))
-    except ValueError:  # pragma: no cover - the pattern only matches digits
+        movie_id = int(match.group("id"))
+    except ValueError:  # Past the digits Python agrees to read.
         return None
+    return movie_id if movie_id <= _LARGEST_ROW_ID else None
 
 
 def local_movie_url(movie_id: int) -> str:
@@ -201,7 +232,7 @@ def local_movie(movie_id: int | None):
 
 def local_movie_id_in(html: str | None) -> int | None:
     """Return the movie a note of ours links to, from the first matching link."""
-    for href in _HREF.findall(html or ""):
+    for href in _HREF.findall(html if isinstance(html, str) else ""):
         movie_id = local_movie_id(href)
         if movie_id is not None:
             return movie_id

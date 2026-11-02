@@ -15,18 +15,22 @@ from fedi.utils_remote import _local_host
 from tv.models import TvEpisode, TvSeason, TvShow
 
 # The three pages a MovieBuff server serves for a series, as its notes spell them.
-SEASON_PATH = re.compile(r"^/tv/show/(?P<show>\d+)/season/(?P<number>\d+)/?$")
-SHOW_PATH = re.compile(r"^/tv/show/(?P<id>\d+)/?$")
-EPISODE_PATH = re.compile(r"^/tv/episode/(?P<id>\d+)/?$")
+# Numbers past what a row can hold name no row, and Python refuses the longest.
+SEASON_PATH = re.compile(r"^/tv/show/(?P<show>\d{1,18})/season/(?P<number>\d{1,18})/?$")
+SHOW_PATH = re.compile(r"^/tv/show/(?P<id>\d{1,18})/?$")
+EPISODE_PATH = re.compile(r"^/tv/episode/(?P<id>\d{1,18})/?$")
 
 _HREF = re.compile(r'href="([^"]*)"')
 
 
 def local_tv_subject(url: str | None):
     """Return the show, season or episode ``url`` names, when this server serves it."""
-    if not url:
+    if not url or not isinstance(url, str):
         return None
-    parsed = urlparse(url)
+    try:
+        parsed = urlparse(url)
+    except ValueError:
+        return None
     host = (parsed.hostname or "").lower()
     if host and host != _local_host():
         return None

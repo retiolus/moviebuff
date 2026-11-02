@@ -295,6 +295,16 @@ class RowsAlreadyStoredTests(_Pages):
                 self.assertContains(post, words)
                 self.assertNotContains(post, 'href=""')
 
+    def test_a_post_nothing_could_be_read_off_offers_no_such_original(self):
+        row = self.stored_note(note_id="javascript:alert(1)//", tag=[])
+
+        with patch("fedi.cards.note_action", side_effect=ValueError("odd")):
+            with self.assertLogs("fedi.utils", "ERROR"):
+                post = self.client.get(reverse("remote_note", args=[row.id]))
+
+        self.assertContains(post, "This post could not be shown here.")
+        self.assertNotIn("javascript:", " ".join(links_in(post)))
+
     def test_a_profile_draws_no_such_picture_or_original_whichever_its_server(self):
         for flags in (
             {"is_moviebuff": False, "is_catalogue": False},

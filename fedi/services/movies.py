@@ -22,7 +22,9 @@ from fedi.services.pieces import (
     RATING_UNSCALED_WORST,
     WIRE_COMPLETE,
     WIRE_WISHLIST,
+    as_int,
     catalogue_href,
+    external_urls,
     labelled,
     mark_in,
     tags_in,
@@ -130,7 +132,7 @@ def _movie_from_identifiers(obj: dict) -> Movie | None:
         # here is indistinguishable from real data, and the enrichment below only
         # fills fields that are still empty.
         movie = ensure_movie(
-            tmdb_id=_as_int(ids.get("tmdb")),
+            tmdb_id=as_int(ids.get("tmdb")),
             imdb_id=ids.get("imdb", ""),
             title="",
             overview="",
@@ -240,24 +242,16 @@ def _ids_in(data: dict) -> dict:
     somewhere else happens to say.
     """
     ids = {}
-    tmdb_id = _as_int(data.get("tmdb_id"))
+    tmdb_id = as_int(data.get("tmdb_id"))
     if tmdb_id is not None:
         ids["tmdb"] = str(tmdb_id)
     # ``imdb`` on a catalogue object, ``imdb_id`` in the extension a note carries.
     imdb_id = data.get("imdb") or data.get("imdb_id")
     if isinstance(imdb_id, str) and imdb_id:
         ids["imdb"] = imdb_id
-    for provider, value in ids_in(MOVIE, _external_urls(data)).items():
+    for provider, value in ids_in(MOVIE, external_urls(data)).items():
         ids.setdefault(provider, value)
     return ids
-
-
-def _as_int(value) -> int | None:
-    """Read a whole number out of whatever a peer sent, or nothing."""
-    try:
-        return int(value) if value is not None else None
-    except (TypeError, ValueError):
-        return None
 
 
 def _resolve_any(ids: dict) -> Movie | None:
@@ -295,15 +289,6 @@ def _remember_the_rest(movie: Movie, ids: dict) -> None:
             remember_external_id(movie, provider, value, source=SOURCE_PEER)
 
 
-def _external_urls(data: dict) -> list[str]:
-    """Return the addresses a catalogue object lists for the same movie."""
-    urls = []
-    for resource in data.get("external_resources") or []:
-        if isinstance(resource, dict) and isinstance(resource.get("url"), str):
-            urls.append(resource["url"])
-    return urls
-
-
 def movie_from_catalogue_object(data: dict) -> Movie | None:
     """Return the local movie a peer's catalogue object describes.
 
@@ -311,7 +296,7 @@ def movie_from_catalogue_object(data: dict) -> Movie | None:
     them may be this server's own page — which settles the question without
     matching identifiers at all.
     """
-    for url in _external_urls(data):
+    for url in external_urls(data):
         movie = local_movie(local_movie_id(url))
         if movie is not None:
             return movie
@@ -322,14 +307,14 @@ def movie_from_catalogue_object(data: dict) -> Movie | None:
     movie = _resolve_any(ids)
     if movie is None:
         movie = ensure_movie(
-            tmdb_id=_as_int(ids.get("tmdb")),
+            tmdb_id=as_int(ids.get("tmdb")),
             imdb_id=ids.get("imdb", ""),
             title=_said(data, "name", "title", "display_title"),
             overview=_said(data, "summary", "description", "brief"),
             tmdb_poster_path="",
         )
     _remember_the_rest(movie, ids)
-    for url in _external_urls(data):
+    for url in external_urls(data):
         # A catalogue address is an id, already filed as one; only an address
         # that names no catalogue is a peer's own page worth remembering.
         if not ids_in(MOVIE, [url]):

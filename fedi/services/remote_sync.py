@@ -45,7 +45,7 @@ from fedi.utils import (
     sanitize_remote_html,
     written_by,
 )
-from fedi.utils_remote import peer_link
+from fedi.utils_remote import account_name, display_name_in, peer_link
 from moviebuff.logs import log_evt
 
 logger = logging.getLogger(__name__)
@@ -82,8 +82,8 @@ def actor_defaults(actor_id: str, data: dict, *, probe_software: bool = True) ->
         url = url.get("href", "")
     fallback_name = urlparse(actor_id).path.rsplit("/", 1)[-1]
     defaults = {
-        "username": data.get("preferredUsername") or fallback_name,
-        "display_name": data.get("name") or data.get("preferredUsername") or "",
+        "username": account_name(data, otherwise=fallback_name),
+        "display_name": display_name_in(data),
         "avatar_url": icon_url(data),
         "summary": sanitize_remote_html(data.get("summary") or ""),
         "profile_url": peer_link(url),
@@ -340,7 +340,8 @@ def sync_remote_actor(actor_id: str) -> dict:
         # this work again.
         FediRemoteActor.objects.filter(pk=remote_actor.pk).update(last_synced_at=timezone.now())
         return result
-    if not isinstance(outbox, str):
+    outbox = peer_link(outbox)
+    if not outbox:
         return result
 
     result["read_outbox"] = True

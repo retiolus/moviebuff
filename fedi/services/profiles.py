@@ -28,7 +28,7 @@ from fedi.utils import (
     same_actor,
     save_activity,
 )
-from fedi.utils_remote import peer_link
+from fedi.utils_remote import display_name_in, peer_link
 from moviebuff.logs import log_evt
 
 # The parts of a profile another server keeps its own copy of. Changing one of
@@ -130,7 +130,7 @@ def refresh_follower_records(actor_id: str, document: dict) -> int:
     delivery.
     """
     values = {
-        "display_name": document.get("name") or document.get("preferredUsername") or "",
+        "display_name": display_name_in(document),
         "avatar_url": icon_url(document),
         "inbox": document.get("inbox") or "",
         "shared_inbox": (document.get("endpoints") or {}).get("sharedInbox", "")

@@ -53,6 +53,7 @@ from fedi.utils_remote import (
     local_movie_id,
     local_movie_id_in,
     peer_link,
+    remote_profile_url,
 )
 from fedi.views import TIMELINE_PAGE_SIZE, acting_actor
 from lists.selectors import lists_on_profile, lists_shared_with
@@ -276,7 +277,7 @@ def search_profiles(request, query=None):
                 continue
             if data["host"].lower() == (local_domain or "").lower():
                 continue
-            local_url = reverse("remote_profile", args=[data["host"], data["username"]])
+            local_url = remote_profile_url(data["host"], data["username"])
             results.append(
                 {
                     "username": data["username"],
@@ -326,7 +327,7 @@ def search_profiles(request, query=None):
                     "display_name": display_name or username,
                     "avatar_url": avatar_url,
                     "description": display_name or "",
-                    "url": reverse("remote_profile", args=[discovered_host, username]),
+                    "url": remote_profile_url(discovered_host, username),
                     "handle": f"@{username}@{discovered_host}",
                     "is_local": False,
                 }

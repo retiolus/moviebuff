@@ -17,7 +17,13 @@ from fedi.services.collections import (
     collection_pages,
     fetch_page,
 )
-from fedi.tests.fakes import A_PUBLIC_ADDRESS, Dripping, HeaderDrip, ServedBody
+from fedi.tests.fakes import (
+    A_PUBLIC_ADDRESS,
+    Dripping,
+    HeaderDrip,
+    ServedBody,
+    streamed_answer,
+)
 
 AP_CT = "application/activity+json"
 
@@ -175,6 +181,11 @@ class CollectionWalkTests(TestCase):
             tracemalloc.stop()
 
         self.assertLess(peak, 4 * MAX_BODY_BYTES)
+
+    def test_a_page_nested_past_what_json_can_read_gives_nothing(self):
+        answer = streamed_answer(b"[" * 20_000)
+        with patch("fedi.services.collections.signed_get", return_value=answer):
+            self.assertIsNone(fetch_page("https://remote.example/outbox"))
 
     def test_a_page_sent_a_little_at_a_time_is_given_up(self):
         clock = Dripping.clock()

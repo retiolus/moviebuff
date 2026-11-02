@@ -6,6 +6,7 @@ collection it is reading, follow it for ever, or bring back somebody's words on
 another server's say-so.
 """
 
+import json
 import uuid
 from unittest.mock import patch
 
@@ -16,7 +17,7 @@ from django.urls import reverse
 
 from fedi.models import FediFollowing, FediRemoteActivity, FediRemoteActor, FediReply
 from fedi.services.threads import absorb_thread, ask_for_thread, thread_walked, thread_walking
-from fedi.tests.fakes import A_PUBLIC_ADDRESS, ServedBody
+from fedi.tests.fakes import A_PUBLIC_ADDRESS, ServedBody, resolving_publicly, streamed_answer
 
 PEER = "https://peer.example/actors/bob"
 POST = "https://peer.example/notes/the-post"
@@ -85,6 +86,100 @@ class FetchThreadTests(TestCase):
             patch("fedi.answers.fetch_actor", return_value=actor_doc()),
         ):
             return absorb_thread(POST)
+
+    # --- one hostile answer -------------------------------------------------
+
+    def kept(self):
+        return set(FediReply.objects.values_list("ap_id", flat=True))
+
+    def test_an_answer_nested_past_what_json_can_read_costs_only_itself(self):
+        hostile = "https://evil.example/notes/1"
+        fine = json.dumps(note(ANSWER, author=STRANGER, answers=POST)).encode()
+        FediRemoteActor.objects.create(id=STRANGER, username="someone", host="mamot.example")
+
+        def answered(url, **_kwargs):
+            return streamed_answer(b"[" * 20_000 if url == hostile else fine)
+
+        with (
+            patch(
+                "fedi.services.threads.collection_items",
+                side_effect=lambda collection, **kw: [hostile, ANSWER],
+            ),
+            resolving_publicly(),
+            patch("fedi.utils.signed_get", side_effect=answered),
+        ):
+            absorb_thread(POST)
+
+        self.assertEqual(self.kept(), {ANSWER})
+
+    def test_an_answer_no_database_can_store_costs_only_itself(self):
+        hostile = "https://mamot.example/notes/hostile"
+        for label, content in (("surrogate", "<p>x\ud800</p>"), ("nul", "<p>x\x00</p>")):
+            with self.subTest(label):
+                FediReply.objects.all().delete()
+                read = self.walk(
+                    {f"{POST}/replies": [hostile, ANSWER]},
+                    {
+                        hostile: note(hostile, author=STRANGER, answers=POST, content=content),
+                        ANSWER: note(ANSWER, author=STRANGER, answers=POST),
+                    },
+                )
+
+                self.assertEqual(self.kept(), {ANSWER})
+                self.assertEqual(read, {"asked": 2, "kept": 1})
+
+    def test_an_address_no_database_can_look_up_costs_only_itself(self):
+        with self.assertLogs("fedi.services.threads", "ERROR"):
+            self.walk(
+                {f"{POST}/replies": ["https://evil.example/notes/\ud800", ANSWER]},
+                {ANSWER: note(ANSWER, author=STRANGER, answers=POST)},
+            )
+
+        self.assertEqual(self.kept(), {ANSWER})
+
+    def test_whatever_stops_on_one_answer_leaves_the_next_read(self):
+        second = "https://mamot.example/notes/second"
+        with (
+            patch("fedi.services.threads._keep", side_effect=[RuntimeError("odd"), True]) as filed,
+            self.assertLogs("fedi.services.threads", "ERROR"),
+        ):
+            read = self.walk(
+                {f"{POST}/replies": [ANSWER, second]},
+                {
+                    ANSWER: note(ANSWER, author=STRANGER, answers=POST),
+                    second: note(second, author=STRANGER, answers=POST),
+                },
+            )
+
+        self.assertEqual(filed.call_count, 2)
+        self.assertEqual(read, {"asked": 2, "kept": 1})
+
+    def test_a_collection_that_cannot_be_read_leaves_the_next_walked(self):
+        second = "https://mamot.example/notes/second"
+        broken, fine = f"{ANSWER}/replies", f"{second}/replies"
+
+        def listed(collection, **_kwargs):
+            if collection == broken:
+                raise RecursionError
+            return {f"{POST}/replies": [ANSWER, second], fine: [DEEPER]}[collection]
+
+        answers = {
+            ANSWER: note(ANSWER, author=STRANGER, answers=POST, replies=broken),
+            second: note(second, author=STRANGER, answers=POST, replies=fine),
+            DEEPER: note(DEEPER, author=STRANGER, answers=second),
+        }
+        with (
+            patch("fedi.services.threads.collection_items", side_effect=listed),
+            patch(
+                "fedi.services.threads.fetch_ap_object",
+                side_effect=lambda address, **kw: answers.get(address),
+            ),
+            patch("fedi.answers.fetch_actor", return_value=actor_doc()),
+            self.assertLogs("fedi.services.threads", "ERROR"),
+        ):
+            absorb_thread(POST)
+
+        self.assertEqual(self.kept(), {ANSWER, second, DEEPER})
 
     # --- asking for it -------------------------------------------------------
 

@@ -47,6 +47,7 @@ from ..models import (
 from ..utils import (
     AP_CONTEXT,
     absolute_url,
+    address_in,
     ap_actor,
     normalize_ap_id,
     peer_moment,
@@ -54,7 +55,7 @@ from ..utils import (
     sanitize_remote_html,
     written_by,
 )
-from ..utils_remote import is_local_iri, peer_link
+from ..utils_remote import account_name, display_name_in, is_local_iri, peer_link
 from .blocks import kept_apart
 from .notes import note_collections
 
@@ -87,11 +88,10 @@ def actor_brief(actor: dict) -> dict:
     took part in it.
     """
     icon = actor.get("icon")
-    username = actor.get("preferredUsername", "")
     return {
         "author_actor_id": actor.get("id", ""),
-        "author_display_name": actor.get("name", "") or username,
-        "author_username": username,
+        "author_display_name": display_name_in(actor),
+        "author_username": account_name(actor),
         "author_avatar_url": peer_link(icon.get("url")) if isinstance(icon, dict) else "",
         "author_profile_url": peer_link(actor.get("url")) or peer_link(actor.get("id")),
     }
@@ -198,8 +198,8 @@ def ingest_reply(obj: dict, *, author: dict) -> FediReply | None:
     name and avatar shown under the reply are the ones its own server serves,
     not something the payload claimed.
     """
-    ap_id = normalize_ap_id(obj.get("id") or "")
-    in_reply_to = normalize_ap_id(obj.get("inReplyTo") or "")
+    ap_id = address_in(obj.get("id"))
+    in_reply_to = address_in(obj.get("inReplyTo"))
     if not ap_id or not in_reply_to:
         return None
     if _not_theirs(ap_id, author.get("id") or "", obj):
@@ -301,8 +301,8 @@ def keep_answer_in_thread(remote_actor, obj: dict) -> FediReply | None:
     notification for a member here, and raising one would subscribe them to
     every exchange the people they follow have.
     """
-    ap_id = normalize_ap_id(obj.get("id") or "")
-    in_reply_to = normalize_ap_id(obj.get("inReplyTo") or "")
+    ap_id = address_in(obj.get("id"))
+    in_reply_to = address_in(obj.get("inReplyTo"))
     if not ap_id or not in_reply_to or _not_theirs(ap_id, remote_actor.id, obj):
         return None
 

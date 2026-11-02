@@ -8,6 +8,8 @@ import re
 import socket
 import time
 import uuid
+from collections.abc import Callable, Iterable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from email.utils import formatdate, parsedate_to_datetime
@@ -55,6 +57,8 @@ from .utils_remote import (
     markup_within_reach,
     peer_link,
 )
+
+logger = logging.getLogger(__name__)
 
 AS_NAMESPACE = "https://www.w3.org/ns/activitystreams"
 AP_MEDIA_TYPE = f'application/ld+json; profile="{AS_NAMESPACE}"'
@@ -230,6 +234,52 @@ def normalize_ap_id(ap_id: str) -> str:
     netloc = parsed.netloc.lower()
     path = parsed.path.rstrip("/")
     return urlunparse((parsed.scheme, netloc, path, parsed.params, parsed.query, parsed.fragment))
+
+
+def address_in(value) -> str:
+    """Return what a peer's field holds as a normalized address, or ``""`` if it holds none."""
+    if not isinstance(value, str):
+        return ""
+    try:
+        return normalize_ap_id(value)
+    except ValueError:
+        return ""
+
+
+def _minted(note) -> object:
+    return note.get("id") if isinstance(note, dict) else note
+
+
+@contextmanager
+def costing_only_the_note(note) -> Iterator[None]:
+    """Keep what a stranger put in a post from taking down the page reading it.
+
+    A note is whatever shape its server gave it, and it comes back on every page
+    holding it for as long as it is on them: a feed anyone may open, a profile,
+    the post itself. Whatever raises in here costs that step on that note.
+    """
+    try:
+        yield
+    except Exception:
+        logger.exception("Could not read the post %.200r", _minted(note))
+
+
+def read_each_note(read: Callable[[list], dict], notes: Iterable) -> dict:
+    """Read a page of notes at once, and failing that one by one, losing only what raises.
+
+    What is read at once is a query or two where one at a time is a query or two
+    per card, so the second way is kept for a page that has a note it needs.
+    """
+    notes = list(notes)
+    try:
+        return read(notes)
+    except Exception:
+        logger.exception("Could not read a page of %d posts at once", len(notes))
+    found: dict = {}
+    for note in notes:
+        with costing_only_the_note(note):
+            found.update(read([note]))
+    return found
 
 
 def same_host_path(url_a: str, url_b: str) -> bool:
@@ -823,7 +873,7 @@ def fetch_ap_object(url: str, *, signer: FediActor | None = None) -> dict | None
         return None
     try:
         data = json.loads(body)
-    except ValueError:
+    except (ValueError, RecursionError):
         log_evt("remote.object.unreadable", target_url=url)
         return None
     return as_fetched(data, response.signed_by) if isinstance(data, dict) else None
@@ -998,7 +1048,7 @@ def fetch_actor(actor_id: str) -> dict:
         raise HttpSignatureError(f"Actor document too large: {actor_id}", status=status)
     try:
         data = json.loads(body)
-    except ValueError as exc:
+    except (ValueError, RecursionError) as exc:
         log_evt("actor.fetch.unreadable", remote_actor=actor_id, target_url=actor_id)
         raise HttpSignatureError(f"Unreadable actor {actor_id}", status=status) from exc
     if not isinstance(data, dict):

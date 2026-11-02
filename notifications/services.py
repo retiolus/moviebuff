@@ -32,6 +32,7 @@ from fedi.services.profiles import icon_url
 from fedi.services.replies import local_note_activity
 from fedi.services.tv import tv_reference
 from fedi.utils import same_actor
+from fedi.utils_remote import account_name
 from moviebuff.logs import log_evt
 
 from .models import GROUP_WINDOW_HOURS, Notification
@@ -86,12 +87,17 @@ def remote_brief(document: dict) -> dict:
     # and one that writes a number where a name goes must not be able to stop
     # an inbox worker part-way through a delivery.
     actor_id = _text(document.get("id"))
-    username = _text(document.get("preferredUsername"))
+    name = _text(document.get("name"), limit=255) or _text(
+        document.get("preferredUsername"), limit=255
+    )
     return {
+        # An account whose name no address here can hold has no handle and no page,
+        # and the line about it still says who it was.
+        "name": name,
         **remote_author(
             actor_id,
-            username,
-            display_name=_text(document.get("name"), limit=255) or username,
+            _text(account_name(document)),
+            display_name=name,
             avatar=icon_url(document),
         ),
         "actor_id": actor_id,

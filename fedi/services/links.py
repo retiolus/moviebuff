@@ -23,7 +23,7 @@ from django.contrib.auth.models import AnonymousUser
 
 from fedi.selectors import post_page_for
 from fedi.services.movies import movie_from_catalogue_object
-from fedi.services.pieces import MOVIE_TYPE, TVSHOW_TYPE
+from fedi.services.pieces import MOVIE_TYPE, TVSHOW_TYPE, type_of
 from fedi.services.tv import TYPE_LEVELS, subject_from_catalogue_object
 from fedi.utils import fetch_ap_object
 from fedi.utils_remote import address_spellings, local_movie, local_movie_id
@@ -152,7 +152,7 @@ def _asked_for(spellings: list[str]):
         # from, whichever of that address's spellings it writes it in.
         if data.get("id") not in spellings:
             continue
-        kind = data.get("type")
+        kind = type_of(data)
         if kind == MOVIE_TYPE:
             return movie_from_catalogue_object(data)
         if kind in TYPE_LEVELS:

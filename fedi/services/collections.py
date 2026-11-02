@@ -111,7 +111,7 @@ def fetch_page(
         return None
     try:
         page = json.loads(body)
-    except ValueError:
+    except (ValueError, RecursionError):
         log_evt("collection.fetch.invalid_json", url=url)
         return None
     if not isinstance(page, dict):

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-01 15:39+0100\n"
+"POT-Creation-Date: 2026-11-02 22:02+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -625,6 +625,10 @@ msgstr ""
 #: fedi/audience.py moviebuff/templates/moviebuff/partials/reach.html
 msgctxt "who may read a post"
 msgid "Only me"
+msgstr ""
+
+#: fedi/cards.py
+msgid "This post could not be shown here."
 msgstr ""
 
 #: fedi/forms.py moviebuff/templates/moviebuff/partials/activity_compose.html
@@ -2953,6 +2957,10 @@ msgstr ""
 #: moviebuff/templates/moviebuff/partials/spoiler_summary.html
 #, python-format
 msgid "Spoiler — you have seen up to season %(season)s"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/partials/spoiler_summary.html
+msgid "This post may give something away"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/partials/spoiler_summary.html

@@ -39,7 +39,7 @@ from .selectors import posts_held
 from .services.addressing import PUBLIC, account_named, addressed_in
 from .services.pieces import tags_in
 from .services.tv import is_tv_note, tv_reference
-from .utils import fetch_actor, fetch_ap_object, normalize_ap_id
+from .utils import address_in, fetch_actor, fetch_ap_object, normalize_ap_id
 from .utils_actor import actor_of
 from .utils_remote import is_local_iri
 
@@ -58,7 +58,7 @@ def answered_id(obj: dict) -> str:
     value = obj.get("inReplyTo")
     if isinstance(value, dict):
         value = value.get("id")
-    return normalize_ap_id(value) if isinstance(value, str) and value else ""
+    return address_in(value)
 
 
 def note_title(obj: dict) -> str:
@@ -263,7 +263,7 @@ def absorb_answered_note(note_id: str, height: int = 1) -> bool:
         return False
 
     note = note_in(fetch_ap_object(note_id))
-    if note is None or normalize_ap_id(note.get("id") or "") != note_id:
+    if note is None or address_in(note.get("id")) != note_id:
         # A document that is not the post we asked for. A walk to it stays on
         # the host it was asked of, so this is that server answering for
         # something else rather than another one answering in its place.

@@ -25,6 +25,7 @@ wrote them.
 from __future__ import annotations
 
 import hashlib
+import logging
 from urllib.parse import urlparse
 
 from django.conf import settings
@@ -35,11 +36,13 @@ from moviebuff.logs import log_evt
 from ..answers import note_in, writer_of
 from ..audience import carrying_addressing
 from ..models import FediRemoteActivity, FediReply
-from ..utils import fetch_ap_object, normalize_ap_id
+from ..utils import fetch_ap_object, holds_unstorable_text, normalize_ap_id
 from ..utils_remote import is_local_iri
 from .collections import collection_items
 from .readers import asked_as, member_it_is_for
 from .replies import keep_answer_in_thread
+
+logger = logging.getLogger(__name__)
 
 # What one walk may drag in. Mastodon caps a single post at 500 answers and a
 # whole tree at 1000; this server is smaller than that by every measure, and the
@@ -145,35 +148,46 @@ def absorb_thread(note_id: str) -> dict:
         under, collection, depth = queue.pop(0)
         if not collection or depth > MAX_DEPTH:
             continue
-        for entry in collection_items(
-            collection,
-            reference_uri=under,
-            max_pages=MAX_PAGES,
-            max_items=MAX_ANSWERS,
-            signer=asked_as(member, author, under),
-        ):
+        try:
+            entries = collection_items(
+                collection,
+                reference_uri=under,
+                max_pages=MAX_PAGES,
+                max_items=MAX_ANSWERS,
+                signer=asked_as(member, author, under),
+            )
+        except Exception:
+            logger.exception("The collection under %.200r could not be read", under)
+            continue
+        for entry in entries:
             if read["asked"] >= MAX_ANSWERS:
                 break
-            address = _address_of(entry)
-            # One of ours needs no fetching, and a post we wrote has its answers
-            # here already.
-            if not address or address in seen or is_local_iri(address):
-                continue
-            seen.add(address)
+            # Any server taking part can answer anything at its own address, and
+            # what stops here would stop every answer queued behind it, on this
+            # walk and on each one after: nothing is left to say it was seen.
+            try:
+                address = _address_of(entry)
+                # One of ours needs no fetching, and a post we wrote has its
+                # answers here already.
+                if not address or address in seen or is_local_iri(address):
+                    continue
+                seen.add(address)
 
-            known = FediReply.objects.filter(ap_id=address).first()
-            if known is not None:
-                # Already here; what answers *it* may not be.
-                queue.append((address, (known.raw or {}).get("replies"), depth + 1))
-                continue
+                known = FediReply.objects.filter(ap_id=address).first()
+                if known is not None:
+                    # Already here; what answers *it* may not be.
+                    queue.append((address, (known.raw or {}).get("replies"), depth + 1))
+                    continue
 
-            read["asked"] += 1
-            answer = _answer_at(address, signer=asked_as(member, author, address))
-            if answer is None:
-                continue
-            if _keep(answer, under):
-                read["kept"] += 1
-            queue.append((address, answer.get("replies"), depth + 1))
+                read["asked"] += 1
+                answer = _answer_at(address, signer=asked_as(member, author, address))
+                if answer is None:
+                    continue
+                if _keep(answer, under):
+                    read["kept"] += 1
+                queue.append((address, answer.get("replies"), depth + 1))
+            except Exception:
+                logger.exception("An answer under %.200r could not be read", under)
 
     log_evt("thread.read", object_id=note_id, **read)
     return read
@@ -255,6 +269,9 @@ def _answer_at(address: str, *, signer=None) -> dict | None:
 
 def _keep(answer: dict, under: str) -> bool:
     """File one fetched answer under the note it says it answers."""
+    if holds_unstorable_text(answer):
+        log_evt("thread.answer.unstorable", object_id=under)
+        return False
     if normalize_ap_id(answer.get("inReplyTo") or "") != under:
         # A collection is one server's claim about what answers a note; the
         # answer itself is what says what it answers. Where the two disagree,

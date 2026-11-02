@@ -18,8 +18,9 @@ from typing import Any
 import requests
 from django.http import Http404
 
+from fedi.services.pieces import listed
 from fedi.utils import fetch_actor, webfinger_document
-from fedi.utils_remote import peer_link
+from fedi.utils_remote import display_name_in, peer_link
 
 ActorInfo = dict[str, Any]
 
@@ -72,7 +73,7 @@ def discover_actor(username: str, host: str) -> tuple[str, ActorInfo, str, str]:
     if not data:
         raise ServerUnreachable
     actor_id = None
-    for link in data.get("links", []):
+    for link in listed(data.get("links")):
         if link.get("rel") == "self" and link.get("type") in (
             "application/activity+json",
             "application/ld+json",
@@ -89,5 +90,5 @@ def discover_actor(username: str, host: str) -> tuple[str, ActorInfo, str, str]:
         raise ServerUnreachable from exc
     icon = actor_data.get("icon")
     avatar_url = peer_link(icon.get("url")) if isinstance(icon, dict) else ""
-    display_name = actor_data.get("name") or actor_data.get("preferredUsername", username)
+    display_name = display_name_in(actor_data) or username
     return actor_id, actor_data, display_name, avatar_url

@@ -15,7 +15,7 @@ from django.contrib.auth.base_user import AbstractBaseUser
 from django.contrib.auth.models import AnonymousUser
 from django.db.models import Count, Exists, F, Max, Q, QuerySet, Window
 from django.db.models.functions import RowNumber
-from django.urls import reverse
+from django.urls import NoReverseMatch, reverse
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import pgettext_lazy
@@ -54,7 +54,7 @@ from fedi.services.domains import is_suspended
 from fedi.spoilers import content_warning
 from fedi.utils import absolute_url, normalize_ap_id, same_actor
 from fedi.utils_actor import actor_of
-from fedi.utils_remote import address_spellings, is_local_iri, peer_link
+from fedi.utils_remote import address_spellings, is_local_iri, peer_link, remote_profile_url
 from moviebuff.visibility import may_read_ours, readable
 
 # How long a pending request keeps refreshing itself before the page gives up
@@ -364,7 +364,10 @@ def follow_offer(
             return None
         args = [host, username]
         names = ("follow_remote", "unfollow_remote", "follow_state_remote")
-    follow_url, unfollow_url, state_url = (reverse(name, args=args) for name in names)
+    try:
+        follow_url, unfollow_url, state_url = (reverse(name, args=args) for name in names)
+    except NoReverseMatch:
+        return None
     return follow_panel(
         viewer,
         actor_id,
@@ -650,8 +653,9 @@ def _describe_one(row, local_actor, remote_actor) -> dict:
     return {
         "actor_id": actor_id,
         "is_local": False,
-        # An IRI with no name in it cannot be turned back into a follow URL.
-        "actionable": bool(username and host),
+        # An IRI with no name in it cannot be turned back into a follow URL, and
+        # neither can a name no address can hold. Removing them needs neither.
+        "actionable": bool(username and host and remote_profile_url(host, username)),
         "username": username,
         "host": host,
         "handle": f"@{username}@{host}" if username and host else actor_id,

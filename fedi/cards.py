@@ -17,11 +17,13 @@ from __future__ import annotations
 
 import re
 from datetime import UTC, datetime, time
+from functools import wraps
 from urllib.parse import urlparse
 
 from django.urls import reverse
 from django.utils.dateparse import parse_date
 from django.utils.safestring import mark_safe
+from django.utils.translation import gettext as _
 
 from .audience import shown_as
 from .services.movies import (
@@ -56,8 +58,8 @@ from .services.tv import (
     watched_spans_of,
 )
 from .spoilers import content_warning
-from .utils import normalize_ap_id, peer_moment, sanitize_remote_html
-from .utils_remote import is_local_iri, localize_movie_links, peer_link
+from .utils import costing_only_the_note, normalize_ap_id, peer_moment, sanitize_remote_html
+from .utils_remote import is_local_iri, localize_movie_links, peer_link, remote_profile_url
 
 # What a note that records nothing we understand is: a note, and only that.
 NOTE = "note"
@@ -70,8 +72,8 @@ NOTE = "note"
 _LEGACY_DATE = re.compile(r"\bon (\d{4}-\d{2}-\d{2})\.")
 
 
-def _first_line(content: str | None) -> str:
-    return (content or "").split("<br>", 1)[0]
+def _first_line(content) -> str:
+    return content.split("<br>", 1)[0] if isinstance(content, str) else ""
 
 
 # Where a shelf standing puts a title on the page of whoever posted it. A show
@@ -386,6 +388,67 @@ def _display_label(subject, level, show) -> str:
     return f"{label} — {subject.display_name}" if subject.display_name else label
 
 
+def _unreadable_card(
+    obj,
+    *,
+    created=None,
+    replies: int = 0,
+    thread=None,
+    visibility: str = "",
+    author: dict | None = None,
+    local_url: str = "",
+    reactions: dict | None = None,
+    shared_by: dict | None = None,
+    answering: dict | None = None,
+    **_rest,
+) -> dict:
+    """Return the card of a post nothing could be read off: who wrote it, and that much."""
+    minted = obj.get("id") if isinstance(obj, dict) else None
+    return {
+        "action": NOTE,
+        "state": "",
+        "kind": "",
+        "headline": "",
+        "title": "",
+        "year": None,
+        "details": dict(NO_DETAILS),
+        "href": "",
+        "poster": "",
+        "rating": None,
+        "review": "",
+        "watched_date": None,
+        "content_html": _("This post could not be shown here."),
+        "warning": "",
+        # No address of its own, so nothing can be done to it from here.
+        "note_id": "",
+        "permalink": local_url,
+        "origin_url": peer_link(minted),
+        **NO_REACTIONS,
+        **(reactions or {}),
+        "replies": replies,
+        "thread": thread or [],
+        "created": created,
+        "visibility": (visibility or "").lower(),
+        "author": author or {},
+        "local_href": "",
+        "shared_by": shared_by or {},
+        "answering": answering or {},
+    }
+
+
+def _costing_only_the_card(draw):
+    """Draw what a post's shape lets through, and what is left of the card otherwise."""
+
+    @wraps(draw)
+    def card(obj, **asked):
+        with costing_only_the_note(obj):
+            return draw(obj, **asked)
+        return _unreadable_card(obj, **asked)
+
+    return card
+
+
+@_costing_only_the_card
 def build_card(
     obj: dict,
     *,
@@ -677,7 +740,7 @@ def remote_author(
         "handle": f"@{username}@{host}" if host else f"@{username}",
         "name": display_name or username,
         # Their page on this server, so reading a peer never leaves the site.
-        "url": reverse("remote_profile", args=[host, username]) if host else "",
+        "url": remote_profile_url(host, username) if host else "",
         "avatar": peer_link(avatar),
         "is_local": False,
     }

@@ -4,6 +4,7 @@ import re
 from datetime import timedelta
 from functools import wraps
 from math import ceil
+from typing import NamedTuple
 from urllib.parse import urlparse
 
 from django.conf import settings
@@ -146,9 +147,12 @@ from .tasks import (
 )
 from .utils import (
     absolute_url,
+    address_in,
+    costing_only_the_note,
     is_activitypub_media_type,
     normalize_ap_id,
     parse_signature_header,
+    read_each_note,
     sanitize_remote_html,
     wants_activitypub,
 )
@@ -277,87 +281,119 @@ def _remote_stream(viewer, *, authors=None, reader=None, widely=False, **narrowi
     )
 
 
-def _feed_cards(request, rows) -> list:
-    """Draw one screenful of a feed, whichever table each row came from."""
-    movie_ids = []
-    note_ids = []
-    notes = []
-    note_movies: dict[str, int] = {}
-    for act in rows:
-        obj = act["payload"].get("object", {})
-        notes.append(obj)
+class _PageOfNotes(NamedTuple):
+    """What a page of cards reads off its notes, for all of them at once."""
+
+    movies: dict
+    note_movies: dict[str, int]
+    reply_counts: dict[str, int]
+    threads: dict
+    reactions: dict
+    answered: dict
+
+    def card_fields(self, note_id: str) -> dict:
+        """Return what one note's card takes from the page."""
+        mid = self.note_movies.get(note_id)
+        return {
+            "movie": self.movies.get(mid) if mid else None,
+            "replies": self.reply_counts.get(note_id, 0),
+            "thread": self.threads.get(note_id),
+            "reactions": self.reactions.get(note_id),
+            "answering": self.answered.get(note_id),
+        }
+
+
+def _film_id_of(obj: dict) -> int | None:
+    with costing_only_the_note(obj):
         movie = ensure_movie_from_note(obj)
+        return movie.id if movie else _movie_id_from_links(obj)
+    return None
+
+
+def _read_page_of_notes(request, notes: list[dict], *, threads: bool = True) -> _PageOfNotes:
+    """Read what the notes of a page need, each note costing only itself."""
+    note_ids = []
+    note_movies: dict[str, int] = {}
+    for obj in notes:
         # Keyed the way the tables are — see ``note_id_of`` in fedi/models.py —
         # rather than as the peer spelled it, or nothing counted under a NeoDB
         # post would ever find its card.
-        note_id = normalize_ap_id(obj.get("id") or "")
-        if movie:
-            movie_ids.append(movie.id)
-            note_movies[note_id] = movie.id
-        else:
-            mid = _movie_id_from_links(obj)
-            if mid:
-                movie_ids.append(mid)
-                note_movies[note_id] = mid
+        note_id = address_in(obj.get("id"))
+        mid = _film_id_of(obj)
+        if mid:
+            note_movies[note_id] = mid
         if note_id:
             note_ids.append(note_id)
-    movies = Movie.objects.in_bulk(movie_ids)
-    reply_counts = {
-        r["parent_note_id"]: r["c"]
-        for r in FediReply.objects.readable_by(actor_of(request.user))
-        .filter(parent_note_id__in=note_ids, deleted_at__isnull=True)
-        .values("parent_note_id")
-        .annotate(c=Count("id"))
-    }
+    reader = actor_of(request.user)
     viewer = acting_actor(request)
-    threads = replies_under(note_ids, viewer, reader=actor_of(request.user))
-    reactions = reactions_for(note_ids, viewer)
-    answered = answering(notes, reader=request.user)
-    activities = []
-    for act in rows:
-        obj = act["payload"].get("object", {})
-        note_id = normalize_ap_id(obj.get("id") or "")
-        mid = note_movies.get(note_id)
-        # A post of ours is at home under its own id; a peer's is drawn on a
-        # page of this server's own, and that is the address the card carries.
-        local_url = ""
-        shared_by = None
-        if "actor__user__username" in act:
-            author = local_author(
+    return _PageOfNotes(
+        movies=Movie.objects.in_bulk(note_movies.values()),
+        note_movies=note_movies,
+        reply_counts={
+            r["parent_note_id"]: r["c"]
+            for r in FediReply.objects.readable_by(reader)
+            .filter(parent_note_id__in=note_ids, deleted_at__isnull=True)
+            .values("parent_note_id")
+            .annotate(c=Count("id"))
+        },
+        threads=read_each_note(lambda ids: replies_under(ids, viewer, reader=reader), note_ids)
+        if threads
+        else {},
+        reactions=read_each_note(lambda ids: reactions_for(ids, viewer), note_ids),
+        answered=read_each_note(lambda notes: answering(notes, reader=request.user), notes),
+    )
+
+
+def _who_wrote(act: dict) -> tuple[dict, dict | None]:
+    """Return the byline of a feed row, and who passed it on."""
+    if "actor__user__username" in act:
+        return (
+            local_author(
                 act["actor__user__username"],
                 display_name=act.get("actor__user__userprofile__display_name") or "",
                 avatar=act.get("actor__user__userprofile__avatar_url") or "",
-            )
-            visibility = act["visibility"]
-        else:
-            author = remote_author(
-                act.get("remote_actor__id"),
-                act.get("remote_actor__username"),
-                display_name=act.get("remote_actor__display_name") or "",
-                avatar=act.get("remote_actor__avatar_url") or "",
-            )
-            visibility = reach_of(act["audience"], listed=act["listed"])
-            local_url = reverse("remote_note", args=[act["id"]])
-            if act.get("shared_by__id"):
-                shared_by = remote_author(
-                    act["shared_by__id"],
-                    act["shared_by__username"],
-                    display_name=act.get("shared_by__display_name") or "",
-                    avatar=act.get("shared_by__avatar_url") or "",
-                )
+            ),
+            None,
+        )
+    author = remote_author(
+        act.get("remote_actor__id"),
+        act.get("remote_actor__username"),
+        display_name=act.get("remote_actor__display_name") or "",
+        avatar=act.get("remote_actor__avatar_url") or "",
+    )
+    if not act.get("shared_by__id"):
+        return author, None
+    return author, remote_author(
+        act["shared_by__id"],
+        act["shared_by__username"],
+        display_name=act.get("shared_by__display_name") or "",
+        avatar=act.get("shared_by__avatar_url") or "",
+    )
+
+
+def _feed_cards(request, rows) -> list:
+    """Draw one screenful of a feed, whichever table each row came from."""
+    notes = [act["payload"].get("object", {}) for act in rows]
+    page = _read_page_of_notes(request, notes)
+    activities = []
+    for act, obj in zip(rows, notes, strict=True):
+        # A post of ours is at home under its own id; a peer's is drawn on a
+        # page of this server's own, and that is the address the card carries.
+        ours = "actor__user__username" in act
+        author, shared_by = {}, None
+        with costing_only_the_note(obj):
+            author, shared_by = _who_wrote(act)
         activities.append(
             build_card(
                 obj,
-                movie=movies.get(mid) if mid else None,
+                **page.card_fields(address_in(obj.get("id"))),
                 created=act["at"],
-                replies=reply_counts.get(note_id, 0),
-                thread=threads.get(note_id),
-                visibility=visibility,
+                visibility=act["visibility"]
+                if ours
+                else reach_of(act["audience"], listed=act["listed"]),
                 author=author,
-                local_url=local_url,
-                reactions=reactions.get(note_id),
+                local_url="" if ours else reverse("remote_note", args=[act["id"]]),
                 shared_by=shared_by,
-                answering=answered.get(note_id),
             )
         )
     guard(activities, request.user)
@@ -599,68 +635,28 @@ def remote_profile(request, actor_host, username):
         TIMELINE_PAGE_SIZE,
     )
 
-    movie_ids = []
-    note_ids = []
-    note_movies: dict[str, int] = {}
-    for act in page_obj.object_list:
-        obj = act["payload"].get("object", {})
-        movie = ensure_movie_from_note(obj)
-        # Keyed the way the tables are — see ``note_id_of`` in fedi/models.py —
-        # rather than as the peer spelled it, or nothing counted under a NeoDB
-        # post would ever find its card.
-        note_id = normalize_ap_id(obj.get("id") or "")
-        if movie:
-            movie_ids.append(movie.id)
-            note_movies[note_id] = movie.id
-        else:
-            mid = _movie_id_from_links(obj)
-            if mid:
-                movie_ids.append(mid)
-                note_movies[note_id] = mid
-        if note_id:
-            note_ids.append(note_id)
-
-    movies = Movie.objects.in_bulk(movie_ids)
-    reply_counts = {
-        r["parent_note_id"]: r["c"]
-        for r in FediReply.objects.readable_by(actor_of(request.user))
-        .filter(parent_note_id__in=note_ids, deleted_at__isnull=True)
-        .values("parent_note_id")
-        .annotate(c=Count("id"))
-    }
-
-    viewer = acting_actor(request)
-    threads = replies_under(note_ids, viewer, reader=actor_of(request.user))
-    reactions = reactions_for(note_ids, viewer)
-    answered = answering(
-        (act["payload"].get("object", {}) for act in page_obj.object_list), reader=request.user
-    )
-    author = remote_author(
-        remote_actor.id,
-        remote_actor.username,
-        display_name=remote_actor.display_name,
-        avatar=remote_actor.avatar_url,
-    )
-    activities = []
-    for act in page_obj.object_list:
-        obj = act["payload"].get("object", {})
-        note_id = normalize_ap_id(obj.get("id") or "")
-        mid = note_movies.get(note_id)
-        activities.append(
-            build_card(
-                obj,
-                movie=movies.get(mid) if mid else None,
-                created=act["at"],
-                replies=reply_counts.get(note_id, 0),
-                thread=threads.get(note_id),
-                visibility=reach_of(act["audience"], listed=act["listed"]),
-                author=author,
-                local_url=act.get("local_url")
-                or (reverse("remote_note", args=[act["id"]]) if act.get("id") else ""),
-                reactions=reactions.get(note_id),
-                answering=answered.get(note_id),
-            )
+    objs = [act["payload"].get("object", {}) for act in page_obj.object_list]
+    page = _read_page_of_notes(request, objs)
+    author = {}
+    with costing_only_the_note({"id": remote_actor.id}):
+        author = remote_author(
+            remote_actor.id,
+            remote_actor.username,
+            display_name=remote_actor.display_name,
+            avatar=remote_actor.avatar_url,
         )
+    activities = [
+        build_card(
+            obj,
+            **page.card_fields(address_in(obj.get("id"))),
+            created=act["at"],
+            visibility=reach_of(act["audience"], listed=act["listed"]),
+            author=author,
+            local_url=act.get("local_url")
+            or (reverse("remote_note", args=[act["id"]]) if act.get("id") else ""),
+        )
+        for act, obj in zip(page_obj.object_list, objs, strict=True)
+    ]
     guard(activities, request.user)
 
     context = {
@@ -1987,7 +1983,9 @@ def _thread_page(note_id: str, viewer, pages: int, *, reader) -> tuple[list, int
     everywhere it is filled — nothing here fetches more than sixty answers to a
     post — so this is a page of a list, not a window on a table.
     """
-    rows = flatten_thread(_reply_tree(note_id, viewer, reader=reader))
+    rows = []
+    with costing_only_the_note(note_id):
+        rows = flatten_thread(_reply_tree(note_id, viewer, reader=reader))
     shown = rows[: THREAD_PAGE_SIZE * pages]
     return shown, pages + 1 if len(rows) > len(shown) else 0
 
@@ -2003,23 +2001,25 @@ def _answered_card(obj: dict, reader):
     no card; drawing the post the whole thread hangs from instead would put one
     author above a line naming another.
     """
-    target = answered_id(obj)
-    if not target or FediReply.objects.filter(ap_id=target).exists():
-        return None
-    held = posts_held([target], reader=reader).get(target)
-    if not held:
-        return None
-    note = held["note"]
-    # Looked up and never created: the page is drawing context, and a post
-    # somebody answered is not a reason to take a film into the catalogue.
-    movie_id = _movie_id_from_links(note)
-    return build_card(
-        note,
-        movie=Movie.objects.filter(id=movie_id).first() if movie_id else None,
-        author=held["author"],
-        visibility=held["visibility"],
-        local_url=held["href"] if not is_local_iri(target) else "",
-    )
+    with costing_only_the_note(obj):
+        target = answered_id(obj)
+        if not target or FediReply.objects.filter(ap_id=target).exists():
+            return None
+        held = posts_held([target], reader=reader).get(target)
+        if not held:
+            return None
+        note = held["note"]
+        # Looked up and never created: the page is drawing context, and a post
+        # somebody answered is not a reason to take a film into the catalogue.
+        movie_id = _movie_id_from_links(note)
+        return build_card(
+            note,
+            movie=Movie.objects.filter(id=movie_id).first() if movie_id else None,
+            author=held["author"],
+            visibility=held["visibility"],
+            local_url=held["href"] if not is_local_iri(target) else "",
+        )
+    return None
 
 
 def _kept_off(card: dict | None) -> bool:
@@ -2060,31 +2060,25 @@ def remote_note(request, activity_id):
 
     obj = act.payload.get("object") or {}
     # The column, not the payload: it is the spelling every count is filed under.
-    note_id = act.object_id or normalize_ap_id(obj.get("id") or "")
+    note_id = act.object_id or address_in(obj.get("id"))
     ask_for_thread(note_id)
-    movie = ensure_movie_from_note(obj)
-    if not movie:
-        mid = _movie_id_from_links(obj)
-        movie = Movie.objects.filter(id=mid).first() if mid else None
 
     peer = act.remote_actor
-    card = build_card(
-        obj,
-        movie=movie,
-        created=act.created_at,
-        replies=FediReply.objects.readable_by(actor_of(request.user))
-        .filter(parent_note_id=note_id, deleted_at__isnull=True)
-        .count(),
-        visibility=reach_of(act.audience, listed=act.listed),
-        author=remote_author(
+    author = {}
+    with costing_only_the_note(obj):
+        author = remote_author(
             peer.id,
             peer.username,
             display_name=peer.display_name,
             avatar=peer.avatar_url,
-        ),
+        )
+    card = build_card(
+        obj,
+        **_read_page_of_notes(request, [obj], threads=False).card_fields(note_id),
+        created=act.created_at,
+        visibility=reach_of(act.audience, listed=act.listed),
+        author=author,
         local_url=reverse("remote_note", args=[act.id]),
-        reactions=reactions_for([note_id], acting_actor(request)).get(note_id),
-        answering=answering([obj], reader=request.user).get(note_id),
     )
     rows, next_page = _thread_page(
         note_id, acting_actor(request), _thread_asked_for(request), reader=actor_of(request.user)

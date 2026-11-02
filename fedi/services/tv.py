@@ -10,7 +10,7 @@ pointing at the subject's page for a server that knows nothing of shows.
 from __future__ import annotations
 
 from fedi.audience import audience_of
-from fedi.services.movies import _as_int, rating_of, review_of, watched_date_of
+from fedi.services.movies import rating_of, review_of, watched_date_of
 from fedi.services.pieces import (
     TVEPISODE_TYPE,
     TVSEASON_TYPE,
@@ -20,10 +20,13 @@ from fedi.services.pieces import (
     WIRE_PROGRESS,
     WIRE_STATES,
     WIRE_WISHLIST,
+    as_int,
     catalogue_href,
+    external_urls,
     labelled,
     mark_in,
     tags_in,
+    type_of,
 )
 from fedi.utils import absolute_url, actor_spellings, fetch_ap_object, peer_moment, same_actor
 from fedi.utils_remote import peer_link
@@ -183,8 +186,8 @@ def watched_spans_of(obj: dict) -> list[dict]:
     for item in said:
         if not isinstance(item, dict):
             continue
-        season = _as_int(item.get("season_number"))
-        first, last = _as_int(item.get("first")), _as_int(item.get("last"))
+        season = as_int(item.get("season_number"))
+        first, last = as_int(item.get("first")), as_int(item.get("last"))
         if season is None or first is None or last is None:
             continue
         if season < 0 or first < 1 or last < first:
@@ -475,7 +478,7 @@ def level_of(subject) -> str | None:
 def tv_reference(obj: dict) -> tuple[str, str]:
     """Return the address and name of the subject a note's ``tag`` points at."""
     for tag in tags_in(obj):
-        if tag.get("type") in TV_TAG_TYPES:
+        if type_of(tag) in TV_TAG_TYPES:
             href = tag.get("href")
             name = tag.get("name")
             return (
@@ -506,16 +509,16 @@ def note_subject(obj: dict) -> dict:
     if not isinstance(identity, dict):
         identity = {}
     level = identity.get("type")
-    if level not in LEVEL_TYPES:
+    if not isinstance(level, str) or level not in LEVEL_TYPES:
         level = ""
         for tag in tags_in(obj):
-            if tag.get("type") in TV_TAG_TYPES:
+            if type_of(tag) in TV_TAG_TYPES:
                 level = TYPE_LEVELS[tag["type"]]
                 break
     return {
         "level": level,
-        "season_number": _as_int(identity.get("season_number")),
-        "episode_number": _as_int(identity.get("episode_number")),
+        "season_number": as_int(identity.get("season_number")),
+        "episode_number": as_int(identity.get("episode_number")),
     }
 
 
@@ -539,7 +542,7 @@ def _show_ids_in(identity: dict) -> dict:
     by a server that predates the ``ids`` bag resolves exactly as it used to.
     """
     ids = {}
-    tmdb_id = _as_int(identity.get("tmdb_id"))
+    tmdb_id = as_int(identity.get("tmdb_id"))
     if tmdb_id is not None:
         ids["tmdb"] = tmdb_id
     carried = identity.get("ids")
@@ -574,7 +577,7 @@ def _show_named_by(ids: dict, *, allow_fetch: bool):
     if allow_fetch and ids.get("tmdb") is not None:
         from tv.services import ensure_show
 
-        return ensure_show(_as_int(ids["tmdb"]))
+        return ensure_show(as_int(ids["tmdb"]))
     return None
 
 
@@ -662,17 +665,12 @@ def subject_from_catalogue_object(data: dict):
     above it by an identifier of the peer's own, and a catalogue that refuses an
     episode entry on the way in is not sending many on the way out.
     """
-    level = TYPE_LEVELS.get(data.get("type", ""))
+    level = TYPE_LEVELS.get(type_of(data))
     if level not in ("show", "season"):
         return None
-    urls = [
-        resource["url"]
-        for resource in data.get("external_resources") or []
-        if isinstance(resource, dict) and isinstance(resource.get("url"), str)
-    ]
     ids = {
         provider: value
-        for provider, value in ids_in(TV, urls).items()
+        for provider, value in ids_in(TV, external_urls(data)).items()
         # A season's own IMDb number is the season's, not the series'; the TMDB
         # address names the series even when it points at one of its seasons.
         if level == "show" or provider == "tmdb"
@@ -682,7 +680,7 @@ def subject_from_catalogue_object(data: dict):
     show = _show_named_by(ids, allow_fetch=True)
     if show is None:
         return None
-    return _under(show, level, _as_int(data.get("season_number")), None, allow_fetch=True)
+    return _under(show, level, as_int(data.get("season_number")), None, allow_fetch=True)
 
 
 def ensure_subject_from_note(obj: dict, *, allow_fetch: bool = False):
@@ -706,8 +704,8 @@ def ensure_subject_from_note(obj: dict, *, allow_fetch: bool = False):
             subject = _under(
                 show,
                 level,
-                identity.get("season_number"),
-                identity.get("episode_number"),
+                as_int(identity.get("season_number")),
+                as_int(identity.get("episode_number")),
                 allow_fetch=allow_fetch,
             )
             if subject is not None:
