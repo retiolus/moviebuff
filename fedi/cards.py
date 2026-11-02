@@ -20,8 +20,7 @@ from datetime import UTC, datetime, time
 from urllib.parse import urlparse
 
 from django.urls import reverse
-from django.utils import timezone
-from django.utils.dateparse import parse_date, parse_datetime
+from django.utils.dateparse import parse_date
 from django.utils.safestring import mark_safe
 
 from .audience import shown_as
@@ -57,7 +56,7 @@ from .services.tv import (
     watched_spans_of,
 )
 from .spoilers import content_warning
-from .utils import normalize_ap_id, sanitize_remote_html
+from .utils import normalize_ap_id, peer_moment, sanitize_remote_html
 from .utils_remote import is_local_iri, localize_movie_links, peer_link
 
 # What a note that records nothing we understand is: a note, and only that.
@@ -148,7 +147,10 @@ def note_watched_date(obj: dict):
     if day is not None:
         return day
     match = _LEGACY_DATE.search(_first_line(obj.get("content")))
-    return parse_date(match.group(1)) if match else None
+    try:
+        return parse_date(match.group(1)) if match else None
+    except ValueError:
+        return None
 
 
 def note_moment(obj: dict):
@@ -161,11 +163,7 @@ def note_moment(obj: dict):
     day = note_watched_date(obj)
     if day is not None:
         return datetime.combine(day, time.min, tzinfo=UTC)
-    published = obj.get("published")
-    posted = parse_datetime(published) if isinstance(published, str) else None
-    if posted is None:
-        return None
-    return posted if timezone.is_aware(posted) else timezone.make_aware(posted, UTC)
+    return peer_moment(obj.get("published"))
 
 
 def note_published(obj: dict, received=None):
@@ -180,12 +178,9 @@ def note_published(obj: dict, received=None):
     likes, and a claim to have been written tomorrow is one this server has
     already disproved by holding it today.
     """
-    published = obj.get("published")
-    written = parse_datetime(published) if isinstance(published, str) else None
+    written = peer_moment(obj.get("published"))
     if written is None:
         return received
-    if timezone.is_naive(written):
-        written = timezone.make_aware(written, UTC)
     if received is not None and written > received:
         return received
     return written

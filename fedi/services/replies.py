@@ -18,13 +18,11 @@ reached for an account somebody follows.
 
 from __future__ import annotations
 
-from datetime import UTC
 from urllib.parse import urlparse
 from uuid import uuid4
 
 from django.urls import reverse
 from django.utils import timezone
-from django.utils.dateparse import parse_datetime
 from django.utils.html import escape
 
 from moviebuff.logs import log_evt
@@ -51,6 +49,7 @@ from ..utils import (
     absolute_url,
     ap_actor,
     normalize_ap_id,
+    peer_moment,
     same_actor,
     sanitize_remote_html,
     written_by,
@@ -149,13 +148,8 @@ def addressed_by(note: dict) -> list:
 
 
 def _published_at(value):
-    """Return when the sender says this was written, in a timezone we can store."""
-    published = parse_datetime(value or "")
-    if published is None:
-        return timezone.now()
-    if published.tzinfo is None:
-        return published.replace(tzinfo=UTC)
-    return published
+    """Return when the sender says this was written, or now when no database could keep that."""
+    return peer_moment(value) or timezone.now()
 
 
 def _thread_of(in_reply_to: str):

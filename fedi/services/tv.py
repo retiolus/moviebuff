@@ -9,8 +9,6 @@ pointing at the subject's page for a server that knows nothing of shows.
 
 from __future__ import annotations
 
-from django.utils.dateparse import parse_datetime
-
 from fedi.audience import audience_of
 from fedi.services.movies import _as_int, rating_of, review_of, watched_date_of
 from fedi.services.pieces import (
@@ -27,7 +25,7 @@ from fedi.services.pieces import (
     mark_in,
     tags_in,
 )
-from fedi.utils import absolute_url, actor_spellings, fetch_ap_object, same_actor
+from fedi.utils import absolute_url, actor_spellings, fetch_ap_object, peer_moment, same_actor
 from fedi.utils_remote import peer_link
 from moviebuff.catalogues import (
     CATALOGUES,
@@ -755,7 +753,6 @@ def upsert_remote_tv_review(remote_actor, obj: dict, *, allow_fetch: bool = True
         return None
 
     url = obj.get("url")
-    published = obj.get("published")
     defaults = {
         "remote_actor": remote_actor,
         "show": None,
@@ -770,7 +767,7 @@ def upsert_remote_tv_review(remote_actor, obj: dict, *, allow_fetch: bool = True
         # doing. See :func:`stands_of`.
         "stands": stands_of(obj),
         "watched_date": watched_date_of(obj),
-        "published": parse_datetime(published) if isinstance(published, str) else None,
+        "published": peer_moment(obj.get("published")),
         "url": peer_link(url),
         "audience": audience_of({"object": obj}),
     }

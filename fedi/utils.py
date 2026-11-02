@@ -4,6 +4,7 @@ import hashlib
 import ipaddress
 import json
 import logging
+import re
 import socket
 import time
 import uuid
@@ -28,6 +29,7 @@ from django.core.exceptions import ImproperlyConfigured
 from django.db import IntegrityError, transaction
 from django.http import HttpRequest
 from django.urls import reverse
+from django.utils.dateparse import parse_datetime
 from django.utils.http import parse_header_parameters
 
 from moviebuff import dialling
@@ -158,6 +160,59 @@ def absolute_url(path: str) -> str:
     if not path.startswith("/"):
         path = "/" + path
     return f"{origin}{path}"
+
+
+# The years a moment a peer wrote is kept within. PostgreSQL stores a moment past
+# 9999 in UTC that no Python datetime can be read back as, and every page drawing
+# the row would fail on it.
+STORABLE_YEARS = (1900, 9998)
+
+
+# What no column here can hold: a NUL, and a UTF-16 surrogate standing alone,
+# which JSON can spell and UTF-8 cannot.
+_UNSTORABLE = re.compile("[\x00\ud800-\udfff]")
+
+
+def holds_unstorable_text(payload) -> bool:
+    """Whether anything in ``payload``, keys included, is text no database here stores."""
+    left = [payload]
+    while left:
+        value = left.pop()
+        if isinstance(value, str):
+            if _UNSTORABLE.search(value):
+                return True
+        elif isinstance(value, dict):
+            left.extend(value.keys())
+            left.extend(value.values())
+        elif isinstance(value, list):
+            left.extend(value)
+    return False
+
+
+def storable(moment: datetime) -> datetime | None:
+    """Return an aware ``moment`` in UTC, or ``None`` when no database would give it back."""
+    try:
+        moment = moment.astimezone(UTC)
+    except OverflowError:
+        return None
+    return moment if STORABLE_YEARS[0] <= moment.year <= STORABLE_YEARS[1] else None
+
+
+def peer_moment(value) -> datetime | None:
+    """Return the moment a peer wrote as one a database gives back, or ``None``.
+
+    A moment without an offset is read as UTC. One that cannot be (``2026-02-30``)
+    is no moment at all rather than an error escaping its caller.
+    """
+    if not isinstance(value, str):
+        return None
+    try:
+        moment = parse_datetime(value)
+    except ValueError:
+        return None
+    if moment is None:
+        return None
+    return storable(moment if moment.tzinfo is not None else moment.replace(tzinfo=UTC))
 
 
 def normalize_ap_id(ap_id: str) -> str:

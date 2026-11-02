@@ -27,7 +27,14 @@ from fedi.services.pieces import (
     mark_in,
     tags_in,
 )
-from fedi.utils import absolute_url, actor_spellings, ensure_movie, fetch_ap_object, same_actor
+from fedi.utils import (
+    absolute_url,
+    actor_spellings,
+    ensure_movie,
+    fetch_ap_object,
+    peer_moment,
+    same_actor,
+)
 from fedi.utils_remote import local_movie, local_movie_id, peer_link
 from moviebuff.catalogues import (
     CATALOGUES,
@@ -498,10 +505,11 @@ def watched_date_of(obj: dict):
     raw = obj.get("startTime")
     if not isinstance(raw, str) or not raw:
         return None
-    moment = parse_datetime(raw)
-    if moment is not None:
-        return moment.date()
-    return parse_date(raw)
+    try:
+        moment = parse_datetime(raw)
+        return moment.date() if moment is not None else parse_date(raw)
+    except ValueError:
+        return None
 
 
 def upsert_remote_review(
@@ -534,7 +542,6 @@ def upsert_remote_review(
         return None
 
     url = obj.get("url")
-    published = obj.get("published")
     remote_review, _ = FediRemoteReview.objects.update_or_create(
         ap_id=ap_id,
         defaults={
@@ -543,7 +550,7 @@ def upsert_remote_review(
             "rating": rating,
             "review": review,
             "watched_date": watched_date_of(obj),
-            "published": parse_datetime(published) if isinstance(published, str) else None,
+            "published": peer_moment(obj.get("published")),
             "url": peer_link(url),
             "audience": audience_of({"object": obj}),
         },

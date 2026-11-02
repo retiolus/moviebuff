@@ -9,10 +9,12 @@ bounded and only from a server whose posts it can actually interpret.
 
 from __future__ import annotations
 
+import logging
 from datetime import timedelta
 from typing import NamedTuple
 from urllib.parse import urlparse
 
+from django.db import DataError, InterfaceError, OperationalError
 from django.utils import timezone
 
 from fedi.audience import PUBLIC, addressed, carrying_addressing, delivered_to
@@ -36,6 +38,7 @@ from fedi.services.tv import (
 from fedi.utils import (
     actor_spellings,
     fetch_actor,
+    holds_unstorable_text,
     is_catalogue_actor,
     is_moviebuff_actor,
     normalize_ap_id,
@@ -44,6 +47,8 @@ from fedi.utils import (
 )
 from fedi.utils_remote import peer_link
 from moviebuff.logs import log_evt
+
+logger = logging.getLogger(__name__)
 
 # Verbs that carry a Note we can show. Anything else is another server's
 # business and is left alone.
@@ -123,6 +128,11 @@ def _store(remote_actor: FediRemoteActor, ap_id: str, payload: dict, *, chase_an
     """
     # An outbox is not a licence to publish under someone else's name.
     if not peer_link(ap_id) or urlparse(ap_id).hostname != remote_actor.host:
+        return False
+    if holds_unstorable_text(payload):
+        log_evt(
+            "remote.record.refused", remote_actor=remote_actor.id, ap_id=ap_id, reason="unstorable"
+        )
         return False
     if not written_by(remote_actor.id, payload.get("object")):
         log_evt("remote.record.not_theirs", remote_actor=remote_actor.id, ap_id=ap_id)
@@ -243,7 +253,7 @@ def _read_stretch(
         seen += len(entries)
         cursor = following
         notes = [n for n in (_note_of(entry) for entry in entries) if n is not None]
-        fresh = sum(_store(remote_actor, *note) for note in notes)
+        fresh = sum(_stored(remote_actor, *note) for note in notes)
         stored += fresh
         if remember is not None:
             remember(following)
@@ -252,6 +262,32 @@ def _read_stretch(
             break
     # Nowhere left to go is caught up too, and is how a short outbox ends.
     return _Read(pages, seen, stored, cursor, caught_up or not cursor)
+
+
+def _stored(remote_actor: FediRemoteActor, ap_id: str, payload: dict) -> bool:
+    """Store one note of an outbox; whatever becomes of it holds up none after it.
+
+    Filing runs once the row is committed, so a note that cannot be filed stays
+    kept: what draws it has to cope with it either way.
+    """
+    try:
+        return _store(remote_actor, ap_id, payload)
+    except (DataError, UnicodeEncodeError) as exc:
+        log_evt(
+            "remote.record.refused",
+            remote_actor=remote_actor.id,
+            ap_id=ap_id,
+            reason="data",
+            error=str(exc),
+        )
+        return False
+    except (OperationalError, InterfaceError):
+        # The database's trouble, not the note's: going on would count every note
+        # below as known and move the walk's place past them.
+        raise
+    except Exception:
+        logger.exception("Could not store the post %.200r of %s", ap_id, remote_actor.id)
+        return False
 
 
 def sync_remote_actor(actor_id: str) -> dict:

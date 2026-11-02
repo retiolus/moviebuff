@@ -8,15 +8,14 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import time
-from datetime import UTC
 from typing import TypedDict
 
 import requests
 from django.conf import settings
 from django.core.cache import cache
 from django.utils import timezone
-from django.utils.dateparse import parse_datetime
 
 from fedi import remote_state
 from fedi.audience import carrying_addressing
@@ -30,12 +29,16 @@ from fedi.utils import (
     FETCH_BODY_SECONDS,
     FETCH_MAX_BYTES,
     checked_addresses,
+    holds_unstorable_text,
     normalize_ap_id,
+    peer_moment,
     read_capped,
     signed_get,
 )
 from fedi.views import _sanitize_html
 from moviebuff.logs import log_evt
+
+logger = logging.getLogger(__name__)
 
 AcceptHeader = (
     'application/ld+json; profile="https://www.w3.org/ns/activitystreams"'
@@ -82,7 +85,8 @@ def _http_get_ap(
 
     Read as every other peer's document is: streamed, capped as it is decoded,
     and the whole exchange over within ``timeout`` and ``FETCH_BODY_SECONDS``.
-    A body past the cap is no document.
+    A body past the cap is no document, and neither is one holding text no
+    database here can store.
     """
     headers = {
         "Accept": AcceptHeader,
@@ -134,6 +138,9 @@ def _http_get_ap(
     except (ValueError, RecursionError):
         # Nested deeper than the parser recurses, a body raises RecursionError.
         log_evt("refresh.http.unreadable", level="WARNING", target_url=url)
+        data = None
+    if holds_unstorable_text(data):
+        log_evt("refresh.http.unstorable", level="WARNING", target_url=url)
         data = None
     return resp.status_code, data, resp
 
@@ -248,6 +255,10 @@ def refresh_reply(iri: str, *, budget_remaining: float | None = None) -> FetchRe
         )
         return {"ok": False, "status": status, "reason": "rate-limited"}
 
+    # Words that are no text are no post, and the copy held is better than none.
+    if isinstance(data, dict) and not isinstance(data.get("content") or "", str):
+        data = None
+
     # Other errors
     if not (200 <= status < 300) or data is None:
         delay = remote_state.mark_error(state, now=now)
@@ -292,12 +303,7 @@ def refresh_reply(iri: str, *, budget_remaining: float | None = None) -> FetchRe
 
     # Parse fields we care about
     new_html = _sanitize_html(data.get("content", "")) if isinstance(data, dict) else ""
-    updated_remote = None
-    if isinstance(data, dict) and data.get("updated"):
-        updated_remote = parse_datetime(data.get("updated"))
-        if updated_remote and updated_remote.tzinfo is None:
-            # Assume UTC if server forgot tz
-            updated_remote = updated_remote.replace(tzinfo=UTC)
+    updated_remote = peer_moment(data.get("updated")) if isinstance(data, dict) else None
 
     # Decide if changed
     changed = False
@@ -491,6 +497,38 @@ def refresh_actor(actor_iri: str, *, budget_remaining: float | None = None) -> F
 # ------------------------------
 
 
+def _read_again(kind: str, iri: str, *, budget_remaining: float | None = None) -> FetchResult:
+    """Read one row again; whatever its answer sets off costs that row and nothing else.
+
+    Past here an error would end the batch: nothing behind the row would be read,
+    and the row, not marked, would come first in the next one too. So any failure,
+    whatever raised it, is the row's own, and the row is backed off.
+    """
+    try:
+        if kind == FediRemoteState.ACTOR:
+            return refresh_actor(iri, budget_remaining=budget_remaining)
+        return refresh_reply(iri, budget_remaining=budget_remaining)
+    except Exception:
+        logger.exception("Reading %s %.200r again failed", kind, iri)
+        _back_off(kind, iri)
+        return {"ok": False, "status": 0, "reason": "failed"}
+
+
+def _back_off(kind: str, iri: str) -> None:
+    """Mark a row that failed, as the database now has it.
+
+    The refresh held its own copy, which may carry changes it never saved, and it
+    may have deleted the row.
+    """
+    try:
+        for state in FediRemoteState.objects.filter(
+            ap_id__in=[iri, normalize_ap_id(iri)], kind=kind
+        ):
+            remote_state.mark_error(state, now=timezone.now())
+    except Exception:
+        logger.exception("Backing off %s %.200r failed", kind, iri)
+
+
 def refresh_recent_replies(limit: int = 200, days: int = 30) -> dict:
     """Refresh a batch of the most recent replies we know about.
 
@@ -507,7 +545,7 @@ def refresh_recent_replies(limit: int = 200, days: int = 30) -> dict:
     deleted = 0
     errors = 0
     for reply in qs[:limit]:
-        res = refresh_reply(reply.ap_id)
+        res = _read_again(FediRemoteState.REPLY, reply.ap_id)
         count += 1
         if res.get("deleted"):
             deleted += 1
@@ -574,15 +612,7 @@ def refresh_states(states: list[FediRemoteState]) -> dict:
             )
             throttled += 1
             continue
-        # Called with the budget, and nothing catches a refusal to take it. What
-        # stood here caught TypeError and dialled again without it — but both of
-        # them take it, so the only TypeError that fallback could ever catch was
-        # one raised *inside* the refresh: the peer was then dialled a second
-        # time, off budget, and the error went unseen.
-        if state.kind == FediRemoteState.ACTOR:
-            res = refresh_actor(state.ap_id, budget_remaining=tokens)
-        else:
-            res = refresh_reply(state.ap_id, budget_remaining=tokens)
+        res = _read_again(state.kind, state.ap_id, budget_remaining=tokens)
         processed += 1
         if res.get("deleted"):
             deleted += 1
