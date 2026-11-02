@@ -310,9 +310,11 @@ def refresh_reply(iri: str, *, budget_remaining: float | None = None) -> FetchRe
     # Prefer explicit "updated" when available
     if updated_remote and (reply.updated_remote is None or updated_remote > reply.updated_remote):
         changed = True
-    # Otherwise diff content
+    # Otherwise diff content, the peer's as well as what it draws as: the same words can
+    # draw differently under this server's own limits, and that is nobody's edit.
     elif new_html and new_html != reply.content_html:
-        changed = True
+        held = reply.raw.get("content") if isinstance(reply.raw, dict) else None
+        changed = held is None or held != data.get("content")
 
     if changed:
         # Keep last version snapshot

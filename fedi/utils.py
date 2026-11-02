@@ -49,7 +49,12 @@ from .models import (
     domain_block_of,
     server_of,
 )
-from .utils_remote import peer_link
+from .utils_remote import (
+    PEER_MARKUP_MOST_DRAWN,
+    holds_too_much_in_tags,
+    markup_within_reach,
+    peer_link,
+)
 
 AS_NAMESPACE = "https://www.w3.org/ns/activitystreams"
 AP_MEDIA_TYPE = f'application/ld+json; profile="{AS_NAMESPACE}"'
@@ -1020,9 +1025,15 @@ REMOTE_ALLOWED_ATTRS = {
 }
 
 
-def sanitize_remote_html(html: str) -> str:
+def sanitize_remote_html(html) -> str:
     """Return remote HTML reduced to the allowlist. Remote markup is user input."""
-    return bleach.clean(html or "", tags=REMOTE_ALLOWED_TAGS, attributes=REMOTE_ALLOWED_ATTRS)
+    kept = markup_within_reach(html if isinstance(html, str) else "")
+    if not holds_too_much_in_tags(kept):
+        drawn = bleach.clean(kept, tags=REMOTE_ALLOWED_TAGS, attributes=REMOTE_ALLOWED_ATTRS)
+        if len(drawn) <= PEER_MARKUP_MOST_DRAWN:
+            return drawn
+    # Words alone have nothing to rebuild: at most 4 characters for each one kept.
+    return bleach.clean(kept, tags=set(), strip=True)
 
 
 def inbox_for(actor_data: dict) -> str:

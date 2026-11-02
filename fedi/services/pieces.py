@@ -25,7 +25,10 @@ from __future__ import annotations
 
 from typing import NamedTuple
 
+from django.core.exceptions import SuspiciousOperation
 from django.utils.html import strip_tags
+
+from fedi.utils_remote import markup_within_reach
 
 # The catalogue types a peer reads out of ``tag``. Exactly one may appear on a
 # note: at two, NeoDB cannot tell which work the note is about and drops the
@@ -230,6 +233,11 @@ def pieces_in(note: dict) -> list[dict]:
     return listed(note.get("relatedWith"))
 
 
+# A card reads a note's mark several times over, and a megabyte of note holds tens of
+# thousands of pieces. A note says what it has to say in a handful.
+MARK_PIECES_MAX = 32
+
+
 def mark_in(note: dict) -> Mark:
     """Return the mark a note's pieces make, or an empty one when they make none.
 
@@ -238,7 +246,7 @@ def mark_in(note: dict) -> Mark:
     """
     status, rating, work = "", None, ""
     texts: dict[str, str] = {}
-    for piece in pieces_in(note):
+    for piece in pieces_in(note)[:MARK_PIECES_MAX]:
         piece_type = piece.get("type")
         if piece_type == STATUS_TYPE and not status:
             declared = piece.get("status")
@@ -246,8 +254,8 @@ def mark_in(note: dict) -> Mark:
                 status = declared
         elif piece_type == RATING_TYPE and rating is None:
             rating = _graded(piece)
-        elif piece_type in TEXT_TYPES:
-            texts.setdefault(piece_type, _written(piece))
+        elif piece_type in TEXT_TYPES and piece_type not in texts:
+            texts[piece_type] = _written(piece)
         if not work:
             regarding = piece.get("withRegardTo")
             work = regarding if isinstance(regarding, str) else ""
@@ -287,6 +295,21 @@ def _number(value) -> float | None:
         return None
 
 
+def markup_stripped(markup: str) -> str:
+    """Return a peer's markup with its tags off, or nothing when Django refuses it.
+
+    Django refuses markup nested deep enough to cost it the time to strip, with
+    an exception answered as a 400 for the whole page drawing it. Below that depth
+    it strips again and again, seconds a call over a megabyte, and a card asks
+    several times. A number in an attribute past what Python will read as one raises
+    too, and takes the page down the same way.
+    """
+    try:
+        return strip_tags(markup_within_reach(markup))
+    except (SuspiciousOperation, ValueError):
+        return ""
+
+
 def _written(piece: dict) -> str:
     """Return what a piece says, as the plain text this server keeps it as.
 
@@ -295,4 +318,4 @@ def _written(piece: dict) -> str:
     being shown raw by a second escaping.
     """
     content = piece.get("content")
-    return strip_tags(content).strip() if isinstance(content, str) else ""
+    return markup_stripped(content).strip() if isinstance(content, str) else ""

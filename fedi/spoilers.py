@@ -19,9 +19,9 @@ from __future__ import annotations
 
 from html import unescape
 
-from django.utils.html import strip_tags
 from django.utils.text import Truncator
 
+from fedi.services.pieces import markup_stripped
 from tv.spoilers import positions
 
 from .services.tv import (
@@ -45,7 +45,7 @@ def content_warning(obj) -> str:
     summary = obj.get("summary") if isinstance(obj, dict) else None
     if not isinstance(summary, str):
         return ""
-    text = " ".join(unescape(strip_tags(summary)).split())
+    text = " ".join(unescape(markup_stripped(summary)).split())
     return Truncator(text).chars(WARNING_CHARS)
 
 

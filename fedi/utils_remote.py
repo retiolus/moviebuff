@@ -17,6 +17,53 @@ _HREF = re.compile(r'href="([^"]*)"')
 # pasted it. Nothing shorter counts: a title with a dot in it must stay a title.
 _LOOKS_LIKE_HOST = re.compile(r"^[\w-]+(?:\.[\w-]+)+(?::\d+)?(?:[/?#]|$)")
 
+# A peer's markup is parsed while a page is drawn, and what that costs goes with more
+# than its length. At every new paragraph html5lib rebuilds each formatting element
+# still open, attributes included, and bleach reads every ``&`` of each one it rebuilds.
+# html.parser stops at every ``&`` again for each layer Django strips, and every ``<``
+# counts and not only one starting a tag, since ``<<<<p>p>p>p>`` is as deep as it looks.
+# So length, ``<`` and ``&`` are each cut, and past what may lie inside tags a note is
+# drawn as its words: a reply opening on 33 mentions has its sentence after them. Over
+# 144 shapes built to spend them, the worst found takes bleach 0.51 s and 88 MiB in a
+# fresh process and a strip 0.02 s; 20 notes with the worst of both hold a guest's
+# /network 12.7 s under gunicorn (bleach 6.4, a desktop). An honest note runs under the
+# cuts: ``&#39;`` for every apostrophe is about one ``&`` in 60 characters. ``<3`` and
+# ``a < b`` start no tag.
+PEER_MARKUP_MAX_CHARS = 12_000
+PEER_MARKUP_MAX_TAGS = 256
+PEER_MARKUP_MAX_AMPERSANDS = 512
+# Ten links of Mastodon's with their spans are about 3000 characters in tags.
+PEER_MARKUP_MAX_CHARS_IN_TAGS = 4096
+# Within the caps, rebuilding still brings 4 KB out as 1.4 MB, which whatever stores it
+# keeps for good. No honest note draws much more than it was sent.
+PEER_MARKUP_MOST_DRAWN = 32_000
+
+_HALF_A_TAG = re.compile(r"<[a-zA-Z/!?][^<>]*\Z")
+_TAG = re.compile(r"""<[a-zA-Z/!?](?:[^>"'=]++|=\s*"[^"]*"|=\s*'[^']*'|["'=])*+>?""")
+
+
+def markup_within_reach(markup: str) -> str:
+    """Return a peer's markup, cut to what a page can afford to parse and marked as cut.
+
+    Parsing closes whatever the cut leaves open. Half a tag comes off first: the
+    parser would make it harmless, but by drawing it as words.
+    """
+    kept = markup[:PEER_MARKUP_MAX_CHARS]
+    for mark, most in (("<", PEER_MARKUP_MAX_TAGS), ("&", PEER_MARKUP_MAX_AMPERSANDS)):
+        kept = mark.join(kept.split(mark, most + 1)[: most + 1])
+    return markup if kept == markup else _HALF_A_TAG.sub("", kept) + "…"
+
+
+def holds_too_much_in_tags(markup: str) -> bool:
+    """Tell whether its tags hold more than a parser can afford to rebuild at each paragraph."""
+    in_tags = 0
+    for tag in _TAG.finditer(markup):
+        in_tags += len(tag[0])
+        if in_tags > PEER_MARKUP_MAX_CHARS_IN_TAGS:
+            # Nothing closes a tag without a ``>``, so ``a<b`` in a long comment is words.
+            return ">" in markup[tag.start() :]
+    return False
+
 
 def address_spellings(text: str | None, *, limit: int = 8) -> list[str]:
     """Return the ways one pasted address may be spelled, as it was given first.
