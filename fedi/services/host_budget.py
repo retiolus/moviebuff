@@ -38,7 +38,13 @@ class HostBudget:
 
     def _left(self, key: str, now: float) -> float:
         tokens, last = cache.get(key, (self.capacity, now))
-        return min(self.capacity, tokens + (now - last) * self.rate)
+        elapsed = now - last
+        if elapsed < 0:
+            # The monotonic clock starts again at boot and the file cache keeps its
+            # keys across one: read as time owed, a whole uptime puts a host off by
+            # as long, and a read refused then writes the far date on its row.
+            return self.capacity
+        return max(0.0, min(self.capacity, tokens + elapsed * self.rate))
 
     def has_room(self, host: str) -> bool:
         """Whether ``host`` could be asked now, without spending anything."""
