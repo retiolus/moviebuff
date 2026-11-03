@@ -28,9 +28,12 @@ from fedi.models import (
 )
 from fedi.services.blocks import kept_from
 from fedi.services.reactions import author_of, held_post, known_post
-from fedi.utils import AP_CONTEXT, normalize_ap_id
-from fedi.utils_remote import is_local_iri
+from fedi.utils import AP_CONTEXT, address_in
+from fedi.utils_remote import is_local_iri, markup_within_reach
 from moviebuff.logs import log_evt
+
+# What FediReport's URLFields hold. A database refuses a longer one on every try.
+FLAG_ADDRESS_MAX = 200
 
 
 def file_report(
@@ -95,10 +98,13 @@ def take_report(activity: dict, sender: str) -> FediReport | None:
     ap_id = activity.get("id")
     if not isinstance(ap_id, str) or not ap_id or not sender:
         return None
+    if len(ap_id) > FLAG_ADDRESS_MAX or len(sender) > FLAG_ADDRESS_MAX:
+        log_evt("report.received.too_long", sent_by=sender[:FLAG_ADDRESS_MAX])
+        return None
     named = activity.get("object")
     named = named if isinstance(named, list) else [named]
     named = [
-        normalize_ap_id(item.get("id") if isinstance(item, dict) else item)
+        address_in(item.get("id") if isinstance(item, dict) else item)
         for item in named
         if isinstance(item, str | dict)
     ]
@@ -122,7 +128,7 @@ def take_report(activity: dict, sender: str) -> FediReport | None:
     # Mastodon sends the words as plain text, others as HTML: either way they
     # are kept as text, and the admin escapes them where it shows them.
     words = content if isinstance(content, str) else ""
-    comment = html.unescape(bleach.clean(words, tags=[], strip=True))
+    comment = html.unescape(bleach.clean(markup_within_reach(words), tags=[], strip=True))
     report, made = FediReport.objects.get_or_create(
         ap_id=ap_id,
         defaults={
