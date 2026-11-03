@@ -3,8 +3,8 @@
 The movie catalogue is anchored on TMDB, and so is this one: identity is the one
 thing two federated catalogues have to agree on. Everything a source numbers its
 own way — season and episode numbers, absolute ordering — is kept strictly apart
-from that identity, in :class:`TvSourceNumbering`, as display data that never
-decides what a member tracks and never reaches the wire.
+from that identity, in :class:`TvSourceNumbering`, which only ever points back at
+it and never reaches the wire.
 
 Phase 0 lays the schema and the resolver. No URL, no signal and no ActivityPub
 type is wired to any of it yet; the federation-facing tables exist only so the
@@ -36,12 +36,14 @@ from movies.utils import tmdb_poster_url
 # Only ``tmdb_aired`` is canonical; the rest are display projections laid over the
 # canonical episodes through TvSourceNumbering, and none of them reaches the wire.
 TMDB_AIRED = "tmdb_aired"
+TMDB_SEASONS = "tmdb_seasons"
 TVDB_AIRED = "tvdb_aired"
 TVDB_DVD = "tvdb_dvd"
 ABSOLUTE = "absolute"
 SCENE = "scene"
 ORDERING_SCHEME_CHOICES = [
     (TMDB_AIRED, "TMDB aired"),
+    (TMDB_SEASONS, 'TMDB "Seasons" episode group'),
     (TVDB_AIRED, "TheTVDB aired"),
     (TVDB_DVD, "TheTVDB DVD"),
     (ABSOLUTE, "Absolute"),
@@ -418,13 +420,13 @@ class TvExternalId(SubjectMixin, models.Model):
 
 
 class TvSourceNumbering(models.Model):
-    """One source's numbering of a canonical episode, for display only.
+    """One source's numbering of a canonical episode.
 
     The tracked unit is always the canonical (TMDB) episode. This records what a
     source calls it — TheTVDB S11E3 for what TMDB airs as S10E1 — so a view can
     show either numbering without a second copy of the episode, and a scrobble
     numbered a source's way resolves back to the same canonical row. It never
-    reaches the wire and never decides what a member tracks.
+    reaches the wire, and what a member tracks is always the row it points at.
     """
 
     episode = models.ForeignKey(

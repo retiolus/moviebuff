@@ -73,6 +73,12 @@ class TMDbConnector:
             params["language"] = language
         return season.info(**params)
 
+    def get_tv_episode_groups(self, tv_id):
+        return tmdb.TV(tv_id).episode_groups().get("results") or []
+
+    def get_tv_episode_group(self, group_id):
+        return tmdb.TV_Episode_Groups(group_id).info()
+
     def get_tv_episode_details(self, tv_id, season_number, episode_number, append=None):
         episode = tmdb.TV_Episodes(tv_id, season_number, episode_number)
         if append:

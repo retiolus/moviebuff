@@ -379,6 +379,56 @@ def ensure_episode(show, season_number, episode_number, *, connector=None):
     return season.episodes.filter(episode_number=episode_number).first()
 
 
+class TmdbUnreachable(Exception):
+    """TMDB gave no answer, which says nothing about what it holds."""
+
+
+def episode_numbers_on_tmdb(
+    *, show: TvShow, season_number: int, connector: TMDbConnector | None = None
+) -> set[int]:
+    """Return the episode numbers TMDB holds for a season, and none if it has no such season.
+
+    For a caller whose next step depends on the answer being a real one: a season
+    TMDB did not manage to serve is not a season it does not have, so only its own
+    404 reads as that, and anything else raises :class:`TmdbUnreachable`.
+    """
+    connector = connector or TMDbConnector(api_key=settings.TMDB_API_KEY)
+    try:
+        data = connector.get_tv_season_details(show.tmdb_id, season_number)
+    except (requests.RequestException, ValueError) as error:
+        if _not_found(error):
+            return set()
+        raise TmdbUnreachable from error
+    return {episode.get("episode_number") for episode in data.get("episodes") or []}
+
+
+def seasons_groups(*, show: TvShow, connector: TMDbConnector | None = None) -> list[dict]:
+    """Return the episode groups TMDB's editors named "Seasons" for ``show``.
+
+    Only that name, and that is what stops a "DVD Seasons" or an "Original" order
+    from being read as what a member's media server means by a season: those carry
+    parts called "Season 3" too, cut somewhere else. Raises :class:`TmdbUnreachable`
+    when one of them could not be read, since it might have been the one to disagree.
+    """
+    connector = connector or TMDbConnector(api_key=settings.TMDB_API_KEY)
+    try:
+        return [
+            connector.get_tv_episode_group(group.get("id"))
+            for group in connector.get_tv_episode_groups(show.tmdb_id)
+            if (group.get("name") or "").strip().casefold() == "seasons"
+        ]
+    except (requests.RequestException, ValueError) as error:
+        if _not_found(error):
+            return []
+        raise TmdbUnreachable from error
+
+
+def _not_found(error) -> bool:
+    return isinstance(error, requests.HTTPError) and (
+        error.response is not None and error.response.status_code == 404
+    )
+
+
 def _show_is_stale(show):
     # A series held since before translations were kept fills them in the next
     # time it is opened, with nothing to run by hand.

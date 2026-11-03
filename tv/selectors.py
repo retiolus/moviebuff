@@ -94,11 +94,11 @@ def _by_int(manager, field, value):
 
 
 def _from_positional(positional):
-    # The last resort, and the only path without a uniqueness guard behind it: a
-    # source is trusted to number each episode at most once per scheme, so a slot
-    # names one canonical episode. ``.first()`` under the model's ordering is a
-    # deterministic tie-break should a future writer ever break that assumption;
-    # the enforcing constraint belongs with that writer, not this read.
+    # The last resort, and the only path without a uniqueness guard behind it: the
+    # constraint holds one row per episode, and nothing in the schema can hold one
+    # per slot, since a show is two joins away. :mod:`tv.numbering`, the writer, only
+    # fills a slot it has just read empty; ``.first()`` under the model's ordering is
+    # a deterministic tie-break should two writers still meet there.
     match = (
         TvSourceNumbering.objects.filter(
             episode__season__show=positional.show,
