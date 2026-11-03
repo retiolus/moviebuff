@@ -233,11 +233,13 @@ def _season_translations(show, season_number, data, connector):
 
     One call per language brings the season and every episode in it, where
     TMDB's own translations would take one call per episode. The stored text is
-    TMDB's English, so English is not asked twice. A language TMDB could not be
-    reached for is left out rather than asked again at every visit.
+    TMDB's English, so English is not asked twice. A language TMDB did not answer
+    for says nothing about what it holds, so what is stored in it stays, and a
+    season holding nothing yet stays at ``None``, which has it read again when opened.
     """
     season: dict = {}
     episodes: dict = {}
+    unread: list[str] = []
     for language in spoken():
         if language == "en":
             continue
@@ -248,6 +250,7 @@ def _season_translations(show, season_number, data, connector):
             connector,
         )
         if not isinstance(localized, dict):
+            unread.append(language)
             continue
         words = _words(localized, data)
         if words:
@@ -264,7 +267,28 @@ def _season_translations(show, season_number, data, connector):
             words = _words(entry, stored.get(number) or {})
             if number is not None and words:
                 episodes.setdefault(number, {})[language] = words
+    if unread:
+        season, episodes = _keeping_unread(show, season_number, data, season, episodes, unread)
     return {"season": season, "episodes": episodes}
+
+
+def _keeping_unread(show, season_number, data, season, episodes, unread):
+    """Lay what was read over what is stored, for the languages that went unread."""
+
+    def merged(stored, read):
+        if stored is None:
+            return None
+        return {**read, **{language: stored[language] for language in unread if language in stored}}
+
+    held = TvSeason.objects.filter(show=show, season_number=season_number).first()
+    held_episodes = dict(
+        TvEpisode.objects.filter(season=held).values_list("episode_number", "translations")
+    )
+    numbers = [entry.get("episode_number") for entry in data.get("episodes") or []]
+    return (
+        merged(held.translations if held else None, season),
+        {number: merged(held_episodes.get(number), episodes.get(number, {})) for number in numbers},
+    )
 
 
 def _words(localized, stored) -> dict:
@@ -361,8 +385,9 @@ def _season_is_current(season):
     fewer rows than TMDB says it has is fetched again — which is how a still-airing
     show picks up newly aired episodes once a show refresh has bumped the count.
     """
-    # A season held since before translations were kept is read again, episodes
-    # and all, the next time it is opened.
+    # A season held since before translations were kept, or read while TMDB would
+    # not answer in a language, is read again, episodes and all, the next time it
+    # is opened.
     if season.translations is None:
         return False
     catalogued = season.episodes.count()
