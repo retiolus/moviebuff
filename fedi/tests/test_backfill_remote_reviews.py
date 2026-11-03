@@ -1,6 +1,7 @@
 from io import StringIO
 from unittest.mock import patch
 
+import requests
 from django.core.management import call_command
 from django.test import TestCase, override_settings
 
@@ -60,7 +61,7 @@ class BackfillRemoteReviewsTests(TestCase):
         entry = FediRemoteReview.objects.get()
         self.assertEqual(entry.movie, self.movie)
         self.assertEqual(entry.rating, 4.0)
-        self.assertIn("1 filed against a movie", out.getvalue())
+        self.assertIn("1 filed against a title", out.getvalue())
 
     def test_a_bare_note_is_filed_for_whom_its_activity_was_addressed(self):
         FediRemoteActivity.objects.create(
@@ -104,6 +105,19 @@ class BackfillRemoteReviewsTests(TestCase):
         call_command("backfill_remote_reviews", host="elsewhere.example", stdout=StringIO())
 
         self.assertFalse(FediRemoteReview.objects.exists())
+
+    def test_tmdb_not_answering_is_counted_and_the_rest_filed(self):
+        self._store("https://peer.example/act/1", self._note("https://peer.example/notes/1"))
+        unknown = self._note("https://peer.example/notes/2", movie={"tmdb_id": 1398})
+        self._store("https://peer.example/act/2", unknown)
+        out = StringIO()
+
+        with patch("fedi.services.movies.TMDbConnector") as connector:
+            connector.return_value.get_movie_details.side_effect = requests.ConnectionError()
+            call_command("backfill_remote_reviews", fetch=True, stdout=out)
+
+        self.assertEqual(FediRemoteReview.objects.get().movie, self.movie)
+        self.assertIn("1 waiting on TMDB or a server to answer", out.getvalue())
 
     # A row stored before a post had to be its sender's own
 
@@ -159,3 +173,15 @@ class BackfillRemoteReviewsTests(TestCase):
         )
 
         self.assertEqual(filed.remote_actor, author)
+
+    def test_a_run_that_may_not_fetch_drops_no_entry_it_cannot_resolve(self):
+        note_id = "https://peer.example/notes/1"
+        self._store("https://peer.example/act/1", self._note(note_id))
+        call_command("backfill_remote_reviews", stdout=StringIO())
+        self._store("https://peer.example/act/2", self._note(note_id, movie={"tmdb_id": 555}))
+
+        with patch("fedi.services.movies.TMDbConnector") as connector:
+            call_command("backfill_remote_reviews", stdout=StringIO())
+
+        connector.return_value.get_movie_details.assert_not_called()
+        self.assertEqual(FediRemoteReview.objects.get().movie, self.movie)

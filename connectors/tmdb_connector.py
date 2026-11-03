@@ -9,6 +9,20 @@ CONNECT_TIMEOUT = 3.05
 READ_TIMEOUT = 10
 
 
+class TmdbUnavailable(Exception):
+    """TMDB could not say whether it knows a title: unreachable, failing, or refusing us.
+
+    Not an answer about the title, so whoever asked keeps the question open
+    rather than recording that the title is unknown.
+    """
+
+
+def knows_no_such_title(error: Exception) -> bool:
+    """Whether a failed read is TMDB answering that it holds no such thing."""
+    response = getattr(error, "response", None)
+    return response is not None and response.status_code == 404
+
+
 def why_tmdb_failed(error: Exception) -> str:
     """Say what went wrong in words that quote nothing a ``requests`` error holds."""
     response = getattr(error, "response", None)
@@ -44,6 +58,8 @@ def _keeps_its_key(cls):
                 return read(self, *args, **kwargs)
             except requests.RequestException as error:
                 _forget_the_key(error)
+                if self.raises_unavailable and not knows_no_such_title(error):
+                    raise TmdbUnavailable(why_tmdb_failed(error)) from None
                 raise
 
         return call
@@ -56,7 +72,9 @@ def _keeps_its_key(cls):
 
 @_keeps_its_key
 class TMDbConnector:
-    def __init__(self, api_key):
+    def __init__(self, api_key, *, raises_unavailable=False):
+        """``raises_unavailable`` tells a TMDB that could not answer from one that said no."""
+        self.raises_unavailable = raises_unavailable
         tmdb.API_KEY = api_key
         tmdb.REQUESTS_TIMEOUT = (CONNECT_TIMEOUT, READ_TIMEOUT)
 
@@ -78,6 +96,12 @@ class TMDbConnector:
         if append:
             return movie.info(append_to_response=append)
         return movie.info()
+
+    def find_movie_by_imdb(self, imdb_id):
+        """Return the TMDB number of the film IMDb numbers ``imdb_id``, or ``None``."""
+        found = tmdb.Find(imdb_id).info(external_source="imdb_id")
+        films = found.get("movie_results") or []
+        return films[0].get("id") if films else None
 
     def search_tv(self, query, year=None):
         search = tmdb.Search()

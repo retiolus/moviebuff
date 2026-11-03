@@ -70,6 +70,7 @@ NOTE_FIELDS = (
     ("tag.0.href", A_FILM),
     ("tag.0.name", A_FILM),
     ("movie", A_FILM),
+    ("movie.tmdb_id", A_FILM),
     ("movie.imdb_id", A_FILM),
     ("movie.external_resources", A_FILM),
     ("movie.ids", A_FILM),

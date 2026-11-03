@@ -154,7 +154,8 @@ ordinary post — it travels, and it stays yours.
   closed, encrypted to that browser and to nothing else.
 - **Bring your history with you.** Letterboxd, MyAnimeList and Jellyfin exports
   are read into a proposal you review before anything is written, and an import
-  fills gaps rather than overwriting what you already logged.
+  fills gaps rather than overwriting what you already logged. A title matched
+  only on another server's word is offered unticked.
 - **Wire up your media server.** A Jellyfin plugin of our own — it lives in
   `jellyfin-plugin/` and is served by the site — reports what you watch there as
   you watch it. One install for the server, then each member binds their own

@@ -9,11 +9,19 @@ read from a peer is filed against it.
 
 from __future__ import annotations
 
+from urllib.parse import urlparse
+
+import requests
 from django.conf import settings
 from django.urls import reverse
 from django.utils.dateparse import parse_date, parse_datetime
 
-from connectors.tmdb_connector import TMDbConnector
+from connectors.tmdb_connector import (
+    TMDbConnector,
+    TmdbUnavailable,
+    knows_no_such_title,
+    why_tmdb_failed,
+)
 from fedi.audience import audience_of
 from fedi.models import FediRemoteActor, FediRemoteReview
 from fedi.services.pieces import (
@@ -30,6 +38,7 @@ from fedi.services.pieces import (
     tags_in,
 )
 from fedi.utils import (
+    PeerUnavailable,
     absolute_url,
     actor_spellings,
     ensure_movie,
@@ -75,6 +84,9 @@ ACTION_TO_WIRE = {WATCHED: WIRE_COMPLETE, WATCHLIST: WIRE_WISHLIST}
 # into what this server publishes and read back out of what a peer publishes, so
 # a film is recognised by any of its ids rather than only by TMDB's.
 
+# What leaves the question of which title a note names open, rather than answered.
+TITLE_UNANSWERED = (TmdbUnavailable, PeerUnavailable)
+
 # A peer decides how long its own reviews are; this bounds what we keep of one.
 MAX_REVIEW_CHARS = 2000
 
@@ -101,22 +113,35 @@ def ensure_movie_from_note(obj: dict, *, allow_fetch: bool = False) -> Movie | N
     with a movie, and only then the network. ``allow_fetch`` stays off by default
     so a page render can never turn into an outbound request; ingestion, which
     runs off the request cycle, turns it on.
+
+    The address the note points at is paired with a film its own numbers named
+    only when it is on the note's own server: another server's address is that
+    server's to pair, and the first to claim one would keep it. Only ingestion
+    pairs it, once the note is proved its sender's: a page also draws posts whose
+    address nobody checked, and the note's own word for where it lives is then
+    worth nothing. Raises one of :data:`TITLE_UNANSWERED` when the answer waits on
+    a TMDB or a server that could not give it.
     """
     reference = _movie_reference(obj)
-    movie = _movie_from_identifiers(obj) or movie_from_reference(reference, allow_fetch=allow_fetch)
-    if movie is not None:
+    movie = _movie_from_identifiers(obj, allow_fetch=allow_fetch)
+    if movie is None:
+        return movie_from_reference(reference, allow_fetch=allow_fetch, named_from=obj.get("id"))
+    if allow_fetch and _host(reference) and _host(reference) == _host(obj.get("id")):
         remember_alias(movie, reference)
     return movie
 
 
-def _movie_from_identifiers(obj: dict) -> Movie | None:
+def _movie_from_identifiers(obj: dict, *, allow_fetch: bool) -> Movie | None:
     """Return the movie named by the ``movie`` extension a note carries.
 
     ActivityStreams 2.0 Core §3.3 allows objects to be extended with
     non-standard properties such as ``movie``. Any catalogue id the extension
     carries is read, and the film is looked up under all of them before one is
     catalogued — a peer naming a film by an id this server already holds must
-    reach the film it holds, not a second copy of it.
+    reach the film it holds, not a second copy of it. A film not held here is
+    catalogued only as TMDB vouches for it, and only where fetching is allowed;
+    the other ids are filed under the film there too, and nowhere else, for the
+    reason the address is paired only there.
     """
     movie_obj = obj.get("movie")
     if not isinstance(movie_obj, dict):
@@ -124,20 +149,26 @@ def _movie_from_identifiers(obj: dict) -> Movie | None:
     ids = _ids_in(movie_obj)
     if not ids:
         return None
-    movie = _resolve_any(ids)
+    movie = _film_named_by(ids, allow_fetch=allow_fetch)
     if movie is None:
-        # Leave the release date unset rather than inventing one: a placeholder
-        # here is indistinguishable from real data, and the enrichment below only
-        # fills fields that are still empty.
-        movie = ensure_movie(
-            tmdb_id=as_int(ids.get("tmdb")),
-            imdb_id=ids.get("imdb", ""),
-            title="",
-            overview="",
-            tmdb_poster_path="",
-        )
-    _remember_the_rest(movie, ids)
+        return None
+    if allow_fetch:
+        _remember_the_rest(movie, ids)
     return enrich_from_tmdb(movie)
+
+
+def _film_named_by(ids: dict, *, allow_fetch: bool) -> Movie | None:
+    """Return the film ``ids`` name, as this server established it or TMDB answers.
+
+    An id only another server filed names nothing here. Anybody a note reaches
+    can file any number under any film, so on that word an honest account's rating
+    and words would land on whichever film claimed the number first, and stay
+    there; a title with no better name waits unfiled, as any unknown title does.
+    """
+    movie = _resolve_any(ids, believe_peers=False)
+    if movie is None and allow_fetch:
+        movie = _vouched_for_by_tmdb(ids)
+    return movie
 
 
 def enrich_from_tmdb(movie: Movie) -> Movie:
@@ -158,6 +189,11 @@ def enrich_from_tmdb(movie: Movie) -> Movie:
         data = connector.get_movie_details(movie.tmdb_id)
     except Exception:
         return movie
+    return _filled_from(movie, data)
+
+
+def _filled_from(movie: Movie, data: dict) -> Movie:
+    """Fill the fields of ``movie`` still empty from what TMDB said of it."""
     fields = []
     for src, dest in TMDB_FIELDS.items():
         value = data.get(src)
@@ -199,8 +235,14 @@ def remember_alias(movie: Movie, url: str) -> None:
     MovieAlias.objects.get_or_create(url=url, defaults={"movie": movie})
 
 
-def movie_from_reference(reference: str, *, allow_fetch: bool) -> Movie | None:
-    """Return the movie a peer's address names, fetching it only when allowed."""
+def movie_from_reference(
+    reference: str, *, allow_fetch: bool, named_from: str = ""
+) -> Movie | None:
+    """Return the movie a peer's address names, fetching it only when allowed.
+
+    Fetching raises :class:`PeerUnavailable` when the address's server could not say.
+    ``named_from`` is the note naming it, see :func:`fedi.utils.fetch_ap_object`.
+    """
     if not reference:
         return None
     local_id = local_movie_id(reference)
@@ -215,7 +257,7 @@ def movie_from_reference(reference: str, *, allow_fetch: bool) -> Movie | None:
         return alias.movie
     if not allow_fetch:
         return None
-    data = fetch_ap_object(reference)
+    data = fetch_ap_object(reference, raise_unavailable=True, named_from=named_from)
     if not isinstance(data, dict):
         return None
     # A document is only allowed to speak for the address it was fetched from.
@@ -227,7 +269,7 @@ def movie_from_reference(reference: str, *, allow_fetch: bool) -> Movie | None:
     # identifiers it carries.
     if data.get("type") != MOVIE_TYPE:
         return None
-    return movie_from_catalogue_object(data)
+    return movie_from_catalogue_object(data, fetched_from=reference)
 
 
 def _ids_in(data: dict) -> dict:
@@ -252,7 +294,7 @@ def _ids_in(data: dict) -> dict:
     return ids
 
 
-def _resolve_any(ids: dict) -> Movie | None:
+def _resolve_any(ids: dict, *, believe_peers: bool) -> Movie | None:
     """Return the first film any of ``ids`` names, surest id first.
 
     The order is the catalogue table's own, which puts the anchors this server
@@ -268,7 +310,7 @@ def _resolve_any(ids: dict) -> Movie | None:
         value = ids.get(provider)
         if value is None:
             continue
-        movie = resolve_movie(provider, value)
+        movie = resolve_movie(provider, value, believe_peers=believe_peers)
         if movie is not None:
             return movie
     return None
@@ -279,59 +321,104 @@ def _remember_the_rest(movie: Movie, ids: dict) -> None:
 
     The anchors are skipped — they live on the film's own row, and the service
     refuses them here. Filed as a peer's word, which is the weakest standing
-    there is: believed while nothing better contradicts it, and displaced without
-    ceremony by TMDB or by a correspondence table that says otherwise.
+    there is: it says nothing of what a publication is about, is only ever shown
+    to a person to check, and is displaced without ceremony by TMDB or by a
+    correspondence table that says otherwise.
     """
     for provider, value in ids.items():
         if provider not in CANONICAL_PROVIDERS:
             remember_external_id(movie, provider, value, source=SOURCE_PEER)
 
 
-def movie_from_catalogue_object(data: dict) -> Movie | None:
+def movie_from_catalogue_object(data: dict, *, fetched_from: str = "") -> Movie | None:
     """Return the local movie a peer's catalogue object describes.
 
     A peer republishes the addresses it already pairs with the movie, so one of
     them may be this server's own page — which settles the question without
     matching identifiers at all.
+
+    A document says whatever its server wrote. A film it names that is not held
+    here is catalogued only once TMDB answers for it, and as TMDB describes it,
+    never under the title the document gives. The address it was fetched from
+    names the film, and of the addresses it lists, only those on that server are
+    remembered as naming it too: another server's address is that server's to
+    pair, and the first to claim one would keep it. Raises
+    :class:`TmdbUnavailable` when TMDB could not answer.
     """
     for url in external_urls(data):
         movie = local_movie(local_movie_id(url))
         if movie is not None:
+            remember_alias(movie, fetched_from)
             return movie
 
     ids = _ids_in(data)
     if not ids:
         return None
-    movie = _resolve_any(ids)
+    movie = _film_named_by(ids, allow_fetch=True)
     if movie is None:
-        movie = ensure_movie(
-            tmdb_id=as_int(ids.get("tmdb")),
-            imdb_id=ids.get("imdb", ""),
-            title=_said(data, "name", "title", "display_title"),
-            overview=_said(data, "summary", "description", "brief"),
-            tmdb_poster_path="",
-        )
+        return None
     _remember_the_rest(movie, ids)
+    remember_alias(movie, fetched_from)
+    home = _host(fetched_from)
     for url in external_urls(data):
         # A catalogue address is an id, already filed as one; only an address
         # that names no catalogue is a peer's own page worth remembering.
-        if not ids_in(MOVIE, [url]):
+        if home and _host(url) == home and not ids_in(MOVIE, [url]):
             remember_alias(movie, url)
     return enrich_from_tmdb(movie)
 
 
-def _said(data: dict, *keys: str) -> str:
-    """Return the first of those a catalogue's document actually filled in.
+def film_on_a_peers_word(data: dict) -> Movie | None:
+    """Return the film only another server's filed id says a document describes.
 
-    Every catalogue spells a title its own way — ``name`` is ActivityStreams',
-    ``title`` and ``display_title`` are NeoDB's — and a film read under the
-    wrong spelling is catalogued here with no title at all.
+    For a person looking for a title, who sees what opens and can tell: nothing
+    is paired, filed or published on this, unlike :func:`movie_from_catalogue_object`.
     """
-    for key in keys:
-        value = data.get(key)
-        if isinstance(value, str) and value.strip():
-            return value.strip()
-    return ""
+    movie = _resolve_any(_ids_in(data), believe_peers=True)
+    return enrich_from_tmdb(movie) if movie is not None else None
+
+
+def _host(url) -> str:
+    try:
+        return (urlparse(url).hostname or "") if isinstance(url, str) and url else ""
+    except ValueError:
+        return ""
+
+
+def _vouched_for_by_tmdb(ids: dict) -> Movie | None:
+    """Catalogue the film a peer's TMDB or IMDb number names, once TMDB knows it.
+
+    ``None`` when TMDB says it holds no such film; :class:`TmdbUnavailable` when
+    it could not say.
+    """
+    tmdb_id = as_int(ids.get("tmdb"))
+    if tmdb_id is None and not ids.get("imdb"):
+        return None
+    connector = TMDbConnector(api_key=settings.TMDB_API_KEY)
+    try:
+        if tmdb_id is None:
+            tmdb_id = as_int(connector.find_movie_by_imdb(ids["imdb"]))
+            if tmdb_id is None:
+                return None
+        data = connector.get_movie_details(tmdb_id)
+    except (requests.RequestException, ValueError) as exc:
+        if knows_no_such_title(exc):
+            return None
+        # A ``requests`` error quotes the address, and TMDB's key travels in the
+        # address: neither its text nor its chain may reach a worker's log.
+        reason = why_tmdb_failed(exc)
+        log_evt("remote.movie.unchecked", tmdb_id=tmdb_id, error=reason)
+        raise TmdbUnavailable(reason) from None
+    if not isinstance(data, dict) or as_int(data.get("id")) != tmdb_id:
+        return None
+    movie = ensure_movie(
+        tmdb_id=tmdb_id,
+        imdb_id=data.get("imdb_id") or "",
+        title="",
+        overview="",
+        tmdb_poster_path="",
+    )
+    return _filled_from(movie, data)
 
 
 def release_date_of(movie: Movie):
@@ -502,7 +589,9 @@ def upsert_remote_review(
 
     An edit reaches us as an ``Update`` naming the same object, so the row is
     replaced. An edit that removes both the grade and the text leaves nothing
-    worth showing, and the row goes with it.
+    worth showing, and the row goes with it. Raises one of
+    :data:`TITLE_UNANSWERED`, touching nothing, when the film waits on a TMDB or a
+    server that could not answer.
     """
     ap_id = obj.get("id")
     if not isinstance(ap_id, str) or not ap_id:
@@ -515,6 +604,9 @@ def upsert_remote_review(
 
     # Ingestion is where a movie may be fetched: it runs off the request cycle.
     movie = ensure_movie_from_note(obj, allow_fetch=allow_fetch)
+    if movie is None and not allow_fetch:
+        # Nobody was asked, which says nothing about what the note names.
+        return None
     rating = rating_of(obj)
     review = review_of(obj)
 

@@ -51,6 +51,7 @@ from .models import (
     domain_block_of,
     server_of,
 )
+from .services.host_budget import HOST_BUDGET, HostBudget, authority_of, budget_for
 from .utils_remote import (
     PEER_MARKUP_MOST_DRAWN,
     holds_too_much_in_tags,
@@ -707,6 +708,8 @@ def _follow_to_the_document(
     across_hosts: bool = False,
     signed: bool = True,
     signer=None,
+    raise_unavailable: bool = False,
+    reads: HostBudget = HOST_BUDGET,
 ):
     """Dial ``url``, walk any redirect it answers, and return ``(response, url)``.
 
@@ -771,13 +774,15 @@ def _follow_to_the_document(
             if not addresses:
                 raise requests.exceptions.InvalidURL(f"Refusing to follow {url} to {moved_to}")
             stayed_with = urlparse(moved_to).hostname
-        elif not is_public_https_url(moved_to):
+        elif not checked_addresses(moved_to, raise_unavailable=raise_unavailable, reads=reads):
             raise requests.exceptions.InvalidURL(f"Refusing to follow {url} to {moved_to}")
         url = moved_to
     raise requests.TooManyRedirects(f"More than {MAX_REDIRECTS} redirects from {url}")
 
 
-def checked_addresses(url: str) -> list[str]:
+def checked_addresses(
+    url: str, *, raise_unavailable: bool = False, reads: HostBudget = HOST_BUDGET
+) -> list[str]:
     """Return the addresses ``url`` may be dialled at, or none when it is refused.
 
     Every address the name resolves to has to be public: one A record pointing
@@ -793,6 +798,10 @@ def checked_addresses(url: str) -> list[str]:
 
     A server the moderators suspended is refused here too, which is what keeps
     every fetch and every delivery away from it (:class:`FediDomainBlock`).
+
+    ``raise_unavailable`` raises :class:`PeerUnavailable` when the resolver could
+    not say for now, leaving the address alone in ``reads``. A name it says does not
+    exist is refused like any other.
     """
     if "\\" in url:
         # requests ends the host at a backslash and urlparse does not: the host
@@ -811,7 +820,11 @@ def checked_addresses(url: str) -> list[str]:
         return []
     try:
         infos = socket.getaddrinfo(host, port or 443, proto=socket.IPPROTO_TCP)
-    except (socket.gaierror, UnicodeError, ValueError):
+    except socket.gaierror as exc:
+        if raise_unavailable and exc.errno == socket.EAI_AGAIN:
+            raise _left_alone(reads, authority_of(url), "resolver") from exc
+        return []
+    except (UnicodeError, ValueError):
         return []
     if not infos:
         return []
@@ -833,27 +846,116 @@ def is_public_https_url(url: str) -> bool:
     return bool(checked_addresses(url))
 
 
-def fetch_ap_object(url: str, *, signer: FediActor | None = None) -> dict | None:
+# It did answer, with a walk that goes nowhere or an address nobody can dial.
+_ANSWERED_AFTER_ALL = (requests.TooManyRedirects, requests.exceptions.InvalidURL)
+
+
+class PeerUnavailable(Exception):
+    """A server could not say what stands at an address: down, failing, or slowing us.
+
+    Not an answer about the address, so whoever asked keeps the question open
+    rather than recording that nothing stands there. ``asked_nothing`` says no
+    request went out to find this out.
+    """
+
+    def __init__(self, reason: str = "", *, asked_nothing: bool = False):
+        super().__init__(reason)
+        self.asked_nothing = asked_nothing
+
+
+def _left_alone(reads: HostBudget, authority: str, reason: str) -> PeerUnavailable:
+    """Return the failure to raise, with nothing asked of ``authority`` for a while."""
+    reads.hold(authority)
+    return PeerUnavailable(reason)
+
+
+def _seconds_asked_for(response) -> int:
+    """Return how long a ``Retry-After`` wants, in either of its spellings (RFC 9110 §10.2.3)."""
+    value = (response.headers.get("Retry-After") or "").strip()
+    try:
+        if value.isdigit():
+            return int(value)
+        return int(parsedate_to_datetime(value).timestamp() - time.time())
+    except (TypeError, ValueError, OverflowError, OSError):
+        return 0
+
+
+def _not_answering_for_now(status: int) -> bool:
+    """Whether a status asks to be asked later, or is a server failing as a whole.
+
+    Any 5xx, not only the standard ones: a proxy in front of a server that is down
+    says so in numbers of its own (Cloudflare's 520 to 530).
+    """
+    return status in (408, 425, 429) or status >= 500
+
+
+def _says_leave_the_server_alone(status: int) -> bool:
+    """Whether a status is about the server, and not only about what was asked of it.
+
+    A 500 can come from one path. A gateway's answer means nothing is behind it.
+    """
+    return status == 429 or status >= 502
+
+
+def _host_in(url: str) -> str:
+    try:
+        return urlparse(url).hostname or ""
+    except ValueError:
+        return ""
+
+
+def fetch_ap_object(
+    url: str,
+    *,
+    signer: FediActor | None = None,
+    raise_unavailable: bool = False,
+    named_from: str = "",
+) -> dict | None:
     """Fetch an ActivityStreams object a remote payload pointed at.
 
     Asked as ``signer`` when given — a member the object is for — and as the
     server otherwise.
 
+    ``raise_unavailable`` raises :class:`PeerUnavailable` for a failure that says
+    nothing about the document, a resolver that could not say among them; otherwise
+    every failure gives ``None``. What a server answered itself (a 404, a refusal, a
+    document that does not parse) stays ``None``, as does an address this server will
+    not dial. It is for a read one peer's words set off, as many times as a page of
+    them has notes, so it also draws on a budget, by the request and by the time its
+    answer took, and an address that could not answer is not asked again for a while:
+    while either stands it raises the same way with no request made. ``named_from`` is
+    the address of those words, and what it draws on is
+    :func:`~fedi.services.host_budget.budget_for`'s to say: nobody's naming spends what
+    another site's own accounts need.
+
     A redirect names a second address the check above never saw, so the chain is
     walked one hop at a time and each address checked in its turn — see
     :func:`_follow_to_the_document`.
     """
-    addresses = checked_addresses(url)
+    host, authority = _host_in(url), authority_of(url)
+    reads = budget_for(url, named_from)
+    if raise_unavailable and reads.is_held(authority):
+        raise PeerUnavailable("held", asked_nothing=True)
+    addresses = checked_addresses(url, raise_unavailable=raise_unavailable, reads=reads)
     if not addresses:
         log_evt("remote.object.refused", target_url=url)
         return None
+    if raise_unavailable and not reads.consume(host)[0]:
+        raise PeerUnavailable("budget", asked_nothing=True)
+    started = time.monotonic()
     headers = {
         "Accept": AP_ACCEPT,
         "User-Agent": settings.ACTIVITYPUB_USER_AGENT,
     }
     try:
         response, url = _follow_to_the_document(
-            url, headers=headers, timeout=FETCH_TIMEOUT_S, addresses=addresses, signer=signer
+            url,
+            headers=headers,
+            timeout=FETCH_TIMEOUT_S,
+            addresses=addresses,
+            signer=signer,
+            raise_unavailable=raise_unavailable,
+            reads=reads,
         )
         # Read as a stream, so the connection stays ours until it is given back.
         # Left open it is not returned to the pool and not closed either, and a
@@ -861,13 +963,22 @@ def fetch_ap_object(url: str, *, signer: FediActor | None = None) -> dict | None
         try:
             if response.status_code != 200:
                 log_evt("remote.object.failed", target_url=url, status=response.status_code)
+                if raise_unavailable and _not_answering_for_now(response.status_code):
+                    if _says_leave_the_server_alone(response.status_code):
+                        reads.hold(authority, asked=_seconds_asked_for(response))
+                    raise PeerUnavailable(f"HTTP {response.status_code}")
                 return None
             body = read_capped(response, FETCH_MAX_BYTES, seconds=FETCH_BODY_SECONDS)
         finally:
             response.close()
     except (requests.RequestException, OSError) as exc:
         log_evt("remote.object.failed", target_url=url, error_message=str(exc))
+        if raise_unavailable and not isinstance(exc, _ANSWERED_AFTER_ALL):
+            raise _left_alone(reads, authority, type(exc).__name__) from exc
         return None
+    finally:
+        if raise_unavailable:
+            reads.charge(host, time.monotonic() - started)
     if len(body) > FETCH_MAX_BYTES:
         log_evt("remote.object.too_large", target_url=url)
         return None

@@ -5,10 +5,10 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from fedi.models import FediRemoteActivity, FediRemoteActor
+from fedi.models import FediRemoteActivity, FediRemoteActor, FediReply
 from fedi.tests.fakes import resolving_publicly
 from fedi.utils import checked_addresses
-from movies.models import Movie
+from movies.models import Movie, MovieAlias
 
 ACTOR_ID = "https://remote.example/actors/bob"
 
@@ -82,6 +82,32 @@ class RemoteProfileViewTests(TestCase):
         with resolving_publicly():
             self.assertNotEqual(checked_addresses("https://fine.example/users/bob"), [])
             self.assertEqual(checked_addresses("https://bad.example\\@fine.example/users/bob"), [])
+
+    def test_drawing_an_answer_pairs_no_address_with_a_film(self):
+        godfather = "https://neodb.social/movie/the-godfather"
+        FediReply.objects.create(
+            ap_id="https://neodb.social/@bob@remote.example/posts/1/",
+            parent_note_id="https://example.com/notes/1",
+            author_actor_id=self.actor_id,
+            published=timezone.now(),
+            raw={
+                "id": "https://neodb.social/@bob@remote.example/posts/1/",
+                "type": "Note",
+                "attributedTo": self.actor_id,
+                "to": ["https://www.w3.org/ns/activitystreams#Public"],
+                "movie": {
+                    "tmdb_id": self.seen.tmdb_id,
+                    "external_resources": [{"url": "https://trakt.tv/movies/the-godfather"}],
+                },
+                "tag": [{"type": "Movie", "href": godfather, "name": "The Godfather"}],
+            },
+        )
+
+        page = self.client.get(reverse("remote_profile", args=["remote.example", "bob"]))
+
+        self.assertEqual(page.status_code, 200)
+        self.assertFalse(MovieAlias.objects.filter(url=godfather).exists())
+        self.assertFalse(self.seen.external_ids.exists())
 
     def test_remote_profile_tabs(self):
         url = reverse("remote_profile", args=["remote.example", "bob"])

@@ -346,10 +346,7 @@ class PagesDrawingAnOddNoteTests(TestCase):
     def test_a_note_that_cannot_be_filed_stays_kept_and_holds_up_none_after_it(self):
         first, then = a_note(), a_note(id="https://mal.example/notes/2")
         with (
-            patch(
-                "fedi.services.remote_sync.upsert_remote_review",
-                side_effect=[TypeError("odd"), None],
-            ),
+            patch("fedi.services.remote_sync.file_entry", side_effect=[TypeError("odd"), True]),
             self.assertLogs("fedi.services.remote_sync", "ERROR"),
         ):
             self.read_her_outbox(first, then)

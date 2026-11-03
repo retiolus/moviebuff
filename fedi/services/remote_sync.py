@@ -9,18 +9,23 @@ bounded and only from a server whose posts it can actually interpret.
 
 from __future__ import annotations
 
+import hashlib
 import logging
 from datetime import timedelta
 from typing import NamedTuple
 from urllib.parse import urlparse
 
-from django.db import DataError, InterfaceError, OperationalError
+from django.core.cache import cache
+from django.db import DataError, InterfaceError, OperationalError, transaction
 from django.utils import timezone
 
 from fedi.audience import PUBLIC, addressed, carrying_addressing, delivered_to
 from fedi.models import FediRemoteActivity, FediRemoteActor, FediReply
 from fedi.services.collections import collection_pages
+from fedi.services.domains import is_suspended
+from fedi.services.host_budget import site_at
 from fedi.services.movies import (
+    TITLE_UNANSWERED,
     ensure_movie_from_note,
     forget_remote_review,
     upsert_remote_review,
@@ -47,6 +52,7 @@ from fedi.utils import (
 )
 from fedi.utils_remote import account_name, display_name_in, peer_link
 from moviebuff.logs import log_evt
+from moviebuff.throttle import within_budget
 
 logger = logging.getLogger(__name__)
 
@@ -62,6 +68,15 @@ SYNC_TTL_HOURS = 6
 # heard of it, and is taken a stretch at a time until it runs out.
 CATCHUP_MAX_PAGES = 5
 HISTORY_MAX_PAGES = 40
+
+# Longer than the retries of a held entry add up to, so that reading a note again
+# while it waits sets off no second chain beside the first.
+HELD_ENTRY_SECONDS = 2 * 60 * 60
+# How many of those one site's notes may set off in that time: a page of an outbox
+# holds thousands of notes, and every one is otherwise nine reads and a place in a
+# worker's queue. The site holding the document they name has its budgets for that,
+# and a share of its own here would be a stranger's to spend.
+HELD_ENTRIES_PER_SITE = 20
 
 
 def actor_defaults(actor_id: str, data: dict, *, probe_software: bool = True) -> dict:
@@ -149,13 +164,14 @@ def _store(remote_actor: FediRemoteActor, ap_id: str, payload: dict, *, chase_an
     )
     # Filed against the subject here and now, while the payload is at hand: the
     # pages that show it must not resolve a subject, let alone fetch one, inline.
-    # A note is a film entry or a TV entry; each filer leaves the other's alone.
-    # Each reads the note alone, so the note is addressed as its post is.
+    # Each filer reads the note alone, so the note is addressed as its post is.
     obj = carrying_addressing(payload, payload.get("object"))
     if isinstance(obj, dict):
-        upsert_remote_review(remote_actor, obj)
-        upsert_remote_tv_review(remote_actor, obj)
-        _file_under_title(activity, obj)
+        try:
+            file_entry(remote_actor, obj)
+        except TITLE_UNANSWERED:
+            _file_once_answered(activity)
+        file_under_title(activity, obj)
         if chase_answers:
             # Imported here because what fetches a post a reply answers is what
             # stores one, so naming it up top would close the circle.
@@ -166,6 +182,90 @@ def _store(remote_actor: FediRemoteActor, ap_id: str, payload: dict, *, chase_an
         # answers. It is both, and this is where the second one is written.
         keep_answer_in_thread(remote_actor, obj)
     return created
+
+
+def file_entry(remote_actor: FediRemoteActor, obj: dict, *, allow_fetch: bool = True) -> bool:
+    """File a note under the title it is about, and say whether it came to an entry.
+
+    A note is a film entry or a TV entry, and each filer leaves the other's alone.
+    Raises one of :data:`TITLE_UNANSWERED` when the title waits on a TMDB or a server
+    that could not answer, once both filers have had their say.
+    """
+    filed = False
+    unanswered = None
+    for filer in (upsert_remote_review, upsert_remote_tv_review):
+        try:
+            filed = filer(remote_actor, obj, allow_fetch=allow_fetch) is not None or filed
+        except TITLE_UNANSWERED as exc:
+            unanswered = exc
+    if unanswered is not None:
+        raise unanswered
+    return filed
+
+
+def _file_once_answered(activity: FediRemoteActivity) -> bool:
+    """Ask a worker to file an entry whose title nobody could answer for yet.
+
+    Only the filing is tried again: the post is kept, and whoever it told was told.
+    Says whether a worker has it: one may be at it already, and past its sender's
+    site's share none is asked, which leaves the entry to its next edit, a later walk of the page
+    or ``backfill_remote_reviews --fetch``.
+    """
+    from fedi.tasks import file_held_entry_task, queue_with_backoff
+
+    remote_actor_id, note_id = activity.remote_actor_id, activity.object_id
+    if not cache.add(_held_entry_key(remote_actor_id, note_id), 1, HELD_ENTRY_SECONDS):
+        return True
+    if not within_budget(
+        "fedi:held-entries",
+        site_at(remote_actor_id),
+        HELD_ENTRIES_PER_SITE,
+        window=HELD_ENTRY_SECONDS,
+    ):
+        held_entry_settled(remote_actor_id, note_id)
+        log_evt("remote.entry.not_held", remote_actor=remote_actor_id, note_id=note_id)
+        return False
+    transaction.on_commit(
+        lambda: queue_with_backoff(file_held_entry_task, remote_actor_id, note_id)
+    )
+    return True
+
+
+def _held_entry_key(remote_actor_id: str, note_id: str) -> str:
+    named = f"{remote_actor_id} {note_id}".encode()
+    return "fedi:held-entry:" + hashlib.sha1(named).hexdigest()
+
+
+def held_entry_settled(remote_actor_id: str, note_id: str) -> None:
+    """Say no worker is at that note's filing any more, so a later read may ask one."""
+    cache.delete(_held_entry_key(remote_actor_id, note_id))
+
+
+def file_held_entry(remote_actor_id: str, note_id: str) -> bool:
+    """File against its title the entry this server holds for a peer's note.
+
+    Read off the last version stored, as a page reads it: an edit kept since
+    the filing failed is the entry now. Raises one of :data:`TITLE_UNANSWERED`
+    while nobody can answer for the title yet.
+    """
+    if is_suspended(remote_actor_id):
+        return False
+    activity = (
+        FediRemoteActivity.objects.filter(
+            remote_actor_id=remote_actor_id, object_id=note_id, type__in=STORED_TYPES
+        )
+        .select_related("remote_actor")
+        .order_by("-id")
+        .first()
+    )
+    if activity is None:
+        return False
+    obj = carrying_addressing(activity.payload, activity.payload.get("object"))
+    if not isinstance(obj, dict):
+        return False
+    filed = file_entry(activity.remote_actor, obj)
+    file_under_title(activity, obj)
+    return filed
 
 
 def _for_us(remote_actor: FediRemoteActor, obj) -> bool:
@@ -185,7 +285,7 @@ def _for_us(remote_actor: FediRemoteActor, obj) -> bool:
     return bool(catalogue_tag(obj))
 
 
-def _file_under_title(activity, obj: dict) -> None:
+def file_under_title(activity, obj: dict) -> None:
     """Point an entry at a title that did not exist when the entry was stored.
 
     Storing it looked the title up and found nothing, because the two filers

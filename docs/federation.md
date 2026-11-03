@@ -155,7 +155,41 @@ rendering a page.
 **An address taken out of a payload is checked before it is dialled**: HTTPS only,
 every address the name resolves to has to be global, redirects refused, the reply
 size-bounded as it is decoded and over within 25 seconds, headers included, and a document is only trusted to speak for the address it was
-fetched from.
+fetched from. Of the addresses it lists, only those on its own server are paired
+with the film here: another server's address is that server's to pair. A film
+it names that this server does not hold is catalogued only once TMDB answers for
+its TMDB number, or for its IMDb number through TMDB's find, and as TMDB
+describes it, never under the document's title; anything else stays unknown.
+A post's own `movie` numbers name a film the same way, and the address its tag
+points at is paired with that film only when it is on the post's own server.
+That address and the post's other numbers are filed as the post arrives from its
+author, never as a page draws it.
+An id filed on another server's word (a MyAnimeList number, say) never says which
+film a post is about: only what this server established and TMDB's answer for the
+anchors do, and a title with nothing else to name it waits unfiled.
+That word is shown only to a person, who can check it: an import offers it unticked,
+and a pasted address opens the film it names; neither pairs or files anything.
+A TMDB that cannot answer (unreachable, failing, rate-limiting or refusing the
+key) says nothing about the title, film or series: a post's entry is left as it
+stood, the post kept, while a worker
+tries the filing alone again with a delivery's backoff, a little over an hour in
+all (`fedi.tasks.file_held_entry_task`); past that, the next edit or
+`backfill_remote_reviews --fetch` files it. Only TMDB's own 404 says it holds no
+such thing. A post's entry waits the same way on the document its tag points at
+when that server is down, failing or slowing us (timeouts, 408, 425, 429, 5xx, or a
+resolver that cannot say for now); any other answer from it is final. Each of these
+reads draws on a budget of the site it asks: its own for a document on the sender's
+own site, and for one that another site's note names, a second budget of ten requests
+in five minutes per named site, whoever sends, which spends nothing of the first. An
+address that could not answer (a connection or resolver failure, a timeout, a 429, or
+a 5xx from 502 up; a 500 can come from one path) is left alone for two minutes, or as
+long as its `Retry-After` asks, thirty at most, that host and port and not the rest of
+its site, and what another site named failing holds only what other sites name: while
+either stands the entry waits with no request made. One
+note has one worker waiting on it at a time, and one site's notes set off 20 such
+waits in two hours, whichever site the documents are on; a note
+past that is left to its next edit, a later read of the page, or the command above,
+which draws on the same budgets: run again, it files what it reported waiting.
 
 ## Who a post is for
 

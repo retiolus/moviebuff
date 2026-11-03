@@ -21,15 +21,16 @@ from __future__ import annotations
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.contrib.auth.models import AnonymousUser
 
+from connectors.tmdb_connector import TmdbUnavailable
 from fedi.selectors import post_page_for
-from fedi.services.movies import movie_from_catalogue_object
+from fedi.services.movies import film_on_a_peers_word, movie_from_catalogue_object
 from fedi.services.pieces import MOVIE_TYPE, TVSHOW_TYPE, type_of
 from fedi.services.tv import TYPE_LEVELS, subject_from_catalogue_object
 from fedi.utils import fetch_ap_object
 from fedi.utils_remote import address_spellings, local_movie, local_movie_id
 from moviebuff.catalogues import CATALOGUES, MOVIE, TV, ids_in
 from moviebuff.throttle import within_budget
-from movies.models import MovieAlias
+from movies.models import Movie, MovieAlias
 from movies.selectors import resolve_movie
 from tv.models import TvAlias
 from tv.selectors import resolve_subject
@@ -123,9 +124,9 @@ def _by_catalogue_number(spellings: list[str]):
             return subject
     resources = [{"url": url} for url in spellings]
     if movie_ids.get("tmdb"):
-        return movie_from_catalogue_object({"external_resources": resources})
+        return _film_described_by({"external_resources": resources})
     if tv_ids.get("tmdb"):
-        return subject_from_catalogue_object({"type": TVSHOW_TYPE, "external_resources": resources})
+        return _series_described_by({"type": TVSHOW_TYPE, "external_resources": resources})
     return None
 
 
@@ -154,9 +155,9 @@ def _asked_for(spellings: list[str]):
             continue
         kind = type_of(data)
         if kind == MOVIE_TYPE:
-            return movie_from_catalogue_object(data)
+            return _film_described_by(data, fetched_from=url)
         if kind in TYPE_LEVELS:
-            return subject_from_catalogue_object(data)
+            return _series_described_by(data)
     return None
 
 
@@ -165,3 +166,20 @@ def _worth_asking(spellings: list[str]) -> list[str]:
     given = spellings[0]
     tidy = given.split("?", 1)[0].rstrip("/")
     return [given] if tidy in ("", given) else [given, tidy]
+
+
+def _film_described_by(data: dict, *, fetched_from: str = "") -> Movie | None:
+    """The film ``data`` names, or ``None`` while TMDB cannot vouch for one."""
+    try:
+        movie = movie_from_catalogue_object(data, fetched_from=fetched_from)
+    except TmdbUnavailable:
+        return None
+    return movie or film_on_a_peers_word(data)
+
+
+def _series_described_by(data: dict):
+    """The series or season ``data`` names, or ``None`` while TMDB cannot answer for one."""
+    try:
+        return subject_from_catalogue_object(data)
+    except TmdbUnavailable:
+        return None

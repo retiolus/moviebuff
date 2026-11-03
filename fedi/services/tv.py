@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from connectors.tmdb_connector import TmdbUnavailable
 from fedi.audience import audience_of
 from fedi.services.movies import rating_of, review_of, watched_date_of
 from fedi.services.pieces import (
@@ -567,7 +568,8 @@ def _show_named_by(ids: dict, *, allow_fetch: bool):
 
     Fetching is TMDB only: it is the one catalogue this server knows how to read
     a show out of, so an unknown show named by another id stays unknown rather
-    than being invented from its number.
+    than being invented from its number. Raises :class:`TmdbUnavailable` when
+    TMDB could not say.
     """
     from tv.models import TvShow
     from tv.selectors import resolve_subject
@@ -580,9 +582,9 @@ def _show_named_by(ids: dict, *, allow_fetch: bool):
         if isinstance(found, TvShow):
             return found
     if allow_fetch and ids.get("tmdb") is not None:
-        from tv.services import ensure_show
+        from tv.services import ensure_show, ingesting_connector
 
-        return ensure_show(as_int(ids["tmdb"]))
+        return ensure_show(as_int(ids["tmdb"]), connector=ingesting_connector())
     return None
 
 
@@ -598,6 +600,9 @@ def _under(show, level, season_number, episode_number, *, allow_fetch):
     IntegrityError. Reachable from outside — a link pasted into the search box is
     resolved through this — so it was a 500 on any season page served by a peer
     that spells the number some other way, or does not carry it at all.
+
+    What is held answers for itself when TMDB cannot; anything else raises
+    :class:`TmdbUnavailable`.
     """
     from tv.models import TvEpisode, TvSeason
 
@@ -605,18 +610,22 @@ def _under(show, level, season_number, episode_number, *, allow_fetch):
         return show
     if season_number is None or (level == "episode" and episode_number is None):
         return None
-    if allow_fetch:
-        from tv.services import ensure_episode, ensure_season
+    held = TvSeason.objects.filter(show=show, season_number=season_number).first()
+    if level == "episode" and held is not None:
+        held = TvEpisode.objects.filter(season=held, episode_number=episode_number).first()
+    if not allow_fetch:
+        return held
+    from tv.services import ensure_episode, ensure_season, ingesting_connector
 
+    connector = ingesting_connector()
+    try:
         if level == "season":
-            return ensure_season(show, season_number)
-        return ensure_episode(show, season_number, episode_number)
-    season = TvSeason.objects.filter(show=show, season_number=season_number).first()
-    if level == "season":
-        return season
-    if season is None:
-        return None
-    return TvEpisode.objects.filter(season=season, episode_number=episode_number).first()
+            return ensure_season(show, season_number, connector=connector)
+        return ensure_episode(show, season_number, episode_number, connector=connector)
+    except TmdbUnavailable:
+        if held is None:
+            raise
+        return held
 
 
 def remember_tv_alias(subject, url: str) -> None:
@@ -629,7 +638,9 @@ def remember_tv_alias(subject, url: str) -> None:
     TvAlias.objects.get_or_create(url=url, defaults={subject_field(subject): subject})
 
 
-def subject_from_reference(href: str, *, allow_fetch: bool) -> TvShow | TvSeason | TvEpisode | None:
+def subject_from_reference(
+    href: str, *, allow_fetch: bool, named_from: str = ""
+) -> TvShow | TvSeason | TvEpisode | None:
     """Return the subject a peer's address names, fetching it only when allowed.
 
     The TV analogue of :func:`fedi.services.movies.movie_from_reference`: this
@@ -650,7 +661,7 @@ def subject_from_reference(href: str, *, allow_fetch: bool) -> TvShow | TvSeason
         return alias.subject
     if not allow_fetch:
         return None
-    data = fetch_ap_object(href)
+    data = fetch_ap_object(href, raise_unavailable=True, named_from=named_from)
     if not isinstance(data, dict) or data.get("id") != href:
         # A document is only allowed to speak for the address it was fetched from.
         return None
@@ -668,7 +679,8 @@ def subject_from_catalogue_object(data: dict):
 
     An episode is left unresolved: its document names no series, only the season
     above it by an identifier of the peer's own, and a catalogue that refuses an
-    episode entry on the way in is not sending many on the way out.
+    episode entry on the way in is not sending many on the way out. Raises
+    :class:`TmdbUnavailable` when the answer waits on a TMDB that could not give it.
     """
     level = TYPE_LEVELS.get(type_of(data))
     if level not in ("show", "season"):
@@ -698,7 +710,8 @@ def ensure_subject_from_note(obj: dict, *, allow_fetch: bool = False):
 
     ``allow_fetch`` stays off for a page render, so drawing a card never turns
     into a TMDB call; ingestion turns it on to create a subject a peer named that
-    this server has not seen.
+    this server has not seen, and it alone can raise one of
+    :data:`~fedi.services.movies.TITLE_UNANSWERED`.
     """
 
     identity = obj.get("tv") if isinstance(obj.get("tv"), dict) else {}
@@ -719,7 +732,7 @@ def ensure_subject_from_note(obj: dict, *, allow_fetch: bool = False):
     if not href and not catalogue_href(obj):
         # A note that puts no work in ``tag`` may still name one in its pieces.
         href = mark_in(obj).work
-    subject = subject_from_reference(href, allow_fetch=allow_fetch)
+    subject = subject_from_reference(href, allow_fetch=allow_fetch, named_from=obj.get("id"))
     if subject is not None:
         remember_tv_alias(subject, href)
     return subject
@@ -732,6 +745,8 @@ def upsert_remote_tv_review(remote_actor, obj: dict, *, allow_fetch: bool = True
     reaches us as an ``Update`` naming the same note, so the row is replaced; an
     edit that empties the grade, the text and the standing leaves nothing worth
     showing, and the row goes with it. A note that is not a TV entry is left alone.
+    Raises one of :data:`~fedi.services.movies.TITLE_UNANSWERED`, touching nothing,
+    when the subject waits on a TMDB or a server that could not answer.
     """
     from tv.models import FediRemoteTvReview, subject_field
 
@@ -745,6 +760,9 @@ def upsert_remote_tv_review(remote_actor, obj: dict, *, allow_fetch: bool = True
         return None
 
     subject = ensure_subject_from_note(obj, allow_fetch=allow_fetch)
+    if subject is None and not allow_fetch:
+        # Nobody was asked, which says nothing about what the note names.
+        return None
     rating = rating_of(obj)
     review = review_of(obj)
     wire_state = watch_state_of(obj)

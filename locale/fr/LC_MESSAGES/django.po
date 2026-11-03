@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-02 22:02+0100\n"
+"POT-Creation-Date: 2026-11-03 22:27+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -1361,6 +1361,14 @@ msgid ""
 msgstr ""
 "Votre liste appelle ceci un film et la table de correspondance le range sous "
 "une série, ou l'inverse. Vérifiez que c'est le bon titre."
+
+#: imports/matching.py
+msgid ""
+"Only another server pairs this title with the number your list gives. Check "
+"it is the right title."
+msgstr ""
+"Seul un autre serveur associe ce titre au numéro que donne votre liste. "
+"Vérifiez que c'est le bon titre."
 
 #: imports/matching.py
 msgid "TMDB could not be reached while looking this up."

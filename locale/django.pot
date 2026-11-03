@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-02 22:02+0100\n"
+"POT-Creation-Date: 2026-11-03 22:27+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1230,6 +1230,12 @@ msgstr ""
 msgid ""
 "Your list calls this a film and the correspondence table places it under a "
 "series, or the other way round. Check it is the right title."
+msgstr ""
+
+#: imports/matching.py
+msgid ""
+"Only another server pairs this title with the number your list gives. Check "
+"it is the right title."
 msgstr ""
 
 #: imports/matching.py

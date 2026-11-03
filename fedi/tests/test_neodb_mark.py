@@ -143,9 +143,7 @@ class NeodbMarkTests(TestCase):
 
         self.assertEqual(found, self.movie)
 
-    def test_a_film_nobody_here_holds_is_catalogued_with_a_title(self):
-        # It used to arrive titleless: the document says ``title`` where this
-        # server reads ``name``, and a film with no title draws as a blank card.
+    def test_a_film_nobody_here_holds_is_catalogued_as_tmdb_describes_it(self):
         self.movie.delete()
 
         with (
@@ -153,6 +151,8 @@ class NeodbMarkTests(TestCase):
             patch("fedi.services.movies.TMDbConnector") as connector,
         ):
             connector.return_value.get_movie_details.return_value = {
+                "id": 22,
+                "title": TITLE,
                 "release_date": "2003-07-09",
                 "poster_path": "/pirates.jpg",
             }
@@ -160,8 +160,6 @@ class NeodbMarkTests(TestCase):
 
         self.assertEqual(found.title, TITLE)
         self.assertEqual(found.tmdb_id, 22)
-        # And what the catalogue could not say, TMDB fills in, so the film has
-        # a page here rather than a name and nothing else.
         self.assertEqual(found.tmdb_poster_path, "/pirates.jpg")
 
     def test_a_book_is_not_a_film_however_it_is_catalogued(self):

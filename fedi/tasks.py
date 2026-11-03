@@ -1029,6 +1029,7 @@ def send_to_actor(self, actor_id, target_actor_id, payload):
 # stretch the sync reads this is far more history than any real account has; it
 # is here so that an outbox paging without end costs a bounded amount of work.
 MAX_SYNC_CHAIN = 25
+POST_READ_TIME_LIMIT = 5 * 60
 
 
 @shared_task(bind=True, max_retries=2, **KILLED_MEANS_UNDONE)
@@ -1098,6 +1099,30 @@ def refresh_remote_states(self, state_ids):
     return result
 
 
+@shared_task(
+    bind=True, max_retries=MAX_RETRY, time_limit=POST_READ_TIME_LIMIT, **KILLED_MEANS_UNDONE
+)
+def file_held_entry_task(self, remote_actor_id, note_id):
+    """File a peer's entry that arrived while nobody could answer for its title.
+
+    Tried again with a delivery's backoff, a little over an hour in all: an
+    outage longer than that leaves the entry to its next edit, or to
+    ``backfill_remote_reviews --fetch``.
+    """
+    from fedi.services.movies import TITLE_UNANSWERED
+    from fedi.services.remote_sync import file_held_entry, held_entry_settled
+
+    try:
+        filed = file_held_entry(remote_actor_id, note_id)
+    except TITLE_UNANSWERED as exc:
+        if self.request.retries < MAX_RETRY:
+            raise self.retry(exc=exc, countdown=_calc_backoff(self.request.retries + 1)) from exc
+        log_evt("remote.entry.unfiled", remote_actor=remote_actor_id, note_id=note_id)
+        filed = False
+    held_entry_settled(remote_actor_id, note_id)
+    return filed
+
+
 @shared_task(bind=True, max_retries=2, **KILLED_MEANS_UNDONE)
 def fetch_answered_note_task(self, note_id, height=1):
     """Fetch the post a reply answers, so the reply can be read as one.
@@ -1128,6 +1153,19 @@ def fetch_thread_task(self, note_id):
         return absorb_thread(note_id)
     finally:
         thread_walked(note_id)
+
+
+def queue_with_backoff(task, *args) -> None:
+    """Run ``task`` once the first retry's wait has passed, as a retry would."""
+    _queue_after(_calc_backoff(1), task, *args)
+
+
+def _queue_after(seconds: int, task, *args) -> None:
+    """Run ``task`` through the broker in ``seconds``."""
+    try:
+        task.apply_async(args=args, countdown=seconds)
+    except Exception as exc:  # pragma: no cover - broker outage
+        log_evt("task.enqueue.failed", task=task.name, error=str(exc))
 
 
 def _queue(task, *args) -> bool:

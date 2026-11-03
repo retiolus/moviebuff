@@ -7,6 +7,8 @@ rather than on a second copy of it. These are the cases where that is the
 difference between agreeing and quietly disagreeing.
 """
 
+from unittest.mock import patch
+
 from django.test import TestCase, override_settings
 
 from fedi.services.movies import (
@@ -14,6 +16,7 @@ from fedi.services.movies import (
     movie_from_catalogue_object,
 )
 from fedi.services.tv import ensure_subject_from_note, tv_ap_object, tv_identity
+from moviebuff.catalogues import SOURCE_MAPPING
 from movies.models import Movie, MovieAlias, MovieExternalId
 from movies.selectors import resolve_movie
 from tv.models import TvEpisode, TvExternalId, TvSeason, TvShow
@@ -69,11 +72,23 @@ class MoviePublishesEveryIdTests(TestCase):
 
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
 class MovieReadsEveryIdTests(TestCase):
+    def setUp(self):
+        tmdb = patch("fedi.services.movies.TMDbConnector")
+        self.tmdb = tmdb.start().return_value
+        self.addCleanup(tmdb.stop)
+        self.tmdb.get_movie_details.return_value = {
+            "id": 9323,
+            "imdb_id": "tt0113568",
+            "title": "Ghost in the Shell",
+        }
+
     def test_a_peer_naming_a_film_by_an_id_we_hold_reaches_that_film(self):
         held = Movie.objects.create(
             tmdb_id=9323, title="Ghost in the Shell", overview="", tmdb_poster_path=""
         )
-        MovieExternalId.objects.create(movie=held, provider="mal", value="43")
+        MovieExternalId.objects.create(
+            movie=held, provider="mal", value="43", source=SOURCE_MAPPING
+        )
 
         found = movie_from_catalogue_object(catalogue_object(external_resources=[{"url": MAL_URL}]))
 
@@ -87,12 +102,11 @@ class MovieReadsEveryIdTests(TestCase):
 
         self.assertEqual(resolve_movie("mal", "43").tmdb_id, 9323)
 
-    def test_a_film_with_no_tmdb_number_is_catalogued_and_stays_findable(self):
+    def test_a_film_named_by_no_number_tmdb_answers_for_is_not_catalogued(self):
         found = movie_from_catalogue_object(catalogue_object(external_resources=[{"url": MAL_URL}]))
 
-        self.assertIsNotNone(found)
-        self.assertIsNone(found.tmdb_id)
-        self.assertEqual(resolve_movie("mal", "43"), found)
+        self.assertIsNone(found)
+        self.assertFalse(Movie.objects.exists())
 
     def test_an_anchor_is_never_filed_on_the_secondary_table(self):
         # It belongs on the film's own row, and the database refuses it here.
@@ -111,7 +125,8 @@ class MovieReadsEveryIdTests(TestCase):
         movie_from_catalogue_object(
             catalogue_object(
                 external_resources=[{"url": TMDB_URL}, {"url": MAL_URL}, {"url": PEER_PAGE}]
-            )
+            ),
+            fetched_from=PEER_PAGE,
         )
 
         self.assertEqual([a.url for a in MovieAlias.objects.all()], [PEER_PAGE])
