@@ -9,6 +9,8 @@ pointing at the subject's page for a server that knows nothing of shows.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from fedi.audience import audience_of
 from fedi.services.movies import rating_of, review_of, watched_date_of
 from fedi.services.pieces import (
@@ -39,6 +41,9 @@ from moviebuff.catalogues import (
     tmdb_season_url,
 )
 from moviebuff.logs import log_evt
+
+if TYPE_CHECKING:
+    from tv.models import TvEpisode, TvSeason, TvShow
 
 AS2 = "https://www.w3.org/ns/activitystreams"
 
@@ -624,10 +629,10 @@ def remember_tv_alias(subject, url: str) -> None:
     TvAlias.objects.get_or_create(url=url, defaults={subject_field(subject): subject})
 
 
-def _subject_from_reference(href: str, *, allow_fetch: bool):
+def subject_from_reference(href: str, *, allow_fetch: bool) -> TvShow | TvSeason | TvEpisode | None:
     """Return the subject a peer's address names, fetching it only when allowed.
 
-    The TV analogue of :func:`fedi.services.movies._movie_from_reference`: this
+    The TV analogue of :func:`fedi.services.movies.movie_from_reference`: this
     server's own page, then an address already paired with a subject, and only
     then the network — and the network only while ingesting, never while
     drawing a page.
@@ -714,7 +719,7 @@ def ensure_subject_from_note(obj: dict, *, allow_fetch: bool = False):
     if not href and not catalogue_href(obj):
         # A note that puts no work in ``tag`` may still name one in its pieces.
         href = mark_in(obj).work
-    subject = _subject_from_reference(href, allow_fetch=allow_fetch)
+    subject = subject_from_reference(href, allow_fetch=allow_fetch)
     if subject is not None:
         remember_tv_alias(subject, href)
     return subject

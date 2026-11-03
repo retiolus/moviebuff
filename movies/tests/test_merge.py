@@ -11,7 +11,7 @@ from django.contrib.auth.models import User
 from django.test import TestCase
 
 from fedi.models import FediRemoteActivity, FediRemoteActor, FediRemoteReview
-from fedi.services.movies import _movie_from_reference
+from fedi.services.movies import movie_from_reference
 from fedi.utils_remote import local_movie, local_movie_url
 from movies.models import (
     Movie,
@@ -130,7 +130,7 @@ class MergeMoviesTests(TestCase):
         # Both ways a peer can reach it: by our own address, and as the reference
         # a note carries.
         self.assertEqual(local_movie(old_id), self.keep)
-        self.assertEqual(_movie_from_reference(old_url, allow_fetch=False), self.keep)
+        self.assertEqual(movie_from_reference(old_url, allow_fetch=False), self.keep)
 
     def test_a_peer_s_entry_stored_again_after_a_merge_keeps_its_film(self):
         # ``FediRemoteActivity.save`` re-reads the payload every time, so an edit

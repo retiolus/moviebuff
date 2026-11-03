@@ -103,9 +103,7 @@ def ensure_movie_from_note(obj: dict, *, allow_fetch: bool = False) -> Movie | N
     runs off the request cycle, turns it on.
     """
     reference = _movie_reference(obj)
-    movie = _movie_from_identifiers(obj) or _movie_from_reference(
-        reference, allow_fetch=allow_fetch
-    )
+    movie = _movie_from_identifiers(obj) or movie_from_reference(reference, allow_fetch=allow_fetch)
     if movie is not None:
         remember_alias(movie, reference)
     return movie
@@ -201,7 +199,7 @@ def remember_alias(movie: Movie, url: str) -> None:
     MovieAlias.objects.get_or_create(url=url, defaults={"movie": movie})
 
 
-def _movie_from_reference(reference: str, *, allow_fetch: bool) -> Movie | None:
+def movie_from_reference(reference: str, *, allow_fetch: bool) -> Movie | None:
     """Return the movie a peer's address names, fetching it only when allowed."""
     if not reference:
         return None
