@@ -6,7 +6,7 @@ from celery import shared_task
 from django.contrib.auth import get_user_model
 
 from .services import expire_sign_ups
-from .two_factor import end_other_sessions
+from .two_factor import end_other_sessions, forget_old_wrong_codes
 
 
 @shared_task
@@ -27,3 +27,9 @@ def end_other_sessions_again(user_id: int, keep: str | None) -> int:
     if user is None:
         return 0
     return end_other_sessions(user, keep=keep, spare_verified=True)
+
+
+@shared_task
+def forget_wrong_codes() -> int:
+    """Delete wrong two-step codes past the day they count for."""
+    return forget_old_wrong_codes()

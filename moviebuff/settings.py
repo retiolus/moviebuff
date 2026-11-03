@@ -498,7 +498,10 @@ CELERY_TASK_ALWAYS_EAGER = env.bool("CELERY_TASK_ALWAYS_EAGER", default=DJANGO_E
 # dates are the one thing nothing else refetches: a night's pass at a fixed hour
 # (TIME_ZONE, which Celery follows), quiet for TMDB and for readers, and kept
 # even by a beat that lost its schedule file. The moderation log forgets by whom
-# and to whom once its lines pass their retention, which a night's pass covers.
+# and to whom once its lines pass their retention, and ended sessions are deleted,
+# each by a night's pass. Wrong two-step codes and expired cache entries, which
+# include the per-address counters, are swept every hour, so that neither
+# outlives what the privacy policy says by more than that hour.
 CELERY_BEAT_SCHEDULE = {
     "sweep-farewells": {
         "task": "fedi.tasks.sweep_farewells",
@@ -516,5 +519,17 @@ CELERY_BEAT_SCHEDULE = {
     "anonymise-moderation-log": {
         "task": "moderation.tasks.anonymise_old_moderation_log",
         "schedule": crontab(hour=4, minute=53),
+    },
+    "forget-wrong-codes": {
+        "task": "users.tasks.forget_wrong_codes",
+        "schedule": crontab(minute=57),
+    },
+    "clear-expired-sessions": {
+        "task": "moviebuff.tasks.clear_expired_sessions",
+        "schedule": crontab(hour=5, minute=7),
+    },
+    "forget-expired-cache-entries": {
+        "task": "moviebuff.tasks.forget_expired_cache_entries",
+        "schedule": crontab(minute=17),
     },
 }

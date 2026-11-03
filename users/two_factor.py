@@ -201,6 +201,13 @@ def app_codes_closed(user) -> bool:
     return WrongAppCode.objects.filter(user=user, at__gte=since).count() >= APP_WRONG_PER_DAY
 
 
+def forget_old_wrong_codes(*, now=None) -> int:
+    """Delete the wrong app codes older than the day they count for. Returns how many."""
+    cutoff = (now or timezone.now()) - APP_WRONG_WINDOW
+    removed, _ = WrongAppCode.objects.filter(at__lt=cutoff).delete()
+    return removed
+
+
 def _count_wrong_app_code(user) -> None:
     now = timezone.now()
     WrongAppCode.objects.filter(user=user, at__lt=now - APP_WRONG_WINDOW).delete()

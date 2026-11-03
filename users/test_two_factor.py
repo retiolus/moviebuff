@@ -16,7 +16,7 @@ from django_otp.plugins.otp_static.models import StaticDevice
 from django_otp.plugins.otp_totp.models import TOTPDevice
 
 from users.models import WrongAppCode
-from users.tasks import end_other_sessions_again
+from users.tasks import end_other_sessions_again, forget_wrong_codes
 from users.two_factor import (
     APP_WRONG_PER_DAY,
     BACKUP_CODE_COUNT,
@@ -605,3 +605,18 @@ class OwnAccountInTheAdminTests(TestCase):
 
         self.assertEqual(answer.status_code, 403)
         self.assertTrue(get_user_model().objects.filter(pk=self.root.pk).exists())
+
+
+class WrongCodeRetentionTests(TestCase):
+    def test_wrong_codes_older_than_a_day_are_deleted_every_night(self):
+        member = get_user_model().objects.create_user("alice", password="pass-for-tests")
+        old = WrongAppCode.objects.create(user=member, at=timezone.now() - timedelta(days=2))
+        recent = WrongAppCode.objects.create(user=member)
+
+        self.assertEqual(forget_wrong_codes(), 1)
+
+        self.assertFalse(WrongAppCode.objects.filter(pk=old.pk).exists())
+        self.assertTrue(WrongAppCode.objects.filter(pk=recent.pk).exists())
+        tasks = {entry["task"] for entry in settings.CELERY_BEAT_SCHEDULE.values()}
+        self.assertIn("users.tasks.forget_wrong_codes", tasks)
+        self.assertIn("moviebuff.tasks.clear_expired_sessions", tasks)

@@ -144,7 +144,7 @@ its signature is verified. Stop it and the site keeps serving pages while
 federation stops dead, without an error anywhere: rows pile up in
 `fedi_fedidelivery` and `fedi_fediinboxactivity` and nothing is logged.
 
-**Run `celery beat` too.** Four things here are on a clock rather than on a
+**Run `celery beat` too.** Seven things here are on a clock rather than on a
 trigger, and one of them is the only thing standing behind an actor deletion:
 
 ```bash
@@ -165,8 +165,12 @@ What it carries is the sweep in `fedi.tasks.sweep_farewells`, every ten minutes;
 once a day `users.tasks.expire_unanswered_sign_ups`, which drops the sign-ups no
 moderator answered in thirty days; every night at 04:37 (`TIME_ZONE`)
 `moviebuff.tasks.warm_calendar`, the release calendar's pass over 200 titles
-(§8); and at 04:53 `moderation.tasks.anonymise_old_moderation_log`, which strips
-by whom and to whom from moderation log lines older than three years.
+(§8); at 04:53 `moderation.tasks.anonymise_old_moderation_log`, which strips
+by whom and to whom from moderation log lines older than three years; at 05:07
+`moviebuff.tasks.clear_expired_sessions`, Django's `clearsessions`; and every
+hour `users.tasks.forget_wrong_codes`, which deletes wrong two-step codes older
+than a day, and `moviebuff.tasks.forget_expired_cache_entries`, which deletes the
+file cache's expired entries, the per-address counters among them.
 When a member is erased, the `Delete` that tells other servers is signed in
 advance and queued once, because the key that signs it is destroyed with the
 account — and a queued task is a message a broker can lose. Without beat, a
@@ -347,9 +351,10 @@ curl -s https://<host>/jellyfin/MovieBuff_<version>.zip | md5sum
 
 ## 8. Maintenance
 
-The beat schedule holds four entries, the farewell sweep, the expiry of
-unanswered sign-ups, the release calendar's nightly pass and the moderation log's
-retention, all in §4, and nothing else here runs on a timer of its own.
+The beat schedule holds seven entries, the farewell sweep, the expiry of
+unanswered sign-ups, the release calendar's nightly pass, the moderation log's
+retention and the deletion of old wrong two-step codes, ended sessions and
+expired cache entries, all in §4, and nothing else here runs on a timer of its own.
 Without beat, unanswered sign-ups are never dropped: each keeps its name taken
 and its applicant's address until a moderator answers it in the admin. The
 farewell sweep can also be run by hand — after a worker was down, say, or to see
