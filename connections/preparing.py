@@ -15,17 +15,20 @@ from django.db.models import Count
 from connectors.plugin_payload import EPISODE_ITEM, MARK_PLAYED, SCROBBLE, Watch
 from moviebuff import catalogue_search
 from tv.models import TvWatch
-from tv.numbering import episode_on_tmdb
+from tv.numbering import episode_at, episode_on_tmdb
 from tv.services import TmdbUnreachable, ensure_season, ensure_show
 
-from .models import InboxEvent
-from .unplaced import show_of
+from .models import InboxEvent, MediaServerConnection
+from .unplaced import held_items, show_of
 
 logger = logging.getLogger(__name__)
 
 # How many titles a search found are put to a member. One is usually right, and past
 # a handful they are better off searching themselves.
 CANDIDATES_KEPT = 3
+
+# How many waiting episodes one pass looks up, at a few TMDB calls each.
+CROSSED_AT_ONCE = 20
 
 
 def prepare(event: InboxEvent, watch: Watch) -> None:
@@ -52,6 +55,34 @@ def prepare(event: InboxEvent, watch: Watch) -> None:
             event.pk,
             type(error).__name__,
         )
+
+
+def cross_what_waits(connection: MediaServerConnection) -> None:
+    """Look again for where waiting episodes belong, which TMDB may have said since.
+
+    An event is only looked up the day it arrives, and TMDB's editors publish a
+    "Seasons" group whenever they get to it. Without this, the suggestion would count
+    from the last viewing, which is wrong for a member who logged further by hand.
+    What is found is only remembered: the member still confirms it. Raises
+    :class:`~tv.services.TmdbUnreachable` when TMDB could not say.
+    """
+    items, _others = held_items(connection)
+    looked_up = 0
+    for item in items.values():
+        watch = item.watch
+        if not item.still_watched or watch.season_number is None or watch.episode_number is None:
+            continue
+        # Counted past this test, or a series nobody here knows would use up the pass
+        # every day and leave the ones behind it waiting for good.
+        show = show_of(connection, watch)
+        if show is None:
+            continue
+        episode_at(
+            show=show, season_number=watch.season_number, episode_number=watch.episode_number
+        )
+        looked_up += 1
+        if looked_up >= CROSSED_AT_ONCE:
+            return
 
 
 def _keep_candidates(event, title, year, kind) -> None:

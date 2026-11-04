@@ -24,7 +24,16 @@ from connectors.plugin_payload import (
 )
 from fedi.services.tv import episode_code
 from movies.utils import tmdb_poster_url
-from tv.models import PROVIDER_IMDB, PROVIDER_TMDB, PROVIDER_TVDB, TvEpisode, TvShow, TvWatch
+from tv.models import (
+    PROVIDER_IMDB,
+    PROVIDER_TMDB,
+    PROVIDER_TVDB,
+    TMDB_SEASONS,
+    TvEpisode,
+    TvShow,
+    TvSourceNumbering,
+    TvWatch,
+)
 from tv.selectors import resolve_subject
 from tv.services import has_aired
 
@@ -272,7 +281,11 @@ def show_of(connection: MediaServerConnection, watch: Watch) -> TvShow | None:
 
 
 def _suggest(connection, group, series) -> None:
-    """Put a suggestion on each item that has one.
+    """Put a suggestion on each item that has one, from the surest answer to the loosest.
+
+    What the member said themselves, then what the numbers mean in the order a live
+    event reads them (:func:`tv.numbering.episode_at`), and only then a count from the
+    last viewing, which goes wrong for anybody who logged further by hand.
 
     In an order of the whole series rather than of one season, so that the episode
     after a season's last is the next season's first.
@@ -291,14 +304,30 @@ def _suggest(connection, group, series) -> None:
             episode__isnull=False,
         )
     )
+    crossed = list(
+        TvSourceNumbering.objects.filter(
+            episode__season__show=group.show,
+            ordering_scheme=TMDB_SEASONS,
+            season_number=group.season_number,
+        )
+    )
+    own = {
+        episode.episode_number: place[episode.pk]
+        for episode in episodes
+        if episode.season.season_number == group.season_number and has_aired(episode)
+    }
     after_the_last = _place_after_last_viewing(connection.user, group.show, place)
     first_number = group.items[0].watch.episode_number
     offered = set()
     for item in group.items:
         number = item.watch.episode_number
-        position = _place_beside_a_link(number, linked, place)
-        if position is None and after_the_last is not None:
-            position = after_the_last + number - first_number
+        position = _first_known(
+            _place_beside_a_link(number, linked, place),
+            *(place.get(row.episode_id) for row in crossed if row.episode_number == number),
+            own.get(number),
+            _place_beside_a_link(number, crossed, place),
+            None if after_the_last is None else after_the_last + number - first_number,
+        )
         if position is None or not 0 <= position < len(episodes):
             continue
         episode = episodes[position]
@@ -308,6 +337,10 @@ def _suggest(connection, group, series) -> None:
         if has_aired(episode) and episode.pk not in offered:
             offered.add(episode.pk)
             item.proposal = episode
+
+
+def _first_known(*places) -> int | None:
+    return next((place for place in places if place is not None), None)
 
 
 def _place_beside_a_link(number, linked, place) -> int | None:

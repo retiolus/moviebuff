@@ -174,6 +174,9 @@ def _row(connection, *, pull_form=None, pair_form=None, browse_form=None) -> dic
         browse_form = BrowseAddressForm(
             initial={"browse_url": connection.browse_url}, auto_id=_ids(connection, "browse_")
         )
+    waiting = unplaced.read_unplaced(connection)
+    if waiting.groups:
+        tasks.queue_crossing(connection)
     return {
         "connection": connection,
         "service": service,
@@ -189,7 +192,7 @@ def _row(connection, *, pull_form=None, pair_form=None, browse_form=None) -> dic
         "pull_form": pull_form,
         "pair_form": pair_form,
         "browse_form": browse_form,
-        "unplaced": unplaced.read_unplaced(connection),
+        "unplaced": waiting,
         "links": unplaced.link_rows(connection),
         "recent_events": selectors.recent_events(connection, limit=EVENTS_SHOWN),
     }

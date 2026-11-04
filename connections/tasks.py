@@ -34,10 +34,11 @@ import logging
 
 from celery import shared_task
 from django.conf import settings
+from django.core.cache import cache
 from django.utils import translation
 from django.utils.translation import gettext_lazy as _
 
-from connections import ingest, links, services
+from connections import ingest, links, preparing, services
 from connections.models import InboxEvent, MediaServerConnection
 from connectors.jellyfin_connector import UnreachableServer
 from imports import tasks as import_tasks
@@ -62,6 +63,9 @@ RETRY_DELAY = 300
 # viewing nobody here ever heard about, or a row left armed and saying "fetching"
 # with nothing fetching. Neither is this server's to lose that way.
 KILLED_MEANS_UNDONE = {"acks_late": True, "reject_on_worker_lost": True}
+
+# TMDB's editors do not publish a numbering often enough to ask more than this.
+CROSSING_EVERY = 24 * 60 * 60
 
 logger = logging.getLogger(__name__)
 
@@ -171,6 +175,48 @@ def open_season(show_pk, season_number):
     show = TvShow.objects.filter(pk=show_pk).first()
     if show is not None:
         ensure_season(show, season_number)
+
+
+@shared_task(**KILLED_MEANS_UNDONE)
+def cross_waiting(connection_id):
+    """Look again for where the episodes waiting on a connection belong."""
+    connection = MediaServerConnection.objects.filter(pk=connection_id).first()
+    if connection is None:
+        return
+    try:
+        preparing.cross_what_waits(connection)
+    except TmdbUnreachable as error:
+        logger.warning(
+            "Could not look up what waits on connection %s: %s",
+            connection.pk,
+            type(error).__name__,
+        )
+        _forget_the_crossing_asked_for(connection.pk)
+
+
+def queue_crossing(connection) -> None:
+    """Ask for that once a day at most, however often the panel is looked at.
+
+    Called while a page is drawn, so nothing that goes wrong here may reach it.
+    """
+    try:
+        if cache.add(_crossing_asked_for(connection.pk), 1, CROSSING_EVERY):
+            cross_waiting.delay(connection.pk)
+    except Exception as error:  # noqa: BLE001 - whatever the cache or the broker raises when out
+        logger.warning("A crossing could not be queued: %s", type(error).__name__, exc_info=True)
+        _forget_the_crossing_asked_for(connection.pk)
+
+
+def _crossing_asked_for(connection_id) -> str:
+    return f"connections:crossing:{connection_id}"
+
+
+def _forget_the_crossing_asked_for(connection_id) -> None:
+    """Let the next look at the panel ask again, since this one came to nothing."""
+    try:
+        cache.delete(_crossing_asked_for(connection_id))
+    except Exception as error:  # noqa: BLE001 - whatever the cache raises when out
+        logger.warning("A crossing was left marked: %s", type(error).__name__, exc_info=True)
 
 
 def queue_opening(show, season_number) -> None:

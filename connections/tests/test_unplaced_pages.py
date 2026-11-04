@@ -49,6 +49,11 @@ class PageCase(TestCase):
             for number in range(1089, 1109)
         }
 
+        # Eager in a test, it would reach for TMDB behind every page that draws the panel.
+        patcher = patch("connections.tasks.queue_crossing")
+        self.queue_crossing = patcher.start()
+        self.addCleanup(patcher.stop)
+
     def stranded(self, body=None, connection=None):
         return InboxEvent.objects.create(
             connection=connection or self.connection,
@@ -62,6 +67,18 @@ class PageCase(TestCase):
 
 
 class PanelTests(PageCase):
+    def test_something_waiting_has_it_looked_up_again_behind_the_page(self):
+        self.stranded()
+
+        self.panel()
+
+        self.queue_crossing.assert_called_once_with(self.connection)
+
+    def test_nothing_waiting_asks_for_nothing(self):
+        self.panel()
+
+        self.queue_crossing.assert_not_called()
+
     def test_a_suggestion_is_shown_and_nothing_written_by_looking(self):
         quick_watch(self.user, self.episodes[1095])
         self.stranded()
