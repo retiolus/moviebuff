@@ -1462,7 +1462,7 @@ def _redate_if_finished(user, subject) -> None:
     entry = logged_watch(subject, user)
     if entry is None or entry.watched_date is None or not _is_finished(user, subject):
         return
-    finished = _last_episode_seen(user, subject)
+    finished = last_episode_seen(user, subject)
     if finished is None or finished <= entry.watched_date:
         return
     # Saved whole rather than through update_fields: the note that carries this
@@ -1501,7 +1501,7 @@ def _is_finished(user, subject) -> bool:
     return True
 
 
-def _last_episode_seen(user, subject):
+def last_episode_seen(user, subject):
     """The latest day any episode under ``subject`` was logged."""
     under = (
         {"episode__season": subject}

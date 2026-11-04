@@ -475,6 +475,166 @@ class SeriesWriteTests(TestCase):
             list(range(1, 24)),
         )
 
+    def test_a_row_naming_its_episodes_counts_them_from_where_it_starts(self):
+        self.item(episodes_watched=2, episodes_total=12, episode_offset=11, episode_numbers=[3, 4])
+
+        services.apply(self.job)
+
+        ticked = TvWatch.objects.filter(user=self.user, episode__isnull=False)
+        self.assertEqual(sorted(ticked.values_list("episode__episode_number", flat=True)), [14, 15])
+
+    def test_a_row_watched_through_short_of_its_season_stays_ticks(self):
+        item = self.item(episodes_watched=12, episodes_total=12, episode_offset=12)
+
+        services.apply(self.job)
+
+        self.assertFalse(TvWatch.objects.filter(user=self.user, season=self.season).exists())
+        self.assertEqual(
+            TvProgress.objects.get(user=self.user, season=self.season).state,
+            TvProgress.WATCHING,
+        )
+        item.refresh_from_db()
+        self.assertEqual(item.state, ImportItem.APPLIED)
+
+    def test_a_cours_offset_is_a_position_not_an_episode_number(self):
+        # TMDB numbers One Piece's season 22 from episode 1089, and the correspondence
+        # table's offset still means twelve episodes into it.
+        season = TvSeason.objects.create(show=self.show, season_number=22, episode_count=30)
+        for number in range(1089, 1119):
+            TvEpisode.objects.create(season=season, episode_number=number)
+        self.item(season=season, episodes_watched=12, episodes_total=12, episode_offset=12)
+
+        services.apply(self.job)
+
+        ticked = TvWatch.objects.filter(user=self.user, episode__isnull=False)
+        self.assertEqual(
+            sorted(ticked.values_list("episode__episode_number", flat=True)),
+            list(range(1101, 1113)),
+        )
+
+    def test_an_episode_numbered_zero_does_not_keep_a_season_from_being_finished(self):
+        season = TvSeason.objects.create(show=self.show, season_number=2, episode_count=3)
+        for number in range(3):
+            TvEpisode.objects.create(season=season, episode_number=number)
+        self.item(season=season, episodes_watched=2, episodes_total=2, episode_numbers=[1, 2])
+
+        services.apply(self.job)
+
+        self.assertTrue(TvWatch.objects.filter(user=self.user, season=season).exists())
+        ticked = TvWatch.objects.filter(user=self.user, episode__season=season)
+        self.assertEqual(sorted(ticked.values_list("episode__episode_number", flat=True)), [1, 2])
+
+    def test_a_season_nothing_of_which_has_aired_gets_no_viewing(self):
+        future = timezone.localdate() + datetime.timedelta(days=30)
+        self.season.episodes.update(air_date=future)
+        self.item(episodes_watched=24, episodes_total=24)
+
+        services.apply(self.job)
+
+        self.assertFalse(TvWatch.objects.filter(user=self.user, season=self.season).exists())
+
+    def test_a_row_naming_nothing_this_season_holds_declares_nothing(self):
+        item = self.item(episodes_watched=2, episodes_total=2, episode_numbers=[90, 91])
+
+        services.apply(self.job)
+
+        self.assertFalse(TvWatch.objects.filter(user=self.user).exists())
+        self.assertFalse(TvProgress.objects.filter(user=self.user).exists())
+        item.refresh_from_db()
+        self.assertEqual(item.state, ImportItem.UNCHANGED)
+
+    def test_an_offset_past_the_end_of_the_season_declares_nothing(self):
+        self.item(episodes_watched=12, episodes_total=12, episode_offset=24)
+
+        services.apply(self.job)
+
+        self.assertFalse(TvWatch.objects.filter(user=self.user).exists())
+        self.assertFalse(TvProgress.objects.filter(user=self.user).exists())
+
+    def test_one_episode_is_spoken_of_as_one(self):
+        item = self.item(episodes_watched=1, episodes_total=1, episode_numbers=[5])
+
+        services.apply(self.job)
+
+        item.refresh_from_db()
+        self.assertEqual(item.outcome, "Ticked off 1 episode.")
+
+    def test_a_shelf_row_with_nothing_new_to_tick_does_not_say_it_ticked(self):
+        first = self.item(source_ref="a", shelf="watching", episodes_watched=3)
+        second = self.item(source_ref="b", shelf="watching", episodes_watched=3)
+
+        services.apply(self.job)
+
+        first.refresh_from_db()
+        second.refresh_from_db()
+        self.assertIn("Ticked off 3 episodes.", first.outcome)
+        self.assertNotIn("Ticked off", second.outcome)
+
+    def test_a_rated_row_finishing_the_season_speaks_for_all_of_it(self):
+        self.item(source_ref="a", episodes_watched=12, episodes_total=12)
+        self.item(
+            source_ref="b", episodes_watched=12, episodes_total=12, episode_offset=12, rating=4.0
+        )
+
+        services.apply(self.job)
+
+        viewing = TvWatch.objects.get(user=self.user, season=self.season)
+        self.assertEqual(TvWatch.objects.filter(user=self.user, swept_by=viewing).count(), 24)
+
+    def test_a_row_with_all_that_has_aired_is_a_viewing_of_a_season_still_coming_out(self):
+        future = timezone.localdate() + datetime.timedelta(days=30)
+        self.season.episodes.filter(episode_number__gt=12).update(air_date=future)
+        self.item(episodes_watched=12, episodes_total=12)
+
+        services.apply(self.job)
+
+        self.assertTrue(TvWatch.objects.filter(user=self.user, season=self.season).exists())
+        self.assertEqual(TvWatch.objects.filter(user=self.user, episode__isnull=False).count(), 12)
+        self.assertEqual(
+            TvProgress.objects.get(user=self.user, season=self.season).state,
+            TvProgress.WATCHING,
+        )
+
+    def test_a_season_read_short_of_what_tmdb_counts_is_not_finished(self):
+        self.season.episode_count = 60
+        self.season.save(update_fields=["episode_count"])
+        self.item(episodes_watched=24, episodes_total=24)
+
+        services.apply(self.job)
+
+        self.assertFalse(TvWatch.objects.filter(user=self.user, season=self.season).exists())
+
+    def test_a_standing_typed_on_the_series_survives_a_row_finishing_a_season(self):
+        typed = TvProgress.objects.create(user=self.user, show=self.show, state=TvProgress.WATCHING)
+        self.item(episodes_watched=24, episodes_total=24)
+
+        services.apply(self.job)
+
+        typed.refresh_from_db()
+        self.assertFalse(typed.derived)
+        self.assertEqual(typed.state, TvProgress.WATCHING)
+
+    def test_a_standing_typed_on_the_season_survives_the_stretches_that_finish_it(self):
+        typed = TvProgress.objects.create(
+            user=self.user, season=self.season, state=TvProgress.WATCHING
+        )
+        self.item(source_ref="a", episodes_watched=12, episodes_total=12)
+        self.item(source_ref="b", episodes_watched=12, episodes_total=12, episode_offset=12)
+
+        services.apply(self.job)
+
+        typed.refresh_from_db()
+        self.assertFalse(typed.derived)
+        self.assertEqual(typed.state, TvProgress.WATCHING)
+
+    def test_a_row_that_says_something_short_of_its_season_still_says_it(self):
+        # A grade is about the title, and has nowhere else to go.
+        self.item(episodes_watched=12, episodes_total=12, rating=4.0)
+
+        services.apply(self.job)
+
+        self.assertEqual(TvWatch.objects.get(user=self.user, season=self.season).rating, 4.0)
+
     def test_a_standing_the_member_set_by_hand_is_left_where_they_put_it(self):
         TvProgress.objects.create(user=self.user, show=self.show, state=TvProgress.WATCHING)
         self.item(shelf="dropped", season=None, show=self.show)

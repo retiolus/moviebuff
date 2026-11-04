@@ -13,7 +13,7 @@ from requests import ConnectionError as RequestsConnectionError
 from requests import HTTPError
 
 from tv.models import TMDB_SEASONS, TvEpisode, TvSeason, TvShow, TvSourceNumbering
-from tv.numbering import episode_at
+from tv.numbering import episode_at, stretch_at
 from tv.services import TmdbUnreachable
 
 
@@ -447,3 +447,196 @@ class EpisodeAtTests(TestCase):
 
         self.assertIsNone(self.at(tmdb, 3, 13))
         self.assertIsNone(self.at(tmdb, 7, 1))
+
+
+class StretchAtTests(TestCase):
+    """A media server's season, placed from everything it counted."""
+
+    def setUp(self):
+        self.show = TvShow.objects.create(tmdb_id=220542, title="The Apothecary Diaries")
+
+    def at(self, tmdb, season, numbers, total=0):
+        return stretch_at(
+            show=self.show,
+            season_number=season,
+            episode_numbers=numbers,
+            total=total,
+            connector=tmdb,
+        )
+
+    def assertLandsOn(self, found, season, offset):
+        self.assertIsNotNone(found)
+        self.assertEqual((found.season.season_number, found.offset), (season, offset))
+
+    def test_a_season_tmdb_has_no_such_number_for_is_a_stretch_of_the_long_one(self):
+        tmdb = FakeTmdb({1: 60}, [APOTHECARY_SEASONS, APOTHECARY_COURS])
+
+        self.assertLandsOn(self.at(tmdb, 3, range(1, 13), total=12), 1, 48)
+
+    def test_the_stretch_starts_where_the_season_does_not_where_the_numbers_do(self):
+        tmdb = FakeTmdb({1: 60}, [APOTHECARY_SEASONS])
+
+        self.assertLandsOn(self.at(tmdb, 2, [10, 11], total=24), 1, 24)
+
+    def test_a_season_tmdb_holds_at_that_size_costs_no_group(self):
+        tmdb = FakeTmdb({1: 60}, [APOTHECARY_SEASONS])
+
+        self.assertLandsOn(self.at(tmdb, 1, range(1, 25), total=24), 1, 0)
+        self.assertEqual(tmdb.listings, 0)
+
+    def test_a_season_read_short_of_what_aired_is_read_again(self):
+        season = TvSeason.objects.create(
+            show=self.show, season_number=1, episode_count=59, translations={}
+        )
+        for number in range(1, 60):
+            TvEpisode.objects.create(
+                season=season,
+                episode_number=number,
+                tmdb_episode_id=episode_id(1, number),
+                translations={},
+            )
+        tmdb = FakeTmdb({1: 60}, [APOTHECARY_SEASONS])
+
+        self.assertLandsOn(self.at(tmdb, 3, [12]), 1, 48)
+        self.assertTrue(season.episodes.filter(episode_number=60).exists())
+
+    def test_a_season_that_could_not_be_read_again_is_asked_again(self):
+        tmdb = FakeTmdb({1: 60}, [APOTHECARY_SEASONS], down_seasons={1})
+
+        with self.assertRaises(TmdbUnreachable):
+            self.at(tmdb, 3, [12])
+
+    def test_a_list_of_groups_left_unread_is_asked_again(self):
+        with self.assertRaises(TmdbUnreachable):
+            self.at(FakeTmdb({1: 60}, listing_down=True), 3, [12])
+
+    def test_two_groups_that_disagree_place_nothing(self):
+        other = a_group("other", "Seasons", a_part("Season 1", 1, 1, 5, 12))
+        tmdb = FakeTmdb({1: 60}, [APOTHECARY_SEASONS, other])
+
+        self.assertIsNone(self.at(tmdb, 3, [12]))
+
+    def test_a_number_the_group_stops_short_of_places_nothing(self):
+        tmdb = FakeTmdb({1: 60}, [APOTHECARY_SEASONS])
+
+        self.assertIsNone(self.at(tmdb, 3, range(1, 14)))
+
+    def test_a_number_now_on_another_episode_places_nothing(self):
+        moved = a_group(
+            "seasons", "Seasons", a_part("Season 1", 1, 1, 1, 24), a_part("Season 2", 2, 1, 25, 24)
+        )
+        moved["parts"][1]["episodes"][4]["id"] = 999
+        tmdb = FakeTmdb({1: 60}, [moved])
+
+        self.assertIsNone(self.at(tmdb, 2, [5]))
+
+    def test_a_stretch_on_a_special_places_nothing(self):
+        tmdb = FakeTmdb(
+            {0: 10, 1: 12},
+            [a_group("seasons", "Seasons", a_part("Season 1", 1, 0, 1, 3))],
+        )
+
+        self.assertIsNone(self.at(tmdb, 1, [1, 2], total=20))
+
+    def test_numbers_astride_two_tmdb_seasons_place_nothing(self):
+        part = a_part("Season 1", 1, 1, 1, 3)
+        part["episodes"][2].update(season_number=2, episode_number=1, id=episode_id(2, 1))
+        tmdb = FakeTmdb({2: 5}, [a_group("seasons", "Seasons", part)])
+
+        self.assertIsNone(self.at(tmdb, 1, [1, 2, 3]))
+
+    def test_numbers_all_on_one_side_of_where_a_part_crosses_over_still_land(self):
+        part = a_part("Season 1", 1, 1, 1, 3)
+        part["episodes"][2].update(season_number=2, episode_number=1, id=episode_id(2, 1))
+        tmdb = FakeTmdb({1: 2, 2: 5}, [a_group("seasons", "Seasons", part)])
+
+        self.assertLandsOn(self.at(tmdb, 1, [1, 2], total=3), 1, 0)
+
+    def test_a_group_numbering_behind_the_position_places_nothing(self):
+        tmdb = FakeTmdb({1: 5}, [a_group("seasons", "Seasons", a_part("Season 1", 1, 1, 0, 3))])
+
+        self.assertIsNone(self.at(tmdb, 1, [1, 2], total=9))
+
+    def test_a_season_too_big_for_tmdbs_of_that_number_goes_where_the_group_says(self):
+        black_clover = a_group(
+            "seasons", "Seasons", a_part("Season 1", 1, 1, 1, 51), a_part("Season 2", 2, 1, 52, 51)
+        )
+        tmdb = FakeTmdb({1: 170, 2: 26}, [black_clover])
+
+        self.assertLandsOn(self.at(tmdb, 2, range(1, 4), total=51), 1, 51)
+
+    def test_a_season_too_big_with_no_group_stays_on_tmdbs_of_that_number_uncertainly(self):
+        found = self.at(FakeTmdb({1: 12}), 1, range(1, 14), total=13)
+
+        self.assertLandsOn(found, 1, 0)
+        self.assertFalse(found.certain)
+
+    def test_a_season_too_big_where_groups_disagree_stays_on_tmdbs_uncertainly(self):
+        one = a_group("one", "Seasons", a_part("Season 1", 1, 1, 1, 12))
+        other = a_group("other", "Seasons", a_part("Season 1", 1, 1, 5, 12))
+
+        found = self.at(FakeTmdb({1: 12}, [one, other]), 1, range(1, 14), total=13)
+
+        self.assertLandsOn(found, 1, 0)
+        self.assertFalse(found.certain)
+
+    def test_a_season_read_short_of_what_tmdb_holds_is_read_again_and_stays_itself(self):
+        season = TvSeason.objects.create(
+            show=self.show, season_number=1, episode_count=8, translations={}
+        )
+        for number in range(1, 9):
+            TvEpisode.objects.create(
+                season=season,
+                episode_number=number,
+                tmdb_episode_id=episode_id(1, number),
+                translations={},
+            )
+
+        found = self.at(FakeTmdb({1: 9}), 1, [7, 8, 9], total=9)
+
+        self.assertLandsOn(found, 1, 0)
+        self.assertTrue(found.certain)
+        self.assertTrue(season.episodes.filter(episode_number=9).exists())
+
+    def test_a_season_bigger_than_the_part_it_crosses_to_is_not_certain(self):
+        found = self.at(FakeTmdb({1: 60}, [APOTHECARY_SEASONS]), 3, [1, 2, 3], total=13)
+
+        self.assertLandsOn(found, 1, 48)
+        self.assertFalse(found.certain)
+
+    def test_a_library_missing_files_of_a_part_nothing_competes_with_is_certain(self):
+        found = self.at(FakeTmdb({1: 60}, [APOTHECARY_SEASONS]), 3, [1, 2, 3], total=9)
+
+        self.assertLandsOn(found, 1, 48)
+        self.assertTrue(found.certain)
+
+    def test_a_size_matching_the_part_exactly_settles_it_against_tmdbs_own(self):
+        black_clover = a_group(
+            "seasons", "Seasons", a_part("Season 1", 1, 1, 1, 51), a_part("Season 2", 2, 1, 52, 51)
+        )
+
+        found = self.at(FakeTmdb({1: 170, 2: 26}, [black_clover]), 2, [1, 2, 3], total=51)
+
+        self.assertTrue(found.certain)
+
+    def test_a_season_tmdb_failed_to_serve_is_asked_again_whatever_the_group_says(self):
+        tmdb = FakeTmdb({1: 60}, [APOTHECARY_SEASONS], down_seasons={3})
+
+        with self.assertRaises(TmdbUnreachable):
+            self.at(tmdb, 3, [1])
+
+    def test_a_season_the_group_puts_elsewhere_and_cannot_finish_is_not_tmdbs_either(self):
+        black_clover = a_group(
+            "seasons", "Seasons", a_part("Season 1", 1, 1, 1, 51), a_part("Season 2", 2, 1, 52, 51)
+        )
+        tmdb = FakeTmdb({1: 170, 2: 26}, [black_clover])
+
+        self.assertIsNone(self.at(tmdb, 2, range(1, 53), total=52))
+
+    def test_numbers_tmdbs_season_does_not_hold_at_all_place_nothing(self):
+        self.assertIsNone(self.at(FakeTmdb({22: 3}), 22, [4, 5], total=2))
+
+    def test_nothing_is_kept_for_anybody_else_to_read(self):
+        self.at(FakeTmdb({1: 60}, [APOTHECARY_SEASONS]), 3, range(1, 13))
+
+        self.assertFalse(TvSourceNumbering.objects.exists())

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-29 21:03+0100\n"
+"POT-Creation-Date: 2026-11-04 22:13+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1212,6 +1212,12 @@ msgstr ""
 
 #: imports/matching.py
 msgid ""
+"This season does not hold the same number of episodes on TMDB and in your "
+"library. Check it is the right one."
+msgstr ""
+
+#: imports/matching.py
+msgid ""
 "Your list calls this a film and the correspondence table places it under a "
 "series, or the other way round. Check it is the right title."
 msgstr ""
@@ -1285,13 +1291,15 @@ msgid "Added the review you had not recorded."
 msgstr ""
 
 #: imports/services.py
-#, python-format
-msgid "Ticked off %(count)s episodes."
+msgid "Put on your shelf."
 msgstr ""
 
 #: imports/services.py
-msgid "Put on your shelf."
-msgstr ""
+#, python-format
+msgid "Ticked off %(count)s episode."
+msgid_plural "Ticked off %(count)s episodes."
+msgstr[0] ""
+msgstr[1] ""
 
 #: imports/sources/__init__.py
 msgid "Letterboxd"

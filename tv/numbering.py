@@ -22,19 +22,29 @@ numbering a file follows, so nothing here can tell those apart.
 An answer found is kept as a :class:`~tv.models.TvSourceNumbering` row and read
 first from then on, so the event taking a viewing back lands on the episode the one
 logging it did, whatever TMDB has since added or edited.
+
+A whole season, as a library import counts it, is more to go on than one number:
+it says how many episodes that season holds. So Black Clover's season 2 of 51 is
+not TMDB's season 2 of 26, whatever an episode of it taken alone might be. A season
+of 26 or fewer still is, as above. What that settles holds for that member's library
+and no other, so it is not kept as a row, which every member's events would then
+read.
 """
 
 from __future__ import annotations
 
 import re
+from collections.abc import Collection
+from dataclasses import dataclass
 
 from connectors.tmdb_connector import TMDbConnector
 
-from .models import TMDB_SEASONS, TvEpisode, TvShow, TvSourceNumbering
+from .models import TMDB_SEASONS, TvEpisode, TvSeason, TvShow, TvSourceNumbering
 from .selectors import Positional, resolve_subject
 from .services import (
     TmdbUnreachable,
     ensure_episode,
+    ensure_season,
     episode_numbers_on_tmdb,
     refresh_season_episodes,
     seasons_groups,
@@ -42,6 +52,19 @@ from .services import (
 
 _SEASON_PART = re.compile(r"Season (\d+)", re.IGNORECASE)
 _SPECIALS_PART = "specials"
+
+
+@dataclass(frozen=True)
+class Stretch:
+    """Where a media server's season sits on TMDB: ``offset`` episodes into ``season``.
+
+    ``certain`` is false when that is the best reading rather than the only one, which
+    is for a member to look at before anything is ticked.
+    """
+
+    season: TvSeason
+    offset: int = 0
+    certain: bool = True
 
 
 def episode_at(
@@ -71,6 +94,103 @@ def episode_at(
     if episode is not None:
         return episode
     return _placed_by_seasons_group(show, season_number, episode_number, connector)
+
+
+def stretch_at(
+    *,
+    show: TvShow,
+    season_number: int,
+    episode_numbers: Collection[int],
+    total: int = 0,
+    connector: TMDbConnector | None = None,
+) -> Stretch | None:
+    """Return where a media server's season lands on TMDB, given what it counted.
+
+    ``episode_numbers`` are the ones to be placed and ``total`` is how many the
+    season holds over there. A season TMDB holds at that size is taken at its word,
+    which costs no call for all the series that number alike. Past that the
+    "Seasons" groups are asked. A season they do not place is still offered as TMDB's
+    own, uncertainly, as long as it holds some of those numbers and no group puts them
+    elsewhere: thirteen files against TMDB's twelve may be one too many, or may be
+    another cut of the series altogether.
+
+    Returns ``None`` when nothing says where it lands, and raises
+    :class:`~tv.services.TmdbUnreachable` when TMDB could not say.
+    """
+    wanted = set(episode_numbers)
+    own = ensure_season(show, season_number, connector=connector)
+    if own is not None and _fits(_episodes_of(own).keys(), wanted, total):
+        return Stretch(own)
+    # Asked rather than read off the rows: they may be short of what aired last night,
+    # and a season TMDB failed to serve must not read as one it lacks.
+    on_tmdb = episode_numbers_on_tmdb(show=show, season_number=season_number, connector=connector)
+    if on_tmdb and _fits(on_tmdb, wanted, total):
+        return Stretch(_season_holding(show, season_number, on_tmdb, connector))
+    places = _the_groups_places(show, connector) or {}
+    stated = _stretch_stated(show, season_number, wanted, total, on_tmdb, places, connector)
+    if stated is not None or not on_tmdb & wanted:
+        return stated
+    for number in wanted:
+        place = places.get((season_number, number))
+        if place is not None and place[:2] != (season_number, number):
+            return None
+    return Stretch(_season_holding(show, season_number, on_tmdb, connector), certain=False)
+
+
+def _fits(held, wanted, total) -> bool:
+    return held >= wanted and len(held) >= total
+
+
+def _stretch_stated(show, season_number, wanted, total, on_tmdb, places, connector):
+    """Return the one run of one TMDB season the groups put these numbers on, if they do.
+
+    Only the numbers to be placed have to line up: a part that goes on into the
+    next TMDB season past them has said nothing wrong about these. Both ends of the
+    statement have to hold, as they do for a single episode.
+
+    It is certain only if the size agrees too. A season bigger than the part is not
+    that part, and where TMDB also has a season of this number holding these episodes,
+    only the exact size tells the crossing from a library with a file or two extra.
+    """
+    stated = {number: places.get((season_number, number)) for number in wanted}
+    if not stated or not all(_is_a_place(place) for place in stated.values()):
+        return None
+    first = min(stated)
+    canonical_season, canonical_first, _id = stated[first]
+    offset = canonical_first - first
+    if offset < 0 or any(
+        place[:2] != (canonical_season, number + offset) for number, place in stated.items()
+    ):
+        return None
+    expected = {number + offset: place[2] for number, place in stated.items()}
+    season = _season_holding(show, canonical_season, expected, connector)
+    held = _episodes_of(season)
+    if any(held.get(number) != tmdb_id for number, tmdb_id in expected.items()):
+        return None
+    size = sum(1 for part, _position in places if part == season_number)
+    exact = total == size if on_tmdb & wanted else total <= size
+    return Stretch(season, offset, certain=exact)
+
+
+def _season_holding(show, season_number, numbers, connector):
+    """Return a season, read again if its rows are short of these numbers.
+
+    The same blind spot as :func:`episode_on_tmdb`'s: a season counts as current whatever
+    aired last night.
+    """
+    season = ensure_season(show, season_number, connector=connector)
+    if not _episodes_of(season).keys() >= set(numbers):
+        season = refresh_season_episodes(show, season_number, connector=connector)
+        if season is None:
+            raise TmdbUnreachable
+    return season
+
+
+def _episodes_of(season) -> dict:
+    """Return a season's TMDB episode ids by number, and none for no season."""
+    if season is None:
+        return {}
+    return dict(season.episodes.values_list("episode_number", "tmdb_episode_id"))
 
 
 def episode_on_tmdb(
