@@ -1,5 +1,7 @@
 """The pages of a list, and every write they make."""
 
+from unittest.mock import patch
+
 from django.contrib.auth.models import User
 from django.contrib.messages import get_messages
 from django.db import connection
@@ -9,6 +11,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from fedi.utils_actor import ensure_activitypub_identity
+from lists import services
 from lists.models import List, ListEntry, ListMember, Role, Visibility
 from movies.models import Movie, Watched
 from tv.models import TvShow
@@ -18,6 +21,42 @@ def member(username):
     user = User.objects.create_user(username, password="pass-for-tests")
     ensure_activitypub_identity(user, expose=True)
     return user
+
+
+def deleted_meanwhile():
+    """Have the next write find its list deleted by somebody else since the page read it."""
+    real = services._locked
+
+    def locked(list_id):
+        List.objects.filter(pk=list_id).delete()
+        return real(list_id)
+
+    return patch.object(services, "_locked", side_effect=locked)
+
+
+def taken_off_meanwhile(entry):
+    """Have the next write find ``entry`` taken off its list by another editor."""
+    real = services._locked
+
+    def locked(list_id):
+        ListEntry.objects.filter(pk=entry.pk).delete()
+        return real(list_id)
+
+    return patch.object(services, "_locked", side_effect=locked)
+
+
+def deleted_before_sharing(lst):
+    """Have ``lst`` deleted by its owner elsewhere once the share form was read.
+
+    Sharing takes no list lock of its own to hook, so the deletion lands on the
+    block check that every share passes before it writes.
+    """
+
+    def blocked(*_):
+        List.objects.filter(pk=lst.pk).delete()
+        return False
+
+    return patch.object(services, "blocked_between", side_effect=blocked)
 
 
 class ListPagesTestCase(TestCase):
@@ -96,6 +135,17 @@ class AddingToAListTests(ListPagesTestCase):
         entry = self.lst.entries.get(movie=self.movie)
         self.assertEqual(entry.added_by, self.editor)
         self.assertEqual(list(self.lst.entries.all()), [self.lst.entries.first(), entry])
+
+    def test_a_list_deleted_while_the_picker_was_open_is_said_to_be_gone(self):
+        self.client.force_login(self.owner)
+        url = reverse("list_add", args=["movie", self.movie.pk])
+
+        with deleted_meanwhile():
+            response = self.client.post(url, {"list": str(self.lst.pk), "visibility": "public"})
+
+        self.assertRedirects(response, url, fetch_redirect_response=False)
+        message = [str(m) for m in get_messages(response.wsgi_request)]
+        self.assertEqual(message, ["That list was deleted in the meantime."])
 
     def test_a_viewer_is_not_offered_the_list(self):
         self.client.force_login(self.viewer)
@@ -230,6 +280,20 @@ class ChangingAListTests(ListPagesTestCase):
         self.lst.refresh_from_db()
         self.assertEqual(self.lst.visibility, Visibility.UNLISTED)
 
+    def test_a_list_deleted_while_its_form_was_open_is_said_to_be_gone(self):
+        self.client.force_login(self.editor)
+
+        with deleted_meanwhile():
+            response = self.client.post(
+                reverse("list_edit", args=[self.lst.pk]),
+                {"title": "Studio Ghibli", "description": ""},
+            )
+
+        lists_tab = reverse("actor", args=["editor"]) + "?tab=lists"
+        self.assertRedirects(response, lists_tab, fetch_redirect_response=False)
+        message = [str(m) for m in get_messages(response.wsgi_request)]
+        self.assertEqual(message, ["That list was deleted in the meantime."])
+
     def test_a_viewer_is_refused_and_a_stranger_told_nothing(self):
         url = reverse("list_edit", args=[self.lst.pk])
         self.client.force_login(self.viewer)
@@ -267,6 +331,35 @@ class ChangingAListTests(ListPagesTestCase):
             reverse("list_entry_move", args=[self.lst.pk, first.pk]), {"direction": "up"}
         )
         self.assertEqual(list(self.lst.entries.all()), [first, second])
+
+    def test_a_title_taken_off_while_it_was_being_moved_is_said_to_be_gone(self):
+        first, second = self.add(self.movie), self.add(self.other_movie)
+        self.client.force_login(self.editor)
+
+        with taken_off_meanwhile(second):
+            response = self.client.post(
+                reverse("list_entry_move", args=[self.lst.pk, second.pk]), {"direction": "up"}
+            )
+
+        self.assertRedirects(response, self.lst.get_absolute_url(), fetch_redirect_response=False)
+        message = [str(m) for m in get_messages(response.wsgi_request)]
+        self.assertEqual(message, ["That title was taken off the list in the meantime."])
+        # The write is undone with the deletion the patch made inside it.
+        self.assertEqual(list(self.lst.entries.all()), [first, second])
+
+    def test_a_list_deleted_while_a_title_was_being_moved_is_said_to_be_gone(self):
+        entry = self.add(self.movie)
+        self.client.force_login(self.editor)
+
+        with deleted_meanwhile():
+            response = self.client.post(
+                reverse("list_entry_move", args=[self.lst.pk, entry.pk]), {"direction": "down"}
+            )
+
+        lists_tab = reverse("actor", args=["editor"]) + "?tab=lists"
+        self.assertRedirects(response, lists_tab, fetch_redirect_response=False)
+        message = [str(m) for m in get_messages(response.wsgi_request)]
+        self.assertEqual(message, ["That list was deleted in the meantime."])
 
     def test_entries_sharing_a_place_still_move(self):
         # A merge of two films can leave two entries on the same number, and a
@@ -367,6 +460,34 @@ class SharingAListTests(ListPagesTestCase):
         ):
             with self.subTest(handle=handle):
                 self.assertContains(self.share(handle), said)
+
+    def said_gone(self, response):
+        lists_tab = reverse("actor", args=["owner"]) + "?tab=lists"
+        self.assertRedirects(response, lists_tab, fetch_redirect_response=False)
+        message = [str(m) for m in get_messages(response.wsgi_request)]
+        self.assertEqual(message, ["That list was deleted in the meantime."])
+
+    def test_a_list_deleted_while_it_was_being_shared_is_said_to_be_gone(self):
+        self.client.force_login(self.owner)
+
+        with deleted_before_sharing(self.lst):
+            response = self.share("stranger", "editor")
+
+        self.said_gone(response)
+        self.assertFalse(self.lst.members.filter(user=self.stranger).exists())
+
+    def test_a_list_deleted_while_a_role_was_being_changed_is_said_to_be_gone(self):
+        viewer = self.lst.members.get(user=self.viewer)
+        self.client.force_login(self.owner)
+
+        with deleted_before_sharing(self.lst):
+            response = self.client.post(
+                reverse("list_member_role", args=[self.lst.pk, viewer.pk]), {"role": "editor"}
+            )
+
+        self.said_gone(response)
+        viewer.refresh_from_db()
+        self.assertEqual(viewer.role, Role.VIEWER)
 
     def test_an_editor_does_not_decide_who_is_on_it(self):
         self.client.force_login(self.editor)

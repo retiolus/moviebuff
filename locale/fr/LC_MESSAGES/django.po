@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-04 18:58+0100\n"
+"POT-Creation-Date: 2026-11-04 20:44+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -2178,6 +2178,10 @@ msgid "Nobody yet."
 msgstr "Personne pour l’instant."
 
 #: lists/views.py
+msgid "That list was deleted in the meantime."
+msgstr "Cette liste a été supprimée entre-temps."
+
+#: lists/views.py
 msgid "List saved."
 msgstr "Liste enregistrée."
 
@@ -2214,6 +2218,10 @@ msgstr "@%(name)s retiré."
 #, python-format
 msgid "“%(title)s” taken off the list."
 msgstr "« %(title)s » retiré de la liste."
+
+#: lists/views.py
+msgid "That title was taken off the list in the meantime."
+msgstr "Ce titre a été retiré de la liste entre-temps."
 
 #: lists/views.py
 #, python-format

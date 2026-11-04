@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-04 18:58+0100\n"
+"POT-Creation-Date: 2026-11-04 20:44+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2003,6 +2003,10 @@ msgid "Nobody yet."
 msgstr ""
 
 #: lists/views.py
+msgid "That list was deleted in the meantime."
+msgstr ""
+
+#: lists/views.py
 msgid "List saved."
 msgstr ""
 
@@ -2038,6 +2042,10 @@ msgstr ""
 #: lists/views.py
 #, python-format
 msgid "“%(title)s” taken off the list."
+msgstr ""
+
+#: lists/views.py
+msgid "That title was taken off the list in the meantime."
 msgstr ""
 
 #: lists/views.py

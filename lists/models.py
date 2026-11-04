@@ -11,6 +11,7 @@ from django.conf import settings
 from django.db import models
 from django.db.models import Q
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from fedi.audience import DIRECT_AUDIENCE, FOLLOWERS_AUDIENCE, PUBLIC_AUDIENCE
@@ -50,7 +51,10 @@ class List(models.Model):
         max_length=10, choices=Visibility.choices, default=Visibility.PUBLIC
     )
     created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
+    # When what the list says last changed: its name, what it is for, who reads it, what is on
+    # it, in what order, with what notes. Moved by lists.services and by nothing else, because
+    # it is the `updated` a peer keeps or drops its copy by.
+    updated_at = models.DateTimeField(default=timezone.now)
 
     class Meta:
         ordering = ["title", "pk"]

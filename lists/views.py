@@ -136,18 +136,32 @@ def list_detail(request, list_id):
     return response
 
 
+def _own_lists(request) -> str:
+    """Return the reader's Lists tab: where they land once the list they were on is gone."""
+    return f"{reverse('actor', args=[request.user.username])}?tab=lists"
+
+
+def _gone(request, to: str):
+    """Say the list was deleted while the page was open, and go where something is left."""
+    messages.error(request, _("That list was deleted in the meantime."))
+    return redirect(to)
+
+
 @login_required
 def list_edit(request, list_id):
     lst = _list_for(request, list_id, allowed=can_edit)
     form_class = ListForm if can_manage(lst, request.user) else EditorListForm
     form = form_class(request.POST or None, instance=lst)
     if request.method == "POST" and form.is_valid():
-        list_update(
-            lst=lst,
-            title=form.cleaned_data["title"],
-            description=form.cleaned_data["description"],
-            visibility=form.cleaned_data.get("visibility"),
-        )
+        try:
+            list_update(
+                lst=lst,
+                title=form.cleaned_data["title"],
+                description=form.cleaned_data["description"],
+                visibility=form.cleaned_data.get("visibility"),
+            )
+        except List.DoesNotExist:
+            return _gone(request, _own_lists(request))
         messages.success(request, _("List saved."))
         return redirect(lst)
     return render(request, "lists/edit.html", {"lst": lst, "form": form})
@@ -160,7 +174,7 @@ def list_remove(request, list_id):
     title = lst.title
     list_delete(lst=lst)
     messages.success(request, _("“%(name)s” deleted.") % {"name": title})
-    return redirect(f"{reverse('actor', args=[request.user.username])}?tab=lists")
+    return redirect(_own_lists(request))
 
 
 @login_required
@@ -168,9 +182,12 @@ def list_share(request, list_id):
     lst = _list_for(request, list_id, allowed=can_manage)
     form = ShareForm(request.POST or None, lst=lst)
     if request.method == "POST" and form.is_valid():
-        member, created = member_share(
-            lst=lst, user=form.cleaned_data["handle"], role=form.cleaned_data["role"]
-        )
+        try:
+            member, created = member_share(
+                lst=lst, user=form.cleaned_data["handle"], role=form.cleaned_data["role"]
+            )
+        except List.DoesNotExist:
+            return _gone(request, _own_lists(request))
         name = member.user.username
         if created:
             messages.success(
@@ -199,6 +216,8 @@ def list_member_role(request, list_id, member_id):
     if form.is_valid():
         try:
             member_share(lst=lst, user=member.user, role=form.cleaned_data["role"])
+        except List.DoesNotExist:
+            return _gone(request, _own_lists(request))
         except ListError:
             messages.error(request, _("That access could not be given."))
         else:
@@ -220,7 +239,7 @@ def list_member_remove(request, list_id, member_id):
     member_remove(member=member)
     if leaving:
         messages.success(request, _("You left “%(name)s”.") % {"name": lst.title})
-        return redirect(f"{reverse('actor', args=[request.user.username])}?tab=lists")
+        return redirect(_own_lists(request))
     messages.success(request, _("@%(name)s removed.") % {"name": member.user.username})
     return redirect("list_share", list_id=lst.pk)
 
@@ -252,8 +271,13 @@ def entry_delete(request, list_id, entry_id):
 @require_POST
 def entry_reorder(request, list_id, entry_id):
     entry = _entry_for(request, list_id, entry_id)
-    entry_move(entry=entry, direction=request.POST.get("direction", ""))
-    entry.refresh_from_db(fields=["position"])
+    try:
+        entry.position = entry_move(entry=entry, direction=request.POST.get("direction", ""))
+    except List.DoesNotExist:
+        return _gone(request, _own_lists(request))
+    except ListEntry.DoesNotExist:
+        messages.error(request, _("That title was taken off the list in the meantime."))
+        return redirect("list_detail", list_id=list_id)
     return _back_to_entry(request, entry)
 
 
@@ -288,8 +312,9 @@ def list_add(request, kind, work_id):
                 title=form.cleaned_data["title"].strip(),
                 description=form.cleaned_data["description"],
                 visibility=form.cleaned_data["visibility"],
+                first_work=work,
+                by=request.user,
             )
-            entry_add(lst=lst, work=work, by=request.user)
             messages.success(
                 request,
                 _linked(
@@ -300,7 +325,10 @@ def list_add(request, kind, work_id):
             )
         else:
             lst = form.chosen_list()
-            entry_add(lst=lst, work=work, by=request.user)
+            try:
+                entry_add(lst=lst, work=work, by=request.user)
+            except List.DoesNotExist:
+                return _gone(request, request.path)
             messages.success(
                 request,
                 _linked(_("Added to “%(name)s”."), name=(lst.title, lst.get_absolute_url())),
