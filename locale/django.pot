@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-29 21:03+0100\n"
+"POT-Creation-Date: 2026-11-04 20:12+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -128,8 +128,8 @@ msgid "Something with no title on it"
 msgstr ""
 
 #: connections/ingest.py imports/templates/imports/components/item_row.html
-#: moviebuff/templates/moviebuff/partials/activity_details.html
-#: tv/templates/tv/components/season_row.html tv/views.py
+#: moviebuff/templates/moviebuff/partials/activity_details.html tv/models.py
+#: tv/templates/tv/components/season_row.html
 #, python-format
 msgid "Season %(number)s"
 msgstr ""
@@ -3645,6 +3645,11 @@ msgid ""
 "want to."
 msgstr ""
 
+#: tv/models.py tv/templates/tv/components/mark_watched_form.html
+#: tv/templates/tv/components/season_row.html
+msgid "Specials"
+msgstr ""
+
 #: tv/templates/tv/components/episode_dialog.html
 msgid "Log this episode"
 msgstr ""
@@ -3752,11 +3757,6 @@ msgstr ""
 
 #: tv/templates/tv/components/mark_watched_form.html
 msgid "Which episodes have you watched?"
-msgstr ""
-
-#: tv/templates/tv/components/mark_watched_form.html
-#: tv/templates/tv/components/season_row.html tv/views.py
-msgid "Specials"
 msgstr ""
 
 #: tv/templates/tv/components/season_row.html

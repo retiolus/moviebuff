@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-29 21:03+0100\n"
+"POT-Creation-Date: 2026-11-04 20:12+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -135,8 +135,8 @@ msgid "Something with no title on it"
 msgstr "Quelque chose sans titre"
 
 #: connections/ingest.py imports/templates/imports/components/item_row.html
-#: moviebuff/templates/moviebuff/partials/activity_details.html
-#: tv/templates/tv/components/season_row.html tv/views.py
+#: moviebuff/templates/moviebuff/partials/activity_details.html tv/models.py
+#: tv/templates/tv/components/season_row.html
 #, python-format
 msgid "Season %(number)s"
 msgstr "Saison %(number)s"
@@ -3868,6 +3868,11 @@ msgstr ""
 "Les lecteurs d'ici et des autres serveurs voient d'abord un avertissement, "
 "et l'ouvrent s'ils le souhaitent."
 
+#: tv/models.py tv/templates/tv/components/mark_watched_form.html
+#: tv/templates/tv/components/season_row.html
+msgid "Specials"
+msgstr "Épisodes spéciaux"
+
 #: tv/templates/tv/components/episode_dialog.html
 msgid "Log this episode"
 msgstr "Enregistrer cet épisode"
@@ -3977,11 +3982,6 @@ msgstr "Quelles saisons avez-vous vues ?"
 #: tv/templates/tv/components/mark_watched_form.html
 msgid "Which episodes have you watched?"
 msgstr "Quels épisodes avez-vous vus ?"
-
-#: tv/templates/tv/components/mark_watched_form.html
-#: tv/templates/tv/components/season_row.html tv/views.py
-msgid "Specials"
-msgstr "Épisodes spéciaux"
 
 #: tv/templates/tv/components/season_row.html
 #, python-format

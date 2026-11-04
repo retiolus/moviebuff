@@ -842,12 +842,7 @@ def _back_from(request, subject):
 
 
 def _season_label(season):
-    """Return a season's display name: its own, else 'Specials' or 'Season N'."""
-    if season.display_name:
-        return season.display_name
-    if season.season_number == 0:
-        return _("Specials")
-    return _("Season %(number)s") % {"number": season.season_number}
+    return season.label
 
 
 def _subject_label(subject):

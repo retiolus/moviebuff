@@ -18,6 +18,7 @@ from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.urls import reverse
+from django.utils.translation import gettext as _
 
 from fedi.audience import AUDIENCES, DIRECT_AUDIENCE, known_visibility, visibility_field
 from moviebuff.catalogue_language import in_language
@@ -269,6 +270,15 @@ class TvSeason(models.Model):
     def display_name(self):
         """The name in the reader's language, or the stored one when TMDB has none."""
         return in_language(self.translations, "title", self.name)
+
+    @property
+    def label(self):
+        """What a page calls the season: its own name, else 'Specials' or 'Season N'."""
+        if self.display_name:
+            return self.display_name
+        if self.season_number == 0:
+            return _("Specials")
+        return _("Season %(number)s") % {"number": self.season_number}
 
     @property
     def display_overview(self):
