@@ -33,6 +33,7 @@ from django.utils import timezone
 
 from connections import ingest, services
 from connections.models import InboxEvent, MediaServerConnection
+from moviebuff.catalogue_search import Found
 from moviebuff.viewings import SOURCE_JELLYFIN, SOURCE_MANUAL
 from movies.models import Movie, Watched
 from tv.models import TvEpisode, TvSeason, TvShow, TvWatch
@@ -78,7 +79,11 @@ def no_tmdb(case):
     ``except`` guarding it — turning a path that went looking for a title into a
     title that simply was not found. Raising instead keeps the two apart.
     """
-    for reader in ("movies.services.TMDbConnector", "tv.services.TMDbConnector"):
+    for reader in (
+        "movies.services.TMDbConnector",
+        "tv.services.TMDbConnector",
+        "moviebuff.catalogue_search.TMDbConnector",
+    ):
         patcher = patch(reader, side_effect=AssertionError("a test reached for TMDB"))
         patcher.start()
         case.addCleanup(patcher.stop)
@@ -494,7 +499,10 @@ class UnresolvedTests(IngestTestCase):
         # Its own state rather than a failure, because it is the one outcome a
         # member can act on — and the row has to name the title, or there is
         # nothing in the panel to act on it by.
-        event = self.arrive(an_event("watched", a_film(tmdb=None, title="A Film Nobody Numbered")))
+        with patch("connections.preparing.catalogue_search.find", return_value=Found()):
+            event = self.arrive(
+                an_event("watched", a_film(tmdb=None, title="A Film Nobody Numbered"))
+            )
 
         self.assertEqual(event.status, InboxEvent.UNRESOLVED)
         self.assertIn("A Film Nobody Numbered", event.summary)

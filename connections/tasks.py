@@ -37,11 +37,13 @@ from django.conf import settings
 from django.utils import translation
 from django.utils.translation import gettext_lazy as _
 
-from connections import ingest, services
+from connections import ingest, links, services
 from connections.models import InboxEvent, MediaServerConnection
 from connectors.jellyfin_connector import UnreachableServer
 from imports import tasks as import_tasks
 from imports.services import UnreadableExport
+from tv.models import TvShow
+from tv.services import TmdbUnreachable, ensure_season
 
 # Twice, and well apart. What makes reading an event fail is TMDB being out or
 # the database going away, and neither is over in ten seconds; what makes it fail
@@ -141,6 +143,50 @@ def queue_event(event) -> bool:
             _("This server could not read it just now, so it is kept to be read again.")
         )[:255]
         event.save(update_fields=["outcome", "updated_at"])
+        return False
+    return True
+
+
+@shared_task(bind=True, max_retries=MAX_RETRY, **KILLED_MEANS_UNDONE)
+def name_title(self, connection_id, event_pk, tmdb_id):
+    """Keep the film or series a member named, which may mean fetching it from TMDB."""
+    connection = (
+        MediaServerConnection.objects.select_related("user").filter(pk=connection_id).first()
+    )
+    if connection is None:
+        return
+    item = links.item_holding(connection, event_pk)
+    if item is None:
+        return
+    name = links.link_film if item.watch.is_movie else links.link_series
+    try:
+        name(connection=connection, event_pk=event_pk, tmdb_id=tmdb_id)
+    except TmdbUnreachable as error:
+        raise self.retry(exc=error, countdown=RETRY_DELAY) from error
+
+
+@shared_task(**KILLED_MEANS_UNDONE)
+def open_season(show_pk, season_number):
+    """Bring in a season a member is choosing from and nobody has read yet."""
+    show = TvShow.objects.filter(pk=show_pk).first()
+    if show is not None:
+        ensure_season(show, season_number)
+
+
+def queue_opening(show, season_number) -> None:
+    """Ask for a season to be read. A page saying "not yet" is fine if this fails."""
+    try:
+        open_season.delay(show.pk, season_number)
+    except Exception as error:  # noqa: BLE001 - whatever the broker raises when out
+        logger.warning("A season could not be queued: %s", type(error).__name__, exc_info=True)
+
+
+def queue_naming(connection, event_pk, tmdb_id) -> bool:
+    """Hand a member's answer to the worker. Says whether it got there."""
+    try:
+        name_title.delay(connection.pk, event_pk, tmdb_id)
+    except Exception as error:  # noqa: BLE001 - whatever the broker raises when out
+        logger.warning("A title could not be queued: %s", type(error).__name__, exc_info=True)
         return False
     return True
 

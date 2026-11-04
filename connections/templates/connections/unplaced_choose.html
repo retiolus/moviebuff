@@ -1,0 +1,73 @@
+{% extends 'moviebuff/base.html' %}
+{% load i18n %}
+{% block page_title %}{% translate "Say what this is" %}{% endblock %}
+{% block content %}
+<div class="container py-3" style="max-width: 42rem;">
+  <p class="small"><a href="{% url 'settings' %}?tab=connections">{% translate "Back to Connections" %}</a></p>
+  <h1 class="h4">{% translate "Say what this is" %}</h1>
+  <p class="text-body-secondary">
+    {% if watch.is_movie %}{% blocktranslate with title=watch.title %}Your server reported the film “{{ title }}”.{% endblocktranslate %}
+    {% else %}{% blocktranslate with series=watch.series_title code=code %}Your server reported {{ series }} {{ code }}.{% endblocktranslate %}{% if watch.title %} <span>{{ watch.title }}</span>{% endif %}
+    {% endif %}
+  </p>
+
+  {% if show %}
+  <h2 class="h6">{{ show.title }}</h2>
+  <nav aria-label="{% translate 'Seasons' %}" class="d-flex flex-wrap gap-2 mb-3">
+    {% for one in seasons %}
+    <a class="btn btn-sm {% if one.pk == season.pk %}btn-primary{% else %}btn-outline-secondary{% endif %}"{% if one.pk == season.pk %} aria-current="true"{% endif %} href="?season={{ one.season_number }}">{% if one.season_number %}{% blocktranslate with number=one.season_number %}Season {{ number }}{% endblocktranslate %}{% else %}{% translate "Specials" %}{% endif %}</a>
+    {% endfor %}
+  </nav>
+  {% if episodes %}
+  {% comment %}Radios and one button, not a button per episode: Enter pressed on the
+  checkbox submits as a form's first button, which would have logged that episode.
+  {% endcomment %}
+  <form method="post" action="{% url 'unplaced_confirm' connection.pk %}">
+    {% csrf_token %}
+    <fieldset class="mb-3">
+      <legend class="h6">{% translate "Which episode is it?" %}</legend>
+      {% for episode in episodes %}
+      <div class="form-check border-bottom py-2">
+        <input class="form-check-input" type="radio" name="pair" id="id_pair_{{ forloop.counter }}" value="{{ episode.pair }}" required>
+        <label class="form-check-label" for="id_pair_{{ forloop.counter }}"><strong>{{ episode.code }}</strong> {{ episode.name }}</label>
+      </div>
+      {% endfor %}
+    </fieldset>
+    <div class="form-check mb-3">
+      <input class="form-check-input" type="checkbox" name="whole_season" id="id_whole_season">
+      <label class="form-check-label" for="id_whole_season">{% translate "Apply to the whole season: its next episodes will be added without asking." %}</label>
+    </div>
+    <button type="submit" class="btn btn-primary">{% translate "Confirm" %}</button>
+  </form>
+  {% else %}
+  <p>{% translate "Nothing to choose from in this season: none of it has come out, or it is being read now. Look again in a moment." %}</p>
+  {% endif %}
+
+  {% else %}
+  <form method="get" class="mb-3">
+    <label for="{{ form.q.id_for_label }}" class="form-label">{{ form.q.label }}</label>
+    <div class="d-flex gap-2">
+      <input type="search" class="form-control" name="q" id="{{ form.q.id_for_label }}" value="{{ form.q.value|default:'' }}" maxlength="200" required>
+      <button type="submit" class="btn btn-primary">{% translate "Search" %}</button>
+    </div>
+    {% for error in form.q.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+  </form>
+  {% if failed %}<p class="text-danger">{% translate "The search could not reach TMDB. Please try again in a moment." %}</p>{% endif %}
+  {% if cut_short %}<p class="text-body-secondary">{% translate "You have searched a lot this minute, so this list stops short. Wait a moment and search again." %}</p>{% endif %}
+  {% if searched and not hits and not cut_short %}<p>{% translate "Nothing found under those words. Try the title as it was released." %}</p>{% endif %}
+  <ul class="list-unstyled">
+    {% for hit in hits %}
+    <li class="d-flex align-items-center gap-2 border-bottom py-2">
+      {% if hit.poster_url %}<img src="{{ hit.poster_url }}" alt="{% blocktranslate with title=hit.title %}Poster of {{ title }}{% endblocktranslate %}" width="46" height="69" loading="lazy" class="rounded">{% endif %}
+      <span class="flex-grow-1">{{ hit.title }}{% if hit.year %} ({{ hit.year }}){% endif %}</span>
+      <form method="post" action="{% url 'unplaced_name' connection.pk event_pk %}">
+        {% csrf_token %}
+        <input type="hidden" name="tmdb_id" value="{{ hit.tmdb_id }}">
+        <button type="submit" class="btn btn-sm btn-outline-primary">{% translate "This one" %}<span class="visually-hidden">: {{ hit.title }}</span></button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</div>
+{% endblock %}

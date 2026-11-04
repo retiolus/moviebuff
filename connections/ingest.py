@@ -52,7 +52,10 @@ from connectors.plugin_payload import (
 from connectors.plugin_payload import read as read_payload
 
 from .entries import GRADE, TAKE_BACK, WATCH, act, subject_of
+from .links import what_was_said, written_for
 from .models import InboxEvent, MediaServerConnection
+from .preparing import prepare
+from .unplaced import named_by_link
 
 # Far more than any of these payloads runs to, and far less than anything that
 # would hurt. The cap exists so that whoever is posting to the hook does not get
@@ -71,6 +74,12 @@ KEPT_HEADERS = ("Content-Type", "Content-Length", "User-Agent")
 # What is dropped is the oldest, because the question the panel answers — is this
 # thing working — is only ever asked of the last few rows.
 KEPT_EVENTS = 200
+
+# How many events waiting on a member's answer are kept, on top of those. Apart,
+# because a question must not disappear because a server was busy that week, and
+# capped all the same, because a library named so that nothing matches can send
+# thousands of them.
+KEPT_UNPLACED = 500
 
 # How many stalled events one arriving event drags along behind it. Small on
 # purpose: this happens with a media server waiting on the answer, and a backlog
@@ -148,12 +157,15 @@ def _forget_the_oldest(connection):
     elsewhere; these rows are only the record of what arrived, and a record that
     grows for ever is one nobody reads the useful end of anyway.
     """
-    kept = connection.events.order_by("-pk").values_list("pk", flat=True)
-    # The oldest row still worth keeping. Everything below it is behind the
-    # window, and rows are only ever added, so their order and their ids agree.
-    last = list(kept[KEPT_EVENTS - 1 : KEPT_EVENTS])
-    if last:
-        connection.events.filter(pk__lt=last[0]).delete()
+    unplaced = connection.events.filter(status=InboxEvent.UNRESOLVED)
+    settled = connection.events.exclude(status=InboxEvent.UNRESOLVED)
+    for rows, keep in ((settled, KEPT_EVENTS), (unplaced, KEPT_UNPLACED)):
+        kept = rows.order_by("-pk").values_list("pk", flat=True)
+        # The oldest row still worth keeping. Everything below it is behind the
+        # window, and rows are only ever added, so their order and their ids agree.
+        last = list(kept[keep - 1 : keep])
+        if last:
+            rows.filter(pk__lt=last[0]).delete()
 
 
 def _stored(body) -> str:
@@ -213,8 +225,20 @@ def process(event: InboxEvent) -> InboxEvent:
     action, refused = _intent(event.connection, watch)
     if not action:
         return _settle(event, InboxEvent.IGNORED, summary, refused)
-    subject, unplaceable = subject_of(watch)
+    written = written_for(event.connection.user, watch) if action == TAKE_BACK else None
+    if written is not None:
+        subject, watch = written
+        unplaceable = ""
+    elif (said := what_was_said(event.connection, watch)).answers:
+        watch = named_by_link(watch)
+        subject = said.subject
+        unplaceable = _(
+            "You linked this season, and that numbering has nothing out at that number."
+        )
+    else:
+        subject, unplaceable = subject_of(watch)
     if subject is None:
+        prepare(event, watch)
         return _settle(event, InboxEvent.UNRESOLVED, summary, unplaceable)
     status, outcome = act(event.connection.user, action, subject, watch, event.created_at)
     return _settle(event, status, summary, outcome)

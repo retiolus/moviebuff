@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-04 22:13+0100\n"
+"POT-Creation-Date: 2026-11-04 22:08+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -35,15 +35,15 @@ msgstr "Une saison seule ne dit pas à quelle série elle appartient."
 msgid "This server has no shelf for that kind of item."
 msgstr "Ce serveur n'a pas d'étagère pour ce genre d'élément."
 
-#: connections/entries.py imports/services.py
+#: connections/entries.py connections/links.py imports/services.py
 msgid "Logged as watched."
 msgstr "Consigné comme vu."
 
-#: connections/entries.py
+#: connections/entries.py connections/links.py
 msgid "This was already logged on your account."
 msgstr "Cela était déjà consigné sur votre compte."
 
-#: connections/entries.py
+#: connections/entries.py connections/links.py
 msgid "You took that viewing back here, so it was left where you put it."
 msgstr ""
 "Vous aviez retiré ce visionnage ici, il a donc été laissé tel que vous "
@@ -123,6 +123,14 @@ msgstr "Le compte dont la bibliothèque sera lue"
 msgid "Only for a key belonging to the whole server rather than to you."
 msgstr "Seulement pour une clé appartenant au serveur entier plutôt qu'à vous."
 
+#: connections/forms.py
+msgid "That choice could not be read."
+msgstr "Ce choix n'a pas pu être lu."
+
+#: connections/forms.py
+msgid "Title"
+msgstr "Titre"
+
 #: connections/ingest.py
 msgid ""
 "This was not a media server webhook: nothing in it said what had happened."
@@ -131,10 +139,18 @@ msgstr ""
 "s'était passé."
 
 #: connections/ingest.py
+msgid ""
+"You linked this season, and that numbering has nothing out at that number."
+msgstr ""
+"Vous avez relié cette saison, et cette numérotation n'a rien de sorti à ce "
+"numéro."
+
+#: connections/ingest.py
 msgid "Something with no title on it"
 msgstr "Quelque chose sans titre"
 
-#: connections/ingest.py imports/templates/imports/components/item_row.html
+#: connections/ingest.py connections/templates/connections/unplaced_choose.html
+#: imports/templates/imports/components/item_row.html
 #: moviebuff/templates/moviebuff/partials/activity_details.html
 #: tv/templates/tv/components/season_row.html tv/views.py
 #, python-format
@@ -218,6 +234,32 @@ msgstr "imports seulement, pour le moment"
 #: connections/known_services.py
 msgid "Unknown"
 msgstr "Inconnu"
+
+#: connections/links.py
+msgid "That episode cannot be chosen: it has not come out."
+msgstr "Cet épisode ne peut pas être choisi : il n'est pas encore sorti."
+
+#: connections/links.py
+msgid "That episode is not of this series."
+msgstr "Cet épisode n'est pas de cette série."
+
+#: connections/links.py
+msgid "One episode on your server is one episode here. Nothing was changed."
+msgstr ""
+"Un épisode de votre serveur correspond à un seul épisode ici. Rien n'a été "
+"modifié."
+
+#: connections/links.py
+msgid "No rating came with that."
+msgstr "Aucune note n'accompagnait cela."
+
+#: connections/links.py
+msgid "Nothing more to do for that film."
+msgstr "Plus rien à faire pour ce film."
+
+#: connections/links.py
+msgid "You set this aside."
+msgstr "Vous avez mis cela de côté."
 
 #: connections/models.py
 msgid "Received"
@@ -459,18 +501,6 @@ msgid "Fetch my library"
 msgstr "Récupérer ma bibliothèque"
 
 #: connections/templates/connections/components/connection.html
-msgid "Arrived, and nowhere to put it"
-msgstr "Arrivé, et rien où le mettre"
-
-#: connections/templates/connections/components/connection.html
-msgid ""
-"Nothing in this catalogue matched. A file named unusually on your server is "
-"the usual reason."
-msgstr ""
-"Rien dans ce catalogue n'a correspondu. Un fichier au nom inhabituel sur "
-"votre serveur en est la cause habituelle."
-
-#: connections/templates/connections/components/connection.html
 msgid "Lately"
 msgstr "Ces derniers temps"
 
@@ -544,6 +574,241 @@ msgstr ""
 "aucun dépôt à ajouter. Demandez à la personne qui gère MovieBuff ici de la "
 "publier ; d'ici là, ce que vous regardez sur Jellyfin n'est pas envoyé ici "
 "au fil de vos visionnages."
+
+#: connections/templates/connections/components/unplaced.html
+msgid "Arrived, and nowhere to put it"
+msgstr "Arrivé, et rien où le mettre"
+
+#: connections/templates/connections/components/unplaced.html
+msgid ""
+"Your server reported these and nothing here could place them. Say what each "
+"one is: nothing is added to your account until you confirm."
+msgstr ""
+"Votre serveur a signalé ces titres et rien ici n'a permis de les placer. "
+"Dites ce qu'est chacun : rien n'est ajouté à votre compte tant que vous "
+"n'avez pas confirmé."
+
+#: connections/templates/connections/components/unplaced.html
+#, python-format
+msgid "Season %(number)s on your server"
+msgstr "Saison %(number)s sur votre serveur"
+
+#: connections/templates/connections/components/unplaced.html
+#, python-format
+msgid "Your server says %(year)s."
+msgstr "Votre serveur indique %(year)s."
+
+#: connections/templates/connections/components/unplaced.html
+msgid "Is it one of these?"
+msgstr "Est-ce l'un de ceux-ci ?"
+
+#: connections/templates/connections/components/unplaced.html
+msgid "Is it one of these series?"
+msgstr "Est-ce l'une de ces séries ?"
+
+#: connections/templates/connections/components/unplaced.html
+#: connections/templates/connections/unplaced_choose.html
+#: movies/templates/movies/movie_details.html tv/templates/tv/show_detail.html
+#, python-format
+msgid "Poster of %(title)s"
+msgstr "Affiche de %(title)s"
+
+#: connections/templates/connections/components/unplaced.html
+#: connections/templates/connections/unplaced_choose.html
+msgid "This one"
+msgstr "Celui-ci"
+
+#: connections/templates/connections/components/unplaced.html
+#: connections/templates/connections/unplaced_choose.html
+#, python-format
+msgid "Confirm"
+msgid_plural "Confirm these %(total)s"
+msgstr[0] "Confirmer"
+msgstr[1] "Confirmer ces %(total)s"
+
+#: connections/templates/connections/components/unplaced.html
+msgid "Choose another"
+msgstr "Choisir autre chose"
+
+#: connections/templates/connections/components/unplaced.html
+msgid "Set aside"
+msgstr "Mettre de côté"
+
+#: connections/templates/connections/components/unplaced.html
+#, python-format
+msgid ""
+"%(total)s more episode of this season is waiting, and will come up next."
+msgid_plural ""
+"%(total)s more episodes of this season are waiting, and will come up next."
+msgstr[0] ""
+"%(total)s autre épisode de cette saison est en attente et viendra ensuite."
+msgstr[1] ""
+"%(total)s autres épisodes de cette saison sont en attente et viendront "
+"ensuite."
+
+#: connections/templates/connections/components/unplaced.html
+#: connections/templates/connections/unplaced_choose.html
+msgid ""
+"Apply to the whole season: its next episodes will be added without asking."
+msgstr ""
+"Appliquer à toute la saison : ses prochains épisodes seront ajoutés sans "
+"rien demander."
+
+#: connections/templates/connections/components/unplaced.html
+#, python-format
+msgid "%(total)s more is waiting, and will come up as you answer these."
+msgid_plural ""
+"%(total)s more are waiting, and will come up as you answer these."
+msgstr[0] ""
+"%(total)s autre est en attente et viendra à mesure que vous répondrez."
+msgstr[1] ""
+"%(total)s autres sont en attente et viendront à mesure que vous répondrez."
+
+#: connections/templates/connections/components/unplaced.html
+msgid "What you have linked"
+msgstr "Ce que vous avez relié"
+
+#: connections/templates/connections/components/unplaced.html
+msgid "Forget"
+msgstr "Oublier"
+
+#: connections/templates/connections/unplaced_choose.html
+msgid "Say what this is"
+msgstr "Dire ce que c'est"
+
+#: connections/templates/connections/unplaced_choose.html
+msgid "Back to Connections"
+msgstr "Retour aux connexions"
+
+#: connections/templates/connections/unplaced_choose.html
+#, python-format
+msgid "Your server reported the film “%(title)s”."
+msgstr "Votre serveur a signalé le film « %(title)s »."
+
+#: connections/templates/connections/unplaced_choose.html
+#, python-format
+msgid "Your server reported %(series)s %(code)s."
+msgstr "Votre serveur a signalé %(series)s %(code)s."
+
+#: connections/templates/connections/unplaced_choose.html
+#: tv/templates/tv/show_detail.html
+msgid "Seasons"
+msgstr "Saisons"
+
+#: connections/templates/connections/unplaced_choose.html
+#: tv/templates/tv/components/mark_watched_form.html
+#: tv/templates/tv/components/season_row.html tv/views.py
+msgid "Specials"
+msgstr "Épisodes spéciaux"
+
+#: connections/templates/connections/unplaced_choose.html
+msgid "Which episode is it?"
+msgstr "Quel épisode est-ce ?"
+
+#: connections/templates/connections/unplaced_choose.html
+msgid ""
+"Nothing to choose from in this season: none of it has come out, or it is "
+"being read now. Look again in a moment."
+msgstr ""
+"Rien à choisir dans cette saison : rien n'en est sorti, ou elle est en cours "
+"de lecture. Revenez dans un instant."
+
+#: connections/templates/connections/unplaced_choose.html
+#: imports/templates/imports/find.html lists/templates/lists/add.html
+#: moviebuff/pwa/views.py moviebuff/templates/404.html
+#: moviebuff/templates/moviebuff/components/nav.html
+#: moviebuff/templates/moviebuff/search_results.html
+#: movies/templates/movies/add_to_watched.html
+#: movies/templates/movies/movie_details.html
+#: movies/templates/movies/movie_reviews.html
+#: tv/templates/tv/episode_detail.html tv/templates/tv/season_detail.html
+#: tv/templates/tv/show_detail.html tv/views.py users/templates/users/home.html
+msgid "Search"
+msgstr "Recherche"
+
+#: connections/templates/connections/unplaced_choose.html
+msgid "The search could not reach TMDB. Please try again in a moment."
+msgstr "La recherche n'a pas pu joindre TMDB. Réessayez dans un instant."
+
+#: connections/templates/connections/unplaced_choose.html
+msgid ""
+"You have searched a lot this minute, so this list stops short. Wait a moment "
+"and search again."
+msgstr ""
+"Vous avez beaucoup cherché cette minute, cette liste s'arrête donc avant la "
+"fin. Attendez un instant et cherchez à nouveau."
+
+#: connections/templates/connections/unplaced_choose.html
+msgid "Nothing found under those words. Try the title as it was released."
+msgstr "Rien trouvé avec ces mots. Essayez le titre tel qu'il est sorti."
+
+#: connections/unplaced_views.py
+msgid "That choice could not be read. Nothing was changed."
+msgstr "Ce choix n'a pas pu être lu. Rien n'a été modifié."
+
+#: connections/unplaced_views.py
+msgid "That was no longer waiting. Nothing was changed."
+msgstr "Ce n'était plus en attente. Rien n'a été modifié."
+
+#: connections/unplaced_views.py
+msgid ""
+"Linked. You had taken that viewing back here, so it was left off. Log it "
+"from the title's page if you want it back."
+msgstr ""
+"Relié. Vous aviez retiré ce visionnage ici, il n'a donc pas été remis. "
+"Ajoutez-le depuis la page du titre si vous le voulez."
+
+#: connections/unplaced_views.py
+msgid "Linked. That was already on your account."
+msgstr "Relié. C'était déjà sur votre compte."
+
+#: connections/unplaced_views.py
+#, python-format
+msgid "Linked. %(count)s episode added to your account."
+msgid_plural "Linked. %(count)s episodes added to your account."
+msgstr[0] "Relié. %(count)s épisode ajouté à votre compte."
+msgstr[1] "Relié. %(count)s épisodes ajoutés à votre compte."
+
+#: connections/unplaced_views.py
+msgid ""
+"These do not follow one numbering, so the rest of the season will keep "
+"asking you."
+msgstr ""
+"Ces épisodes ne suivent pas une seule numérotation : le reste de la saison "
+"continuera de vous être demandé."
+
+#: connections/unplaced_views.py
+msgid "That is a lot in one minute. Wait a moment and try again."
+msgstr "C'est beaucoup en une minute. Attendez un instant et réessayez."
+
+#: connections/unplaced_views.py
+msgid "This server could not take that just now. Please try again."
+msgstr ""
+"Ce serveur n'a pas pu prendre cela en compte pour l'instant. Réessayez."
+
+#: connections/unplaced_views.py
+msgid "Noted. It will be on your account in a moment."
+msgstr "C'est noté. Ce sera sur votre compte dans un instant."
+
+#: connections/unplaced_views.py
+msgid "Noted. Its episodes will be offered to you here in a moment."
+msgstr "C'est noté. Ses épisodes vous seront proposés ici dans un instant."
+
+#: connections/unplaced_views.py
+msgid "Set aside. Nothing was added to your account."
+msgstr "Mis de côté. Rien n'a été ajouté à votre compte."
+
+#: connections/unplaced_views.py
+msgid ""
+"Forgotten. Viewings it already added stay until you remove them from the "
+"title's page."
+msgstr ""
+"Oublié. Les visionnages déjà ajoutés restent jusqu'à ce que vous les "
+"retiriez depuis la page du titre."
+
+#: connections/unplaced_views.py
+msgid "That link was already gone."
+msgstr "Ce lien n'existait déjà plus."
 
 #: connections/views.py users/views.py
 msgid "Settings saved."
@@ -1650,18 +1915,6 @@ msgid ""
 msgstr ""
 "Les films et les séries vous sont proposés : un export qui range tout en "
 "film n'a pas le dernier mot là-dessus."
-
-#: imports/templates/imports/find.html lists/templates/lists/add.html
-#: moviebuff/pwa/views.py moviebuff/templates/404.html
-#: moviebuff/templates/moviebuff/components/nav.html
-#: moviebuff/templates/moviebuff/search_results.html
-#: movies/templates/movies/add_to_watched.html
-#: movies/templates/movies/movie_details.html
-#: movies/templates/movies/movie_reviews.html
-#: tv/templates/tv/episode_detail.html tv/templates/tv/season_detail.html
-#: tv/templates/tv/show_detail.html tv/views.py users/templates/users/home.html
-msgid "Search"
-msgstr "Recherche"
 
 #: imports/templates/imports/find.html
 msgid "Type the title you remember"
@@ -3475,11 +3728,6 @@ msgstr "%(minutes)s min"
 msgid "Rated %(rating)s out of 5"
 msgstr "Noté %(rating)s sur 5"
 
-#: movies/templates/movies/movie_details.html tv/templates/tv/show_detail.html
-#, python-format
-msgid "Poster of %(title)s"
-msgstr "Affiche de %(title)s"
-
 #: movies/templates/movies/movie_details.html
 #: tv/templates/tv/season_detail.html tv/templates/tv/show_detail.html
 msgid "No poster"
@@ -3988,11 +4236,6 @@ msgstr "Quelles saisons avez-vous vues ?"
 msgid "Which episodes have you watched?"
 msgstr "Quels épisodes avez-vous vus ?"
 
-#: tv/templates/tv/components/mark_watched_form.html
-#: tv/templates/tv/components/season_row.html tv/views.py
-msgid "Specials"
-msgstr "Épisodes spéciaux"
-
 #: tv/templates/tv/components/season_row.html
 #, python-format
 msgid "%(watched)s of %(total)s watched"
@@ -4057,10 +4300,6 @@ msgid "%(counter)s season"
 msgid_plural "%(counter)s seasons"
 msgstr[0] "%(counter)s saison"
 msgstr[1] "%(counter)s saisons"
-
-#: tv/templates/tv/show_detail.html
-msgid "Seasons"
-msgstr "Saisons"
 
 #: tv/templates/tv/show_detail.html
 msgid "No seasons are catalogued yet."
