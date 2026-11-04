@@ -24,22 +24,26 @@ post is fetched for no other reason than to let the line above a reply name it.
 
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Iterable
 from urllib.parse import urlparse
 
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.contrib.auth.models import AnonymousUser
+from django.core.cache import cache
 
 from moviebuff.logs import log_evt
+from moviebuff.throttle import within_budget
 
 from .audience import PUBLIC_AUDIENCE
 from .cards import local_author, note_movie, remote_author
 from .models import FediActivity, FediRemoteActivity, FediRemoteActor, FediReply
 from .selectors import posts_held
 from .services.addressing import PUBLIC, account_named, addressed_in
+from .services.host_budget import site_at
 from .services.pieces import tags_in
 from .services.tv import is_tv_note, tv_reference
-from .utils import address_in, fetch_actor, fetch_ap_object, normalize_ap_id
+from .utils import PeerUnavailable, address_in, fetch_actor, fetch_ap_object, normalize_ap_id
 from .utils_actor import actor_of
 from .utils_remote import is_local_iri
 
@@ -51,6 +55,11 @@ CARRIES_A_POST = ("Create", "Update")
 # threads that start from a film are an answer or two deep; a stranger's thread
 # is walked this far and no further. See :func:`absorb_answered_note`.
 ANCESTORS_MAX = 5
+
+# How long a post asked for is not asked for again, and how many one site's answers
+# may have asked for in that time.
+CHASED_S = 60 * 60
+CHASED_PER_SITE = 60
 
 
 def answered_id(obj: dict) -> str:
@@ -214,34 +223,49 @@ def held(note_id: str) -> bool:
     )
 
 
-def chase_answered_note(obj: dict, *, height: int = 1) -> bool:
+def chase_answered_note(obj: dict, *, height: int = 1, named_from: str = "") -> bool:
     """Ask for the post a note answers, when this server does not hold it.
 
     Out of band, always. This is called where a note is stored — inside a task
     on the inbox path, inside an outbox walk on the other — and neither is a
     place to dial another server and wait for it.
 
-    Asked every time the post is still missing rather than only the first time
-    the reply is stored: a reply that arrived before this server could fetch
-    what it answers would otherwise stay contextless for good, and the check
-    above costs nothing once the post is in.
+    Asked whenever the post is still missing rather than only the first time the
+    reply is stored: a reply that arrived before this server could fetch what it
+    answers would otherwise stay contextless for good, and the check above costs
+    nothing once the post is in. Not more than once an hour, though, nor past a site's
+    share: a page of an outbox holds thousands of notes, each of which can answer
+    something, and every one would otherwise be a place in the queue the inbox and
+    deliveries wait in.
 
     ``height`` is how far above the answer that came in the post asked for sits:
     1 for the post it answers, 2 for the one that post answers, and so on.
     """
     target = answered_id(obj)
+    named_from = named_from or address_in(obj.get("id"))
     # One of ours would already be here, and a post nobody can be sure of is
     # not worth a request: see :func:`absorb_answered_note`.
-    if not target or is_local_iri(target) or held(target):
+    if not target or is_local_iri(target) or held(target) or not _may_chase(named_from, target):
         return False
 
     from .tasks import _queue, fetch_answered_note_task
 
-    _queue(fetch_answered_note_task, target, height)
+    _queue(fetch_answered_note_task, target, height, named_from)
     return True
 
 
-def absorb_answered_note(note_id: str, height: int = 1) -> bool:
+def _may_chase(named_from: str, target: str) -> bool:
+    """Whether a worker may go after that post: not lately, and within its sender's share."""
+    key = "fedi:chased:" + hashlib.sha1(target.encode()).hexdigest()
+    if cache.get(key) is not None:
+        return False
+    if not within_budget("fedi:chased", site_at(named_from), CHASED_PER_SITE, window=CHASED_S):
+        log_evt("answer.post.not_chased", object_id=target)
+        return False
+    return cache.add(key, 1, CHASED_S)
+
+
+def absorb_answered_note(note_id: str, height: int = 1, named_from: str = "") -> bool:
     """Fetch the post a reply answers and keep it, so the reply can name it.
 
     Kept the way any other peer's post is, under the account that wrote it, so
@@ -257,12 +281,21 @@ def absorb_answered_note(note_id: str, height: int = 1) -> bool:
     already holds, and in any case ``ANCESTORS_MAX`` posts up — past that it is
     somebody else's server paying for a conversation of unknown depth, and a
     film that far up is no longer what the answer is about.
+
+    ``named_from`` is the post that set the walk off, all the way up, or a stranger
+    naming one post of a site would spend that site's own share on what is above it.
     """
     note_id = normalize_ap_id(note_id or "")
     if not note_id or is_local_iri(note_id) or held(note_id):
         return False
 
-    note = note_in(fetch_ap_object(note_id))
+    try:
+        document = fetch_ap_object(note_id, raise_unavailable=True, named_from=named_from)
+    except PeerUnavailable as exc:
+        # Asked again the next time something answers it.
+        log_evt("answer.post.put_off", object_id=note_id, reason=str(exc))
+        return False
+    note = note_in(document)
     if note is None or address_in(note.get("id")) != note_id:
         # A document that is not the post we asked for. A walk to it stays on
         # the host it was asked of, so this is that server answering for
@@ -287,7 +320,7 @@ def absorb_answered_note(note_id: str, height: int = 1) -> bool:
     row = record_remote_activity(author, note, chase_answers=False)
     log_evt("answer.post.stored", object_id=note_id, remote_actor=author, stored=row is not None)
     if row is not None and not row.about_a_title and height < ANCESTORS_MAX:
-        chase_answered_note(note, height=height + 1)
+        chase_answered_note(note, height=height + 1, named_from=named_from or note_id)
     return row is not None
 
 

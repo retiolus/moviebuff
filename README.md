@@ -123,8 +123,9 @@ ordinary post — it travels, and it stays yours.
   arrived without its thread: the answers were written to an audience that did
   not include this server. Opening a post asks for the rest of the conversation
   and walks the `replies` collections under it — out of band, once every fifteen
-  minutes per post, and under caps on depth, pages and how much one page view
-  may bring in. The page does not wait for it: it says the conversation is being
+  minutes per post, and under caps on depth, pages, four minutes of a worker and
+  how much one page view may bring in, each read from a budget of the server it
+  asks. The page does not wait for it: it says the conversation is being
   fetched and puts the answers in as they arrive, holding off while you write. A post of your own is walked too: its own answers were addressed
   here, but what somebody said back to one of those was not. Every answer is
   fetched from the server that published it rather than believed from the

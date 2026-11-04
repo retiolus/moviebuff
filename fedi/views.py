@@ -528,6 +528,12 @@ def tag_timeline(request, name):
     return _feed_response(request, streams, "tag", tag=key)
 
 
+DISCOVER_WINDOW_S = 3600
+TOO_MANY_LOOKED_UP = gettext_lazy(
+    "Too many accounts on other servers were looked up from here. Sign in, or try again in an hour."
+)
+
+
 def remote_profile(request, actor_host, username):
     """Render a profile page for a remote ActivityPub actor.
 
@@ -543,8 +549,12 @@ def remote_profile(request, actor_host, username):
     if not settings.ACTIVITYPUB_ENABLED or is_suspended(f"https://{actor_host}/"):
         raise Http404
 
+    walk_allowed = None
     remote_actor = _cached_remote_actor(actor_host, username)
     if remote_actor is None:
+        walk_allowed = may_discover(request)
+        if not walk_allowed:
+            return too_many_looked_up(request)
         actor_id, actor_data, _display, _avatar = discover_actor(username, actor_host)
         defaults = actor_defaults(actor_id, actor_data)
         # The page has to print something under the avatar, and an account that
@@ -555,7 +565,9 @@ def remote_profile(request, actor_host, username):
     if is_suspended(remote_actor.id):
         raise Http404
     schedule_revalidation([(remote_actor.id, FediRemoteState.ACTOR)])
-    if sync_is_due(remote_actor):
+    if sync_is_due(remote_actor) and (
+        walk_allowed if walk_allowed is not None else may_discover(request)
+    ):
         # Both the profile and the outbox are a network walk, and neither one
         # happens inline.
         _queue(sync_remote_actor_task, remote_actor.id)
@@ -762,6 +774,47 @@ def _remote_follow_panel(request, actor_host, username, *, actor_id):
         unfollow_url=reverse("unfollow_remote", args=[actor_host, username]),
         state_url=reverse("follow_state_remote", args=[actor_host, username]),
         handle=f"@{username}@{actor_host}",
+    )
+
+
+def may_discover(request) -> bool:
+    """Whether this visitor may have an account discovered here, or its outbox walked.
+
+    A member may. Anyone else, within a budget per address: minting accounts
+    costs their server nothing, and looking one up holds a web worker on that
+    server.
+    """
+    return request.user.is_authenticated or within_budget(
+        "fedi:discover",
+        client_address(request),
+        settings.FEDI_DISCOVER_RATELIMIT,
+        window=DISCOVER_WINDOW_S,
+    )
+
+
+def may_walk_a_thread(request) -> bool:
+    """Whether opening a post may send a worker after its conversation for this visitor.
+
+    A member may. Anyone else, within a budget per address, and one of its own: a
+    visitor reading posts should still be able to look an account up. Past it, the
+    post is drawn with what this server holds.
+    """
+    return request.user.is_authenticated or within_budget(
+        "fedi:thread-walk",
+        client_address(request),
+        settings.FEDI_DISCOVER_RATELIMIT,
+        window=DISCOVER_WINDOW_S,
+    )
+
+
+def too_many_looked_up(request):
+    """Answer a visitor past that budget."""
+    messages.error(request, TOO_MANY_LOOKED_UP)
+    return render(
+        request,
+        "moviebuff/search_results.html",
+        {"query": "", "active_type": "all"},
+        status=429,
     )
 
 
@@ -2061,7 +2114,7 @@ def remote_note(request, activity_id):
     obj = act.payload.get("object") or {}
     # The column, not the payload: it is the spelling every count is filed under.
     note_id = act.object_id or address_in(obj.get("id"))
-    ask_for_thread(note_id)
+    ask_for_thread(note_id, may_walk=lambda: may_walk_a_thread(request))
 
     peer = act.remote_actor
     author = {}
@@ -2135,7 +2188,7 @@ def note_object(request, note_uuid):
     # A post of ours holds only the answers that were addressed here, and an
     # answer to one of those was addressed to whoever wrote it. Opening the page
     # is what asks for the rest — see :mod:`fedi.services.threads`.
-    ask_for_thread(note_id)
+    ask_for_thread(note_id, may_walk=lambda: may_walk_a_thread(request))
     movie = ensure_movie_from_note(obj)
     if not movie:
         mid = _movie_id_from_links(obj)

@@ -26,6 +26,8 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import time
+from collections.abc import Callable
 from urllib.parse import urlparse
 
 from django.conf import settings
@@ -36,9 +38,10 @@ from moviebuff.logs import log_evt
 from ..answers import note_in, writer_of
 from ..audience import carrying_addressing
 from ..models import FediRemoteActivity, FediReply
-from ..utils import fetch_ap_object, holds_unstorable_text, normalize_ap_id
+from ..utils import PeerUnavailable, fetch_ap_object, holds_unstorable_text, normalize_ap_id
 from ..utils_remote import is_local_iri
 from .collections import collection_items
+from .host_budget import authority_of, budget_for
 from .readers import asked_as, member_it_is_for
 from .replies import keep_answer_in_thread
 
@@ -71,8 +74,18 @@ COOLDOWN_S = getattr(settings, "FEDI_THREAD_COOLDOWN", 15 * 60)
 WALKING_S = 2 * 60
 WALKING = "fedi:thread:walking:"
 
+# How long one walk reads, short of the limit a worker is killed at
+# (fedi.tasks.POST_READ_TIME_LIMIT) by a read's own bound: killed, it logs nothing and
+# leaves its later answers unread on this walk and on the next. What one site can take
+# of these is its budget's to say, by the second (fedi.services.host_budget).
+WALK_SECONDS = 4 * 60
+# How long an address that could not be read is passed over. Nothing else remembers it
+# from one walk to the next, and the walk that dies at it dies at it every time.
+FAILED_S = 6 * 60 * 60
+FAILED = "fedi:thread:failed:"
 
-def ask_for_thread(note_id: str) -> bool:
+
+def ask_for_thread(note_id: str, *, may_walk: Callable[[], bool] | None = None) -> bool:
     """Ask for the conversation under a post, at most once a cooldown.
 
     Called where a post is drawn on a page of its own. It queues and returns:
@@ -88,11 +101,18 @@ def ask_for_thread(note_id: str) -> bool:
 
     The cooldown lives in the cache rather than in a row, because that is all it
     has to survive: losing it costs one extra walk.
+
+    ``may_walk`` is asked only when a walk would start, so that reading a post whose
+    conversation was asked for a minute ago spends nothing of a visitor's budget; a
+    refusal leaves the cooldown as it was, for the next reader to start one.
     """
     note_id = normalize_ap_id(note_id or "")
     if not note_id:
         return False
-    if not cache.add(_key("fedi:thread:", note_id), 1, COOLDOWN_S):
+    cooldown = _key("fedi:thread:", note_id)
+    if cache.get(cooldown) is not None or (may_walk is not None and not may_walk()):
+        return False
+    if not cache.add(cooldown, 1, COOLDOWN_S):
         return False
 
     from ..tasks import _queue, fetch_thread_task
@@ -133,34 +153,40 @@ def absorb_thread(note_id: str) -> dict:
     Every address is visited once, however many collections name it: a thread is
     a graph, servers disagree about it, and a loop between two of them would
     otherwise be walked until the budget ran out.
+
+    An answer's server may be down or slow, and what is asked of it comes out of
+    a budget of its site's, so what is left for the answers behind it is theirs: past
+    that budget an address is passed over for this walk, and ``asked`` counts only what
+    went out. Which budget depends on where the walk began: what a post's own site says
+    is that site's to pay for, and everything else is named from outside it, however
+    many hops on, or a stranger's collection naming one real post would spend what its
+    site's own accounts need on all that lies under it.
     """
     note_id = normalize_ap_id(note_id or "")
     read = {"asked": 0, "kept": 0}
-    queue = _start_from(note_id)
-    if not queue:
+    started = _start_from(note_id)
+    if not started:
         return read
 
     # A post for fewer than everyone, and what answers it on its author's own
     # server, is asked for as a member it is for — see fedi.services.readers.
     member, author = _reader_under(note_id)
-    seen = {note_id, *(address for address, _collection, _depth in queue)}
-    while queue and read["asked"] < MAX_ANSWERS:
-        under, collection, depth = queue.pop(0)
+    seen = {note_id, *(address for address, _collection, _depth in started)}
+    queue = [(address, collection, depth, address) for address, collection, depth in started]
+    ends = time.monotonic() + WALK_SECONDS
+    while queue and read["asked"] < MAX_ANSWERS and time.monotonic() < ends:
+        under, collection, depth, began_at = queue.pop(0)
         if not collection or depth > MAX_DEPTH:
             continue
         try:
-            entries = collection_items(
-                collection,
-                reference_uri=under,
-                max_pages=MAX_PAGES,
-                max_items=MAX_ANSWERS,
-                signer=asked_as(member, author, under),
+            entries = _listed_under(
+                under, collection, signer=asked_as(member, author, under), named_from=began_at
             )
         except Exception:
             logger.exception("The collection under %.200r could not be read", under)
             continue
         for entry in entries:
-            if read["asked"] >= MAX_ANSWERS:
+            if read["asked"] >= MAX_ANSWERS or time.monotonic() >= ends:
                 break
             # Any server taking part can answer anything at its own address, and
             # what stops here would stop every answer queued behind it, on this
@@ -176,21 +202,54 @@ def absorb_thread(note_id: str) -> dict:
                 known = FediReply.objects.filter(ap_id=address).first()
                 if known is not None:
                     # Already here; what answers *it* may not be.
-                    queue.append((address, (known.raw or {}).get("replies"), depth + 1))
+                    queue.append((address, (known.raw or {}).get("replies"), depth + 1, began_at))
                     continue
 
+                if cache.get(_key(FAILED, address)) is not None:
+                    continue
+                try:
+                    answer = _answer_at(
+                        address, signer=asked_as(member, author, address), named_from=began_at
+                    )
+                except PeerUnavailable as exc:
+                    if not exc.asked_nothing:
+                        read["asked"] += 1
+                        cache.set(_key(FAILED, address), 1, FAILED_S)
+                    continue
                 read["asked"] += 1
-                answer = _answer_at(address, signer=asked_as(member, author, address))
                 if answer is None:
                     continue
                 if _keep(answer, under):
                     read["kept"] += 1
-                queue.append((address, answer.get("replies"), depth + 1))
+                queue.append((address, answer.get("replies"), depth + 1, began_at))
             except Exception:
                 logger.exception("An answer under %.200r could not be read", under)
 
     log_evt("thread.read", object_id=note_id, **read)
     return read
+
+
+def _listed_under(under: str, collection, *, signer, named_from: str) -> list:
+    """Read what a collection lists, within a budget of the site holding the post.
+
+    Its pages are on that host or are not read, see :func:`~.collections.fetch_page`.
+    """
+    host = (urlparse(under).hostname or "").lower()
+    reads = budget_for(under, named_from)
+    if reads.is_held(authority_of(under)):
+        return []
+    asked_at = time.monotonic()
+    try:
+        return collection_items(
+            collection,
+            reference_uri=under,
+            max_pages=MAX_PAGES,
+            max_items=MAX_ANSWERS,
+            signer=signer,
+            admit=reads.admitting(host),
+        )
+    finally:
+        reads.charge(host, time.monotonic() - asked_at)
 
 
 def _start_from(note_id: str) -> list[tuple[str, object, int]]:
@@ -248,7 +307,7 @@ def _address_of(entry) -> str:
     return normalize_ap_id(address) if isinstance(address, str) and address else ""
 
 
-def _answer_at(address: str, *, signer=None) -> dict | None:
+def _answer_at(address: str, *, signer=None, named_from: str = "") -> dict | None:
     """Fetch one answer, whatever the collection said about it.
 
     Always fetched, never read out of the collection that named it. A thread
@@ -256,8 +315,13 @@ def _answer_at(address: str, *, signer=None) -> dict | None:
     and a server is authoritative only for what it serves under its own name. An
     entry arriving with its body filled in is a claim about somebody else's
     post, not a copy of it.
+
+    Raises :class:`PeerUnavailable` when its server could not say, or could not be
+    asked.
     """
-    document = fetch_ap_object(address, signer=signer)
+    document = fetch_ap_object(
+        address, signer=signer, raise_unavailable=True, named_from=named_from
+    )
     # Taken out of a Create with the Create's addressing, as everywhere a note
     # is: read bare, an answer for followers would be kept as public.
     answer = carrying_addressing(document, note_in(document))

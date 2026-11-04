@@ -6,14 +6,23 @@ common one — following somebody is not following everybody they talk to — an
 is what sends a task off to fetch the one post the reference is about.
 """
 
+import time
 import uuid
 from unittest.mock import patch
+from urllib.parse import urlparse
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from fedi.answers import ANCESTORS_MAX, absorb_answered_note, answering, chase_answered_note
+from fedi.answers import (
+    ANCESTORS_MAX,
+    CHASED_PER_SITE,
+    CHASED_S,
+    absorb_answered_note,
+    answering,
+    chase_answered_note,
+)
 from fedi.audience import AS_PUBLIC, UNLISTED
 from fedi.models import (
     FediActivity,
@@ -22,7 +31,9 @@ from fedi.models import (
     FediRemoteActor,
     FediReply,
 )
+from fedi.services.host_budget import NAMED_BUDGET
 from fedi.services.remote_sync import record_remote_activity
+from fedi.tests.fakes import resolving_publicly, streamed_answer
 
 PEER = "https://peer.example/actors/bob"
 PEER_HOST = "peer.example"
@@ -275,10 +286,11 @@ class ChaseAnsweredPostTests(TestCase):
         }
 
     def test_an_answer_about_a_post_we_lack_sends_somebody_to_get_it(self):
+        answer = self.answer()
         with patch("fedi.tasks._queue") as queued:
-            chase_answered_note(self.answer())
+            chase_answered_note(answer)
 
-        self.assertEqual(queued.call_args.args[1:], (STRANGER_NOTE, 1))
+        self.assertEqual(queued.call_args.args[1:], (STRANGER_NOTE, 1, answer["id"]))
 
     def test_nothing_is_fetched_for_a_post_already_here(self):
         FediRemoteActivity.objects.create(
@@ -311,7 +323,112 @@ class ChaseAnsweredPostTests(TestCase):
                 },
             )
 
-        self.assertEqual(queued.call_args.args[1:], (STRANGER_NOTE, 1))
+        self.assertEqual(queued.call_args.args[1:], (STRANGER_NOTE, 1, PEER))
+
+    def test_the_same_post_is_asked_for_once_in_a_while(self):
+        with patch("fedi.tasks._queue") as queued:
+            chase_answered_note(self.answer())
+            chase_answered_note(self.answer())
+
+        queued.assert_called_once()
+        with (
+            patch("time.time", return_value=time.time() + CHASED_S + 1),
+            patch("fedi.tasks._queue") as queued,
+        ):
+            chase_answered_note(self.answer())
+
+        queued.assert_called_once()
+
+    def test_a_post_asked_for_lately_spends_nothing_of_the_share(self):
+        with patch("fedi.tasks._queue") as queued:
+            for _ in range(CHASED_PER_SITE + 5):
+                chase_answered_note(self.answer())
+            chase_answered_note(self.answer_on(1, target_host="mamot.example"))
+
+        self.assertEqual(queued.call_count, 2)
+
+    def answer_on(self, n, *, target_host):
+        return self.answer(in_reply_to=f"https://{target_host}/notes/{n}")
+
+    def test_one_senders_notes_set_off_a_share_of_workers(self):
+        with patch("fedi.tasks._queue") as queued:
+            for n in range(CHASED_PER_SITE + 5):
+                chase_answered_note(self.answer_on(n, target_host=f"host{n}.example"))
+
+        self.assertEqual(queued.call_count, CHASED_PER_SITE)
+
+    def test_a_site_s_answers_lose_no_chase_for_what_others_name_on_it(self):
+        with patch("fedi.tasks._queue") as queued:
+            for n in range(CHASED_PER_SITE):
+                chase_answered_note(self.answer_on(n, target_host="a.victim.example"))
+            queued.reset_mock()
+            honest = {
+                **self.answer_on(9000, target_host="victim.example"),
+                "id": "https://victim.example/notes/answer",
+            }
+            chase_answered_note(honest)
+
+        queued.assert_called_once()
+
+    def test_names_below_one_site_answer_from_one_share(self):
+        with patch("fedi.tasks._queue") as queued:
+            for n in range(CHASED_PER_SITE + 5):
+                note = self.answer_on(n, target_host="elsewhere.example")
+                note["id"] = f"https://a{n}.sender.example/notes/1"
+                chase_answered_note(note)
+
+        self.assertEqual(queued.call_count, CHASED_PER_SITE)
+
+    def test_a_note_says_who_named_the_post_when_its_id_does_not(self):
+        with patch("fedi.tasks._queue") as queued:
+            for n in range(CHASED_PER_SITE + 5):
+                note = self.answer_on(n, target_host="elsewhere.example")
+                del note["id"]
+                chase_answered_note(note, named_from=PEER)
+
+        self.assertEqual(queued.call_count, CHASED_PER_SITE)
+
+    def test_past_the_share_a_post_can_be_asked_for_later(self):
+        with patch("fedi.tasks._queue"):
+            for n in range(CHASED_PER_SITE):
+                chase_answered_note(self.answer_on(n, target_host="other.example"))
+        late = self.answer_on(0, target_host="another.example")
+        with patch("fedi.tasks._queue") as queued:
+            chase_answered_note(late)
+        queued.assert_not_called()
+
+        with (
+            patch("time.time", return_value=time.time() + CHASED_S),
+            patch("fedi.tasks._queue") as queued,
+        ):
+            chase_answered_note(late)
+
+        queued.assert_called_once()
+
+    def test_an_address_with_no_reading_is_no_failure(self):
+        note = self.answer(in_reply_to="https://[")
+        with patch("fedi.tasks._queue"):
+            chase_answered_note(note)
+
+    def test_a_read_past_the_budget_dials_nothing_and_keeps_nothing(self):
+        host = urlparse(STRANGER_NOTE).hostname
+        while NAMED_BUDGET.consume(host)[0]:
+            pass
+
+        with resolving_publicly(), patch("fedi.utils.dialling.get") as dial:
+            self.assertFalse(absorb_answered_note(STRANGER_NOTE, 1, "https://peer.example/notes/1"))
+
+        dial.assert_not_called()
+        self.assertFalse(FediRemoteActivity.objects.filter(object_id=STRANGER_NOTE).exists())
+
+    def test_a_server_that_fails_leaves_the_next_post_of_its_unasked_for_a_while(self):
+        answer = streamed_answer(b"{}")
+        answer.status_code = 503
+        with resolving_publicly(), patch("fedi.utils.dialling.get", return_value=answer) as dial:
+            self.assertFalse(absorb_answered_note(STRANGER_NOTE))
+            self.assertFalse(absorb_answered_note(f"{STRANGER_NOTE}-2"))
+
+        dial.assert_called_once()
 
     # --- keeping what came back ----------------------------------------------
 
@@ -384,7 +501,7 @@ class ChaseAnsweredPostTests(TestCase):
         with patch("fedi.tasks._queue") as queued:
             self.absorb(chatter)
 
-        self.assertEqual(queued.call_args.args[1:], (top, 2))
+        self.assertEqual(queued.call_args.args[1:], (top, 2, STRANGER_NOTE))
 
     def test_the_walk_up_a_thread_stops_at_its_bound(self):
         """Past that it is somebody else's server paying for a thread of any depth."""

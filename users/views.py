@@ -55,7 +55,7 @@ from fedi.utils_remote import (
     peer_link,
     remote_profile_url,
 )
-from fedi.views import TIMELINE_PAGE_SIZE, acting_actor
+from fedi.views import TIMELINE_PAGE_SIZE, acting_actor, may_discover, too_many_looked_up
 from lists.selectors import lists_on_profile, lists_shared_with
 from moviebuff.calendar import AGENDA, agenda, entries, month_grid, reading, window
 from moviebuff.calendar_freshness import queue_warm
@@ -300,6 +300,8 @@ def search_profiles(request, query=None):
     # Discover remote actor via WebFinger when no local data exist
     unreachable = ""
     if not results and username and host:
+        if not may_discover(request):
+            return too_many_looked_up(request)
         try:
             actor_id, actor_data, display_name, avatar_url = discover_actor(username, host)
         except ServerUnreachable:

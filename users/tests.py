@@ -4,6 +4,7 @@ from unittest.mock import Mock, patch
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.http import Http404
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -681,3 +682,67 @@ class TheFederationPanelSaysWhatItDecidesTests(TestCase):
         self.assertIn('id="id_default_visibility"', privacy)
         self.assertIn('href="/settings/?tab=federation#id_approves_followers"', privacy)
         self.assertIn('id="id_approves_followers"', federation)
+
+
+def _found_on_its_server(username, host):
+    return f"https://{host}/users/{username}", {"type": "Person"}, username, ""
+
+
+@override_settings(
+    ACTIVITYPUB_ENABLED=True,
+    ACTIVITYPUB_DOMAIN="https://example.com",
+    ROOT_URLCONF="moviebuff.urls",
+    FEDI_DISCOVER_RATELIMIT=2,
+)
+class SearchDiscoveryBudgetTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
+
+    def search(self, handle, client=None):
+        return (client or self.client).get(reverse("search"), {"q": handle})
+
+    @patch("users.views.discover_actor", side_effect=_found_on_its_server)
+    def test_a_visitor_past_the_budget_asks_no_server_and_keeps_no_account(self, discover):
+        answers = [self.search(f"@u{n}@s{n}.example").status_code for n in range(4)]
+
+        self.assertEqual(answers, [200, 200, 429, 429])
+        self.assertEqual(discover.call_count, 2)
+        self.assertEqual(FediRemoteActor.objects.count(), 2)
+        self.assertContains(self.search("@u9@s9.example"), "try again in an hour", status_code=429)
+
+    @patch("users.views.discover_actor", side_effect=_found_on_its_server)
+    def test_a_member_discovers_whatever_the_budget(self, discover):
+        self.client.force_login(get_user_model().objects.create_user("alice", password="x"))
+
+        answers = [self.search(f"@u{n}@s{n}.example").status_code for n in range(4)]
+
+        self.assertEqual(answers, [200, 200, 200, 200])
+        self.assertEqual(discover.call_count, 4)
+
+    @patch("users.views.discover_actor", side_effect=_found_on_its_server)
+    def test_an_account_somebody_here_follows_spends_nothing(self, discover):
+        alice = get_user_model().objects.create_user("alice", password="x")
+        FediFollowing.objects.create(
+            actor=alice.fediactor,
+            remote_actor_id="https://known.example/users/bob",
+            state=FediFollowing.ACCEPTED,
+        )
+
+        for _ in range(4):
+            self.assertEqual(self.search("@bob@known.example").status_code, 200)
+
+        discover.assert_not_called()
+        self.assertEqual(self.search("@u1@s1.example").status_code, 200)
+        self.assertEqual(discover.call_count, 1)
+
+    @override_settings(FEDI_DISCOVER_RATELIMIT=1)
+    @patch("fedi.views.discover_actor", side_effect=_found_on_its_server)
+    @patch("users.views.discover_actor", side_effect=_found_on_its_server)
+    def test_a_search_and_a_profile_spend_one_budget(self, searched, visited):
+        self.assertEqual(self.search("@u1@s1.example").status_code, 200)
+
+        page = self.client.get(reverse("remote_profile", args=["s2.example", "u2"]))
+
+        self.assertEqual(page.status_code, 429)
+        visited.assert_not_called()

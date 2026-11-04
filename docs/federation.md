@@ -190,6 +190,14 @@ note has one worker waiting on it at a time, and one site's notes set off 20 suc
 waits in two hours, whichever site the documents are on; a note
 past that is left to its next edit, a later read of the page, or the command above,
 which draws on the same budgets: run again, it files what it reported waiting.
+A walk of an outbox stops at such a note instead and reads its page again once its
+hosts have room, so an account with more titles new here than a budget holds loses
+none of them. Above a history still being read, a walk stopped on a page that ends on
+a note new here, or that left a note to read again, carries on from there and through
+that history again, since a later visit would find those pages known and go past what
+lies between. A page ending on a known note is taken for where the new ones end: should
+that note be known out of order, the pages between it and the history stay unread until
+an edit or a delivery brings their notes. Of one page, 200 notes are read.
 
 ## Who a post is for
 
@@ -393,7 +401,22 @@ over within 40 seconds, headers included, and waited on 10 seconds at a time; HT
 every page on the host that served the actor; an ActivityStreams content type
 required; `first` then `next`, stopping on a page already read; and an activity
 whose id is not on the author's host is discarded, so an outbox cannot publish
-under someone else's name. It runs again at most every six hours.
+under someone else's name. It runs again at most every six hours. Every request
+draws on the budget the host shares with every other read of it and of its site (a
+registered name and every host below it), and every second an answer takes past the
+first costs a request more; a walk that runs
+out carries on once the budget has refilled. A stretch stops itself between two pages
+after seven minutes and carries on half an hour later, and a worker gives one stretch
+ten minutes at most. A visitor who
+is not signed in has accounts discovered, or their outbox read, at most
+`FEDI_DISCOVER_RATELIMIT` times an hour per address (30 by default). Opening a post
+sends a worker after
+its conversation, for such a visitor as many times again, a budget of its own; past it
+the post is drawn with what is held. The post a stored answer answers is asked for once
+an hour at most, and 60 in an hour per site whose answers ask. These reads draw on
+budgets as a document's do: a site's own for what lies on the site of the post or answer
+that set the read off, however far up or down the conversation, and the second budget
+for all the rest, so that a stranger's thread naming a site spends nothing of its own.
 
 The same holds for every post kept, delivered or read, and for every answer,
 including one to our own posts from a server nobody here follows: a post whose

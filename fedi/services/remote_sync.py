@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import time
 from datetime import timedelta
 from typing import NamedTuple
 from urllib.parse import urlparse
@@ -23,7 +24,7 @@ from fedi.audience import PUBLIC, addressed, carrying_addressing, delivered_to
 from fedi.models import FediRemoteActivity, FediRemoteActor, FediReply
 from fedi.services.collections import collection_pages
 from fedi.services.domains import is_suspended
-from fedi.services.host_budget import site_at
+from fedi.services.host_budget import HOST_BUDGET, site_at
 from fedi.services.movies import (
     TITLE_UNANSWERED,
     ensure_movie_from_note,
@@ -68,6 +69,18 @@ SYNC_TTL_HOURS = 6
 # heard of it, and is taken a stretch at a time until it runs out.
 CATCHUP_MAX_PAGES = 5
 HISTORY_MAX_PAGES = 40
+# Of one page. NeoDB's hold 100, and a megabyte holds thousands: what a stretch is
+# stopped by comes between pages, so one page is what it cannot be stopped inside.
+PAGE_NOTES_MAX = 200
+
+# How long one run reads before it stops itself, between two pages. Short of the
+# limit a worker is killed at (fedi.tasks.OUTBOX_STRETCH_TIME_LIMIT) by room for a
+# slow page and its notes, because a run killed there asks for no next one: that
+# account's history would wait six hours and then for somebody to open its page.
+STRETCH_SECONDS = 7 * 60
+# How long the run after one that took all that time waits. Longer than a host's
+# budget takes to refill, since what a slow server is held to is the share it gets.
+AFTER_A_LONG_STRETCH_SECONDS = 30 * 60
 
 # Longer than the retries of a held entry add up to, so that reading a note again
 # while it waits sets off no second chain beside the first.
@@ -134,12 +147,23 @@ def _note_of(activity) -> tuple[str, dict] | None:
     return ap_id, activity
 
 
-def _store(remote_actor: FediRemoteActor, ap_id: str, payload: dict, *, chase_answers=True) -> bool:
+def _store(
+    remote_actor: FediRemoteActor,
+    ap_id: str,
+    payload: dict,
+    *,
+    chase_answers=True,
+    left: list | None = None,
+) -> bool:
     """Upsert one remote activity. Returns whether it was new.
 
     ``chase_answers`` off for a post fetched *because* something answered it —
     that post is the context, and going after its own would walk up a
     conversation of unknown depth at another server's expense.
+
+    ``left`` is a walk's, which can read a note again: it collects the notes whose
+    filing nobody is left to wait on, and a note already waited on is not read, or
+    a document failing for good would stop every note after it on each pass.
     """
     # An outbox is not a licence to publish under someone else's name.
     if not peer_link(ap_id) or urlparse(ap_id).hostname != remote_actor.host:
@@ -167,17 +191,19 @@ def _store(remote_actor: FediRemoteActor, ap_id: str, payload: dict, *, chase_an
     # Each filer reads the note alone, so the note is addressed as its post is.
     obj = carrying_addressing(payload, payload.get("object"))
     if isinstance(obj, dict):
-        try:
-            file_entry(remote_actor, obj)
-        except TITLE_UNANSWERED:
-            _file_once_answered(activity)
+        if left is None or not _held_entry_waits(activity):
+            try:
+                file_entry(remote_actor, obj)
+            except TITLE_UNANSWERED:
+                if not _file_once_answered(activity) and left is not None:
+                    left.append(ap_id)
         file_under_title(activity, obj)
         if chase_answers:
             # Imported here because what fetches a post a reply answers is what
             # stores one, so naming it up top would close the circle.
             from fedi.answers import chase_answered_note
 
-            chase_answered_note(obj)
+            chase_answered_note(obj, named_from=remote_actor.id)
         # An answer is a post in the feed and a line in a thread under what it
         # answers. It is both, and this is where the second one is written.
         keep_answer_in_thread(remote_actor, obj)
@@ -229,6 +255,11 @@ def _file_once_answered(activity: FediRemoteActivity) -> bool:
         lambda: queue_with_backoff(file_held_entry_task, remote_actor_id, note_id)
     )
     return True
+
+
+def _held_entry_waits(activity: FediRemoteActivity) -> bool:
+    key = _held_entry_key(activity.remote_actor_id, activity.object_id)
+    return cache.get(key) is not None
 
 
 def _held_entry_key(remote_actor_id: str, note_id: str) -> str:
@@ -319,6 +350,13 @@ class _Read(NamedTuple):
     # out of budget. A walk that stopped on its budget has more above what it
     # read, and saying so is what reopens the history below it.
     caught_up: bool
+    # Seconds until its host has room, when its budget stopped the stretch.
+    wait: float | None = None
+    # Whether it stopped at its deadline with more to read.
+    out_of_time: bool = False
+    # Whether the last page read with notes on it ended on one this server did not have,
+    # so that what lies under it may be new as well, or left a note to read again.
+    above_known: bool = False
 
 
 def _read_stretch(
@@ -329,6 +367,7 @@ def _read_stretch(
     start_url: str = "",
     stop_when_known: bool = False,
     remember=None,
+    deadline: float | None = None,
 ) -> _Read:
     """Store the notes a stretch of an outbox holds, and say where it stopped.
 
@@ -339,39 +378,97 @@ def _read_stretch(
 
     ``remember`` is told where the walk has got to after every page, so that a
     run which never reaches its end has still left somewhere to carry on from.
+
+    A page with a note whose title could not be asked about, and nobody left to wait
+    on it, is where the stretch stops, to be read again once there is room: going
+    past it would lose that entry, and an account with thousands of titles new to
+    this server asks for more of them at once than any host's budget holds.
+
+    ``deadline``, on the monotonic clock, is checked between pages, so that the place
+    kept is the start of one.
     """
     pages = seen = stored = 0
     cursor = ""
     caught_up = False
+    stopped_on_a_page = False
+    out_of_time = False
+    saw_notes = knew_some = False
+    reading = start_url
+    # Every request and the time its answer takes, from the budget every other read
+    # of that host draws on.
+    host = (urlparse(outbox).hostname or "").lower()
+    admit = HOST_BUDGET.admitting(host)
+    asked_at = time.monotonic()
     for entries, following in collection_pages(
         outbox,
         reference_uri=remote_actor.id,
         max_pages=max_pages,
         start_url=start_url,
+        admit=admit,
     ):
+        HOST_BUDGET.charge(host, time.monotonic() - asked_at)
         pages += 1
         seen += len(entries)
-        cursor = following
         notes = [n for n in (_note_of(entry) for entry in entries) if n is not None]
-        fresh = sum(_stored(remote_actor, *note) for note in notes)
+        if stop_when_known and notes:
+            saw_notes = True
+            # Asked before they are stored, after which every one of them is known. An id
+            # no database takes is _store's to refuse, one note at a time: in this question
+            # it would end the walk. Only the last note can say the new ones end here: one
+            # further up may be known out of order, from a delivery, a chase or a run killed
+            # partway down this page.
+            knew_some = FediRemoteActivity.objects.filter(
+                ap_id__in=[
+                    ap_id
+                    for ap_id, _payload in notes[:PAGE_NOTES_MAX]
+                    if not holds_unstorable_text(ap_id)
+                ][-1:]
+            ).exists()
+        elif stop_when_known:
+            # A walk only goes on from a page with something new on it, so the known note
+            # that page ended on was not where the new ones end.
+            knew_some = False
+        left = []
+        fresh = sum(_stored(remote_actor, *note, left=left) for note in notes[:PAGE_NOTES_MAX])
         stored += fresh
+        if left:
+            cursor, stopped_on_a_page = reading, True
+            break
+        cursor = reading = following
         if remember is not None:
             remember(following)
         if stop_when_known and notes and not fresh:
             caught_up = True
             break
+        if deadline is not None and following and time.monotonic() >= deadline:
+            out_of_time = True
+            break
+        asked_at = time.monotonic()
+    else:
+        # The page that ended the walk by failing took its time too.
+        HOST_BUDGET.charge(host, time.monotonic() - asked_at)
     # Nowhere left to go is caught up too, and is how a short outbox ends.
-    return _Read(pages, seen, stored, cursor, caught_up or not cursor)
+    caught_up = (caught_up or not cursor) and not stopped_on_a_page
+    return _Read(
+        pages,
+        seen,
+        stored,
+        cursor,
+        caught_up,
+        HOST_BUDGET.window if stopped_on_a_page else admit.wait,
+        out_of_time,
+        saw_notes and (not knew_some or stopped_on_a_page),
+    )
 
 
-def _stored(remote_actor: FediRemoteActor, ap_id: str, payload: dict) -> bool:
+def _stored(remote_actor: FediRemoteActor, ap_id: str, payload: dict, *, left: list) -> bool:
     """Store one note of an outbox; whatever becomes of it holds up none after it.
 
     Filing runs once the row is committed, so a note that cannot be filed stays
     kept: what draws it has to cope with it either way.
     """
     try:
-        return _store(remote_actor, ap_id, payload)
+        return _store(remote_actor, ap_id, payload, left=left)
     except (DataError, UnicodeEncodeError) as exc:
         log_evt(
             "remote.record.refused",
@@ -405,7 +502,8 @@ def sync_remote_actor(actor_id: str) -> dict:
     and remembered on the actor, because starting from the top every time reads
     the same newest pages for ever and never reaches the rest.
 
-    ``more`` in the result says another stretch is waiting.
+    ``more`` in the result says another stretch is waiting; ``retry_in``, how many
+    seconds its host's budget wants before that stretch can get anywhere.
     """
     result = {
         "actor": actor_id,
@@ -458,34 +556,48 @@ def sync_remote_actor(actor_id: str) -> dict:
         store were already in. The next run's catch-up then met a top it knew,
         stopped there, and the stretch between the two was never read again: an
         import's worth of entries, absent for good. Written page by page, the
-        worst a death costs is the pages read twice.
+        worst a death costs is the pages read twice. The clock starts with the
+        first page, so that a walk stopped at its time limit is not set off again
+        by the next page drawn.
         """
         FediRemoteActor.objects.filter(pk=remote_actor.pk).update(
-            outbox_cursor=next_url, outbox_complete=False
+            outbox_cursor=next_url, outbox_complete=False, last_synced_at=timezone.now()
         )
 
+    started = time.monotonic()
+    deadline = started + STRETCH_SECONDS
     top = _read_stretch(
         remote_actor,
         outbox,
         max_pages=CATCHUP_MAX_PAGES,
         stop_when_known=True,
         remember=note_progress,
+        deadline=deadline,
     )
     result["seen"], result["stored"] = top.seen, top.stored
+    refused = top.wait is not None
+    out_of_time = top.out_of_time
 
-    if complete and not top.caught_up:
+    if not top.caught_up and (complete or top.above_known):
         # The catch-up spent its whole budget on posts this server had never
         # seen, so the account has run further ahead than one pass holds — an
         # import writes hundreds at once — and what is under them is unread
-        # again. It is picked up from where the catch-up stopped.
+        # again. It is picked up from where the catch-up stopped, above where a
+        # history still being read had got to, which reads that history again:
+        # the next catch-up would find this page known and go straight past the
+        # pages between. A page ending on a known post is where the new ones end, and
+        # a history being read keeps its place.
         cursor, complete = top.cursor, False
     if not complete:
         # The first run has no cursor of its own: the catch-up above just read
         # the top of this outbox, so history carries on from where it stopped.
         start = cursor or top.cursor
         if not start:
-            # The catch-up ran out of pages. There is no history below it.
-            complete = True
+            # The catch-up ran out of pages. There is no history below it, unless
+            # it was the budget that stopped it from reading any.
+            complete = not refused
+        elif refused or out_of_time:
+            cursor = start
         else:
             older = _read_stretch(
                 remote_actor,
@@ -493,6 +605,7 @@ def sync_remote_actor(actor_id: str) -> dict:
                 max_pages=HISTORY_MAX_PAGES,
                 start_url=start,
                 remember=note_progress,
+                deadline=deadline,
             )
             result["seen"] += older.seen
             result["stored"] += older.stored
@@ -502,6 +615,15 @@ def sync_remote_actor(actor_id: str) -> dict:
             cursor = older.cursor if older.pages else start
             complete = bool(older.pages) and not older.cursor
             result["more"] = bool(older.pages) and bool(older.cursor)
+            refused = refused or older.wait is not None
+            out_of_time = older.out_of_time
+
+    if refused:
+        # Waiting for the whole window rather than a token, so that the stretch it
+        # comes back for reads more than a page: a chain is counted in stretches.
+        result["more"], result["retry_in"] = True, HOST_BUDGET.window
+    if out_of_time:
+        result["more"], result["retry_in"] = True, AFTER_A_LONG_STRETCH_SECONDS
 
     FediRemoteActor.objects.filter(pk=remote_actor.pk).update(
         last_synced_at=timezone.now(),
@@ -514,6 +636,7 @@ def sync_remote_actor(actor_id: str) -> dict:
         seen=result["seen"],
         stored=result["stored"],
         complete=complete,
+        seconds=int(time.monotonic() - started),
     )
     return result
 

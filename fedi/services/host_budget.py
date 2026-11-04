@@ -177,6 +177,25 @@ class HostBudget:
         tokens = max(0.0, self._left(key, now) - over)
         cache.set(key, (tokens, now), timeout=self.window or None)
 
+    def admitting(self, host: str) -> Admitting:
+        """Return what spends one request on ``host`` each time a walk asks to make one."""
+        return Admitting(self, host)
+
+
+class Admitting:
+    """Asked before each request of a walk; ``wait`` holds what the budget said on refusing."""
+
+    def __init__(self, budget: HostBudget, host: str):
+        self._budget = budget
+        self._host = host
+        self.wait: float | None = None
+
+    def __call__(self) -> bool:
+        allowed, wait, _left = self._budget.consume(self._host)
+        if not allowed:
+            self.wait = wait
+        return allowed
+
 
 HOST_BUDGET = HostBudget()
 NAMED_BUDGET = HostBudget(NAMED_TOKENS, NAMED_WINDOW, namespace="fedi:hb-named", beside=HOST_BUDGET)

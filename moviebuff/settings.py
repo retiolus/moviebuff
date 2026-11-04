@@ -435,6 +435,9 @@ if REGISTRATION_MODE not in REGISTRATION_MODES:
     raise ImproperlyConfigured(f"REGISTRATION_MODE must be one of {', '.join(REGISTRATION_MODES)}")
 FEDI_INBOX_MAX_BODY = env.int("FEDI_INBOX_MAX_BODY", default=64 * 1024)
 FEDI_INBOX_RATELIMIT = env.int("FEDI_INBOX_RATELIMIT", default=30)
+# Accounts on other servers a visitor who is not signed in may have discovered or
+# their outbox read, per address and hour (fedi.views.remote_profile).
+FEDI_DISCOVER_RATELIMIT = env.int("FEDI_DISCOVER_RATELIMIT", default=30)
 # Signed GETs per minute from one address: what a peer reading its followers' posts spends.
 FEDI_SIGNED_GET_RATELIMIT = env.int("FEDI_SIGNED_GET_RATELIMIT", default=300)
 FEDI_ACTOR_CACHE_TTL = env.int("FEDI_ACTOR_CACHE_TTL", default=3600)

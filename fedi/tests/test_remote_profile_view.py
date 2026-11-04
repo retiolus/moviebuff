@@ -262,3 +262,42 @@ class RemoteProfileViewTests(TestCase):
         self.assertTrue(resp.context["never_synced"])
         self.assertContains(resp, "Fetching this account")
         self.assertEqual(queued.call_args.args[1], self.actor_id)
+
+    @override_settings(FEDI_DISCOVER_RATELIMIT=1)
+    @patch("fedi.views.discover_actor")
+    def test_a_visitor_not_signed_in_discovers_accounts_within_a_budget(self, mock_discover):
+        FediRemoteActivity.objects.all().delete()
+        FediRemoteActor.objects.all().delete()
+        mock_discover.side_effect = [
+            discovered(),
+            ("https://remote.example/actors/carol", {"id": "x"}, "Carol", ""),
+        ]
+
+        with patch("fedi.views._queue") as queued:
+            first = self.client.get(reverse("remote_profile", args=["remote.example", "bob"]))
+            second = self.client.get(reverse("remote_profile", args=["remote.example", "carol"]))
+
+        self.assertEqual((first.status_code, second.status_code), (200, 429))
+        self.assertContains(second, "try again in an hour", status_code=429)
+        self.assertEqual(mock_discover.call_count, 1)
+        self.assertEqual(queued.call_count, 1)
+
+    @override_settings(FEDI_DISCOVER_RATELIMIT=0)
+    def test_a_visitor_not_signed_in_past_the_budget_has_no_outbox_walked(self):
+        FediRemoteActor.objects.filter(pk=self.remote_actor.pk).update(last_synced_at=None)
+
+        with patch("fedi.views._queue") as queued:
+            page = self.client.get(reverse("remote_profile", args=["remote.example", "bob"]))
+
+        self.assertEqual(page.status_code, 200)
+        queued.assert_not_called()
+
+    @override_settings(FEDI_DISCOVER_RATELIMIT=0)
+    def test_a_member_has_an_outbox_walked_whatever_the_budget(self):
+        FediRemoteActor.objects.filter(pk=self.remote_actor.pk).update(last_synced_at=None)
+        self.client.force_login(get_user_model().objects.create_user(username="alice"))
+
+        with patch("fedi.views._queue") as queued:
+            self.client.get(reverse("remote_profile", args=["remote.example", "bob"]))
+
+        self.assertEqual(queued.call_args.args[1], self.actor_id)

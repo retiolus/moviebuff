@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-03 22:27+0100\n"
+"POT-Creation-Date: 2026-11-04 18:58+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -1226,6 +1226,14 @@ msgid "An answer can't reach more people than the post it answers."
 msgstr ""
 "Une réponse ne peut pas toucher plus de monde que la publication à laquelle "
 "elle répond."
+
+#: fedi/views.py
+msgid ""
+"Too many accounts on other servers were looked up from here. Sign in, or try "
+"again in an hour."
+msgstr ""
+"Trop de comptes d’autres serveurs ont été recherchés depuis ici. Connectez-"
+"vous, ou réessayez dans une heure."
 
 #: fedi/views.py
 #, python-format

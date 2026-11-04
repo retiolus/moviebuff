@@ -1029,10 +1029,14 @@ def send_to_actor(self, actor_id, target_actor_id, payload):
 # stretch the sync reads this is far more history than any real account has; it
 # is here so that an outbox paging without end costs a bounded amount of work.
 MAX_SYNC_CHAIN = 25
+# What one task reading a peer may hold its worker for, past every read's own
+# bound: a server answering each page just inside it would otherwise hold one for
+# half an hour a stretch, in the one queue the inbox and deliveries wait in.
+OUTBOX_STRETCH_TIME_LIMIT = 10 * 60
 POST_READ_TIME_LIMIT = 5 * 60
 
 
-@shared_task(bind=True, max_retries=2, **KILLED_MEANS_UNDONE)
+@shared_task(bind=True, max_retries=2, time_limit=OUTBOX_STRETCH_TIME_LIMIT, **KILLED_MEANS_UNDONE)
 def sync_remote_actor_task(self, actor_id, depth=0):
     """Refresh a remote actor and backfill its outbox out of band.
 
@@ -1045,7 +1049,10 @@ def sync_remote_actor_task(self, actor_id, depth=0):
 
     result = sync_remote_actor(actor_id)
     if result.get("more") and depth < MAX_SYNC_CHAIN:
-        _queue(sync_remote_actor_task, actor_id, depth + 1)
+        if "retry_in" in result:
+            _queue_after(result["retry_in"], sync_remote_actor_task, actor_id, depth + 1)
+        else:
+            _queue(sync_remote_actor_task, actor_id, depth + 1)
     return result
 
 
@@ -1123,23 +1130,24 @@ def file_held_entry_task(self, remote_actor_id, note_id):
     return filed
 
 
-@shared_task(bind=True, max_retries=2, **KILLED_MEANS_UNDONE)
-def fetch_answered_note_task(self, note_id, height=1):
+@shared_task(bind=True, max_retries=2, time_limit=POST_READ_TIME_LIMIT, **KILLED_MEANS_UNDONE)
+def fetch_answered_note_task(self, note_id, height=1, named_from=""):
     """Fetch the post a reply answers, so the reply can be read as one.
 
     A reply reaches this server whole and the post it hangs from does not — the
     two are on different servers as often as not, and following an account is
     not following everybody they talk to. Without this the card above the reply
     can only say which server the conversation is on; with it, it names the post
-    and links to a page here. ``height`` defaults for a task queued before it
-    existed; how far up it goes is :func:`fedi.answers.absorb_answered_note`'s.
+    and links to a page here. ``height`` and ``named_from`` default for a task queued
+    before they existed; how far up it goes is
+    :func:`fedi.answers.absorb_answered_note`'s.
     """
     from fedi.answers import absorb_answered_note
 
-    return absorb_answered_note(note_id, height)
+    return absorb_answered_note(note_id, height, named_from)
 
 
-@shared_task(bind=True, max_retries=2, **KILLED_MEANS_UNDONE)
+@shared_task(bind=True, max_retries=2, time_limit=POST_READ_TIME_LIMIT, **KILLED_MEANS_UNDONE)
 def fetch_thread_task(self, note_id):
     """Read the conversation under a peer's post, out of band.
 

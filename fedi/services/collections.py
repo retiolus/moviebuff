@@ -11,6 +11,7 @@ vouched for the collection says nothing about where that host now resolves.
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from urllib.parse import urlparse
 
 import requests
@@ -52,12 +53,17 @@ def _is_activitypub(response) -> bool:
 
 
 def fetch_page(
-    url: str, *, reference_uri: str = "", signer: FediActor | None = None
+    url: str,
+    *,
+    reference_uri: str = "",
+    signer: FediActor | None = None,
+    admit: Callable[[], bool] | None = None,
 ) -> dict | None:
     """Fetch one collection page, or ``None`` when it cannot be trusted.
 
     Asked as ``signer`` when given — a member the collection is for — and as the
-    server otherwise.
+    server otherwise. ``admit`` is asked before the request is made, and a
+    refusal makes none.
     """
     if not url or not url.startswith("https://"):
         return None
@@ -71,6 +77,9 @@ def fetch_page(
     addresses = checked_addresses(url)
     if not addresses:
         log_evt("collection.fetch.refused", url=url)
+        return None
+    if admit is not None and not admit():
+        log_evt("collection.fetch.throttled", url=url)
         return None
 
     headers = {
@@ -152,21 +161,29 @@ def _named_only(page: dict) -> str:
     return address if isinstance(address, str) and address else ""
 
 
-def _first_page(collection_or_uri, *, reference_uri: str, start_url: str, signer=None):
+def _first_page(
+    collection_or_uri,
+    *,
+    reference_uri: str,
+    start_url: str,
+    signer=None,
+    admit=None,
+):
     """Return the page a walk begins at, resuming mid-collection when asked."""
+    asked = {"reference_uri": reference_uri, "signer": signer, "admit": admit}
     if start_url:
-        return fetch_page(start_url, reference_uri=reference_uri, signer=signer)
+        return fetch_page(start_url, **asked)
     page = (
         collection_or_uri
         if isinstance(collection_or_uri, dict)
-        else fetch_page(collection_or_uri, reference_uri=reference_uri, signer=signer)
+        else fetch_page(collection_or_uri, **asked)
     )
     if not isinstance(page, dict):
         return None
     # Once, and under the same host and content-type checks as any other page.
     named = _named_only(page)
     if named:
-        page = fetch_page(named, reference_uri=reference_uri, signer=signer)
+        page = fetch_page(named, **asked)
         if not isinstance(page, dict):
             return None
     first = page.get("first")
@@ -174,7 +191,7 @@ def _first_page(collection_or_uri, *, reference_uri: str, start_url: str, signer
         return page
     if isinstance(first, dict):
         return first
-    return fetch_page(first, reference_uri=reference_uri, signer=signer)
+    return fetch_page(first, **asked)
 
 
 def collection_pages(
@@ -184,6 +201,7 @@ def collection_pages(
     max_pages: int = DEFAULT_MAX_PAGES,
     start_url: str = "",
     signer: FediActor | None = None,
+    admit: Callable[[], bool] | None = None,
 ):
     """Yield ``(items, next_url)`` for each page of a collection, in order.
 
@@ -196,7 +214,11 @@ def collection_pages(
     as any other, because a stored cursor is still another server's URL.
     """
     page = _first_page(
-        collection_or_uri, reference_uri=reference_uri, start_url=start_url, signer=signer
+        collection_or_uri,
+        reference_uri=reference_uri,
+        start_url=start_url,
+        signer=signer,
+        admit=admit,
     )
     seen_pages: set[str] = {start_url} if start_url else set()
     walked = 0
@@ -215,7 +237,7 @@ def collection_pages(
         if not following or walked >= max_pages:
             return
         seen_pages.add(following)
-        page = fetch_page(following, reference_uri=reference_uri, signer=signer)
+        page = fetch_page(following, reference_uri=reference_uri, signer=signer, admit=admit)
 
 
 def collection_items(
@@ -225,6 +247,7 @@ def collection_items(
     max_pages: int = DEFAULT_MAX_PAGES,
     max_items: int = DEFAULT_MAX_ITEMS,
     signer: FediActor | None = None,
+    admit: Callable[[], bool] | None = None,
 ) -> list:
     """Return up to ``max_items`` entries from a collection, newest page first.
 
@@ -233,7 +256,11 @@ def collection_items(
     """
     items: list = []
     for entries, _following in collection_pages(
-        collection_or_uri, reference_uri=reference_uri, max_pages=max_pages, signer=signer
+        collection_or_uri,
+        reference_uri=reference_uri,
+        max_pages=max_pages,
+        signer=signer,
+        admit=admit,
     ):
         items.extend(entries)
         if len(items) >= max_items:
