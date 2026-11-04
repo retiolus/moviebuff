@@ -8,6 +8,7 @@ in an addressed activity.
 """
 
 from django.conf import settings
+from django.core.validators import MaxLengthValidator
 from django.db import models
 from django.db.models import Q
 from django.urls import reverse
@@ -20,6 +21,9 @@ from tv.models import TvShow
 
 TITLE_MAX_LENGTH = 255
 NOTE_MAX_LENGTH = 1000
+# A description travels twice in the post a list is published in, as the Note's text and as
+# the collection's brief, and NeoDB refuses an inbox body over 50 KiB.
+DESCRIPTION_MAX_LENGTH = 2000
 
 
 class Visibility(models.TextChoices):
@@ -46,7 +50,13 @@ class List(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="lists"
     )
     title = models.CharField(max_length=TITLE_MAX_LENGTH)
-    description = models.TextField(blank=True, default="")
+    # A TextField's max_length reaches its form field only; the validator is what full_clean checks.
+    description = models.TextField(
+        blank=True,
+        default="",
+        max_length=DESCRIPTION_MAX_LENGTH,
+        validators=[MaxLengthValidator(DESCRIPTION_MAX_LENGTH)],
+    )
     visibility = models.CharField(
         max_length=10, choices=Visibility.choices, default=Visibility.PUBLIC
     )

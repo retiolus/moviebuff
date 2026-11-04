@@ -1,8 +1,10 @@
 """A list's clock moves when what it says changes, and only then."""
 
+import importlib
 from datetime import timedelta
 from unittest import mock
 
+from django.apps import apps
 from django.contrib.auth.models import User
 from django.db import connection, transaction
 from django.db.models.deletion import Collector
@@ -165,6 +167,27 @@ class ContentClockTests(TestCase):
         self.edit()
 
         self.assertEqual(self.clock(), before)
+
+    def test_text_kept_with_crlf_breaks_saved_unchanged_leaves_the_clock(self):
+        # Browsers post a textarea with CRLF; a row stored as it was posted holds it.
+        entry = self.on(self.film)
+        List.objects.filter(pk=self.lst.pk).update(description="Slow ones.\r\nRainy days.")
+        ListEntry.objects.filter(pk=entry.pk).update(note="The bathhouse.\r\nThe train.")
+        before = self.clock()
+
+        importlib.import_module(
+            "lists.migrations.0005_one_line_break_in_what_was_typed"
+        ).one_line_break(apps, None)
+        self.edit(description="Slow ones.\r\nRainy days.")
+        self.client.post(
+            reverse("list_entry_note", args=[self.lst.pk, entry.pk]),
+            {"note": "The bathhouse.\r\nThe train."},
+        )
+
+        self.assertEqual(self.clock(), before)
+        lst = List.objects.get(pk=self.lst.pk)
+        self.assertEqual(lst.description, "Slow ones.\nRainy days.")
+        self.assertEqual(ListEntry.objects.get(pk=entry.pk).note, "The bathhouse.\nThe train.")
 
     def test_changing_who_reads_it_through_the_form_moves_the_clock(self):
         before = self.clock()

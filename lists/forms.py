@@ -1,5 +1,6 @@
 from django import forms
 from django.contrib.auth import get_user_model
+from django.utils.text import normalize_newlines
 from django.utils.translation import gettext_lazy as _
 
 from .models import NOTE_MAX_LENGTH, List, Role, Visibility
@@ -13,6 +14,17 @@ VISIBILITY_HELP = {
     Visibility.FOLLOWERS: _("The accounts that follow you."),
     Visibility.PRIVATE: _("Only you and the people you share it with."),
 }
+
+
+class TypedText(forms.CharField):
+    """Text from a textarea, its line breaks one character each, as the browser counted them.
+
+    A browser holds a textarea to its maxlength counting a line break once, then
+    submits it as CRLF: counted as sent, a text the browser let through is too long.
+    """
+
+    def to_python(self, value):
+        return normalize_newlines(super().to_python(value))
 
 
 class VisibilitySelect(forms.RadioSelect):
@@ -44,6 +56,7 @@ class ListForm(forms.ModelForm):
         model = List
         fields = ["title", "description", "visibility"]
         labels = {"title": _("Name"), "description": _("What it is for")}
+        field_classes = {"description": TypedText}
         widgets = {
             "title": forms.TextInput(attrs={"class": "form-control"}),
             "description": forms.Textarea(attrs={"class": "form-control", "rows": 3}),
@@ -73,7 +86,8 @@ class PickListForm(forms.Form):
             attrs={"class": "form-control", "placeholder": _("Christmas movies")}
         ),
     )
-    description = forms.CharField(
+    description = TypedText(
+        max_length=List._meta.get_field("description").max_length,
         required=False,
         label=_("What it is for"),
         help_text=_("Optional."),
@@ -159,7 +173,7 @@ class RoleForm(forms.Form):
 
 
 class NoteForm(forms.Form):
-    note = forms.CharField(
+    note = TypedText(
         required=False,
         max_length=NOTE_MAX_LENGTH,
         label=_("Note"),
