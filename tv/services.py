@@ -728,6 +728,19 @@ def _containers_of(subject):
     return []
 
 
+def _recount_around_what_was_typed(user, subject) -> None:
+    """Recount for a write that only fills in, leaving every standing the member typed.
+
+    A count is not them saying so: it has just been overtaken by these ticks, and two
+    rows of one import landing on one season would otherwise stop at what the first
+    ticked. Per container, because a recount writes all of them, and a recount may
+    otherwise raise a typed "watching" (see :func:`_may_replace`).
+    """
+    for container in _containers_of(subject):
+        if not _already_tracked(user, container, derived=False):
+            _store_derived_progress(user, container)
+
+
 def _take_back_giving_up(user, subject) -> None:
     """Clear a hand-set "dropped" above a subject somebody has just watched.
 
@@ -1262,10 +1275,12 @@ def set_watched(
     # count has already been taken. An episode carries no standing in the
     # interface — its viewing is the whole entry — and a member who has already put this
     # somewhere themselves is left there when this is only filling in.
-    if not isinstance(subject, TvEpisode) and not (fill_only and _already_tracked(user, subject)):
-        if not fill_only:
+    if not isinstance(subject, TvEpisode):
+        if fill_only:
+            _recount_around_what_was_typed(user, subject)
+        else:
             _take_back_giving_up(user, subject)
-        recompute_progress(user, subject)
+            recompute_progress(user, subject)
         nothing_to_pick = not episodes_watched and not episodes_unwatched
         if nothing_to_pick and not _already_tracked(user, subject):
             # Nothing was offered, so nothing could be counted: a list that named
@@ -1286,7 +1301,7 @@ def set_watched(
         visibility=visibility,
     )
     _record_the_sweep(user, watch, episodes_watched)
-    restamp_the_sweep(user, watch)
+    restamp_the_sweep(user, watch, fill_only=fill_only)
     if isinstance(subject, TvEpisode) and speaks_on_its_own(watch):
         # Said here rather than in the view: the pencil on an episode row, the
         # log form and an import all arrive through this function, and only one
@@ -1312,7 +1327,9 @@ def speaks_on_its_own(watch: TvWatch) -> bool:
     return watch.session_id is not None and watch.visibility != watch.session.visibility
 
 
-def restamp_the_sweep(user: AbstractBaseUser, viewing: TvWatch | None) -> None:
+def restamp_the_sweep(
+    user: AbstractBaseUser, viewing: TvWatch | None, *, fill_only: bool = False
+) -> None:
     """Give what a viewing swept in the viewing's own visibility, and recount.
 
     A season set to "only me" after the fact takes its episodes with it — the bare
@@ -1342,7 +1359,9 @@ def restamp_the_sweep(user: AbstractBaseUser, viewing: TvWatch | None) -> None:
         .exclude(visibility=viewing.visibility)
         .update(visibility=viewing.visibility)
     )
-    if moved:
+    if moved and fill_only:
+        _recount_around_what_was_typed(user, viewing.subject)
+    elif moved:
         recompute_progress(user, viewing.subject)
 
 
@@ -1370,10 +1389,12 @@ def _record_the_sweep(user, viewing, episodes) -> None:
     ).update(swept_by=viewing)
 
 
-def _already_tracked(user, subject) -> bool:
-    """Whether the member already holds a standing on this subject themselves."""
+def _already_tracked(user, subject, **only) -> bool:
+    """Whether the member already holds a standing on this subject, typed or counted."""
     return (
-        TvProgress.objects.live().filter(user=user, **{container_field(subject): subject}).exists()
+        TvProgress.objects.live()
+        .filter(user=user, **{container_field(subject): subject}, **only)
+        .exists()
     )
 
 
@@ -1491,21 +1512,29 @@ def _last_episode_seen(user, subject):
 
 
 def tick_episodes(user, episodes, watched_date=None):
-    """Record that these episodes were seen, without a note for each.
+    """Record that these episodes were seen, without a note for each, and return the new.
 
     What :func:`set_watched` does to the leaves under a subject, on its own — for
     a member who stopped a series part-way and whose progress is worth keeping
     even though nothing about the series as a whole is being marked. Their
-    standing on the show follows from those ticks, so it is counted again here.
+    standing on the show follows from those ticks, so it is counted again here, as
+    far as they have not typed one. A season they already keep a viewing of has said
+    who it is for, and that goes for these too.
     """
     episodes = list(episodes)
-    _tick_episodes(user, episodes, watched_date or timezone.now())
+    ticked = []
     # Every season they touched, not just the first one's: a list naming a run
     # across two seasons left the second with no standing at all.
-    for season_id in {episode.season_id for episode in episodes}:
-        season = TvSeason.objects.filter(pk=season_id).first()
-        if season is not None:
-            recompute_progress(user, season)
+    for season in TvSeason.objects.filter(pk__in={episode.season_id for episode in episodes}):
+        held = _subject_watch(user, season)
+        ticked += _tick_episodes(
+            user,
+            [episode for episode in episodes if episode.season_id == season.pk],
+            watched_date or timezone.now(),
+            visibility=held.visibility if held is not None else None,
+        )
+        _recount_around_what_was_typed(user, season)
+    return ticked
 
 
 def _tick_episodes(user, episodes, watched_date, *, source=SOURCE_MANUAL, visibility=None):
