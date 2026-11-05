@@ -39,5 +39,23 @@ arrives: this page is where it is seen.
 {% else %}
 <p class="text-secondary">{% translate "Your role handles no queue. The tabs above are what it lets you do." %}</p>
 {% endif %}
+
+{% if missing %}
+<section class="mt-4" aria-labelledby="missing-title">
+  <h2 class="h5" id="missing-title">{% translate "To set up" %}</h2>
+  <p class="small text-secondary">{% translate "The server runs without them; its public pages say they are missing." %}</p>
+  <ul>
+    {% for item in missing %}
+    <li>
+      {% if item == "rules" %}<a href="{% url 'moderation_rules' %}">{% translate "No rule is published." %}</a>
+      {% elif item == "contact" %}<a href="{% url 'moderation_about' %}">{% translate "No contact address is published." %}</a>
+      {% elif item == "host" %}<a href="{% url 'moderation_about' %}">{% translate "The legal notice does not name the host." %}</a>
+      {% elif item == "terms" %}<a href="{% url 'moderation_about' %}">{% translate "No terms of service are published." %}</a>
+      {% elif item == "privacy" %}<a href="{% url 'moderation_about' %}">{% translate "No privacy policy is published." %}</a>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
 </div>
 {% endblock %}

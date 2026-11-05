@@ -7,7 +7,7 @@ from django.shortcuts import redirect, render
 from ..access import can, capabilities_of
 from ..models import Capability
 from ..sections import first_section_url, sections_for
-from ..selectors import waiting_for
+from ..selectors import instance_info, waiting_for, what_is_missing
 
 
 def moderation_home(request):
@@ -29,6 +29,9 @@ def moderation_home(request):
         {
             "sections": sections_for(request.user, "home"),
             "waiting": waiting_for(request.user),
+            "missing": what_is_missing(instance_info())
+            if can(request.user, Capability.MANAGE_RULES)
+            else [],
             "admin_site": request.user.is_staff,
         },
     )

@@ -184,6 +184,16 @@ ordinary post — it travels, and it stays yours.
   the roles ranked below their own, and hands out only what they hold.
   Superusers stand above every role. The log keeps who did what to whom for
   three years, then only what was done and when.
+- **What the server says about itself**, written by its staff from
+  `/moderation/` and read by anyone under `/about/`: a description, contact
+  addresses, the rules (numbered, retired rather than deleted), how moderation
+  works, terms of service, a privacy policy that can start from MovieBuff's
+  draft, and a legal notice naming the publisher and the host. Each is written
+  once, in the server's own language: the pages around them are translated,
+  what the staff writes is not. A part left empty is left out, never shown blank; a whole section with
+  nothing in it says so, and the staff's home lists what is still to set up. The
+  staff can also run announcements, shown at the top of every page until they
+  end or the reader closes them.
 - **Two-step sign-in**, for any member who wants it (Settings › Security): an
   authenticator app scans a QR code, and ten single-use backup codes are shown
   once. Signing in then asks for a code after the password, the admin's own

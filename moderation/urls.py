@@ -1,6 +1,6 @@
 from django.urls import path
 
-from .views import home, log, roles
+from .views import announcements, home, log, roles, server
 
 urlpatterns = [
     path("", home.moderation_home, name="moderation_home"),
@@ -16,5 +16,23 @@ urlpatterns = [
         "roles/<int:role_id>/holders/<int:user_id>/revoke/",
         roles.moderation_role_revoke,
         name="moderation_role_revoke",
+    ),
+    path("rules/", server.moderation_rules, name="moderation_rules"),
+    path("rules/<int:rule_id>/", server.moderation_rule, name="moderation_rule"),
+    path("rules/<int:rule_id>/move/", server.moderation_rule_move, name="moderation_rule_move"),
+    path(
+        "rules/<int:rule_id>/retire/", server.moderation_rule_retire, name="moderation_rule_retire"
+    ),
+    path("about/", server.moderation_about, name="moderation_about"),
+    path("announcements/", announcements.moderation_announcements, name="moderation_announcements"),
+    path(
+        "announcements/<int:announcement_id>/",
+        announcements.moderation_announcement,
+        name="moderation_announcement",
+    ),
+    path(
+        "announcements/<int:announcement_id>/end/",
+        announcements.moderation_announcement_end,
+        name="moderation_announcement_end",
     ),
 ]

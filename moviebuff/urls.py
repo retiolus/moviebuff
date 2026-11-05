@@ -58,6 +58,8 @@ urlpatterns = [
     # Beside /admin/ rather than inside it: Django's admin is the operator's tool
     # for this server's tables, this is the staff's for its people and peers.
     path("moderation/", include("moderation.urls")),
+    # What anybody reads about this server, written by its staff from /moderation/.
+    path("about/", include("moderation.urls_public")),
     # The plugin's own repository, which is the address a Jellyfin administrator
     # adds once. Two files and no more: the manifest a server reads, and the
     # archive it names.

@@ -83,3 +83,32 @@
         padding-top: 2rem;
     }
 }
+
+.mod-rules {
+    padding-left: 1.5rem;
+}
+
+.mod-rule,
+.mod-announcement {
+    padding: 0.75rem 0;
+    border-bottom: 1px solid var(--mb-border);
+}
+
+.mod-rule {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+}
+
+.mod-rule-acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+}
+
+.mod-announcement-list {
+    margin: 0;
+    padding: 0;
+}

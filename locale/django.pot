@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-03 22:48+0100\n"
+"POT-Creation-Date: 2026-11-05 23:04+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -303,7 +303,10 @@ msgstr ""
 
 #: connections/templates/connections/components/connection.html
 #: lists/templates/lists/edit.html
+#: moderation/templates/moderation/about_form.html
+#: moderation/templates/moderation/announcement_form.html
 #: moderation/templates/moderation/role_form.html
+#: moderation/templates/moderation/rule_form.html
 #: movies/templates/movies/components/log_form.html
 #: notifications/templates/notifications/settings_panel.html
 #: tv/templates/tv/components/log_form.html
@@ -1084,6 +1087,8 @@ msgstr ""
 
 #: fedi/templates/fedi/report.html lists/templates/lists/add.html
 #: lists/templates/lists/edit.html
+#: moderation/templates/moderation/announcement_form.html
+#: moderation/templates/moderation/rule_form.html
 #: moviebuff/templates/moviebuff/partials/activity_compose.html
 #: movies/templates/movies/components/log_form.html
 #: tv/templates/tv/components/log_form.html
@@ -1897,6 +1902,10 @@ msgid "Shared with you"
 msgstr ""
 
 #: lists/templates/lists/detail.html lists/templates/lists/edit.html
+#: moderation/templates/moderation/announcement_form.html
+#: moderation/templates/moderation/partials/announcement_rows.html
+#: moderation/templates/moderation/rule_form.html
+#: moderation/templates/moderation/rules.html
 #: moviebuff/templates/moviebuff/partials/activity_menu.html
 #: movies/templates/movies/components/log_history_actions.html
 #: tv/templates/tv/components/log_history_actions.html
@@ -2049,10 +2058,13 @@ msgstr ""
 msgid "Taken off “%(name)s”."
 msgstr ""
 
-#: moderation/apps.py moderation/templates/moderation/components/sections.html
+#: moderation/apps.py moderation/templates/moderation/announcement_form.html
+#: moderation/templates/moderation/components/sections.html
 #: moderation/templates/moderation/home.html
 #: moderation/templates/moderation/role_delete.html
 #: moderation/templates/moderation/role_form.html
+#: moderation/templates/moderation/rule_form.html
+#: moderation/templates/moderation/rule_retire.html
 #: moviebuff/templates/moviebuff/components/nav.html
 #: users/templates/users/user_profile.html
 msgid "Moderation"
@@ -2091,6 +2103,111 @@ msgstr ""
 
 #: moderation/forms.py
 msgid "Nobody on this server goes by that name."
+msgstr ""
+
+#: moderation/forms.py
+msgid "Rule"
+msgstr ""
+
+#: moderation/forms.py
+msgid "What it means"
+msgstr ""
+
+#: moderation/forms.py
+msgid "Optional. Shown under the rule on the About page."
+msgstr ""
+
+#: moderation/forms.py
+#: moderation/templates/moderation/components/public_links.html
+#: moderation/templates/moderation/public/about.html
+msgid "About this server"
+msgstr ""
+
+#: moderation/forms.py
+msgid "Contact address"
+msgstr ""
+
+#: moderation/forms.py
+msgid ""
+"Where members and anyone else can write, reports of illegal content included."
+msgstr ""
+
+#: moderation/forms.py
+msgid "Address for the authorities"
+msgstr ""
+
+#: moderation/forms.py
+msgid "Where the authorities write. Leave empty to use the contact address."
+msgstr ""
+
+#: moderation/forms.py
+msgid "Account to contact here"
+msgstr ""
+
+#: moderation/forms.py
+msgid "A member of this server, without the @. Optional."
+msgstr ""
+
+#: moderation/forms.py moderation/templates/moderation/public/legal.html
+msgid "Publisher"
+msgstr ""
+
+#: moderation/forms.py
+msgid ""
+"Name, address and phone of whoever publishes this server. A private person "
+"may leave it empty and name the host only."
+msgstr ""
+
+#: moderation/forms.py moderation/templates/moderation/public/legal.html
+msgid "Director of publication"
+msgstr ""
+
+#: moderation/forms.py moderation/templates/moderation/public/legal.html
+msgid "Host"
+msgstr ""
+
+#: moderation/forms.py
+msgid "Name, address and phone of the company or person hosting the server."
+msgstr ""
+
+#: moderation/forms.py moderation/templates/moderation/about_form.html
+#: moderation/templates/moderation/components/public_links.html
+#: moderation/templates/moderation/public/terms.html
+#: moviebuff/templates/moviebuff/components/footer.html
+msgid "Terms of service"
+msgstr ""
+
+#: moderation/forms.py moderation/templates/moderation/about_form.html
+#: moderation/templates/moderation/components/public_links.html
+#: moderation/templates/moderation/public/privacy.html
+#: moviebuff/templates/moviebuff/components/footer.html
+msgid "Privacy policy"
+msgstr ""
+
+#: moderation/forms.py
+msgid "Announcement"
+msgstr ""
+
+#: moderation/forms.py
+msgid "Shown from"
+msgstr ""
+
+#: moderation/forms.py
+msgid "Shown until"
+msgstr ""
+
+#: moderation/forms.py
+#, python-format
+msgid "In the server's time zone, %(zone)s."
+msgstr ""
+
+#: moderation/forms.py
+#, python-format
+msgid "In the server's time zone, %(zone)s. Empty: until it is ended."
+msgstr ""
+
+#: moderation/forms.py
+msgid "It can't end before it starts."
 msgstr ""
 
 #: moderation/models.py
@@ -2185,6 +2302,38 @@ msgstr ""
 msgid "Two-step sign-in turned off"
 msgstr ""
 
+#: moderation/models.py
+msgid "Rule added"
+msgstr ""
+
+#: moderation/models.py
+msgid "Rule changed"
+msgstr ""
+
+#: moderation/models.py
+msgid "Rule moved"
+msgstr ""
+
+#: moderation/models.py
+msgid "Rule retired"
+msgstr ""
+
+#: moderation/models.py
+msgid "About page changed"
+msgstr ""
+
+#: moderation/models.py
+msgid "Announcement published"
+msgstr ""
+
+#: moderation/models.py
+msgid "Announcement changed"
+msgstr ""
+
+#: moderation/models.py
+msgid "Announcement ended"
+msgstr ""
+
 #: moderation/sections.py moderation/templates/moderation/home.html
 msgid "Waiting"
 msgstr ""
@@ -2199,6 +2348,26 @@ msgstr ""
 #: moderation/templates/moderation/role_form.html
 #: moderation/templates/moderation/roles.html
 msgid "Roles"
+msgstr ""
+
+#: moderation/sections.py moderation/templates/moderation/public/about.html
+#: moderation/templates/moderation/rule_form.html
+#: moderation/templates/moderation/rule_retire.html
+#: moderation/templates/moderation/rules.html
+msgid "Rules"
+msgstr ""
+
+#: moderation/sections.py moderation/templates/moderation/about_form.html
+msgctxt "moderation"
+msgid "This server"
+msgstr ""
+
+#: moderation/sections.py
+#: moderation/templates/moderation/announcement_form.html
+#: moderation/templates/moderation/announcements.html
+#: moderation/templates/moderation/components/announcements.html
+#: moderation/templates/moderation/public/about.html
+msgid "Announcements"
 msgstr ""
 
 #: moderation/services/roles.py
@@ -2232,6 +2401,67 @@ msgstr ""
 
 #: moderation/services/roles.py
 msgid "That account is deactivated."
+msgstr ""
+
+#: moderation/templates/moderation/about_form.html
+msgid "About page"
+msgstr ""
+
+#: moderation/templates/moderation/about_form.html
+msgid "See the page"
+msgstr ""
+
+#: moderation/templates/moderation/about_form.html
+#: moderation/templates/moderation/public/about.html
+msgid "Contact"
+msgstr ""
+
+#: moderation/templates/moderation/about_form.html
+#: moderation/templates/moderation/components/public_links.html
+#: moderation/templates/moderation/public/legal.html
+#: moviebuff/templates/moviebuff/components/footer.html
+msgid "Legal notice"
+msgstr ""
+
+#: moderation/templates/moderation/about_form.html
+#: moderation/templates/moderation/public/privacy.html
+#: moderation/templates/moderation/public/terms.html
+#, python-format
+msgid "Last updated on %(when)s."
+msgstr ""
+
+#: moderation/templates/moderation/about_form.html
+msgid ""
+"MovieBuff's draft is in the boxes below, not saved. Fill in what is between "
+"brackets, read it through, then save."
+msgstr ""
+
+#: moderation/templates/moderation/about_form.html
+msgid "Start from MovieBuff's draft"
+msgstr ""
+
+#: moderation/templates/moderation/announcement_form.html
+msgid "Edit an announcement"
+msgstr ""
+
+#: moderation/templates/moderation/announcements.html
+msgid "Publish an announcement"
+msgstr ""
+
+#: moderation/templates/moderation/announcements.html
+msgid "Publish"
+msgstr ""
+
+#: moderation/templates/moderation/announcements.html
+msgid "All announcements"
+msgstr ""
+
+#: moderation/templates/moderation/announcements.html
+msgid "None yet."
+msgstr ""
+
+#: moderation/templates/moderation/components/announcements.html
+msgid "Close this announcement"
 msgstr ""
 
 #: moderation/templates/moderation/components/log_line.html
@@ -2287,6 +2517,55 @@ msgid ""
 "strong>."
 msgstr ""
 
+#: moderation/templates/moderation/components/log_line.html
+#, python-format
+msgid "<strong>%(by)s</strong> added the rule <strong>%(target)s</strong>."
+msgstr ""
+
+#: moderation/templates/moderation/components/log_line.html
+#, python-format
+msgid "<strong>%(by)s</strong> reworded the rule <strong>%(target)s</strong>."
+msgstr ""
+
+#: moderation/templates/moderation/components/log_line.html
+#, python-format
+msgid "<strong>%(by)s</strong> moved the rule <strong>%(target)s</strong>."
+msgstr ""
+
+#: moderation/templates/moderation/components/log_line.html
+#, python-format
+msgid "<strong>%(by)s</strong> retired the rule <strong>%(target)s</strong>."
+msgstr ""
+
+#: moderation/templates/moderation/components/log_line.html
+#, python-format
+msgid "<strong>%(by)s</strong> changed what the About page says."
+msgstr ""
+
+#: moderation/templates/moderation/components/log_line.html
+#, python-format
+msgid ""
+"<strong>%(by)s</strong> published the announcement <strong>%(target)s</"
+"strong>."
+msgstr ""
+
+#: moderation/templates/moderation/components/log_line.html
+#, python-format
+msgid ""
+"<strong>%(by)s</strong> changed the announcement <strong>%(target)s</strong>."
+msgstr ""
+
+#: moderation/templates/moderation/components/log_line.html
+#, python-format
+msgid ""
+"<strong>%(by)s</strong> ended the announcement <strong>%(target)s</strong>."
+msgstr ""
+
+#: moderation/templates/moderation/components/public_links.html
+#: moviebuff/templates/moviebuff/components/footer.html
+msgid "About"
+msgstr ""
+
 #: moderation/templates/moderation/home.html
 msgid "open report"
 msgid_plural "open reports"
@@ -2307,6 +2586,34 @@ msgstr ""
 msgid "Your role handles no queue. The tabs above are what it lets you do."
 msgstr ""
 
+#: moderation/templates/moderation/home.html
+msgid "To set up"
+msgstr ""
+
+#: moderation/templates/moderation/home.html
+msgid "The server runs without them; its public pages say they are missing."
+msgstr ""
+
+#: moderation/templates/moderation/home.html
+msgid "No rule is published."
+msgstr ""
+
+#: moderation/templates/moderation/home.html
+msgid "No contact address is published."
+msgstr ""
+
+#: moderation/templates/moderation/home.html
+msgid "The legal notice does not name the host."
+msgstr ""
+
+#: moderation/templates/moderation/home.html
+msgid "No terms of service are published."
+msgstr ""
+
+#: moderation/templates/moderation/home.html
+msgid "No privacy policy is published."
+msgstr ""
+
 #: moderation/templates/moderation/log.html
 msgid "Moderation log"
 msgstr ""
@@ -2322,6 +2629,10 @@ msgstr ""
 #: moderation/templates/moderation/log.html
 #: moviebuff/templates/moviebuff/search_results.html
 msgid "Accounts"
+msgstr ""
+
+#: moderation/templates/moderation/log.html
+msgid "Rules, About page and announcements"
 msgstr ""
 
 #: moderation/templates/moderation/log.html
@@ -2344,6 +2655,94 @@ msgstr ""
 
 #: moderation/templates/moderation/log.html
 msgid "Nothing has been done yet."
+msgstr ""
+
+#: moderation/templates/moderation/partials/announcement_rows.html
+msgid "Over"
+msgstr ""
+
+#: moderation/templates/moderation/partials/announcement_rows.html
+msgid "To come"
+msgstr ""
+
+#: moderation/templates/moderation/partials/announcement_rows.html
+msgid "Running"
+msgstr ""
+
+#: moderation/templates/moderation/partials/announcement_rows.html
+msgid "End it now"
+msgstr ""
+
+#: moderation/templates/moderation/public/about.html
+#, python-format
+msgid "About %(host)s"
+msgstr ""
+
+#: moderation/templates/moderation/public/about.html
+msgid "Write to"
+msgstr ""
+
+#: moderation/templates/moderation/public/about.html
+msgid "On this server:"
+msgstr ""
+
+#: moderation/templates/moderation/public/about.html
+msgid "Authorities:"
+msgstr ""
+
+#: moderation/templates/moderation/public/about.html
+msgid "This server has not published a contact address yet."
+msgstr ""
+
+#: moderation/templates/moderation/public/about.html
+msgid "This server has not published rules yet."
+msgstr ""
+
+#: moderation/templates/moderation/public/about.html
+msgid "How moderation works here"
+msgstr ""
+
+#: moderation/templates/moderation/public/about.html
+msgid ""
+"Anybody signed in can report an account or a post from its menu, saying what "
+"is wrong. Reports reach this server's moderators, who decide what to do by "
+"hand: no decision here is made by a machine."
+msgstr ""
+
+#: moderation/templates/moderation/public/about.html
+msgid ""
+"A report about an account on another server can also be passed on to that "
+"server's moderators, without saying who reported it."
+msgstr ""
+
+#: moderation/templates/moderation/public/about.html
+msgid ""
+"To report illegal content without an account, or to contest a decision, "
+"write to the contact address above."
+msgstr ""
+
+#: moderation/templates/moderation/public/about.html
+msgid ""
+"This server has not yet published an address where somebody without an "
+"account can report illegal content or contest a decision."
+msgstr ""
+
+#: moderation/templates/moderation/public/legal.html
+msgid "This server has not published its legal notice yet."
+msgstr ""
+
+#: moderation/templates/moderation/public/legal.html
+msgid ""
+"This server runs MovieBuff, free software under the GNU General Public "
+"License version 3."
+msgstr ""
+
+#: moderation/templates/moderation/public/privacy.html
+msgid "This server has not published a privacy policy yet."
+msgstr ""
+
+#: moderation/templates/moderation/public/terms.html
+msgid "This server has not published terms of service yet."
 msgstr ""
 
 #: moderation/templates/moderation/role_delete.html
@@ -2372,6 +2771,7 @@ msgid "Delete the role"
 msgstr ""
 
 #: moderation/templates/moderation/role_delete.html
+#: moderation/templates/moderation/rule_retire.html
 msgid "Keep it"
 msgstr ""
 
@@ -2486,6 +2886,72 @@ msgstr ""
 msgid "No role yet."
 msgstr ""
 
+#: moderation/templates/moderation/rule_form.html
+msgid "Edit a rule"
+msgstr ""
+
+#: moderation/templates/moderation/rule_form.html
+msgid "The About page and the sign-up form show the new wording at once."
+msgstr ""
+
+#: moderation/templates/moderation/rule_retire.html
+msgid "Retire this rule?"
+msgstr ""
+
+#: moderation/templates/moderation/rule_retire.html
+#: moderation/templates/moderation/rules.html
+msgid "Retire"
+msgstr ""
+
+#: moderation/templates/moderation/rule_retire.html
+msgid ""
+"It leaves the About page and the sign-up form. It is kept, retired, so that "
+"the moderation log still says what it was."
+msgstr ""
+
+#: moderation/templates/moderation/rule_retire.html
+msgid "Retire the rule"
+msgstr ""
+
+#: moderation/templates/moderation/rules.html
+#, python-format
+msgid "Move rule %(n)s up"
+msgstr ""
+
+#: moderation/templates/moderation/rules.html
+#, python-format
+msgid "Move rule %(n)s down"
+msgstr ""
+
+#: moderation/templates/moderation/rules.html
+#, python-format
+msgid "rule %(n)s"
+msgstr ""
+
+#: moderation/templates/moderation/rules.html
+msgid "No rule yet. The About page says so until one is added."
+msgstr ""
+
+#: moderation/templates/moderation/rules.html
+msgid "Add a rule"
+msgstr ""
+
+#: moderation/templates/moderation/rules.html
+msgid "Add the rule"
+msgstr ""
+
+#: moderation/views/announcements.py
+msgid "Announcement published."
+msgstr ""
+
+#: moderation/views/announcements.py
+msgid "Announcement saved."
+msgstr ""
+
+#: moderation/views/announcements.py
+msgid "Announcement ended."
+msgstr ""
+
 #: moderation/views/log.py
 #, python-format
 msgid "Name: %(old)s → %(new)s"
@@ -2522,6 +2988,21 @@ msgid "Held by: %(list)s"
 msgstr ""
 
 #: moderation/views/log.py
+#, python-format
+msgid "Before: %(text)s"
+msgstr ""
+
+#: moderation/views/log.py
+#, python-format
+msgid "Now number %(position)s"
+msgstr ""
+
+#: moderation/views/log.py
+#, python-format
+msgid "Changed: %(list)s"
+msgstr ""
+
+#: moderation/views/log.py
 msgid "somebody"
 msgstr ""
 
@@ -2555,6 +3036,22 @@ msgstr ""
 #: moderation/views/roles.py
 #, python-format
 msgid "@%(name)s no longer holds the role %(role)s."
+msgstr ""
+
+#: moderation/views/server.py
+msgid "Rule added."
+msgstr ""
+
+#: moderation/views/server.py
+msgid "Rule saved."
+msgstr ""
+
+#: moderation/views/server.py
+msgid "Rule retired."
+msgstr ""
+
+#: moderation/views/server.py
+msgid "About page saved."
 msgstr ""
 
 #: moviebuff/calendar.py

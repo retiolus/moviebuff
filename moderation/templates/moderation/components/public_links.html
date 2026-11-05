@@ -1,0 +1,9 @@
+{% load i18n %}{% comment %}The pages a reader of one of them may want next.{% endcomment %}
+<nav class="mt-5 small" aria-label="{% translate 'About this server' %}">
+  <ul class="list-inline mb-0">
+    <li class="list-inline-item"><a href="{% url 'about' %}">{% translate "About" %}</a></li>
+    <li class="list-inline-item"><a href="{% url 'about_terms' %}">{% translate "Terms of service" %}</a></li>
+    <li class="list-inline-item"><a href="{% url 'about_privacy' %}">{% translate "Privacy policy" %}</a></li>
+    <li class="list-inline-item"><a href="{% url 'about_legal' %}">{% translate "Legal notice" %}</a></li>
+  </ul>
+</nav>

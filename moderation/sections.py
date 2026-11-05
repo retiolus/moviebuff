@@ -17,6 +17,21 @@ SECTIONS = [
         Capability.VIEW_AUDIT_LOG,
     ),
     ("roles", _("Roles"), "moderation_roles", "bi-person-badge", Capability.MANAGE_ROLES),
+    ("rules", _("Rules"), "moderation_rules", "bi-list-ol", Capability.MANAGE_RULES),
+    (
+        "about",
+        pgettext_lazy("moderation", "This server"),
+        "moderation_about",
+        "bi-info-circle",
+        Capability.MANAGE_RULES,
+    ),
+    (
+        "announcements",
+        _("Announcements"),
+        "moderation_announcements",
+        "bi-megaphone",
+        Capability.MANAGE_ANNOUNCEMENTS,
+    ),
 ]
 
 

@@ -75,6 +75,9 @@ and without it the page stays light.{% endcomment %}{% with appearance=user.user
     {% block breadcrumb %}{% endblock %}
 
     <main id="main" class="container app-main">
+        {% comment %}Emptied by the error pages, which must draw even when the
+        database they would read announcements from is what failed.{% endcomment %}
+        {% block announcements %}{% if ANNOUNCEMENTS %}{% include 'moderation/components/announcements.html' %}{% endif %}{% endblock %}
         {% block content %}{% endblock %}
     </main>
 

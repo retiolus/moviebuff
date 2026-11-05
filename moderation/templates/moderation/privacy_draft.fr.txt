@@ -1,0 +1,45 @@
+{% comment %}Le brouillon de politique de confidentialité de MovieBuff, en français ; voir privacy_draft.en.txt.{% endcomment %}Responsable
+Ce serveur est géré par [nom de la personne ou de l'organisation], joignable à [adresse de contact]. Il est hébergé par [nom et adresse de l'hébergeur].
+
+Ce qui est conservé à votre sujet, pourquoi, et sur quelle base
+- Votre compte : votre nom d'utilisateur, votre adresse e-mail, votre mot de passe (sous une forme qui ne permet pas de le relire), ce que vous écrivez sur votre profil, vos réglages de langue, de pays et d'apparence, et la date à laquelle vous avez accepté les règles et les conditions. C'est ce qui vous permet de vous connecter et ce que les autres voient de vous. Base : le contrat que vous avez accepté en vous inscrivant.
+- Ce que vous enregistrez et partagez : visionnages, notes, critiques, listes à voir, listes, abonnements, mentions j'aime, partages, réponses, et les notifications qu'ils suscitent, chacun avec la visibilité que vous avez choisie. C'est le service lui-même. Base : le contrat.
+- Si vous activez la connexion en deux étapes : le secret que votre application d'authentification partage avec ce serveur, vos codes de secours non utilisés, et l'heure de chaque code erroné de l'application. Base : l'intérêt légitime de protéger votre compte.
+- Si vous activez les notifications sur un appareil : l'adresse que le service de notifications de votre navigateur lui a donnée, les clés qui chiffrent ce qui y est envoyé, et la description que le navigateur donne de lui-même. Base : le contrat.
+- Si vous connectez un serveur multimédia : son adresse, et les messages bruts qu'il envoie à ce serveur, seulement les plus récents. Si vous importez un historique : chaque ligne du fichier (titres, notes, critiques, dates) jusqu'à ce que vous écartiez l'import. Base : le contrat.
+- Les signalements que vous faites ou qui vous visent, et le journal de modération de ce qu'a fait l'équipe. Base : l'intérêt légitime de garder ce serveur vivable, et les obligations légales d'un hébergeur.
+
+Ce qui quitte ce serveur
+- Ce que vous publiez et répondez est envoyé aux serveurs des comptes auxquels c'est adressé, dans toutes les visibilités sauf celle réservée à vous seul ; une réponse réservée aux comptes qu'elle mentionne part vers leurs serveurs. Vos mentions j'aime, abonnements et blocages partent vers le serveur du compte concerné. Un partage est public : il part vers les serveurs de vos abonnés et vers celui de l'auteur de la publication, tout comme son retrait. Votre profil public est servi à tout serveur qui le demande, et chacune de ses modifications est envoyée aux serveurs de vos abonnés. Quand vous supprimez quelque chose, ces serveurs sont priés de supprimer leur copie ; ce serveur ne peut pas les y obliger.
+- Quand un signalement visant un compte d'un autre serveur lui est transmis, ce serveur reçoit le compte, les publications et le commentaire que vous avez écrit, envoyés au nom de ce serveur, jamais au vôtre.
+- Les pages affichent des images venant de TMDB (image.tmdb.org, aux États-Unis), de Gravatar (Automattic, aux États-Unis) et d'autres serveurs du Fediverse : votre navigateur les y télécharge, ce qui leur donne votre adresse. Si vous indiquez un nom Gravatar, ce serveur demande à Gravatar l'image correspondant à ce nom.
+- Si vous activez les notifications sur un appareil, elles passent par le service de notifications de votre navigateur (Google, Apple, Mozilla ou un autre), qui peut se trouver hors de l'Union européenne.
+Les autres serveurs du Fediverse peuvent se trouver partout dans le monde ; une fois quelque chose envoyé, ce sont leurs propres règles qui s'appliquent.
+
+Durées de conservation
+- Votre compte et ce que vous avez publié : jusqu'à ce que vous le supprimiez, ou que votre compte soit effacé. Une notification : jusqu'au retrait de ce qu'elle concerne, ou jusqu'à l'effacement de votre compte.
+- Un appareil de notification : jusqu'à ce que vous y désactiviez les notifications, que son service de notifications l'abandonne, ou que votre compte soit effacé.
+- Les messages d'un serveur multimédia : seuls les plus récents sont gardés, et tous partent avec la connexion.
+- Un import : jusqu'à ce que vous l'écartiez.
+- Une demande d'inscription restée sans réponse : 30 jours.
+- Les codes erronés de la connexion en deux étapes : une journée, effacés dans l'heure qui suit.
+- Les signalements : [jusqu'à ce que l'équipe les supprime].
+- Le journal de modération : trois ans, après quoi qui a fait quoi à qui est effacé ; seuls restent l'acte et sa date.
+- Le journal du service lui-même, qui nomme des comptes et les publications concernées : [durée de conservation du journal système].
+- Les journaux d'accès du serveur web : [durée, si le serveur web les conserve].
+Ce serveur ne conserve aucune adresse IP avec votre compte. Pour limiter les abus, il compte les requêtes par adresse pendant au plus une heure, dans un compteur que le serveur efface dans l'heure suivante.
+
+Cookies et stockage sur votre appareil
+- Un cookie de session pendant la connexion et tant que vous êtes connecté ; une session prend fin deux semaines après la connexion, ou à la déconnexion, et les sessions terminées sont effacées chaque nuit.
+- Un cookie qui porte le court message de confirmation ou d'erreur affiché après une action, effacé dès qu'il est affiché ou à la fermeture du navigateur.
+- Un cookie qui protège les formulaires que vous envoyez contre la falsification, gardé un an.
+- Un cookie qui retient votre langue, pendant un an.
+- Si vous fermez une annonce sans être connecté, un cookie qui retient lesquelles, pendant 30 jours.
+- Dans votre navigateur, que vous installiez l'application ou non : des copies des pages consultées, pour la lecture hors ligne, que la connexion et la déconnexion effacent ; les fichiers du site et jusqu'à 120 images, gardés pour charger plus vite, que la déconnexion n'efface pas ; et, si vous avez écarté la proposition d'installer l'application, la date à laquelle vous l'avez fait.
+Tous sont nécessaires au fonctionnement du site. Il n'y a ni publicité ni mesure d'audience.
+
+Vos droits
+Vous pouvez consulter et modifier la plupart de ces informations à tout moment dans vos paramètres. Vous pouvez aussi demander une copie de vos données dans un format réutilisable, leur rectification ou leur effacement, la limitation de leur usage, ou vous opposer à leur usage, en écrivant à [adresse de contact]. Vous pouvez saisir l'autorité de protection des données — en France, la CNIL (www.cnil.fr).
+
+Modifications
+Cette politique est datée en haut de la page. [Comment vous prévenez les membres quand elle change.]

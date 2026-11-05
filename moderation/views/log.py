@@ -5,6 +5,7 @@ from django.utils.translation import gettext as _
 from moviebuff.pagination import page_of, paged_render
 
 from ..access import staff_required
+from ..forms import InstanceForm
 from ..models import Capability, ModerationAction
 from ..sections import sections_for
 from ..selectors import LOG_GROUPS, log_lines
@@ -59,6 +60,20 @@ def _changes(line: ModerationAction) -> list[str]:
     elif line.kind == ModerationAction.Kind.ROLE_DELETED and data.get("holders"):
         said.append(
             _("Held by: %(list)s") % {"list": ", ".join(f"@{name}" for name in data["holders"])}
+        )
+    elif line.kind == ModerationAction.Kind.RULE_CHANGED and data.get("before"):
+        said.append(_("Before: %(text)s") % {"text": data["before"]})
+    elif line.kind == ModerationAction.Kind.RULE_MOVED and "to" in data:
+        said.append(_("Now number %(position)s") % {"position": data["to"]})
+    elif line.kind == ModerationAction.Kind.INSTANCE_CHANGED and data.get("fields"):
+        labels = InstanceForm.base_fields
+        said.append(
+            _("Changed: %(list)s")
+            % {
+                "list": ", ".join(
+                    str(labels[name].label) if name in labels else name for name in data["fields"]
+                )
+            }
         )
     return said
 

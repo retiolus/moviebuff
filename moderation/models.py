@@ -10,7 +10,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
-from django.db.models import Q
+from django.db.models import F, Q
 from django.db.models.functions import Lower
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
@@ -102,6 +102,122 @@ class StaffMember(models.Model):
         return f"{self.user} ({self.role})"
 
 
+class ServerRule(models.Model):
+    """One of this server's rules, shown on the About page and at sign-up.
+
+    Retired rather than deleted, so that the log's account of it still reads.
+    """
+
+    position = models.PositiveSmallIntegerField(default=0)
+    text = models.CharField(max_length=300)
+    hint = models.TextField(max_length=1000, blank=True)
+    retired_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["position", "pk"]
+        constraints = [
+            models.CheckConstraint(condition=~Q(text=""), name="moderation_rule_has_a_text"),
+        ]
+
+    def __str__(self):
+        return self.text or f"#{self.pk}"
+
+
+class InstanceInfo(models.Model):
+    """What this server says about itself: who runs it, how to reach them, its terms.
+
+    One row. Every field may stay empty: a page then says nothing, or says that
+    nothing was published, and the server runs as it would anyway. Written once,
+    in whatever language the server speaks: the catalogues translate the pages
+    around it, never what the staff writes.
+    """
+
+    description = models.TextField(blank=True)
+    contact_email = models.EmailField(blank=True)
+    authorities_email = models.EmailField(blank=True)
+    contact_username = models.CharField(max_length=150, blank=True)
+    publisher = models.TextField(blank=True)
+    publication_director = models.CharField(max_length=200, blank=True)
+    host = models.TextField(blank=True)
+    terms = models.TextField(blank=True)
+    terms_updated_on = models.DateField(null=True, blank=True)
+    privacy = models.TextField(blank=True)
+    privacy_updated_on = models.DateField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=Q(pk=1), name="moderation_instance_info_is_one"),
+        ]
+
+    def __str__(self):
+        return "instance"
+
+
+class Announcement(models.Model):
+    """A word from the staff, shown at the top of every page while it runs."""
+
+    text = models.TextField(max_length=1000)
+    starts_at = models.DateTimeField(default=timezone.now)
+    ends_at = models.DateTimeField(null=True, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="announcements_made",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-starts_at", "-pk"]
+        constraints = [
+            models.CheckConstraint(
+                condition=~Q(text=""), name="moderation_announcement_has_a_text"
+            ),
+            # Equal is an announcement ended before it began: shown to nobody.
+            models.CheckConstraint(
+                condition=Q(ends_at__isnull=True) | Q(ends_at__gte=F("starts_at")),
+                name="moderation_announcement_ends_after_it_starts",
+            ),
+        ]
+
+    def __str__(self):
+        return self.text[:60]
+
+    def is_over(self, now=None) -> bool:
+        """Say whether it will never show again: its end has passed, or came before it began."""
+        if self.ends_at is None:
+            return False
+        return self.ends_at <= (now or timezone.now()) or self.ends_at <= self.starts_at
+
+
+class AnnouncementDismissal(models.Model):
+    """A member who closed an announcement, so that none of their devices shows it again."""
+
+    announcement = models.ForeignKey(
+        Announcement, on_delete=models.CASCADE, related_name="dismissals"
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="announcement_dismissals"
+    )
+    dismissed_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-dismissed_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["announcement", "user"], name="moderation_dismissed_once"
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.user} closed #{self.announcement_id}"
+
+
 class ActionKind(models.TextChoices):
     ROLE_CREATED = "role.created", _("Role created")
     ROLE_CHANGED = "role.changed", _("Role changed")
@@ -109,6 +225,14 @@ class ActionKind(models.TextChoices):
     ROLE_GRANTED = "role.granted", _("Role given")
     ROLE_REVOKED = "role.revoked", _("Role taken away")
     TWO_FACTOR_OFF = "account.two_factor_off", _("Two-step sign-in turned off")
+    RULE_CREATED = "rule.created", _("Rule added")
+    RULE_CHANGED = "rule.changed", _("Rule changed")
+    RULE_MOVED = "rule.moved", _("Rule moved")
+    RULE_RETIRED = "rule.retired", _("Rule retired")
+    INSTANCE_CHANGED = "instance.changed", _("About page changed")
+    ANNOUNCEMENT_PUBLISHED = "announcement.published", _("Announcement published")
+    ANNOUNCEMENT_CHANGED = "announcement.changed", _("Announcement changed")
+    ANNOUNCEMENT_ENDED = "announcement.ended", _("Announcement ended")
 
 
 class ModerationAction(models.Model):

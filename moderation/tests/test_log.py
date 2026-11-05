@@ -108,6 +108,49 @@ class LogPageTests(TestCase):
         self.assertNotContains(rest, "<h1")
 
 
+class EveryKindReadsTests(TestCase):
+    """Each kind of line has its sentence: a kind added without one shows an empty line."""
+
+    def test_every_kind_of_line_says_something(self):
+        reader = staff("reader", a_role("Readers", 60, Capability.VIEW_AUDIT_LOG))
+        self.client.force_login(reader)
+
+        for kind in ModerationAction.Kind.values:
+            with self.subTest(kind=kind):
+                ModerationAction.objects.all().delete()
+                record(by=reader, kind=kind, target_label="Target")
+
+                page = self.client.get(reverse("moderation_log")).content.decode()
+
+                sentence = page.split('<li class="mod-log-line">', 1)[1].split("</li>", 1)[0]
+                said = sentence.split('<p class="mb-0">', 1)[1].split("</p>", 1)[0]
+                self.assertIn("<strong>", said)
+
+    def test_a_rule_reworded_and_the_about_page_changed_are_spelled_out(self):
+        reader = staff("reader", a_role("Readers", 60, Capability.VIEW_AUDIT_LOG))
+        self.client.force_login(reader)
+        record(
+            by=reader,
+            kind=ModerationAction.Kind.RULE_CHANGED,
+            target_label="Be kind",
+            data={"before": "Be nice"},
+        )
+        record(
+            by=reader,
+            kind=ModerationAction.Kind.INSTANCE_CHANGED,
+            target_label="about",
+            data={"fields": ["contact_email", "terms"]},
+        )
+
+        page = self.client.get(reverse("moderation_log") + "?group=server")
+
+        self.assertContains(
+            page, "<strong>@reader</strong> reworded the rule <strong>Be kind</strong>.", html=True
+        )
+        self.assertContains(page, "Before: Be nice")
+        self.assertContains(page, "Changed: Contact address, Terms of service")
+
+
 class RetentionTests(TestCase):
     def setUp(self):
         self.boss = a_role_manager()

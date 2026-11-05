@@ -25,6 +25,22 @@ its target is gone; once its retention has passed it has neither, and says so.{%
         {% blocktranslate trimmed %}Two-step sign-in was turned off for <strong>{{ target }}</strong>, from the server's command line.{% endblocktranslate %}
     {% elif line.kind == "account.two_factor_off" %}
         {% blocktranslate trimmed %}<strong>{{ by }}</strong> turned off two-step sign-in for <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "rule.created" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> added the rule <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "rule.changed" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> reworded the rule <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "rule.moved" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> moved the rule <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "rule.retired" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> retired the rule <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "instance.changed" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> changed what the About page says.{% endblocktranslate %}
+    {% elif line.kind == "announcement.published" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> published the announcement <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "announcement.changed" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> changed the announcement <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "announcement.ended" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> ended the announcement <strong>{{ target }}</strong>.{% endblocktranslate %}
     {% endif %}
     {% endwith %}
     </p>

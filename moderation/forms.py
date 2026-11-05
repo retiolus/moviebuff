@@ -1,5 +1,6 @@
 from django import forms
 from django.core.validators import MaxValueValidator
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from .access import capabilities_of, position_of
@@ -95,3 +96,107 @@ class GrantForm(forms.Form):
         if member is None:
             raise forms.ValidationError(_("Nobody on this server goes by that name."))
         return member
+
+
+def _text(label, *, max_length=None, rows=None, help_text="") -> forms.CharField:
+    widget = (
+        forms.Textarea(attrs={"class": "form-control", "rows": rows})
+        if rows
+        else forms.TextInput(attrs={"class": "form-control"})
+    )
+    return forms.CharField(
+        label=label, max_length=max_length, required=False, widget=widget, help_text=help_text
+    )
+
+
+class RuleForm(forms.Form):
+    text = forms.CharField(
+        label=_("Rule"), max_length=300, widget=forms.TextInput(attrs={"class": "form-control"})
+    )
+    hint = _text(
+        _("What it means"),
+        max_length=1000,
+        rows=2,
+        help_text=_("Optional. Shown under the rule on the About page."),
+    )
+
+
+class InstanceForm(forms.Form):
+    description = _text(_("About this server"), rows=4)
+    contact_email = forms.EmailField(
+        label=_("Contact address"),
+        required=False,
+        widget=forms.EmailInput(attrs={"class": "form-control"}),
+        help_text=_(
+            "Where members and anyone else can write, reports of illegal content included."
+        ),
+    )
+    authorities_email = forms.EmailField(
+        label=_("Address for the authorities"),
+        required=False,
+        widget=forms.EmailInput(attrs={"class": "form-control"}),
+        help_text=_("Where the authorities write. Leave empty to use the contact address."),
+    )
+    contact_username = _text(
+        _("Account to contact here"),
+        max_length=150,
+        help_text=_("A member of this server, without the @. Optional."),
+    )
+    publisher = _text(
+        _("Publisher"),
+        rows=3,
+        help_text=_(
+            "Name, address and phone of whoever publishes this server. A private person "
+            "may leave it empty and name the host only."
+        ),
+    )
+    publication_director = _text(_("Director of publication"), max_length=200)
+    host = _text(
+        _("Host"),
+        rows=3,
+        help_text=_("Name, address and phone of the company or person hosting the server."),
+    )
+    terms = _text(_("Terms of service"), rows=10)
+    privacy = _text(_("Privacy policy"), rows=14)
+
+
+DATETIME_INPUT = "%Y-%m-%dT%H:%M"
+
+
+def _when(label, *, required, help_text="") -> forms.DateTimeField:
+    return forms.DateTimeField(
+        label=label,
+        required=required,
+        input_formats=[DATETIME_INPUT],
+        help_text=help_text,
+        widget=forms.DateTimeInput(
+            attrs={"class": "form-control", "type": "datetime-local"}, format=DATETIME_INPUT
+        ),
+    )
+
+
+class AnnouncementForm(forms.Form):
+    text = forms.CharField(
+        label=_("Announcement"),
+        max_length=1000,
+        widget=forms.Textarea(attrs={"class": "form-control", "rows": 3}),
+    )
+    starts_at = _when(_("Shown from"), required=True)
+    ends_at = _when(_("Shown until"), required=False)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        zone = timezone.get_current_timezone_name()
+        self.fields["starts_at"].help_text = _("In the server's time zone, %(zone)s.") % {
+            "zone": zone
+        }
+        self.fields["ends_at"].help_text = _(
+            "In the server's time zone, %(zone)s. Empty: until it is ended."
+        ) % {"zone": zone}
+
+    def clean(self):
+        cleaned = super().clean()
+        starts, ends = cleaned.get("starts_at"), cleaned.get("ends_at")
+        if starts and ends and ends < starts:
+            self.add_error("ends_at", _("It can't end before it starts."))
+        return cleaned

@@ -1,12 +1,19 @@
 from django.utils.functional import SimpleLazyObject
 
 from .sections import may_enter
+from .selectors import active_rules, announcements_for
 
 
 def moderation(request):
-    """Tell the bar whether the reader has a page to open here, read only if it asks.
+    """Give every page what it may draw of the moderation area, each read only if asked.
 
-    Holding a capability whose page does not exist yet is not a way in: the link
-    would lead to a refusal.
+    ``MODERATION``: whether the reader has a page to open there; holding a
+    capability whose page does not exist yet is not a way in. ``ANNOUNCEMENTS``:
+    the running ones the reader has not closed. ``SERVER_RULES``: the rules, for
+    the sign-up form.
     """
-    return {"MODERATION": SimpleLazyObject(lambda: may_enter(request.user))}
+    return {
+        "MODERATION": SimpleLazyObject(lambda: may_enter(request.user)),
+        "ANNOUNCEMENTS": SimpleLazyObject(lambda: announcements_for(request)),
+        "SERVER_RULES": SimpleLazyObject(lambda: list(active_rules())),
+    }
