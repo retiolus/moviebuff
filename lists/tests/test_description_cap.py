@@ -2,7 +2,7 @@
 
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from fedi.utils_actor import ensure_activitypub_identity
@@ -14,6 +14,7 @@ from lists.models import (
     Role,
     Visibility,
 )
+from lists.selectors import list_header
 from lists.services import list_create, list_update
 from movies.models import Movie
 
@@ -129,3 +130,23 @@ class DescriptionCapTests(TestCase):
         self.assertEqual(
             (self.lst.title, self.lst.description), ("Studio Ghibli", old[:DESCRIPTION_MAX_LENGTH])
         )
+
+    @override_settings(
+        ACTIVITYPUB_ENABLED=True,
+        ACTIVITYPUB_DOMAIN="https://example.com",
+        ROOT_URLCONF="moviebuff.urls",
+    )
+    def test_an_old_description_over_the_cap_is_cut_on_the_wire(self):
+        # As a row written before the cap, typed in a browser that sends CRLF.
+        old = "  " + "line\r\n" * DESCRIPTION_MAX_LENGTH
+        List.objects.filter(pk=self.lst.pk).update(description=old)
+        self.lst.refresh_from_db()
+        sent = ("line\n" * DESCRIPTION_MAX_LENGTH).strip()[:DESCRIPTION_MAX_LENGTH]
+
+        shelf = self.client.get(
+            reverse("list_detail", args=[self.lst.pk]), HTTP_ACCEPT="application/activity+json"
+        ).json()
+
+        self.assertEqual(list_header(self.lst).description, sent)
+        self.assertEqual(shelf["content"], sent)
+        self.assertEqual(len(shelf["content"]), DESCRIPTION_MAX_LENGTH)

@@ -5,16 +5,28 @@ picker on a film cannot disagree about what somebody is allowed to see.
 """
 
 from django.db.models import Count, Exists, OuterRef, Prefetch, Q, QuerySet
+from django.urls import reverse
+from django.utils.text import normalize_newlines
 
 from fedi.models import FediFollowing, out_of_sight
 from fedi.services.blocks import kept_apart
+from fedi.services.list_notes import ListedWork, ListHeader
+from fedi.utils import absolute_url
 from moviebuff.shelves import movie_card, show_card, show_length
 from moviebuff.visibility import follows
 from movies.models import Movie
 from movies.selectors import watched_movies
 from tv.selectors import episode_totals, member_ratings, watched_shows, watching_shows
 
-from .models import OPEN_VISIBILITIES, List, ListEntry, ListMember, Role, Visibility
+from .models import (
+    DESCRIPTION_MAX_LENGTH,
+    OPEN_VISIBILITIES,
+    List,
+    ListEntry,
+    ListMember,
+    Role,
+    Visibility,
+)
 
 OWNER = "owner"
 
@@ -200,3 +212,40 @@ def list_cards(lst: List, reader) -> list[dict]:
         card.update(entry=entry, rank=rank, seen=seen.get(key))
         cards.append(card)
     return cards
+
+
+def list_header(lst: List) -> ListHeader:
+    """Return what ``lst`` says about itself, as the post it is published in carries it.
+
+    A description written before the cap is cut to it here, so what goes out
+    always fits whatever the row holds.
+    """
+    return ListHeader(
+        url=absolute_url(lst.get_absolute_url()),
+        items_url=absolute_url(reverse("list_items", args=[lst.pk])),
+        title=lst.title,
+        description=normalize_newlines(lst.description).strip()[:DESCRIPTION_MAX_LENGTH],
+        visibility=lst.visibility,
+        created_at=lst.created_at,
+        updated_at=lst.updated_at,
+    )
+
+
+def listed_works(lst: List, *, start: int = 0, stop: int | None = None) -> list[ListedWork]:
+    """Return the titles of ``lst`` from ``start`` to ``stop``, in the order its editors chose.
+
+    Each is named by the address its catalogue document is served at, which the
+    ids alone spell: nothing is joined.
+    """
+    rows = lst.entries.order_by("position", "pk").values_list("movie_id", "show_id", "note")
+    return [
+        ListedWork(
+            url=absolute_url(
+                reverse("movie_details", args=[movie_id])
+                if movie_id
+                else reverse("tv_show", args=[show_id])
+            ),
+            note=normalize_newlines(note).strip(),
+        )
+        for movie_id, show_id, note in rows[start:stop]
+    ]

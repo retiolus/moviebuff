@@ -20,9 +20,11 @@ from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
 from fedi.services.list_notes import INLINE_BUDGET_BYTES, ListedWork, ListHeader, write_list_note
+from fedi.tests.fakes import APeer
 from fedi.tests.neodb import mirrored, neodb_would_mirror
-from fedi.utils import absolute_url, wire_body
+from fedi.utils import wire_body
 from lists.models import List
+from lists.selectors import listed_works
 from lists.services import entry_add, list_create, list_update
 from movies.models import Movie
 from tv.models import TvShow
@@ -207,14 +209,12 @@ class NeoDBReadsAListPostTests(TestCase):
         show_tmdb.return_value.get_tv_details.side_effect = requests.ConnectionError
         movie = Movie.objects.create(tmdb_id=603, title="The Matrix", overview="")
         show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
-        works = [
-            ListedWork(url=absolute_url(reverse("movie_details", args=[movie.id])), note=""),
-            ListedWork(url=absolute_url(reverse("tv_show", args=[show.id])), note=""),
-        ]
-        act, _ = self.publish(self.header(visibility="followers"), works)
+        lst = list_create(
+            owner=self.user, title="Two", visibility="public", first_work=movie, by=self.user
+        )
+        entry_add(lst=lst, work=show, by=self.user)
 
-        for item in act.payload["object"]["relatedWith"][0]["orderedItems"]:
-            url = item["withRegardTo"]
+        for url in (work.url for work in listed_works(lst)):
             with self.subTest(url):
                 # FediverseInstance.get_json_from_url: a plain GET, this one header.
                 response = self.client.get(urlparse(url).path, HTTP_ACCEPT=AS2)
@@ -241,3 +241,33 @@ class NeoDBReadsAListPostTests(TestCase):
                 self.assertEqual(response.status_code, 200)
         movie_tmdb.assert_not_called()
         show_tmdb.assert_not_called()
+
+    def test_the_items_pages_read_as_raw_json_need_no_context_and_no_redirect(self):
+        # NeoDB walks a list's titles as plain JSON (fetch_remote_list_members), signed
+        # as its own instance actor, whose key we do not hold, and follows no redirect.
+        neodb = APeer("https://neodb.example/actor")
+        movie = Movie.objects.create(tmdb_id=603, title="The Matrix", overview="")
+        show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
+        lst = list_create(
+            owner=self.user, title="Two", visibility="public", first_work=movie, by=self.user
+        )
+        entry_add(lst=lst, work=show, by=self.user)
+
+        def walk(url):
+            parts = urlparse(url)
+            path = f"{parts.path}?{parts.query}" if parts.query else parts.path
+            response = self.client.get(path, **neodb.signs(path))
+            self.assertEqual(response.status_code, 200, path)
+            return response.json()
+
+        shelf = walk(reverse("list_detail", args=[lst.pk]))
+        page = walk(shelf["first"])
+        collection = walk(page["partOf"])
+
+        self.assertIsInstance(collection["first"], str)
+        self.assertEqual(walk(collection["first"]), page)
+        self.assertIsInstance(page["orderedItems"], list)
+        self.assertEqual(
+            [(item.get("type"), item.get("withRegardTo")) for item in page["orderedItems"]],
+            [("ShelfItem", work.url) for work in listed_works(lst)],
+        )

@@ -21,6 +21,8 @@ Specifications: [ActivityPub](https://www.w3.org/TR/activitypub/),
 | `/actor`, `/actor/outbox` | the server's own actor, an `Application` named after the domain, that signs every fetch made for nobody in particular, and its outbox, always empty; always JSON |
 | `/notes/<uuid>` | a note, and `/likes`, `/shares`, `/replies` beside it (§5.7, §5.8) |
 | `/movies/details/<id>/`, `/tv/show/<id>/`… | a title, as a page or as an object |
+| `/lists/<id>/` | a list, as a page or as its `Shelf` |
+| `/lists/<id>/items` | its titles, an `OrderedCollection` of `ShelfItem`s, 100 a page (`?page=N`); a browser is sent to the list's page |
 
 Every one of them but `/actor` and its outbox answers a browser with a page and an
 ActivityStreams `Accept` with JSON. The actor document is built in one place (`fedi/actors/document.py`),
@@ -278,7 +280,11 @@ no-store`. A GET whose answer depends on its signature — a closed post, the
 outbox — is held to `FEDI_SIGNED_GET_RATELIMIT` a minute per address, the one
 `TRUSTED_PROXIES` makes out (`429` with `Retry-After`); a public object, a shelf
 and a follow collection are read without one and never counted, so a refusal
-there costs no budget a `429` could betray. A key is held only when it is filed under its owner's own address
+there costs no budget a `429` could betray. A list's address and its titles are
+the exception: they answer by the list's visibility as it stands, and every
+signed read of them is counted whatever the list is, public or missing included,
+because list ids are numbered in sequence and a `429` owed to some lists alone
+would say which ones are for followers. A key is held only when it is filed under its owner's own address
 (`…/users/bob#main-key` or `…/users/bob/main-key`), so naming somebody else's
 key takes it over from nobody.
 

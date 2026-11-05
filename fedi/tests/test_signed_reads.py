@@ -140,6 +140,11 @@ class ReadingByASignedGetTests(TestCase):
         self.assertEqual(self.get("/users/alice/outbox?page=0").status_code, 404)
         self.assertEqual(self.get("/users/alice/followers?page=-1").status_code, 404)
 
+    def test_there_is_no_page_past_what_a_database_counts(self):
+        for asked in (str(2**63 - 1), "9" * 30):
+            with self.subTest(page=asked):
+                self.assertEqual(self.get(f"/users/alice/outbox?page={asked}").status_code, 404)
+
     def test_a_follower_reads_the_note_and_no_cache_may_keep_it(self):
         note = self.get(self.note_path(self.kept), BOB)
 

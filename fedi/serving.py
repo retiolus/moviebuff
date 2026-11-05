@@ -21,6 +21,10 @@ from fedi.services.blocks import reads_nothing_of
 from moviebuff.throttle import WINDOW, client_address, within_budget
 from moviebuff.visibility import may_fetch_ours
 
+# Beyond it, a page's offset would overflow the 64-bit integer a database counts rows
+# in, whatever a page holds below four billion items, and the query would fail.
+LAST_PAGE = 2**31
+
 
 def page_number(asked: str) -> int:
     """Return the collection page asked for, or answer that there is no such page."""
@@ -28,7 +32,7 @@ def page_number(asked: str) -> int:
         page = int(asked)
     except ValueError:
         raise Http404 from None
-    if page < 1:
+    if not 1 <= page <= LAST_PAGE:
         raise Http404
     return page
 

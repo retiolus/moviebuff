@@ -11,11 +11,14 @@ from django.core.exceptions import PermissionDenied
 from django.http import Http404, QueryDict
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils.cache import patch_vary_headers
 from django.utils.html import escape, format_html
 from django.utils.safestring import SafeString, mark_safe
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
+from fedi.serving import signed_reads_budgeted
+from fedi.utils import wants_activitypub
 from moviebuff.pagination import page_of, paged_render
 from moviebuff.shelves import LIST, POSITION, read_shelf
 from movies.models import Movie
@@ -44,6 +47,7 @@ from .services import (
     member_remove,
     member_share,
 )
+from .views_activitypub import list_as_activitystreams
 
 # Rows, not posters: a row is a line tall, and a list read in order is read
 # best without being cut every dozen entries.
@@ -102,7 +106,11 @@ def _back_to_entry(request, entry: ListEntry):
     return redirect(f"{url}{query}#entry-{entry.pk}")
 
 
+@signed_reads_budgeted
 def list_detail(request, list_id):
+    # Before _list_for, whose rule asks who is signed in here: another server is nobody here.
+    if wants_activitypub(request):
+        return list_as_activitystreams(request, list_id)
     lst = _list_for(request, list_id)
     cards, shelf = read_shelf(request, LIST, list_cards(lst, request.user))
     page_obj, next_page_url = page_of(request, cards, ENTRIES_PER_PAGE)
@@ -128,6 +136,8 @@ def list_detail(request, list_id):
             "next_page_url": next_page_url,
         },
     )
+    # One address, two answers: no cache may hand a reader the one written for a server.
+    patch_vary_headers(response, ["Accept"])
     # Unlisted promises to keep a list out of discovery, and the rest are not for
     # crawlers either: list ids are numbered in sequence, so counting through them
     # is easy.
