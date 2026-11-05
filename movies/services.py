@@ -55,8 +55,14 @@ CATALOGUE_TTL = 24 * 60 * 60
 # the only place TMDB says when a film reached streaming or disc, and where a
 # subscription carries it. Neither costs a request of its own.
 # The translations too, so a page can show a title and its summary in the
-# language of whoever reads it (moviebuff.catalogue_language).
-DETAIL_SECTIONS = "release_dates,watch/providers,translations"
+# language of whoever reads it (moviebuff.catalogue_language), and the credits,
+# which the people app keeps (see :data:`movie_read`).
+DETAIL_SECTIONS = "release_dates,watch/providers,translations,credits"
+
+# Sent once a film has been read from TMDB, with ``movie`` and the ``payload``
+# as TMDB answered it: what another app keeps of that answer, it keeps from here.
+# For the apps this one cannot import without importing itself back.
+movie_read = Signal()
 
 
 def remember_external_id(movie, provider, value, *, source=SOURCE_PEER):
@@ -313,6 +319,7 @@ def refresh_movie(movie, *, connector=None, force=False):
     countries = served_countries()
     store_releases(movie, data.get("release_dates"), countries)
     store_providers(movie, data, countries)
+    movie_read.send(sender=Movie, movie=movie, payload=data)
     # TMDB sends dates as strings and numbers as floats. Reload so the template
     # renders them with the types the model declares, instead of the raw API
     # values that only match after a second request.

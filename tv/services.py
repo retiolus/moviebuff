@@ -19,6 +19,7 @@ from django.contrib.auth.base_user import AbstractBaseUser
 from django.core.cache import cache
 from django.db import IntegrityError, connection, transaction
 from django.db.models import Count, Max
+from django.dispatch import Signal
 from django.utils import timezone
 
 from connections import browse
@@ -76,8 +77,22 @@ CATALOGUE_TTL = datetime.timedelta(hours=24)
 # its ids, the keywords that are the only place TMDB admits to anime, and where
 # a subscription carries it.
 # The translations ride along too, so a page can show the series' title and
-# summary in the reader's language (moviebuff.catalogue_language).
-SHOW_SECTIONS = "external_ids,keywords,watch/providers,translations"
+# summary in the reader's language (moviebuff.catalogue_language), and so do the
+# credits of every season together, which the people app keeps (:data:`show_read`).
+SHOW_SECTIONS = "external_ids,keywords,watch/providers,translations,aggregate_credits"
+
+# A season's credits come with its episodes, each of which carries its own crew
+# and guests in the same answer.
+SEASON_SECTIONS = "aggregate_credits"
+CREDITS_ASKED_KEY = "tv:season-credits-asked:{season_id}"
+CREDITS_ASKED_TTL = 24 * 60 * 60
+
+# Sent once a series or a season has been read from TMDB, with the row and the
+# ``payload`` as TMDB answered it: what another app keeps of that answer, it
+# keeps from here. For the apps this one cannot import without importing itself
+# back.
+show_read = Signal()
+season_read = Signal()
 
 # How many seasons one series may cost a calendar refresh. A show has one season
 # coming and at most one just gone; opening more is paying for a history the
@@ -186,10 +201,7 @@ def ensure_show(tmdb_id, *, connector=None):
     data = _fetch(lambda c: c.get_tv_details(tmdb_id, append=SHOW_SECTIONS), connector)
     if data is None:
         return show
-    show = _upsert_show(tmdb_id, data)
-    _upsert_seasons(show, data.get("seasons") or [])
-    _remember_show_ids(show, data.get("external_ids") or {})
-    return show
+    return _file_show(tmdb_id, data)
 
 
 def ensure_season(show, season_number, *, connector=None):
@@ -213,12 +225,19 @@ def refresh_season_episodes(show, season_number, *, connector=None):
     whose whole subject is an announced date that has since moved. Returns
     ``None`` when TMDB cannot be reached, so a caller keeps what it had.
     """
-    data = _fetch(lambda c: c.get_tv_season_details(show.tmdb_id, season_number), connector)
+    data = _fetch(
+        lambda c: c.get_tv_season_details(show.tmdb_id, season_number, append=SEASON_SECTIONS),
+        connector,
+    )
     if data is None:
         return None
     translated = _season_translations(show, season_number, data, connector)
     season = _upsert_season(show, season_number, data, translated["season"])
     _upsert_episodes(season, data.get("episodes") or [], translated["episodes"])
+    season_read.send(sender=TvSeason, season=season, payload=data)
+    if not season.credits_read:
+        TvSeason.objects.filter(pk=season.pk).update(credits_read=True)
+        season.credits_read = True
     return season
 
 
@@ -326,9 +345,7 @@ def refresh_show_calendar(show, *, connector=None, today=None):
     data = _fetch(lambda c: c.get_tv_details(show.tmdb_id, append=SHOW_SECTIONS), connector)
     if data is None:
         return 0
-    show = _upsert_show(show.tmdb_id, data)
-    _upsert_seasons(show, data.get("seasons") or [])
-    _remember_show_ids(show, data.get("external_ids") or {})
+    show = _file_show(show.tmdb_id, data)
     read = 0
     for season_number in _calendar_seasons(data, today or timezone.localdate()):
         if refresh_season_episodes(show, season_number, connector=connector) is not None:
@@ -385,15 +402,22 @@ def _season_is_current(season):
     fewer rows than TMDB says it has is fetched again — which is how a still-airing
     show picks up newly aired episodes once a show refresh has bumped the count.
     """
-    # A season held since before translations were kept, or read while TMDB would
-    # not answer in a language, is read again, episodes and all, the next time it
-    # is opened.
+    # A season held since before translations were kept, or read while TMDB
+    # would not answer in a language, is read again, episodes and all, the next
+    # time it is opened.
     if season.translations is None:
         return False
     catalogued = season.episodes.count()
     if catalogued == 0:
         return False
-    return not season.episode_count or catalogued >= season.episode_count
+    if season.episode_count and catalogued < season.episode_count:
+        return False
+    # One held since before credits were kept is read again for them, but at most
+    # once a day: a season TMDB no longer serves never gets them, and would
+    # otherwise cost a call at every visit to it or to any of its episodes.
+    return season.credits_read or not cache.add(
+        CREDITS_ASKED_KEY.format(season_id=season.pk), True, CREDITS_ASKED_TTL
+    )
 
 
 def ensure_episode(show, season_number, episode_number, *, connector=None):
@@ -475,6 +499,15 @@ def _fetch(call, connector):
         return call(connector)
     except (requests.RequestException, ValueError):
         return None
+
+
+def _file_show(tmdb_id, data):
+    """Write one TMDB answer about a series: the show, its seasons, its ids."""
+    show = _upsert_show(tmdb_id, data)
+    _upsert_seasons(show, data.get("seasons") or [])
+    _remember_show_ids(show, data.get("external_ids") or {})
+    show_read.send(sender=TvShow, show=show, payload=data)
+    return show
 
 
 def _upsert_show(tmdb_id, data):

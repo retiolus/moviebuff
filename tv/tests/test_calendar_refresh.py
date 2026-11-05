@@ -48,9 +48,10 @@ def a_connector(show=None, season=None):
 class RefreshSeasonEpisodesTests(TestCase):
     def setUp(self):
         self.show = TvShow.objects.create(tmdb_id=95396, title="Severance")
-        # Already read with its translations, so a page would call it current.
+        # Already read with its translations and credits, so a page would call
+        # it current.
         self.season = TvSeason.objects.create(
-            show=self.show, season_number=3, episode_count=3, translations={}
+            show=self.show, season_number=3, episode_count=3, translations={}, credits_read=True
         )
 
     def test_a_season_that_looks_complete_is_read_again(self):

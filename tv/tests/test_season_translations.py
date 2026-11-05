@@ -64,7 +64,7 @@ FRENCH_NEXT_WEEK = {
 
 
 def a_connector(*, english=ENGLISH, french=FRENCH, refusing=()):
-    def read(tv_id, number, language=None):
+    def read(tv_id, number, append=None, language=None):
         if language in refusing:
             raise requests.HTTPError("503 Service Unavailable")
         return {"fr": french, "es": SPANISH}.get(language, english)

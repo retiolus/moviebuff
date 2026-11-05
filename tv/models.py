@@ -249,6 +249,10 @@ class TvSeason(models.Model):
     # ``{"fr": {"title": …, "overview": …}}``, null until TMDB has been asked.
     # See ``TvShow.translations``; a page reads :attr:`display_name`.
     translations = models.JSONField(null=True, blank=True, default=None)
+    # Whether the season was last read with its credits. One read before they
+    # were asked for looks complete and would never be read again; this has it
+    # read once more, the next time it is opened.
+    credits_read = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

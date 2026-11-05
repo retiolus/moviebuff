@@ -151,6 +151,7 @@ INSTALLED_APPS = [
     "imports",
     "connections",
     "lists",
+    "people",
     # After "fedi": what raises a notification lives there, and this reads its
     # models to say who did what.
     "notifications",

@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-04 20:12+0100\n"
+"POT-Creation-Date: 2026-11-05 21:05+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -3855,6 +3855,234 @@ msgstr "Cet appareil n'est pas l'un des vôtres."
 #: notifications/views.py
 msgid "That device will not be notified again."
 msgstr "Cet appareil ne sera plus notifié."
+
+#: people/crafts.py
+msgid "Directing"
+msgstr "Réalisation"
+
+#: people/crafts.py
+msgid "Writing"
+msgstr "Scénario"
+
+#: people/crafts.py
+msgid "Music"
+msgstr "Musique"
+
+#: people/crafts.py
+msgid "Cinematography"
+msgstr "Photographie"
+
+#: people/crafts.py
+msgid "Editing"
+msgstr "Montage"
+
+#: people/crafts.py
+msgid "Production"
+msgstr "Production"
+
+#: people/crafts.py
+msgid "Sound"
+msgstr "Son"
+
+#: people/crafts.py
+msgid "Camera"
+msgstr "Image"
+
+#: people/crafts.py
+msgid "Art direction"
+msgstr "Direction artistique"
+
+#: people/crafts.py
+msgid "Costume and make-up"
+msgstr "Costumes et maquillage"
+
+#: people/crafts.py
+msgid "Visual effects"
+msgstr "Effets visuels"
+
+#: people/crafts.py
+msgid "Lighting"
+msgstr "Lumière"
+
+#: people/crafts.py people/models.py
+msgid "Crew"
+msgstr "Équipe technique"
+
+#: people/crafts.py
+msgid "Acting"
+msgstr "Interprétation"
+
+#: people/crafts.py
+msgid "Appearances"
+msgstr "Apparitions"
+
+#: people/crafts.py
+msgid "Creation"
+msgstr "Création"
+
+#: people/crafts.py
+msgid "Co-directing"
+msgstr "Coréalisation"
+
+#: people/crafts.py
+msgid "First assistant director"
+msgstr "Premier assistanat à la réalisation"
+
+#: people/crafts.py
+msgid "Assistant director"
+msgstr "Assistanat à la réalisation"
+
+#: people/crafts.py
+msgid "Screenplay"
+msgstr "Scénario"
+
+#: people/crafts.py
+msgid "Teleplay"
+msgstr "Scénario télé"
+
+#: people/crafts.py
+msgid "Story"
+msgstr "Histoire"
+
+#: people/crafts.py
+msgid "Novel"
+msgstr "Roman"
+
+#: people/crafts.py
+msgid "Author"
+msgstr "Œuvre originale"
+
+#: people/crafts.py
+msgid "Book"
+msgstr "Livre"
+
+#: people/crafts.py
+msgid "Characters"
+msgstr "Personnages"
+
+#: people/crafts.py
+msgid "Comic book"
+msgstr "Bande dessinée"
+
+#: people/crafts.py
+msgid "Graphic novel"
+msgstr "Roman graphique"
+
+#: people/crafts.py
+msgid "Short story"
+msgstr "Nouvelle"
+
+#: people/crafts.py
+msgid "Original story"
+msgstr "Histoire originale"
+
+#: people/crafts.py
+msgid "Play"
+msgstr "Pièce de théâtre"
+
+#: people/crafts.py
+msgid "Original concept"
+msgstr "Idée originale"
+
+#: people/crafts.py
+msgid "Executive production"
+msgstr "Production exécutive"
+
+#: people/crafts.py
+msgid "Co-production"
+msgstr "Coproduction"
+
+#: people/crafts.py
+msgid "Associate production"
+msgstr "Production associée"
+
+#: people/crafts.py
+msgid "Line production"
+msgstr "Direction de production"
+
+#: people/crafts.py
+msgid "Casting"
+msgstr "Casting"
+
+#: people/crafts.py
+msgid "Original music"
+msgstr "Musique originale"
+
+#: people/crafts.py
+msgid "Music supervision"
+msgstr "Supervision musicale"
+
+#: people/crafts.py
+msgid "Camera operator"
+msgstr "Cadrage"
+
+#: people/crafts.py
+msgid "Production design"
+msgstr "Création des décors"
+
+#: people/crafts.py
+msgid "Set decoration"
+msgstr "Décoration de plateau"
+
+#: people/crafts.py
+msgid "Costume design"
+msgstr "Création des costumes"
+
+#: people/crafts.py
+msgid "Make-up"
+msgstr "Maquillage"
+
+#: people/crafts.py
+msgid "Hairstyling"
+msgstr "Coiffure"
+
+#: people/crafts.py
+msgid "Sound design"
+msgstr "Conception sonore"
+
+#: people/crafts.py
+msgid "Sound mixing"
+msgstr "Mixage son"
+
+#: people/crafts.py
+msgid "Sound editing supervision"
+msgstr "Supervision du montage son"
+
+#: people/crafts.py
+msgid "Visual effects supervision"
+msgstr "Supervision des effets visuels"
+
+#: people/crafts.py
+msgid "Stunt coordination"
+msgstr "Coordination des cascades"
+
+#: people/crafts.py
+msgid "Script supervision"
+msgstr "Scripte"
+
+#: people/crafts.py
+msgid "Choreography"
+msgstr "Chorégraphie"
+
+#: people/crafts.py
+msgid "Storyboard"
+msgstr "Storyboard"
+
+#: people/crafts.py
+msgid "Gaffer"
+msgstr "Chef électro"
+
+#: people/models.py
+msgid "Cast"
+msgstr "Distribution"
+
+#: people/models.py
+msgid "Guest star"
+msgstr "Rôle invité"
+
+#: people/models.py
+msgid "Creator"
+msgstr "Création"
 
 #: tv/forms.py
 msgid "This review contains spoilers"

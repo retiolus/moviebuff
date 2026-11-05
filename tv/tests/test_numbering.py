@@ -394,7 +394,7 @@ class EpisodeAtTests(TestCase):
 
     def test_a_season_that_could_not_be_read_again_is_asked_again(self):
         season = TvSeason.objects.create(
-            show=self.show, season_number=1, episode_count=1, translations={}
+            show=self.show, season_number=1, episode_count=1, translations={}, credits_read=True
         )
         TvEpisode.objects.create(season=season, episode_number=1, tmdb_episode_id=episode_id(1, 1))
         tmdb = FakeTmdb({1: 60})

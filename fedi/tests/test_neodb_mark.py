@@ -256,7 +256,7 @@ class NeodbTvMarkTests(TestCase):
     def setUp(self):
         self.show = TvShow.objects.create(tmdb_id=95396, title="Severance")
         self.season = TvSeason.objects.create(
-            show=self.show, season_number=1, episode_count=9, translations={}
+            show=self.show, season_number=1, episode_count=9, translations={}, credits_read=True
         )
         for number in range(1, 10):
             TvEpisode.objects.create(season=self.season, episode_number=number)
