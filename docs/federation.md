@@ -120,6 +120,90 @@ is still published beside `Status`, because MovieBuff peers already read it.
 Everything above is additive: a server that understands none of it still receives
 a readable `Note`.
 
+## What a list looks like
+
+A list is published the way an entry is: a `Create` — an `Update` once it has
+changed — of a `Note` whose `content` is what Mastodon shows, its name, what it is
+for and a link. Beside it, in `relatedWith`, the list itself in NeoDB's own shape,
+a `Shelf` of `ShelfItem`s (`fedi/services/list_notes.py`):
+
+```json
+{
+  "id": "https://moviebuff.example/activities/<uuid>",
+  "type": "Update",
+  "actor": "https://moviebuff.example/users/alice",
+  "to": ["https://www.w3.org/ns/activitystreams#Public"],
+  "cc": ["https://moviebuff.example/users/alice/followers"],
+  "object": {
+    "id": "https://moviebuff.example/notes/<uuid>",
+    "type": "Note",
+    "attributedTo": "https://moviebuff.example/users/alice",
+    "url": "https://moviebuff.example/notes/<uuid>",
+    "content": "<p><strong>Films for a rainy Sunday</strong></p><p>Slow ones.</p><p><a href=\"…/lists/12/\">…/lists/12/</a></p>",
+    "published": "2026-10-17T18:02:11.123456+00:00",
+    "updated": "2026-11-01T19:24:17.654321+00:00",
+    "relatedWith": [{
+      "id": "https://moviebuff.example/lists/12/",
+      "type": "Shelf",
+      "name": "Films for a rainy Sunday",
+      "content": "Slow ones.",
+      "mediaType": "text/plain",
+      "published": "2026-10-17T18:02:11.123456+00:00",
+      "updated": "2026-11-01T19:24:17.654321+00:00",
+      "attributedTo": "https://moviebuff.example/users/alice",
+      "href": "https://moviebuff.example/lists/12/",
+      "totalItems": 2,
+      "first": "https://moviebuff.example/lists/12/items?page=1",
+      "last": "https://moviebuff.example/lists/12/items?page=1"
+    }]
+  },
+  "published": "2026-10-17T18:02:11.123456+00:00",
+  "updated": "2026-11-01T19:24:17.654321+00:00"
+}
+```
+
+- **The envelope** is NeoDB's collection: its `id` and `href` are the list's
+  address, which stays the same for the list's whole life; `content` is the
+  description in plain text. Never `shelfType`, which NeoDB reads as one of a
+  member's own shelves.
+- **Titles are named by reference**, as NeoDB names those of its own collections:
+  `first` and `last` lead to `/lists/<id>/items`, 100 a page, each title a
+  `ShelfItem` whose `withRegardTo` is the address our catalogue document for it is
+  served at, and whose `commentText` is the note on it, sent only when there is
+  one; order is array order. NeoDB retries a read it could not finish (a title it
+  had yet to catalogue) with what it was first handed, so a read always walks the
+  pages as they stand rather than a copy that a later change made stale.
+- **A followers-only list carries its titles inline**, in `orderedItems`, while the
+  activity stays under 40 KiB, measured on the bytes delivered: NeoDB reads pages
+  signed as its own server, which no list kept for followers answers. Above that
+  it names them by reference too.
+- **`content` is stable.** It never depends on the titles, so adding, taking off,
+  moving or annotating a title sends an `Update` whose text Mastodon finds
+  unchanged and does not mark edited. Whether it carries the description is
+  decided once from the name and the description alone: only a description past
+  about 1600 emoji is left out of it, and stays whole in the envelope. A rename or
+  a new description is an edit, and shows as one.
+- **Dates** are to the microsecond. `published` is the list's creation, on the
+  activity, the note and the envelope, so a list's post stands where the list was
+  made and no change brings it back up a feed. The envelope's `updated` moves on
+  every change and never backwards, because NeoDB keeps its copy unless it is
+  strictly later. The note's `updated`, and the activity's, move only with its
+  text, and are absent until the text first changes: Mastodon marks a post it
+  fetches edited when its `updated` differs from `published`, and Takahē shows
+  whatever `updated` an `Update` carries as the post's edit.
+- **One `Update` about a minute after the last change.** A list is written once it
+  has been still for 50 seconds, by `celery beat` every 30 seconds
+  (`lists.tasks.publish_quiet_lists`), so a burst of changes is one `Update`.
+- **A change of audience** is a `Delete` of the post, sent at once to the old
+  audience, then a new `Create` at a new note address for the new one at the next
+  sweep; the list's own address does not change. Deleting a list sends its post's
+  `Delete` at once.
+- **A private list goes nowhere**: its post is written, addressed to nobody, and
+  read by its owner alone.
+- **Lists made before lists federated** are written as records, at their creation
+  date: served in the outbox and to a new follower, announced to nobody. Their next
+  change is news like any other.
+
 ## Agreeing on which film
 
 Every instance numbers its own catalogue, so an id read out of a foreign address
@@ -215,8 +299,8 @@ person an answer answers, the author of a boosted post) in every degree:
 | followers | followers | named |
 | direct | named | — |
 
-An entry names nobody, so a direct one is addressed to nobody and never leaves
-this server; an answer that names nobody either is addressed to its author
+A list's post is addressed by the list's visibility, the same way. An entry names
+nobody, so a direct one is addressed to nobody and never leaves this server; an answer that names nobody either is addressed to its author
 alone, since a note addressed to nobody reads as public. A note keeps its addressing for life: an entry whose visibility moves
 has its note withdrawn (a `Delete` to the old audience) and a new one, at a new
 address, published for the new one — an `Update` would reach nobody new and leave
@@ -233,7 +317,18 @@ Delivery follows from the addressing rather than standing in for it. A public,
 unlisted or followers-only activity is fanned out to every accepted follower,
 and sent on top of that to each account it names that is not one of them; a
 direct one goes to the accounts it names and to no follower. Naming the public
-collection is permission to read, never a way to arrive.
+collection is permission to read, never a way to arrive. The verb follows the
+reader: a follower a post never reached — their server was down for every try,
+or they followed after it went — is sent it as a `Create`, without `updated`,
+since Mastodon and NeoDB drop an `Update` of a post they do not hold. What a
+server was sent is remembered past the follow it was sent for, and for the whole
+server, which keeps one copy whichever of its accounts the post came for: an
+account that unfollows and follows again, or another account of that server
+following later, gets a post it holds as an `Update` once edited, the catch-up
+sent on its follow included, since that is the only verb Mastodon applies to a
+post it already has. A
+withdrawal also goes to the accounts that liked, boosted or answered the post,
+whose servers hold a copy because they did.
 
 Served back, a post for fewer than everyone answers only its readers: the note's
 page to its author, an accepted follower (followers) or an account it names, and
@@ -331,8 +426,8 @@ Outgoing:
 
 | Verb | When |
 | --- | --- |
-| `Create` / `Update` | a viewing is logged, rated or reviewed; a title is added to a watchlist; a reply is written |
-| `Delete` | a viewing is taken back, or an entry's visibility changes — its note withdrawn from the old audience, then a new `Create` at a new address |
+| `Create` / `Update` | a viewing is logged, rated or reviewed; a title is added to a watchlist; a reply is written; a list is made or changed (one `Update` about a minute after the last change) |
+| `Delete` | a viewing is taken back, or an entry's visibility changes — its note withdrawn from the old audience, then a new `Create` at a new address; a list is deleted, or its visibility changes |
 | `Follow`, `Undo` of `Follow` | follow, unfollow, or withdrawal of a pending request; the id is minted once and reused across retries (§6.10) |
 | `Accept` / `Reject` | an inbound `Follow` is answered — at once, or when a member who approves their followers decides — quoting the whole activity, since a bare id is not enough for every peer; a `Reject` also ends the follow of a follower the member removes |
 | `Like`, `Announce`, `Undo` | a post is liked or boosted, or that like or boost is taken back (§7.12) |
@@ -452,5 +547,35 @@ an account's history upside down.
 - **Only films and series cross over.** A catalogue keeps books, records and games
   as well; an entry about one of those is not stored, not shown and not counted, and
   the page says so rather than passing for the whole of somebody's account.
+- **An unlisted list is public on NeoDB.** NeoDB files a post with the public
+  collection in `cc` as public, and shows a title's public collections on the
+  title's page, to visitors who are not signed in too. Mastodon keeps it unlisted.
+- **A followers-only list too big to go inline reaches NeoDB without its titles.**
+  NeoDB reads the titles of a list sent by reference signed as its own server's
+  actor, which follows nobody, so the pages answer it as they answer anyone.
+- **A followers-only list changed within minutes of a send NeoDB could not read
+  whole can come back older there.** When a title it had yet to catalogue holds
+  up a read, NeoDB retries five and ten minutes later with the titles that send
+  carried (`_maybe_retry`, `journal/jobs/list_sync.py`), and replaces its copy with
+  them whatever arrived since: a title taken off comes back, or an older order or
+  note, until the list next changes. The retry ought to stand down once its copy
+  has moved past the post it was queued for; that is NeoDB's to fix. Public and
+  unlisted lists, named by reference, are walked again as they stand.
+- **NeoDB files what arrives at the top of its timelines**, whatever its date: a
+  list moves up there on a change of audience, on a follower's first sight of it,
+  and on a new follower's catch-up.
+- **Takahē lowercases `to` before comparing it with the followers address it
+  stored**, which keeps a username's case: a followers-only list, or entry, of an
+  account whose username has a capital is shown to its owner alone on NeoDB.
+- **A withdrawal reaches followers and the accounts that reacted**, and no server
+  that holds a copy only because somebody there follows a booster.
+- **With federation off for a member**, a narrowing or a deletion of a list sends
+  nothing; copies already sent stay.
+- **A followers-only list's one-item or empty `orderedItems`** is expected to stay
+  an array through Takahē's JSON-LD compaction, which declares it a list; that was
+  reasoned, not run.
+- **A followers-only or private list's post links to a page Mastodon's reader
+  cannot open**: its `url` and the link in `content` answer 404 to anybody not
+  signed in here who may read it.
 - Interoperability with a running NeoDB instance has been exercised by hand, not
   by a test suite.

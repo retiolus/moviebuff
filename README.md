@@ -71,14 +71,23 @@ ordinary post — it travels, and it stays yours.
   optional note saying why it is there, and is read with the controls a shelf
   is — by decade and genre, by name, release date, length, the TMDB grade, and
   the reader's own grade and last viewing. Who may see it is one of the Fediverse's
-  four degrees: public, unlisted (anyone with the link and on its owner's page,
-  kept out of discovery; its page and its owner's Lists and Activity tabs are
-  kept out of search engines), followers only, or private. Its owner shares it with
-  other accounts on this server, each of whom can view it whatever its
-  visibility or also edit it — its titles, their order, the notes, its name and
-  description. Who reads it, who is on it and whether it exists stay the
-  owner's. Lists are not federated yet; their shape is NeoDB's collection (an
-  ordered run of works, a note on each), so they can be.
+  four degrees: public, unlisted (anyone with the link or on its owner's page, and
+  their followers in their feed; kept off This server and Every server, and its
+  page and its owner's Lists and Activity tabs out of search engines; a reply to
+  it names it to signed-in members only), followers
+  only, or private. Its owner shares it with other accounts on this server, each of whom
+  can view it whatever its visibility or also edit it — its titles, their order,
+  the notes, its name and description. Who reads it, who is on it and whether it
+  exists stay the owner's. A list is published to the Fediverse as a post, by its
+  visibility: its name, what it is for and a link, carrying the list in NeoDB's
+  own shape (a `Shelf` of `ShelfItem`s), so a NeoDB server keeps a copy that
+  follows its edits. Changes go out about a minute after the last one. Adding,
+  taking off, moving or annotating a title never reads as an edit, on Mastodon or
+  on NeoDB; a rename or a new description does. A private list stays on this
+  server. Lists made
+  before lists federated are written without being announced, and leave at their
+  next change. An unlisted list is public on a NeoDB server, on the page of each
+  title it holds too.
 - **Follow anyone, anywhere.** Follows, likes, boosts and replies cross server
   boundaries. Reviews from accounts you follow appear on the local page of the
   film they are about, beside the ones written here.
@@ -197,7 +206,7 @@ made for one member; a GET signed by an account a post is for reads it, checked
 against a key already held, never fetched while the request waits. One that
 verifiably comes from an account kept apart from a member — a block either way —
 or from a suspended server reads nothing of theirs: not their posts, their
-outbox, their shelves or their follow lists.
+outbox, their shelves, their lists or their follow lists.
 
 Every entry — a viewing, its grade and review, a place on the watchlist, films
 and series alike — and every answer has one of four visibilities, Mastodon's own:

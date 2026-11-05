@@ -14,9 +14,10 @@ reads it. Takes `form`, whose fields may be prefixed by nothing else on the page
   {% for error in form.description.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
 </div>
 {% if form.visibility %}
-<fieldset class="mb-4">
+<fieldset class="mb-4"{% if form.visibility.help_text %} aria-describedby="{{ form.visibility.auto_id }}_helptext"{% endif %}>
   <legend class="form-label fs-6">{{ form.visibility.label }}</legend>
   {{ form.visibility }}
+  {% if form.visibility.help_text %}<div class="form-text" id="{{ form.visibility.auto_id }}_helptext">{{ form.visibility.help_text }}</div>{% endif %}
   {% for error in form.visibility.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
 </fieldset>
 {% else %}

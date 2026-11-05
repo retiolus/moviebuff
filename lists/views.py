@@ -33,6 +33,7 @@ from .selectors import (
     list_cards,
     lists_editable_by,
     lists_holding,
+    post_address,
     role_of,
 )
 from .services import (
@@ -134,6 +135,7 @@ def list_detail(request, list_id):
             "shelf": shelf,
             "page_obj": page_obj,
             "next_page_url": next_page_url,
+            "post_url": post_address(lst, request.user),
         },
     )
     # One address, two answers: no cache may hand a reader the one written for a server.

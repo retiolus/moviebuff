@@ -171,7 +171,9 @@ class ContentClockTests(TestCase):
     def test_text_kept_with_crlf_breaks_saved_unchanged_leaves_the_clock(self):
         # Browsers post a textarea with CRLF; a row stored as it was posted holds it.
         entry = self.on(self.film)
-        List.objects.filter(pk=self.lst.pk).update(description="Slow ones.\r\nRainy days.")
+        List.objects.filter(pk=self.lst.pk).update(
+            description="Slow ones.\r\nRainy days.", news=False
+        )
         ListEntry.objects.filter(pk=entry.pk).update(note="The bathhouse.\r\nThe train.")
         before = self.clock()
 
@@ -186,7 +188,7 @@ class ContentClockTests(TestCase):
 
         self.assertEqual(self.clock(), before)
         lst = List.objects.get(pk=self.lst.pk)
-        self.assertEqual(lst.description, "Slow ones.\nRainy days.")
+        self.assertEqual((lst.description, lst.news), ("Slow ones.\nRainy days.", False))
         self.assertEqual(ListEntry.objects.get(pk=entry.pk).note, "The bathhouse.\nThe train.")
 
     def test_changing_who_reads_it_through_the_form_moves_the_clock(self):

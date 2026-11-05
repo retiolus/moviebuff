@@ -10,7 +10,11 @@ NEW_LIST = "new"
 
 VISIBILITY_HELP = {
     Visibility.PUBLIC: _("Anyone, on your profile and wherever lists are shown."),
-    Visibility.UNLISTED: _("Anyone with the link and on your profile, never in discovery."),
+    Visibility.UNLISTED: _(
+        "Anyone with the link or on your profile, and your followers in their feed. Kept "
+        "off This server and Every server, and out of search engines. NeoDB shows it as "
+        "public."
+    ),
     Visibility.FOLLOWERS: _("The accounts that follow you."),
     Visibility.PRIVATE: _("Only you and the people you share it with."),
 }
@@ -61,6 +65,15 @@ class ListForm(forms.ModelForm):
             "title": forms.TextInput(attrs={"class": "form-control"}),
             "description": forms.Textarea(attrs={"class": "form-control", "rows": 3}),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # A post keeps its audience for life (lists.services._readdressed).
+        if "visibility" in self.fields and self.instance.activity_id is not None:
+            self.fields["visibility"].help_text = _(
+                "Changing it takes the list's post down, with its replies and reactions, "
+                "and publishes it again."
+            )
 
 
 class EditorListForm(ListForm):

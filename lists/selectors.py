@@ -4,7 +4,9 @@ Every rule about access lives here, so the list page, the profile tab and the
 picker on a film cannot disagree about what somebody is allowed to see.
 """
 
-from django.db.models import Count, Exists, OuterRef, Prefetch, Q, QuerySet
+from datetime import datetime, timedelta
+
+from django.db.models import Count, Exists, F, OuterRef, Prefetch, Q, QuerySet
 from django.urls import reverse
 from django.utils.text import normalize_newlines
 
@@ -54,6 +56,23 @@ def role_of(lst: List, user) -> str | None:
     if member is None or blocked_between(user, lst.owner):
         return None
     return member.role
+
+
+def post_address(lst: List, reader) -> str | None:
+    """Return where the post ``lst`` stands in is read, if it stands and ``reader`` may read it.
+
+    The post is addressed by the list's visibility, so whoever may read the list
+    does not always read it: a list for followers shared with somebody who does
+    not follow its owner, a private list shared with anybody.
+    """
+    if lst.fedi_note_uuid is None or lst.activity_id is None:
+        return None
+    if lst.visibility not in OPEN_VISIBILITIES:
+        own = reader.is_authenticated and reader.pk == lst.owner_id
+        follower = lst.visibility == Visibility.FOLLOWERS and follows(reader, lst.owner)
+        if not own and not follower:
+            return None
+    return reverse("note_object", args=[lst.fedi_note_uuid])
 
 
 def blocked_between(user, other) -> bool:
@@ -249,3 +268,22 @@ def listed_works(lst: List, *, start: int = 0, stop: int | None = None) -> list[
         )
         for movie_id, show_id, note in rows[start:stop]
     ]
+
+
+def lists_due(*, now: datetime, quiet: timedelta, limit: int | None = None) -> list[int]:
+    """Return the ids of the lists whose post is behind them and that have been still for ``quiet``.
+
+    Oldest change first, so a sweep cut at ``limit`` leaves the newest for the next one.
+    Only an active owner with an identity publishes; the others are left until they can.
+    """
+    due = (
+        List.objects.filter(
+            owner__is_active=True,
+            owner__fediactor__isnull=False,
+            updated_at__lte=now - quiet,
+        )
+        .filter(Q(note_updated_at__isnull=True) | Q(updated_at__gt=F("note_updated_at")))
+        .order_by("updated_at", "pk")
+        .values_list("pk", flat=True)
+    )
+    return list(due[:limit])

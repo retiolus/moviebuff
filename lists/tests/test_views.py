@@ -10,6 +10,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
+from fedi.models import FediActivity
 from fedi.utils_actor import ensure_activitypub_identity
 from lists import services
 from lists.models import List, ListEntry, ListMember, Role, Visibility
@@ -279,6 +280,24 @@ class ChangingAListTests(ListPagesTestCase):
         )
         self.lst.refresh_from_db()
         self.assertEqual(self.lst.visibility, Visibility.UNLISTED)
+
+    def test_the_owner_is_told_a_new_audience_takes_the_post_down(self):
+        warning = "with its replies and reactions"
+        self.client.force_login(self.owner)
+        url = reverse("list_edit", args=[self.lst.pk])
+        self.assertNotContains(self.client.get(url), warning)
+
+        self.lst.activity = FediActivity.objects.create(
+            actor=self.owner.fediactor,
+            ap_id="https://example.com/activities/list-post",
+            type="Create",
+            payload={},
+        )
+        self.lst.save(update_fields=["activity"])
+
+        self.assertContains(self.client.get(url), warning)
+        self.client.force_login(self.editor)
+        self.assertNotContains(self.client.get(url), warning)
 
     def test_a_list_deleted_while_its_form_was_open_is_said_to_be_gone(self):
         self.client.force_login(self.editor)

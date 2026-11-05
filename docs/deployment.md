@@ -144,7 +144,7 @@ its signature is verified. Stop it and the site keeps serving pages while
 federation stops dead, without an error anywhere: rows pile up in
 `fedi_fedidelivery` and `fedi_fediinboxactivity` and nothing is logged.
 
-**Run `celery beat` too.** Three things here are on a clock rather than on a
+**Run `celery beat` too.** Four things here are on a clock rather than on a
 trigger, and one of them is the only thing standing behind an actor deletion:
 
 ```bash
@@ -165,7 +165,9 @@ What it carries is the sweep in `fedi.tasks.sweep_farewells`, every ten minutes;
 once a day `users.tasks.expire_unanswered_sign_ups`, which drops the sign-ups no
 moderator answered in thirty days; and every night at 04:37 (`TIME_ZONE`)
 `moviebuff.tasks.warm_calendar`, the release calendar's pass over 200 titles
-(§8).
+(§8); and every 30
+seconds `lists.tasks.publish_quiet_lists`, which publishes each list that has
+been still for 50 seconds since it changed: without beat, no list is published.
 When a member is erased, the `Delete` that tells other servers is signed in
 advance and queued once, because the key that signs it is destroyed with the
 account — and a queued task is a message a broker can lose. Without beat, a
@@ -174,6 +176,11 @@ nothing will ever send and nothing will ever clear: the peer goes on showing the
 posts of somebody who asked to be forgotten. Whether anything is ticking shows
 in the admin under **Fedi farewells**: on a healthy server that list is empty or
 nearly so, and a row still there an hour after it was written means it is not.
+
+An account is erased from the admin (**Users**, delete) or, from a shell, with
+`users.services.erase_account(user)` — never a bare `user.delete()`: the service
+holds the member's lists still first, so a list the sweep publishes during the
+erasure cannot make the database refuse it and roll the whole erasure back.
 
 Behind a reverse proxy, serve `STATIC_ROOT` at `/static/` and pass `Host`,
 `X-Forwarded-Proto` and `X-Forwarded-For` through — federation URLs are built
@@ -346,9 +353,9 @@ curl -s https://<host>/jellyfin/MovieBuff_<version>.zip | md5sum
 
 ## 8. Maintenance
 
-The beat schedule holds three entries, the farewell sweep, the expiry of
-unanswered sign-ups and the release calendar's nightly pass of §4, and nothing
-else here runs on a timer of its own.
+The beat schedule holds four entries, the farewell sweep, the expiry of
+unanswered sign-ups, the release calendar's nightly pass and the publication of
+lists, all in §4, and nothing else here runs on a timer of its own.
 Without beat, unanswered sign-ups are never dropped: each keeps its name taken
 and its applicant's address until a moderator answers it in the admin. The
 farewell sweep can also be run by hand — after a worker was down, say, or to see

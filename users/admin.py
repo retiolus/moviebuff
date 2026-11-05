@@ -1,9 +1,11 @@
 from django.contrib import admin, messages
+from django.contrib.auth import admin as auth_admin
+from django.contrib.auth import get_user_model
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
 
 from .models import SignUpRequest, UserProfile
-from .services import NameTaken, accept, turn_down
+from .services import NameTaken, accept, erase_account, turn_down
 
 
 @admin.register(UserProfile)
@@ -74,3 +76,25 @@ class SignUpRequestAdmin(admin.ModelAdmin):
 
     def has_add_permission(self, request):
         return False
+
+
+class ErasingUserAdmin(auth_admin.UserAdmin):
+    """Django's user admin, deleting an account the way the rest of the site does.
+
+    ``erase_account`` holds the member's lists first: a list published while the
+    deletion runs would otherwise roll the whole deletion back.
+    """
+
+    def delete_model(self, request, obj):
+        erase_account(obj)
+
+    def delete_queryset(self, request, queryset):
+        for user in queryset:
+            erase_account(user)
+
+
+# Imported first so that its registration of the user model is already made
+# when it is replaced here: autodiscovery reaches this app before django.contrib.auth.
+if admin.site.is_registered(get_user_model()):
+    admin.site.unregister(get_user_model())
+admin.site.register(get_user_model(), ErasingUserAdmin)

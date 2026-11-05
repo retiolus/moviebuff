@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-04 20:44+0100\n"
+"POT-Creation-Date: 2026-11-05 22:41+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -1853,8 +1853,14 @@ msgid "Anyone, on your profile and wherever lists are shown."
 msgstr "Tout le monde, sur votre profil et partout où les listes apparaissent."
 
 #: lists/forms.py
-msgid "Anyone with the link and on your profile, never in discovery."
-msgstr "Quiconque a le lien, et sur votre profil, jamais dans la découverte."
+msgid ""
+"Anyone with the link or on your profile, and your followers in their feed. "
+"Kept off This server and Every server, and out of search engines. NeoDB "
+"shows it as public."
+msgstr ""
+"Quiconque a le lien ou passe par votre profil, et vos abonnés dans leur fil. "
+"Absente de « Ce serveur » et de « Tous les serveurs », et des moteurs de "
+"recherche. NeoDB l'affiche comme publique."
 
 #: lists/forms.py
 msgid "The accounts that follow you."
@@ -1875,6 +1881,14 @@ msgstr "Nom"
 #: lists/forms.py
 msgid "What it is for"
 msgstr "À quoi elle sert"
+
+#: lists/forms.py
+msgid ""
+"Changing it takes the list's post down, with its replies and reactions, and "
+"publishes it again."
+msgstr ""
+"La changer retire la publication de la liste, avec ses réponses et ses "
+"réactions, puis la publie de nouveau."
 
 #: lists/forms.py
 msgid "Put it on"
@@ -2061,6 +2075,10 @@ msgstr "Listes"
 #, python-format
 msgid "By <a href=\"%(url)s\">@%(name)s</a>"
 msgstr "Par <a href=\"%(url)s\">@%(name)s</a>"
+
+#: lists/templates/lists/detail.html
+msgid "Replies and reactions"
+msgstr "Réponses et réactions"
 
 #: lists/templates/lists/detail.html
 #, python-format
@@ -4683,6 +4701,15 @@ msgstr "Ce que j’enregistre comme vu"
 #: users/templates/users/settings.html
 msgid "My ratings and reviews"
 msgstr "Mes notes et mes critiques"
+
+#: users/templates/users/settings.html
+msgid ""
+"Your lists go by their own visibility: a public, unlisted or followers-only "
+"list is sent to your followers' servers; a private one stays here."
+msgstr ""
+"Vos listes suivent leur propre visibilité : une liste publique, non "
+"répertoriée ou réservée aux abonnés est envoyée aux serveurs de vos "
+"abonnés ; une liste privée reste ici."
 
 #: users/templates/users/settings.html
 msgid ""

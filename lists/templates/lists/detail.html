@@ -22,6 +22,7 @@
         {% include 'lists/components/visibility.html' with visibility=lst.visibility %}
         <span>{% blocktranslate with url=owner_url name=lst.owner.username %}By <a href="{{ url }}">@{{ name }}</a>{% endblocktranslate %}</span>
         <span>{% blocktranslate count counter=shelf.holds %}{{ counter }} title{% plural %}{{ counter }} titles{% endblocktranslate %}</span>
+        {% if post_url %}<a href="{{ post_url }}">{% translate "Replies and reactions" %}</a>{% endif %}
         {% if can_manage and lst.members.all %}
         <a href="{% url 'list_share' lst.pk %}">{% blocktranslate count counter=lst.members.all|length %}Shared with {{ counter }} account{% plural %}Shared with {{ counter }} accounts{% endblocktranslate %}</a>
         {% elif role == 'editor' %}

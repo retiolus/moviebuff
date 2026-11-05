@@ -674,6 +674,21 @@ class TheFederationPanelSaysWhatItDecidesTests(TestCase):
         self.assertIn("What leaves this server", body)
         self.assertIn("None of these hides anything here", body)
 
+    def test_lists_are_said_to_leave_only_while_posting_is_on(self):
+        sent = "list is sent to your followers"
+        profile = self.user.userprofile
+        profile.fedi_enabled = False
+        profile.save()
+
+        body = self.client.get(reverse("settings"), {"tab": "federation"}).content.decode()
+        self.assertNotIn(sent, body)
+        self.assertIn("Nothing you do here leaves this server", body)
+
+        profile.fedi_enabled = True
+        profile.save()
+        body = self.client.get(reverse("settings"), {"tab": "federation"}).content.decode()
+        self.assertIn(sent, body)
+
     def test_who_may_follow_and_who_may_read_each_point_at_the_other(self):
         federation = self.client.get(reverse("settings"), {"tab": "federation"}).content.decode()
         privacy = self.client.get(reverse("settings"), {"tab": "privacy"}).content.decode()

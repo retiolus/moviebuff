@@ -1,21 +1,25 @@
-"""Every write to a list: making one, what goes on it, its order, who shares it.
+"""Every write to a list: making one, what goes on it, its order, who shares it, its post.
 
-Every write takes the list row's lock before it touches the list's entries: one
-order everywhere. Two writers taking them the other way round deadlock on
-PostgreSQL, one holding an entry and waiting for the list, the other holding the
-list and waiting for the entry.
+Every write takes the list row's lock before it touches the list's entries or its
+post: one order everywhere. Two writers taking them the other way round deadlock
+on PostgreSQL, one holding an entry and waiting for the list, the other holding
+the list and waiting for the entry.
 """
 
-from datetime import timedelta
+from contextlib import nullcontext
+from datetime import datetime, timedelta
 
+from django.conf import settings
 from django.db import transaction
 from django.db.models import Max
 from django.utils import timezone
 
+from fedi.backfill import backfilling
+from fedi.services.list_notes import withdraw_list_note, write_list_note
 from movies.models import Movie
 
 from .models import List, ListEntry, ListMember, Role
-from .selectors import blocked_between
+from .selectors import blocked_between, list_header, listed_works
 
 
 class ListError(Exception):
@@ -42,13 +46,22 @@ def _locked_holding(**work) -> list[List]:
     return list(List.objects.select_for_update().filter(pk__in=on).order_by("pk"))
 
 
+def hold_lists_of(owner) -> None:
+    """Lock every list of ``owner``, in id order, until the transaction ends.
+
+    For erasing the account: nothing publishes one of them meanwhile.
+    """
+    list(List.objects.select_for_update().filter(owner=owner).order_by("pk").values_list("pk"))
+
+
 def _changed(locked: List) -> None:
     """Move the clock of what a locked list says, never backwards."""
     # A peer drops an envelope whose updated is not later than the copy it holds
     # (NeoDB, List.update_by_ap_envelope), whatever this server's clock did meanwhile.
     moment = max(timezone.now(), locked.updated_at + CLOCK_TICK)
-    List.objects.filter(pk=locked.pk).update(updated_at=moment)
+    List.objects.filter(pk=locked.pk).update(updated_at=moment, news=True)
     locked.updated_at = moment
+    locked.news = True
 
 
 @transaction.atomic
@@ -87,8 +100,25 @@ def list_update(*, lst: List, title: str, description: str, visibility: str | No
     locked.full_clean()
     if (locked.title, locked.description, locked.visibility) != said:
         locked.save(update_fields=["title", "description", "visibility"])
+        if locked.visibility != said[2]:
+            _readdressed(locked)
         _changed(locked)
     return locked
+
+
+def _readdressed(locked: List) -> None:
+    """Withdraw the post of a locked list whose readers changed, now rather than at the sweep.
+
+    A post keeps its addressing for life: waiting for the next publication would
+    leave the list readable, for up to a minute, by an audience its owner just
+    removed. The next sweep finds no post and writes one at a new address.
+    """
+    act = locked.activity
+    if act is not None and act.deleted_at is None:
+        withdraw_list_note(owner=locked.owner, activity=act, note_uuid=locked.fedi_note_uuid)
+    List.objects.filter(pk=locked.pk).update(activity=None, fedi_note_uuid=None)
+    locked.activity = None
+    locked.fedi_note_uuid = None
 
 
 def _work_field(work) -> str:
@@ -198,8 +228,20 @@ def member_remove(*, member: ListMember) -> None:
     member.delete()
 
 
+@transaction.atomic
 def list_delete(*, lst: List) -> None:
-    lst.delete()
+    """Delete ``lst`` and withdraw the post it stands in.
+
+    The post is read from the locked row, not from ``lst``: a publication may
+    have replaced it since the page holding ``lst`` read it.
+    """
+    locked = _locked(lst.pk)
+    if locked is None:
+        return
+    act = locked.activity
+    if act is not None and act.deleted_at is None:
+        withdraw_list_note(owner=locked.owner, activity=act, note_uuid=locked.fedi_note_uuid)
+    locked.delete()
 
 
 @transaction.atomic
@@ -229,3 +271,54 @@ def work_leaves_its_lists(**work) -> None:
     """Move the clock of every list a work is on, as the catalogue lets go of the work."""
     for lst in _locked_holding(**work):
         _changed(lst)
+
+
+QUIET = timedelta(seconds=50)
+PUBLISHED, UNCHANGED, CHANGING, GONE, OFF, NO_IDENTITY = (
+    "published",
+    "unchanged",
+    "changing",
+    "gone",
+    "off",
+    "no identity",
+)
+
+
+@transaction.atomic
+def list_publish(*, list_id: int, now: datetime) -> str:
+    """Write the post ``list_id`` is published in, once nothing has changed for ``QUIET``.
+
+    It reads the list as it stands when it runs, so a second run with nothing new
+    writes nothing, and one racing it waits on the lock and then does the same.
+    The post is delivered once this commits (:func:`write_list_note`). A list that
+    existed before lists federated, and has not changed since, is written as a
+    record (:mod:`fedi.backfill`); any change makes it news.
+    """
+    lst = _locked(list_id)
+    if lst is None:
+        return GONE
+    if not settings.ACTIVITYPUB_ENABLED:
+        return OFF
+    owner = lst.owner
+    if not owner.is_active:
+        return OFF
+    if getattr(owner, "fediactor", None) is None:
+        return NO_IDENTITY
+    if lst.note_updated_at is not None and lst.updated_at <= lst.note_updated_at:
+        return UNCHANGED
+    if now - lst.updated_at < QUIET:
+        return CHANGING
+    silently = lst.note_updated_at is None and not lst.news
+    with backfilling() if silently else nullcontext():
+        activity, note_uuid = write_list_note(
+            owner=owner,
+            header=list_header(lst),
+            works=listed_works(lst),
+            activity=lst.activity,
+            note_uuid=lst.fedi_note_uuid,
+            announce=not silently,
+        )
+    List.objects.filter(pk=lst.pk).update(
+        activity=activity, fedi_note_uuid=note_uuid, note_updated_at=lst.updated_at
+    )
+    return PUBLISHED

@@ -65,6 +65,22 @@ class List(models.Model):
     # it, in what order, with what notes. Moved by lists.services and by nothing else, because
     # it is the `updated` a peer keeps or drops its copy by.
     updated_at = models.DateTimeField(default=timezone.now)
+    # The post the list is published in, while it stands; see fedi.services.list_notes.
+    fedi_note_uuid = models.UUIDField(null=True, blank=True, editable=False)
+    activity = models.ForeignKey(
+        "fedi.FediActivity",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+        editable=False,
+    )
+    # The updated_at that post was last written from: behind it while a change waits.
+    note_updated_at = models.DateTimeField(null=True, blank=True, editable=False)
+    # Whether the list's first post is news: set by every change (lists.services). Not for a
+    # list that existed before lists federated and has not changed since, nor for a row
+    # written by code that predates the column.
+    news = models.BooleanField(default=True, db_default=False, editable=False)
 
     class Meta:
         ordering = ["title", "pk"]

@@ -506,4 +506,10 @@ CELERY_BEAT_SCHEDULE = {
         "schedule": crontab(hour=4, minute=37),
         "kwargs": {"limit": 200},
     },
+    # A list is published once it has been still for 50 s (lists.services.QUIET), so
+    # 50 to 80 s after its last change.
+    "publish-quiet-lists": {
+        "task": "lists.tasks.publish_quiet_lists",
+        "schedule": 30,
+    },
 }

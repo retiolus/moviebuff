@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-04 20:44+0100\n"
+"POT-Creation-Date: 2026-11-05 22:41+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1684,7 +1684,10 @@ msgid "Anyone, on your profile and wherever lists are shown."
 msgstr ""
 
 #: lists/forms.py
-msgid "Anyone with the link and on your profile, never in discovery."
+msgid ""
+"Anyone with the link or on your profile, and your followers in their feed. "
+"Kept off This server and Every server, and out of search engines. NeoDB "
+"shows it as public."
 msgstr ""
 
 #: lists/forms.py
@@ -1705,6 +1708,12 @@ msgstr ""
 
 #: lists/forms.py
 msgid "What it is for"
+msgstr ""
+
+#: lists/forms.py
+msgid ""
+"Changing it takes the list's post down, with its replies and reactions, and "
+"publishes it again."
 msgstr ""
 
 #: lists/forms.py
@@ -1891,6 +1900,10 @@ msgstr ""
 #: lists/templates/lists/detail.html
 #, python-format
 msgid "By <a href=\"%(url)s\">@%(name)s</a>"
+msgstr ""
+
+#: lists/templates/lists/detail.html
+msgid "Replies and reactions"
 msgstr ""
 
 #: lists/templates/lists/detail.html
@@ -4392,6 +4405,12 @@ msgstr ""
 
 #: users/templates/users/settings.html
 msgid "My ratings and reviews"
+msgstr ""
+
+#: users/templates/users/settings.html
+msgid ""
+"Your lists go by their own visibility: a public, unlisted or followers-only "
+"list is sent to your followers' servers; a private one stays here."
 msgstr ""
 
 #: users/templates/users/settings.html
