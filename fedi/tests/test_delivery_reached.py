@@ -156,6 +156,35 @@ class DeliveryReachedTests(TestCase):
         self.assertEqual(delivery.status, FediDelivery.QUEUED)
         self.assertTrue(holds(act, fol.remote_actor_id))
 
+    def test_a_send_queued_before_federation_was_turned_off_stays_here(self):
+        fol = self._follower()
+        act = self._post()
+        [queued] = self._fan_out(act)
+        profile = self.user.userprofile
+        profile.fedi_enabled = False
+        profile.save()
+
+        with patch.object(tasks, "post_activity") as post:
+            self.assertFalse(tasks.deliver_activity(*queued))
+
+        post.assert_not_called()
+        delivery = FediDelivery.objects.get(activity=act, follower=fol)
+        self.assertEqual(delivery.status, FediDelivery.FAILED)
+        self.assertFalse(holds(act, fol.remote_actor_id))
+
+    def test_a_withdrawal_still_leaves_with_federation_off(self):
+        self._follower()
+        act = self._post()
+        [queued] = self._fan_out(act)
+        act.type = "Delete"
+        act.payload = {**act.payload, "type": "Delete", "object": NOTE_ID}
+        act.save(update_fields=["type", "payload"])
+        profile = self.user.userprofile
+        profile.fedi_enabled = False
+        profile.save()
+
+        self.assertEqual(self._send(*queued)["type"], "Delete")
+
     def test_a_send_landed_by_a_worker_older_than_its_reach_still_counts(self):
         fol = self._follower()
         act = self._post()
@@ -246,3 +275,36 @@ class DeliveryReachedTests(TestCase):
             FediReach.objects.filter(activity=act).exclude(server="peer.example").exists()
         )
         self.assertTrue(holds(act, "https://peer.example/users/carol"))
+
+    def test_a_returning_follower_is_caught_up_on_an_edit_made_while_away(self):
+        bob = self._follower()
+        held = self._post()
+        [queued] = self._fan_out(held)
+        self._send(*queued)
+        bob.delete()
+        self._edit(held)
+        never = FediActivity.objects.create(
+            actor=self.actor,
+            ap_id="https://example.com/activities/2",
+            type="Create",
+            payload={
+                "id": "https://example.com/activities/2",
+                "type": "Create",
+                "actor": self.actor.actor_id,
+                "published": PUBLISHED,
+                "object": {"id": "https://example.com/notes/2", "type": "Note"},
+            },
+        )
+
+        bob = self._follower()
+        with patch.object(tasks.deliver_activity, "apply_async") as caught_up:
+            tasks.backfill_posts(bob.id)
+        sent = {}
+        for call in caught_up.call_args_list:
+            with patch.object(tasks, "post_activity", return_value=_landed()) as post:
+                tasks.deliver_activity(*call.kwargs["args"], **call.kwargs.get("kwargs", {}))
+            sent[call.kwargs["args"][0]] = post.call_args.args[2]
+
+        self.assertEqual(sent[held.id]["type"], "Update")
+        self.assertEqual(sent[held.id]["object"]["updated"], EDITED)
+        self.assertEqual(sent[never.id]["type"], "Create")

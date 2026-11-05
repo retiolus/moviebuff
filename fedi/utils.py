@@ -114,6 +114,10 @@ AP_CONTEXT = [
         "value": "moviebuff:value",
         "best": "moviebuff:best",
         "worst": "moviebuff:worst",
+        # A list, in the words NeoDB carries one in.
+        "Shelf": "moviebuff:Shelf",
+        "ShelfItem": "moviebuff:ShelfItem",
+        "commentText": "moviebuff:commentText",
     },
 ]
 
@@ -1629,12 +1633,30 @@ def _dialled_post(url: str, *, body: bytes, headers: dict) -> DeliveryAnswer:
         response.close()
 
 
+def wire_body(activity: dict) -> bytes:
+    """Return the bytes an activity is delivered as.
+
+    Shared with what measures an activity before storing it, so the measure
+    can never drift from what is sent.
+    """
+    return json.dumps(activity).encode()
+
+
+def ap_time(moment: datetime) -> str:
+    """Return a moment as a list activity writes it, always to the microsecond.
+
+    A bare ``isoformat()`` drops the fraction when the microsecond is zero, and
+    the size a list's post is measured at relies on every date having one width.
+    """
+    return moment.isoformat(timespec="microseconds")
+
+
 def post_activity(actor, url: str, activity: dict):
     """Send ``activity`` to ``url`` signed as ``actor``.
 
     Returns the :class:`DeliveryAnswer`, or ``None`` when no answer came.
     """
-    body = json.dumps(activity).encode()
+    body = wire_body(activity)
     headers, _ = build_signed_headers(actor, url, body)
     logger = logging.getLogger("fedi.http")
     logger.debug(

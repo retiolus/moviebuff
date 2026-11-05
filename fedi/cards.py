@@ -38,7 +38,7 @@ from .services.movies import (
     review_of,
     watched_date_of,
 )
-from .services.pieces import mark_in, tag_image, tags_in
+from .services.pieces import list_envelope_in, mark_in, tag_image, tags_in
 from .services.tv import (
     SPELLED_OUT_SPANS,
     WIRE_COMPLETE,
@@ -63,6 +63,8 @@ from .utils_remote import is_local_iri, localize_movie_links, peer_link, remote_
 
 # What a note that records nothing we understand is: a note, and only that.
 NOTE = "note"
+# A post carrying a list, which puts nothing on any shelf.
+LIST = "list"
 
 # Notes written before ``ACTION_FIELD`` say it only in the sentence they carry,
 # and a note is rewritten only when its grade or its text changes — so the whole
@@ -112,7 +114,7 @@ def tv_standing(obj: dict) -> str:
 
 
 def note_action(obj: dict) -> str:
-    """Return what the note records: a viewing, a watchlist entry, or neither.
+    """Return what the note records: a viewing, a watchlist entry, a list, or neither.
 
     A TV entry says its standing outright, in a field of its own, and is read
     there rather than out of its sentence: "Want to watch Severance" contains
@@ -123,7 +125,12 @@ def note_action(obj: dict) -> str:
     decides which — see :func:`tv_standing`. An evening spent on episode three
     of a run still going puts the series among the things under way, exactly as
     ticking that episode off here does.
+
+    A list is read first: its post opens on the list's title, and "Movies I
+    watched" would otherwise file a list as a viewing.
     """
+    if list_envelope_in(obj):
+        return LIST
     if is_tv_note(obj):
         return _SHELF_ACTIONS.get(tv_standing(obj), NOTE)
     declared = obj.get(ACTION_FIELD)

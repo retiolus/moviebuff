@@ -112,10 +112,10 @@ class CatchUpReachesEditedEntriesTests(TestCase):
         from fedi import tasks
 
         fol = self._follower()
-        with patch.object(tasks.deliver_activity, "delay") as delay:
+        with patch.object(tasks.deliver_activity, "apply_async") as queued:
             tasks.backfill_posts(fol.id)
 
-        sent = [c.args[0] for c in delay.call_args_list]
+        sent = [c.kwargs["args"][0] for c in queued.mock_calls]
         self.assertIn(act.id, sent)
 
     def test_the_catch_up_shows_it_under_the_verb_a_stranger_can_read(self):

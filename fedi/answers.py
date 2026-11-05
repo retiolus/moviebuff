@@ -41,8 +41,9 @@ from .models import FediActivity, FediRemoteActivity, FediRemoteActor, FediReply
 from .selectors import posts_held
 from .services.addressing import PUBLIC, account_named, addressed_in
 from .services.host_budget import site_at
-from .services.pieces import tags_in
+from .services.pieces import list_envelope_in, list_name, tags_in
 from .services.tv import is_tv_note, tv_reference
+from .spoilers import content_warning
 from .utils import PeerUnavailable, address_in, fetch_actor, fetch_ap_object, normalize_ap_id
 from .utils_actor import actor_of
 from .utils_remote import is_local_iri
@@ -71,12 +72,16 @@ def answered_id(obj: dict) -> str:
 
 
 def note_title(obj: dict) -> str:
-    """Return the title a note names in its ``tag``, film or show alike.
+    """Return the title a note names in its ``tag``, film or show alike, or the list it carries.
 
     The name the note itself spells, not one looked up: a reference is one line
     above a card, and resolving a subject to write it would cost a query per
     post on the page for a handful of words the note is already carrying.
     """
+    envelope = list_envelope_in(obj)
+    if envelope:
+        # A list's name is its author's words, covered by a warning they put over it.
+        return "" if content_warning(obj) else list_name(envelope)
     if is_tv_note(obj):
         return tv_reference(obj)[1]
     return note_movie(obj)[0]

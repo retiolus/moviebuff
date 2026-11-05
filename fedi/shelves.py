@@ -36,7 +36,7 @@ from tv.selectors import episode_totals, remote_ratings
 from .audience import PUBLIC_AUDIENCE
 from .models import FediRemoteActivity
 from .selectors import newest_per_note
-from .services.pieces import as_int
+from .services.pieces import as_int, list_envelope_in
 from .utils_remote import local_movie, local_movie_id, local_movie_id_in
 
 
@@ -47,7 +47,12 @@ def title_named_by(obj):
     reason to invent a catalogue row. Identity first — the ``movie`` and ``tv``
     extensions a MovieBuff note carries — and failing that the address the note
     links back to, which is all an older note about one of our films ever had.
+
+    A post carrying a list is about none of the titles it holds, and its
+    description is free to link one of ours.
     """
+    if list_envelope_in(obj):
+        return None, None
     show_id = _tmdb_id_in(obj.get("tv"))
     if show_id is not None:
         return None, TvShow.objects.filter(tmdb_id=show_id).first()

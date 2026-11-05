@@ -23,6 +23,8 @@ travels in and cannot end up saying something the note does not.
 
 from __future__ import annotations
 
+import re
+import unicodedata
 from typing import NamedTuple
 
 from django.core.exceptions import SuspiciousOperation
@@ -254,6 +256,91 @@ def pieces_in(note: dict) -> list[dict]:
     See :func:`listed`: a catalogue is free to send either shape, and does.
     """
     return listed(note.get("relatedWith"))
+
+
+# A list travels the way NeoDB carries a collection: as a ``Shelf`` among a
+# note's pieces. NeoDB sends its own shelves (watched, wished for…) as the same
+# type, told apart by the ``shelfType`` they alone carry.
+SHELF_TYPE = "Shelf"
+SHELF_ITEM_TYPE = "ShelfItem"
+SHELF_KIND_FIELD = "shelfType"
+
+
+# What a list's name is held to here.
+LIST_NAME_MAX = 255
+
+# Control characters but tab and newline, C1 included: PostgreSQL refuses NUL in
+# text, and the rest have no business in a name or a note. With them the marks
+# that only steer the text around them: zero-width space, word joiner and BOM,
+# and the bidi embeddings, overrides and isolates, which turn a name around.
+# Joiners stay: emoji sequences and Persian and Indic words are spelled with them.
+_HIDDEN = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f\u200b\u202a-\u202e\u2060\u2066-\u2069\ufeff]")
+
+_UNSEEN = frozenset({"Cc", "Cf", "Zs", "Zl", "Zp"})
+# What draws as nothing whatever its category says: Unicode's
+# Default_Ignorable_Code_Point (Hangul fillers, variation selectors, tags…)
+# and the blank Braille cell, inclusive ranges.
+_UNDRAWN = (
+    (0x00AD, 0x00AD),
+    (0x034F, 0x034F),
+    (0x061C, 0x061C),
+    (0x115F, 0x1160),
+    (0x17B4, 0x17B5),
+    (0x180B, 0x180F),
+    (0x200B, 0x200F),
+    (0x202A, 0x202E),
+    (0x2060, 0x206F),
+    (0x2800, 0x2800),
+    (0x3164, 0x3164),
+    (0xFE00, 0xFE0F),
+    (0xFEFF, 0xFEFF),
+    (0xFFA0, 0xFFA0),
+    (0xFFF0, 0xFFF8),
+    (0x1BCA0, 0x1BCA3),
+    (0x1D173, 0x1D17A),
+    (0xE0000, 0xE0FFF),
+)
+
+
+def plain_text(value, limit: int) -> str:
+    """Return ``value`` as plain text this server may store and draw, cut to ``limit``.
+
+    A text that would draw as nothing is ``""``, so that whatever stands in for a
+    missing one (a list's address for its name) is drawn instead of an empty link.
+    """
+    if not isinstance(value, str):
+        return ""
+    value = value.replace("\r\n", "\n").replace("\r", "\n")
+    value = _HIDDEN.sub("", value).strip()[:limit]
+    return value if any(_drawn(char) for char in value) else ""
+
+
+def _drawn(char: str) -> bool:
+    point = ord(char)
+    if any(first <= point <= last for first, last in _UNDRAWN):
+        return False
+    return unicodedata.category(char) not in _UNSEEN
+
+
+def list_name(envelope: dict) -> str:
+    """Return the name a list's envelope gives it, as it is kept and drawn here."""
+    return plain_text(envelope.get("name"), LIST_NAME_MAX)
+
+
+def list_envelope_in(note: dict) -> dict:
+    """Return the list a note carries — NeoDB's ``Shelf`` without a ``shelfType`` — or ``{}``.
+
+    NeoDB's own dispatch rule, and what this server sends. Never read off the
+    note's type: a list rides in an ordinary ``Note``, whatever its title says.
+    """
+    for piece in pieces_in(note):
+        if (
+            piece.get("type") == SHELF_TYPE
+            and SHELF_KIND_FIELD not in piece
+            and isinstance(piece.get("id"), str)
+        ):
+            return piece
+    return {}
 
 
 # A card reads a note's mark several times over, and a megabyte of note holds tens of

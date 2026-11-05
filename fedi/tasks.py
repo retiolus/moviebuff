@@ -20,6 +20,7 @@ from notifications import services as notify
 from users.models import get_or_create_profile
 
 from .audience import carrying_addressing
+from .cards import LIST
 from .keys import remember_key
 from .models import (
     FediActivity,
@@ -111,6 +112,11 @@ def _choose_target(f: FediFollower) -> str:
 
 # What is still sent to an account that is not, or no longer, a follower.
 ANSWERS_AND_WITHDRAWALS = frozenset({"Accept", "Reject", *WITHDRAWALS})
+
+
+def _publishes(actor) -> bool:
+    """Whether what ``actor``'s member does may leave this server at all."""
+    return bool(settings.ACTIVITYPUB_ENABLED and get_or_create_profile(actor.user).fedi_enabled)
 
 
 def _calc_backoff(retry_count: int) -> int:
@@ -701,6 +707,15 @@ def deliver_activity(self, activity_id, follower_id, delivery_id=None, first_sig
             d.save(update_fields=["status", "last_error"])
             log_evt("delivery.skip.withdrawn", follower_id=fol.id, activity_id=act.id)
             return False
+        # The settings page promises that nothing leaves while the switch is
+        # off, and a send queued before it was turned off, or by a catch-up,
+        # would break that promise from the broker.
+        if act.type not in ANSWERS_AND_WITHDRAWALS and not _publishes(act.actor):
+            d.status = FediDelivery.FAILED
+            d.last_error = "Federation is off for its author"
+            d.save(update_fields=["status", "last_error"])
+            log_evt("delivery.skip.federation_off", follower_id=fol.id, activity_id=act.id)
+            return False
         # Likewise a follower the member removed, or never let in: what was
         # queued for them before goes nowhere. The answer to their Follow is
         # the one thing still owed them, and taking back what they already hold.
@@ -1200,9 +1215,16 @@ def deliver_activity_locally(activity_id, follower_id):
     return True
 
 
+# A list's post is dated by the list, and only a server holding a copy keeps its
+# edits: one made in March is not among a November follower's newest posts, and
+# without this every later change to it would be dropped there.
+LISTS_IN_CATCH_UP = 50
+CATCH_UP_SPACING_S = 0.2
+
+
 @shared_task(**KILLED_MEANS_UNDONE)
 def backfill_posts(follower_id, limit: int = 20, max_age_days: int = 90) -> int:
-    """Push the most recent activities to a newly accepted follower.
+    """Push the most recent activities, then every list, to a newly accepted follower.
 
     Parameters
     ----------
@@ -1212,7 +1234,8 @@ def backfill_posts(follower_id, limit: int = 20, max_age_days: int = 90) -> int:
         Maximum number of activities to deliver. Defaults to ``20``.
     max_age_days: int, optional
         Only activities newer than this many days are considered. ``None``
-        disables the age check.
+        disables the age check. Lists are sent whatever their age, up to
+        ``LISTS_IN_CATCH_UP`` of them, most recently changed first.
 
     Returns
     -------
@@ -1224,7 +1247,7 @@ def backfill_posts(follower_id, limit: int = 20, max_age_days: int = 90) -> int:
     except FediFollower.DoesNotExist:
         return 0
 
-    if fol.state != FediFollower.ACCEPTED:
+    if fol.state != FediFollower.ACCEPTED or not _publishes(fol.actor):
         return 0
 
     # An edit rewrites a note's activity in place, so an entry that has been
@@ -1235,30 +1258,41 @@ def backfill_posts(follower_id, limit: int = 20, max_age_days: int = 90) -> int:
     # ``Create`` to a server that never had them, see ``as_first_sight``, and
     # as the ``Update`` they are to one that has: a returning follower's server
     # applies no other verb to the copy it kept while they were away.
-    qs = FediActivity.objects.filter(
+    standing = FediActivity.objects.filter(
         actor=fol.actor,
         type__in=("Create", "Update"),
         payload__object__type="Note",
         # Never what was for the accounts it names: they were sent it when it was written.
         visibility__in=FOR_A_FOLLOWER,
         deleted_at__isnull=True,
-    ).order_by("-created_at")
+    )
+    qs = standing.order_by("-created_at")
 
     if max_age_days is not None:
         cutoff = timezone.now() - timedelta(days=max_age_days)
         qs = qs.filter(created_at__gte=cutoff)
 
-    activities = list(qs[:limit])
+    newest = list(qs[:limit])
+    lists = (
+        standing.filter(action=LIST)
+        .exclude(id__in=[act.id for act in newest])
+        .order_by("-updated_at", "-id")[:LISTS_IN_CATCH_UP]
+    )
+    activities = [*reversed(newest), *lists]
     delivered = 0
     log_evt("backfill.start", follower_id=fol.id, activities=len(activities))
-    for act in reversed(activities):
-        local_domain = urlparse(settings.ACTIVITYPUB_DOMAIN).hostname
-        if urlparse(fol.remote_actor_id).hostname == local_domain:
+    local = urlparse(fol.remote_actor_id).hostname == urlparse(settings.ACTIVITYPUB_DOMAIN).hostname
+    for position, act in enumerate(activities):
+        if local:
             deliver_activity_locally(act.id, fol.id)
         else:
-            deliver_activity.delay(act.id, fol.id)
+            # Spaced in the broker, so they still arrive oldest first, rather
+            # than by sleeping here: seventy sends would hold a worker that
+            # inbox processing shares for fourteen seconds.
+            deliver_activity.apply_async(
+                args=(act.id, fol.id), countdown=position * CATCH_UP_SPACING_S
+            )
         delivered += 1
-        time.sleep(0.2)
     log_evt("backfill.done", follower_id=fol.id, delivered=delivered)
     return delivered
 
