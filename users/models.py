@@ -55,6 +55,9 @@ class SignUpRequest(models.Model):
     email = models.EmailField(_("email address"))
     password = models.CharField(max_length=128)
     note = models.TextField(_("why they want to join"), max_length=SIGN_UP_NOTE_MAX, blank=True)
+    # When the applicant agreed to the server's rules and terms, carried to the
+    # account once it is made.
+    terms_accepted_at = models.DateTimeField(_("agreed to the terms on"), null=True, blank=True)
     created_at = models.DateTimeField(_("asked on"), auto_now_add=True)
 
     class Meta:
@@ -88,6 +91,9 @@ class WrongAppCode(models.Model):
 
 class UserProfile(models.Model):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    # When the member agreed to the server's rules and terms at sign-up. Empty for
+    # an account made before sign-up asked for it, or made by hand.
+    terms_accepted_at = models.DateTimeField(null=True, blank=True)
     # Empty means "whatever the browser asks for", which is what a member who has
     # never opened the setting gets. Storing the resolved language instead would
     # freeze today's header into a choice they never made. The choices are a

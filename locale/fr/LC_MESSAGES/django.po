@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-05 23:04+0100\n"
+"POT-Creation-Date: 2026-11-06 22:59+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -2291,6 +2291,7 @@ msgstr "Facultatif. Affiché sous la règle sur la page À propos."
 #: moderation/forms.py
 #: moderation/templates/moderation/components/public_links.html
 #: moderation/templates/moderation/public/about.html
+#: users/templates/users/register.html
 msgid "About this server"
 msgstr "À propos de ce serveur"
 
@@ -2352,6 +2353,7 @@ msgstr ""
 #: moderation/templates/moderation/components/public_links.html
 #: moderation/templates/moderation/public/terms.html
 #: moviebuff/templates/moviebuff/components/footer.html
+#: users/templates/users/register.html
 msgid "Terms of service"
 msgstr "Conditions d’utilisation"
 
@@ -2359,6 +2361,7 @@ msgstr "Conditions d’utilisation"
 #: moderation/templates/moderation/components/public_links.html
 #: moderation/templates/moderation/public/privacy.html
 #: moviebuff/templates/moviebuff/components/footer.html
+#: users/templates/users/register.html
 msgid "Privacy policy"
 msgstr "Politique de confidentialité"
 
@@ -5299,6 +5302,18 @@ msgid "A moderator reads this before accepting your account."
 msgstr "Un modérateur le lit avant d'accepter votre compte."
 
 #: users/forms.py
+msgid "I agree to this server's rules and terms of service."
+msgstr "J’accepte les règles et les conditions d’utilisation de ce serveur."
+
+#: users/forms.py
+msgid "An account here comes with agreeing to them."
+msgstr "Un compte ici suppose de les accepter."
+
+#: users/forms.py
+msgid "That name is kept for the server and its staff. Pick another one."
+msgstr "Ce nom est réservé au serveur et à son équipe. Choisissez-en un autre."
+
+#: users/forms.py
 msgid "Your account is waiting for a moderator to accept it."
 msgstr "Votre compte attend qu'un modérateur l'accepte."
 
@@ -5349,6 +5364,10 @@ msgstr "adresse e-mail"
 #: users/models.py
 msgid "why they want to join"
 msgstr "pourquoi la personne veut nous rejoindre"
+
+#: users/models.py
+msgid "agreed to the terms on"
+msgstr "a accepté les conditions le"
 
 #: users/models.py
 msgid "asked on"
@@ -5646,6 +5665,10 @@ msgstr ""
 "Ici, un modérateur accepte chaque nouveau compte. Une fois le vôtre accepté, "
 "vous vous connectez avec le nom et le mot de passe que vous choisissez ci-"
 "dessous."
+
+#: users/templates/users/register.html
+msgid "This server's rules"
+msgstr "Les règles de ce serveur"
 
 #: users/templates/users/register.html
 msgid "Ask for an account"

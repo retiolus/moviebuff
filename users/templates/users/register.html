@@ -27,7 +27,7 @@
           <form method="post" novalidate>
             {% csrf_token %}
 
-            {% for field in form %}
+            {% for field in form %}{% if field.name != "agree" %}
               <div class="mb-3">
                 <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>
                 {{ field }}
@@ -40,7 +40,23 @@
                   {% endfor %}
                 {% endif %}
               </div>
-            {% endfor %}
+            {% endif %}{% endfor %}
+
+            {% comment %}The rules come from the moderation app through SERVER_RULES; the
+            terms are a link, for they run long. Agreeing is asked of everybody, and
+            when they did is kept on the account.{% endcomment %}
+            <fieldset class="mb-3">
+              <legend class="form-label fs-6">{% translate "This server's rules" %}</legend>
+              {% if SERVER_RULES %}
+              <ol class="small mb-2">{% for rule in SERVER_RULES %}<li>{{ rule.text }}</li>{% endfor %}</ol>
+              {% endif %}
+              <p class="small mb-2"><a href="{% url 'about' %}" target="_blank" rel="noopener">{% translate "About this server" %}</a> · <a href="{% url 'about_terms' %}" target="_blank" rel="noopener">{% translate "Terms of service" %}</a> · <a href="{% url 'about_privacy' %}" target="_blank" rel="noopener">{% translate "Privacy policy" %}</a></p>
+              <div class="form-check">
+                {{ form.agree }}
+                <label class="form-check-label" for="{{ form.agree.id_for_label }}">{{ form.agree.label }}</label>
+                {% if form.agree.errors %}<div id="{{ form.agree.auto_id }}_error">{% for err in form.agree.errors %}<div class="invalid-feedback d-block">{{ err }}</div>{% endfor %}</div>{% endif %}
+              </div>
+            </fieldset>
 
             <div class="d-grid gap-2">
               <button type="submit" class="btn btn-primary">{% if approval %}{% translate "Ask for an account" %}{% else %}{% translate "Create account" %}{% endif %}</button>

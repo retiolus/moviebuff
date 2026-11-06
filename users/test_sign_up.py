@@ -27,6 +27,7 @@ def sign_up(username):
             "email": "x@example.org",
             "password1": "a long enough passphrase",
             "password2": "a long enough passphrase",
+            "agree": "on",
         }
     )
 
@@ -40,6 +41,27 @@ class SigningUpTests(TestCase):
 
                 self.assertFalse(form.is_valid())
                 self.assertIn("username", form.errors)
+
+    def test_a_name_kept_for_the_server_and_its_staff_is_refused(self):
+        for name in ("admin", "Moderator", "SUPPORT", "abuse"):
+            with self.subTest(name=name):
+                form = sign_up(name)
+
+                self.assertFalse(form.is_valid())
+                self.assertEqual(form.errors.as_data()["username"][0].code, "reserved")
+
+    def test_nobody_signs_up_without_agreeing_to_the_rules_and_terms(self):
+        form = RegisterForm(
+            data={
+                "username": "dora",
+                "email": "x@example.org",
+                "password1": "a long enough passphrase",
+                "password2": "a long enough passphrase",
+            }
+        )
+
+        self.assertFalse(form.is_valid())
+        self.assertIn("agree", form.errors)
 
     def test_a_taken_name_typed_in_other_characters_is_still_taken(self):
         get_user_model().objects.create_user(username="alice", password="pwd")
@@ -61,6 +83,7 @@ def asking(client, username="bob", **extra):
             "email": "bob@example.org",
             "password1": A_PASSPHRASE,
             "password2": A_PASSPHRASE,
+            "agree": "on",
             **extra,
         },
     )
@@ -73,7 +96,8 @@ class RegistrationModeTests(TestCase):
         response = asking(self.client)
 
         self.assertRedirects(response, reverse("login"), fetch_redirect_response=False)
-        self.assertTrue(get_user_model().objects.filter(username="bob").exists())
+        member = get_user_model().objects.get(username="bob")
+        self.assertIsNotNone(member.userprofile.terms_accepted_at)
 
     @override_settings(REGISTRATION_MODE="approval")
     def test_a_server_that_approves_makes_nothing_but_the_request(self):
@@ -143,6 +167,16 @@ class RegistrationModeTests(TestCase):
         self.assertTrue(
             self.client.login(username="bob", password=A_PASSPHRASE), "the member cannot sign in"
         )
+
+    @override_settings(REGISTRATION_MODE="approval")
+    def test_when_the_applicant_agreed_is_carried_to_the_account(self):
+        asking(self.client, note="Hello")
+        asked = SignUpRequest.objects.get()
+        self.assertIsNotNone(asked.terms_accepted_at)
+
+        member = get_user_model().objects.get(pk=accept(asked).pk)
+
+        self.assertEqual(member.userprofile.terms_accepted_at, asked.terms_accepted_at)
 
     def test_a_name_taken_since_is_not_made_twice(self):
         asked = ask_to_join(username="bob", email="b@example.org", raw_password=A_PASSPHRASE)

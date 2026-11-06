@@ -3,11 +3,12 @@ import re
 from django import forms
 from django.contrib.auth.forms import AuthenticationForm, PasswordChangeForm, UserCreationForm
 from django.contrib.auth.models import User
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from fedi.models import FediInstanceActor
 
-from .models import SIGN_UP_NOTE_MAX, SignUpRequest, UserProfile
+from .models import SIGN_UP_NOTE_MAX, SignUpRequest, UserProfile, get_or_create_profile
 from .selectors import waiting
 from .two_factor import (
     has_two_factor,
@@ -87,6 +88,41 @@ class DefaultVisibilityForm(forms.ModelForm):
         fields = ("default_visibility",)
 
 
+# Names nobody signs up with: each would let an account pass for the server, its
+# staff or a mailbox people write to about it. Compared without case.
+RESERVED_USERNAMES = frozenset(
+    {
+        "abuse",
+        "admin",
+        "administrator",
+        "contact",
+        "help",
+        "hostmaster",
+        "info",
+        "legal",
+        "mod",
+        "moderation",
+        "moderator",
+        "moderators",
+        "mods",
+        "moviebuff",
+        "noreply",
+        "no-reply",
+        "official",
+        "owner",
+        "postmaster",
+        "privacy",
+        "root",
+        "security",
+        "staff",
+        "support",
+        "system",
+        "team",
+        "webmaster",
+    }
+)
+
+
 class RegisterForm(UserCreationForm):
     # Labelled here because the placeholder below is read off the label, and a
     # field declared without one has none yet: it said "None".
@@ -97,6 +133,10 @@ class RegisterForm(UserCreationForm):
         max_length=SIGN_UP_NOTE_MAX,
         required=False,
         widget=forms.Textarea(attrs={"rows": 3}),
+    )
+    agree = forms.BooleanField(
+        label=_("I agree to this server's rules and terms of service."),
+        error_messages={"required": _("An account here comes with agreeing to them.")},
     )
 
     # Django's own, which reads the name through UsernameField: normalised to
@@ -111,6 +151,11 @@ class RegisterForm(UserCreationForm):
         # fedi.models.FediInstanceActor): a member holding it would be found as
         # the server, and the server as them — however it is spelled.
         spelled = (username or "").casefold()
+        if spelled in RESERVED_USERNAMES:
+            raise forms.ValidationError(
+                _("That name is kept for the server and its staff. Pick another one."),
+                code="reserved",
+            )
         # A name somebody has asked for and is waiting on is not free either.
         taken = spelled == FediInstanceActor.username() or (
             username and SignUpRequest.objects.filter(username__iexact=username).exists()
@@ -127,12 +172,24 @@ class RegisterForm(UserCreationForm):
         if not asks_why:
             del self.fields["note"]
         # Apply Bootstrap classes to widgets
-        for field in self.fields.values():
+        for name, field in self.fields.items():
+            if name == "agree":
+                field.widget.attrs["class"] = "form-check-input"
+                continue
             css = field.widget.attrs.get("class", "")
             field.widget.attrs["class"] = (css + " form-control").strip()
             # Provide sensible placeholders
             if not field.widget.attrs.get("placeholder"):
                 field.widget.attrs["placeholder"] = field.label
+
+    def save(self, commit=True):
+        """Make the account, and keep when its owner agreed to the rules and terms."""
+        user = super().save(commit=commit)
+        if commit:
+            profile = get_or_create_profile(user)
+            profile.terms_accepted_at = timezone.now()
+            profile.save(update_fields=["terms_accepted_at"])
+        return user
 
 
 class LoginForm(AuthenticationForm):

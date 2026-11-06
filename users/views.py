@@ -369,6 +369,7 @@ def register(request):
                     email=form.cleaned_data["email"],
                     raw_password=form.cleaned_data["password1"],
                     note=form.cleaned_data["note"],
+                    terms_accepted_at=timezone.now(),
                 )
         except (ValidationError, IntegrityError) as err:
             # Asked for by another request between the form's check and this one.

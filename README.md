@@ -173,7 +173,10 @@ ordinary post — it travels, and it stays yours.
 - **Sign-ups the server chooses.** `REGISTRATION_MODE` is `open`, `approval`
   (the default: an applicant says why they want to join, and the account is made
   only when a moderator accepts it in Django admin › Sign-up requests) or
-  `closed`; NodeInfo's `openRegistrations` says the same. One address sends five
+  `closed`; NodeInfo's `openRegistrations` says the same. Signing up shows the
+  rules and asks to agree to them and to the terms, keeping when it was done;
+  names that would pass for the server or its staff (`admin`, `support`…) are
+  refused. One address sends five
   sign-ups an hour at most (see `TRUSTED_PROXIES` in
   [docs/deployment.md](docs/deployment.md), or every visitor is one address), and
   a request nobody answers is dropped after thirty days, its name free again.

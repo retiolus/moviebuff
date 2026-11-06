@@ -17,17 +17,28 @@ from django.utils import timezone
 
 from moviebuff.logs import log_evt
 
-from .models import SIGN_UP_KEPT_FOR, SignUpRequest
+from .models import SIGN_UP_KEPT_FOR, SignUpRequest, get_or_create_profile
 
 
 class NameTaken(Exception):
     """The name asked for has been taken since: there is no account left to make."""
 
 
-def ask_to_join(*, username: str, email: str, raw_password: str, note: str = "") -> SignUpRequest:
+def ask_to_join(
+    *,
+    username: str,
+    email: str,
+    raw_password: str,
+    note: str = "",
+    terms_accepted_at: datetime | None = None,
+) -> SignUpRequest:
     """Keep a sign-up for a moderator to answer."""
     asked = SignUpRequest(
-        username=username, email=email, password=make_password(raw_password), note=note
+        username=username,
+        email=email,
+        password=make_password(raw_password),
+        note=note,
+        terms_accepted_at=terms_accepted_at,
     )
     asked.full_clean()
     asked.save()
@@ -61,6 +72,10 @@ def accept(asked: SignUpRequest) -> AbstractBaseUser | None:
         if User.objects.filter(username__iexact=asked.username).exists():
             raise NameTaken(asked.username) from err
         raise
+    if asked.terms_accepted_at is not None:
+        profile = get_or_create_profile(member)
+        profile.terms_accepted_at = asked.terms_accepted_at
+        profile.save(update_fields=["terms_accepted_at"])
     asked.delete()
     log_evt("sign_up.accepted", username=member.username)
     return member
