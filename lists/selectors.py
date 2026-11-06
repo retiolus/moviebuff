@@ -15,12 +15,11 @@ from fedi.models import FediFollowing, out_of_sight
 from fedi.services.blocks import kept_apart
 from fedi.services.list_notes import ListedWork, ListHeader
 from fedi.utils import absolute_url
-from moviebuff.shelves import movie_card, show_card, show_length
+from moviebuff.shelves import movie_card, show_card, show_length, what_the_reader_made_of
 from moviebuff.visibility import follows
 from movies.models import Movie
-from movies.selectors import watched_movies
 from tv.models import TvShow
-from tv.selectors import episode_totals, member_ratings, watched_shows, watching_shows
+from tv.selectors import episode_totals
 
 from .models import (
     DESCRIPTION_MAX_LENGTH,
@@ -212,23 +211,6 @@ def entries_of(lst: List) -> QuerySet:
     return lst.entries.select_related("movie", "show", "added_by")
 
 
-def _what_the_reader_made_of(reader, movie_ids, show_ids) -> tuple[dict, dict]:
-    """Map each title to when ``reader`` last saw it, and to the grade they gave it."""
-    seen, graded = {}, {}
-    if not reader.is_authenticated:
-        return seen, graded
-    for viewing in watched_movies(reader).filter(movie_id__in=movie_ids):
-        seen[("movie", viewing.movie_id)] = viewing.watched_date
-        graded[("movie", viewing.movie_id)] = viewing.rating
-    wanted = set(show_ids)
-    for show, when in (*watched_shows(reader), *watching_shows(reader)):
-        if show.id in wanted:
-            seen[("tv", show.id)] = when
-    for show_id, grade in member_ratings(reader, show_ids).items():
-        graded[("tv", show_id)] = grade
-    return seen, graded
-
-
 def list_cards(lst: List, reader) -> list[dict]:
     """Return a list's entries as shelf cards, in the order its editors chose.
 
@@ -240,7 +222,7 @@ def list_cards(lst: List, reader) -> list[dict]:
     entries = list(entries_of(lst))
     movie_ids = [entry.movie_id for entry in entries if entry.movie_id]
     show_ids = [entry.show_id for entry in entries if entry.show_id]
-    seen, graded = _what_the_reader_made_of(reader, movie_ids, show_ids)
+    seen, graded = what_the_reader_made_of(reader, movie_ids, show_ids)
     episodes = episode_totals(show_ids)
     cards = []
     for rank, entry in enumerate(entries, start=1):

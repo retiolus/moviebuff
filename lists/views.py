@@ -20,7 +20,7 @@ from django.views.decorators.http import require_POST
 from fedi.serving import signed_reads_budgeted
 from fedi.utils import wants_activitypub
 from moviebuff.pagination import page_of, paged_render
-from moviebuff.shelves import LIST, POSITION, read_shelf
+from moviebuff.shelves import LIST, LIST_ROWS_PER_PAGE, POSITION, read_shelf
 from movies.models import Movie
 from tv.models import TvShow
 
@@ -49,10 +49,6 @@ from .services import (
     member_share,
 )
 from .views_activitypub import list_as_activitystreams
-
-# Rows, not posters: a row is a line tall, and a list read in order is read
-# best without being cut every dozen entries.
-ENTRIES_PER_PAGE = 100
 
 WORKS = {"movie": Movie, "show": TvShow}
 
@@ -102,7 +98,7 @@ def _back_to_entry(request, entry: ListEntry):
     if reading:
         return redirect(f"{url}?{reading.urlencode()}#entry-{entry.pk}")
     before = ListEntry.objects.filter(list_id=entry.list_id, position__lt=entry.position).count()
-    page = before // ENTRIES_PER_PAGE + 1
+    page = before // LIST_ROWS_PER_PAGE + 1
     query = f"?page={page}" if page > 1 else ""
     return redirect(f"{url}{query}#entry-{entry.pk}")
 
@@ -114,7 +110,7 @@ def list_detail(request, list_id):
         return list_as_activitystreams(request, list_id)
     lst = _list_for(request, list_id)
     cards, shelf = read_shelf(request, LIST, list_cards(lst, request.user))
-    page_obj, next_page_url = page_of(request, cards, ENTRIES_PER_PAGE)
+    page_obj, next_page_url = page_of(request, cards, LIST_ROWS_PER_PAGE)
     editable = can_edit(lst, request.user)
     response = paged_render(
         request,

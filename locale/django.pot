@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-06 18:49+0100\n"
+"POT-Creation-Date: 2026-11-06 20:16+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1362,7 +1362,7 @@ msgstr ""
 
 #: imports/templates/imports/components/find_result_rows.html
 #: imports/templates/imports/components/half.html
-#: lists/templates/lists/components/entry_rows.html
+#: moviebuff/templates/moviebuff/components/list_entry_line.html
 #: moviebuff/templates/moviebuff/components/search_result_rows.html
 #: moviebuff/templates/moviebuff/components/search_suggestions.html
 #: moviebuff/templates/moviebuff/search_results.html
@@ -1371,7 +1371,7 @@ msgid "Series"
 msgstr ""
 
 #: imports/templates/imports/components/find_result_rows.html
-#: lists/templates/lists/components/entry_rows.html
+#: moviebuff/templates/moviebuff/components/list_entry_line.html
 #: moviebuff/templates/moviebuff/components/search_result_rows.html
 #: moviebuff/templates/moviebuff/components/search_suggestions.html
 #: users/templates/users/components/poster_card_list.html
@@ -1775,19 +1775,23 @@ msgstr ""
 msgid "Note"
 msgstr ""
 
-#: lists/models.py lists/templates/lists/components/visibility.html
+#: lists/models.py
+#: moviebuff/templates/moviebuff/components/list_visibility.html
 msgid "Public"
 msgstr ""
 
-#: lists/models.py lists/templates/lists/components/visibility.html
+#: lists/models.py
+#: moviebuff/templates/moviebuff/components/list_visibility.html
 msgid "Unlisted"
 msgstr ""
 
-#: lists/models.py lists/templates/lists/components/visibility.html
+#: lists/models.py
+#: moviebuff/templates/moviebuff/components/list_visibility.html
 msgid "Followers only"
 msgstr ""
 
-#: lists/models.py lists/templates/lists/components/visibility.html
+#: lists/models.py
+#: moviebuff/templates/moviebuff/components/list_visibility.html
 msgid "Private"
 msgstr ""
 
@@ -1822,30 +1826,20 @@ msgstr ""
 msgid "Add"
 msgstr ""
 
-#: lists/templates/lists/components/entry_rows.html
-#, python-format
-msgid "seen %(day)s"
-msgstr ""
-
-#: lists/templates/lists/components/entry_rows.html
-#, python-format
-msgid "added by @%(name)s"
-msgstr ""
-
-#: lists/templates/lists/components/entry_rows.html
+#: lists/templates/lists/components/entry_note_form.html
 msgid "Edit the note"
 msgstr ""
 
-#: lists/templates/lists/components/entry_rows.html
+#: lists/templates/lists/components/entry_note_form.html
 msgid "Add a note"
 msgstr ""
 
-#: lists/templates/lists/components/entry_rows.html
+#: lists/templates/lists/components/entry_note_form.html
 #, python-format
 msgid "Note about %(title)s"
 msgstr ""
 
-#: lists/templates/lists/components/entry_rows.html
+#: lists/templates/lists/components/entry_note_form.html
 msgid "Save the note"
 msgstr ""
 
@@ -2515,6 +2509,16 @@ msgstr ""
 #: moviebuff/templates/moviebuff/components/language_switcher.html
 #: users/templates/users/settings.html
 msgid "Language"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/list_entry_line.html
+#, python-format
+msgid "seen %(day)s"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/list_entry_line.html
+#, python-format
+msgid "added by @%(name)s"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/components/log_history.html

@@ -919,6 +919,84 @@ button.activity-action:hover { color: var(--mb-ink-strong); }
     box-shadow: var(--mb-shadow-sm);
 }
 
+/* A list read in order: one row per work, its place, its poster, what it is,
+   what its editors said about it, and — for them — the ways to move it. */
+.list-entries {
+    container-type: inline-size;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.list-entry {
+    display: grid;
+    grid-template-columns: 1.75rem 3rem minmax(0, 1fr) auto;
+    grid-template-areas: "rank poster what acts";
+    align-items: start;
+    column-gap: 0.75rem;
+    padding: 0.75rem 0;
+    border-bottom: 1px solid var(--mb-border);
+}
+
+/* Anchored to after an edit, so the row that moved is found again. */
+.list-entry:target {
+    background-color: var(--mb-accent-tint);
+}
+
+.list-entry-rank {
+    grid-area: rank;
+    padding-top: 0.2rem;
+    color: var(--mb-ink-muted);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+
+.list-entry-poster {
+    grid-area: poster;
+    display: block;
+    width: 3rem;
+    aspect-ratio: 2 / 3;
+    border-radius: var(--mb-radius-sm);
+    background-color: var(--mb-surface-sunken);
+    object-fit: cover;
+}
+
+.list-entry-what {
+    grid-area: what;
+    min-width: 0;
+}
+
+.list-entry-title {
+    overflow-wrap: anywhere;
+}
+
+.list-entry-note {
+    margin: 0.35rem 0 0;
+    white-space: pre-line;
+}
+
+.list-entry-acts {
+    grid-area: acts;
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+.list-entry-acts form {
+    margin: 0;
+}
+
+/* On a phone the controls go under what the row says rather than squeezing it. */
+@container (max-width: 30rem) {
+    .list-entry {
+        grid-template-areas:
+            "rank poster what"
+            ". . acts";
+        grid-template-columns: 1.75rem 3rem minmax(0, 1fr);
+        row-gap: 0.5rem;
+    }
+}
+
 /* The small capitals over a section of a page — "Reviews", "Details", "Your
    log". One look for every such heading, film or series, page or sidebar: four
    copies of it had drifted into four stylesheets. */

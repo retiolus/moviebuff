@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-06 18:49+0100\n"
+"POT-Creation-Date: 2026-11-06 20:16+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -1509,7 +1509,7 @@ msgstr "Ce serveur n'a pas pu lancer le travail. Réessayez dans un instant."
 
 #: imports/templates/imports/components/find_result_rows.html
 #: imports/templates/imports/components/half.html
-#: lists/templates/lists/components/entry_rows.html
+#: moviebuff/templates/moviebuff/components/list_entry_line.html
 #: moviebuff/templates/moviebuff/components/search_result_rows.html
 #: moviebuff/templates/moviebuff/components/search_suggestions.html
 #: moviebuff/templates/moviebuff/search_results.html
@@ -1518,7 +1518,7 @@ msgid "Series"
 msgstr "Séries"
 
 #: imports/templates/imports/components/find_result_rows.html
-#: lists/templates/lists/components/entry_rows.html
+#: moviebuff/templates/moviebuff/components/list_entry_line.html
 #: moviebuff/templates/moviebuff/components/search_result_rows.html
 #: moviebuff/templates/moviebuff/components/search_suggestions.html
 #: users/templates/users/components/poster_card_list.html
@@ -1949,19 +1949,23 @@ msgstr "Impossible de donner à @%(name)s une place sur vos listes."
 msgid "Note"
 msgstr "Note"
 
-#: lists/models.py lists/templates/lists/components/visibility.html
+#: lists/models.py
+#: moviebuff/templates/moviebuff/components/list_visibility.html
 msgid "Public"
 msgstr "Publique"
 
-#: lists/models.py lists/templates/lists/components/visibility.html
+#: lists/models.py
+#: moviebuff/templates/moviebuff/components/list_visibility.html
 msgid "Unlisted"
 msgstr "Non répertoriée"
 
-#: lists/models.py lists/templates/lists/components/visibility.html
+#: lists/models.py
+#: moviebuff/templates/moviebuff/components/list_visibility.html
 msgid "Followers only"
 msgstr "Abonnés seulement"
 
-#: lists/models.py lists/templates/lists/components/visibility.html
+#: lists/models.py
+#: moviebuff/templates/moviebuff/components/list_visibility.html
 msgid "Private"
 msgstr "Privée"
 
@@ -1996,30 +2000,20 @@ msgstr "Par @%(name)s"
 msgid "Add"
 msgstr "Ajouter"
 
-#: lists/templates/lists/components/entry_rows.html
-#, python-format
-msgid "seen %(day)s"
-msgstr "vu le %(day)s"
-
-#: lists/templates/lists/components/entry_rows.html
-#, python-format
-msgid "added by @%(name)s"
-msgstr "ajouté par @%(name)s"
-
-#: lists/templates/lists/components/entry_rows.html
+#: lists/templates/lists/components/entry_note_form.html
 msgid "Edit the note"
 msgstr "Modifier la note"
 
-#: lists/templates/lists/components/entry_rows.html
+#: lists/templates/lists/components/entry_note_form.html
 msgid "Add a note"
 msgstr "Ajouter une note"
 
-#: lists/templates/lists/components/entry_rows.html
+#: lists/templates/lists/components/entry_note_form.html
 #, python-format
 msgid "Note about %(title)s"
 msgstr "Note sur %(title)s"
 
-#: lists/templates/lists/components/entry_rows.html
+#: lists/templates/lists/components/entry_note_form.html
 msgid "Save the note"
 msgstr "Enregistrer la note"
 
@@ -2703,6 +2697,16 @@ msgstr "Installer l'application"
 #: users/templates/users/settings.html
 msgid "Language"
 msgstr "Langue"
+
+#: moviebuff/templates/moviebuff/components/list_entry_line.html
+#, python-format
+msgid "seen %(day)s"
+msgstr "vu le %(day)s"
+
+#: moviebuff/templates/moviebuff/components/list_entry_line.html
+#, python-format
+msgid "added by @%(name)s"
+msgstr "ajouté par @%(name)s"
 
 #: moviebuff/templates/moviebuff/components/log_history.html
 msgid "History"

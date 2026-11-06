@@ -1,0 +1,32 @@
+{% load i18n movie_tags %}
+{% comment %}
+What a row of a list says about one work, whoever may change the list and
+whichever server it is on: its place, its poster, what it is, what the list is
+being read by, and the note that came with it. Takes a shelf `card` carrying
+`rank` and `seen`, and the `note`; `added_by` is named when it is not
+`owner_id`. The ways to change the row are the caller's: `tools`, when given, is
+a template drawn under the note.
+{% endcomment %}
+<span class="list-entry-rank">{{ card.rank }}</span>
+<a href="{{ card.href }}" tabindex="-1" aria-hidden="true">
+  {% if card.poster_url %}
+  <img class="list-entry-poster" src="{{ card.poster_url }}" alt="" loading="lazy" width="48" height="72">
+  {% else %}
+  <span class="list-entry-poster"></span>
+  {% endif %}
+</a>
+<div class="list-entry-what">
+  <a class="list-entry-title fw-semibold link-body-emphasis" href="{{ card.href }}">{{ card.title }}</a>
+  <div class="small text-secondary">
+    {% if card.kind == 'movie' %}{% translate "Movie" %}{% else %}{% translate "Series" %}{% endif %}{% if card.year %} · {{ card.year }}{% endif %}
+    {% comment %}What the list is being read by, when that is something a row
+    does not otherwise say.{% endcomment %}
+    {% if shelf.sort == 'rating' and card.rating is not None %} · {% stars card.rating %} {{ card.rating|floatformat:"-1" }}
+    {% elif shelf.sort == 'tmdb' and card.tmdb_rating %} · TMDB {{ card.tmdb_rating|floatformat:1 }}
+    {% elif shelf.sort == 'length' and card.minutes %} · {% runtime card.minutes %}
+    {% elif shelf.sort == 'seen' and card.seen %} · {% blocktranslate with day=card.seen|date:"DATE_FORMAT" %}seen {{ day }}{% endblocktranslate %}{% endif %}
+    {% if added_by and added_by.pk != owner_id %} · {% blocktranslate with name=added_by.username %}added by @{{ name }}{% endblocktranslate %}{% endif %}
+  </div>
+  {% if note %}<p class="list-entry-note small">{{ note }}</p>{% endif %}
+  {% if tools %}{% include tools %}{% endif %}
+</div>
