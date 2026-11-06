@@ -36,7 +36,7 @@ from fedi.utils import read_each_note
 from fedi.utils_remote import is_local_iri, local_movie_id, local_movie_id_in
 from movies.models import Movie
 from tv.models import FediRemoteTvReview, TvSeason, TvShow, TvWatchlist
-from tv.utils_remote import local_tv_subject
+from tv.utils_remote import local_show_id, local_tv_subject
 
 MAL = "https://mal.example/users/mallory"
 PUBLIC = "https://www.w3.org/ns/activitystreams#Public"
@@ -463,6 +463,8 @@ class ReadingOddAddressesTests(TestCase):
         for address in ("https://[", "//[", "https://℀/x", 5, ["/tv/show/1"], {"a": 1}):
             with self.subTest(address=address):
                 self.assertIsNone(local_tv_subject(address))
+                self.assertIsNone(local_show_id(address))
+        self.assertIsNone(local_show_id("/tv/show/" + "9" * 5000))
         self.assertIsNone(local_tv_subject("/tv/show/" + "9" * 5000))
 
     def test_an_address_of_ours_still_names_its_film(self):
@@ -544,7 +546,7 @@ class AStepThatRaisesCostsOnlyItsNoteTests(TestCase):
                 self.assert_its_page_answers()
 
     def test_reading_a_page_of_notes_at_once(self):
-        for step in ("answering", "replies_under", "reactions_for"):
+        for step in ("answering", "list_previews", "replies_under", "reactions_for"):
             real = getattr(fedi_views, step)
             with (
                 self.subTest(step=step),

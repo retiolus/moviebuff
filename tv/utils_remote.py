@@ -23,8 +23,8 @@ EPISODE_PATH = re.compile(r"^/tv/episode/(?P<id>\d{1,18})/?$")
 _HREF = re.compile(r'href="([^"]*)"')
 
 
-def local_tv_subject(url: str | None):
-    """Return the show, season or episode ``url`` names, when this server serves it."""
+def _local_path(url: str | None) -> str | None:
+    """Return the path of ``url`` when it is an address of this server's, else ``None``."""
     if not url or not isinstance(url, str):
         return None
     try:
@@ -34,7 +34,25 @@ def local_tv_subject(url: str | None):
     host = (parsed.hostname or "").lower()
     if host and host != _local_host():
         return None
-    path = parsed.path
+    return parsed.path
+
+
+def local_show_id(url: str | None) -> int | None:
+    """Return the id of the series ``url`` names, when this server serves it.
+
+    The series twin of :func:`fedi.utils_remote.local_movie_id`: read off the
+    address alone, so a page of addresses costs one query for all of them.
+    """
+    path = _local_path(url)
+    match = SHOW_PATH.match(path) if path is not None else None
+    return int(match.group("id")) if match else None
+
+
+def local_tv_subject(url: str | None):
+    """Return the show, season or episode ``url`` names, when this server serves it."""
+    path = _local_path(url)
+    if path is None:
+        return None
 
     match = SEASON_PATH.match(path)
     if match:

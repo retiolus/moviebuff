@@ -26,7 +26,8 @@ from django.views.decorators.http import require_POST
 
 from fedi.actors.services import accept_every_request
 from fedi.audience import Visibility, addressed_as, standing_for
-from fedi.cards import build_card, local_author
+from fedi.cards import LIST, build_card, local_author
+from fedi.list_cards import list_previews
 from fedi.models import (
     FediActivity,
     FediFollower,
@@ -539,6 +540,7 @@ def _activity_page(request, actor, *, visible, shelf: str = ""):
     viewer = acting_actor(request)
     threads = replies_under(note_ids, viewer, reader=actor_of(request.user))
     reactions = reactions_for(note_ids, viewer)
+    lists = list_previews(act["payload"].get("object", {}) for act in page_obj.object_list)
     activities = []
     for act in page_obj.object_list:
         obj = act["payload"].get("object", {})
@@ -553,6 +555,7 @@ def _activity_page(request, actor, *, visible, shelf: str = ""):
                 visibility=act["visibility"],
                 author=author,
                 reactions=reactions.get(obj.get("id")),
+                list_preview=lists.get(normalize_ap_id(obj.get("id") or "")),
             )
         )
     guard(activities, request.user)
@@ -720,6 +723,10 @@ def delete_activity(request, username):
         return HttpResponseRedirect(request.META.get("HTTP_REFERER", "/"))
 
     qs = actor.activities.filter(payload__object__id=note_id, type__in=["Create", "Update"])
+    # A list's post stands while the list does: deleting the list is what takes it down.
+    if qs.filter(action=LIST).exists():
+        messages.error(request, _("This post is a list's: delete the list to take it down."))
+        return HttpResponseRedirect(request.META.get("HTTP_REFERER", "/"))
     # The Delete is said to whoever the post was for and whoever reacted to it,
     # and to nobody else.
     standing = qs.order_by("-created_at").values_list("visibility", flat=True).first()

@@ -6,9 +6,12 @@ it is shown under the rule the feed reads that post by.
 """
 
 from django.test import TestCase, override_settings
+from django.urls import reverse
 from django.utils import timezone
 
 from fedi.models import FediBlocking, FediFollowing, FediReply
+from fedi.services.list_notes import ListHeader, write_list_note
+from fedi.utils import absolute_url
 from notifications import services as notify
 from notifications.selectors import group_stream, lines_for
 
@@ -93,6 +96,34 @@ class ANotificationDrawsOnlyWhatItsReaderMayReadTests(TestCase):
         FediBlocking.objects.create(
             actor=self.carol.fediactor, remote_actor_id=self.alice.fediactor.actor_id
         )
+
+        preview = self.preview()
+        self.assertEqual((preview["title"], preview["poster"]), ("", ""))
+        self.assertEqual(preview["words"], "Same here")
+
+    def test_a_reply_line_draws_no_followers_only_list_its_reader_no_longer_follows(self):
+        url = absolute_url(reverse("list_detail", args=[1]))
+        act, _ = write_list_note(
+            owner=self.carol,
+            header=ListHeader(
+                url=url,
+                items_url=f"{url}items",
+                title="Films for a rainy day",
+                description="Short ones.",
+                visibility="followers",
+                created_at=timezone.now(),
+                updated_at=timezone.now(),
+            ),
+            works=[],
+            activity=None,
+            note_uuid=None,
+            announce=True,
+        )
+        self.follow_carol()
+        self.answered_under(act.payload["object"]["id"])
+        self.assertEqual(self.preview()["title"], "Films for a rainy day")
+
+        FediFollowing.objects.filter(actor=self.alice.fediactor).delete()
 
         preview = self.preview()
         self.assertEqual((preview["title"], preview["poster"]), ("", ""))

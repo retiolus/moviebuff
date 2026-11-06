@@ -4,10 +4,11 @@ Every rule about access lives here, so the list page, the profile tab and the
 picker on a film cannot disagree about what somebody is allowed to see.
 """
 
+from collections.abc import Iterable
 from datetime import datetime, timedelta
 
 from django.db.models import Count, Exists, F, OuterRef, Prefetch, Q, QuerySet
-from django.urls import reverse
+from django.urls import Resolver404, resolve, reverse
 from django.utils.text import normalize_newlines
 
 from fedi.models import FediFollowing, out_of_sight
@@ -18,6 +19,7 @@ from moviebuff.shelves import movie_card, show_card, show_length
 from moviebuff.visibility import follows
 from movies.models import Movie
 from movies.selectors import watched_movies
+from tv.models import TvShow
 from tv.selectors import episode_totals, member_ratings, watched_shows, watching_shows
 
 from .models import (
@@ -135,17 +137,42 @@ def _readable_by(viewer) -> Q:
     return readable | Q(owner=viewer)
 
 
+def _preview_entries() -> Prefetch:
+    return Prefetch(
+        "entries",
+        # Sliced inside the prefetch, so a list of two hundred titles is not
+        # read in full to draw six posters.
+        queryset=ListEntry.objects.select_related("movie", "show")[:PREVIEW_SIZE],
+        to_attr="preview_entries",
+    )
+
+
 def _with_previews(lists: QuerySet) -> QuerySet:
     """Count each list's entries and fetch the few a row draws, in two queries."""
     return lists.annotate(entry_count=Count("entries", distinct=True)).prefetch_related(
-        Prefetch(
-            "entries",
-            # Sliced inside the prefetch, so a list of two hundred titles is not
-            # read in full to draw six posters.
-            queryset=ListEntry.objects.select_related("movie", "show")[:PREVIEW_SIZE],
-            to_attr="preview_entries",
-        )
+        _preview_entries()
     )
+
+
+def first_works(paths: Iterable[str]) -> dict[str, list[Movie | TvShow]]:
+    """Return the first works on each list whose page is at one of ``paths``, in its order.
+
+    What a card drawing the list's post shows: unknown paths are left out.
+    """
+    by_id = {}
+    for path in paths:
+        try:
+            match = resolve(path)
+        except Resolver404:
+            continue
+        if match.url_name == "list_detail":
+            by_id[match.kwargs["list_id"]] = path
+    if not by_id:
+        return {}
+    rows = List.objects.filter(pk__in=by_id).prefetch_related(_preview_entries())
+    return {
+        by_id[row.pk]: [entry.movie or entry.show for entry in row.preview_entries] for row in rows
+    }
 
 
 def lists_on_profile(owner, viewer) -> QuerySet:

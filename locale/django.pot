@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-05 22:41+0100\n"
+"POT-Creation-Date: 2026-11-06 18:49+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1465,6 +1465,7 @@ msgstr ""
 #: imports/templates/imports/components/settings_panel.html
 #: lists/templates/lists/components/list_row.html
 #: lists/templates/lists/detail.html
+#: moviebuff/templates/moviebuff/partials/activity_list.html
 #, python-format
 msgid "%(counter)s title"
 msgid_plural "%(counter)s titles"
@@ -2831,6 +2832,10 @@ msgstr ""
 msgid "watched %(day)s"
 msgstr ""
 
+#: moviebuff/templates/moviebuff/partials/activity_list.html
+msgid "Still reading this list from its server."
+msgstr ""
+
 #: moviebuff/templates/moviebuff/partials/activity_menu.html
 msgctxt "post menu"
 msgid "More"
@@ -2847,6 +2852,10 @@ msgstr ""
 
 #: moviebuff/templates/moviebuff/partials/activity_menu.html
 msgid "Copy link"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/partials/activity_menu.html
+msgid "Open the list"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/partials/activity_replies.html
@@ -2954,6 +2963,11 @@ msgstr ""
 #: moviebuff/templates/moviebuff/partials/activity_verb.html
 msgctxt "what somebody did"
 msgid "gave up on a series"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/partials/activity_verb.html
+msgctxt "what somebody did"
+msgid "created a list"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/partials/page_sentinel.html
@@ -4537,6 +4551,10 @@ msgstr ""
 
 #: users/views.py
 msgid "Activity deleted and federated."
+msgstr ""
+
+#: users/views.py
+msgid "This post is a list's: delete the list to take it down."
 msgstr ""
 
 #: users/views.py

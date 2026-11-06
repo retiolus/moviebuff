@@ -18,6 +18,7 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy, ngettext, pgettext_lazy
 
 from fedi.cards import build_card
+from fedi.list_cards import list_previews
 from fedi.models import (
     FediActivity,
     FediDomainBlock,
@@ -320,7 +321,7 @@ def previews_for(rows, reader: AbstractBaseUser | AnonymousUser | None) -> dict[
     A page that said "Asulf517 liked your post" and stopped there was asking the
     reader which post, of the four hundred they have written. The answer is on
     the post itself, so this goes and gets it: the same card the feed draws,
-    cut down to the three things that identify a film at a glance.
+    cut down to the three things that identify a film, or a list, at a glance.
 
     Everything is read for the whole page at once — the posts, the movies under
     them, and the pages they are opened on — because a screenful is thirty
@@ -332,6 +333,7 @@ def previews_for(rows, reader: AbstractBaseUser | AnonymousUser | None) -> dict[
     about = _about(rows)
     objs = _posts(about.values(), reader=reader)
     movies = _movies(objs)
+    lists = list_previews(objs.values())
     pages = post_pages(objs)
     previews = {}
     for row in rows:
@@ -343,7 +345,7 @@ def previews_for(rows, reader: AbstractBaseUser | AnonymousUser | None) -> dict[
         if obj is None:
             previews[row.pk] = {**NO_PREVIEW, "words": words, "href": row.subject_url}
             continue
-        card = build_card(obj, movie=movies.get(note_id))
+        card = build_card(obj, movie=movies.get(note_id), list_preview=lists.get(note_id))
         previews[row.pk] = {
             "poster": card["poster"],
             "title": card["title"],

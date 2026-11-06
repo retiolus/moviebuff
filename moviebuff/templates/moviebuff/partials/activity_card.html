@@ -41,6 +41,9 @@ a frame with the post rather than sitting under it.
     {% include 'moviebuff/partials/activity_byline.html' with card=card author=card.author created=card.created visibility=card.visibility %}
 
     <div class="activity-body">
+        {% if card.kind == 'list' %}
+        {% include 'moviebuff/partials/activity_list.html' with card=card %}
+        {% else %}
         {% comment %}A note about no title has nothing for this column to hold,
         and the placeholder standing in for a missing poster reads as a hole in
         the card rather than as a film we have no cover for. An attachment is a
@@ -112,6 +115,7 @@ a frame with the post rather than sitting under it.
             {% endif %}
             {% endif %}
         </div>
+        {% endif %}
     </div>
 
     {% if is_permalink %}

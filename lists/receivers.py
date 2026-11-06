@@ -1,10 +1,12 @@
 from django.db.models.signals import pre_delete
 from django.dispatch import receiver
 
+from fedi.list_cards import works_on_our_lists
 from movies.models import Movie
 from movies.services import movie_merging
 from tv.models import TvShow
 
+from .selectors import first_works
 from .services import entries_follow_merged_movie, work_leaves_its_lists
 
 
@@ -25,3 +27,8 @@ def _films_lists_change(sender, instance, **kwargs):
 @receiver(pre_delete, sender=TvShow)
 def _series_lists_change(sender, instance, **kwargs):
     work_leaves_its_lists(show=instance)
+
+
+@receiver(works_on_our_lists)
+def _posters_of_our_lists(sender, *, paths, **kwargs):
+    return first_works(paths)

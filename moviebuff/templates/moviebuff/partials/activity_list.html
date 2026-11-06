@@ -1,0 +1,46 @@
+{% load i18n %}
+{% comment %}
+The body of a card whose post carries a list: the list's name, how many titles
+it holds, and the first few posters. Takes `card`, as `fedi.cards` builds it
+for a list.
+
+The name leads to the list, and each poster to its own title. No title is
+written beside a poster, so the image is what names it. A warning its author
+put over the post folds all of it: the name is the author's words.
+{% endcomment %}
+<div class="activity-about">
+    {% if card.warning %}
+    <details class="activity-spoiler">
+        {% include 'moviebuff/partials/spoiler_summary.html' with warning=card.warning %}
+    {% endif %}
+    {% if card.title %}
+    <p class="activity-title">
+        {% if card.href %}<a href="{{ card.href }}">{{ card.title }}</a>{% else %}{{ card.title }}{% endif %}
+    </p>
+    {% endif %}
+    <p class="activity-facts text-secondary">
+        {% if card.reading %}{% translate "Still reading this list from its server." %}
+        {% else %}{% blocktranslate count counter=card.count %}{{ counter }} title{% plural %}{{ counter }} titles{% endblocktranslate %}{% endif %}
+    </p>
+    {% if card.posters %}
+    <ul class="activity-list-posters list-unstyled">
+        {% for poster in card.posters %}
+        <li>
+            <a href="{{ poster.href }}" class="d-block ratio ratio-2x3">
+                {% if poster.url %}
+                    <img src="{{ poster.url }}" class="img-fluid w-100 h-100 object-fit-cover" alt="{{ poster.title }}" loading="lazy">
+                {% else %}
+                    <span class="media-placeholder d-flex align-items-center justify-content-center w-100 h-100">
+                        <i class="bi bi-film text-secondary" aria-hidden="true"></i>
+                        <span class="visually-hidden">{{ poster.title }}</span>
+                    </span>
+                {% endif %}
+            </a>
+        </li>
+        {% endfor %}
+    </ul>
+    {% endif %}
+    {% if card.warning %}
+    </details>
+    {% endif %}
+</div>

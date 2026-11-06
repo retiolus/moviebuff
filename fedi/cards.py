@@ -18,6 +18,7 @@ from __future__ import annotations
 import re
 from datetime import UTC, datetime, time
 from functools import wraps
+from typing import TYPE_CHECKING
 from urllib.parse import urlparse
 
 from django.urls import reverse
@@ -60,6 +61,9 @@ from .services.tv import (
 from .spoilers import content_warning
 from .utils import costing_only_the_note, normalize_ap_id, peer_moment, sanitize_remote_html
 from .utils_remote import is_local_iri, localize_movie_links, peer_link, remote_profile_url
+
+if TYPE_CHECKING:
+    from .list_cards import ListPreview
 
 # What a note that records nothing we understand is: a note, and only that.
 NOTE = "note"
@@ -469,6 +473,7 @@ def build_card(
     reactions: dict | None = None,
     shared_by: dict | None = None,
     answering: dict | None = None,
+    list_preview: ListPreview | None = None,
 ) -> dict:
     """Return everything a card needs, read from the note's fields.
 
@@ -488,7 +493,34 @@ def build_card(
     reads it — who was answered, what the conversation was about, and where it
     is read. Above the card for the same reason: a reply is not about the post
     it answers, it hangs from it.
+
+    ``list_preview`` is what :func:`fedi.list_cards.list_previews` found of the
+    list the note carries. A post carrying a list is drawn as the list when it is
+    one of ours or this server holds the list; a peer's that it does not hold is
+    drawn as the post it is, from its text.
     """
+    envelope = list_envelope_in(obj)
+    if envelope:
+        if list_preview is not None or is_local_iri(obj.get("id")):
+            return {
+                **_list_card(
+                    obj,
+                    envelope,
+                    preview=list_preview,
+                    created=created,
+                    replies=replies,
+                    thread=thread,
+                    visibility=visibility,
+                    author=author,
+                    local_url=local_url,
+                    reactions=reactions,
+                ),
+                "shared_by": shared_by or {},
+                "answering": answering or {},
+            }
+        # A film its description links to is not what the post is about.
+        movie = None
+
     if movie is None and is_tv_note(obj):
         return {
             **_tv_card(
@@ -709,6 +741,82 @@ def _tv_card(
         "author": author or {},
         # See the movie card: empty when the show is not one of ours.
         "local_href": local_href,
+    }
+
+
+def our_list_href(envelope: dict) -> str:
+    """Return the path of one of our lists from the envelope its post carries, or ``""``.
+
+    Only ever an address of this server's: no link a peer supplied becomes a card's.
+    """
+    href = envelope.get("href")
+    return urlparse(href).path if isinstance(href, str) and is_local_iri(href) else ""
+
+
+def list_count(envelope: dict) -> int:
+    """Return how many titles a list's envelope says it holds."""
+    total = envelope.get("totalItems")
+    return total if isinstance(total, int) and total >= 0 else 0
+
+
+def _list_card(
+    obj: dict,
+    envelope: dict,
+    *,
+    preview,
+    created,
+    replies,
+    thread,
+    visibility,
+    author,
+    local_url,
+    reactions,
+) -> dict:
+    """Return a card for a post carrying a list: its name, its count, its first posters.
+
+    Without a preview, which only one of ours may lack, it is drawn from the
+    envelope alone: the name and the count, and no posters.
+    """
+    name = envelope.get("name")
+    title = name if isinstance(name, str) else ""
+    if preview is None:
+        href, count, posters, reading = our_list_href(envelope), list_count(envelope), (), False
+    else:
+        href, count, posters, reading = (
+            preview.href,
+            preview.count,
+            preview.posters,
+            preview.reading,
+        )
+    return {
+        "action": LIST,
+        "state": "",
+        "kind": LIST,
+        "headline": title,
+        "title": title,
+        "year": None,
+        "details": dict(NO_DETAILS),
+        "href": href,
+        "count": count,
+        "posters": posters,
+        "reading": reading,
+        "poster": posters[0]["url"] if posters else "",
+        "rating": None,
+        "review": "",
+        "watched_date": None,
+        "content_html": "",
+        "warning": content_warning(obj),
+        **note_addresses(obj, local_url),
+        **NO_REACTIONS,
+        **(reactions or {}),
+        "replies": replies,
+        "thread": thread or [],
+        # Dated by the list, as the post is: no edit brings it back up.
+        "created": note_published(obj, created),
+        "visibility": shown_as(visibility, obj, ours=is_local_iri(obj.get("id"))),
+        "author": author or {},
+        # The trail of the post's own page steps through the list.
+        "local_href": href,
     }
 
 

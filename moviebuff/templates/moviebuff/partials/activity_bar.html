@@ -25,8 +25,15 @@ three mechanisms. Hence the id, which is what a scripted send swaps it by.
                {% if say_error %}checked{% endif %}>
     {% endif %}
     {% include 'moviebuff/partials/activity_actions.html' with post=card here=here say_id=say_id is_permalink=is_permalink %}
+    {% comment %}A list's post stands while the list does, so its owner takes
+    it down by deleting the list, not from here, and the menu leads there; and
+    nobody reports their own. {% endcomment %}
+    {% if card.kind == 'list' and delete_url or card.kind == 'list' and card.mine %}
+    {% include 'moviebuff/partials/activity_menu.html' with menu=card is_permalink=is_permalink list_href=card.href delete_url="" report_post="" %}
+    {% else %}
     {% translate "Delete this activity for everyone?" as confirm_post %}
     {% include 'moviebuff/partials/activity_menu.html' with menu=card is_permalink=is_permalink delete_url=delete_url delete_field="note_id" delete_value=card.note_id confirm=confirm_post report_post=card.note_id %}
+    {% endif %}
     {% if offer and card.note_id %}
         {% include 'moviebuff/partials/activity_compose.html' with note_id=card.note_id parent_reply="" toggle_id=say_id field_id="said-"|add:slug here=here full=is_permalink target="next .activity-thread" said=said error=say_error choices=card.reply_choices chosen=card.reply_default %}
     {% endif %}

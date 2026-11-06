@@ -106,6 +106,7 @@ from .cards import (
 )
 from .forms import FollowAnswerForm, FollowerForm, ReplyDeleteForm, ReplyForm
 from .hashtags import hashtag_key
+from .list_cards import list_previews
 from .models import (
     FediActivity,
     FediFollower,
@@ -290,6 +291,7 @@ class _PageOfNotes(NamedTuple):
     threads: dict
     reactions: dict
     answered: dict
+    lists: dict
 
     def card_fields(self, note_id: str) -> dict:
         """Return what one note's card takes from the page."""
@@ -300,6 +302,7 @@ class _PageOfNotes(NamedTuple):
             "thread": self.threads.get(note_id),
             "reactions": self.reactions.get(note_id),
             "answering": self.answered.get(note_id),
+            "list_preview": self.lists.get(note_id),
         }
 
 
@@ -341,6 +344,7 @@ def _read_page_of_notes(request, notes: list[dict], *, threads: bool = True) -> 
         else {},
         reactions=read_each_note(lambda ids: reactions_for(ids, viewer), note_ids),
         answered=read_each_note(lambda notes: answering(notes, reader=request.user), notes),
+        lists=read_each_note(list_previews, notes),
     )
 
 
@@ -383,19 +387,21 @@ def _feed_cards(request, rows) -> list:
         author, shared_by = {}, None
         with costing_only_the_note(obj):
             author, shared_by = _who_wrote(act)
-        activities.append(
-            build_card(
-                obj,
-                **page.card_fields(address_in(obj.get("id"))),
-                created=act["at"],
-                visibility=act["visibility"]
-                if ours
-                else reach_of(act["audience"], listed=act["listed"]),
-                author=author,
-                local_url="" if ours else reverse("remote_note", args=[act["id"]]),
-                shared_by=shared_by,
-            )
+        card = build_card(
+            obj,
+            **page.card_fields(address_in(obj.get("id"))),
+            created=act["at"],
+            visibility=act["visibility"]
+            if ours
+            else reach_of(act["audience"], listed=act["listed"]),
+            author=author,
+            local_url="" if ours else reverse("remote_note", args=[act["id"]]),
+            shared_by=shared_by,
         )
+        # The reader's own post: the feed is not where it is taken down, and
+        # nobody reports their own.
+        card["mine"] = act.get("actor__user__username") == request.user.get_username()
+        activities.append(card)
     guard(activities, request.user)
     return activities
 
@@ -2218,6 +2224,7 @@ def note_object(request, note_uuid):
             reactions=reactions_for([note_id], acting_actor(request)).get(note_id),
             answering=answering([obj], reader=request.user).get(note_id),
             thread=rows,
+            list_preview=list_previews([obj]).get(note_id),
         ),
         "note_id": note_id,
         "owner": owner,
