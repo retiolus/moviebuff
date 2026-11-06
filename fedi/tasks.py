@@ -2,7 +2,7 @@ import json
 import random
 import time
 import uuid
-from datetime import timedelta
+from datetime import datetime, timedelta
 from types import SimpleNamespace
 from typing import Literal
 from urllib.parse import urlparse
@@ -47,6 +47,8 @@ from .services.profiles import (
     forget_remote_actor,
     names_the_actor,
 )
+from .services.remote_list_reading import claim_due, claimed_until, read_remote_list
+from .services.remote_lists import READ_TIME_LIMIT
 from .services.remote_sync import delivered_blind, forget_remote_object, record_remote_activity
 from .services.replies import forget_reply, ingest_reply
 from .services.reports import take_report
@@ -1352,3 +1354,32 @@ def sweep_farewells():
     was lost: nothing the loss could have taken with it may be what starts this.
     """
     return pick_up_the_stranded()
+
+
+@shared_task(**KILLED_MEANS_UNDONE)
+def read_peer_lists() -> int:
+    """Queue a read of each peer's list whose titles are owed, and say how many.
+
+    On a timer, never from the inbox: what is owed is a column of the list
+    (see :mod:`fedi.services.remote_list_reading`), so a read the broker lost is
+    queued again once its hold runs out.
+    """
+    now = timezone.now()
+    claimed = claim_due(now=now)
+    for remote_list_id in claimed:
+        _queue(read_remote_list_task, remote_list_id, claimed_until(now).isoformat())
+    return len(claimed)
+
+
+@shared_task(time_limit=READ_TIME_LIMIT.total_seconds(), **KILLED_MEANS_UNDONE)
+def read_remote_list_task(remote_list_id, claim=None):
+    """Read one peer's list: walk its pages if they are owed, then look its titles up.
+
+    ``claim`` is the stamp of the sweep's claim, absent from a read queued before
+    it was passed.
+    """
+    return read_remote_list(
+        remote_list_id,
+        now=timezone.now(),
+        claim=datetime.fromisoformat(claim) if claim else None,
+    ).outcome

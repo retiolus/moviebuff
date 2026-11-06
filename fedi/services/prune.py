@@ -19,7 +19,7 @@ any of these holds:
 - it came in less than ``days`` ago.
 
 What goes takes with it what hangs from it and from nothing else: the review a
-title's page drew from it, and the lines of its thread.
+title's page drew from it, the list it carried, and the lines of its thread.
 """
 
 from __future__ import annotations
@@ -36,6 +36,7 @@ from fedi.models import (
     FediFollowing,
     FediReaction,
     FediRemoteActivity,
+    FediRemoteList,
     FediRemoteReview,
     FediReply,
 )
@@ -118,7 +119,7 @@ def prune(found: dict[str, _Note]) -> dict[str, int]:
     """Delete those posts and what hangs from them alone. Returns what went, by kind."""
     from tv.models import FediRemoteTvReview
 
-    gone = {"posts": 0, "rows": 0, "reviews": 0, "thread_lines": 0}
+    gone = {"posts": 0, "rows": 0, "reviews": 0, "lists": 0, "thread_lines": 0}
     addresses = list(found)
     for start in range(0, len(addresses), 500):
         batch = addresses[start : start + 500]
@@ -136,6 +137,11 @@ def prune(found: dict[str, _Note]) -> dict[str, int]:
             gone["reviews"] += FediRemoteTvReview.objects.filter(
                 ap_id__in=spellings, remote_actor_id__in=authors
             ).delete()[0]
+            gone["lists"] += (
+                FediRemoteList.objects.filter(note_id__in=batch, remote_actor_id__in=authors)
+                .delete()[1]
+                .get("fedi.FediRemoteList", 0)
+            )
             gone["thread_lines"] += (
                 FediReply.objects.filter(
                     parent_note_id__in={normalize_ap_id(address) for address in batch}

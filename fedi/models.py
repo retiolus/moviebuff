@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from urllib.parse import urlsplit
 
 import idna
@@ -815,6 +816,135 @@ class FediRemoteReview(models.Model):
         return f"RemoteReview<{self.ap_id}>"
 
 
+class FediRemoteList(models.Model):
+    """A list a peer published, read off the post that carries it.
+
+    Keyed on that post, as NeoDB keys its copies: a Delete, a Like, an answer and a
+    report all name the post and never the list. One row per list per account all
+    the same: a list re-addressed is a new post carrying the same list, and the
+    newer post stands for it (see :mod:`fedi.services.remote_lists`).
+    """
+
+    remote_actor = models.ForeignKey(
+        FediRemoteActor, on_delete=models.CASCADE, related_name="lists"
+    )
+    # The post's address, spelled as ``FediRemoteActivity.object_id`` is.
+    note_id = models.CharField(max_length=NOTE_ID_MAX, unique=True)
+    # The list's own address, spelled the same way.
+    list_id = models.CharField(max_length=NOTE_ID_MAX)
+    # The list's own address as its server minted it: what a page links to. Never
+    # the envelope's ``href``, which a peer could point anywhere.
+    href = models.URLField(max_length=NOTE_ID_MAX)
+    name = models.CharField(max_length=255, blank=True, default="")
+    # Plain text, as typed; escaped wherever it is drawn.
+    description = models.TextField(blank=True, default="")
+    # The warning its author put over the post carrying it (``summary``), as
+    # plain text: the name and description are their words, folded behind it.
+    warning = models.TextField(blank=True, default="", db_default="")
+    # Who the post carrying it was written for, as for ``FediRemoteActivity``.
+    audience = models.CharField(
+        max_length=10,
+        choices=[(value, value) for value in AUDIENCES],
+        default=DIRECT_AUDIENCE,
+    )
+    listed = models.BooleanField(default=False)
+    addressees = models.TextField(blank=True, default="")
+    published = models.DateTimeField()
+    updated = models.DateTimeField()
+    # ``totalItems`` as the peer declares it, which may be more than is read.
+    total = models.PositiveIntegerField(default=0)
+    items_url = models.URLField(max_length=NOTE_ID_MAX, blank=True, default="")
+    # The ``updated`` of the envelope whose titles the items are; behind ``updated``
+    # while a walk is owed.
+    items_updated = models.DateTimeField(null=True, blank=True)
+    items_tries = models.PositiveSmallIntegerField(default=0)
+    # Whether the last read of its titles stopped at a cap, of pages, titles or
+    # time: what tells a list cut short from one whose titles could not be read.
+    items_capped = models.BooleanField(default=False, db_default=False)
+    # When its titles next need a walk or a look-up; while a read holds it, when that
+    # hold ends. Empty when nothing is owed. See fedi.services.remote_list_reading.
+    read_after = models.DateTimeField(null=True, blank=True, db_index=True)
+    # When the hold of the read queued or running ends, which ``read_after`` cannot
+    # tell from a read merely set for later: what a site's share of readers counts.
+    read_held_until = models.DateTimeField(null=True, blank=True, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name", "pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["remote_actor", "list_id"], name="fedi_remote_list_once"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.name or self.list_id
+
+
+class ListItemUnmatched(models.TextChoices):
+    """Why a work on a peer's list is not shown here."""
+
+    # A book, a record, a season: nothing a list here holds.
+    OTHER = "other"
+    # Its document could not be read, after every try.
+    UNREADABLE = "unreadable"
+
+
+class FediRemoteListItem(models.Model):
+    """One work on a peer's list, in the peer's order, filed under ours once it is known.
+
+    Shown when it names a work; pending while it names none and is not
+    ``unmatched``. A title deleted here empties ``movie`` or ``show`` and so
+    returns its item to pending, to be looked up again.
+    """
+
+    list = models.ForeignKey(FediRemoteList, on_delete=models.CASCADE, related_name="items")
+    # Zero-based, in the peer's order.
+    position = models.PositiveIntegerField()
+    # ``withRegardTo`` as first sent.
+    work_url = models.URLField(max_length=NOTE_ID_MAX)
+    # ``commentText``: plain text, never markup.
+    note = models.TextField(blank=True, default="")
+    movie = models.ForeignKey(
+        "movies.Movie",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="remote_list_items",
+    )
+    show = models.ForeignKey(
+        "tv.TvShow",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="remote_list_items",
+    )
+    unmatched = models.CharField(
+        max_length=12, choices=ListItemUnmatched.choices, blank=True, default=""
+    )
+    tries = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["position", "pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["list", "position"], name="fedi_remote_list_item_place"
+            ),
+            models.UniqueConstraint(fields=["list", "work_url"], name="fedi_remote_list_item_once"),
+            models.CheckConstraint(
+                condition=~models.Q(movie__isnull=False, show__isnull=False),
+                name="fedi_remote_list_item_one_work",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(unmatched__in=["", *ListItemUnmatched.values]),
+                name="fedi_remote_list_item_known_unmatched",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.work_url} on {self.list}"
+
+
 class FediRemoteState(models.Model):
     """Durable state for remote ActivityPub entities."""
 
@@ -1193,15 +1323,19 @@ def forget_domain_blocks() -> None:
     cache.delete_many([DOMAIN_BLOCKS_KEY, SERVERS_KEPT_KEY])
 
 
-def domain_block_of(host: str) -> str | None:
-    """Return how far a host is kept, through its own block or its parent domain's."""
+def nearest_block(host: str, blocks: Mapping[str, str]) -> str | None:
+    """Return how far ``blocks`` keep a host, through its own block or its parent domain's."""
     host = host_name(host)
-    blocks = domain_blocks()
     while host:
         if host in blocks:
             return blocks[host]
         host = host.partition(".")[2]
     return None
+
+
+def domain_block_of(host: str) -> str | None:
+    """Return how far a host is kept, by the blocks as the cache has them."""
+    return nearest_block(host, domain_blocks())
 
 
 def kept_servers() -> dict[str, str]:

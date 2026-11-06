@@ -512,4 +512,9 @@ CELERY_BEAT_SCHEDULE = {
         "task": "lists.tasks.publish_quiet_lists",
         "schedule": 30,
     },
+    # A peer's list is read a minute after it last changed (fedi.services.remote_lists.READ_DELAY).
+    "read-peer-lists": {
+        "task": "fedi.tasks.read_peer_lists",
+        "schedule": 60,
+    },
 }

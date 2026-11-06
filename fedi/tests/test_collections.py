@@ -205,7 +205,7 @@ class CollectionWalkTests(TestCase):
             patch("fedi.services.collections.BODY_SECONDS", 0.5),
         ):
             started = time.monotonic()
-            self.assertIsNone(fetch_page(peer.url("/outbox?page=1")))
+            self.assertIsNone(fetch_page(peer.url("/outbox?page=1"), signed=False))
 
         self.assertLess(time.monotonic() - started, 3)
 
@@ -315,3 +315,26 @@ class CollectionWalkTests(TestCase):
         with patch("fedi.services.collections.signed_get", self._pages(pages)):
             items = collection_items("https://remote.example/outbox")
         self.assertEqual([i["id"] for i in items], ["a"])
+
+    def test_a_walk_can_be_made_without_a_signature(self):
+        asked = []
+
+        def fake_get(url, **kwargs):
+            asked.append(kwargs["signed"])
+            return FakeResponse(
+                {"type": "OrderedCollectionPage", "orderedItems": [], "next": f"{url}2"}
+                if not url.endswith("2")
+                else {"type": "OrderedCollectionPage", "orderedItems": []}
+            )
+
+        with patch("fedi.services.collections.signed_get", fake_get):
+            pages = list(
+                collection_pages(
+                    "https://remote.example/lists/7/items?page=1",
+                    reference_uri="https://remote.example/users/bob",
+                    signed=False,
+                )
+            )
+
+        self.assertEqual(len(pages), 2)
+        self.assertEqual(asked, [False, False])

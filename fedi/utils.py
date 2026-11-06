@@ -307,9 +307,9 @@ def written_by(sender_id: str, obj) -> bool:
     """Whether a post is its sender's own: minted on their server and attributed to them.
 
     A signature says who sent an activity, not whose post it carries. A post
-    naming another's address would take that post's place here, and the entry or
-    the answer filed under the address with it. Mastodon and Takahē refuse the
-    same shape.
+    naming another's address would take that post's place here, and the entry,
+    the list or the answer filed under the address with it. Mastodon and Takahē
+    refuse the same shape.
     """
     if not isinstance(obj, dict):
         return True

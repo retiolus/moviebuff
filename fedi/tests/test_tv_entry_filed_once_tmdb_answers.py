@@ -13,6 +13,7 @@ from django.test import RequestFactory, TestCase, override_settings
 
 from fedi.models import FediFollowing, FediRemoteActivity, FediRemoteActor, FediRemoteReview
 from fedi.services.links import page_for_address
+from fedi.services.remote_list_reading import work_named_by
 from fedi.services.remote_sync import file_held_entry
 from fedi.services.tv import ensure_subject_from_note
 from fedi.shelves import peer_shelves
@@ -288,6 +289,15 @@ class TvDocumentDuringAnOutageTests(TestCase):
         "type": "TVShow",
         "external_resources": [{"url": "https://www.themoviedb.org/tv/1396"}],
     }
+
+    def test_a_lists_title_counts_it_as_a_failed_try(self):
+        with (
+            patch("fedi.services.remote_list_reading.fetch_ap_object", return_value=self.DOCUMENT),
+            Tmdb(trouble=500).asked(),
+        ):
+            named = work_named_by(self.SHOW, author_host="remote.example", allow_fetch=True)
+
+        self.assertTrue(named.failed)
 
     def test_a_pasted_address_finds_nothing_rather_than_failing_the_page(self):
         with (

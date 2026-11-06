@@ -57,13 +57,15 @@ def fetch_page(
     *,
     reference_uri: str = "",
     signer: FediActor | None = None,
+    signed: bool = True,
     admit: Callable[[], bool] | None = None,
 ) -> dict | None:
     """Fetch one collection page, or ``None`` when it cannot be trusted.
 
     Asked as ``signer`` when given — a member the collection is for — and as the
-    server otherwise. ``admit`` is asked before the request is made, and a
-    refusal makes none.
+    server otherwise; unsigned when ``signed`` is off, for a server that refuses
+    a signature it cannot check instead of reading the request as anyone's.
+    ``admit`` is asked before the request is made, and a refusal makes none.
     """
     if not url or not url.startswith("https://"):
         return None
@@ -93,6 +95,7 @@ def fetch_page(
             timeout=TIMEOUT_S,
             addresses=addresses,
             signer=signer,
+            signed=signed,
             stream=True,
             within=TIMEOUT_S + BODY_SECONDS,
         )
@@ -167,10 +170,11 @@ def _first_page(
     reference_uri: str,
     start_url: str,
     signer=None,
+    signed: bool = True,
     admit=None,
 ):
     """Return the page a walk begins at, resuming mid-collection when asked."""
-    asked = {"reference_uri": reference_uri, "signer": signer, "admit": admit}
+    asked = {"reference_uri": reference_uri, "signer": signer, "signed": signed, "admit": admit}
     if start_url:
         return fetch_page(start_url, **asked)
     page = (
@@ -201,6 +205,7 @@ def collection_pages(
     max_pages: int = DEFAULT_MAX_PAGES,
     start_url: str = "",
     signer: FediActor | None = None,
+    signed: bool = True,
     admit: Callable[[], bool] | None = None,
 ):
     """Yield ``(items, next_url)`` for each page of a collection, in order.
@@ -218,6 +223,7 @@ def collection_pages(
         reference_uri=reference_uri,
         start_url=start_url,
         signer=signer,
+        signed=signed,
         admit=admit,
     )
     seen_pages: set[str] = {start_url} if start_url else set()
@@ -237,7 +243,9 @@ def collection_pages(
         if not following or walked >= max_pages:
             return
         seen_pages.add(following)
-        page = fetch_page(following, reference_uri=reference_uri, signer=signer, admit=admit)
+        page = fetch_page(
+            following, reference_uri=reference_uri, signer=signer, signed=signed, admit=admit
+        )
 
 
 def collection_items(
@@ -247,6 +255,7 @@ def collection_items(
     max_pages: int = DEFAULT_MAX_PAGES,
     max_items: int = DEFAULT_MAX_ITEMS,
     signer: FediActor | None = None,
+    signed: bool = True,
     admit: Callable[[], bool] | None = None,
 ) -> list:
     """Return up to ``max_items`` entries from a collection, newest page first.
@@ -260,6 +269,7 @@ def collection_items(
         reference_uri=reference_uri,
         max_pages=max_pages,
         signer=signer,
+        signed=signed,
         admit=admit,
     ):
         items.extend(entries)

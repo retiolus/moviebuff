@@ -9,7 +9,7 @@ takes an <li>.
 {% endcomment %}<{{ sentinel_tag|default:"div" }} class="page-sentinel{% if sentinel_class %} {{ sentinel_class }}{% endif %}" data-page-sentinel data-error-text="{% translate 'Could not load the rest of the list.' %}">
   <span class="page-sentinel-lead" aria-hidden="true"
         hx-get="{{ next_page_url }}"
-        hx-trigger="revealed"
+        hx-trigger="{{ sentinel_trigger|default:'revealed' }}"
         hx-target="closest .page-sentinel"
         hx-swap="outerHTML"
         hx-indicator="closest .page-sentinel"

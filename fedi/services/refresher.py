@@ -18,11 +18,13 @@ from django.core.cache import cache
 from django.utils import timezone
 
 from fedi import remote_state
-from fedi.audience import carrying_addressing
-from fedi.models import FediRemoteState, FediReply
+from fedi.audience import PUBLIC_AUDIENCE, as_fetched, carrying_addressing
+from fedi.models import FediRemoteActivity, FediRemoteList, FediRemoteState, FediReply
 from fedi.services.host_budget import HOST_BUDGET
 from fedi.services.profiles import refresh_follower_records
 from fedi.services.readers import reading_again
+from fedi.services.remote_lists import LIST_CHECK_EVERY, followed_here, forget_carried_list
+from fedi.services.remote_sync import record_remote_activity
 from fedi.services.replies import forget_notifications_of
 from fedi.sse import broadcast
 from fedi.utils import (
@@ -56,6 +58,7 @@ class FetchResult(TypedDict, total=False):
 
 
 LOCK_TTL = getattr(settings, "FEDI_REFRESH_LOCK_TTL", 60)
+_LIST_CHECK_SECONDS = int(LIST_CHECK_EVERY.total_seconds())
 
 
 def _lock_key(iri: str) -> str:
@@ -495,6 +498,88 @@ def refresh_actor(actor_iri: str, *, budget_remaining: float | None = None) -> F
 
 
 # ------------------------------
+# A peer's list nobody here follows
+# ------------------------------
+
+
+def refresh_list_note(iri: str, *, budget_remaining: float | None = None) -> FetchResult:
+    """Ask whether the post carrying a peer's list still stands, its author followed by nobody here.
+
+    Their server tells its followers when the post is taken down or narrowed,
+    and nobody else: a list read off an outbox, or kept after the last follow
+    went, would otherwise be shown here as it was for good. Asked as this
+    server, and whatever the answer, not again for ``LIST_CHECK_EVERY``. Gone —
+    a 404, a 410 or a Tombstone — the list and its post are forgotten; still
+    there, the post is kept as it now reads, so a narrowed one narrows the list.
+
+    Only a public list is asked about: one kept for fewer than everyone is
+    refused to this server whether it stands or not, and its ``Delete`` reaches
+    the members it is for.
+    """
+    iri = normalize_ap_id(iri)
+    row = FediRemoteList.objects.filter(note_id=iri).first()
+    if row is None or row.audience != PUBLIC_AUDIENCE or followed_here([row.remote_actor_id]):
+        # Nothing left to ask about, nothing its answer could tell, or a follower
+        # here whom its Delete reaches.
+        FediRemoteState.objects.filter(ap_id=iri, kind=FediRemoteState.NOTE).delete()
+        return {"ok": True, "status": 0, "reason": "not-refetchable"}
+    state = remote_state.get_or_create(iri, FediRemoteState.NOTE)
+    # Written before asking, so that an answer that brings its worker down is not
+    # asked for again at the next page drawn, nor by the next sweep.
+    asked = timezone.now()
+    state.last_checked_at, state.next_retry_at = asked, asked + LIST_CHECK_EVERY
+    state.save(update_fields=["last_checked_at", "next_retry_at", "updated_at"])
+    # Asked as its server minted it: NeoDB's ends in a slash, and the bare one is
+    # a redirect.
+    minted = (
+        FediRemoteActivity.objects.filter(remote_actor_id=row.remote_actor_id, object_id=iri)
+        .values_list("payload__object__id", flat=True)
+        .first()
+    )
+    status, data, resp = _http_get_ap(minted if isinstance(minted, str) else iri)
+    now = timezone.now()
+    if status in (404, 410) or (
+        200 <= status < 300 and isinstance(data, dict) and data.get("type") == "Tombstone"
+    ):
+        forget_carried_list(row)
+        remote_state.mark_success(state, now=now)
+        log_evt("list.refresh.gone", note_id=iri, host=state.host, status=status)
+        return {"ok": True, "status": status, "deleted": True}
+    note = as_fetched(data, getattr(resp, "signed_by", None))
+    if (
+        not 200 <= status < 300
+        or not isinstance(note, dict)
+        or note.get("type") != "Note"
+        or not isinstance(note.get("id"), str)
+        or normalize_ap_id(note["id"]) != iri
+    ):
+        remote_state.mark_error(state, now=now, backoff_seconds=_LIST_CHECK_SECONDS)
+        log_evt(
+            "list.refresh.result",
+            note_id=iri,
+            host=state.host,
+            status=status,
+            ok=False,
+            budget_remaining=budget_remaining,
+        )
+        return {"ok": False, "status": status, "reason": "http-error"}
+    record_remote_activity(
+        row.remote_actor_id,
+        {"id": note["id"], "type": "Update", "actor": row.remote_actor_id, "object": note},
+        chase_answers=False,
+    )
+    remote_state.mark_success(state, now=now)
+    log_evt(
+        "list.refresh.result",
+        note_id=iri,
+        host=state.host,
+        status=status,
+        budget_remaining=budget_remaining,
+    )
+    return {"ok": True, "status": status}
+
+
+# ------------------------------
 # Batch helpers
 # ------------------------------
 
@@ -509,6 +594,8 @@ def _read_again(kind: str, iri: str, *, budget_remaining: float | None = None) -
     try:
         if kind == FediRemoteState.ACTOR:
             return refresh_actor(iri, budget_remaining=budget_remaining)
+        if kind == FediRemoteState.NOTE:
+            return refresh_list_note(iri, budget_remaining=budget_remaining)
         return refresh_reply(iri, budget_remaining=budget_remaining)
     except Exception:
         logger.exception("Reading %s %.200r again failed", kind, iri)
@@ -520,13 +607,14 @@ def _back_off(kind: str, iri: str) -> None:
     """Mark a row that failed, as the database now has it.
 
     The refresh held its own copy, which may carry changes it never saved, and it
-    may have deleted the row.
+    may have deleted the row. A list check keeps its own pace.
     """
+    backoff = _LIST_CHECK_SECONDS if kind == FediRemoteState.NOTE else None
     try:
         for state in FediRemoteState.objects.filter(
             ap_id__in=[iri, normalize_ap_id(iri)], kind=kind
         ):
-            remote_state.mark_error(state, now=timezone.now())
+            remote_state.mark_error(state, now=timezone.now(), backoff_seconds=backoff)
     except Exception:
         logger.exception("Backing off %s %.200r failed", kind, iri)
 

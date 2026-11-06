@@ -55,6 +55,22 @@ AN_EPISODE = {
     "tag": [],
     "tv": {"type": "episode", "tmdb_id": SHOW, "season_number": 1, "episode_number": 1},
 }
+A_LIST = {
+    "tag": [],
+    "relatedWith": [
+        {
+            "id": "https://mal.example/lists/1",
+            "type": "Shelf",
+            "name": "Desert",
+            "content": "Some",
+            "href": "https://mal.example/lists/1",
+            "published": "2026-11-04T10:00:00Z",
+            "updated": "2026-11-04T10:00:00Z",
+            "totalItems": 0,
+            "orderedItems": [],
+        }
+    ],
+}
 # Each field beside what makes the note reach the code reading it.
 NOTE_FIELDS = (
     ("attributedTo", A_FILM),
@@ -85,6 +101,10 @@ NOTE_FIELDS = (
     ("relatedWith.0.type", A_MARK),
     ("relatedWith.0.status", A_MARK),
     ("relatedWith.0.withRegardTo", A_MARK),
+    ("relatedWith.0.name", A_LIST),
+    ("relatedWith.0.content", A_LIST),
+    ("relatedWith.0.href", A_LIST),
+    ("relatedWith.0.totalItems", A_LIST),
 )
 ACTOR_FIELDS = ("preferredUsername", "name", "summary", "url", "icon", "outbox", "type")
 

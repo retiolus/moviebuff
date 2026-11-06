@@ -9,8 +9,15 @@ import datetime
 
 from django.contrib.auth.models import User
 from django.test import TestCase
+from django.utils import timezone
 
-from fedi.models import FediRemoteActivity, FediRemoteActor, FediRemoteReview
+from fedi.models import (
+    FediRemoteActivity,
+    FediRemoteActor,
+    FediRemoteList,
+    FediRemoteListItem,
+    FediRemoteReview,
+)
 from fedi.services.movies import movie_from_reference
 from fedi.utils_remote import local_movie, local_movie_url
 from movies.models import (
@@ -93,6 +100,23 @@ class MergeMoviesTests(TestCase):
         self.assertEqual(
             MovieAlias.objects.get(url="https://peer.example/movies/9").movie, self.keep
         )
+
+    def test_a_merge_moves_a_peers_list_item_onto_the_film_kept(self):
+        listed = FediRemoteList.objects.create(
+            remote_actor=self.peer(),
+            note_id="https://peer.example/notes/2",
+            list_id="https://peer.example/lists/1",
+            href="https://peer.example/lists/1",
+            published=timezone.now(),
+            updated=timezone.now(),
+        )
+        FediRemoteListItem.objects.create(
+            list=listed, position=0, work_url="https://peer.example/movies/9", movie=self.drop
+        )
+
+        merge_movies(keep=self.keep, drop=self.drop)
+
+        self.assertEqual(FediRemoteListItem.objects.get().movie, self.keep)
 
     def test_two_viewings_of_the_merged_film_both_survive(self):
         # A rewatch is another row, and a merge must not decide that one of the

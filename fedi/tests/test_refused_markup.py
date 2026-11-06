@@ -13,6 +13,7 @@ from fedi.models import (
     FediFollowing,
     FediRemoteActivity,
     FediRemoteActor,
+    FediRemoteList,
 )
 from fedi.services.pieces import mark_in
 from fedi.services.remote_sync import record_remote_activity
@@ -20,9 +21,9 @@ from fedi.services.replies import ingest_reply
 from fedi.spoilers import content_warning
 from fedi.tasks import process_inbox_activity
 from fedi.tests.fakes import A_SIGNATURE
+from fedi.tests.peer_lists import BOB, LATER, list_post
 from fedi.views import inbox
 
-BOB = "https://remote.example/users/bob"
 PUBLIC = "https://www.w3.org/ns/activitystreams#Public"
 AP_CT = 'application/ld+json; profile="https://www.w3.org/ns/activitystreams"'
 OURS = "https://example.com/notes/11111111-2222-3333-4444-555555555555"
@@ -143,6 +144,26 @@ class PagesDrawingRefusedMarkupTests(TestCase):
         feed = self.signed_in.get(reverse("subscribed_timeline"))
         self.assertContains(feed, "Watched a film.")
         self.assertNotContains(feed, "could not be shown")
+
+    def test_a_list_under_such_a_summary_is_kept_and_edited_as_any_other(self):
+        self.follow_bob()
+        for summary in REFUSED:
+            with self.subTest(summary=summary[:8]):
+                FediRemoteList.objects.all().delete()
+                FediRemoteActivity.objects.all().delete()
+                post = list_post(items=[])
+                post["object"]["summary"] = summary
+                self.deliver(post)
+                self.assertEqual(FediRemoteList.objects.count(), 1)
+                self.assertEqual(FediRemoteActivity.objects.count(), 1)
+
+                edit = list_post(verb="Update", name="Renamed", updated=LATER, items=[])
+                edit["object"]["summary"] = summary
+                self.deliver(edit)
+
+                self.assertEqual(FediRemoteList.objects.get().name, "Renamed")
+                self.assertEqual(FediRemoteActivity.objects.count(), 1)
+                self.assert_answer(reverse("remote_profile", args=["remote.example", "bob"]))
 
 
 class ReadingRefusedMarkupTests(TestCase):

@@ -17,6 +17,7 @@ from django.utils.html import strip_tags
 from fedi.models import FediActivity
 from fedi.services.movies import MAX_REVIEW_CHARS, review_of
 from fedi.services.pieces import MARK_PIECES_MAX, mark_in, markup_stripped
+from fedi.services.remote_lists import DESCRIPTION_MAX, _description
 from fedi.services.remote_sync import actor_defaults, sync_remote_actor
 from fedi.services.replies import ingest_reply
 from fedi.utils import REMOTE_ALLOWED_ATTRS, REMOTE_ALLOWED_TAGS, sanitize_remote_html
@@ -307,6 +308,11 @@ class WhatTheCutLeavesTests(SimpleTestCase):
         note = {"relatedWith": [{"type": "Review", "content": words}]}
 
         self.assertEqual(review_of(note), ("word " * 400)[:MAX_REVIEW_CHARS])
+
+    def test_a_long_list_description_keeps_all_a_description_is_kept_to(self):
+        words = "<p>" + "word " * 8000 + "</p>"
+
+        self.assertEqual(len(_description({"content": words})), DESCRIPTION_MAX)
 
     def test_short_markup_comes_off_as_it_did(self):
         self.assertEqual(markup_stripped("<p>one <b>two</b></p>"), "one two")

@@ -266,7 +266,7 @@ SHELF_ITEM_TYPE = "ShelfItem"
 SHELF_KIND_FIELD = "shelfType"
 
 
-# What a list's name is held to here.
+# What a list's name is held to here, as ``FediRemoteList.name``.
 LIST_NAME_MAX = 255
 
 # Control characters but tab and newline, C1 included: PostgreSQL refuses NUL in

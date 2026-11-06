@@ -144,7 +144,7 @@ its signature is verified. Stop it and the site keeps serving pages while
 federation stops dead, without an error anywhere: rows pile up in
 `fedi_fedidelivery` and `fedi_fediinboxactivity` and nothing is logged.
 
-**Run `celery beat` too.** Four things here are on a clock rather than on a
+**Run `celery beat` too.** Five things here are on a clock rather than on a
 trigger, and one of them is the only thing standing behind an actor deletion:
 
 ```bash
@@ -167,7 +167,10 @@ moderator answered in thirty days; and every night at 04:37 (`TIME_ZONE`)
 `moviebuff.tasks.warm_calendar`, the release calendar's pass over 200 titles
 (§8); and every 30
 seconds `lists.tasks.publish_quiet_lists`, which publishes each list that has
-been still for 50 seconds since it changed: without beat, no list is published.
+been still for 50 seconds since it changed: without beat, no list is published;
+and every minute `fedi.tasks.read_peer_lists`, which hands a worker each list of
+another server's whose titles are owed: without beat, such a list is kept with
+none of the titles it names by reference, and none matched to a film or series.
 When a member is erased, the `Delete` that tells other servers is signed in
 advance and queued once, because the key that signs it is destroyed with the
 account — and a queued task is a message a broker can lose. Without beat, a
@@ -353,9 +356,9 @@ curl -s https://<host>/jellyfin/MovieBuff_<version>.zip | md5sum
 
 ## 8. Maintenance
 
-The beat schedule holds four entries, the farewell sweep, the expiry of
-unanswered sign-ups, the release calendar's nightly pass and the publication of
-lists, all in §4, and nothing else here runs on a timer of its own.
+The beat schedule holds five entries, the farewell sweep, the expiry of
+unanswered sign-ups, the release calendar's nightly pass, the publication of
+lists and the reading of other servers' lists, all in §4, and nothing else here runs on a timer of its own.
 Without beat, unanswered sign-ups are never dropped: each keeps its name taken
 and its applicant's address until a moderator answers it in the admin. The
 farewell sweep can also be run by hand — after a worker was down, say, or to see
@@ -407,8 +410,9 @@ venv/bin/python manage.py prune_remote_posts
 A post goes when nobody here follows its author (or has asked to), no member
 liked, shared or answered it, no account somebody follows passed it on, no kept
 post answers it however far up, and it came in more than `--days` ago (90 by
-default). Its reviews on a title's page and the lines of its thread go with it.
-The dry run prints how many would go, by author, and deletes nothing.
+default). Its reviews on a title's page, the list it carried with that list's
+titles, and the lines of its thread go with it. The dry run prints how many
+posts would go, by author, and deletes nothing.
 
 One TMDB request per film and up to three per series, stamped as it goes, so an
 interrupted run carries on rather than starting over. `--dry-run` says what is

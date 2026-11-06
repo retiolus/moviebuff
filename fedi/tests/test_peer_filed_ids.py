@@ -6,7 +6,7 @@ import requests
 from django.test import TestCase, override_settings
 
 from connectors.tmdb_connector import TmdbUnavailable
-from fedi.models import FediRemoteActor, FediRemoteReview
+from fedi.models import FediRemoteActor, FediRemoteReview, ListItemUnmatched
 from fedi.services.links import page_for_address
 from fedi.services.movies import (
     ensure_movie_from_note,
@@ -14,6 +14,7 @@ from fedi.services.movies import (
     movie_from_reference,
     upsert_remote_review,
 )
+from fedi.services.remote_list_reading import work_named_by
 from fedi.services.remote_sync import record_remote_activity
 from fedi.shelves import peer_shelves
 from moviebuff.catalogues import SOURCE_MAPPING, SOURCE_PEER, SOURCE_TMDB
@@ -122,6 +123,22 @@ class PeerFiledIdsTests(TestCase):
             found = movie_from_reference(SPIRITED_AWAY, allow_fetch=False)
 
         self.assertEqual(found.tmdb_id, 129)
+
+    def test_a_filed_id_loses_on_a_lists_title_too(self):
+        self.plant()
+
+        with (
+            patch(
+                "fedi.services.remote_list_reading.fetch_ap_object",
+                return_value=document(TMDB_129, MAL_199),
+            ),
+            patch("fedi.services.movies.TMDbConnector") as connector,
+        ):
+            connector.return_value.get_movie_details.return_value = TMDB_SAYS
+            named = work_named_by(SPIRITED_AWAY, author_host="eggplant.place", allow_fetch=True)
+
+        self.assertEqual(named.movie.tmdb_id, 129)
+        self.assertEqual(MovieAlias.objects.get(url=SPIRITED_AWAY).movie.tmdb_id, 129)
 
     def test_a_filed_id_loses_to_a_notes_own_number(self):
         self.plant()
@@ -281,6 +298,17 @@ class PeerFiledIdsTests(TestCase):
         )
 
         self.assertIsNone(found)
+
+    def test_a_list_title_on_her_word_alone_is_read_as_no_film(self):
+        self.plant()
+
+        with patch(
+            "fedi.services.remote_list_reading.fetch_ap_object", return_value=document(MAL_199)
+        ):
+            named = work_named_by(SPIRITED_AWAY, author_host="eggplant.place", allow_fetch=True)
+
+        self.assertIsNone(named.movie)
+        self.assertEqual(named.unmatched, ListItemUnmatched.UNREADABLE)
 
     # The entry and the review of one note
 

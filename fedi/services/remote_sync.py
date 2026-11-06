@@ -31,7 +31,14 @@ from fedi.services.movies import (
     forget_remote_review,
     upsert_remote_review,
 )
-from fedi.services.pieces import catalogue_tag
+from fedi.services.pieces import catalogue_tag, list_envelope_in
+from fedi.services.remote_lists import (
+    SUPERSEDED,
+    UNCHANGED,
+    absorb_list_note,
+    forget_remote_list,
+    keep_carrier,
+)
 from fedi.services.replies import keep_answer_in_thread
 from fedi.services.topic import spread_to_answers
 from fedi.services.tv import (
@@ -178,18 +185,37 @@ def _store(
         return False
     if not _for_us(remote_actor, payload.get("object")):
         return False
-    activity, created = FediRemoteActivity.objects.update_or_create(
-        ap_id=ap_id,
-        defaults={
-            "remote_actor": remote_actor,
-            "type": payload.get("type", "Create"),
-            "payload": payload,
-        },
-    )
+    obj = carrying_addressing(payload, payload.get("object"))
+    # A list is kept with the post that carries it or not at all: one whose post
+    # the database refuses would be carried by none, and nothing would let it go.
+    with transaction.atomic():
+        kept_list = None
+        if isinstance(obj, dict) and remote_actor.publishes_entries:
+            if list_envelope_in(obj):
+                kept_list = absorb_list_note(remote_actor, payload)
+                if kept_list == SUPERSEDED:
+                    return False
+            elif payload.get("type") == "Update":
+                # The post stopped carrying a list.
+                forget_remote_list(remote_actor.id, obj.get("id") or "")
+        if kept_list is None:
+            activity, created = FediRemoteActivity.objects.update_or_create(
+                ap_id=ap_id,
+                defaults={
+                    "remote_actor": remote_actor,
+                    "type": payload.get("type", "Create"),
+                    "payload": payload,
+                },
+            )
+        else:
+            activity, created = keep_carrier(
+                remote_actor, ap_id, payload, None if kept_list == UNCHANGED else kept_list
+            )
+            if activity is None:
+                return False
     # Filed against the subject here and now, while the payload is at hand: the
     # pages that show it must not resolve a subject, let alone fetch one, inline.
     # Each filer reads the note alone, so the note is addressed as its post is.
-    obj = carrying_addressing(payload, payload.get("object"))
     if isinstance(obj, dict):
         if left is None or not _held_entry_waits(activity):
             try:
@@ -307,13 +333,14 @@ def _for_us(remote_actor: FediRemoteActor, obj) -> bool:
     than this one does — books, records, games — and an entry about one of those
     is not something this server can file, show or ever act on. Such an account
     still reads as an account here: what it watched is on its page, and the
-    rest stays where it belongs.
+    rest stays where it belongs. A catalogue's list is ours too: of its titles,
+    the films and series are kept, and the rest counted.
     """
     if not isinstance(obj, dict):
         return False
     if remote_actor.is_moviebuff or not remote_actor.is_catalogue:
         return True
-    return bool(catalogue_tag(obj))
+    return bool(catalogue_tag(obj)) or bool(list_envelope_in(obj))
 
 
 def file_under_title(activity, obj: dict) -> None:
@@ -711,6 +738,7 @@ def forget_remote_object(remote_actor_id: str, object_id: str) -> int:
     ).delete()
     forget_remote_review(remote_actor_id, object_id)
     forget_remote_tv_review(remote_actor_id, object_id)
+    forget_remote_list(remote_actor_id, object_id)
     if removed:
         log_evt("remote.record.deleted", remote_actor=remote_actor_id, object_id=object_id)
     return removed

@@ -1,7 +1,7 @@
 """How many requests this server may make of one site in a window, shared by every reader.
 
 A token bucket per site, kept in the cache so that every worker draws on the same
-one: the refresher and the revalidation sweep both
+one: the refresher, the revalidation sweep and the reading of a peer's lists all
 ask the same server, and a budget each would multiply what it is asked. A site
 and not a host, since a name below one's own costs nothing to mint.
 

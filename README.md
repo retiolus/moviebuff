@@ -202,8 +202,9 @@ ways: `Create` / `Update` / `Delete`, `Follow` / `Accept` / `Reject` / `Undo`,
 to every server following it — signed before it goes, since the key goes with
 it. Every fetch this server makes is signed, by its own actor at `/actor`
 (`acct:<domain>@<domain>`, whose `/actor/outbox` is always empty) unless it is
-made for one member; a GET signed by an account a post is for reads it, checked
-against a key already held, never fetched while the request waits. One that
+made for one member, but for WebFinger, NodeInfo and a public list's titles,
+which are asked unsigned; a GET signed by an account a post is for reads it,
+checked against a key already held, never fetched while the request waits. One that
 verifiably comes from an account kept apart from a member — a block either way —
 or from a suspended server reads nothing of theirs: not their posts, their
 outbox, their shelves, their lists or their follow lists.

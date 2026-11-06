@@ -15,6 +15,7 @@ from django.utils import timezone
 from fedi import remote_state
 from fedi.models import FediFollower, FediRemoteState, FediReply
 from fedi.services import refresher
+from fedi.services.remote_lists import LIST_CHECK_EVERY
 from fedi.tasks import refresh_due_remotes
 from fedi.tests.fakes import A_PUBLIC_ADDRESS, HeaderDrip, streamed_answer
 from fedi.utils import FETCH_MAX_BYTES
@@ -359,6 +360,19 @@ class OneAnswerCostsOneStateTests(TestCase):
 
         good.refresh_from_db()
         self.assertIsNotNone(good.last_success_at)
+
+    def test_a_list_check_that_raised_keeps_its_days_pace(self):
+        evil = self.state("evil.example", FediRemoteState.NOTE)
+        with (
+            patch.object(refresher, "refresh_list_note", side_effect=RuntimeError("anything")),
+            self.assertLogs("fedi.services.refresher", level="ERROR"),
+        ):
+            refresher.refresh_states([evil])
+
+        evil.refresh_from_db()
+        self.assertAlmostEqual(
+            evil.next_retry_at, timezone.now() + LIST_CHECK_EVERY, delta=timedelta(minutes=1)
+        )
 
     def test_a_reply_read_by_hand_that_raises_leaves_the_batch_going(self):
         evil, good = (

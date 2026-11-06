@@ -251,13 +251,13 @@ points at is paired with that film only when it is on the post's own server.
 That address and the post's other numbers are filed as the post arrives from its
 author, never as a page draws it.
 An id filed on another server's word (a MyAnimeList number, say) never says which
-film a post is about: only what this server established and TMDB's answer for the
-anchors do, and a title with nothing else to name it waits unfiled.
+film a post or a list's title is about: only what this server established and TMDB's
+answer for the anchors do, and a title with nothing else to name it waits unfiled.
 That word is shown only to a person, who can check it: an import offers it unticked,
 and a pasted address opens the film it names; neither pairs or files anything.
 A TMDB that cannot answer (unreachable, failing, rate-limiting or refusing the
-key) says nothing about the title, film or series: a post's entry is left as it
-stood, the post kept, while a worker
+key) says nothing about the title, film or series: a list's title counts it as a
+failed try, and a post's entry is left as it stood, the post kept, while a worker
 tries the filing alone again with a delivery's backoff, a little over an hour in
 all (`fedi.tasks.file_held_entry_task`); past that, the next edit or
 `backfill_remote_reviews --fetch` files it. Only TMDB's own 404 says it holds no
@@ -342,7 +342,11 @@ Our own fetches are signed (`fedi.utils.signed_get`) over `(request-target)`,
 servers that check the path alone — by a member when the fetch is for one, and
 otherwise by the server's actor at `/actor`, whose
 WebFinger name is the domain (`acct:moviebuff.social@moviebuff.social`), and
-which no account may take. WebFinger and NodeInfo are asked unsigned. A post
+which no account may take. WebFinger and NodeInfo are asked unsigned. A public
+list's titles are asked unsigned, and only so: NeoDB answers a signature it
+cannot verify with `401` rather than as an anonymous read, and what it shows a
+follower of a public collection is not what it shows everyone, which is who reads
+a public list here. A post
 that a signed fetch brings back naming nobody was handed to whoever signed, and
 is stored as theirs alone (`fedi.audience.as_fetched`), the way a post
 delivered blind is. `FEDI_SIGNED_FETCH_ENABLED=False` stops signing altogether.
@@ -351,7 +355,10 @@ A fetch is made as a member only out of band, only of the server of the post's
 author, and only for a post kept to fewer than everyone that one of ours is for
 — always the same one: the earliest to follow its author, or the first it names
 (`fedi.services.readers`). That is the conversation under such a post, and a
-refresh of such an answer. The post an answer answers is asked as the server:
+refresh of such an answer, and the titles of such a list: read from the page the
+list's own document names, asked as the same member and attributed to the list's
+author, never from the address its post gave, which could name somebody else's
+collection on the same server. The post an answer answers is asked as the server:
 which member it is for cannot be known before it is read, and asking as one
 anyway would tell another server who here reads what.
 
@@ -453,8 +460,8 @@ Incoming, after the HTTP signature and digest are verified and never before:
 
 | Verb | Effect |
 | --- | --- |
-| `Create` / `Update` | the note is stored, **only** from an actor a local member follows, and filed against the local title |
-| `Delete` | the named note is forgotten with the entry filed from it, if the sender wrote it, whether or not anybody here still follows them; one naming the sender themselves forgets the account, its entries and reviews, the follow either way, and tombstones its replies |
+| `Create` / `Update` | the note is stored, **only** from an actor a local member follows, and filed against the local title; a note carrying a `Shelf` without `shelfType`, from a MovieBuff or catalogue account, is also kept as that account's list (the newer of two posts carrying one list stands for it), and an `Update` that no longer carries one forgets it |
+| `Delete` | the named note is forgotten with the entry or the list filed from it, if the sender wrote it, whether or not anybody here still follows them; one naming the sender themselves forgets the account, its entries, reviews and lists, the follow either way, and tombstones its replies |
 | `Follow` | a follower is recorded and an `Accept` returned, or a `Reject` if the object is not ours; for a member who approves their followers (`manuallyApprovesFollowers` on the actor) it waits, unanswered, for their decision — unless it comes from an account already following them |
 | `Accept` / `Reject` | a pending relationship becomes accepted — and the author's outbox is queued for a first read — or is dropped |
 | `Undo` | of a `Follow`, `Like` or `Announce`; only what its own sender left is taken back |
@@ -510,8 +517,8 @@ out carries on once the budget has refilled. A stretch stops itself between two 
 after seven minutes and carries on half an hour later, and a worker gives one stretch
 ten minutes at most. A visitor who
 is not signed in has accounts discovered, or their outbox read, at most
-`FEDI_DISCOVER_RATELIMIT` times an hour per address (30 by default). Opening a post
-sends a worker after
+`FEDI_DISCOVER_RATELIMIT` times an hour per address (30 by default): every account
+read may have hundreds of lists kept and read here. Opening a post sends a worker after
 its conversation, for such a visitor as many times again, a budget of its own; past it
 the post is drawn with what is held. The post a stored answer answers is asked for once
 an hour at most, and 60 in an hour per site whose answers ask. These reads draw on
@@ -530,6 +537,29 @@ Only a server advertising MovieBuff — or a catalogue advertising `neodb` —
 through NodeInfo has its outbox read, because only those posts can be understood
 as entries. Any other actor still keeps a profile (display name, handle, avatar,
 bio reduced to an allowlist) and can be followed like any other.
+
+A list's titles are read by a worker, never as the post arrives: a minute after
+the list last changed, `celery beat` hands it to a worker
+(`fedi.tasks.read_peer_lists`), so a burst of changes is read once, and no site —
+a registered name and every host below it, in any spelling of it (a dot on the
+end, capitals, Unicode or punycode) — has more than one of its lists being read
+at a time, queued or running, for as long as a claim lasts: ten minutes, after which
+a read still waiting behind other work can be joined by another. Of one account, 500 lists and 20 000 titles are kept at most, of one
+site 5000 lists and 100 000 titles, and a list beyond is kept as a post. Inline titles
+are taken as they come; a list naming its pages is walked under the same rules as
+an outbox, with 20 pages and 1000 titles at most, every page on the
+actor's host and every request within its budget, as the member a followers-only or
+direct list is for, and not at all when no member is. A failed walk changes
+nothing and is tried again later, three times in all. Each title is then looked
+up once: ours, an address already paired, or the document at the address, read
+only on the list's own server; a title
+that cannot be looked up, whatever the reason, is tried three times and given up,
+and holds up none after it. A walk or a look-up is counted as a try before it is
+made, so one its worker is stopped in counts too. A read starts no request past
+two minutes, walk and look-ups together, what is left coming a minute later, and
+one that outlives three minutes is stopped; it holds its list from the moment it starts rather than
+from when it was queued, so that no list is ever read twice at once. Only films and whole series are kept; anything
+else on the list is counted (`fedi.services.remote_list_reading`).
 
 Posts are ordered by **when the note says it was written**, capped at the moment
 they arrived here — an outbox is served newest first, so ordering by arrival turns
@@ -550,6 +580,9 @@ an account's history upside down.
 - **An unlisted list is public on NeoDB.** NeoDB files a post with the public
   collection in `cc` as public, and shows a title's public collections on the
   title's page, to visitors who are not signed in too. Mastodon keeps it unlisted.
+- **A public NeoDB collection kept from anonymous readers is shown without its
+  titles**, which the list's page says could not be read from its server: NeoDB
+  answers it only to a signature, and what it answers a follower is theirs alone.
 - **A followers-only list too big to go inline reaches NeoDB without its titles.**
   NeoDB reads the titles of a list sent by reference signed as its own server's
   actor, which follows nobody, so the pages answer it as they answer anyone.
@@ -571,6 +604,9 @@ an account's history upside down.
   that holds a copy only because somebody there follows a booster.
 - **With federation off for a member**, a narrowing or a deletion of a list sends
   nothing; copies already sent stay.
+- **A followed NeoDB account's older collections arrive when they next change.**
+  NeoDB's outbox serves its ten newest public posts and no more; each change to a
+  collection sends an `Update` of its post.
 - **A followers-only list's one-item or empty `orderedItems`** is expected to stay
   an array through Takahē's JSON-LD compaction, which declares it a list; that was
   reasoned, not run.

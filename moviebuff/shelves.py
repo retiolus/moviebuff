@@ -258,6 +258,7 @@ def read_shelf(request, shelf, cards):
     if how["genre"] not in how["genres"]:
         how["genre"] = ""
     how["narrowed"] = bool(how["decade"] or how["genre"])
+    how["asked"] = any(request.GET.get(key) for key in ("sort", "order", "decade", "genre"))
     return arrange(_narrow(cards, how), how), how
 
 

@@ -786,9 +786,9 @@ def _remote_follow_panel(request, actor_host, username, *, actor_id):
 def may_discover(request) -> bool:
     """Whether this visitor may have an account discovered here, or its outbox walked.
 
-    A member may. Anyone else, within a budget per address: minting accounts
-    costs their server nothing, and looking one up holds a web worker on that
-    server.
+    A member may. Anyone else, within a budget per address: each account read
+    may have hundreds of lists kept and read here, minting accounts costs their
+    server nothing, and looking one up holds a web worker on that server.
     """
     return request.user.is_authenticated or within_budget(
         "fedi:discover",
