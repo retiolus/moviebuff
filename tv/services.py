@@ -1715,13 +1715,12 @@ def _upsert_subject_watch(
     if visibility:
         entry.visibility = visibility
     entry.save()
-    if was is not None and was != entry.watched_date:
-        _carry_the_sweep(user, entry)
+    carry_the_sweep(user, entry, was)
     return entry
 
 
-def _carry_the_sweep(user, viewing) -> None:
-    """Move the ticks a viewing swept in to the day the viewing now says.
+def carry_the_sweep(user, viewing, was) -> None:
+    """Settle what a viewing moved from the day ``was`` to the day it says now carries along.
 
     A member correcting the day they finished a season is correcting one claim,
     not twenty-four. The episodes underneath were never dated by them: they were
@@ -1736,13 +1735,33 @@ def _carry_the_sweep(user, viewing) -> None:
     Only the swept ones move. An episode ticked off on its own, or one somebody
     graded or reviewed, was a gesture of theirs and dates itself — and those are
     exactly the ones that must still be able to carry a finished season forward,
-    which is the case this function has to leave alone.
+    which is the case this function has to leave alone. So is an episode whose
+    day the member set themselves: moving the viewing of one episode takes it out
+    of the sweep that dated it, and nothing drags it along afterwards.
+
+    A swept episode given an audience of its own published a note, and that note
+    says the day too: one still standing is saved whole, so it is rewritten with
+    the day rather than left on the old one. One the member took down is moved
+    without a word — saving it would publish it again.
     """
+    if was is None or was == viewing.watched_date:
+        return
+    if viewing.episode_id is not None:
+        if viewing.swept_by_id is not None:
+            TvWatch.objects.filter(pk=viewing.pk).update(swept_by=None)
+            viewing.swept_by = None
+        return
     # Bare as it is now, not as it was when the sweep ran: a tick swept in blank
     # and graded afterwards keeps its link to the viewing, and moving it would take
     # a day away from somebody who had since made that episode their own.
-    swept = TvWatch.objects.filter(user=user, swept_by=viewing, rating__isnull=True, review="")
-    swept.exclude(watched_date=viewing.watched_date).update(watched_date=viewing.watched_date)
+    swept = TvWatch.objects.filter(
+        user=user, swept_by=viewing, rating__isnull=True, review=""
+    ).exclude(watched_date=viewing.watched_date)
+    for published in swept.filter(activity__isnull=False, activity__deleted_at__isnull=True):
+        published.watched_date = viewing.watched_date
+        published.save()
+    # What is left still needs moving: the ones saved above are on the new day.
+    swept.update(watched_date=viewing.watched_date)
 
 
 def tv_rating_strip(subject, level):

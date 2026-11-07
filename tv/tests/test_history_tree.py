@@ -18,11 +18,15 @@ that viewing, and the six ticked off in a run are that run; both fold into the
 row that caused them rather than burying it.
 """
 
+from unittest.mock import patch
+
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
+from fedi.models import FediActivity
+from notifications.tests.harness import a_member
 from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch, TvWatchSession
 from tv.selectors import subject_history
 from tv.services import (
@@ -327,3 +331,46 @@ class TheHistoryNeverReadsUpwardTests(TestCase):
         row = [r for r in subject_history(self.e1[0], self.user) if r["kind"] == "session"][0]
         self.assertEqual(row["level"], "episode")
         self.assertEqual(row["state"], TvProgress.WATCHED)
+
+
+@override_settings(
+    ACTIVITYPUB_ENABLED=True,
+    ACTIVITYPUB_DOMAIN="https://example.com",
+    ROOT_URLCONF="moviebuff.urls",
+)
+class ASweptEpisodeThatSpokeTests(TestCase):
+    def setUp(self):
+        self.user = a_member("alice", default_visibility="public")
+        self.show = TvShow.objects.create(tmdb_id=4, title="Show")
+        season = TvSeason.objects.create(show=self.show, season_number=1, episode_count=3)
+        self.episodes = [
+            TvEpisode.objects.create(season=season, episode_number=n) for n in (1, 2, 3)
+        ]
+        delivery = patch("fedi.tasks.deliver_activity.delay")
+        delivery.start()
+        self.addCleanup(delivery.stop)
+        set_watched(self.user, season, episodes_watched=self.episodes)
+
+    def test_an_episode_given_an_audience_of_its_own_keeps_its_row(self):
+        spoke = TvWatch.objects.get(user=self.user, episode=self.episodes[1])
+        spoke.visibility = "followers"
+        spoke.save()
+
+        rows = subject_history(self.show, self.user)
+
+        self.assertEqual(
+            [row["label"] for row in rows if row["kind"] == "watch"].count("S01E02"), 1
+        )
+        season_row = [row for row in rows if row["label"] == "Season 1"][0]
+        self.assertEqual(len(season_row["children"]), 2)
+
+    def test_one_whose_note_was_taken_down_folds_back_under_the_viewing(self):
+        spoke = TvWatch.objects.get(user=self.user, episode=self.episodes[1])
+        spoke.visibility = "followers"
+        spoke.save()
+        FediActivity.objects.filter(pk=spoke.activity_id).update(deleted_at=timezone.now())
+
+        rows = subject_history(self.show, self.user)
+
+        season_row = [row for row in rows if row["label"] == "Season 1"][0]
+        self.assertEqual(len(season_row["children"]), 3)

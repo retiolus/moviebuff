@@ -1,6 +1,7 @@
 """A season still airing is finished on the day its last episode is watched."""
 
 from datetime import UTC, date, datetime, timedelta
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
@@ -9,6 +10,7 @@ from django.utils import timezone
 
 from fedi.models import FediActivity
 from moviebuff.visibility import Visibility
+from notifications.tests.harness import a_member
 from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch
 from tv.selectors import logged_watch
 from tv.services import (
@@ -266,6 +268,34 @@ class MovingAViewingBackTests(TestCase):
         )
         self.assertEqual(days, {self.really})
 
+    def assert_all_on(self, day):
+        self.assertEqual(logged_watch(self.season, self.user).watched_date, day)
+        days = set(
+            TvWatch.objects.filter(user=self.user, episode__in=self.episodes).values_list(
+                "watched_date", flat=True
+            )
+        )
+        self.assertEqual(days, {day})
+
+    def test_episodes_ticked_before_the_season_was_marked_go_back_with_it(self):
+        # An import ticks them on its own day; marking the season then takes
+        # them in, and they answer to it from there on.
+        tick_episodes(self.user, self.episodes, self.today - timedelta(days=10))
+        self.mark(self.today)
+
+        self.mark(self.really)
+
+        self.assert_all_on(self.really)
+
+    def test_episodes_left_by_a_deleted_viewing_go_back_with_the_next_one(self):
+        self.mark(self.today - timedelta(days=10))
+        logged_watch(self.season, self.user).delete()
+        self.mark(self.today)
+
+        self.mark(self.really)
+
+        self.assert_all_on(self.really)
+
     def test_an_episode_watched_in_its_own_right_is_left_where_it_is(self):
         """The one case the correction must not touch, and the one that must still carry."""
         self.mark(self.today)
@@ -288,6 +318,90 @@ class MovingAViewingBackTests(TestCase):
             quick_watch(self.user, episode)
 
         self.assertGreater(logged_watch(self.season, self.user).watched_date, started)
+
+
+@override_settings(
+    ACTIVITYPUB_ENABLED=True,
+    ACTIVITYPUB_DOMAIN="https://example.com",
+    ROOT_URLCONF="moviebuff.urls",
+    TIME_ZONE="Europe/Paris",
+)
+class MovingASeasonOverAnEpisodeThatSpokeTests(TestCase):
+    """A swept episode given an audience of its own, and the season moved back above it."""
+
+    def setUp(self):
+        self.user = a_member("dana", default_visibility="public")
+        show = TvShow.objects.create(tmdb_id=95396, title="Severance")
+        self.season = TvSeason.objects.create(show=show, season_number=1, episode_count=2)
+        self.episodes = [
+            TvEpisode.objects.create(season=self.season, episode_number=n) for n in (1, 2)
+        ]
+        delivery = patch("fedi.tasks.deliver_activity.delay")
+        delivery.start()
+        self.addCleanup(delivery.stop)
+        set_watched(
+            self.user, self.season, episodes_watched=self.episodes, watched_date=timezone.now()
+        )
+        self.spoke = TvWatch.objects.get(user=self.user, episode=self.episodes[0])
+        self.spoke.visibility = "followers"
+        self.spoke.save()
+        self.assertIsNotNone(self.spoke.activity_id)
+
+    def test_its_note_moves_to_the_day_the_season_now_says(self):
+        really = datetime(2025, 9, 21, 20, 0, tzinfo=UTC)
+
+        set_watched(self.user, self.season, episodes_watched=self.episodes, watched_date=really)
+
+        self.spoke.refresh_from_db()
+        self.assertEqual(self.spoke.watched_date, really)
+        note = FediActivity.objects.get(pk=self.spoke.activity_id).payload["object"]
+        self.assertEqual(note["startTime"], "2025-09-21T22:00:00+02:00")
+
+    def test_a_note_the_member_took_down_is_moved_and_not_published_again(self):
+        FediActivity.objects.filter(pk=self.spoke.activity_id).update(deleted_at=timezone.now())
+        before = FediActivity.objects.count()
+        really = datetime(2025, 9, 21, 20, 0, tzinfo=UTC)
+
+        set_watched(self.user, self.season, episodes_watched=self.episodes, watched_date=really)
+
+        self.spoke.refresh_from_db()
+        self.assertEqual(self.spoke.watched_date, really)
+        self.assertEqual(FediActivity.objects.count(), before)
+        self.assertIsNotNone(FediActivity.objects.get(pk=self.spoke.activity_id).deleted_at)
+
+    def test_an_episode_dated_by_hand_keeps_its_day(self):
+        by_hand = TvWatch.objects.get(user=self.user, episode=self.episodes[1])
+        self.client.force_login(self.user)
+        self.client.post(
+            reverse("tv_edit_watch", args=[by_hand.id]),
+            {"watched_date": "2025-10-05", "visibility": "public"},
+        )
+        by_hand.refresh_from_db()
+        typed = by_hand.watched_date
+
+        set_watched(
+            self.user,
+            self.season,
+            episodes_watched=self.episodes,
+            watched_date=datetime(2025, 9, 21, 20, 0, tzinfo=UTC),
+        )
+
+        by_hand.refresh_from_db()
+        self.assertEqual(by_hand.watched_date, typed)
+
+    def test_a_season_redated_from_its_own_edit_form_takes_its_episodes_along(self):
+        season_watch = logged_watch(self.season, self.user)
+        self.client.force_login(self.user)
+
+        self.client.post(
+            reverse("tv_edit_watch", args=[season_watch.id]),
+            {"watched_date": "2025-09-21", "visibility": "public"},
+        )
+
+        bare = TvWatch.objects.get(user=self.user, episode=self.episodes[1])
+        self.assertEqual(timezone.localtime(bare.watched_date).date(), date(2025, 9, 21))
+        self.spoke.refresh_from_db()
+        self.assertEqual(timezone.localtime(self.spoke.watched_date).date(), date(2025, 9, 21))
 
 
 class FillingInTests(TestCase):

@@ -388,6 +388,11 @@ def subject_history(subject, user):
     return rows
 
 
+def _speaks(tick) -> bool:
+    """Whether a tick carries a note of its own that the member has not taken down."""
+    return tick.activity is not None and tick.activity.deleted_at is None
+
+
 def _folded_ticks(subject, user, in_scope):
     """Work out which episode viewings belong to a row above them, and to which.
 
@@ -395,14 +400,16 @@ def _folded_ticks(subject, user, in_scope):
     tick inside a run belongs to the run. A tick swept in by a viewing of the season
     or the series above it belongs to that viewing. A tick answering to neither — an
     imported one, say — is somebody's own record of one episode and keeps its row,
-    and so does any tick they graded or reviewed, whatever wrote it.
+    and so does any tick they graded or reviewed, whatever wrote it, and any swept
+    tick whose own note is still up: that is a post on every server holding it, and
+    folding it would hide the post here.
 
     Returns the tick ids that are spoken for, the ticks each run holds, and the
     ticks each viewing swept.
     """
     ticks = (
         TvWatch.objects.filter(_under(subject), user=user, episode__isnull=False)
-        .select_related("episode", "episode__season")
+        .select_related("episode", "episode__season", "activity")
         .order_by("watched_date", "pk")
     )
     run_ticks, swept_ticks, folded_into = {}, {}, set()
@@ -414,7 +421,7 @@ def _folded_ticks(subject, user, in_scope):
             continue
         if tick.session_id:
             run_ticks.setdefault(tick.session_id, []).append(tick)
-        elif tick.swept_by_id and tick.swept_by_id in in_scope:
+        elif tick.swept_by_id and tick.swept_by_id in in_scope and not _speaks(tick):
             swept_ticks.setdefault(tick.swept_by_id, []).append(tick)
         else:
             # Folded into a gesture this page cannot draw — a season's viewing, read
