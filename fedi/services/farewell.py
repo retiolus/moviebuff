@@ -11,7 +11,7 @@ import uuid
 from datetime import timedelta
 
 from django.conf import settings
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
@@ -19,8 +19,9 @@ from django.utils import timezone
 from moviebuff.logs import log_evt
 
 from ..audience import AS_PUBLIC
-from ..models import FediFarewell, FediFollower
+from ..models import FediAddressedInbox, FediFarewell, FediFollower, server_of
 from ..utils import AP_CONTEXT, absolute_url, ap_actor, build_signed_headers
+from .domains import is_suspended
 
 # How long a farewell may go untouched before nothing is running for it any
 # more. A retry chain that is alive comes back at most ``MAX_BACKOFF_S`` apart —
@@ -29,27 +30,87 @@ from ..utils import AP_CONTEXT, absolute_url, ap_actor, build_signed_headers
 # the same inbox posted to twice.
 STRANDED_AFTER = timedelta(minutes=35)
 
+INBOX_MAX_LENGTH = FediAddressedInbox._meta.get_field("inbox").max_length
+
+
+def remember_addressed(actor, target_inbox: str, document: dict) -> bool:
+    """Note the server ``actor`` is about to post to at ``target_inbox``, for its farewell.
+
+    The account's shared inbox stands in for it, the way a follower's does, so a
+    server reached both ways is told once — but only one on the same server as
+    ``target_inbox``. The document is the far side's to write, and a shared inbox
+    anywhere else would let it choose where an erased member's farewell is sent.
+    Noted before the post rather than after it: a farewell to an inbox that got
+    nothing is harmless, a missing one is not.
+
+    Returns ``False`` when the account is gone — erased while this send waited on
+    the network. Nothing may go out in its name then: its farewell is written
+    already, and this server is not in it.
+    """
+    endpoints = document.get("endpoints")
+    shared = endpoints.get("sharedInbox") if isinstance(endpoints, dict) else None
+    on_the_same_server = (
+        isinstance(shared, str)
+        and len(shared) <= INBOX_MAX_LENGTH
+        and server_of(shared) != ""
+        and server_of(shared) == server_of(target_inbox)
+    )
+    inbox = shared if on_the_same_server else target_inbox
+    if len(inbox) > INBOX_MAX_LENGTH:
+        log_evt("farewell.inbox_too_long", actor_id=actor.actor_id, length=len(inbox))
+        return True
+    try:
+        FediAddressedInbox.objects.get_or_create(actor=actor, inbox=inbox)
+    except IntegrityError:
+        log_evt("farewell.account_gone_mid_send", actor_id=actor.actor_id, target_inbox_url=inbox)
+        return False
+    return True
+
+
+def remember_reactor(actor, document: dict) -> None:
+    """Note the server of an account that liked, boosted or answered a post of ``actor``'s.
+
+    Its server fetched the post to show the reaction and keeps it, whether or
+    not anybody there follows the member, so it is owed the farewell too — and
+    the farewell cannot fetch anything at the erasure. ``document`` is the actor
+    document the reaction's signature was checked against; an inbox it names on
+    another server than the account's own is not taken.
+    """
+    inbox = document.get("inbox")
+    owner = document.get("id")
+    if not (isinstance(inbox, str) and isinstance(owner, str)):
+        return
+    if server_of(inbox) == "" or server_of(inbox) != server_of(owner):
+        return
+    remember_addressed(actor, inbox, document)
+
 
 def inboxes_holding(actor) -> list[str]:
-    """Every follower's inbox, once each: where this actor's posts were delivered.
+    """Every inbox known to hold something of this actor's, once each.
 
-    Only the followers: they are who the posts were delivered to, and the only
-    peers this server knows an inbox for without going and asking. An answer
-    sent to an account it named that does not follow the member is not reached
-    this way, and stays on that account's server. Those still
+    Its followers', first: they are who the posts were delivered to. Those still
     waiting for an answer too — a member who approves their followers may leave
     requests unanswered, and the account they asked to follow is about to stop
     existing. A shared inbox stands in for everybody behind it, so a server with
     forty of this member's followers is told once rather than forty times.
 
-    Not the accounts the member followed — ``FediFollowing`` keeps an actor
-    address and no inbox, and resolving forty of them would mean forty fetches
-    at the exact moment the account is being destroyed.
+    Then every inbox the member posted to directly, which may hold no follower
+    at all: an answer to an account it named, a reaction told to a post's author,
+    a follow, a block; and that of every account that liked, boosted or answered
+    one of the member's posts. A blocked account is told too — its server holds the
+    block, and drops it with the account. Only sends made since these inboxes
+    were first remembered: an older one left no address to sign for.
+
+    Never a server the moderators suspended: nothing is delivered there, and a
+    farewell written for it would only be given up on, and logged as a server
+    left believing the account is still there.
     """
     seen = []
-    for follower in actor.followers.filter(state__in=[FediFollower.ACCEPTED, FediFollower.PENDING]):
-        inbox = follower.shared_inbox or follower.inbox
-        if inbox and inbox not in seen:
+    followers = actor.followers.filter(state__in=[FediFollower.ACCEPTED, FediFollower.PENDING])
+    held = [follower.shared_inbox or follower.inbox for follower in followers]
+    held += actor.addressed_inboxes.values_list("inbox", flat=True)
+    for inbox in held:
+        if inbox and inbox not in seen and not is_suspended(inbox):
             seen.append(inbox)
     return seen
 

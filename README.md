@@ -233,9 +233,10 @@ ordinary post — it travels, and it stays yours.
 WebFinger, actor documents, a signed inbox and outbox, followers and following
 collections, and delivery through a worker with retries. The verbs travel both
 ways: `Create` / `Update` / `Delete`, `Follow` / `Accept` / `Reject` / `Undo`,
-`Like`, `Announce`, `Block`, and replies. An account that is erased says so once,
-to every server following it — signed before it goes, since the key goes with
-it. Every fetch this server makes is signed, by its own actor at `/actor`
+`Like`, `Announce`, `Block`, and replies. An account that is erased says so once
+to every server following it, that it wrote to directly — an answer, a
+reaction, a follow, a block — or whose accounts liked, boosted or answered one
+of its posts, signed before it goes, since the key goes with it. Every fetch this server makes is signed, by its own actor at `/actor`
 (`acct:<domain>@<domain>`, whose `/actor/outbox` is always empty) unless it is
 made for one member, but for WebFinger, NodeInfo and a public list's titles,
 which are asked unsigned; a GET signed by an account a post is for reads it,

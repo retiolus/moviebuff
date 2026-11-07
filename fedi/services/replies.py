@@ -57,6 +57,7 @@ from ..utils import (
 )
 from ..utils_remote import account_name, display_name_in, is_local_iri, peer_link
 from .blocks import kept_apart
+from .farewell import remember_reactor
 from .notes import note_collections
 
 
@@ -228,6 +229,8 @@ def ingest_reply(obj: dict, *, author: dict) -> FediReply | None:
             **actor_brief(author),
         },
     )
+    if parent is not None:
+        remember_reactor(parent.actor, author)
     if not created:
         # An edit, or the same delivery twice. Either way the text above is
         # already the current one; what is recorded here is that it moved.

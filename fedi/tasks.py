@@ -38,7 +38,7 @@ from .models import (
 from .services.blocks import kept_apart, lift_block, record_block
 from .services.boosts import forget_boost, ingest_boost
 from .services.domains import LIMIT, kept_away
-from .services.farewell import pick_up_the_stranded
+from .services.farewell import pick_up_the_stranded, remember_addressed
 from .services.mentions import speaks_to
 from .services.notes import as_first_sight
 from .services.peer_reactions import forget_reaction, record_reaction
@@ -415,7 +415,7 @@ def process_inbox_activity(self, inbox_activity_id):
         if activity_type in ("Like", "Announce"):
             # A reaction belongs to the note it names, whoever left it: somebody
             # who likes a post is not somebody this server follows.
-            kept = record_reaction(activity, remote_actor_id or "")
+            kept = record_reaction(activity, remote_actor_id or "", reactor=signed_actor)
             # No reaction was kept because the note is not ours. A boost is still
             # a post in its own right, and one from an account somebody here
             # follows is what they followed it for.
@@ -874,7 +874,7 @@ def send_follow(self, following_id):
     target = following.remote_actor_id
     log_evt("follow.send.attempt", following_id=following.id, remote_actor=target)
     try:
-        target_inbox = inbox_for(fetch_actor(target))
+        document = fetch_actor(target)
     except HttpSignatureError as exc:
         log_evt(
             "follow.send.unreachable",
@@ -892,8 +892,11 @@ def send_follow(self, following_id):
             return _retry_follow(self, following, FediFollowing.SERVER_SILENT)
         return _retry_follow(self, following, FediFollowing.SERVER_REFUSED)
 
+    target_inbox = inbox_for(document)
     if not target_inbox:
         return _fail_follow(following, FediFollowing.SERVER_REFUSED)
+    if not remember_addressed(following.actor, target_inbox, document):
+        return False
 
     payload = {
         "@context": AP_CONTEXT,
@@ -1010,7 +1013,7 @@ def send_to_actor(self, actor_id, target_actor_id, payload):
     kind = payload.get("type", "") if isinstance(payload, dict) else ""
     log_evt("direct.send.attempt", ap_type=kind, remote_actor=target_actor_id)
     try:
-        target_inbox = inbox_for(fetch_actor(target_actor_id))
+        document = fetch_actor(target_actor_id)
     except HttpSignatureError as exc:
         if self.request.retries >= MAX_RETRY:
             log_evt(
@@ -1022,6 +1025,7 @@ def send_to_actor(self, actor_id, target_actor_id, payload):
             return False
         raise self.retry(exc=exc, countdown=_calc_backoff(self.request.retries + 1)) from exc
 
+    target_inbox = inbox_for(document)
     if not target_inbox:
         log_evt(
             "direct.send.failed",
@@ -1031,6 +1035,8 @@ def send_to_actor(self, actor_id, target_actor_id, payload):
         )
         return False
 
+    if actor_id is not None and not remember_addressed(actor, target_inbox, document):
+        return False
     resp = post_activity(actor, target_inbox, payload)
     status = getattr(resp, "status_code", None)
     if resp is not None and 200 <= status < 300:

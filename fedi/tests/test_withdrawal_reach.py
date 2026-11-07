@@ -14,6 +14,7 @@ from django.utils import timezone
 
 from fedi.models import (
     FediActivity,
+    FediAddressedInbox,
     FediFollower,
     FediLike,
     FediReply,
@@ -21,6 +22,7 @@ from fedi.models import (
 )
 from fedi.services.domains import SUSPEND, block_domain
 from fedi.services.notes import withdraw_note
+from fedi.tasks import send_to_actor
 from notifications.tests.harness import a_member, a_post
 
 BOB = "https://peer.example/users/bob"
@@ -141,6 +143,26 @@ class AWithdrawalReachesWhoReactedTests(TestCase):
 
         told.assert_not_called()
         fanned.assert_not_called()
+
+    def test_each_reactors_inbox_is_kept_for_the_farewell(self):
+        self.like(BOB)
+
+        told, _ = self.withdraw()
+        (call,) = told.call_args_list
+        with (
+            patch("fedi.tasks.fetch_actor", return_value={"id": BOB, "inbox": f"{BOB}/inbox"}),
+            patch("fedi.tasks.post_activity") as posted,
+        ):
+            posted.return_value.status_code = 202
+            send_to_actor.run(*call.args)
+
+        self.assertEqual(posted.call_args.args[1], f"{BOB}/inbox")
+        self.assertEqual(
+            list(
+                FediAddressedInbox.objects.filter(actor=self.actor).values_list("inbox", flat=True)
+            ),
+            [f"{BOB}/inbox"],
+        )
 
     def test_deleting_from_the_card_menu_tells_them_too(self):
         self.follower(CAROL)

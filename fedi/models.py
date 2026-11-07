@@ -482,6 +482,40 @@ class FediFarewell(models.Model):
         return f"Farewell for {self.actor_id} to {self.inbox}"
 
 
+class FediAddressedInbox(models.Model):
+    """An inbox known to hold something of one of our accounts, outside its followers'.
+
+    An answer to an account it named, a Like or a boost told to a post's author,
+    a follow, a block: each leaves something of the member's on a server that may
+    hold none of their followers. So does a Like, a boost or an answer one of
+    their posts received, since the reacting account's server fetched the post.
+    When the member is erased that server is owed the same farewell as the
+    others, and a farewell can only be signed for an inbox known before the key
+    goes — see :class:`FediFarewell`. So the address is remembered when it is
+    learnt, at the send or the reaction, rather than looked up at the erasure,
+    where it would cost a fetch per account at the moment the account is being
+    destroyed. Kept until the member goes, and shown nowhere: which servers a
+    member wrote to is theirs, and only their farewell reads it. A reacting
+    account's own inbox stays after that account is deleted: what it names is
+    where the farewell is owed, and its server may still hold the post.
+    """
+
+    actor = models.ForeignKey(FediActor, on_delete=models.CASCADE, related_name="addressed_inboxes")
+    inbox = models.URLField(max_length=500)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["actor", "inbox"], name="fedi_addressed_inbox_unique_per_actor"
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.actor_id} posted to {self.inbox}"
+
+
 class FediInboxActivity(models.Model):
     """Inbound ActivityPub message awaiting processing."""
 

@@ -15,12 +15,23 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import padding
 from cryptography.hazmat.primitives.serialization import load_pem_public_key
 from django.contrib.auth import get_user_model
+from django.db import IntegrityError
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
-from fedi.models import FediActor, FediFarewell, FediFollower
+from fedi.models import (
+    FediActivity,
+    FediActor,
+    FediAddressedInbox,
+    FediFarewell,
+    FediFollower,
+    FediFollowing,
+)
+from fedi.services.domains import SUSPEND, block_domain
 from fedi.services.farewell import say_goodbye
-from fedi.tasks import FAREWELL_WINDOW, deliver_farewell
+from fedi.services.peer_reactions import record_reaction
+from fedi.services.replies import ingest_reply
+from fedi.tasks import FAREWELL_WINDOW, deliver_farewell, send_follow, send_to_actor
 from notifications.models import Notification
 
 PUBLIC = "https://www.w3.org/ns/activitystreams#Public"
@@ -95,6 +106,166 @@ class SayingGoodbyeTests(TestCase):
             inbox="https://remote.example/users/eve/inbox",
             state=FediFollower.BLOCKED,
         )
+
+        self.assertEqual(say_goodbye(self.user), 0)
+
+    def answer_directly(self, actor_id, target, *, shared="", status=202):
+        """Post to ``target`` the way an answer to a named account goes out."""
+        document = {"id": target, "inbox": f"{target}/inbox"}
+        if shared:
+            document["endpoints"] = {"sharedInbox": shared}
+        with (
+            patch("fedi.tasks.fetch_actor", return_value=document),
+            patch("fedi.tasks.post_activity") as posted,
+        ):
+            posted.return_value.status_code = status
+            send_to_actor.run(actor_id, target, {"type": "Create"})
+
+    def test_an_account_answered_directly_that_does_not_follow_is_told_too(self):
+        self.answer_directly(self.actor.id, "https://elsewhere.example/users/zoe")
+
+        self.assertEqual(say_goodbye(self.user), 1)
+        self.assertEqual(
+            FediFarewell.objects.get().inbox, "https://elsewhere.example/users/zoe/inbox"
+        )
+
+    def a_note(self):
+        note_id = "https://example.com/notes/1"
+        FediActivity.objects.create(
+            actor=self.actor,
+            ap_id="https://example.com/activities/1",
+            type="Create",
+            payload={"type": "Create", "object": {"id": note_id, "type": "Note"}},
+        )
+        return note_id
+
+    def stranger(self, name="zoe", *, inbox=""):
+        actor_id = f"https://elsewhere.example/users/{name}"
+        return {
+            "id": actor_id,
+            "type": "Person",
+            "inbox": inbox or f"{actor_id}/inbox",
+            "endpoints": {"sharedInbox": "https://elsewhere.example/inbox"},
+        }
+
+    def test_a_server_whose_account_liked_a_post_is_told_too(self):
+        note_id = self.a_note()
+        zoe = self.stranger()
+        like = {"id": f"{zoe['id']}#likes/1", "type": "Like", "object": note_id}
+
+        self.assertTrue(record_reaction(like, zoe["id"], reactor=zoe))
+
+        self.assertEqual(say_goodbye(self.user), 1)
+        self.assertEqual(FediFarewell.objects.get().inbox, "https://elsewhere.example/inbox")
+
+    def test_a_server_whose_account_answered_a_post_is_told_too(self):
+        note_id = self.a_note()
+        zoe = self.stranger()
+        answer = {
+            "id": f"{zoe['id']}/statuses/1",
+            "type": "Note",
+            "attributedTo": zoe["id"],
+            "inReplyTo": note_id,
+            "content": "<p>Seen it too.</p>",
+            "to": [PUBLIC],
+        }
+
+        self.assertIsNotNone(ingest_reply(answer, author=zoe))
+
+        self.assertEqual(say_goodbye(self.user), 1)
+        self.assertEqual(FediFarewell.objects.get().inbox, "https://elsewhere.example/inbox")
+
+    def test_an_inbox_a_reacting_account_names_on_another_server_is_not_taken(self):
+        note_id = self.a_note()
+        zoe = self.stranger(inbox="https://victim.example/inbox")
+        like = {"id": f"{zoe['id']}#likes/1", "type": "Like", "object": note_id}
+
+        record_reaction(like, zoe["id"], reactor=zoe)
+
+        self.assertEqual(say_goodbye(self.user), 0)
+
+    def test_a_server_reached_both_ways_is_told_once_at_its_shared_inbox(self):
+        shared = "https://remote.example/inbox"
+        self.follower("bob", shared=shared)
+        self.answer_directly(self.actor.id, "https://remote.example/users/bob", shared=shared)
+
+        self.assertEqual(say_goodbye(self.user), 1)
+        self.assertEqual(FediFarewell.objects.get().inbox, shared)
+
+    def test_an_inbox_is_kept_even_when_the_send_to_it_was_refused(self):
+        # Told about an account it may never have heard of costs that server
+        # nothing; left holding an answer it did take, and never told, does.
+        with self.assertRaises(Retry):
+            self.answer_directly(self.actor.id, "https://elsewhere.example/users/zoe", status=500)
+
+        self.assertEqual(say_goodbye(self.user), 1)
+
+    def test_an_account_followed_is_told_too(self):
+        target = "https://elsewhere.example/users/zoe"
+        following = FediFollowing.objects.create(actor=self.actor, remote_actor_id=target)
+        with (
+            patch(
+                "fedi.tasks.fetch_actor", return_value={"id": target, "inbox": f"{target}/inbox"}
+            ),
+            patch("fedi.tasks.post_activity") as posted,
+        ):
+            posted.return_value.status_code = 202
+            send_follow.run(following.id)
+
+        self.assertEqual(say_goodbye(self.user), 1)
+
+    def test_a_server_the_moderators_suspended_is_told_nothing(self):
+        self.answer_directly(self.actor.id, "https://elsewhere.example/users/zoe")
+        block_domain(domain="elsewhere.example", severity=SUSPEND)
+
+        self.assertEqual(say_goodbye(self.user), 0)
+
+    def test_an_inbox_too_long_to_keep_is_not_kept(self):
+        target = "https://elsewhere.example/users/" + "z" * 500
+
+        self.answer_directly(self.actor.id, target)
+
+        self.assertFalse(FediAddressedInbox.objects.exists())
+
+    def test_nothing_goes_out_for_an_account_erased_while_the_send_waited(self):
+        target = "https://elsewhere.example/users/zoe"
+        with (
+            patch(
+                "fedi.tasks.fetch_actor", return_value={"id": target, "inbox": f"{target}/inbox"}
+            ),
+            patch("fedi.tasks.post_activity") as posted,
+            patch.object(FediAddressedInbox.objects, "get_or_create", side_effect=IntegrityError),
+        ):
+            self.assertFalse(send_to_actor.run(self.actor.id, target, {"type": "Like"}))
+
+        posted.assert_not_called()
+
+    def test_a_shared_inbox_on_another_server_is_not_where_the_farewell_goes(self):
+        self.answer_directly(
+            self.actor.id,
+            "https://elsewhere.example/users/zoe",
+            shared="https://third.example/collect",
+        )
+
+        self.assertEqual(
+            list(FediAddressedInbox.objects.values_list("inbox", flat=True)),
+            ["https://elsewhere.example/users/zoe/inbox"],
+        )
+
+    def test_a_shared_inbox_that_is_not_an_address_leaves_the_account_s_own(self):
+        target = "https://elsewhere.example/users/zoe"
+        document = {"id": target, "inbox": f"{target}/inbox", "endpoints": {"sharedInbox": [1]}}
+        with (
+            patch("fedi.tasks.fetch_actor", return_value=document),
+            patch("fedi.tasks.post_activity") as posted,
+        ):
+            posted.return_value.status_code = 202
+            send_to_actor.run(self.actor.id, target, {"type": "Like"})
+
+        self.assertEqual(say_goodbye(self.user), 1)
+
+    def test_what_the_server_sent_in_its_own_name_is_not_the_members(self):
+        self.answer_directly(None, "https://elsewhere.example/users/zoe")
 
         self.assertEqual(say_goodbye(self.user), 0)
 
