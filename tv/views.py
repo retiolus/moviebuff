@@ -595,12 +595,15 @@ def tv_unmark_watched(request, level, subject_id):
         )
     forget = bool(request.POST.get("forget"))
     unmark_watched(request.user, subject, forget=forget)
-    messages.success(
-        request,
-        _("Taken off, and the post deleted.")
-        if forget
-        else _("Taken off. Your post stays where it was published."),
-    )
+    if forget:
+        said = _("Taken off, and the post deleted.")
+    elif asks_about_the_post:
+        said = _("Taken off. Your post stays where it was published.")
+    else:
+        # A slip takes its post down, and a tick in an evening's run has no post of
+        # its own to promise anything about.
+        said = _("Taken off.")
+    messages.success(request, said)
     return _back_from(request, subject)
 
 

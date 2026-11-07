@@ -47,7 +47,7 @@ from moviebuff.shelf_rows import (
     asks_before_retracting,  # noqa: F401
     retract,
     stated_at,  # noqa: F401
-    within_correction_window,  # noqa: F401
+    within_correction_window,
 )
 from moviebuff.viewings import SOURCE_MANUAL
 from moviebuff.visibility import default_for
@@ -1121,12 +1121,22 @@ def resettle_after_a_tick_went(session_id, episode_id=None) -> None:
     episode = TvEpisode.objects.filter(pk=episode_id).first() if episode_id else None
     if episode is not None:
         recompute_progress(session.user, episode)
-    if session.ticks.exists():
-        settle_watch_session(session, session.last_tick_at)
-    else:
-        # Nothing left in it. The note it published stays where it was published —
-        # nobody unsays a sentence by taking the record straight — but the run has
-        # nothing more to say and no longer holds the next tick open.
+    # A media server unmarking a season sends an event per episode, and workers
+    # read them side by side. The lock leaves one of them to find the run empty, so
+    # the post is withdrawn once, and no settle here saves a row another has deleted.
+    with transaction.atomic():
+        session = TvWatchSession.objects.select_for_update().filter(pk=session_id).first()
+        if session is None:
+            return
+        if session.ticks.exists():
+            settle_watch_session(session, session.last_tick_at)
+            return
+        # Nothing left in it, so it no longer holds the next tick open. Its post goes
+        # by the shelf rule: inside the correction window the whole evening was a
+        # slip, and past it what was said was said. The row has to go either way, and
+        # with it the only link to that post.
+        if within_correction_window(session) and not taken_down(session):
+            withdraw_note(session.user, session.activity, session.ap_object_id)
         TvWatchSession.objects.filter(pk=session.pk).delete()
 
 
@@ -1169,17 +1179,45 @@ def unsay_runs_about(watch: TvWatch) -> None:
     the episode is narrower than that, the note says it to people it is no
     longer for.
     """
-    emptied = TvWatchSession.objects.filter(
+    for run in _emptied_runs_about(watch):
+        if narrower(run.visibility, watch.visibility) != run.visibility:
+            withdraw_note(run.user, run.activity, run.ap_object_id)
+            TvWatchSession.objects.filter(pk=run.pk).delete()
+
+
+def withdraw_run_emptied_by(watch: TvWatch) -> None:
+    """Withdraw what an emptied run told about an episode taken back inside the window.
+
+    A grade takes a tick out of its run and leaves the run's note standing, because
+    it is still true. It stops being true when that viewing is destroyed, and while
+    the run is young that is the same slip as taking back a tick still inside it.
+    Another viewing of the episode keeps the sentence true, so it stays.
+
+    An old viewing cannot have sat in a young run, which spares a sweep over a long
+    series a query per row. The run is locked before its activity, as
+    :func:`resettle_after_a_tick_went` does, so the two neither deadlock nor both
+    send a ``Delete``.
+    """
+    if not within_correction_window(watch):
+        return
+    if TvWatch.objects.filter(user=watch.user, episode_id=watch.episode_id).exists():
+        return
+    with transaction.atomic():
+        for run in _emptied_runs_about(watch).select_for_update(of=("self",)):
+            if within_correction_window(run):
+                withdraw_note(run.user, run.activity, run.ap_object_id)
+                TvWatchSession.objects.filter(pk=run.pk).delete()
+
+
+def _emptied_runs_about(watch: TvWatch):
+    """The runs left without a tick whose note still says ``watch``'s episode was watched."""
+    return TvWatchSession.objects.filter(
         user=watch.user,
-        episode=watch.episode,
+        episode_id=watch.episode_id,
         ticks__isnull=True,
         activity__isnull=False,
         activity__deleted_at__isnull=True,
     ).select_related("activity")
-    for run in emptied:
-        if narrower(run.visibility, watch.visibility) != run.visibility:
-            withdraw_note(run.user, run.activity, run.ap_object_id)
-            TvWatchSession.objects.filter(pk=run.pk).delete()
 
 
 def taken_down(session: TvWatchSession) -> bool:
