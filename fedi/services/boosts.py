@@ -16,11 +16,11 @@ from __future__ import annotations
 
 from urllib.parse import urlparse
 
-from fedi.models import FediBoost, FediFollowing, FediRemoteActivity
+from fedi.models import FediBoost, FediFollowing, FediRemoteActivity, FediRemoteActor
 from fedi.services.movies import MOVIE_TYPE
 from fedi.services.remote_sync import record_remote_activity, remote_actor_for
 from fedi.services.tv import is_tv_note
-from fedi.utils import fetch_ap_object, normalize_ap_id
+from fedi.utils import actor_spellings, fetch_ap_object, normalize_ap_id, same_actor
 from fedi.utils_remote import is_local_iri
 from moviebuff.logs import log_evt
 
@@ -49,10 +49,30 @@ def _named_id(value) -> str:
 
 
 def _followed(actor_id: str) -> bool:
-    """Whether anybody here follows this account."""
+    """Whether anybody here follows this account, however the follow spells it."""
     return FediFollowing.objects.filter(
-        remote_actor_id=actor_id, state=FediFollowing.ACCEPTED
+        remote_actor_id__in=actor_spellings(actor_id), state=FediFollowing.ACCEPTED
     ).exists()
+
+
+def _author_of(note: dict) -> str:
+    """Return who wrote ``note``, spelled as written unless only the other spelling is held.
+
+    The spelling their own server writes is the one its ``Update`` and its
+    ``Delete`` name, and the one their profile here is read under; another
+    spelling is taken only so as not to hold the same account twice.
+    """
+    value = note.get("attributedTo")
+    if isinstance(value, dict):
+        value = value.get("id")
+    if isinstance(value, list):
+        value = next((item for item in value if isinstance(item, str)), None)
+    if not isinstance(value, str) or not value:
+        return ""
+    held = set(
+        FediRemoteActor.objects.filter(id__in=actor_spellings(value)).values_list("id", flat=True)
+    )
+    return value if value in held or not held else min(held)
 
 
 def ingest_boost(activity: dict, booster_actor_id: str) -> FediBoost | None:
@@ -86,11 +106,11 @@ def ingest_boost(activity: dict, booster_actor_id: str) -> FediBoost | None:
         log_evt("boost.note.off_topic", remote_actor=booster_actor_id, object_id=note_id)
         return None
 
-    author_id = _named_id(note.get("attributedTo"))
+    author_id = _author_of(note)
     if not author_id or urlparse(author_id).hostname != urlparse(note_id).hostname:
         log_evt("boost.author.mismatch", remote_actor=booster_actor_id, object_id=note_id)
         return None
-    if author_id == booster_actor_id or _followed(author_id):
+    if same_actor(author_id, booster_actor_id) or _followed(author_id):
         # Their own posts already arrive, and arrive attributed to them. A
         # second copy of one under a boost is the same post twice in a feed.
         return None
