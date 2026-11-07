@@ -117,6 +117,15 @@ def tvdb_url(tvdb_id):
     return f"https://thetvdb.com/dereferrer/series/{tvdb_id}" if tvdb_id else None
 
 
+def person_links(*, tmdb_id, imdb_id):
+    """The 'More at' row for a person: their pages on TMDB and IMDb."""
+    links = [
+        _link("tmdb", "TMDB", f"https://www.themoviedb.org/person/{tmdb_id}" if tmdb_id else None),
+        _link("imdb", "IMDb", f"https://www.imdb.com/name/{imdb_id}/" if imdb_id else None),
+    ]
+    return [link for link in links if link]
+
+
 def movie_links(*, tmdb_id, imdb_id):
     """The 'More at' row for a film: where to open it on each service that has it."""
     links = [

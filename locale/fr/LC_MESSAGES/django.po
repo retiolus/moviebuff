@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-05 21:05+0100\n"
+"POT-Creation-Date: 2026-11-07 11:40+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -1648,8 +1648,9 @@ msgstr ""
 #: movies/templates/movies/add_to_watched.html
 #: movies/templates/movies/movie_details.html
 #: movies/templates/movies/movie_reviews.html
-#: tv/templates/tv/episode_detail.html tv/templates/tv/season_detail.html
-#: tv/templates/tv/show_detail.html tv/views.py users/templates/users/home.html
+#: people/templates/people/person.html tv/templates/tv/episode_detail.html
+#: tv/templates/tv/season_detail.html tv/templates/tv/show_detail.html
+#: tv/views.py users/templates/users/home.html
 msgid "Search"
 msgstr "Recherche"
 
@@ -4083,6 +4084,74 @@ msgstr "Rôle invité"
 #: people/models.py
 msgid "Creator"
 msgstr "Création"
+
+#: people/templates/people/person.html
+#, python-format
+msgid "Portrait of %(name)s"
+msgstr "Portrait de %(name)s"
+
+#: people/templates/people/person.html
+msgid "No portrait"
+msgstr "Pas de portrait"
+
+#: people/templates/people/person.html
+#, python-format
+msgid "Born %(born)s"
+msgstr "Naissance : %(born)s"
+
+#: people/templates/people/person.html
+#, python-format
+msgid "Died %(died)s, aged %(age)s"
+msgid_plural "Died %(died)s, aged %(age)s"
+msgstr[0] "Décès : %(died)s, à %(age)s an"
+msgstr[1] "Décès : %(died)s, à %(age)s ans"
+
+#: people/templates/people/person.html
+#, python-format
+msgid "Died %(died)s"
+msgstr "Décès : %(died)s"
+
+#: people/templates/people/person.html
+#, python-format
+msgid "%(age)s year old"
+msgid_plural "%(age)s years old"
+msgstr[0] "%(age)s an"
+msgstr[1] "%(age)s ans"
+
+#: people/templates/people/person.html
+msgid "Read more"
+msgstr "Lire la suite"
+
+#: people/templates/people/person.html
+msgid "Show less"
+msgstr "Afficher moins"
+
+#: people/templates/people/person.html
+msgid "title"
+msgid_plural "titles"
+msgstr[0] "titre"
+msgstr[1] "titres"
+
+#: people/templates/people/person.html
+msgid "Seen by you"
+msgstr "Vus par vous"
+
+#: people/templates/people/person.html
+msgid "Their filmography could not be read just now. Try again in a minute."
+msgstr ""
+"Sa filmographie n’a pas pu être lue pour l’instant. Réessayez dans une "
+"minute."
+
+#: people/templates/people/person.html
+msgid "No titles are listed for this person."
+msgstr "Aucun titre n’est répertorié pour cette personne."
+
+#: people/templates/people/person.html
+#, python-format
+msgid "Show all (%(counter)s)"
+msgid_plural "Show all (%(counter)s)"
+msgstr[0] "Tout afficher (%(counter)s)"
+msgstr[1] "Tout afficher (%(counter)s)"
 
 #: tv/forms.py
 msgid "This review contains spoilers"

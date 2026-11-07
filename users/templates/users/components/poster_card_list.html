@@ -5,10 +5,16 @@ side by side. Each card is a normalised dict — kind, poster, title, year, and
 the address of its page — built in users.views, so this reads one shape whether
 the poster is a movie or a show. A small corner mark names the kind, the only
 thing that tells the two apart at a glance.
+
+Two keys only some grids fill: `shelf`, where the reader stands with a title on
+a grid that is not one of their shelves (a person's filmography), over the
+poster's other corner; and `caption`, a line under it (the part they played).
 {% endcomment %}
 {% for card in page_obj %}
     <div class="col position-relative" data-item-key="{{ card.key }}">
-        {% include 'partials/poster_card.html' with href=card.href poster_url=card.poster_url title=card.title year=card.year %}
+        {% comment %}Boxed: the card fills its parent's height, and the column may
+        hold a caption under it.{% endcomment %}
+        <div>{% include 'partials/poster_card.html' with href=card.href poster_url=card.poster_url title=card.title year=card.year %}</div>
         {% if card.kind == 'tv' %}
             <span class="badge text-bg-dark position-absolute top-0 start-0 m-1 opacity-75"
                   title="{% translate 'Series' %}"><i class="bi bi-tv" aria-hidden="true"></i><span class="visually-hidden">{% translate "Series" %}</span></span>
@@ -16,6 +22,10 @@ thing that tells the two apart at a glance.
             <span class="badge text-bg-dark position-absolute top-0 start-0 m-1 opacity-75"
                   title="{% translate 'Movie' %}"><i class="bi bi-film" aria-hidden="true"></i><span class="visually-hidden">{% translate "Movie" %}</span></span>
         {% endif %}
+        {% if card.shelf %}
+            <span class="poster-card-shelf position-absolute top-0 end-0 m-1">{% include 'moviebuff/partials/state_badge.html' with state=card.shelf %}</span>
+        {% endif %}
+        {% if card.caption %}<p class="poster-card-caption">{{ card.caption }}</p>{% endif %}
     </div>
 {% endfor %}
 {% include 'moviebuff/partials/page_sentinel.html' with sentinel_class="col-12" %}

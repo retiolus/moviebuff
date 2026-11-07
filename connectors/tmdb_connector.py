@@ -56,6 +56,16 @@ class TMDbConnector:
             params["first_air_date_year"] = year
         return getattr(tmdb.Search(), kind)(**params)
 
+    def get_person(self, person_id, append=None, language=None):
+        # ``language`` names the titles of the person's credits as TMDB translates
+        # them, and their biography when it has one in that language.
+        params = {}
+        if append:
+            params["append_to_response"] = append
+        if language:
+            params["language"] = language
+        return tmdb.People(person_id).info(**params)
+
     def get_tv_details(self, tv_id, append=None):
         show = tmdb.TV(tv_id)
         if append:

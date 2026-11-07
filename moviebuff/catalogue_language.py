@@ -28,13 +28,14 @@ def spoken() -> list[str]:
     return [code.split("-")[0] for code, _name in settings.LANGUAGES]
 
 
-def translations_from(payload) -> dict:
+def translations_from(payload, *, summary_key="overview") -> dict:
     """Pick, out of a TMDB ``translations`` section, the ones this site can show.
 
     Returns ``{language: {"title": …, "overview": …}}``, a field left out when
     TMDB has it empty — a missing translation falls back, an empty one would
     blank the page. ``None`` when the payload carried no such section, so a call
-    made without it never erases what an earlier one stored.
+    made without it never erases what an earlier one stored. ``summary_key`` is
+    what TMDB calls the summary: a person's is their ``biography``.
     """
     section = payload.get("translations") if isinstance(payload, dict) else None
     if not isinstance(section, dict):
@@ -57,7 +58,7 @@ def translations_from(payload) -> dict:
             title = next((data[key] for key in _TITLE_KEYS if data.get(key)), "")
             if isinstance(title, str) and title.strip():
                 words["title"] = title.strip()
-            overview = data.get("overview")
+            overview = data.get(summary_key)
             if isinstance(overview, str) and overview.strip():
                 words["overview"] = overview.strip()
             if words:

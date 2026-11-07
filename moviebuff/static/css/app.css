@@ -954,6 +954,30 @@ button.activity-action:hover { color: var(--mb-ink-strong); }
 
 .search-result-poster { border-radius: var(--mb-radius); }
 
+/* What a poster on a grid says beyond its title, where a grid has more to say:
+   the reader's standing over its corner, the part somebody played under it. */
+.poster-card-shelf .state-badge { box-shadow: var(--mb-shadow-sm); }
+
+/* Three posters to a phone's row leave no room for the word beside the kind's
+   mark in the other corner: the glyph stays, and still says it to a reader. */
+@media (max-width: 767.98px) {
+    .poster-card-shelf .state-badge-label {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+    }
+}
+
+.poster-card-caption {
+    margin: 0.3rem 0 0;
+    color: var(--mb-ink-muted);
+    font-size: 0.8125rem;
+    line-height: 1.25;
+}
+
 /* A strip of tabs read as a row of words with the current one underlined, not
    as folder tabs. On a phone it scrolls sideways under the thumb rather than
    breaking onto a second row, where the lit tab could land on either line.
