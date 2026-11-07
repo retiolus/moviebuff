@@ -1,0 +1,176 @@
+{% extends 'moviebuff/base.html' %}
+{% load static i18n trail moderation_text %}
+
+{% comment %}One report: whom it is about and who sent it, the copies of the posts
+it names as they read when it was made, the moderators' notes, and what was done
+with it. Closing asks how it ended; whoever sent it through the public form is
+told.{% endcomment %}
+
+{% block page_title %}{% blocktranslate with number=report.pk %}Report #{{ number }}{% endblocktranslate %}{% endblock %}
+{% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}
+
+{% block breadcrumb %}
+{% url 'moderation_home' as home_url %}{% translate "Moderation" as home_label %}
+{% url 'moderation_reports' as reports_url %}{% translate "Reports" as reports_label %}
+{% blocktranslate asvar here with number=report.pk %}Report #{{ number }}{% endblocktranslate %}
+{% crumbs home_url home_label reports_url reports_label as ancestors %}
+{% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current=here %}
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+<div class="col-12 col-lg-9">
+<h1 class="h4 mb-1">{% blocktranslate with number=report.pk %}Report #{{ number }}{% endblocktranslate %}</h1>
+<p class="small text-secondary mb-3">
+  <time datetime="{{ report.created_at|date:'c' }}">{{ report.created_at|date:"DATETIME_FORMAT" }}</time>
+  · {% include 'moderation/components/report_origin.html' %}
+  · {% if report.is_open %}<span class="badge text-bg-warning">{% translate "Open" %}</span>{% else %}<span class="badge text-bg-secondary">{% if report.outcome %}{{ report.get_outcome_display }}{% else %}{% translate "Closed" %}{% endif %}</span>{% endif %}
+  {% if report.forward %}· {{ report.get_forward_display }}{% endif %}
+</p>
+
+<section class="mod-report-section" aria-labelledby="account-title">
+  <h2 class="h6" id="account-title">{% translate "Reported account" %}</h2>
+  {% with copy=account_copy %}
+  <div class="d-flex gap-3 align-items-start">
+    {% if copy.avatar %}<img class="mod-report-avatar rounded" src="{{ copy.avatar }}" alt="" width="48" height="48" loading="lazy" referrerpolicy="no-referrer">{% endif %}
+    <div>
+      <p class="mb-0 fw-semibold">{{ copy.name|default:copy.handle|default:report.account|default:_("An account no longer named") }}</p>
+      {% if copy.handle %}<p class="small text-secondary mb-1">{{ copy.handle }}</p>{% endif %}
+      {% if copy.summary %}<div class="small mod-report-quote">{% if copy.summary_is_html %}{{ copy.summary|sanitised }}{% else %}{{ copy.summary|linebreaksbr }}{% endif %}</div>{% endif %}
+      <p class="small mb-0">
+        {% if account_page %}<a href="{{ account_page }}">{% translate "Their page here" %}</a>{% endif %}
+        {% if others_open %} · <a href="{% url 'moderation_reports' %}?account={{ report.account|urlencode }}">{% blocktranslate trimmed count counter=others_open %}{{ counter }} other open report{% plural %}{{ counter }} other open reports{% endblocktranslate %}</a>{% endif %}
+      </p>
+    </div>
+  </div>
+  {% endwith %}
+</section>
+
+<section class="mod-report-section" aria-labelledby="what-title">
+  <h2 class="h6" id="what-title">{% translate "What is wrong with it" %}</h2>
+  <p class="mb-1"><span class="badge text-bg-light">{{ report.get_category_display }}</span></p>
+  {% if report.rules %}<ul class="small mb-2">{% for rule in report.rules %}<li>{{ rule.text }}</li>{% endfor %}</ul>{% endif %}
+  {% if report.comment %}<blockquote class="mod-report-quote mb-2">{{ report.comment|linebreaksbr }}</blockquote>{% else %}<p class="small text-secondary">{% translate "No words came with it." %}</p>{% endif %}
+  {% if report.is_open %}
+  <details class="mt-2"{% if category_form.errors %} open{% endif %}>
+    <summary class="small">{% translate "Change what it is about" %}</summary>
+    <form method="post" action="{% url 'moderation_report_category' report.pk %}" class="mt-2" novalidate>
+      {% csrf_token %}
+      {% include 'moderation/components/field.html' with field=category_form.category %}
+      {% if category_form.rules.field.queryset %}{% include 'moderation/components/choices.html' with field=category_form.rules %}{% endif %}
+      <button class="btn btn-sm btn-outline-secondary" type="submit">{% translate "Save" %}</button>
+    </form>
+  </details>
+  {% endif %}
+</section>
+
+{% if notice %}
+<section class="mod-report-section" aria-labelledby="notice-title">
+  <h2 class="h6" id="notice-title">{% translate "Who sent the notice" %}</h2>
+  {% if notice.child_abuse %}<p class="mb-1"><span class="badge text-bg-danger">{% translate "Said to show the sexual abuse of a child" %}</span></p>{% endif %}
+  <dl class="row small mb-0">
+    <dt class="col-sm-3">{% translate "Name" %}</dt><dd class="col-sm-9">{{ notice.name|default:"—" }}</dd>
+    <dt class="col-sm-3">{% translate "E-mail address" %}</dt><dd class="col-sm-9">{{ notice.email|default:"—" }}</dd>
+    <dt class="col-sm-3">{% translate "Addresses given" %}</dt><dd class="col-sm-9">{% for location in notice.locations %}<div class="text-break">{{ location }}</div>{% empty %}—{% endfor %}</dd>
+    <dt class="col-sm-3">{% translate "Told" %}</dt>
+    <dd class="col-sm-9">
+      {% if notice.receipt_sent_at %}{% translate "Receipt e-mailed." %}{% elif notice.email and not mail_on %}{% translate "Receipt not e-mailed: the server sends no e-mail." %}{% elif notice.email %}{% translate "Receipt not e-mailed yet, or the mail server would not take it." %}{% endif %}
+      {% if notice.decision_sent_at %}{% translate "Decision e-mailed." %}{% elif notice.email and mail_on and not report.is_open %}{% translate "Decision not e-mailed yet, or the mail server would not take it." %}{% endif %}
+      {% translate "They read where it stands at their private link." %}
+    </dd>
+  </dl>
+</section>
+{% endif %}
+
+<section class="mod-report-section" aria-labelledby="posts-title">
+  <h2 class="h6" id="posts-title">{% translate "Posts it names" %}</h2>
+  <p class="small text-secondary">{% translate "As they read when the report was made, whoever they were written for." %}</p>
+  {% for post in snapshots %}
+  <article class="mod-snapshot">
+    {% if post.missing %}
+    <p class="small text-secondary mb-0">{% blocktranslate with address=post.note_id %}{{ address }}: this server never held it.{% endblocktranslate %}</p>
+    {% else %}
+    <p class="small text-secondary mb-1">
+      {% if post.published %}<time datetime="{{ post.published|date:'c' }}">{{ post.published|date:"DATETIME_FORMAT" }}</time> · {% endif %}
+      {{ post.reach_label }}
+      {% if post.url %} · <a href="{{ post.url }}" rel="nofollow noopener noreferrer" target="_blank">{% translate "Open where it was posted" %}</a>{% endif %}
+    </p>
+    {% if post.summary %}<p class="small fw-semibold mb-1">{% blocktranslate with warning=post.summary %}Warning: {{ warning }}{% endblocktranslate %}</p>{% endif %}
+    <div class="mod-report-quote">{{ post.content|sanitised }}</div>
+    {% if post.media %}<ul class="small mb-0">{% for item in post.media %}<li><a href="{{ item.url }}" rel="nofollow noopener noreferrer" target="_blank">{{ item.name|default:item.url|truncatechars:80 }}</a>{% if item.type %} <span class="text-secondary">({{ item.type }})</span>{% endif %}</li>{% endfor %}</ul>{% endif %}
+    {% endif %}
+  </article>
+  {% empty %}
+  {% if not uncopied %}<p class="small text-secondary">{% translate "The report names the account, no post of it." %}</p>{% endif %}
+  {% endfor %}
+  {% if uncopied %}
+  <p class="small text-secondary mb-1">{% translate "Named with no copy kept: reported before copies were kept, or kept past the time copies are." %}</p>
+  <ul class="small">{% for note_id in uncopied %}<li class="text-break">{{ note_id }}</li>{% endfor %}</ul>
+  {% endif %}
+</section>
+
+<section class="mod-report-section" aria-labelledby="decide-title">
+  <h2 class="h6" id="decide-title">{% translate "What to do with it" %}</h2>
+  {% if report.is_open %}
+  <form method="post" action="{% url 'moderation_report_close' report.pk %}" novalidate>
+    {% csrf_token %}
+    {% include 'moderation/components/choices.html' with field=close_form.outcome %}
+    {% include 'moderation/components/field.html' with field=close_form.note %}
+    {% if others_open %}
+    <div class="form-check mb-3">
+      <input class="form-check-input" type="checkbox" name="with_the_others" id="with-the-others">
+      <label class="form-check-label" for="with-the-others">{% blocktranslate trimmed count counter=others_open %}Close the other open report on this account too{% plural %}Close the {{ counter }} other open reports on this account too{% endblocktranslate %}</label>
+    </div>
+    {% endif %}
+    <button class="btn btn-primary" type="submit">{% translate "Close the report" %}</button>
+  </form>
+  {% else %}
+  <p class="small">{% blocktranslate trimmed with when=report.resolved_at|date:"DATETIME_FORMAT" by=closed_by %}Closed on {{ when }} by {{ by }}.{% endblocktranslate %}</p>
+  <form method="post" action="{% url 'moderation_report_reopen' report.pk %}">
+    {% csrf_token %}
+    <button class="btn btn-outline-secondary" type="submit">{% translate "Reopen it" %}</button>
+  </form>
+  {% endif %}
+  {% if may_forward %}
+  <div class="mt-3">
+  {% if report.forward == "sent" %}
+    <p class="small text-secondary mb-0">{% translate "Sent on to the account's server, without naming who reported it." %}</p>
+  {% elif report.forward == "pending" %}
+    <p class="small text-secondary mb-0">{% translate "On its way to the account's server." %}</p>
+  {% else %}
+    <form method="post" action="{% url 'moderation_report_forward' report.pk %}">
+      {% csrf_token %}
+      <button class="btn btn-outline-secondary btn-sm" type="submit">{% if report.forward == "failed" %}{% translate "Try sending it on again" %}{% else %}{% blocktranslate with server=who.host %}Send it on to {{ server }}{% endblocktranslate %}{% endif %}</button>
+      <p class="form-text mb-0">{% if report.comment_shared %}{% translate "Their moderators receive the account, the posts and the words, sent by this server: who reported it is not named." %}{% else %}{% translate "Their moderators receive the account and the posts, sent by this server. The words stay here: whoever wrote them did not ask for them to go." %}{% endif %}</p>
+    </form>
+  {% endif %}
+  </div>
+  {% endif %}
+</section>
+
+<section class="mod-report-section" aria-labelledby="notes-title" id="notes">
+  <h2 class="h6" id="notes-title">{% translate "Notes" %}</h2>
+  {% for note in notes %}
+  <div class="mod-report-note">
+    <p class="small text-secondary mb-0">{% blocktranslate trimmed with by=note.by_shown when=note.created_at|date:"DATETIME_FORMAT" %}{{ by }}, {{ when }}{% endblocktranslate %}</p>
+    <p class="mb-0">{{ note.text|linebreaksbr }}</p>
+  </div>
+  {% empty %}
+  <p class="small text-secondary">{% translate "None yet." %}</p>
+  {% endfor %}
+  <form method="post" action="{% url 'moderation_report_note' report.pk %}" class="mt-2" novalidate>
+    {% csrf_token %}
+    {% include 'moderation/components/field.html' with field=note_form.text %}
+    <button class="btn btn-sm btn-outline-secondary" type="submit">{% translate "Add the note" %}</button>
+  </form>
+</section>
+
+{% if history %}
+<section class="mod-report-section" aria-labelledby="history-title">
+  <h2 class="h6" id="history-title">{% translate "What was done" %}</h2>
+  <ul class="list-unstyled mod-log">{% for line in history %}{% include 'moderation/components/log_line.html' %}{% endfor %}</ul>
+</section>
+{% endif %}
+</div>
+</div>
+{% endblock %}

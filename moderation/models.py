@@ -15,6 +15,8 @@ from django.db.models.functions import Lower
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from fedi.models import FediReport
+
 ROLE_NAME_MAX_LENGTH = 64
 LOWEST_POSITION = 1
 HIGHEST_POSITION = 999
@@ -233,6 +235,10 @@ class ActionKind(models.TextChoices):
     ANNOUNCEMENT_PUBLISHED = "announcement.published", _("Announcement published")
     ANNOUNCEMENT_CHANGED = "announcement.changed", _("Announcement changed")
     ANNOUNCEMENT_ENDED = "announcement.ended", _("Announcement ended")
+    REPORT_CLOSED = "report.closed", _("Report closed")
+    REPORT_REOPENED = "report.reopened", _("Report reopened")
+    REPORT_CHANGED = "report.changed", _("Report recategorised")
+    REPORT_FORWARDED = "report.forwarded", _("Report sent on")
 
 
 class ModerationAction(models.Model):
@@ -271,3 +277,72 @@ class ModerationAction(models.Model):
 
     def __str__(self):
         return f"{self.created_at:%Y-%m-%d %H:%M} {self.by_label} {self.kind} {self.target_label}"
+
+
+# How long a moderator's note on a report may run. Mastodon's.
+REPORT_NOTE_MAX = 2000
+
+
+class ReportNote(models.Model):
+    """What a moderator wrote on a report for the others: never shown to anybody else."""
+
+    report = models.ForeignKey(FediReport, on_delete=models.CASCADE, related_name="notes")
+    by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="report_notes",
+    )
+    # A copy, so the note still says who wrote it once they are gone.
+    by_label = models.CharField(max_length=150, blank=True)
+    text = models.TextField(max_length=REPORT_NOTE_MAX)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+
+    def __str__(self):
+        return f"Note on #{self.report_id} by {self.by_label}"
+
+
+class Notice(models.Model):
+    """A notice sent through the public form, by somebody who may have no account here.
+
+    What the Digital Services Act (art. 16) asks a notice to carry: where the
+    content is, why it is reported, who sends it and that they believe it
+    accurate. The name and address may be left out for the sexual abuse of a
+    child, where the law does not ask for them. Whoever sent it reads where it
+    stands at a private address, and is written to as well when the server can
+    send e-mail.
+    """
+
+    report = models.OneToOneField(FediReport, on_delete=models.CASCADE, related_name="notice")
+    name = models.CharField(max_length=200, blank=True)
+    email = models.EmailField(blank=True)
+    # What the sender read the form in, which is what they are written to in.
+    language = models.CharField(max_length=10, blank=True)
+    child_abuse = models.BooleanField(default=False)
+    # Each address as it was pasted.
+    locations = models.JSONField(default=list, blank=True)
+    # The private address's key. Empty once the notice is old enough to be
+    # kept without whom it came from.
+    token = models.CharField(max_length=64, blank=True)
+    created_at = models.DateTimeField(default=timezone.now)
+    receipt_sent_at = models.DateTimeField(null=True, blank=True)
+    decision_sent_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["token"], condition=~Q(token=""), name="moderation_notice_token_unique"
+            ),
+            models.CheckConstraint(
+                condition=Q(child_abuse=True) | ~Q(name="") & ~Q(email="") | Q(token=""),
+                name="moderation_notice_names_its_sender",
+            ),
+        ]
+
+    def __str__(self):
+        return f"Notice #{self.report_id}"

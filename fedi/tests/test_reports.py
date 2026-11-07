@@ -2,16 +2,14 @@
 
 import json
 import uuid
+from datetime import timedelta
 from unittest.mock import patch
 
-import bleach
 from django.contrib.auth.models import Permission
-from django.core.cache import cache
 from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from fedi.admin import mark_resolved
 from fedi.models import (
     FediActivity,
     FediInboxActivity,
@@ -21,16 +19,18 @@ from fedi.models import (
     FediRemoteActor,
     FediReply,
     FediReport,
+    FediReportedPost,
+    ForwardState,
+    ReportCategory,
+    ReportOrigin,
 )
 from fedi.services.addressing import recipients
-from fedi.services.blocks import block
 from fedi.services.reactions import put_reaction
-from fedi.services.reports import FLAG_ADDRESS_MAX, file_report, resolve, take_report
-from fedi.tasks import send_to_actor
+from fedi.services.reports import file_report, pass_on, take_report
+from fedi.tasks import report_passed_on, send_to_actor
 from fedi.tests.fakes import A_SIGNATURE
-from fedi.tests.test_peer_markup_bound import MOST_PARSED
+from fedi.tests.test_peer_links import HOSTILE
 from fedi.views import shared_inbox
-from fedi.views_reports import REPORTS_PER_HOUR
 from notifications.tests.harness import AP_CT, a_member, a_peer, a_post, deliver
 
 CAROL = "https://peer.example/users/carol"
@@ -71,20 +71,34 @@ def a_peer_post(author=CAROL, *, note_id=None):
 class FilingAReportTests(TestCase):
     def setUp(self):
         self.alice = a_member("alice")
-        FediRemoteActor.objects.create(id=CAROL, username="carol", host="peer.example")
+        FediRemoteActor.objects.create(
+            id=CAROL,
+            username="carol",
+            host="peer.example",
+            display_name="Carol",
+            summary="<p>Hi <script>x</script></p>",
+        )
+
+    def sent(self, sending):
+        return sending.call_args.kwargs["args"]
 
     def test_a_report_passed_on_is_signed_by_the_server_and_names_nobody_here(self):
         note_id = a_peer_post()
 
         with (
-            patch("fedi.tasks.send_to_actor.delay") as sent,
+            patch("fedi.tasks.send_to_actor.apply_async") as sending,
             self.captureOnCommitCallbacks(execute=True),
         ):
             report = file_report(
-                reporter=self.alice, account=CAROL, posts=[note_id], comment="Spam.", forward=True
+                reporter=self.alice,
+                account=CAROL,
+                posts=[note_id],
+                comment="Spam.",
+                forward=True,
+                category=ReportCategory.SPAM,
             )
 
-        sender, target, payload = sent.call_args.args
+        sender, target, payload = self.sent(sending)
         self.assertIsNone(sender)
         self.assertEqual(target, CAROL)
         self.assertEqual(payload["type"], "Flag")
@@ -93,29 +107,30 @@ class FilingAReportTests(TestCase):
         self.assertEqual(payload["content"], "Spam.")
         self.assertEqual(payload["id"], report.ap_id)
         self.assertNotIn("alice", json.dumps(payload))
-        self.assertTrue(report.forwarded)
+        self.assertNotIn("spam", json.dumps(payload).lower().replace("spam.", ""))
+        self.assertEqual(report.forward, ForwardState.PENDING)
 
     def test_a_report_kept_here_sends_nothing(self):
         with (
-            patch("fedi.tasks.send_to_actor.delay") as sent,
+            patch("fedi.tasks.send_to_actor.apply_async") as sending,
             self.captureOnCommitCallbacks(execute=True),
         ):
             report = file_report(reporter=self.alice, account=CAROL)
 
-        sent.assert_not_called()
-        self.assertFalse(report.forwarded)
+        sending.assert_not_called()
+        self.assertEqual(report.forward, ForwardState.NOT_ASKED)
 
     def test_an_account_of_this_server_has_nowhere_else_to_be_reported(self):
         bob = a_member("bob")
 
         with (
-            patch("fedi.tasks.send_to_actor.delay") as sent,
+            patch("fedi.tasks.send_to_actor.apply_async") as sending,
             self.captureOnCommitCallbacks(execute=True),
         ):
             report = file_report(reporter=self.alice, account=bob.fediactor.actor_id, forward=True)
 
-        sent.assert_not_called()
-        self.assertFalse(report.forwarded)
+        sending.assert_not_called()
+        self.assertEqual(report.forward, ForwardState.NOT_ASKED)
 
     def test_with_no_member_the_delivery_is_signed_as_the_server(self):
         with (
@@ -129,13 +144,163 @@ class FilingAReportTests(TestCase):
         self.assertIsInstance(signer, FediInstanceActor)
         self.assertEqual(inbox, f"{CAROL}/inbox")
 
-    def test_resolving_records_who_and_counts_only_what_was_open(self):
-        file_report(reporter=self.alice, account=CAROL)
-        file_report(reporter=self.alice, account=CAROL)
+    def test_whether_the_peer_took_it_is_written_on_the_report(self):
+        report = file_report(reporter=self.alice, account=CAROL)
 
-        self.assertEqual(resolve(FediReport.objects.all(), by=self.alice), 2)
-        self.assertEqual(resolve(FediReport.objects.all(), by=self.alice), 0)
-        self.assertEqual(FediReport.objects.filter(resolved_by=self.alice).count(), 2)
+        with (
+            patch("fedi.tasks.fetch_actor", return_value=a_peer(CAROL)),
+            patch("fedi.tasks.post_activity") as posted,
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            posted.return_value.status_code = 202
+            self.assertTrue(pass_on(report))
+
+        report.refresh_from_db()
+        self.assertEqual(report.forward, ForwardState.SENT)
+
+    def test_a_report_the_peer_never_took_says_so_and_may_be_tried_again(self):
+        report = FediReport.objects.get(pk=file_report(reporter=self.alice, account=CAROL).pk)
+        FediReport.objects.filter(pk=report.pk).update(forward=ForwardState.PENDING)
+
+        report_passed_on.run(False, report.pk)
+
+        report.refresh_from_db()
+        self.assertEqual(report.forward, ForwardState.FAILED)
+        with patch("fedi.tasks.send_to_actor.apply_async"):
+            self.assertTrue(pass_on(report))
+
+    def test_a_report_on_its_way_or_delivered_is_never_sent_twice(self):
+        report = file_report(reporter=self.alice, account=CAROL)
+
+        with (
+            patch("fedi.tasks.send_to_actor.apply_async") as sending,
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            self.assertTrue(pass_on(report))
+            self.assertFalse(pass_on(FediReport.objects.get(pk=report.pk)))
+            FediReport.objects.filter(pk=report.pk).update(forward=ForwardState.SENT)
+            self.assertFalse(pass_on(FediReport.objects.get(pk=report.pk)))
+
+        self.assertEqual(sending.call_count, 1)
+
+    def test_a_report_sent_on_later_carries_the_words_only_if_their_writer_asked(self):
+        kept_here = file_report(reporter=self.alice, account=CAROL, comment="I am Dora, his ex")
+        asked = file_report(reporter=self.alice, account=CAROL, comment="Spam", forward=True)
+
+        with (
+            patch("fedi.tasks.send_to_actor.apply_async") as sending,
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            pass_on(kept_here)
+
+        self.assertEqual(self.sent(sending)[2]["content"], "")
+        self.assertTrue(asked.comment_shared)
+        self.assertFalse(kept_here.comment_shared)
+
+    def test_a_delivery_that_raised_is_written_down_as_failed(self):
+        report = file_report(reporter=self.alice, account=CAROL)
+
+        with (
+            patch("fedi.tasks.send_to_actor.apply_async") as sending,
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            pass_on(report)
+        errback = sending.call_args.kwargs["link_error"]
+        errback.apply(args=[None, RuntimeError("boom"), None])
+
+        report.refresh_from_db()
+        self.assertEqual(report.forward, ForwardState.FAILED)
+
+    def test_a_report_that_never_heard_back_may_be_sent_again_a_day_later(self):
+        report = file_report(reporter=self.alice, account=CAROL)
+        with patch("fedi.tasks.send_to_actor.apply_async"):
+            pass_on(report)
+            self.assertFalse(pass_on(FediReport.objects.get(pk=report.pk)))
+            FediReport.objects.filter(pk=report.pk).update(
+                forward_asked_at=timezone.now() - timedelta(days=2)
+            )
+            self.assertTrue(pass_on(FediReport.objects.get(pk=report.pk)))
+
+    def test_what_the_posts_said_is_kept_even_when_only_followers_could_read_them(self):
+        note_id = a_peer_post()
+        row = FediRemoteActivity.objects.get(object_id=note_id)
+        row.payload["to"] = [f"{CAROL}/followers"]
+        row.payload["object"].update(
+            to=[f"{CAROL}/followers"],
+            content="<p>Nasty <script>alert(1)</script>words</p>",
+            summary="CW",
+            published="2026-10-01T10:00:00Z",
+            attachment=[{"type": "Image", "url": "https://peer.example/a.png", "name": "pic"}],
+        )
+        row.save()
+
+        report = file_report(reporter=self.alice, account=CAROL, posts=[note_id])
+        row.delete()
+
+        copy = FediReportedPost.objects.get(report=report)
+        self.assertEqual(copy.note_id, note_id)
+        self.assertIn("Nasty", copy.content)
+        self.assertNotIn("<script>", copy.content)
+        self.assertEqual(copy.summary, "CW")
+        self.assertEqual(copy.reach, "followers")
+        self.assertEqual(
+            copy.media, [{"url": "https://peer.example/a.png", "type": "Image", "name": "pic"}]
+        )
+        self.assertIsNotNone(copy.published)
+
+    def test_the_account_is_kept_as_it_showed_itself(self):
+        report = file_report(reporter=self.alice, account=CAROL)
+
+        self.assertEqual(report.account_copy["name"], "Carol")
+        self.assertEqual(report.account_copy["handle"], "@carol@peer.example")
+        self.assertNotIn("<script>", report.account_copy["summary"])
+
+    def test_the_account_s_addresses_are_kept_only_if_a_browser_opens_them_as_pages(self):
+        for address in HOSTILE:
+            with self.subTest(address=address):
+                FediRemoteActor.objects.filter(id=CAROL).update(
+                    avatar_url=address, profile_url=address
+                )
+
+                copy = file_report(reporter=self.alice, account=CAROL).account_copy
+
+                self.assertEqual((copy["avatar"], copy["url"]), ("", ""))
+
+    def test_a_post_s_addresses_are_kept_only_if_a_browser_opens_them_as_pages(self):
+        note_id = a_peer_post()
+        row = FediRemoteActivity.objects.get(object_id=note_id)
+        for address in (*HOSTILE, "https://", "https:///no-host", "https://[broken"):
+            with self.subTest(address=address):
+                row.payload["object"].update(
+                    url=address, attachment=[{"type": "Image", "url": address, "name": "pic"}]
+                )
+                row.save()
+
+                report = file_report(reporter=self.alice, account=CAROL, posts=[note_id])
+
+                copy = FediReportedPost.objects.get(report=report)
+                self.assertEqual(copy.url, note_id)
+                self.assertEqual(copy.media, [])
+
+    def test_a_post_this_server_never_held_is_named_as_missing(self):
+        report = file_report(
+            reporter=self.alice, account=CAROL, posts=["https://peer.example/notes/gone"]
+        )
+
+        self.assertTrue(FediReportedPost.objects.get(report=report).missing)
+
+    def test_rules_are_kept_only_for_a_report_of_a_broken_rule(self):
+        rules = [{"id": 1, "text": "Be kind"}]
+
+        kept = file_report(
+            reporter=self.alice, account=CAROL, category=ReportCategory.VIOLATION, rules=rules
+        )
+        dropped = file_report(
+            reporter=self.alice, account=CAROL, category=ReportCategory.SPAM, rules=rules
+        )
+
+        self.assertEqual(kept.rules, rules)
+        self.assertEqual(dropped.rules, [])
 
 
 @override_settings(
@@ -171,6 +336,13 @@ class AFlagFromAnotherServerTests(TestCase):
         self.assertEqual(report.comment, "Harassing people")
         self.assertIsNone(report.reporter)
 
+    def test_a_flag_naming_only_a_post_reports_its_author(self):
+        note_id = a_post(self.alice)
+
+        deliver(self.flag(note_id), to="alice", signed_by=self.server)
+
+        self.assertEqual(FediReport.objects.get().account, self.alice.fediactor.actor_id)
+
     def test_a_flag_naming_what_is_no_address_is_refused_once(self):
         for number, shape in enumerate(NO_ADDRESS):
             with self.subTest(shape=shape):
@@ -191,31 +363,6 @@ class AFlagFromAnotherServerTests(TestCase):
         report = FediReport.objects.get()
         self.assertEqual(report.account, self.alice.fediactor.actor_id)
         self.assertEqual(report.posts, [note_id])
-
-    def test_a_flag_whose_address_a_database_cannot_hold_is_refused_once(self):
-        long_address = "https://peer.example/" + "x" * FLAG_ADDRESS_MAX
-        ours = self.alice.fediactor.actor_id
-
-        self.assertIsNone(take_report(self.flag(ours, flag_id=long_address), PEER_SERVER))
-        self.assertIsNone(take_report(self.flag(ours), long_address))
-        self.assertFalse(FediReport.objects.exists())
-
-    def test_the_words_of_a_flag_are_parsed_only_so_far(self):
-        flag = self.flag(self.alice.fediactor.actor_id)
-        flag["content"] = ("<a " + " ".join(f"a{n}=1" for n in range(40_000)))[:231_892] + ">"
-
-        with patch("fedi.utils.bleach.clean", wraps=bleach.clean) as cleaned:
-            take_report(flag, PEER_SERVER)
-
-        self.assertTrue(FediReport.objects.filter(ap_id=flag["id"]).exists())
-        self.assertLessEqual(max(len(call.args[0]) for call in cleaned.call_args_list), MOST_PARSED)
-
-    def test_a_flag_naming_only_a_post_reports_its_author(self):
-        note_id = a_post(self.alice)
-
-        deliver(self.flag(note_id), to="alice", signed_by=self.server)
-
-        self.assertEqual(FediReport.objects.get().account, self.alice.fediactor.actor_id)
 
     def test_a_flag_naming_a_boosted_post_reports_its_author_not_who_boosted_it(self):
         note_id = a_post(self.alice)
@@ -334,135 +481,51 @@ class AFlagFromAnotherServerTests(TestCase):
         recorded.assert_called_once()
         self.assertEqual(recorded.call_args.args[1], "alice")
 
+    def test_a_flag_keeps_a_copy_of_the_posts_it_names_and_says_it_came_from_a_server(self):
+        note_id = a_post(self.alice)
+
+        deliver(self.flag(note_id), to="alice", signed_by=self.server)
+
+        report = FediReport.objects.get()
+        self.assertEqual(report.origin, ReportOrigin.SERVER)
+        self.assertEqual(report.category, ReportCategory.OTHER)
+        self.assertEqual(report.sent_by_server, "peer.example")
+        self.assertEqual(report.snapshots.get().note_id, note_id)
+        self.assertEqual(report.account_copy["handle"], "@alice")
+
+    def test_a_flag_whose_id_is_too_long_to_keep_is_refused_once(self):
+        flag = self.flag(self.alice.fediactor.actor_id, flag_id="https://peer.example/" + "x" * 600)
+
+        self.assertIsNone(take_report(flag, PEER_SERVER))
+        self.assertFalse(FediReport.objects.exists())
+
 
 @override_settings(
     ACTIVITYPUB_ENABLED=True,
     ACTIVITYPUB_DOMAIN="https://example.com",
     ROOT_URLCONF="moviebuff.urls",
 )
-class ReportPageTests(TestCase):
-    def setUp(self):
-        cache.clear()
-        self.alice = a_member("alice")
-        self.actor = self.alice.fediactor
-        FediRemoteActor.objects.create(id=CAROL, username="carol", host="peer.example")
-        self.note_id = a_peer_post()
-        self.client.force_login(self.alice)
+class ReportAdminTests(TestCase):
+    def test_the_admin_shows_reports_and_changes_none(self):
+        alice = a_member("alice")
+        report = file_report(reporter=alice, account=CAROL)
+        staffer = a_member("staffer")
+        staffer.is_staff = True
+        staffer.save()
+        for codename in ("view_fedireport", "change_fedireport", "delete_fedireport"):
+            staffer.user_permissions.add(Permission.objects.get(codename=codename))
+        self.client.force_login(staffer)
 
-    def test_reporting_a_post_asks_what_is_wrong_and_offers_to_tell_its_server(self):
-        page = self.client.get(reverse("report_account"), {"post": self.note_id})
-
-        self.assertContains(page, "@carol@peer.example")
-        self.assertContains(page, 'name="forward"')
-        self.assertFalse(FediReport.objects.exists())
-
-    def test_sending_it_files_the_report_against_the_post_s_author(self):
-        with patch("fedi.tasks.send_to_actor.delay"):
-            response = self.client.post(
-                reverse("report_account"),
-                {
-                    "post": self.note_id,
-                    "account": "https://example.com/users/alice",
-                    "comment": "Spoils the ending.",
-                    "next": "/network",
-                },
-            )
-
-        self.assertRedirects(response, "/network", fetch_redirect_response=False)
-        report = FediReport.objects.get()
-        self.assertEqual(report.account, CAROL)
-        self.assertEqual(report.posts, [self.note_id])
-        self.assertEqual(report.reporter, self.alice)
-        self.assertFalse(report.forwarded)
-
-    def test_a_post_by_somebody_one_blocked_can_still_be_reported(self):
-        with patch("fedi.tasks.send_to_actor.delay"):
-            block(self.actor, CAROL)
-
-        self.assertEqual(
-            self.client.get(reverse("report_account"), {"post": self.note_id}).status_code, 200
+        listed = self.client.get(reverse("admin:fedi_fedireport_changelist"))
+        deleting = self.client.post(
+            reverse("admin:fedi_fedireport_delete", args=[report.pk]), {"post": "yes"}
         )
-
-    def test_nobody_reports_themselves_or_a_post_this_server_never_held(self):
-        own = a_post(self.alice)
-
-        self.assertEqual(self.client.get(reverse("report_account"), {"post": own}).status_code, 404)
-        self.assertEqual(
-            self.client.get(
-                reverse("report_account"), {"post": "https://peer.example/notes/unknown"}
-            ).status_code,
-            404,
-        )
-
-    def test_a_post_passed_on_is_named_the_way_its_server_minted_it(self):
-        minted = "https://peer.example/notes/neodb-style/"
-        a_peer_post(note_id=minted)
-
-        with (
-            patch("fedi.tasks.send_to_actor.delay") as sent,
-            self.captureOnCommitCallbacks(execute=True),
-        ):
-            self.client.post(
-                reverse("report_account"), {"post": minted.rstrip("/"), "forward": "on"}
-            )
-
-        self.assertEqual(sent.call_args.args[2]["object"], [CAROL, minted])
-
-    def test_a_flood_of_reports_is_turned_away(self):
-        for _ in range(REPORTS_PER_HOUR):
-            self.client.post(reverse("report_account"), {"account": CAROL})
-
-        response = self.client.post(reverse("report_account"), {"account": CAROL})
-
-        self.assertEqual(response.status_code, 429)
-        self.assertEqual(FediReport.objects.count(), REPORTS_PER_HOUR)
-
-    def test_the_turn_of_the_hour_hands_no_fresh_allowance(self):
-        with patch("moviebuff.throttle.time.time", return_value=7190.0):
-            for _ in range(REPORTS_PER_HOUR):
-                self.client.post(reverse("report_account"), {"account": CAROL})
-        with patch("moviebuff.throttle.time.time", return_value=7210.0):
-            response = self.client.post(reverse("report_account"), {"account": CAROL})
-
-        self.assertEqual(response.status_code, 429)
-
-    def test_a_peer_s_post_offers_to_report_it(self):
-        held = FediRemoteActivity.objects.get(object_id=self.note_id)
-        page = self.client.get(reverse("remote_note", args=[held.pk])).content.decode()
-
-        self.assertIn(reverse("report_account"), page)
-
-    def test_the_moderators_mark_reports_resolved_from_the_admin(self):
-        file_report(reporter=self.alice, account=CAROL)
-        request = RequestFactory().post("/admin/")
-        request.user = self.alice
-
-        modeladmin = type("Admin", (), {"message_user": lambda *args, **kwargs: None})()
-        mark_resolved(modeladmin, request, FediReport.objects.all())
-
-        self.assertIsNotNone(FediReport.objects.get().resolved_at)
-
-    def test_a_moderator_who_may_only_read_reports_cannot_resolve_them(self):
-        report = file_report(reporter=self.alice, account=CAROL)
-        reader = a_member("reader")
-        reader.is_staff = True
-        reader.save()
-        reader.user_permissions.add(Permission.objects.get(codename="view_fedireport"))
-        self.client.force_login(reader)
-
         self.client.post(
-            reverse("admin:fedi_fedireport_changelist"),
-            {"action": "mark_resolved", "_selected_action": [report.pk]},
+            reverse("admin:fedi_fedireport_change", args=[report.pk]), {"comment": "edited"}
         )
 
+        self.assertEqual(listed.status_code, 200)
+        self.assertEqual(deleting.status_code, 403)
         report.refresh_from_db()
+        self.assertEqual(report.comment, "")
         self.assertIsNone(report.resolved_at)
-
-        reader.user_permissions.add(Permission.objects.get(codename="change_fedireport"))
-        self.client.post(
-            reverse("admin:fedi_fedireport_changelist"),
-            {"action": "mark_resolved", "_selected_action": [report.pk]},
-        )
-
-        report.refresh_from_db()
-        self.assertIsNotNone(report.resolved_at)

@@ -12,6 +12,8 @@ from django import template
 from django.utils.html import format_html, format_html_join, urlize
 from django.utils.safestring import SafeString, mark_safe
 
+from fedi.utils import sanitize_remote_html
+
 register = template.Library()
 
 BLOCKS = re.compile(r"\n\s*\n")
@@ -74,3 +76,9 @@ def structured(text: str) -> SafeString:
         if lines:
             pieces.extend(_block(lines))
     return mark_safe("".join(pieces))
+
+
+@register.filter
+def sanitised(html: str) -> SafeString:
+    """Another server's HTML, kept to the tags a post is drawn with, whatever it holds."""
+    return mark_safe(sanitize_remote_html(html or ""))

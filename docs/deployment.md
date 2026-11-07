@@ -179,7 +179,10 @@ moderator answered in thirty days; and every night at 04:37 (`TIME_ZONE`)
 `moviebuff.tasks.warm_calendar`, the release calendar's pass over 200 titles
 (§8); at 04:53 `moderation.tasks.anonymise_old_moderation_log`, which strips
 by whom and to whom from moderation log lines older than three years; at 05:07
-`moviebuff.tasks.clear_expired_sessions`, Django's `clearsessions`; and every
+`moviebuff.tasks.clear_expired_sessions`, Django's `clearsessions`; at 05:13
+`moderation.tasks.age_old_reports`, which deletes the copies of reported posts
+six months after their report was closed and, three years after, who sent it,
+whom it was about and what was said; and every
 hour `users.tasks.forget_wrong_codes`, which deletes wrong two-step codes older
 than a day, and `moviebuff.tasks.forget_expired_cache_entries`, which deletes the
 file cache's expired entries, the per-address counters among them; and every 30
@@ -445,9 +448,9 @@ curl -s https://<host>/jellyfin/MovieBuff_<version>.zip | md5sum
 
 ## 8. Maintenance
 
-The beat schedule holds nine entries, the farewell sweep, the expiry of
+The beat schedule holds ten entries, the farewell sweep, the expiry of
 unanswered sign-ups, the release calendar's nightly pass, the moderation log's
-retention, the deletion of old wrong two-step codes, ended sessions and
+retention, the ageing of closed reports, the deletion of old wrong two-step codes, ended sessions and
 expired cache entries, the publication of lists and the reading of other
 servers' lists, all in §4, and nothing else here runs on a timer of its own.
 Without beat, unanswered sign-ups are never dropped: each keeps its name taken

@@ -26,6 +26,7 @@ class AreaChromeTests(TestCase):
             reverse("moderation_role_new"),
             reverse("moderation_role", args=[self.role.pk]),
             reverse("moderation_role_delete", args=[self.role.pk]),
+            reverse("moderation_reports"),
         ]
 
     def test_every_page_has_one_heading_and_a_titled_tab(self):

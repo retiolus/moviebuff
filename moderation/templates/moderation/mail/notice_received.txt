@@ -1,0 +1,11 @@
+{% load i18n %}{% autoescape off %}{% blocktranslate with server=server %}The moderators of {{ server }} received your notice.{% endblocktranslate %}
+
+{% translate "What you reported:" %}
+{% for post in report.posts %}- {{ post }}
+{% empty %}- {{ report.account }}
+{% endfor %}
+{% translate "This page says where it stands, and will say what they decide:" %}
+{{ link }}
+
+{% translate "Keep this message: the address above is the only way back to that page." %}
+{% endautoescape %}

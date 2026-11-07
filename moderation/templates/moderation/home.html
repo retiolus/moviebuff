@@ -26,12 +26,10 @@ arrives: this page is where it is seen.
                 {% blocktranslate trimmed count counter=queue.count %}sign-up request{% plural %}sign-up requests{% endblocktranslate %}
             {% endif %}
         </span>
-        {% if admin_site %}
-            {% if queue.key == "reports" %}
-            <a class="mod-waiting-link" href="{% url 'admin:fedi_fedireport_changelist' %}?open=yes">{% translate "Open" %}</a>
-            {% elif queue.key == "sign_ups" %}
+        {% if queue.key == "reports" %}
+            <a class="mod-waiting-link" href="{% url 'moderation_reports' %}">{% translate "Open" %}</a>
+        {% elif queue.key == "sign_ups" and admin_site %}
             <a class="mod-waiting-link" href="{% url 'admin:users_signuprequest_changelist' %}">{% translate "Open" %}</a>
-            {% endif %}
         {% endif %}
     </li>
     {% endfor %}
@@ -51,7 +49,8 @@ arrives: this page is where it is seen.
       {% elif item == "contact" %}<a href="{% url 'moderation_about' %}">{% translate "No contact address is published." %}</a>
       {% elif item == "host" %}<a href="{% url 'moderation_about' %}">{% translate "The legal notice does not name the host." %}</a>
       {% elif item == "terms" %}<a href="{% url 'moderation_about' %}">{% translate "No terms of service are published." %}</a>
-      {% elif item == "privacy" %}<a href="{% url 'moderation_about' %}">{% translate "No privacy policy is published." %}</a>{% endif %}
+      {% elif item == "privacy" %}<a href="{% url 'moderation_about' %}">{% translate "No privacy policy is published." %}</a>
+      {% elif item == "mail" %}{% translate "The server sends no e-mail: whoever sends a notice reads the answer at their private link only. EMAIL_HOST in the server's environment turns it on." %}{% endif %}
     </li>
     {% endfor %}
   </ul>

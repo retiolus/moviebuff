@@ -53,15 +53,14 @@ class WaitingTests(TestCase):
     def test_the_way_to_a_queue_is_offered_to_whoever_can_open_it(self):
         mod = staff("mod", a_role("Mods", 10, Capability.VIEW_DASHBOARD, Capability.MANAGE_REPORTS))
         self.client.force_login(mod)
-        self.assertNotContains(
-            self.client.get(reverse("moderation_home")),
-            reverse("admin:fedi_fedireport_changelist"),
-        )
+        page = self.client.get(reverse("moderation_home"))
+        self.assertContains(page, reverse("moderation_reports"))
+        self.assertNotContains(page, reverse("admin:users_signuprequest_changelist"))
 
         self.client.force_login(a_superuser())
         self.assertContains(
             self.client.get(reverse("moderation_home")),
-            reverse("admin:fedi_fedireport_changelist"),
+            reverse("admin:users_signuprequest_changelist"),
         )
 
     def test_the_page_costs_the_same_however_much_is_waiting(self):

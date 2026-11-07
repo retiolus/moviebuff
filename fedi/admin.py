@@ -19,16 +19,8 @@ from .models import (
 )
 
 
-class ToldToPeersAdmin(admin.ModelAdmin):
-    """Rows other servers hold a copy of, shown here and never changed here.
-
-    What a peer believes about these — that a follow stands, that a post says
-    what it says, that an account exists under this key — changes only when an
-    activity tells it so. A row edited or deleted in the admin tells it nothing:
-    the follow it still counts, the post it still serves and the answers it
-    still threads are the ones that were, and a cascade from here takes rows
-    with it that no peer ever hears about. The services that change them send
-    the activity that goes with the change.
+class ViewOnlyAdmin(admin.ModelAdmin):
+    """Rows shown here and changed only by the service that owns them.
 
     Deleting is refused on this panel's own pages only. The admin asks every
     panel a cascade reaches whether it may delete, so a blanket refusal here
@@ -48,6 +40,19 @@ class ToldToPeersAdmin(admin.ModelAdmin):
         if match is None or (match.url_name or "").startswith(own_page):
             return False
         return super().has_delete_permission(request, obj)
+
+
+class ToldToPeersAdmin(ViewOnlyAdmin):
+    """Rows other servers hold a copy of, shown here and never changed here.
+
+    What a peer believes about these — that a follow stands, that a post says
+    what it says, that an account exists under this key — changes only when an
+    activity tells it so. A row edited or deleted in the admin tells it nothing:
+    the follow it still counts, the post it still serves and the answers it
+    still threads are the ones that were, and a cascade from here takes rows
+    with it that no peer ever hears about. The services that change them send
+    the activity that goes with the change.
+    """
 
 
 @admin.register(FediActor)
@@ -224,45 +229,17 @@ class StillOpenFilter(admin.SimpleListFilter):
         return queryset
 
 
-@admin.action(description=_("Mark as resolved"), permissions=["change"])
-def mark_resolved(modeladmin, request, queryset):
-    from fedi.services.reports import resolve
-
-    count = resolve(queryset, by=request.user)
-    modeladmin.message_user(
-        request,
-        ngettext("%(count)d report resolved.", "%(count)d reports resolved.", count)
-        % {"count": count},
-    )
-
-
 @admin.register(FediReport)
-class FediReportAdmin(admin.ModelAdmin):
-    """The moderators' queue: what members here and other servers reported.
+class FediReportAdmin(ViewOnlyAdmin):
+    """What members here, other servers and the public form reported, to read.
 
-    Read-only but for the one decision a moderator records here, that a report
-    was dealt with. What is done about the account is done where it lives.
+    Reports are answered in the moderation area, where closing one is logged,
+    its outcome recorded and whoever sent a notice told; nothing here changes one.
     """
 
-    list_display = ("created_at", "account", "reporter", "sent_by", "forwarded", "resolved_at")
-    list_filter = (StillOpenFilter, "forwarded")
+    list_display = ("created_at", "origin", "category", "account", "forward", "resolved_at")
+    list_filter = (StillOpenFilter, "origin", "category", "forward")
     search_fields = ("account", "comment", "sent_by", "reporter__username")
-    readonly_fields = (
-        "reporter",
-        "sent_by",
-        "account",
-        "posts",
-        "comment",
-        "ap_id",
-        "forwarded",
-        "created_at",
-        "resolved_at",
-        "resolved_by",
-    )
-    actions = [mark_resolved]
-
-    def has_add_permission(self, request):
-        return False
 
 
 @admin.register(FediDomainBlock)

@@ -1,0 +1,15 @@
+{% comment %}A field drawn as a group of radio buttons or checkboxes, under its
+label as the group's legend, with its help and errors. Takes `field`, and
+optionally `hints`, a dict of words to show under each choice by its value.{% endcomment %}
+<fieldset class="mb-3"{% if field.help_text %} aria-describedby="{{ field.auto_id }}_helptext"{% endif %}>
+  <legend class="form-label fs-6">{{ field.label }}</legend>
+  {% for choice in field %}
+  <div class="form-check">
+    {{ choice.tag }}
+    <label class="form-check-label" for="{{ choice.id_for_label }}">{{ choice.choice_label }}</label>
+    {% for value, hint in hints.items %}{% if value == choice.data.value %}<div class="form-text mt-0">{{ hint }}</div>{% endif %}{% endfor %}
+  </div>
+  {% endfor %}
+  {% if field.help_text %}<p class="form-text mb-0" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</p>{% endif %}
+  {% if field.errors %}<div id="{{ field.auto_id }}_error">{% for error in field.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}</div>{% endif %}
+</fieldset>

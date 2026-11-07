@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-07 16:29+0100\n"
+"POT-Creation-Date: 2026-11-07 17:16+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -376,6 +376,7 @@ msgstr ""
 #: lists/templates/lists/edit.html
 #: moderation/templates/moderation/about_form.html
 #: moderation/templates/moderation/announcement_form.html
+#: moderation/templates/moderation/report.html
 #: moderation/templates/moderation/role_form.html
 #: moderation/templates/moderation/rule_form.html
 #: movies/templates/movies/components/log_form.html
@@ -960,17 +961,6 @@ msgstr "À traiter"
 msgid "Resolved"
 msgstr "Traité"
 
-#: fedi/admin.py
-msgid "Mark as resolved"
-msgstr "Marquer comme traité"
-
-#: fedi/admin.py
-#, python-format
-msgid "%(count)d report resolved."
-msgid_plural "%(count)d reports resolved."
-msgstr[0] "%(count)d signalement traité."
-msgstr[1] "%(count)d signalements traités."
-
 #: fedi/audience.py moviebuff/templates/moviebuff/partials/reach.html
 msgctxt "who may read a post"
 msgid "Public"
@@ -1018,18 +1008,6 @@ msgid "There is no such account here."
 msgstr "Ce compte est inconnu ici."
 
 #: fedi/forms.py
-msgid "What is wrong with it?"
-msgstr "Qu'est-ce qui ne va pas ?"
-
-#: fedi/forms.py
-msgid "Optional. Only this server's moderators read it."
-msgstr "Facultatif. Seuls les modérateurs de ce serveur le lisent."
-
-#: fedi/forms.py
-msgid "Nothing was named to report."
-msgstr "Rien n'a été désigné à signaler."
-
-#: fedi/forms.py
 msgid "That is not a server's name."
 msgstr "Ce n'est pas un nom de serveur."
 
@@ -1048,6 +1026,76 @@ msgstr "Suspendre"
 #: fedi/models.py
 msgid "Limit"
 msgstr "Limiter"
+
+#: fedi/models.py
+msgctxt "report origin"
+msgid "A member here"
+msgstr "Un membre d'ici"
+
+#: fedi/models.py
+msgctxt "report origin"
+msgid "Another server"
+msgstr "Un autre serveur"
+
+#: fedi/models.py
+msgctxt "report origin"
+msgid "The public form"
+msgstr "Le formulaire public"
+
+#: fedi/models.py
+msgctxt "report category"
+msgid "Spam"
+msgstr "Indésirable"
+
+#: fedi/models.py
+msgctxt "report category"
+msgid "Illegal content"
+msgstr "Contenu illicite"
+
+#: fedi/models.py
+msgctxt "report category"
+msgid "Breaks a rule of this server"
+msgstr "Enfreint une règle de ce serveur"
+
+#: fedi/models.py
+msgctxt "report category"
+msgid "Something else"
+msgstr "Autre chose"
+
+#: fedi/models.py
+msgctxt "report outcome"
+msgid "Action taken"
+msgstr "Mesure prise"
+
+#: fedi/models.py
+msgctxt "report outcome"
+msgid "No violation"
+msgstr "Aucune infraction"
+
+#: fedi/models.py
+msgctxt "report forward"
+msgid "Not sent on"
+msgstr "Non transmis"
+
+#: fedi/models.py
+msgctxt "report forward"
+msgid "Being sent on"
+msgstr "En cours de transmission"
+
+#: fedi/models.py
+msgctxt "report forward"
+msgid "Sent on"
+msgstr "Transmis"
+
+#: fedi/models.py
+msgctxt "report forward"
+msgid "Could not be sent on"
+msgstr "N'a pas pu être transmis"
+
+#: fedi/models.py
+msgctxt "who may read a post"
+msgid "The accounts it names"
+msgstr "Les comptes qu'elle mentionne"
 
 #: fedi/selectors.py
 msgid "Their server says it has no account by that name."
@@ -1550,57 +1598,6 @@ msgstr ""
 "Rien de ce compte à propos d'un film ou d'une série n'est encore arrivé sur "
 "ce serveur."
 
-#: fedi/templates/fedi/report.html
-#, python-format
-msgid "Report %(handle)s"
-msgstr "Signaler %(handle)s"
-
-#: fedi/templates/fedi/report.html
-msgid ""
-"You are reporting one post by this account. The moderators of this server "
-"will read it, and what you write below."
-msgstr ""
-"Vous signalez une publication de ce compte. Les modérateurs de ce serveur la "
-"liront, ainsi que ce que vous écrivez ci-dessous."
-
-#: fedi/templates/fedi/report.html
-msgid ""
-"You are reporting this account. The moderators of this server will look at "
-"it, and read what you write below."
-msgstr ""
-"Vous signalez ce compte. Les modérateurs de ce serveur l'examineront et "
-"liront ce que vous écrivez ci-dessous."
-
-#: fedi/templates/fedi/report.html
-#, python-format
-msgid "Send it to %(host)s too"
-msgstr "Le transmettre aussi à %(host)s"
-
-#: fedi/templates/fedi/report.html
-msgid ""
-"Its moderators are the ones who can act on the account itself. They are sent "
-"the report and what you wrote, but not who you are."
-msgstr ""
-"Ce sont ses modérateurs qui peuvent agir sur le compte lui-même. Ils "
-"reçoivent le signalement et ce que vous avez écrit, mais pas qui vous êtes."
-
-#: fedi/templates/fedi/report.html
-msgid "Send the report"
-msgstr "Envoyer le signalement"
-
-#: fedi/templates/fedi/report.html lists/templates/lists/add.html
-#: lists/templates/lists/edit.html
-#: moderation/templates/moderation/announcement_form.html
-#: moderation/templates/moderation/rule_form.html
-#: moviebuff/templates/moviebuff/partials/activity_compose.html
-#: movies/templates/movies/components/log_form.html
-#: tv/templates/tv/components/log_form.html
-#: tv/templates/tv/components/mark_watched_form.html
-#: users/templates/registration/password_change_form.html
-#: users/templates/users/components/two_factor_fields.html
-msgid "Cancel"
-msgstr "Annuler"
-
 #: fedi/views.py
 msgid "An answer can't reach more people than the post it answers."
 msgstr ""
@@ -1715,15 +1712,6 @@ msgstr "Vous avez masqué %(handle)s."
 #, python-format
 msgid "You unmuted %(handle)s."
 msgstr "Vous ne masquez plus %(handle)s."
-
-#: fedi/views_reports.py
-msgid "That is a lot of reports in an hour. Try again later."
-msgstr "Cela fait beaucoup de signalements en une heure. Réessayez plus tard."
-
-#: fedi/views_reports.py
-#, python-format
-msgid "Thank you. The moderators of %(server)s will look at it."
-msgstr "Merci. Les modérateurs de %(server)s vont l'examiner."
 
 #: imports/forms.py
 msgid "Where it came from"
@@ -2244,7 +2232,8 @@ msgstr "Vous seulement, et les personnes avec qui vous la partagez."
 msgid "Who can see it"
 msgstr "Qui peut la voir"
 
-#: lists/forms.py moderation/forms.py moviebuff/shelves.py
+#: lists/forms.py moderation/forms.py
+#: moderation/templates/moderation/report.html moviebuff/shelves.py
 msgid "Name"
 msgstr "Nom"
 
@@ -2284,7 +2273,8 @@ msgstr "Une nouvelle liste…"
 msgid "Give the new list a name."
 msgstr "Donnez un nom à la nouvelle liste."
 
-#: lists/forms.py users/templates/users/settings.html
+#: lists/forms.py moderation/templates/moderation/reports.html
+#: users/templates/users/settings.html
 msgid "Account"
 msgstr "Compte"
 
@@ -2368,6 +2358,19 @@ msgstr "Par @%(name)s"
 #: lists/templates/lists/add.html
 msgid "Add"
 msgstr "Ajouter"
+
+#: lists/templates/lists/add.html lists/templates/lists/edit.html
+#: moderation/templates/moderation/announcement_form.html
+#: moderation/templates/moderation/report_form.html
+#: moderation/templates/moderation/rule_form.html
+#: moviebuff/templates/moviebuff/partials/activity_compose.html
+#: movies/templates/movies/components/log_form.html
+#: tv/templates/tv/components/log_form.html
+#: tv/templates/tv/components/mark_watched_form.html
+#: users/templates/registration/password_change_form.html
+#: users/templates/users/components/two_factor_fields.html
+msgid "Cancel"
+msgstr "Annuler"
 
 #: lists/templates/lists/components/entry_note_form.html
 msgid "Edit the note"
@@ -2611,6 +2614,7 @@ msgstr "Retiré de « %(name)s »."
 #: moderation/apps.py moderation/templates/moderation/announcement_form.html
 #: moderation/templates/moderation/components/sections.html
 #: moderation/templates/moderation/home.html
+#: moderation/templates/moderation/report.html
 #: moderation/templates/moderation/role_delete.html
 #: moderation/templates/moderation/role_form.html
 #: moderation/templates/moderation/rule_form.html
@@ -2774,6 +2778,150 @@ msgstr ""
 msgid "It can't end before it starts."
 msgstr "Elle ne peut pas finir avant de commencer."
 
+#: moderation/forms_reports.py
+msgid "Advertising, scams, or the same thing posted over and over."
+msgstr ""
+"De la publicité, une arnaque, ou la même chose publiée encore et encore."
+
+#: moderation/forms_reports.py
+msgid "Something you believe the law forbids."
+msgstr "Quelque chose que la loi interdit, selon vous."
+
+#: moderation/forms_reports.py
+msgid "Tick the rules it breaks below."
+msgstr "Cochez ci-dessous les règles enfreintes."
+
+#: moderation/forms_reports.py
+msgid "Something the moderators should look at that is none of these."
+msgstr ""
+"Quelque chose que les modérateurs devraient voir et qui n'entre dans aucune "
+"de ces cases."
+
+#: moderation/forms_reports.py
+msgid "What is wrong with it?"
+msgstr "Qu'est-ce qui ne va pas ?"
+
+#: moderation/forms_reports.py
+msgid "Which rules does it break?"
+msgstr "Quelles règles enfreint-il ?"
+
+#: moderation/forms_reports.py
+msgid "Tick at least one rule."
+msgstr "Cochez au moins une règle."
+
+#: moderation/forms_reports.py
+msgid "Posts to include"
+msgstr "Publications à joindre"
+
+#: moderation/forms_reports.py
+msgid "Anything the moderators should know?"
+msgstr "Quelque chose que les modérateurs devraient savoir ?"
+
+#: moderation/forms_reports.py
+msgid "Optional. Only this server's moderators read it."
+msgstr "Facultatif. Seuls les modérateurs de ce serveur le lisent."
+
+#: moderation/forms_reports.py
+#, python-format
+msgid "Tick %(count)d posts at most."
+msgstr "Cochez au plus %(count)d publications."
+
+#: moderation/forms_reports.py
+msgid "Nothing was named to report."
+msgstr "Rien n'a été désigné à signaler."
+
+#: moderation/forms_reports.py
+msgid "Where is it?"
+msgstr "Où est-ce ?"
+
+#: moderation/forms_reports.py
+msgid "Why are you reporting it?"
+msgstr "Pourquoi le signalez-vous ?"
+
+#: moderation/forms_reports.py
+msgid ""
+"Explain what is wrong with it, and for illegal content which law you believe "
+"it breaks and why."
+msgstr ""
+"Expliquez ce qui ne va pas et, pour un contenu illicite, quelle loi il "
+"enfreint selon vous et pourquoi."
+
+#: moderation/forms_reports.py
+msgid "It shows the sexual abuse of a child"
+msgstr "Il montre des abus sexuels sur un enfant"
+
+#: moderation/forms_reports.py
+msgid "Then you may leave your name and e-mail address out."
+msgstr "Vous pouvez alors ne pas indiquer votre nom ni votre adresse e-mail."
+
+#: moderation/forms_reports.py
+msgid "Your name"
+msgstr "Votre nom"
+
+#: moderation/forms_reports.py
+msgid "Your e-mail address"
+msgstr "Votre adresse e-mail"
+
+#: moderation/forms_reports.py
+msgid "Where the moderators tell you they received it, and what they decided."
+msgstr ""
+"Là où les modérateurs vous disent l'avoir reçu, et ce qu'ils ont décidé."
+
+#: moderation/forms_reports.py
+msgid ""
+"I believe in good faith that what this notice says is accurate and complete."
+msgstr ""
+"Je crois de bonne foi que ce que dit cette notification est exact et complet."
+
+#: moderation/forms_reports.py
+#, python-format
+msgid ""
+"The address of each post or account, one per line, as your browser shows it. "
+"Up to %(count)d, all by the same account."
+msgstr ""
+"L'adresse de chaque publication ou compte, une par ligne, telle que votre "
+"navigateur l'affiche. Jusqu'à %(count)d, toutes du même compte."
+
+#: moderation/forms_reports.py
+msgid "Give the address of what you are reporting."
+msgstr "Indiquez l'adresse de ce que vous signalez."
+
+#: moderation/forms_reports.py
+#, python-format
+msgid "Name %(count)d addresses at most."
+msgstr "Indiquez au plus %(count)d adresses."
+
+#: moderation/forms_reports.py
+#, python-format
+msgid "“%(address)s” is not a web address."
+msgstr "« %(address)s » n'est pas une adresse web."
+
+#: moderation/forms_reports.py
+msgid "Give your name, or tick the box above if it applies."
+msgstr "Indiquez votre nom, ou cochez la case ci-dessus si elle s'applique."
+
+#: moderation/forms_reports.py
+msgid "Give your e-mail address, or tick the box above if it applies."
+msgstr ""
+"Indiquez votre adresse e-mail, ou cochez la case ci-dessus si elle "
+"s'applique."
+
+#: moderation/forms_reports.py
+msgid "How did it end?"
+msgstr "Quelle en est l'issue ?"
+
+#: moderation/forms_reports.py
+msgid "Note for the other moderators"
+msgstr "Note pour les autres modérateurs"
+
+#: moderation/forms_reports.py
+msgid "Optional. Never shown to whoever reported it."
+msgstr "Facultatif. Jamais montrée à qui a signalé."
+
+#: moderation/forms_reports.py
+msgid "Category"
+msgstr "Catégorie"
+
 #: moderation/models.py
 msgid "Administrator"
 msgstr "Administrateur"
@@ -2898,9 +3046,31 @@ msgstr "Annonce modifiée"
 msgid "Announcement ended"
 msgstr "Annonce terminée"
 
+#: moderation/models.py
+msgid "Report closed"
+msgstr "Signalement clos"
+
+#: moderation/models.py
+msgid "Report reopened"
+msgstr "Signalement rouvert"
+
+#: moderation/models.py
+msgid "Report recategorised"
+msgstr "Signalement recatégorisé"
+
+#: moderation/models.py
+msgid "Report sent on"
+msgstr "Signalement transmis"
+
 #: moderation/sections.py moderation/templates/moderation/home.html
 msgid "Waiting"
 msgstr "À traiter"
+
+#: moderation/sections.py moderation/templates/moderation/log.html
+#: moderation/templates/moderation/report.html
+#: moderation/templates/moderation/reports.html
+msgid "Reports"
+msgstr "Signalements"
 
 #: moderation/sections.py moderation/templates/moderation/log.html
 msgctxt "moderation"
@@ -2933,6 +3103,27 @@ msgstr "Ce serveur"
 #: moderation/templates/moderation/public/about.html
 msgid "Announcements"
 msgstr "Annonces"
+
+#: moderation/services/reports.py
+msgid ""
+"The moderators found that what you reported breaks the law or this server's "
+"rules, and acted on it."
+msgstr ""
+"Les modérateurs ont estimé que ce que vous avez signalé enfreint la loi ou "
+"les règles de ce serveur, et ont pris des mesures."
+
+#: moderation/services/reports.py
+msgid ""
+"The moderators looked at what you reported and found that it breaks neither "
+"the law nor this server's rules, so they took no action."
+msgstr ""
+"Les modérateurs ont examiné ce que vous avez signalé et estimé que cela "
+"n'enfreint ni la loi ni les règles de ce serveur ; ils n'ont donc pris "
+"aucune mesure."
+
+#: moderation/services/reports.py
+msgid "The moderators have dealt with what you reported."
+msgstr "Les modérateurs ont traité ce que vous avez signalé."
 
 #: moderation/services/roles.py
 msgid "That role no longer exists."
@@ -3023,6 +3214,7 @@ msgid "All announcements"
 msgstr "Toutes les annonces"
 
 #: moderation/templates/moderation/announcements.html
+#: moderation/templates/moderation/report.html
 msgid "None yet."
 msgstr "Aucune pour l’instant."
 
@@ -3142,10 +3334,84 @@ msgid ""
 msgstr ""
 "<strong>%(by)s</strong> a mis fin à l'annonce <strong>%(target)s</strong>."
 
+#: moderation/templates/moderation/components/log_line.html
+#, python-format
+msgid ""
+"<strong>%(by)s</strong> closed a report on <strong>%(target)s</strong>: "
+"%(outcome)s."
+msgstr ""
+"<strong>%(by)s</strong> a clos un signalement visant <strong>%(target)s</"
+"strong> : %(outcome)s."
+
+#: moderation/templates/moderation/components/log_line.html
+#, python-format
+msgid "<strong>%(by)s</strong> closed a report on <strong>%(target)s</strong>."
+msgstr ""
+"<strong>%(by)s</strong> a clos un signalement visant <strong>%(target)s</"
+"strong>."
+
+#: moderation/templates/moderation/components/log_line.html
+#, python-format
+msgid ""
+"<strong>%(by)s</strong> reopened a report on <strong>%(target)s</strong>."
+msgstr ""
+"<strong>%(by)s</strong> a rouvert un signalement visant <strong>%(target)s</"
+"strong>."
+
+#: moderation/templates/moderation/components/log_line.html
+#, python-format
+msgid ""
+"<strong>%(by)s</strong> changed what a report on <strong>%(target)s</strong> "
+"is about."
+msgstr ""
+"<strong>%(by)s</strong> a changé l'objet d'un signalement visant "
+"<strong>%(target)s</strong>."
+
+#: moderation/templates/moderation/components/log_line.html
+#, python-format
+msgid ""
+"<strong>%(by)s</strong> sent a report on <strong>%(target)s</strong> on to "
+"its server."
+msgstr ""
+"<strong>%(by)s</strong> a transmis à son serveur un signalement visant "
+"<strong>%(target)s</strong>."
+
+#: moderation/templates/moderation/components/log_line.html
+#: moderation/templates/moderation/report.html
+#, python-format
+msgid "Report #%(number)s"
+msgstr "Signalement n° %(number)s"
+
 #: moderation/templates/moderation/components/public_links.html
+#: moderation/templates/moderation/reports.html
 #: moviebuff/templates/moviebuff/components/footer.html
 msgid "About"
 msgstr "À propos"
+
+#: moderation/templates/moderation/components/public_links.html
+#: moderation/templates/moderation/public/notice.html
+#: moviebuff/templates/moviebuff/components/footer.html
+msgid "Report content"
+msgstr "Signaler un contenu"
+
+#: moderation/templates/moderation/components/report_origin.html
+#: moderation/templates/moderation/role_form.html
+#, python-format
+msgid "from @%(name)s"
+msgstr "à @%(name)s"
+
+#: moderation/templates/moderation/components/report_origin.html
+msgid "from a member since gone"
+msgstr "d'un membre parti depuis"
+
+#: moderation/templates/moderation/components/report_origin.html
+#, python-format
+msgid "from %(server)s"
+msgstr "de %(server)s"
+
+#: moderation/templates/moderation/components/report_origin.html
+msgid "from the public form"
+msgstr "du formulaire public"
 
 #: moderation/templates/moderation/home.html
 msgid "open report"
@@ -3160,6 +3426,8 @@ msgstr[0] "demande d’inscription"
 msgstr[1] "demandes d’inscription"
 
 #: moderation/templates/moderation/home.html
+#: moderation/templates/moderation/report.html
+#: moderation/templates/moderation/reports.html
 msgid "Open"
 msgstr "Ouvrir"
 
@@ -3198,6 +3466,15 @@ msgstr "Aucunes conditions d’utilisation ne sont publiées."
 msgid "No privacy policy is published."
 msgstr "Aucune politique de confidentialité n’est publiée."
 
+#: moderation/templates/moderation/home.html
+msgid ""
+"The server sends no e-mail: whoever sends a notice reads the answer at their "
+"private link only. EMAIL_HOST in the server's environment turns it on."
+msgstr ""
+"Le serveur n'envoie pas d'e-mail : qui envoie une notification ne lit la "
+"réponse qu'à son lien privé. EMAIL_HOST dans l'environnement du serveur "
+"l'active."
+
 #: moderation/templates/moderation/log.html
 msgid "Moderation log"
 msgstr "Journal de modération"
@@ -3224,6 +3501,7 @@ msgid "By"
 msgstr "Par"
 
 #: moderation/templates/moderation/log.html
+#: moderation/templates/moderation/reports.html
 #: moviebuff/templates/moviebuff/partials/spoiler_summary.html
 msgid "Show"
 msgstr "Afficher"
@@ -3241,6 +3519,63 @@ msgstr "Tout voir"
 msgid "Nothing has been done yet."
 msgstr "Rien n’a encore été fait."
 
+#: moderation/templates/moderation/mail/notice_decided.txt
+#, python-format
+msgid "The moderators of %(server)s decided on your notice."
+msgstr ""
+"Les modérateurs de %(server)s ont pris une décision sur votre notification."
+
+#: moderation/templates/moderation/mail/notice_decided.txt
+#: moderation/templates/moderation/public/notice_status.html
+msgid "The decision was taken by a person, without automated means."
+msgstr "La décision a été prise par une personne, sans moyen automatisé."
+
+#: moderation/templates/moderation/mail/notice_decided.txt
+msgid "If you disagree:"
+msgstr "Si vous n'êtes pas d'accord :"
+
+#: moderation/templates/moderation/mail/notice_decided.txt
+#, python-format
+msgid "- you can ask for it to be looked at again by writing to %(address)s;"
+msgstr "- vous pouvez demander un nouvel examen en écrivant à %(address)s ;"
+
+#: moderation/templates/moderation/mail/notice_decided.txt
+msgid ""
+"- you can also bring the matter before a court, or report illegal content to "
+"the authorities of your country."
+msgstr ""
+"- vous pouvez aussi saisir la justice, ou signaler un contenu illicite aux "
+"autorités de votre pays."
+
+#: moderation/templates/moderation/mail/notice_decided_subject.txt
+#, python-format
+msgid "Your notice #%(number)s to %(server)s was decided"
+msgstr "Décision sur votre notification n° %(number)s à %(server)s"
+
+#: moderation/templates/moderation/mail/notice_received.txt
+#, python-format
+msgid "The moderators of %(server)s received your notice."
+msgstr "Les modérateurs de %(server)s ont bien reçu votre notification."
+
+#: moderation/templates/moderation/mail/notice_received.txt
+msgid "What you reported:"
+msgstr "Ce que vous avez signalé :"
+
+#: moderation/templates/moderation/mail/notice_received.txt
+msgid "This page says where it stands, and will say what they decide:"
+msgstr "Cette page dit où elle en est, et dira ce qu'ils décident :"
+
+#: moderation/templates/moderation/mail/notice_received.txt
+msgid "Keep this message: the address above is the only way back to that page."
+msgstr ""
+"Gardez ce message : l'adresse ci-dessus est le seul moyen de retrouver cette "
+"page."
+
+#: moderation/templates/moderation/mail/notice_received_subject.txt
+#, python-format
+msgid "Your notice #%(number)s to %(server)s was received"
+msgstr "Votre notification n° %(number)s à %(server)s a bien été reçue"
+
 #: moderation/templates/moderation/partials/announcement_rows.html
 msgid "Over"
 msgstr "Terminée"
@@ -3256,6 +3591,35 @@ msgstr "En cours"
 #: moderation/templates/moderation/partials/announcement_rows.html
 msgid "End it now"
 msgstr "Y mettre fin maintenant"
+
+#: moderation/templates/moderation/partials/report_rows.html
+#, python-format
+msgid "Tick report #%(number)s"
+msgstr "Cocher le signalement n° %(number)s"
+
+#: moderation/templates/moderation/partials/report_rows.html
+#: moderation/templates/moderation/report.html
+#: moderation/templates/moderation/reports.html
+msgid "Closed"
+msgstr "Clos"
+
+#: moderation/templates/moderation/partials/report_rows.html
+msgid "an account no longer named"
+msgstr "un compte qui n'est plus nommé"
+
+#: moderation/templates/moderation/partials/report_rows.html
+#, python-format
+msgid "%(counter)s post"
+msgid_plural "%(counter)s posts"
+msgstr[0] "%(counter)s publication"
+msgstr[1] "%(counter)s publications"
+
+#: moderation/templates/moderation/partials/report_rows.html
+#, python-format
+msgid "%(counter)s other open report on this account"
+msgid_plural "%(counter)s other open reports on this account"
+msgstr[0] "%(counter)s autre signalement ouvert sur ce compte"
+msgstr[1] "%(counter)s autres signalements ouverts sur ce compte"
 
 #: moderation/templates/moderation/public/about.html
 #, python-format
@@ -3298,6 +3662,19 @@ msgstr ""
 "décision n’est prise par une machine."
 
 #: moderation/templates/moderation/public/about.html
+#, python-format
+msgid ""
+"Anybody, with an account here or not, can also <a href=\"%(url)s\">report "
+"content</a> they believe illegal or against the rules. They are given a "
+"private page where they read what was decided, and are told by e-mail too "
+"when this server sends e-mail."
+msgstr ""
+"Toute personne, avec ou sans compte ici, peut aussi <a "
+"href=\"%(url)s\">signaler un contenu</a> qu'elle croit illicite ou contraire "
+"aux règles. Elle reçoit une page privée où lire la décision, et en est aussi "
+"informée par e-mail quand ce serveur envoie des e-mails."
+
+#: moderation/templates/moderation/public/about.html
 msgid ""
 "A report about an account on another server can also be passed on to that "
 "server's moderators, without saying who reported it."
@@ -3306,20 +3683,14 @@ msgstr ""
 "aux modérateurs de cet autre serveur, sans dire qui l’a fait."
 
 #: moderation/templates/moderation/public/about.html
-msgid ""
-"To report illegal content without an account, or to contest a decision, "
-"write to the contact address above."
-msgstr ""
-"Pour signaler un contenu illicite sans compte, ou pour contester une "
-"décision, écrivez à l’adresse de contact ci-dessus."
+msgid "To contest a decision, write to the contact address above."
+msgstr "Pour contester une décision, écrivez à l'adresse de contact ci-dessus."
 
 #: moderation/templates/moderation/public/about.html
 msgid ""
-"This server has not yet published an address where somebody without an "
-"account can report illegal content or contest a decision."
-msgstr ""
-"Ce serveur n’a pas encore publié d’adresse où une personne sans compte peut "
-"signaler un contenu illicite ou contester une décision."
+"This server has not yet published an address where somebody can contest a "
+"decision."
+msgstr "Ce serveur n'a pas encore publié d'adresse où contester une décision."
 
 #: moderation/templates/moderation/public/legal.html
 msgid "This server has not published its legal notice yet."
@@ -3333,6 +3704,114 @@ msgstr ""
 "Ce serveur fait tourner MovieBuff, logiciel libre sous licence GNU General "
 "Public License version 3."
 
+#: moderation/templates/moderation/public/notice.html
+msgid ""
+"Point this server's moderators at a post or an account shown here that you "
+"believe illegal or against the rules. You need no account to do it."
+msgstr ""
+"Signalez aux modérateurs de ce serveur une publication ou un compte affiché "
+"ici que vous croyez illicite ou contraire aux règles. Aucun compte n'est "
+"nécessaire."
+
+#: moderation/templates/moderation/public/notice.html
+msgid ""
+"Signed in, you can also report a post or an account from its own menu, which "
+"offers its recent posts to choose from."
+msgstr ""
+"Connecté, vous pouvez aussi signaler une publication ou un compte depuis son "
+"propre menu, qui propose ses publications récentes."
+
+#: moderation/templates/moderation/public/notice.html
+msgid "Who you are"
+msgstr "Qui vous êtes"
+
+#: moderation/templates/moderation/public/notice.html
+msgid "Leave this empty"
+msgstr "Laissez ce champ vide"
+
+#: moderation/templates/moderation/public/notice.html
+#, python-format
+msgid ""
+"What you send is read by this server's moderators, and kept as its <a "
+"href=\"%(url)s\">privacy policy</a> says. The account you report is never "
+"told who you are."
+msgstr ""
+"Ce que vous envoyez est lu par les modérateurs de ce serveur, et conservé "
+"comme le dit sa <a href=\"%(url)s\">politique de confidentialité</a>. Le "
+"compte signalé n'apprend jamais qui vous êtes."
+
+#: moderation/templates/moderation/public/notice.html
+msgid "Send the notice"
+msgstr "Envoyer la notification"
+
+#: moderation/templates/moderation/public/notice_sent.html
+msgid "Notice sent"
+msgstr "Notification envoyée"
+
+#: moderation/templates/moderation/public/notice_sent.html
+msgid "Thank you. The moderators of this server will look at it."
+msgstr "Merci. Les modérateurs de ce serveur vont l'examiner."
+
+#: moderation/templates/moderation/public/notice_status.html
+#, python-format
+msgid "Notice #%(number)s"
+msgstr "Notification n° %(number)s"
+
+#: moderation/templates/moderation/public/notice_status.html
+#, python-format
+msgid "Received on %(when)s."
+msgstr "Reçue le %(when)s."
+
+#: moderation/templates/moderation/public/notice_status.html
+msgid ""
+"Keep this page's address: it is the only way back to it, and it is yours "
+"alone."
+msgstr ""
+"Gardez l'adresse de cette page : c'est le seul moyen d'y revenir, et elle "
+"n'est qu'à vous."
+
+#: moderation/templates/moderation/public/notice_status.html
+msgid "What you reported"
+msgstr "Ce que vous avez signalé"
+
+#: moderation/templates/moderation/public/notice_status.html
+msgid "Where it stands"
+msgstr "Où elle en est"
+
+#: moderation/templates/moderation/public/notice_status.html
+msgid ""
+"The moderators have received it and have not decided yet. This page will say "
+"what they decide."
+msgstr ""
+"Les modérateurs l'ont reçue et n'ont pas encore décidé. Cette page dira ce "
+"qu'ils décident."
+
+#: moderation/templates/moderation/public/notice_status.html
+#, python-format
+msgid "Decided on %(when)s."
+msgstr "Décidée le %(when)s."
+
+#: moderation/templates/moderation/public/notice_status.html
+msgid "If you disagree"
+msgstr "Si vous n'êtes pas d'accord"
+
+#: moderation/templates/moderation/public/notice_status.html
+#, python-format
+msgid ""
+"You can ask for it to be looked at again by writing to <a href=\"mailto:"
+"%(address)s\">%(address)s</a> with this page's number."
+msgstr ""
+"Vous pouvez demander un nouvel examen en écrivant à <a href=\"mailto:"
+"%(address)s\">%(address)s</a> avec le numéro de cette page."
+
+#: moderation/templates/moderation/public/notice_status.html
+msgid ""
+"You can also bring the matter before a court, or report illegal content to "
+"the authorities of your country."
+msgstr ""
+"Vous pouvez aussi saisir la justice, ou signaler un contenu illicite aux "
+"autorités de votre pays."
+
 #: moderation/templates/moderation/public/privacy.html
 msgid "This server has not published a privacy policy yet."
 msgstr "Ce serveur n’a pas encore publié de politique de confidentialité."
@@ -3340,6 +3819,311 @@ msgstr "Ce serveur n’a pas encore publié de politique de confidentialité."
 #: moderation/templates/moderation/public/terms.html
 msgid "This server has not published terms of service yet."
 msgstr "Ce serveur n’a pas encore publié de conditions d’utilisation."
+
+#: moderation/templates/moderation/report.html
+msgid "Reported account"
+msgstr "Compte signalé"
+
+#: moderation/templates/moderation/report.html
+msgid "An account no longer named"
+msgstr "Un compte qui n'est plus nommé"
+
+#: moderation/templates/moderation/report.html
+msgid "Their page here"
+msgstr "Sa page ici"
+
+#: moderation/templates/moderation/report.html
+#, python-format
+msgid "%(counter)s other open report"
+msgid_plural "%(counter)s other open reports"
+msgstr[0] "%(counter)s autre signalement ouvert"
+msgstr[1] "%(counter)s autres signalements ouverts"
+
+#: moderation/templates/moderation/report.html
+msgid "What is wrong with it"
+msgstr "Ce qui ne va pas"
+
+#: moderation/templates/moderation/report.html
+msgid "No words came with it."
+msgstr "Aucun mot ne l'accompagnait."
+
+#: moderation/templates/moderation/report.html
+msgid "Change what it is about"
+msgstr "Changer son objet"
+
+#: moderation/templates/moderation/report.html
+msgid "Who sent the notice"
+msgstr "Qui a envoyé la notification"
+
+#: moderation/templates/moderation/report.html
+msgid "Said to show the sexual abuse of a child"
+msgstr "Dit montrer des abus sexuels sur un enfant"
+
+#: moderation/templates/moderation/report.html
+msgid "E-mail address"
+msgstr "Adresse e-mail"
+
+#: moderation/templates/moderation/report.html
+msgid "Addresses given"
+msgstr "Adresses indiquées"
+
+#: moderation/templates/moderation/report.html
+msgid "Told"
+msgstr "Informé"
+
+#: moderation/templates/moderation/report.html
+msgid "Receipt e-mailed."
+msgstr "Accusé de réception envoyé par e-mail."
+
+#: moderation/templates/moderation/report.html
+msgid "Receipt not e-mailed: the server sends no e-mail."
+msgstr "Accusé de réception non envoyé : le serveur n'envoie pas d'e-mail."
+
+#: moderation/templates/moderation/report.html
+msgid "Receipt not e-mailed yet, or the mail server would not take it."
+msgstr ""
+"Accusé de réception pas encore envoyé, ou refusé par le serveur de mail."
+
+#: moderation/templates/moderation/report.html
+msgid "Decision e-mailed."
+msgstr "Décision envoyée par e-mail."
+
+#: moderation/templates/moderation/report.html
+msgid "Decision not e-mailed yet, or the mail server would not take it."
+msgstr "Décision pas encore envoyée, ou refusée par le serveur de mail."
+
+#: moderation/templates/moderation/report.html
+msgid "They read where it stands at their private link."
+msgstr "La personne lit où elle en est à son lien privé."
+
+#: moderation/templates/moderation/report.html
+msgid "Posts it names"
+msgstr "Publications visées"
+
+#: moderation/templates/moderation/report.html
+msgid "As they read when the report was made, whoever they were written for."
+msgstr ""
+"Telles qu'elles se lisaient au moment du signalement, quels qu'en soient les "
+"destinataires."
+
+#: moderation/templates/moderation/report.html
+#, python-format
+msgid "%(address)s: this server never held it."
+msgstr "%(address)s : ce serveur ne l'a jamais eue."
+
+#: moderation/templates/moderation/report.html
+msgid "Open where it was posted"
+msgstr "Ouvrir là où elle a été publiée"
+
+#: moderation/templates/moderation/report.html
+#: moderation/templates/moderation/report_form.html
+#, python-format
+msgid "Warning: %(warning)s"
+msgstr "Avertissement : %(warning)s"
+
+#: moderation/templates/moderation/report.html
+msgid "The report names the account, no post of it."
+msgstr "Le signalement vise le compte, aucune de ses publications."
+
+#: moderation/templates/moderation/report.html
+msgid ""
+"Named with no copy kept: reported before copies were kept, or kept past the "
+"time copies are."
+msgstr ""
+"Visées sans copie conservée : signalées avant que les copies soient gardées, "
+"ou gardées au-delà de leur durée de conservation."
+
+#: moderation/templates/moderation/report.html
+msgid "What to do with it"
+msgstr "Que faire"
+
+#: moderation/templates/moderation/report.html
+#, python-format
+msgid "Close the other open report on this account too"
+msgid_plural "Close the %(counter)s other open reports on this account too"
+msgstr[0] "Clore aussi l'autre signalement ouvert sur ce compte"
+msgstr[1] ""
+"Clore aussi les %(counter)s autres signalements ouverts sur ce compte"
+
+#: moderation/templates/moderation/report.html
+msgid "Close the report"
+msgstr "Clore le signalement"
+
+#: moderation/templates/moderation/report.html
+#, python-format
+msgid "Closed on %(when)s by %(by)s."
+msgstr "Clos le %(when)s par %(by)s."
+
+#: moderation/templates/moderation/report.html
+msgid "Reopen it"
+msgstr "Le rouvrir"
+
+#: moderation/templates/moderation/report.html
+msgid "Sent on to the account's server, without naming who reported it."
+msgstr "Transmis au serveur du compte, sans nommer qui l'a signalé."
+
+#: moderation/templates/moderation/report.html
+msgid "On its way to the account's server."
+msgstr "En route vers le serveur du compte."
+
+#: moderation/templates/moderation/report.html
+msgid "Try sending it on again"
+msgstr "Réessayer de le transmettre"
+
+#: moderation/templates/moderation/report.html
+#, python-format
+msgid "Send it on to %(server)s"
+msgstr "Le transmettre à %(server)s"
+
+#: moderation/templates/moderation/report.html
+msgid ""
+"Their moderators receive the account, the posts and the words, sent by this "
+"server: who reported it is not named."
+msgstr ""
+"Ses modérateurs reçoivent le compte, les publications et les mots, envoyés "
+"par ce serveur : qui a signalé n'est pas nommé."
+
+#: moderation/templates/moderation/report.html
+msgid ""
+"Their moderators receive the account and the posts, sent by this server. The "
+"words stay here: whoever wrote them did not ask for them to go."
+msgstr ""
+"Ses modérateurs reçoivent le compte et les publications, envoyés par ce "
+"serveur. Les mots restent ici : qui les a écrits n'a pas demandé qu'ils "
+"partent."
+
+#: moderation/templates/moderation/report.html
+msgid "Notes"
+msgstr "Notes"
+
+#: moderation/templates/moderation/report.html
+#, python-format
+msgid "%(by)s, %(when)s"
+msgstr "%(by)s, %(when)s"
+
+#: moderation/templates/moderation/report.html
+msgid "Add the note"
+msgstr "Ajouter la note"
+
+#: moderation/templates/moderation/report.html
+msgid "What was done"
+msgstr "Ce qui a été fait"
+
+#: moderation/templates/moderation/report_form.html
+#, python-format
+msgid "Report %(handle)s"
+msgstr "Signaler %(handle)s"
+
+#: moderation/templates/moderation/report_form.html
+msgid ""
+"The moderators of this server will read what you send. The account is not "
+"told who reported it."
+msgstr ""
+"Les modérateurs de ce serveur liront ce que vous envoyez. Le compte "
+"n'apprend pas qui l'a signalé."
+
+#: moderation/templates/moderation/report_form.html
+msgid ""
+"Tick the posts that show what is wrong. The moderators keep a copy of each "
+"as it reads now."
+msgstr ""
+"Cochez les publications qui montrent ce qui ne va pas. Les modérateurs "
+"gardent une copie de chacune telle qu'elle se lit maintenant."
+
+#: moderation/templates/moderation/report_form.html
+msgid "A post with no words"
+msgstr "Une publication sans texte"
+
+#: moderation/templates/moderation/report_form.html
+msgid ""
+"You can read none of this account's posts here: the report is about the "
+"account."
+msgstr ""
+"Vous ne pouvez lire ici aucune publication de ce compte : le signalement "
+"vise le compte."
+
+#: moderation/templates/moderation/report_form.html
+#, python-format
+msgid "Send it to %(host)s too"
+msgstr "Le transmettre aussi à %(host)s"
+
+#: moderation/templates/moderation/report_form.html
+msgid ""
+"Its moderators are the ones who can act on the account itself. They are sent "
+"the report and what you wrote, but not who you are."
+msgstr ""
+"Ce sont ses modérateurs qui peuvent agir sur le compte lui-même. Ils "
+"reçoivent le signalement et ce que vous avez écrit, mais pas qui vous êtes."
+
+#: moderation/templates/moderation/report_form.html
+msgid "Send the report"
+msgstr "Envoyer le signalement"
+
+#: moderation/templates/moderation/reports.html moviebuff/facts.py
+msgid "Status"
+msgstr "Statut"
+
+#: moderation/templates/moderation/reports.html
+#: moviebuff/templates/moviebuff/search_results.html
+msgid "All"
+msgstr "Tous"
+
+#: moderation/templates/moderation/reports.html
+msgid "From"
+msgstr "Provenance"
+
+#: moderation/templates/moderation/reports.html
+msgid "Anywhere"
+msgstr "Toutes"
+
+#: moderation/templates/moderation/reports.html
+msgid "Anything"
+msgstr "Tout"
+
+#: moderation/templates/moderation/reports.html
+msgid "Any"
+msgstr "Tous"
+
+#: moderation/templates/moderation/reports.html
+msgid "On this server"
+msgstr "Sur ce serveur"
+
+#: moderation/templates/moderation/reports.html
+msgid "On other servers"
+msgstr "Sur d'autres serveurs"
+
+#: moderation/templates/moderation/reports.html
+msgid "Server"
+msgstr "Serveur"
+
+#: moderation/templates/moderation/reports.html
+msgid "Words"
+msgstr "Mots"
+
+#: moderation/templates/moderation/reports.html
+#, python-format
+msgid "Every account, not only %(account)s"
+msgstr "Tous les comptes, pas seulement %(account)s"
+
+#: moderation/templates/moderation/reports.html
+msgid "No report is waiting."
+msgstr "Aucun signalement en attente."
+
+#: moderation/templates/moderation/reports.html
+msgid "No report matches."
+msgstr "Aucun signalement ne correspond."
+
+#: moderation/templates/moderation/reports.html
+msgid "Close the ticked reports"
+msgstr "Clore les signalements cochés"
+
+#: moderation/templates/moderation/reports.html
+msgid "How did they end?"
+msgstr "Quelle en est l'issue ?"
+
+#: moderation/templates/moderation/reports.html
+msgid "Close them"
+msgstr "Les clore"
 
 #: moderation/templates/moderation/role_delete.html
 #, python-format
@@ -3415,11 +4199,6 @@ msgstr "donné le %(when)s"
 #: moderation/templates/moderation/role_form.html
 msgid "Take it away"
 msgstr "Le retirer"
-
-#: moderation/templates/moderation/role_form.html
-#, python-format
-msgid "from @%(name)s"
-msgstr "à @%(name)s"
 
 #: moderation/templates/moderation/role_form.html
 msgid "Nobody holds it yet."
@@ -3609,12 +4388,99 @@ msgstr "Désormais numéro %(position)s"
 
 #: moderation/views/log.py
 #, python-format
+msgid "Category: %(old)s → %(new)s"
+msgstr "Catégorie : %(old)s → %(new)s"
+
+#: moderation/views/log.py
+msgid "Rules cited changed"
+msgstr "Règles citées modifiées"
+
+#: moderation/views/log.py
+#, python-format
 msgid "Changed: %(list)s"
 msgstr "Modifié : %(list)s"
 
-#: moderation/views/log.py
+#: moderation/views/log.py moderation/views/reports.py
 msgid "somebody"
 msgstr "quelqu’un"
+
+#: moderation/views/notices.py
+msgid "That is a lot of tries in an hour. Try again later."
+msgstr "Cela fait beaucoup d'essais en une heure. Réessayez plus tard."
+
+#: moderation/views/notices.py
+#, python-format
+msgid "“%(address)s” is by another account. Send one notice per account."
+msgstr ""
+"« %(address)s » est d'un autre compte. Envoyez une notification par compte."
+
+#: moderation/views/notices.py
+#, python-format
+msgid ""
+"Nothing on this server is at “%(address)s”. Give the address of a post or an "
+"account shown here."
+msgstr ""
+"Rien sur ce serveur ne se trouve à « %(address)s ». Indiquez l'adresse d'une "
+"publication ou d'un compte affiché ici."
+
+#: moderation/views/notices.py
+msgid "That is a lot of notices in an hour. Try again later."
+msgstr "Cela fait beaucoup de notifications en une heure. Réessayez plus tard."
+
+#: moderation/views/report_form.py
+msgid "That is a lot of reports in an hour. Try again later."
+msgstr "Cela fait beaucoup de signalements en une heure. Réessayez plus tard."
+
+#: moderation/views/report_form.py
+#, python-format
+msgid "Thank you. The moderators of %(server)s will look at it."
+msgstr "Merci. Les modérateurs de %(server)s vont l'examiner."
+
+#: moderation/views/reports.py
+msgid "Tick the reports to close, and say how they ended."
+msgstr "Cochez les signalements à clore, et dites quelle en est l'issue."
+
+#: moderation/views/reports.py
+#, python-format
+msgid "%(count)d report closed."
+msgid_plural "%(count)d reports closed."
+msgstr[0] "%(count)d signalement clos."
+msgstr[1] "%(count)d signalements clos."
+
+#: moderation/views/reports.py
+#, python-format
+msgid "Report closed."
+msgid_plural "%(count)d reports closed."
+msgstr[0] "Signalement clos."
+msgstr[1] "%(count)d signalements clos."
+
+#: moderation/views/reports.py
+msgid "That report was already closed."
+msgstr "Ce signalement était déjà clos."
+
+#: moderation/views/reports.py
+msgid "Report reopened."
+msgstr "Signalement rouvert."
+
+#: moderation/views/reports.py
+msgid "A closed report keeps its category. Reopen it first."
+msgstr "Un signalement clos garde sa catégorie. Rouvrez-le d'abord."
+
+#: moderation/views/reports.py
+msgid "Category saved."
+msgstr "Catégorie enregistrée."
+
+#: moderation/views/reports.py
+msgid "Note added."
+msgstr "Note ajoutée."
+
+#: moderation/views/reports.py
+msgid "The report is on its way to that server."
+msgstr "Le signalement est en route vers ce serveur."
+
+#: moderation/views/reports.py
+msgid "That report was already sent on, or has nowhere to go."
+msgstr "Ce signalement a déjà été transmis, ou n'a nulle part où aller."
 
 #: moderation/views/roles.py
 #, python-format
@@ -3841,10 +4707,6 @@ msgstr "Pilote"
 #: moviebuff/facts.py
 msgid "Original title"
 msgstr "Titre original"
-
-#: moviebuff/facts.py
-msgid "Status"
-msgstr "Statut"
 
 #: moviebuff/facts.py
 msgid "Release dates"
@@ -4793,10 +5655,6 @@ msgstr "Rien trouvé pour « %(query)s »"
 #: moviebuff/templates/moviebuff/search_results.html
 msgid "Filter by kind"
 msgstr "Filtrer par type"
-
-#: moviebuff/templates/moviebuff/search_results.html
-msgid "All"
-msgstr "Tous"
 
 #: moviebuff/templates/moviebuff/search_results.html
 msgid "Movies"

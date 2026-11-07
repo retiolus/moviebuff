@@ -5,6 +5,7 @@ from django.templatetags.static import static
 from django.urls import include, path
 from django.views.generic.base import RedirectView
 
+from moderation.views import report_form
 from moviebuff import plugin_release
 from moviebuff import search as search_views
 from moviebuff.pwa import views as pwa_views
@@ -60,6 +61,8 @@ urlpatterns = [
     path("moderation/", include("moderation.urls")),
     # What anybody reads about this server, written by its staff from /moderation/.
     path("about/", include("moderation.urls_public")),
+    # A member's report, where the account and post menus have always sent it.
+    path("accounts/report", report_form.report, name="report_account"),
     # The plugin's own repository, which is the address a Jellyfin administrator
     # adds once. Two files and no more: the manifest a server reads, and the
     # archive it names.

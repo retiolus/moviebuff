@@ -11,13 +11,11 @@ from django.utils.translation import pgettext_lazy
 from .audience import Visibility
 from .models import (
     NOTE_ID_MAX,
-    REPORT_COMMENT_MAX,
     FediActor,
     FediBlocking,
     FediDomainBlock,
     FediFollower,
     FediRemoteActor,
-    FediReport,
     host_name,
 )
 from .services.replies import MAX_REPLY_CHARS
@@ -113,36 +111,6 @@ class AccountForm(forms.Form):
         ):
             raise forms.ValidationError(_("There is no such account here."))
         return account
-
-
-class ReportForm(forms.Form):
-    """A report of an account, or of one post and so of the account that wrote it.
-
-    The view checks the post is one the member may report, and the account one
-    this server has heard of, before anything is kept.
-    """
-
-    account = forms.CharField(
-        max_length=FediReport._meta.get_field("account").max_length,
-        required=False,
-        widget=forms.HiddenInput,
-    )
-    post = forms.CharField(max_length=NOTE_ID_MAX, required=False, widget=forms.HiddenInput)
-    comment = forms.CharField(
-        label=_("What is wrong with it?"),
-        help_text=_("Optional. Only this server's moderators read it."),
-        max_length=REPORT_COMMENT_MAX,
-        required=False,
-        strip=True,
-        widget=forms.Textarea(attrs={"rows": 4}),
-    )
-    forward = forms.BooleanField(required=False)
-
-    def clean(self):
-        cleaned = super().clean()
-        if not cleaned.get("account") and not cleaned.get("post"):
-            raise forms.ValidationError(_("Nothing was named to report."))
-        return cleaned
 
 
 # Dot-separated labels of letters, digits and inner hyphens, ending in a

@@ -112,3 +112,69 @@
     margin: 0;
     padding: 0;
 }
+
+.mod-reports {
+    margin: 0;
+    padding: 0;
+}
+
+.mod-report {
+    display: flex;
+    gap: 0.75rem;
+    align-items: flex-start;
+    padding: 0.75rem 0;
+    border-bottom: 1px solid var(--mb-border);
+}
+
+.mod-report-tick {
+    margin-top: 0.3rem;
+    flex: none;
+}
+
+.mod-report-body {
+    min-width: 0;
+}
+
+.mod-report-closed .mod-report-body {
+    opacity: 0.8;
+}
+
+.mod-report-comment,
+.mod-report-quote {
+    overflow-wrap: anywhere;
+}
+
+.mod-report-section {
+    padding: 1rem 0;
+    border-bottom: 1px solid var(--mb-border);
+}
+
+.mod-report-quote {
+    margin: 0;
+    padding: 0.5rem 0.75rem;
+    border-left: 3px solid var(--mb-border);
+}
+
+.mod-snapshot,
+.mod-report-note {
+    padding: 0.5rem 0;
+}
+
+.mod-snapshot + .mod-snapshot,
+.mod-report-note + .mod-report-note {
+    border-top: 1px dashed var(--mb-border);
+}
+
+.mod-report-offered .form-check {
+    padding-top: 0.25rem;
+    padding-bottom: 0.25rem;
+}
+
+/* Off the screen rather than hidden: robots fill in what a browser would not draw. */
+.mod-trap {
+    position: absolute;
+    left: -10000px;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+}

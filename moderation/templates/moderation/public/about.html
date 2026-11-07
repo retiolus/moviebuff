@@ -51,11 +51,13 @@ and how moderation works here — which a host owes its users in plain words
 <section class="mb-4" aria-labelledby="moderation-title">
   <h2 class="h5" id="moderation-title">{% translate "How moderation works here" %}</h2>
   <p>{% translate "Anybody signed in can report an account or a post from its menu, saying what is wrong. Reports reach this server's moderators, who decide what to do by hand: no decision here is made by a machine." %}</p>
+  {% url 'about_report' as notice_url %}
+  <p>{% blocktranslate trimmed with url=notice_url %}Anybody, with an account here or not, can also <a href="{{ url }}">report content</a> they believe illegal or against the rules. They are given a private page where they read what was decided, and are told by e-mail too when this server sends e-mail.{% endblocktranslate %}</p>
   <p>{% translate "A report about an account on another server can also be passed on to that server's moderators, without saying who reported it." %}</p>
   {% if info.contact_email %}
-  <p class="mb-0">{% blocktranslate trimmed %}To report illegal content without an account, or to contest a decision, write to the contact address above.{% endblocktranslate %}</p>
+  <p class="mb-0">{% blocktranslate trimmed %}To contest a decision, write to the contact address above.{% endblocktranslate %}</p>
   {% else %}
-  <p class="mb-0">{% translate "This server has not yet published an address where somebody without an account can report illegal content or contest a decision." %}</p>
+  <p class="mb-0">{% translate "This server has not yet published an address where somebody can contest a decision." %}</p>
   {% endif %}
 </section>
 

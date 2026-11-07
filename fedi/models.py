@@ -14,12 +14,14 @@ from django.db import models
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import pgettext_lazy
 
 from fedi.audience import (
     AUDIENCES,
     DIRECT_AUDIENCE,
     FOLLOWERS_AUDIENCE,
     PUBLIC_AUDIENCE,
+    Visibility,
     addressees_of,
     audience_of,
     is_listed,
@@ -1480,19 +1482,54 @@ def off_the_blocked_domains(actor: FediActor | None, field: str, *, widely: bool
     return matched
 
 
-# How long the words of a report may run. A paragraph, which is what a
-# moderator reads; Mastodon holds its own to the same.
-REPORT_COMMENT_MAX = 1000
+# How long the words of a report may run once kept: what another server or a
+# notice from somebody without an account says about it, which Mastodon holds
+# to the same. A member's own report is held to a paragraph by its form.
+REPORT_COMMENT_MAX = 5000
+# How many posts one report may carry: as many as the form offers to tick.
+REPORT_POSTS_MAX = 20
+
+
+class ReportOrigin(models.TextChoices):
+    MEMBER = "member", pgettext_lazy("report origin", "A member here")
+    SERVER = "server", pgettext_lazy("report origin", "Another server")
+    NOTICE = "notice", pgettext_lazy("report origin", "The public form")
+
+
+class ReportCategory(models.TextChoices):
+    # Never sent on: a Flag carries none, and one received is "other".
+    SPAM = "spam", pgettext_lazy("report category", "Spam")
+    ILLEGAL = "illegal", pgettext_lazy("report category", "Illegal content")
+    VIOLATION = "violation", pgettext_lazy("report category", "Breaks a rule of this server")
+    OTHER = "other", pgettext_lazy("report category", "Something else")
+
+
+class ReportOutcome(models.TextChoices):
+    ACTION_TAKEN = "action_taken", pgettext_lazy("report outcome", "Action taken")
+    NO_VIOLATION = "no_violation", pgettext_lazy("report outcome", "No violation")
+
+
+class ForwardState(models.TextChoices):
+    NOT_ASKED = "", pgettext_lazy("report forward", "Not sent on")
+    PENDING = "pending", pgettext_lazy("report forward", "Being sent on")
+    SENT = "sent", pgettext_lazy("report forward", "Sent on")
+    FAILED = "failed", pgettext_lazy("report forward", "Could not be sent on")
 
 
 class FediReport(models.Model):
     """An account reported to this server's moderators, with the posts it is about.
 
-    Made by one of our members, or sent as a ``Flag`` by another server about
-    one of ours. A member's report may also go to the reported account's own
-    server, sent by this server's actor so that the member is never named there.
+    Made by one of our members, sent as a ``Flag`` by another server about one
+    of ours, or sent through the public form by somebody who may have no
+    account anywhere. A member's report may also go to the reported account's
+    own server, sent by this server's actor so that the member is never named
+    there. What the posts said when it was made is kept beside it
+    (:class:`FediReportedPost`), since the posts themselves may go.
     """
 
+    origin = models.CharField(
+        max_length=10, choices=ReportOrigin.choices, default=ReportOrigin.MEMBER
+    )
     # Ours, or empty for a report another server sent.
     reporter = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -1502,14 +1539,35 @@ class FediReport(models.Model):
         related_name="reports_made",
     )
     # The account that sent the Flag, for a report from another server.
-    sent_by = models.URLField(blank=True)
-    account = models.URLField()
+    sent_by = models.URLField(max_length=NOTE_ID_MAX, blank=True)
+    # Empty once the report is old enough to be kept without whom it was about.
+    account = models.URLField(max_length=NOTE_ID_MAX, blank=True)
+    # What the account showed of itself when it was reported: its name, its
+    # handle, the words under its name and its picture.
+    account_copy = models.JSONField(default=dict, blank=True)
     posts = models.JSONField(default=list, blank=True)
+    category = models.CharField(
+        max_length=10, choices=ReportCategory.choices, default=ReportCategory.OTHER
+    )
+    # The server's rules a report says were broken, each as it read when cited:
+    # ``{"id", "text"}``. Rules are reworded, and what a decision cites is the
+    # wording that stood when the report was made.
+    rules = models.JSONField(default=list, blank=True)
     comment = models.TextField(max_length=REPORT_COMMENT_MAX, blank=True)
+    # Whether the words may go with the report to the account's server: only
+    # when whoever wrote them asked for it to go there. A moderator sending a
+    # report on later sends the account and the posts, never words written for
+    # this server's moderators alone.
+    comment_shared = models.BooleanField(default=False)
     # The Flag's id: minted here for ours, as received for another server's, so
     # the same Flag delivered twice is one report.
-    ap_id = models.URLField(unique=True)
-    forwarded = models.BooleanField(default=False)
+    ap_id = models.URLField(max_length=NOTE_ID_MAX, unique=True)
+    forward = models.CharField(
+        max_length=10, choices=ForwardState.choices, default=ForwardState.NOT_ASKED, blank=True
+    )
+    # When it was last sent on, so that one whose delivery never reported back
+    # may be sent again once every retry would have run.
+    forward_asked_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     resolved_at = models.DateTimeField(null=True, blank=True)
     resolved_by = models.ForeignKey(
@@ -1519,13 +1577,89 @@ class FediReport(models.Model):
         blank=True,
         related_name="reports_resolved",
     )
+    # Empty for a report closed before closing asked how it ended.
+    outcome = models.CharField(max_length=20, choices=ReportOutcome.choices, blank=True)
 
     class Meta:
         ordering = ["-created_at", "-pk"]
-        indexes = [models.Index(fields=["resolved_at", "-created_at"])]
+        indexes = [
+            models.Index(fields=["resolved_at", "-created_at"]),
+            models.Index(fields=["account", "resolved_at"]),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(outcome="") | models.Q(resolved_at__isnull=False),
+                name="fedi_report_outcome_once_closed",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(category="violation") | models.Q(rules=[]),
+                name="fedi_report_rules_only_for_a_violation",
+            ),
+        ]
 
     def __str__(self) -> str:  # pragma: no cover - trivial
         return f"Report<{self.account}>"
+
+    @property
+    def is_open(self) -> bool:
+        return self.resolved_at is None
+
+    @property
+    def account_shown(self) -> dict:
+        """What the account showed of itself, every key there even when nothing was copied."""
+        shown = {"name": "", "handle": "", "summary": "", "summary_is_html": False, "avatar": ""}
+        return {**shown, "url": "", **(self.account_copy or {})}
+
+    @property
+    def sent_by_server(self) -> str:
+        return urlsplit(self.sent_by).hostname or ""
+
+
+class FediReportedPost(models.Model):
+    """One post a report is about, copied as it read when the report was made.
+
+    The post may be withdrawn, edited, pruned or kept to its author's followers
+    since; the moderators decide on what was reported. Kept while the report is
+    open and for a while after it closes, then deleted.
+    """
+
+    report = models.ForeignKey(FediReport, on_delete=models.CASCADE, related_name="snapshots")
+    # As its server minted it, which is the spelling it is looked up by there.
+    note_id = models.CharField(max_length=NOTE_ID_MAX)
+    url = models.URLField(max_length=NOTE_ID_MAX, blank=True)
+    published = models.DateTimeField(null=True, blank=True)
+    # The warning the author put over it, if any.
+    summary = models.TextField(blank=True)
+    # Sanitised the way a post is before it is drawn.
+    content = models.TextField(blank=True)
+    # What it carried, by address only: ``{"url", "type", "name"}``. Nothing is
+    # downloaded, so a picture the author's server takes down is gone here too.
+    media = models.JSONField(default=list, blank=True)
+    # Public, unlisted, followers or direct, in the words a card uses.
+    reach = models.CharField(max_length=10, blank=True)
+    in_reply_to = models.CharField(max_length=NOTE_ID_MAX, blank=True)
+    # Named by the report but not held here when it was made, so nothing was
+    # copied: a Flag may name a post this server never received.
+    missing = models.BooleanField(default=False)
+    taken_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["report", "note_id"], name="fedi_reported_post_once_per_report"
+            ),
+        ]
+
+    def __str__(self) -> str:  # pragma: no cover - trivial
+        return f"ReportedPost<{self.note_id}>"
+
+    @property
+    def reach_label(self) -> str:
+        if self.reach == Visibility.DIRECT:
+            # A peer's direct post is for the accounts it names, not for its author alone.
+            return pgettext_lazy("who may read a post", "The accounts it names")
+        return dict(Visibility.choices).get(self.reach, "")
 
 
 def out_of_sight(actor: FediActor, field: str, *, muted_too: bool = True) -> models.Q:

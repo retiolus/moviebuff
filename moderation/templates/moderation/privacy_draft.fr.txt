@@ -7,11 +7,13 @@ Ce qui est conservé à votre sujet, pourquoi, et sur quelle base
 - Si vous activez la connexion en deux étapes : le secret que votre application d'authentification partage avec ce serveur, vos codes de secours non utilisés, et l'heure de chaque code erroné de l'application. Base : l'intérêt légitime de protéger votre compte.
 - Si vous activez les notifications sur un appareil : l'adresse que le service de notifications de votre navigateur lui a donnée, les clés qui chiffrent ce qui y est envoyé, et la description que le navigateur donne de lui-même. Base : le contrat.
 - Si vous connectez un serveur multimédia : son adresse, et les messages bruts qu'il envoie à ce serveur, seulement les plus récents. Si vous importez un historique : chaque ligne du fichier (titres, notes, critiques, dates) jusqu'à ce que vous écartiez l'import. Base : le contrat.
-- Les signalements que vous faites ou qui vous visent, et le journal de modération de ce qu'a fait l'équipe. Base : l'intérêt légitime de garder ce serveur vivable, et les obligations légales d'un hébergeur.
+- Les signalements que vous faites ou qui vous visent : ce qui a été signalé, une copie des publications et du compte tels qu'ils se lisaient alors, quels qu'en soient les destinataires, les mots qui l'accompagnaient, les notes des modérateurs et l'issue ; et le journal de modération de ce qu'a fait l'équipe. Base : l'intérêt légitime de garder ce serveur vivable, et les obligations légales d'un hébergeur.
+- Si vous envoyez une notification par le formulaire public : votre nom et votre adresse e-mail (que vous pouvez omettre s'il s'agit d'abus sexuels sur un enfant), les adresses indiquées, votre explication et la langue dans laquelle vous avez lu le formulaire. Base : l'obligation légale d'un hébergeur de recevoir les notifications et d'y répondre.
 
 Ce qui quitte ce serveur
 - Ce que vous publiez et répondez est envoyé aux serveurs des comptes auxquels c'est adressé, dans toutes les visibilités sauf celle réservée à vous seul ; une réponse réservée aux comptes qu'elle mentionne part vers leurs serveurs. Vos mentions j'aime, abonnements et blocages partent vers le serveur du compte concerné. Un partage est public : il part vers les serveurs de vos abonnés et vers celui de l'auteur de la publication, tout comme son retrait. Votre profil public est servi à tout serveur qui le demande, et chacune de ses modifications est envoyée aux serveurs de vos abonnés. Quand vous supprimez quelque chose, ces serveurs sont priés de supprimer leur copie ; ce serveur ne peut pas les y obliger.
-- Quand un signalement visant un compte d'un autre serveur lui est transmis, ce serveur reçoit le compte, les publications et le commentaire que vous avez écrit, envoyés au nom de ce serveur, jamais au vôtre.
+- Quand un signalement visant un compte d'un autre serveur lui est transmis, ce serveur reçoit le compte et les publications, envoyés au nom de ce serveur, jamais au vôtre ; et le commentaire que vous avez écrit, si vous avez vous-même demandé qu'il y soit envoyé.
+- Si ce serveur envoie des e-mails, l'accusé de réception d'une notification et la décision prise partent vers l'adresse indiquée par [le prestataire d'e-mail, et où il se trouve].
 - Les pages affichent des images venant de TMDB (image.tmdb.org, aux États-Unis), de Gravatar (Automattic, aux États-Unis) et d'autres serveurs du Fediverse : votre navigateur les y télécharge, ce qui leur donne votre adresse. Si vous indiquez un nom Gravatar, ce serveur demande à Gravatar l'image correspondant à ce nom.
 - Si vous activez les notifications sur un appareil, elles passent par le service de notifications de votre navigateur (Google, Apple, Mozilla ou un autre), qui peut se trouver hors de l'Union européenne.
 Les autres serveurs du Fediverse peuvent se trouver partout dans le monde ; une fois quelque chose envoyé, ce sont leurs propres règles qui s'appliquent.
@@ -23,7 +25,7 @@ Durées de conservation
 - Un import : jusqu'à ce que vous l'écartiez.
 - Une demande d'inscription restée sans réponse : 30 jours.
 - Les codes erronés de la connexion en deux étapes : une journée, effacés dans l'heure qui suit.
-- Les signalements : [jusqu'à ce que l'équipe les supprime].
+- Les signalements et les notifications : tant qu'ils sont ouverts, tout ; les copies des publications, six mois après la clôture ; le reste, trois ans après la clôture, après quoi seuls restent leur provenance, leur catégorie, leurs dates et leur issue.
 - Le journal de modération : trois ans, après quoi qui a fait quoi à qui est effacé ; seuls restent l'acte et sa date.
 - Le journal du service lui-même, qui nomme des comptes et les publications concernées : [durée de conservation du journal système].
 - Les journaux d'accès du serveur web : [durée, si le serveur web les conserve].

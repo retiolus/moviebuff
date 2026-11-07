@@ -1048,6 +1048,25 @@ def send_to_actor(self, actor_id, target_actor_id, payload):
     raise self.retry(countdown=_calc_backoff(self.request.retries + 1))
 
 
+@shared_task
+def report_passed_on(delivered, report_pk):
+    """Write on a report whether the server it was sent on to took it.
+
+    Called with what :func:`send_to_actor` returned, once it has stopped trying.
+    """
+    from fedi.services.reports import record_passed_on
+
+    record_passed_on(report_pk, delivered=bool(delivered))
+
+
+@shared_task
+def report_not_passed_on(request, exc, traceback, report_pk):
+    """Write on a report that its delivery failed: what Celery calls when the task raised."""
+    from fedi.services.reports import record_passed_on
+
+    record_passed_on(report_pk, delivered=False)
+
+
 # How many stretches of one account's outbox a single visit may set off. At the
 # stretch the sync reads this is far more history than any real account has; it
 # is here so that an outbox paging without end costs a bounded amount of work.

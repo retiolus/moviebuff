@@ -11,11 +11,13 @@ What is kept about you, why, and on what basis
 - If you turn on two-step sign-in: the secret your authenticator app shares with this server, your unused backup codes, and the time of each wrong app code. Basis: the legitimate interest of keeping your account safe.
 - If you turn on notifications on a device: the address your browser's push service gave it, the keys that encrypt what is sent there, and the browser's description of itself. Basis: the contract.
 - If you connect a media server: its address, and the raw messages it sends this server, the latest ones only. If you import a history: every line of the file (titles, grades, reviews, dates) until you discard the import. Basis: the contract.
-- Reports you make or that are made about you, and the moderation log of what the staff did. Basis: the legitimate interest of keeping this server usable, and the legal obligations of a host.
+- Reports you make or that are made about you: what was reported, a copy of the posts and of the account as they read then, whatever they were written for, the words that came with it, the moderators' notes and how it ended; and the moderation log of what the staff did. Basis: the legitimate interest of keeping this server usable, and the legal obligations of a host.
+- If you send a notice through the public form: your name and e-mail address (which you may leave out for the sexual abuse of a child), the addresses you gave, your explanation and the language you read the form in. Basis: the legal obligation of a host to receive notices and to answer them.
 
 What leaves this server
 - What you post and reply is delivered to the servers of the accounts it is addressed to, in every visibility but the one kept to yourself; a reply kept to the accounts it mentions goes to their servers. Your likes, follows and blocks go to the server of the account they concern. A boost is public: it goes to your followers' servers and to the server of the post's author, and so does taking it back. Your public profile is served to any server that asks, and each change to it is sent to your followers' servers. When you delete something, those servers are asked to delete their copy; this server cannot force them to.
-- When a report about an account on another server is passed on, that server receives the account, the posts and the comment you wrote, sent in this server's name, never yours.
+- When a report about an account on another server is passed on, that server receives the account and the posts, sent in this server's name, never yours; and the comment you wrote, if you asked for the report to be sent there yourself.
+- If this server sends e-mail, the receipt of a notice and the decision on it go to the address you gave through [the mail provider, and where it is].
 - Pages show pictures from TMDB (image.tmdb.org, in the United States), Gravatar (Automattic, in the United States) and other Fediverse servers: your browser fetches them from there, which tells them your address. If you give a Gravatar name, this server asks Gravatar for the picture under that name.
 - If you turn on notifications on a device, they travel through your browser's push service (Google, Apple, Mozilla or another), which may be outside the European Union.
 Other Fediverse servers can be anywhere in the world; once something is delivered to them, their own rules apply.
@@ -27,7 +29,7 @@ How long it is kept
 - An import: until you discard it.
 - A sign-up request nobody answers: 30 days.
 - Wrong two-step codes: one day, deleted within the hour after.
-- Reports: [until the staff deletes them].
+- Reports and notices: while open, all of it; the copies of the posts, six months after the report is closed; the rest, three years after it is closed, after which only where it came from, its category, its dates and how it ended remain.
 - The moderation log: three years, after which who did what to whom is erased and only what was done and when remains.
 - The service's own log, which names accounts and the posts acted on: [how long the system journal keeps it].
 - This server's web access logs: [how long, if the web server keeps them].

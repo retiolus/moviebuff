@@ -2,9 +2,10 @@
 
 from django.utils.translation import gettext as _
 
+from fedi.models import ReportCategory, ReportOutcome
 from moviebuff.pagination import page_of, paged_render
 
-from ..access import staff_required
+from ..access import can, staff_required
 from ..forms import InstanceForm
 from ..models import Capability, ModerationAction
 from ..sections import sections_for
@@ -65,6 +66,16 @@ def _changes(line: ModerationAction) -> list[str]:
         said.append(_("Before: %(text)s") % {"text": data["before"]})
     elif line.kind == ModerationAction.Kind.RULE_MOVED and "to" in data:
         said.append(_("Now number %(position)s") % {"position": data["to"]})
+    elif line.kind == ModerationAction.Kind.REPORT_CHANGED:
+        categories = dict(ReportCategory.choices)
+        if "category" in data:
+            old, new = data["category"]
+            said.append(
+                _("Category: %(old)s → %(new)s")
+                % {"old": categories.get(old, old), "new": categories.get(new, new)}
+            )
+        if "rules" in data:
+            said.append(_("Rules cited changed"))
     elif line.kind == ModerationAction.Kind.INSTANCE_CHANGED and data.get("fields"):
         labels = InstanceForm.base_fields
         said.append(
@@ -78,7 +89,8 @@ def _changes(line: ModerationAction) -> list[str]:
     return said
 
 
-def _shown(line: ModerationAction) -> ModerationAction:
+def shown(line: ModerationAction) -> ModerationAction:
+    """Ready ``line`` to be drawn: who did it, to whom, and what its data says."""
     nobody = _("somebody")
     line.by_shown = f"@{line.by_label}" if line.by_label else nobody
     if not line.target_label:
@@ -88,6 +100,10 @@ def _shown(line: ModerationAction) -> ModerationAction:
     else:
         line.target_shown = line.target_label
     line.changes = _changes(line)
+    kind, _sep, pk = line.target_ref.partition(":")
+    line.report_id = int(pk) if kind == "report" and pk.isdigit() else None
+    outcome = (line.data or {}).get("outcome", "")
+    line.outcome_shown = dict(ReportOutcome.choices).get(outcome, "")
     return line
 
 
@@ -105,9 +121,10 @@ def moderation_log(request):
         "moderation/partials/log_lines.html",
         {
             "sections": sections_for(request.user, "log"),
-            "lines": [_shown(line) for line in page.object_list],
+            "lines": [shown(line) for line in page.object_list],
             "next_page_url": next_page_url,
             "group": group,
             "by": by,
+            "may_open_reports": can(request.user, Capability.MANAGE_REPORTS),
         },
     )

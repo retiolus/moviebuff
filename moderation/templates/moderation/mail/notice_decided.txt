@@ -1,0 +1,11 @@
+{% load i18n %}{% autoescape off %}{% blocktranslate with server=server %}The moderators of {{ server }} decided on your notice.{% endblocktranslate %}
+
+{{ outcome }}
+{% translate "The decision was taken by a person, without automated means." %}
+
+{% translate "If you disagree:" %}
+{% if info.contact_email %}{% blocktranslate with address=info.contact_email %}- you can ask for it to be looked at again by writing to {{ address }};{% endblocktranslate %}
+{% endif %}{% translate "- you can also bring the matter before a court, or report illegal content to the authorities of your country." %}
+
+{{ link }}
+{% endautoescape %}

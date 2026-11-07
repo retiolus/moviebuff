@@ -41,8 +41,19 @@ its target is gone; once its retention has passed it has neither, and says so.{%
         {% blocktranslate trimmed %}<strong>{{ by }}</strong> changed the announcement <strong>{{ target }}</strong>.{% endblocktranslate %}
     {% elif line.kind == "announcement.ended" %}
         {% blocktranslate trimmed %}<strong>{{ by }}</strong> ended the announcement <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "report.closed" and line.outcome_shown %}
+        {% blocktranslate trimmed with outcome=line.outcome_shown %}<strong>{{ by }}</strong> closed a report on <strong>{{ target }}</strong>: {{ outcome }}.{% endblocktranslate %}
+    {% elif line.kind == "report.closed" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> closed a report on <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "report.reopened" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> reopened a report on <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "report.changed" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> changed what a report on <strong>{{ target }}</strong> is about.{% endblocktranslate %}
+    {% elif line.kind == "report.forwarded" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> sent a report on <strong>{{ target }}</strong> on to its server.{% endblocktranslate %}
     {% endif %}
     {% endwith %}
+    {% if line.report_id and may_open_reports %}<a class="small ms-1" href="{% url 'moderation_report' line.report_id %}">{% blocktranslate with number=line.report_id %}Report #{{ number }}{% endblocktranslate %}</a>{% endif %}
     </p>
     {% if line.changes %}
     <ul class="small text-secondary mb-0 mod-log-changes">

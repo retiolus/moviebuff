@@ -550,6 +550,10 @@ CELERY_BEAT_SCHEDULE = {
         "task": "moderation.tasks.anonymise_old_moderation_log",
         "schedule": crontab(hour=4, minute=53),
     },
+    "age-old-reports": {
+        "task": "moderation.tasks.age_old_reports",
+        "schedule": crontab(hour=5, minute=13),
+    },
     "forget-wrong-codes": {
         "task": "users.tasks.forget_wrong_codes",
         "schedule": crontab(minute=57),

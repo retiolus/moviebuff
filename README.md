@@ -279,13 +279,36 @@ either gave the other on a list do not hold while the block lasts. Both lists ar
 the button that takes each back.
 
 A member can report an account, or one of its posts, from its page or the post's
-menu. The report lands in this server's queue (Django admin › Reports, marked
-resolved by a moderator), and for an account elsewhere a checkbox sends it on to
-that server as a `Flag` — signed by `/actor`, naming the account then the posts,
-carrying what the member wrote but never the member. A `Flag` another server
-sends about one of our accounts or posts, to an account's inbox or the shared
-one, lands in the same queue — and so does one about an answer written to one of
-ours from elsewhere, which Mastodon passes on to the server it answered.
+menu: what is wrong with it (spam, illegal content, a broken rule of this server
+with the rules it breaks, something else), which of the account's latest posts
+show it, and a few words. Anybody, signed in or not, can also send a notice from
+`/about/report/` — the addresses of what they report, why, their name and e-mail
+address unless it shows the sexual abuse of a child, and a statement of good
+faith, as the Digital Services Act asks (art. 16). They land at a private page
+that says it was received and, once decided, what was decided and how to
+contest it; with `EMAIL_HOST` set they are e-mailed both too.
+
+Every report keeps a copy of the account and of the posts it names as they read
+when it was made, whatever they were written for, so a post withdrawn, pruned or
+kept to followers since is still read by the moderators. Reports are answered at
+`/moderation/reports/` by whoever handles them: a queue, open ones oldest first,
+narrowed by origin, category, server or account, closed several at once; on a
+report, its category and rules can change while it is open, notes are kept for
+the other moderators, and closing it asks how it ended — action taken or no
+violation — and may close every other open report on the account. Each step is
+in the moderation log. The copies go six months after a report is closed, who
+sent it and whom it was about three years after.
+
+For an account elsewhere, a checkbox on the member's form, or a moderator once
+later, sends the report on to that server as a `Flag` — signed by `/actor`,
+naming the account then the posts, never the member, nor the category or the
+rules, which no Flag carries. What the member wrote goes with it only when they
+ticked the box themselves; sent on by a moderator, it stays here. Whether that
+server took it is written on the report; one it never took may be sent again. A
+`Flag` another server sends about one of our accounts or posts, to an account's
+inbox or the shared one, lands in the same queue — and so does one about an
+answer written to one of ours from elsewhere, which Mastodon passes on to the
+server it answered.
 
 A moderator can keep a whole server away, its subdomains with it (Django admin ›
 Domain blocks). Suspended, its deliveries are refused with a `403` before

@@ -1,7 +1,7 @@
 """Rules, the About page and its companions: writing them, and reading them."""
 
 from django.template.loader import render_to_string
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -166,7 +166,9 @@ class AboutTests(TestCase):
     def test_the_way_in_lists_what_is_left_to_set_up(self):
         page = self.client.get(reverse("moderation_home"))
 
-        self.assertEqual(page.context["missing"], ["rules", "contact", "host", "terms", "privacy"])
+        self.assertEqual(
+            page.context["missing"], ["rules", "contact", "host", "terms", "privacy", "mail"]
+        )
         rule_create(by=self.root, text="Be kind")
         instance_update(
             by=self.root,
@@ -175,7 +177,8 @@ class AboutTests(TestCase):
             terms="T",
             privacy="P",
         )
-        self.assertEqual(self.client.get(reverse("moderation_home")).context["missing"], [])
+        with override_settings(EMAIL_HOST="smtp.example.org"):
+            self.assertEqual(self.client.get(reverse("moderation_home")).context["missing"], [])
 
     def test_every_page_links_to_the_public_ones(self):
         page = self.client.get(reverse("search"))
