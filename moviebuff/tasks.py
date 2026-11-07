@@ -6,13 +6,22 @@ deliberately not the page's job — a page that fetches is a page that waits on
 TMDB.
 """
 
+import smtplib
+
 from celery import shared_task
 from django.contrib.auth import get_user_model
+from django.core import mail
 from django.core.cache import caches
 from django.core.cache.backends.filebased import FileBasedCache
 from django.core.management import call_command
 
 from moviebuff.calendar_freshness import warm
+from moviebuff.logs import log_evt
+
+# Tries at one message, and the wait before the first retry, doubled after each:
+# a mail server down for maintenance is usually back within the hour.
+MAIL_TRIES = 4
+MAIL_RETRY_AFTER = 5 * 60
 
 
 @shared_task
@@ -60,3 +69,24 @@ def forget_expired_cache_entries() -> int:
         except FileNotFoundError:
             continue
     return removed
+
+
+@shared_task(bind=True, max_retries=MAIL_TRIES - 1, acks_late=True, reject_on_worker_lost=True)
+def send_mail(self, to: str, subject: str, body: str, purpose: str) -> bool:
+    """Hand one message to the operator's mail server; retry while it does not answer.
+
+    An address the server refuses outright is not tried again. The log names
+    the purpose and the failure, never the address.
+    """
+    try:
+        mail.send_mail(subject, body, None, [to])
+    except smtplib.SMTPRecipientsRefused:
+        log_evt("mail.refused", level="WARNING", purpose=purpose)
+        return False
+    except (smtplib.SMTPException, OSError) as exc:
+        if self.request.retries >= self.max_retries:
+            log_evt("mail.failed", level="WARNING", purpose=purpose, error=type(exc).__name__)
+            return False
+        raise self.retry(exc=exc, countdown=MAIL_RETRY_AFTER * 2**self.request.retries) from exc
+    log_evt("mail.sent", purpose=purpose)
+    return True

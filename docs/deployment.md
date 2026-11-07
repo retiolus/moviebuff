@@ -93,6 +93,18 @@ written from an older template still says `FEDI_SIGNED_FETCH_ENABLED=False`:
 remove the line. No account may be called after the server's own domain, which
 is the name its actor answers to in WebFinger.
 
+E-mail is optional. With `EMAIL_HOST` set, the server writes through that mail
+server, out of band from the Celery worker: today the receipt and the answer to
+a notice sent from `/about/report/`. With it empty nothing is sent, the log says
+`mail.not_configured`, and the same words are read at the notice's private link.
+Use port 587 with `EMAIL_USE_TLS=True`, or 465 with `EMAIL_USE_SSL=True` and
+`EMAIL_USE_TLS=False`; the server refuses to start with both on. The sender is
+`DEFAULT_FROM_EMAIL`, by default `noreply@` the host of `ACTIVITYPUB_DOMAIN`:
+give it an address the mail server is allowed to send as, with SPF and DKIM for
+that domain, or messages land in spam. A message the mail server does not take
+is tried four times over about an hour, then dropped with `mail.failed` in the
+log, which never holds the address.
+
 ## 3. Prepare the database and the assets
 
 ```bash

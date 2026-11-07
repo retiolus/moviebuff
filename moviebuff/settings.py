@@ -471,6 +471,23 @@ WEBPUSH_ENABLED = bool(WEBPUSH_PUBLIC_KEY and WEBPUSH_PRIVATE_KEY)
 # A day: what happened yesterday is still worth knowing, last week is not.
 WEBPUSH_TTL = env.int("WEBPUSH_TTL", default=86400)
 
+# E-mail, through the mail server each operator names. Optional: without a host
+# nothing is sent, and whatever would have been e-mailed is still shown where
+# the person can read it, so the server runs as it would anyway.
+EMAIL_HOST = env("EMAIL_HOST", default="")
+EMAIL_PORT = env.int("EMAIL_PORT", default=587)
+EMAIL_HOST_USER = env("EMAIL_HOST_USER", default="")
+EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", default="")
+EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=True)
+EMAIL_USE_SSL = env.bool("EMAIL_USE_SSL", default=False)
+if EMAIL_USE_TLS and EMAIL_USE_SSL:
+    raise ImproperlyConfigured("EMAIL_USE_TLS and EMAIL_USE_SSL cannot both be on")
+# A mail server that does not answer holds a worker, never a page: sending
+# happens out of band, and this bounds how long one try waits.
+EMAIL_TIMEOUT = env.int("EMAIL_TIMEOUT", default=10)
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="") or f"noreply@{parsed_domain.hostname}"
+SERVER_EMAIL = DEFAULT_FROM_EMAIL
+
 # Where the Jellyfin plugin repository is served from: a build artefact, not in
 # git, so it survives an upgrade only if it lives outside a code directory that
 # is replaced on every one. The default is where jellyfin-plugin/package.py

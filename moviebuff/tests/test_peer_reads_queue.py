@@ -51,6 +51,7 @@ STAYS_ON_THE_DEFAULT_QUEUE = {
     "moderation.tasks.anonymise_old_moderation_log",
     "moviebuff.tasks.clear_expired_sessions",
     "moviebuff.tasks.forget_expired_cache_entries",
+    "moviebuff.tasks.send_mail",
     "users.tasks.end_other_sessions_again",
     "users.tasks.expire_unanswered_sign_ups",
     "users.tasks.forget_wrong_codes",
