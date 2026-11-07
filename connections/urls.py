@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views
+from . import unplaced_views, views
 
 urlpatterns = [
     # The kind of server is in the address rather than in the body, so that a
@@ -27,6 +27,23 @@ urlpatterns = [
     # for one and giving up on it are two things a member does.
     path("<int:pk>/bind/", views.connection_bind, name="connection_bind"),
     path("<int:pk>/bind/drop/", views.connection_drop_code, name="connection_drop_code"),
+    path("<int:pk>/unplaced/confirm/", unplaced_views.unplaced_confirm, name="unplaced_confirm"),
+    path(
+        "<int:pk>/unplaced/<int:event_pk>/choose/",
+        unplaced_views.unplaced_choose,
+        name="unplaced_choose",
+    ),
+    path(
+        "<int:pk>/unplaced/<int:event_pk>/name/",
+        unplaced_views.unplaced_name,
+        name="unplaced_name",
+    ),
+    path(
+        "<int:pk>/unplaced/<int:event_pk>/aside/",
+        unplaced_views.unplaced_set_aside,
+        name="unplaced_set_aside",
+    ),
+    path("<int:pk>/links/<int:link_pk>/forget/", unplaced_views.link_forget, name="link_forget"),
     # What a member's own media server calls to spend that code. Anonymous like
     # the hook below and for the same reason — a plugin on somebody's machine has
     # no session here — and its whole authentication is the code in the body.

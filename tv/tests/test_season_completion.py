@@ -8,6 +8,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from fedi.models import FediActivity
+from moviebuff.visibility import Visibility
 from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch
 from tv.selectors import logged_watch
 from tv.services import (
@@ -15,6 +16,7 @@ from tv.services import (
     quick_watch,
     recompute_progress,
     set_watched,
+    tick_episodes,
 )
 
 
@@ -286,3 +288,72 @@ class MovingAViewingBackTests(TestCase):
             quick_watch(self.user, episode)
 
         self.assertGreater(logged_watch(self.season, self.user).watched_date, started)
+
+
+class FillingInTests(TestCase):
+    """What an import and a media server's rating event may and may not touch."""
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_user("alice", password="pwd")
+        self.show = TvShow.objects.create(tmdb_id=1396, title="Grand Blue Dreaming")
+        self.season = TvSeason.objects.create(show=self.show, season_number=1, episode_count=2)
+        self.episodes = [
+            TvEpisode.objects.create(season=self.season, episode_number=n) for n in (1, 2)
+        ]
+
+    def test_a_grade_alone_lands_on_an_episode_which_holds_no_standing(self):
+        tick_episodes(self.user, self.episodes[:1])
+
+        watch = set_watched(self.user, self.episodes[0], rating=4.0, fill_only=True)
+
+        self.assertEqual(watch.rating, 4.0)
+
+    def test_a_count_is_recounted_when_more_ticks_arrive(self):
+        tick_episodes(self.user, self.episodes[:1])
+
+        set_watched(self.user, self.season, episodes_watched=self.episodes, fill_only=True)
+
+        standing = TvProgress.objects.get(user=self.user, season=self.season)
+        self.assertEqual(standing.state, TvProgress.WATCHED)
+        self.assertTrue(standing.derived)
+
+    def test_a_grade_on_a_season_leaves_what_was_typed_on_the_series(self):
+        typed = TvProgress.objects.create(user=self.user, show=self.show, state=TvProgress.WATCHING)
+        tick_episodes(self.user, self.episodes)
+
+        set_watched(self.user, self.season, rating=4.0, fill_only=True)
+
+        typed.refresh_from_db()
+        self.assertFalse(typed.derived)
+        self.assertEqual(typed.state, TvProgress.WATCHING)
+
+    def test_a_grade_on_a_series_leaves_what_was_typed_on_a_season(self):
+        typed = TvProgress.objects.create(
+            user=self.user, season=self.season, state=TvProgress.WATCHING
+        )
+        tick_episodes(self.user, self.episodes)
+
+        set_watched(self.user, self.show, rating=4.0, fill_only=True)
+
+        typed.refresh_from_db()
+        self.assertFalse(typed.derived)
+
+    def test_ticks_report_only_what_they_added(self):
+        self.assertEqual(tick_episodes(self.user, self.episodes[:1]), self.episodes[:1])
+        self.assertEqual(tick_episodes(self.user, self.episodes), self.episodes[1:])
+
+    def test_a_viewing_narrower_than_its_ticks_leaves_what_was_typed_on_the_series(self):
+        typed = TvProgress.objects.create(user=self.user, show=self.show, state=TvProgress.WATCHING)
+        tick_episodes(self.user, self.episodes)
+        TvWatch.objects.create(
+            user=self.user,
+            season=self.season,
+            watched_date=timezone.now(),
+            visibility=Visibility.DIRECT,
+        )
+
+        set_watched(self.user, self.season, episodes_watched=self.episodes, fill_only=True)
+
+        typed.refresh_from_db()
+        self.assertFalse(typed.derived)
+        self.assertEqual(typed.state, TvProgress.WATCHING)

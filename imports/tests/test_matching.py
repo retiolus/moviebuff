@@ -53,6 +53,7 @@ def a_connector(**overrides):
     connector = Mock()
     connector.get_tv_details.return_value = SHOW_DETAILS
     connector.get_tv_season_details.return_value = SEASON_DETAILS
+    connector.get_tv_episode_groups.return_value = []
     connector.get_movie_details.return_value = MOVIE_DETAILS
     connector.search_movie.return_value = []
     connector.search_tv.return_value = []
@@ -513,7 +514,10 @@ class SeasonOfASeriesTests(TestCase):
         self.assertEqual(match.episode_offset, 0)
 
     def test_a_season_tmdb_does_not_hold_is_left_for_the_member_to_settle(self):
-        connector = a_connector(get_tv_season_details=None)
+        connector = a_connector()
+        connector.get_tv_season_details.side_effect = requests.HTTPError(
+            response=Mock(status_code=404)
+        )
 
         match = Matcher(connector=connector).match(
             series_entry("Jujutsu Kaisen", ids={"tmdb": "95479"}, season_number=7)

@@ -664,3 +664,7 @@ def _watch_deleted(sender, instance, origin=None, **kwargs):
 
         session_id, episode_id = instance.session_id, instance.episode_id
         transaction.on_commit(lambda: resettle_after_a_tick_went(session_id, episode_id))
+    elif instance.episode_id:
+        from .services import withdraw_run_emptied_by
+
+        transaction.on_commit(lambda: withdraw_run_emptied_by(instance))

@@ -22,9 +22,17 @@ from django.test import TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
 
 from fedi.models import FediActivity
+from fedi.services.notes import withdraw_note
 from tv import services
 from tv.models import TvEpisode, TvSeason, TvShow, TvWatch, TvWatchSession
-from tv.services import BINGE_WINDOW, leave_watch_session, quick_watch, set_watched
+from tv.services import (
+    BINGE_WINDOW,
+    CORRECTION_WINDOW,
+    leave_watch_session,
+    quick_watch,
+    retract,
+    set_watched,
+)
 from tv.signals import restate_watch_session
 
 
@@ -205,7 +213,9 @@ class WatchSessionTests(TestCase):
 
     def test_an_emptied_run_leaves_the_place_open_again(self):
         quick_watch(self.user, self.e1[0])
-        TvWatch.objects.get(user=self.user, episode=self.e1[0]).delete()
+        with self.captureOnCommitCallbacks(execute=True):
+            TvWatch.objects.get(user=self.user, episode=self.e1[0]).delete()
+        self.assertFalse(TvWatchSession.objects.filter(user=self.user).exists())
 
         quick_watch(self.user, self.e1[1])
 
@@ -320,7 +330,7 @@ class WatchSessionTests(TestCase):
         run = TvWatchSession.objects.get(user=self.user)
         self.assertIsNotNone(run.closed_at)
         self.assertFalse(run.ticks.exists())
-        # The run's note was published; nobody unsays a published sentence.
+        # The episode was watched and still is, so what the run said stays true.
         self.assertFalse(FediActivity.objects.filter(type="Delete").exists())
 
     # --- The picker is a different gesture ---------------------------------
@@ -554,18 +564,126 @@ class TakingAnEpisodeBackReachesThePostTests(TestCase):
         self.assertEqual(said["watchState"], "progress")
         self.assertIn("Watched S01E01–E02 of", said["content"])
 
-    def test_a_run_emptied_by_deletion_goes_without_unsaying_itself(self):
+    def take_back(self, episode):
+        with self.captureOnCommitCallbacks(execute=True):
+            retract(TvWatch.objects.get(user=self.user, episode=episode))
+
+    def test_a_run_taken_back_at_once_takes_its_post_with_it(self):
         quick_watch(self.user, self.episodes[0])
-        published = FediActivity.objects.filter(payload__object__watchState__isnull=False).count()
+        run = TvWatchSession.objects.get(user=self.user)
+        published, note_id = run.activity, run.ap_object_id
+
+        with mock.patch("fedi.services.notes.enqueue_fanout") as fanout:
+            self.take_back(self.episodes[0])
+
+        self.assertFalse(TvWatchSession.objects.filter(user=self.user).exists())
+        published.refresh_from_db()
+        self.assertEqual(published.type, "Delete")
+        self.assertEqual(published.payload["object"], note_id)
+        fanout.assert_called_once_with(published)
+
+    def test_a_run_goes_with_its_last_tick_and_not_before(self):
+        for episode in self.episodes[:2]:
+            quick_watch(self.user, episode)
+        published = TvWatchSession.objects.get(user=self.user).activity
+
+        self.take_back(self.episodes[0])
+        published.refresh_from_db()
+        self.assertNotEqual(published.type, "Delete")
+
+        self.take_back(self.episodes[1])
+        published.refresh_from_db()
+        self.assertEqual(published.type, "Delete")
+
+    def test_the_same_episode_ticked_again_is_a_new_post(self):
+        quick_watch(self.user, self.episodes[0])
+        withdrawn = TvWatchSession.objects.get(user=self.user).ap_object_id
+        self.take_back(self.episodes[0])
+
+        quick_watch(self.user, self.episodes[0])
+
+        run = TvWatchSession.objects.get(user=self.user)
+        self.assertNotEqual(run.ap_object_id, withdrawn)
+        self.assertIsNone(run.activity.deleted_at)
+
+    def test_a_run_past_the_correction_window_keeps_its_post_when_emptied(self):
+        quick_watch(self.user, self.episodes[0])
+        TvWatchSession.objects.filter(user=self.user).update(
+            opened_at=timezone.now() - CORRECTION_WINDOW - timedelta(minutes=1)
+        )
 
         with self.captureOnCommitCallbacks(execute=True):
             TvWatch.objects.filter(user=self.user, episode=self.episodes[0]).delete()
 
         self.assertFalse(TvWatchSession.objects.filter(user=self.user).exists())
-        self.assertEqual(
-            FediActivity.objects.filter(payload__object__watchState__isnull=False).count(),
-            published,
+        self.assertFalse(FediActivity.objects.filter(type="Delete").exists())
+
+    def graded_out_of_its_run(self, episode):
+        """Tick ``episode`` and grade it, which empties the run and leaves its post out."""
+        quick_watch(self.user, episode)
+        watch = TvWatch.objects.get(user=self.user, episode=episode)
+        watch.rating = 4.0
+        watch.save()
+        leave_watch_session(watch)
+        return TvWatchSession.objects.get(user=self.user)
+
+    def test_a_run_emptied_by_a_grade_goes_when_that_viewing_is_taken_back_at_once(self):
+        run = self.graded_out_of_its_run(self.episodes[0])
+        published = run.activity
+
+        self.take_back(self.episodes[0])
+
+        published.refresh_from_db()
+        self.assertEqual(published.type, "Delete")
+        self.assertFalse(TvWatchSession.objects.filter(user=self.user).exists())
+
+    def test_a_run_emptied_by_a_grade_and_past_the_window_keeps_its_post(self):
+        run = self.graded_out_of_its_run(self.episodes[0])
+        TvWatchSession.objects.filter(pk=run.pk).update(
+            opened_at=timezone.now() - CORRECTION_WINDOW - timedelta(minutes=1)
         )
+
+        self.take_back(self.episodes[0])
+
+        run.refresh_from_db()
+        self.assertIsNone(run.activity.deleted_at)
+
+    def test_a_run_keeps_its_post_while_another_viewing_of_the_episode_stands(self):
+        run = self.graded_out_of_its_run(self.episodes[0])
+        rewatch = TvWatch.objects.create(
+            user=self.user,
+            episode=self.episodes[0],
+            watched_date=timezone.now() - timedelta(days=60),
+        )
+
+        with self.captureOnCommitCallbacks(execute=True):
+            rewatch.delete()
+
+        run.refresh_from_db()
+        self.assertIsNone(run.activity.deleted_at)
+
+    def test_an_old_viewing_taken_back_asks_nothing_about_runs(self):
+        old = TvWatch(
+            user=self.user,
+            episode=self.episodes[0],
+            watched_date=timezone.now(),
+            created_at=timezone.now() - CORRECTION_WINDOW - timedelta(minutes=1),
+        )
+
+        with self.assertNumQueries(0):
+            services.withdraw_run_emptied_by(old)
+
+    def test_a_post_its_author_took_down_is_not_withdrawn_twice(self):
+        quick_watch(self.user, self.episodes[0])
+        run = TvWatchSession.objects.get(user=self.user)
+        withdraw_note(self.user, run.activity, run.ap_object_id)
+        run.activity.refresh_from_db()
+        delete_id = run.activity.ap_id
+
+        self.take_back(self.episodes[0])
+
+        run.activity.refresh_from_db()
+        self.assertEqual(run.activity.ap_id, delete_id)
 
 
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")

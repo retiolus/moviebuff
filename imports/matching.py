@@ -52,8 +52,9 @@ from movies.selectors import resolve_movie
 from movies.services import catalogue_movie
 from movies.services import remember_external_id as remember_movie_id
 from tv.models import TvEpisode, TvSeason, TvShow
+from tv.numbering import stretch_at
 from tv.selectors import resolve_subject
-from tv.services import ensure_season, ensure_show
+from tv.services import TmdbUnreachable, ensure_season, ensure_show
 from tv.services import remember_external_id as remember_tv_id
 
 # The number of TMDB search results looked at. Past the first few the ranking has
@@ -171,19 +172,41 @@ class Matcher:
         surer route — it names the season outright, and knows where inside one a
         cour begins. Its answer stands.
 
-        A season TMDB does not hold leaves the series, unticked and with the
-        reason on it, rather than a count landing where it does not belong.
+        A media server's figure is not always TMDB's: see :mod:`tv.numbering`, which
+        says where such a season sits, as a stretch of TMDB's when TMDB files the
+        show as one long one. A season nothing places leaves the series, unticked
+        and with the reason on it, rather than a count landing where it does not
+        belong.
         """
         if entry.season_number is None or found.show is None or found.season is not None:
             return found
-        season = ensure_season(found.show, entry.season_number, connector=self.connector)
-        if season is None:
+        try:
+            stretch = stretch_at(
+                show=found.show,
+                season_number=entry.season_number,
+                episode_numbers=entry.episode_numbers or range(1, entry.episodes_watched + 1),
+                total=entry.episodes_total,
+                connector=self.connector,
+            )
+        except TmdbUnreachable:
+            stretch = None
+        if stretch is None:
             return replace(
                 found,
                 certain=False,
                 note=_("The season this entry covers could not be read from TMDB."),
             )
-        return replace(found, season=season)
+        placed = replace(found, season=stretch.season, episode_offset=stretch.offset)
+        if stretch.certain:
+            return placed
+        return replace(
+            placed,
+            certain=False,
+            note=_(
+                "This season does not hold the same number of episodes on TMDB and in "
+                "your library. Check it is the right one."
+            ),
+        )
 
     # --- 1. An identifier already paired with a title here --------------------
 

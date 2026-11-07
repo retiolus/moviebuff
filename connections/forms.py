@@ -36,6 +36,8 @@ argument, because a task argument is a line in the broker.
 
 from __future__ import annotations
 
+import re
+
 from django import forms
 from django.utils.translation import gettext_lazy as _
 
@@ -250,3 +252,38 @@ class SwitchesForm(forms.Form):
         super().__init__(*args, **kwargs)
         for switch in service.switches:
             self.fields[switch.field] = forms.BooleanField(required=False, label=switch.label)
+
+
+class _PairsField(forms.Field):
+    """An unplaced event and the episode a member says it is, any number of times."""
+
+    widget = forms.MultipleHiddenInput
+    _PAIR = re.compile(r"(\d{1,18}):(\d{1,18})")
+
+    def to_python(self, value):
+        pairs = []
+        for one in value or []:
+            matched = self._PAIR.fullmatch(str(one))
+            if matched is None:
+                raise forms.ValidationError(_("That choice could not be read."))
+            pairs.append((int(matched[1]), int(matched[2])))
+        return pairs
+
+
+class ConfirmEpisodesForm(forms.Form):
+    """What a member confirmed about the episodes their server reported."""
+
+    pair = _PairsField()
+    whole_season = forms.BooleanField(required=False)
+
+
+class NameTitleForm(forms.Form):
+    """The film or series a member picked for something their server reported."""
+
+    tmdb_id = forms.IntegerField(min_value=1, max_value=2_147_483_647)
+
+
+class FindTitleForm(forms.Form):
+    """The words a member looks for a title by."""
+
+    q = forms.CharField(label=_("Title"), max_length=200, strip=True)

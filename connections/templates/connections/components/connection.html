@@ -221,18 +221,7 @@ needs a dashboard most members cannot open.{% endcomment %}
 {% endif %}
 {% endif %}
 
-{% if row.unresolved_events %}
-<h3 class="h6 border-top pt-3 mt-4">{% translate "Arrived, and nowhere to put it" %}</h3>
-<p class="small text-body-secondary">{% translate "Nothing in this catalogue matched. A file named unusually on your server is the usual reason." %}</p>
-<ul class="list-unstyled small">
-  {% for event in row.unresolved_events %}
-  <li class="border-bottom py-2">
-    <span class="d-block">{{ event.summary|default:unnamed_event }}</span>
-    <span class="text-body-secondary">{% if event.outcome %}{{ event.outcome }} · {% endif %}{{ event.created_at|date:"DATETIME_FORMAT" }}</span>
-  </li>
-  {% endfor %}
-</ul>
-{% endif %}
+{% include "connections/components/unplaced.html" %}
 
 {% if row.recent_events %}
 <h3 class="h6 border-top pt-3 mt-4">{% translate "Lately" %}</h3>

@@ -36,6 +36,9 @@ STAYS_ON_THE_DEFAULT_QUEUE = {
     "fedi.tasks.deliver_farewell",
     "fedi.tasks.sweep_farewells",
     # A member's own media server, or TMDB, or the member's push service.
+    "connections.tasks.cross_waiting",
+    "connections.tasks.name_title",
+    "connections.tasks.open_season",
     "connections.tasks.process_event",
     "connections.tasks.pull_library",
     "imports.tasks.scan_import",

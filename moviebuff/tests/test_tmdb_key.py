@@ -47,6 +47,8 @@ READS = {
     "get_tv_details": (1,),
     "get_tv_season_details": (1, 1),
     "get_tv_episode_details": (1, 1, 1),
+    "get_tv_episode_groups": (1,),
+    "get_tv_episode_group": ("group",),
 }
 
 

@@ -43,11 +43,11 @@ from tv.models import PROVIDER_IMDB as SHOW_IMDB
 from tv.models import PROVIDER_TMDB as SHOW_TMDB
 from tv.models import PROVIDER_TVDB as SHOW_TVDB
 from tv.models import TvEpisode, TvShow, TvWatch, subject_field
+from tv.numbering import episode_at
 from tv.selectors import logged_watch, resolve_subject
 from tv.services import (
     clear_progress,
     clear_ticks_from,
-    ensure_episode,
     ensure_show,
     quick_watch,
     recompute_progress,
@@ -131,12 +131,15 @@ def _episode(watch):
     numbers an episode in whichever catalogue happened to scan it, in an id space
     of its own; the same figure read as a series id would land on an unrelated
     show. The series is the one identity both sides agree on, and the numbers
-    beside it are what this catalogue already resolves an episode by.
+    beside it are what this catalogue already resolves an episode by, in whichever
+    of the two numberings they turn out to be — see :mod:`tv.numbering`.
     """
     show = _series(watch.series_ids)
     if show is None or watch.season_number is None or watch.episode_number is None:
         return None
-    return ensure_episode(show, watch.season_number, watch.episode_number)
+    return episode_at(
+        show=show, season_number=watch.season_number, episode_number=watch.episode_number
+    )
 
 
 def _number(value) -> int | None:
@@ -181,11 +184,11 @@ def _reference(watch, stamped) -> str:
 
 def _log(user, subject, watch, stamped):
     if isinstance(subject, Movie):
-        return _log_film(user, subject, watch, stamped)
+        return log_film(user, subject, watch, stamped)
     return _log_subject(user, subject, watch, stamped)
 
 
-def _log_film(user, movie, watch, stamped):
+def log_film(user, movie, watch, stamped, *, visibility=None):
     """Write the viewing, and let the constraint answer for an event seen before."""
     reference = _reference(watch, stamped)
     try:
@@ -197,7 +200,7 @@ def _log_film(user, movie, watch, stamped):
                 rating=watch.rating,
                 source=SOURCE_JELLYFIN,
                 source_ref=reference,
-                visibility=default_for(user),
+                visibility=visibility or default_for(user),
             )
     except IntegrityError:
         # The database has answered: something of ours already carries this name.

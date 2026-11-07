@@ -29,6 +29,7 @@ from django.db import transaction
 from django.db.models import Count
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import ngettext
 
 from connectors.tmdb_connector import TMDbConnector
 from fedi.backfill import backfilling
@@ -41,10 +42,12 @@ from movies.models import Watched, Watchlist
 from movies.selectors import logged_entry
 from movies.services import catalogue_movie
 from movies.utils import tmdb_poster_url
-from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatchlist
+from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch, TvWatchlist
 from tv.services import (
     ensure_season,
     ensure_show,
+    last_episode_seen,
+    released_episodes_under,
     set_progress,
     set_watched,
     set_watchlist,
@@ -450,16 +453,11 @@ def _claim(entry, item, source_key):
 
 def _write_tv(user, item, subject):
     if item.shelf == WATCHED:
-        set_watched(
-            user,
-            subject,
-            episodes_watched=_watched_under(subject, item),
-            watched_date=_moment(item.watched_date),
-            rating=item.rating,
-            review=(item.review or "")[:TV_REVIEW_LIMIT],
-            fill_only=True,
-        )
-        return _("Logged as watched.")
+        return _write_watched(user, item, subject)
+    # A media server's season short of played through claims no shelf, and says how
+    # far it got. Same writing: what counts is what ends up seen of TMDB's season.
+    if not item.shelf and item.episodes_watched and isinstance(subject, TvSeason):
+        return _write_watched(user, item, subject)
     if item.shelf not in (WATCHLIST, WATCHING, DROPPED):
         return ""
 
@@ -470,14 +468,74 @@ def _write_tv(user, item, subject):
         # so the progress reads what happened rather than nothing at all.
         seen = _watched_under(subject, item)
         if seen:
-            tick_episodes(user, seen, _moment(item.watched_date))
-            done.append(_("Ticked off %(count)s episodes.") % {"count": len(seen)})
+            ticked = tick_episodes(user, seen, _moment(item.watched_date))
+            if ticked:
+                done.append(_ticked_off(len(ticked)))
     # A standing the member set by hand is theirs. A list saying "dropped" about
     # a series they have since marked watched does not get to move it. An episode
     # holds neither standing, so a row naming one leaves only its tick behind.
     if not isinstance(subject, TvEpisode) and _put_on_shelf(user, subject, item.shelf):
         done.insert(0, _("Put on your shelf."))
     return " ".join(str(line) for line in done)
+
+
+def _write_watched(user, item, subject):
+    """Write a row saying these were watched: a viewing, if it is about all of it."""
+    seen = _watched_under(subject, item)
+    watched_date = _moment(item.watched_date)
+    if isinstance(subject, TvSeason):
+        if not seen and (item.episode_numbers or item.episode_offset or not item.shelf):
+            # It named episodes this season does not hold, or only said how far it got,
+            # which is not the same as saying it was watched: set_watched would read
+            # nothing to tick as taking their word for the whole season.
+            return ""
+        if seen:
+            ticked = tick_episodes(user, seen, watched_date)
+            if _finished(user, subject):
+                # The viewing speaks for all of it, whichever row got here last.
+                seen = list(subject.episodes.filter(pk__in=_ticks_in(user, subject)))
+                watched_date = last_episode_seen(user, subject)
+            elif item.rating is None and not item.review:
+                # Watched all of itself is not all of a season TMDB files several of a
+                # source's under, and the note a viewing raises would say "Season 1" to
+                # everybody. So it stays ticks, unless it has a grade or a review to
+                # put somewhere, until the row that leaves nothing unseen.
+                return _ticked_off(len(ticked)) if ticked else ""
+    set_watched(
+        user,
+        subject,
+        episodes_watched=seen,
+        watched_date=watched_date,
+        rating=item.rating,
+        review=(item.review or "")[:TV_REVIEW_LIMIT],
+        fill_only=True,
+    )
+    return _("Logged as watched.")
+
+
+def _finished(user, season) -> bool:
+    """Whether a member has seen everything of a season that has come out.
+
+    An episode numbered 0 is out of the run a source counts from one, as a special is.
+    """
+    if season.episode_count > season.episodes.count():
+        return False
+    aired = {
+        episode.pk for episode in released_episodes_under(season) if episode.episode_number > 0
+    }
+    return bool(aired) and not aired - set(_ticks_in(user, season))
+
+
+def _ticks_in(user, season):
+    return TvWatch.objects.filter(user=user, episode__season=season).values_list(
+        "episode_id", flat=True
+    )
+
+
+def _ticked_off(count) -> str:
+    return ngettext("Ticked off %(count)s episode.", "Ticked off %(count)s episodes.", count) % {
+        "count": count
+    }
 
 
 def _put_on_shelf(user, subject, shelf) -> bool:
@@ -511,10 +569,11 @@ def _watched_under(subject, item):
     Named ones where the source named them, and the first so many otherwise. Only
     a season can be answered by name — the numbers a source hands over are the
     season's own, and the same figures under a series would name one episode in
-    every season of it.
+    every season of it. They count from where the row starts inside the season.
     """
     if item.episode_numbers and isinstance(subject, TvSeason):
-        window = subject.episodes.filter(episode_number__in=item.episode_numbers)
+        numbers = [number + item.episode_offset for number in item.episode_numbers]
+        window = subject.episodes.filter(episode_number__in=numbers)
         return list(window.order_by("episode_number"))
     return _episodes_under(subject, item.episodes_watched, item.episode_offset)
 
