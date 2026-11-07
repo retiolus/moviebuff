@@ -7,6 +7,7 @@ from fedi.services.movies import ensure_movie_from_note
 
 # A movie this instance has never seen, as TMDB describes it.
 TMDB_PAYLOAD = {
+    "id": 9323,
     "title": "Ghost in the Shell",
     "overview": "In the year 2029, the barriers of our world have been broken down.",
     "release_date": "1995-11-18",
@@ -29,7 +30,7 @@ class EnsureMovieFromNoteTests(TestCase):
     def test_release_date_comes_from_tmdb_rather_than_today(self, connector_cls):
         connector_cls.return_value.get_movie_details.return_value = TMDB_PAYLOAD
 
-        movie = ensure_movie_from_note(NOTE)
+        movie = ensure_movie_from_note(NOTE, allow_fetch=True)
 
         self.assertEqual(movie.release_date, date(1995, 11, 18))
 
@@ -40,6 +41,6 @@ class EnsureMovieFromNoteTests(TestCase):
             "release_date": "",
         }
 
-        movie = ensure_movie_from_note(NOTE)
+        movie = ensure_movie_from_note(NOTE, allow_fetch=True)
 
         self.assertIsNone(movie.release_date)

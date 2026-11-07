@@ -28,10 +28,12 @@ from fedi.cards import local_author, note_movie, remote_author
 from fedi.models import FediActor, FediReply
 from fedi.services.blocks import kept_from
 from fedi.services.domains import is_suspended, unheard_by
+from fedi.services.pieces import list_envelope_in
 from fedi.services.profiles import icon_url
 from fedi.services.replies import local_note_activity
 from fedi.services.tv import tv_reference
 from fedi.utils import same_actor
+from fedi.utils_remote import account_name
 from moviebuff.logs import log_evt
 
 from .models import GROUP_WINDOW_HOURS, Notification
@@ -86,12 +88,17 @@ def remote_brief(document: dict) -> dict:
     # and one that writes a number where a name goes must not be able to stop
     # an inbox worker part-way through a delivery.
     actor_id = _text(document.get("id"))
-    username = _text(document.get("preferredUsername"))
+    name = _text(document.get("name"), limit=255) or _text(
+        document.get("preferredUsername"), limit=255
+    )
     return {
+        # An account whose name no address here can hold has no handle and no page,
+        # and the line about it still says who it was.
+        "name": name,
         **remote_author(
             actor_id,
-            username,
-            display_name=_text(document.get("name"), limit=255) or username,
+            _text(account_name(document)),
+            display_name=name,
             avatar=icon_url(document),
         ),
         "actor_id": actor_id,
@@ -131,11 +138,16 @@ def subject_of(obj: dict) -> tuple[str, str]:
     Read off the note's own ``tag``, which every entry this server publishes
     carries, so naming what was liked never turns into a catalogue lookup — and
     never into a fetch, since a like is put on a post from inside a request.
+
+    A post carrying a list is named by the list rather than by a piece of its sentence.
     """
     obj = obj if isinstance(obj, dict) else {}
     name, _ = note_movie(obj)
     if not name:
         _, name = tv_reference(obj)
+    if not name:
+        listed_as = list_envelope_in(obj).get("name")
+        name = listed_as if isinstance(listed_as, str) else ""
     if not name:
         name = excerpt(obj.get("content"))
     return name[:200], (obj.get("id") or "")

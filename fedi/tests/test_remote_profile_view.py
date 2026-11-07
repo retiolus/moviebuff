@@ -5,10 +5,10 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from fedi.models import FediRemoteActivity, FediRemoteActor
+from fedi.models import FediRemoteActivity, FediRemoteActor, FediReply
 from fedi.tests.fakes import resolving_publicly
 from fedi.utils import checked_addresses
-from movies.models import Movie
+from movies.models import Movie, MovieAlias
 
 ACTOR_ID = "https://remote.example/actors/bob"
 
@@ -82,6 +82,32 @@ class RemoteProfileViewTests(TestCase):
         with resolving_publicly():
             self.assertNotEqual(checked_addresses("https://fine.example/users/bob"), [])
             self.assertEqual(checked_addresses("https://bad.example\\@fine.example/users/bob"), [])
+
+    def test_drawing_an_answer_pairs_no_address_with_a_film(self):
+        godfather = "https://neodb.social/movie/the-godfather"
+        FediReply.objects.create(
+            ap_id="https://neodb.social/@bob@remote.example/posts/1/",
+            parent_note_id="https://example.com/notes/1",
+            author_actor_id=self.actor_id,
+            published=timezone.now(),
+            raw={
+                "id": "https://neodb.social/@bob@remote.example/posts/1/",
+                "type": "Note",
+                "attributedTo": self.actor_id,
+                "to": ["https://www.w3.org/ns/activitystreams#Public"],
+                "movie": {
+                    "tmdb_id": self.seen.tmdb_id,
+                    "external_resources": [{"url": "https://trakt.tv/movies/the-godfather"}],
+                },
+                "tag": [{"type": "Movie", "href": godfather, "name": "The Godfather"}],
+            },
+        )
+
+        page = self.client.get(reverse("remote_profile", args=["remote.example", "bob"]))
+
+        self.assertEqual(page.status_code, 200)
+        self.assertFalse(MovieAlias.objects.filter(url=godfather).exists())
+        self.assertFalse(self.seen.external_ids.exists())
 
     def test_remote_profile_tabs(self):
         url = reverse("remote_profile", args=["remote.example", "bob"])
@@ -235,4 +261,43 @@ class RemoteProfileViewTests(TestCase):
             resp = self.client.get(reverse("remote_profile", args=["remote.example", "bob"]))
         self.assertTrue(resp.context["never_synced"])
         self.assertContains(resp, "Fetching this account")
+        self.assertEqual(queued.call_args.args[1], self.actor_id)
+
+    @override_settings(FEDI_DISCOVER_RATELIMIT=1)
+    @patch("fedi.views.discover_actor")
+    def test_a_visitor_not_signed_in_discovers_accounts_within_a_budget(self, mock_discover):
+        FediRemoteActivity.objects.all().delete()
+        FediRemoteActor.objects.all().delete()
+        mock_discover.side_effect = [
+            discovered(),
+            ("https://remote.example/actors/carol", {"id": "x"}, "Carol", ""),
+        ]
+
+        with patch("fedi.views._queue") as queued:
+            first = self.client.get(reverse("remote_profile", args=["remote.example", "bob"]))
+            second = self.client.get(reverse("remote_profile", args=["remote.example", "carol"]))
+
+        self.assertEqual((first.status_code, second.status_code), (200, 429))
+        self.assertContains(second, "try again in an hour", status_code=429)
+        self.assertEqual(mock_discover.call_count, 1)
+        self.assertEqual(queued.call_count, 1)
+
+    @override_settings(FEDI_DISCOVER_RATELIMIT=0)
+    def test_a_visitor_not_signed_in_past_the_budget_has_no_outbox_walked(self):
+        FediRemoteActor.objects.filter(pk=self.remote_actor.pk).update(last_synced_at=None)
+
+        with patch("fedi.views._queue") as queued:
+            page = self.client.get(reverse("remote_profile", args=["remote.example", "bob"]))
+
+        self.assertEqual(page.status_code, 200)
+        queued.assert_not_called()
+
+    @override_settings(FEDI_DISCOVER_RATELIMIT=0)
+    def test_a_member_has_an_outbox_walked_whatever_the_budget(self):
+        FediRemoteActor.objects.filter(pk=self.remote_actor.pk).update(last_synced_at=None)
+        self.client.force_login(get_user_model().objects.create_user(username="alice"))
+
+        with patch("fedi.views._queue") as queued:
+            self.client.get(reverse("remote_profile", args=["remote.example", "bob"]))
+
         self.assertEqual(queued.call_args.args[1], self.actor_id)

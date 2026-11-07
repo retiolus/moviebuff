@@ -42,10 +42,16 @@ WATCHLIST = "watchlist"
 # A list somebody made, read with the same controls as a shelf. Not a tab of a
 # profile, so nothing about it is kept in a ``tab`` of the address.
 LIST = "list"
+# A peer's list, read here off the post that carries it. It says nothing of when
+# a title was put on it, so it cannot be read by that.
+REMOTE_LIST = "remote_list"
 PROFILE_SHELVES = (WATCHED, WATCHING, WATCHLIST)
 
 # How many posters a screenful of shelf is, wherever the shelf is drawn.
 POSTERS_PER_PAGE = 12
+# Rows, not posters: a row is a line tall, and a list read in order is read
+# best without being cut every dozen entries — whichever server the list is on.
+LIST_ROWS_PER_PAGE = 100
 
 # What a shelf can be read by. The first is the shelf's own order, and is named
 # after the shelf rather than after itself: what "recent" means to a list of
@@ -144,16 +150,18 @@ def _offered(shelf, *, signed_in=False):
     """
     if shelf == WATCHLIST:
         return (RECENT, TITLE, RELEASED, TMDB_RATING, LENGTH)
+    mine = (RATING, SEEN) if signed_in else ()
     if shelf == LIST:
-        mine = (RATING, SEEN) if signed_in else ()
         return (POSITION, RECENT, TITLE, RELEASED, *mine, TMDB_RATING, LENGTH)
+    if shelf == REMOTE_LIST:
+        return (POSITION, TITLE, RELEASED, *mine, TMDB_RATING, LENGTH)
     return (RECENT, TITLE, RELEASED, RATING, TMDB_RATING, LENGTH)
 
 
 def _label(shelf, key):
     if key == RECENT:
         return _SHELF_ORDER_LABELS[shelf]
-    if shelf == LIST and key in _LIST_LABELS:
+    if shelf in (LIST, REMOTE_LIST) and key in _LIST_LABELS:
         return _LIST_LABELS[key]
     return _LABELS[key]
 
@@ -255,6 +263,7 @@ def read_shelf(request, shelf, cards):
     if how["genre"] not in how["genres"]:
         how["genre"] = ""
     how["narrowed"] = bool(how["decade"] or how["genre"])
+    how["asked"] = any(request.GET.get(key) for key in ("sort", "order", "decade", "genre"))
     return arrange(_narrow(cards, how), how), how
 
 
@@ -324,6 +333,28 @@ def show_length(show, episodes):
     if not show.episode_runtime or not episodes:
         return None
     return show.episode_runtime * episodes
+
+
+def what_the_reader_made_of(reader, movie_ids, show_ids) -> tuple[dict, dict]:
+    """Map each title to when ``reader`` last saw it, and to the grade they gave it.
+
+    Keyed ``(kind, id)`` as a card's kind spells it. A list is somebody else's
+    choice of things, here or on another server, and these are what the reader
+    brings to it.
+    """
+    seen, graded = {}, {}
+    if not reader.is_authenticated:
+        return seen, graded
+    for viewing in watched_movies(reader).filter(movie_id__in=movie_ids):
+        seen[("movie", viewing.movie_id)] = viewing.watched_date
+        graded[("movie", viewing.movie_id)] = viewing.rating
+    wanted = set(show_ids)
+    for show, when in (*watched_shows(reader), *watching_shows(reader)):
+        if show.id in wanted:
+            seen[("tv", show.id)] = when
+    for show_id, grade in member_ratings(reader, show_ids).items():
+        graded[("tv", show_id)] = grade
+    return seen, graded
 
 
 def _newest_first(cards):

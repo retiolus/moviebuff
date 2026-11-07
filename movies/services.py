@@ -18,7 +18,7 @@ from django.dispatch import Signal
 
 from connections import browse
 from connectors.tmdb_connector import TMDbConnector
-from fedi.models import FediRemoteActivity, FediRemoteReview
+from fedi.models import FediRemoteActivity, FediRemoteListItem, FediRemoteReview
 from fedi.utils_remote import local_movie_url
 from moviebuff.catalogue_language import translations_from
 from moviebuff.catalogues import SOURCE_PEER, outranks
@@ -150,6 +150,7 @@ ENTRIES_NAMING_A_MOVIE = (
     MovieExternalId,
     FediRemoteActivity,
     FediRemoteReview,
+    FediRemoteListItem,
 )
 
 

@@ -2,7 +2,7 @@ import json
 import random
 import time
 import uuid
-from datetime import timedelta
+from datetime import datetime, timedelta
 from types import SimpleNamespace
 from typing import Literal
 from urllib.parse import urlparse
@@ -20,6 +20,7 @@ from notifications import services as notify
 from users.models import get_or_create_profile
 
 from .audience import carrying_addressing
+from .cards import LIST
 from .keys import remember_key
 from .models import (
     FediActivity,
@@ -30,6 +31,9 @@ from .models import (
     FediFollowing,
     FediInboxActivity,
     FediInstanceActor,
+    FediReach,
+    FediRemoteState,
+    server_of,
 )
 from .services.blocks import kept_apart, lift_block, record_block
 from .services.boosts import forget_boost, ingest_boost
@@ -43,6 +47,8 @@ from .services.profiles import (
     forget_remote_actor,
     names_the_actor,
 )
+from .services.remote_list_reading import claim_due, claimed_until, read_remote_list
+from .services.remote_lists import READ_TIME_LIMIT
 from .services.remote_sync import delivered_blind, forget_remote_object, record_remote_activity
 from .services.replies import forget_reply, ingest_reply
 from .services.reports import take_report
@@ -53,6 +59,7 @@ from .utils import (
     HttpSignatureError,
     ap_actor,
     fetch_actor,
+    holds,
     inbox_for,
     post_activity,
     post_as_it_was_signed,
@@ -85,6 +92,11 @@ MAX_BACKOFF_S = 30 * 60
 # enough, and the delivery that was in flight is the one nobody hears about.
 KILLED_MEANS_UNDONE = {"acks_late": True, "reject_on_worker_lost": True}
 
+# Well past what the bounded reads and the one delivery of a send can take: what
+# is left to stop is a hang nothing here bounds. Unlike a lost worker, a task past
+# its limit is acknowledged, so it does not come back to hold the next worker.
+SEND_TIME_LIMIT = 5 * 60
+
 # How long a farewell is worth retrying. It carries headers signed once, with a
 # ``Date`` a peer checks and refuses when it is too far in the past, and there is
 # no key left to sign fresh ones with — the account it belonged to is what the
@@ -102,6 +114,11 @@ def _choose_target(f: FediFollower) -> str:
 
 # What is still sent to an account that is not, or no longer, a follower.
 ANSWERS_AND_WITHDRAWALS = frozenset({"Accept", "Reject", *WITHDRAWALS})
+
+
+def _publishes(actor) -> bool:
+    """Whether what ``actor``'s member does may leave this server at all."""
+    return bool(settings.ACTIVITYPUB_ENABLED and get_or_create_profile(actor.user).fedi_enabled)
 
 
 def _calc_backoff(retry_count: int) -> int:
@@ -581,6 +598,12 @@ def process_inbox_activity(self, inbox_activity_id):
                 # are entitled to take down.
                 notify.forget_event(obj_id or "", by=remote_actor_id or "")
                 notify.forget_post(obj_id or "", by=remote_actor_id or "")
+                # The post itself goes whether or not anybody here still
+                # follows its author: one read off an outbox, or kept while a
+                # follow held, is still theirs to withdraw, and everything
+                # this takes down is narrowed to what the sender wrote. An
+                # answer is both a line in a thread and a post in the feed.
+                forget_remote_object(remote_actor_id or "", obj_id or "")
 
             # Somebody talking to a member from a server nobody here follows.
             # None of the note is kept — see fedi.services.mentions for why.
@@ -599,15 +622,8 @@ def process_inbox_activity(self, inbox_activity_id):
                     remote_actor_id=remote_actor_id, state=FediFollowing.ACCEPTED
                 ).exists()
             )
-            if followed:
-                # A Delete has two things to take down and ``answered`` accounts
-                # for one of them: an answer a followed account withdraws is a
-                # line in a thread *and* a post in the feed, and taking back the
-                # first used to leave the second standing for good.
-                if activity_type == "Delete":
-                    forget_remote_object(remote_actor_id, obj_id or "")
-                elif activity_type in ("Create", "Update") and not answered:
-                    record_remote_activity(remote_actor_id, activity)
+            if followed and activity_type in ("Create", "Update") and not answered:
+                record_remote_activity(remote_actor_id, activity)
             rec.status = FediInboxActivity.PROCESSED
             rec.last_error = ""
             rec.save(update_fields=["status", "last_error"])
@@ -652,7 +668,7 @@ def process_inbox_activity(self, inbox_activity_id):
         raise self.retry(exc=exc, countdown=next_backoff_s) from exc
 
 
-@shared_task(bind=True, max_retries=MAX_RETRY, **KILLED_MEANS_UNDONE)
+@shared_task(bind=True, max_retries=MAX_RETRY, time_limit=SEND_TIME_LIMIT, **KILLED_MEANS_UNDONE)
 def deliver_activity(self, activity_id, follower_id, delivery_id=None, first_sight=False):
     """Deliver the activity to one follower, and write down how it went.
 
@@ -667,6 +683,10 @@ def deliver_activity(self, activity_id, follower_id, delivery_id=None, first_sig
     pair, the result of each send went onto the first of the pile while the row
     the fanout had just written stayed ``queued`` for good. The post was
     delivered; the books said it never left.
+
+    ``first_sight`` is not read: whether the follower's server holds the post
+    decides the verb, for a catch-up as for an edit. It stays in the signature
+    so that a send queued with it still runs.
     """
     log_evt("delivery.start", activity_id=activity_id, follower_id=follower_id)
     try:
@@ -688,6 +708,15 @@ def deliver_activity(self, activity_id, follower_id, delivery_id=None, first_sig
             d.last_error = "Withdrawn before it was sent"
             d.save(update_fields=["status", "last_error"])
             log_evt("delivery.skip.withdrawn", follower_id=fol.id, activity_id=act.id)
+            return False
+        # The settings page promises that nothing leaves while the switch is
+        # off, and a send queued before it was turned off, or by a catch-up,
+        # would break that promise from the broker.
+        if act.type not in ANSWERS_AND_WITHDRAWALS and not _publishes(act.actor):
+            d.status = FediDelivery.FAILED
+            d.last_error = "Federation is off for its author"
+            d.save(update_fields=["status", "last_error"])
+            log_evt("delivery.skip.federation_off", follower_id=fol.id, activity_id=act.id)
             return False
         # Likewise a follower the member removed, or never let in: what was
         # queued for them before goes nowhere. The answer to their Follow is
@@ -737,7 +766,11 @@ def deliver_activity(self, activity_id, follower_id, delivery_id=None, first_sig
                 timeout_s=10,
             )
         start = time.monotonic()
-        payload = as_first_sight(act.payload) if first_sight else act.payload
+        # Read here, not at the fanout: a retry left in the broker sends the
+        # post as it stands now, which may already be an edit, to a follower
+        # who may still have no copy to apply it to.
+        unseen = not holds(act, fol.remote_actor_id)
+        payload = as_first_sight(act.payload) if unseen else act.payload
         resp = post_activity(act.actor, target, payload)
         elapsed_ms = int((time.monotonic() - start) * 1000)
         ok = bool(resp and 200 <= resp.status_code < 300)
@@ -748,6 +781,7 @@ def deliver_activity(self, activity_id, follower_id, delivery_id=None, first_sig
             fol.last_http_status = d.last_http_status
             fol.save(update_fields=["last_http_status"])
             d.save(update_fields=["status", "last_http_status", "last_error"])
+            FediReach.objects.get_or_create(activity=act, server=server_of(fol.remote_actor_id))
             if act.type == "Accept":
                 log_evt(
                     "accept.send.result",
@@ -817,7 +851,7 @@ def deliver_activity(self, activity_id, follower_id, delivery_id=None, first_sig
         return False
 
 
-@shared_task(bind=True, max_retries=MAX_RETRY, **KILLED_MEANS_UNDONE)
+@shared_task(bind=True, max_retries=MAX_RETRY, time_limit=SEND_TIME_LIMIT, **KILLED_MEANS_UNDONE)
 def send_follow(self, following_id):
     """Deliver a recorded ``Follow`` to its target inbox (ActivityPub §7.1).
 
@@ -908,7 +942,7 @@ def _fail_follow(following, trouble):
     return False
 
 
-@shared_task(bind=True, max_retries=MAX_RETRY, **KILLED_MEANS_UNDONE)
+@shared_task(bind=True, max_retries=MAX_RETRY, time_limit=SEND_TIME_LIMIT, **KILLED_MEANS_UNDONE)
 def send_undo_follow(self, actor_id, target_actor_id, follow_ap_id):
     """Deliver an ``Undo`` of a ``Follow`` (ActivityPub §6.10, §7.12).
 
@@ -955,7 +989,7 @@ def send_undo_follow(self, actor_id, target_actor_id, follow_ap_id):
     raise self.retry(countdown=_calc_backoff(self.request.retries + 1))
 
 
-@shared_task(bind=True, max_retries=MAX_RETRY, **KILLED_MEANS_UNDONE)
+@shared_task(bind=True, max_retries=MAX_RETRY, time_limit=SEND_TIME_LIMIT, **KILLED_MEANS_UNDONE)
 def send_to_actor(self, actor_id, target_actor_id, payload):
     """Deliver one activity to one account's inbox, retrying with backoff.
 
@@ -1012,9 +1046,14 @@ def send_to_actor(self, actor_id, target_actor_id, payload):
 # stretch the sync reads this is far more history than any real account has; it
 # is here so that an outbox paging without end costs a bounded amount of work.
 MAX_SYNC_CHAIN = 25
+# What one task reading a peer may hold its worker for, past every read's own
+# bound: a server answering each page just inside it would otherwise hold one for
+# half an hour a stretch.
+OUTBOX_STRETCH_TIME_LIMIT = 10 * 60
+POST_READ_TIME_LIMIT = 5 * 60
 
 
-@shared_task(bind=True, max_retries=2, **KILLED_MEANS_UNDONE)
+@shared_task(bind=True, max_retries=2, time_limit=OUTBOX_STRETCH_TIME_LIMIT, **KILLED_MEANS_UNDONE)
 def sync_remote_actor_task(self, actor_id, depth=0):
     """Refresh a remote actor and backfill its outbox out of band.
 
@@ -1027,7 +1066,10 @@ def sync_remote_actor_task(self, actor_id, depth=0):
 
     result = sync_remote_actor(actor_id)
     if result.get("more") and depth < MAX_SYNC_CHAIN:
-        _queue(sync_remote_actor_task, actor_id, depth + 1)
+        if "retry_in" in result:
+            _queue_after(result["retry_in"], sync_remote_actor_task, actor_id, depth + 1)
+        else:
+            _queue(sync_remote_actor_task, actor_id, depth + 1)
     return result
 
 
@@ -1036,9 +1078,12 @@ def sync_remote_actor_task(self, actor_id, depth=0):
 # belongs here rather than on the page: a note with hundreds of answers costs a
 # bounded amount of other servers' bandwidth however often it is opened.
 REFRESH_SWEEP_LIMIT = getattr(settings, "FEDI_REFRESH_SWEEP_LIMIT", 50)
+# A backstop under a sweep that every read already bounds (half a minute each,
+# see fedi.services.refresher._http_get_ap): no peer holds a worker past it.
+REFRESH_TIME_LIMIT = 30 * 60
 
 
-@shared_task(bind=True, max_retries=2, **KILLED_MEANS_UNDONE)
+@shared_task(bind=True, max_retries=2, time_limit=REFRESH_TIME_LIMIT, **KILLED_MEANS_UNDONE)
 def refresh_due_remotes(self, limit: int = REFRESH_SWEEP_LIMIT):
     """Read again the remote things that have fallen due.
 
@@ -1055,23 +1100,71 @@ def refresh_due_remotes(self, limit: int = REFRESH_SWEEP_LIMIT):
     return refresh_remote_batch(limit=limit)
 
 
-@shared_task(bind=True, max_retries=2, **KILLED_MEANS_UNDONE)
-def fetch_answered_note_task(self, note_id, height=1):
+@shared_task(bind=True, max_retries=2, time_limit=REFRESH_TIME_LIMIT, **KILLED_MEANS_UNDONE)
+def refresh_remote_states(self, state_ids):
+    """Read again exactly the remote rows somebody asked about.
+
+    The sweep reads whatever has been due longest, so a row pressed for by
+    hand could sit behind a backlog of others; this reads the ones named. Those
+    their host's budget turns away are asked for again once it has room, since
+    nothing else would come back for them before some page set off a sweep.
+    """
+    from fedi.services.refresher import refresh_states
+
+    states = list(FediRemoteState.objects.filter(pk__in=state_ids).order_by("pk"))
+    result = refresh_states(states)
+    if result["throttled_ids"]:
+        try:
+            refresh_remote_states.apply_async(
+                args=[result["throttled_ids"]], countdown=result["retry_in"]
+            )
+        except Exception as exc:  # pragma: no cover - broker outage
+            log_evt("task.enqueue.failed", task=refresh_remote_states.name, error=str(exc))
+    return result
+
+
+@shared_task(
+    bind=True, max_retries=MAX_RETRY, time_limit=POST_READ_TIME_LIMIT, **KILLED_MEANS_UNDONE
+)
+def file_held_entry_task(self, remote_actor_id, note_id):
+    """File a peer's entry that arrived while nobody could answer for its title.
+
+    Tried again with a delivery's backoff, a little over an hour in all: an
+    outage longer than that leaves the entry to its next edit, or to
+    ``backfill_remote_reviews --fetch``.
+    """
+    from fedi.services.movies import TITLE_UNANSWERED
+    from fedi.services.remote_sync import file_held_entry, held_entry_settled
+
+    try:
+        filed = file_held_entry(remote_actor_id, note_id)
+    except TITLE_UNANSWERED as exc:
+        if self.request.retries < MAX_RETRY:
+            raise self.retry(exc=exc, countdown=_calc_backoff(self.request.retries + 1)) from exc
+        log_evt("remote.entry.unfiled", remote_actor=remote_actor_id, note_id=note_id)
+        filed = False
+    held_entry_settled(remote_actor_id, note_id)
+    return filed
+
+
+@shared_task(bind=True, max_retries=2, time_limit=POST_READ_TIME_LIMIT, **KILLED_MEANS_UNDONE)
+def fetch_answered_note_task(self, note_id, height=1, named_from=""):
     """Fetch the post a reply answers, so the reply can be read as one.
 
     A reply reaches this server whole and the post it hangs from does not — the
     two are on different servers as often as not, and following an account is
     not following everybody they talk to. Without this the card above the reply
     can only say which server the conversation is on; with it, it names the post
-    and links to a page here. ``height`` defaults for a task queued before it
-    existed; how far up it goes is :func:`fedi.answers.absorb_answered_note`'s.
+    and links to a page here. ``height`` and ``named_from`` default for a task queued
+    before they existed; how far up it goes is
+    :func:`fedi.answers.absorb_answered_note`'s.
     """
     from fedi.answers import absorb_answered_note
 
-    return absorb_answered_note(note_id, height)
+    return absorb_answered_note(note_id, height, named_from)
 
 
-@shared_task(bind=True, max_retries=2, **KILLED_MEANS_UNDONE)
+@shared_task(bind=True, max_retries=2, time_limit=POST_READ_TIME_LIMIT, **KILLED_MEANS_UNDONE)
 def fetch_thread_task(self, note_id):
     """Read the conversation under a peer's post, out of band.
 
@@ -1087,21 +1180,34 @@ def fetch_thread_task(self, note_id):
         thread_walked(note_id)
 
 
-def _queue(task, *args):
-    """Run ``task`` through the broker, or inline when there is none."""
+def queue_with_backoff(task, *args) -> None:
+    """Run ``task`` once the first retry's wait has passed, as a retry would."""
+    _queue_after(_calc_backoff(1), task, *args)
+
+
+def _queue_after(seconds: int, task, *args) -> None:
+    """Run ``task`` through the broker in ``seconds``."""
     try:
-        task.delay(*args)
+        task.apply_async(args=args, countdown=seconds)
     except Exception as exc:  # pragma: no cover - broker outage
         log_evt("task.enqueue.failed", task=task.name, error=str(exc))
 
 
-def deliver_activity_locally(activity_id, follower_id, first_sight=False):
-    """Record a delivery for a local follower without HTTP.
+def _queue(task, *args) -> bool:
+    """Run ``task`` through the broker, or inline when there is none.
 
-    ``first_sight`` is accepted for the same reason the HTTP path takes it —
-    a caller should not have to know which of the two it is talking to — and
-    means nothing here, where no envelope is written.
+    Answers whether it was handed over, for a caller with somebody to tell.
     """
+    try:
+        task.delay(*args)
+    except Exception as exc:  # pragma: no cover - broker outage
+        log_evt("task.enqueue.failed", task=task.name, error=str(exc))
+        return False
+    return True
+
+
+def deliver_activity_locally(activity_id, follower_id):
+    """Record a delivery for a local follower without HTTP."""
     try:
         act = FediActivity.objects.get(id=activity_id)
         fol = FediFollower.objects.get(id=follower_id)
@@ -1111,9 +1217,16 @@ def deliver_activity_locally(activity_id, follower_id, first_sight=False):
     return True
 
 
+# A list's post is dated by the list, and only a server holding a copy keeps its
+# edits: one made in March is not among a November follower's newest posts, and
+# without this every later change to it would be dropped there.
+LISTS_IN_CATCH_UP = 50
+CATCH_UP_SPACING_S = 0.2
+
+
 @shared_task(**KILLED_MEANS_UNDONE)
 def backfill_posts(follower_id, limit: int = 20, max_age_days: int = 90) -> int:
-    """Push the most recent activities to a newly accepted follower.
+    """Push the most recent activities, then every list, to a newly accepted follower.
 
     Parameters
     ----------
@@ -1123,7 +1236,8 @@ def backfill_posts(follower_id, limit: int = 20, max_age_days: int = 90) -> int:
         Maximum number of activities to deliver. Defaults to ``20``.
     max_age_days: int, optional
         Only activities newer than this many days are considered. ``None``
-        disables the age check.
+        disables the age check. Lists are sent whatever their age, up to
+        ``LISTS_IN_CATCH_UP`` of them, most recently changed first.
 
     Returns
     -------
@@ -1135,7 +1249,7 @@ def backfill_posts(follower_id, limit: int = 20, max_age_days: int = 90) -> int:
     except FediFollower.DoesNotExist:
         return 0
 
-    if fol.state != FediFollower.ACCEPTED:
+    if fol.state != FediFollower.ACCEPTED or not _publishes(fol.actor):
         return 0
 
     # An edit rewrites a note's activity in place, so an entry that has been
@@ -1143,37 +1257,49 @@ def backfill_posts(follower_id, limit: int = 20, max_age_days: int = 90) -> int:
     # Filtering on ``Create`` alone therefore hid exactly the entries a member is
     # keeping up — every season of a series watched episode by episode — from
     # every follower who arrived after the first tick. They go out under
-    # ``Create``, which is what they are to somebody seeing them now; see
-    # ``as_first_sight``.
-    qs = FediActivity.objects.filter(
+    # ``Create`` to a server that never had them, see ``as_first_sight``, and
+    # as the ``Update`` they are to one that has: a returning follower's server
+    # applies no other verb to the copy it kept while they were away.
+    standing = FediActivity.objects.filter(
         actor=fol.actor,
         type__in=("Create", "Update"),
         payload__object__type="Note",
         # Never what was for the accounts it names: they were sent it when it was written.
         visibility__in=FOR_A_FOLLOWER,
         deleted_at__isnull=True,
-    ).order_by("-created_at")
+    )
+    qs = standing.order_by("-created_at")
 
     if max_age_days is not None:
         cutoff = timezone.now() - timedelta(days=max_age_days)
         qs = qs.filter(created_at__gte=cutoff)
 
-    activities = list(qs[:limit])
+    newest = list(qs[:limit])
+    lists = (
+        standing.filter(action=LIST)
+        .exclude(id__in=[act.id for act in newest])
+        .order_by("-updated_at", "-id")[:LISTS_IN_CATCH_UP]
+    )
+    activities = [*reversed(newest), *lists]
     delivered = 0
     log_evt("backfill.start", follower_id=fol.id, activities=len(activities))
-    for act in reversed(activities):
-        local_domain = urlparse(settings.ACTIVITYPUB_DOMAIN).hostname
-        if urlparse(fol.remote_actor_id).hostname == local_domain:
-            deliver_activity_locally(act.id, fol.id, first_sight=True)
+    local = urlparse(fol.remote_actor_id).hostname == urlparse(settings.ACTIVITYPUB_DOMAIN).hostname
+    for position, act in enumerate(activities):
+        if local:
+            deliver_activity_locally(act.id, fol.id)
         else:
-            deliver_activity.delay(act.id, fol.id, first_sight=True)
+            # Spaced in the broker, so they still arrive oldest first, rather
+            # than by sleeping here: seventy sends would hold a worker that
+            # inbox processing shares for fourteen seconds.
+            deliver_activity.apply_async(
+                args=(act.id, fol.id), countdown=position * CATCH_UP_SPACING_S
+            )
         delivered += 1
-        time.sleep(0.2)
     log_evt("backfill.done", follower_id=fol.id, delivered=delivered)
     return delivered
 
 
-@shared_task(bind=True, max_retries=MAX_RETRY, **KILLED_MEANS_UNDONE)
+@shared_task(bind=True, max_retries=MAX_RETRY, time_limit=SEND_TIME_LIMIT, **KILLED_MEANS_UNDONE)
 def deliver_farewell(self, farewell_id):
     """Post one ``Delete`` of an actor to one inbox, after the account has gone.
 
@@ -1228,3 +1354,32 @@ def sweep_farewells():
     was lost: nothing the loss could have taken with it may be what starts this.
     """
     return pick_up_the_stranded()
+
+
+@shared_task(**KILLED_MEANS_UNDONE)
+def read_peer_lists() -> int:
+    """Queue a read of each peer's list whose titles are owed, and say how many.
+
+    On a timer, never from the inbox: what is owed is a column of the list
+    (see :mod:`fedi.services.remote_list_reading`), so a read the broker lost is
+    queued again once its hold runs out.
+    """
+    now = timezone.now()
+    claimed = claim_due(now=now)
+    for remote_list_id in claimed:
+        _queue(read_remote_list_task, remote_list_id, claimed_until(now).isoformat())
+    return len(claimed)
+
+
+@shared_task(time_limit=READ_TIME_LIMIT.total_seconds(), **KILLED_MEANS_UNDONE)
+def read_remote_list_task(remote_list_id, claim=None):
+    """Read one peer's list: walk its pages if they are owed, then look its titles up.
+
+    ``claim`` is the stamp of the sweep's claim, absent from a read queued before
+    it was passed.
+    """
+    return read_remote_list(
+        remote_list_id,
+        now=timezone.now(),
+        claim=datetime.fromisoformat(claim) if claim else None,
+    ).outcome

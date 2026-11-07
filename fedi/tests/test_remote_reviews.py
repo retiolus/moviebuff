@@ -3,7 +3,7 @@ import time
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from fedi.models import FediRemoteActor, FediRemoteReview
+from fedi.models import FediRemoteActivity, FediRemoteActor, FediRemoteReview
 from fedi.services.remote_sync import forget_remote_object, record_remote_activity
 from movies.models import Movie
 
@@ -101,6 +101,29 @@ class RemoteReviewIngestionTests(TestCase):
         forget_remote_object(ACTOR_ID, NOTE_ID)
 
         self.assertFalse(FediRemoteReview.objects.exists())
+
+    def test_an_edit_from_the_author_spelled_with_a_slash_replaces_the_review(self):
+        record_remote_activity(ACTOR_ID, activity(note()))
+        FediRemoteActor.objects.create(id=f"{ACTOR_ID}/", username="bob", host="peer.example")
+
+        record_remote_activity(
+            f"{ACTOR_ID}/",
+            activity(
+                note(review="Changed my mind."), ap_id="https://peer.example/act/2", type_="Update"
+            ),
+        )
+
+        self.assertEqual(FediRemoteReview.objects.get().review, "Changed my mind.")
+
+    def test_a_delete_spelling_its_author_with_a_slash_takes_the_post_down(self):
+        # Takahē writes an actor with a slash on the end, and a boost files
+        # the post it passes on under the address without one.
+        record_remote_activity(ACTOR_ID, activity(note()))
+
+        forget_remote_object(f"{ACTOR_ID}/", NOTE_ID)
+
+        self.assertFalse(FediRemoteReview.objects.exists())
+        self.assertFalse(FediRemoteActivity.objects.exists())
 
     def test_a_note_about_no_movie_is_not_a_review(self):
         anonymous = note()

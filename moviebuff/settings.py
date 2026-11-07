@@ -411,6 +411,9 @@ LOGGING = {
             "level": FEDI_LOG_LEVEL,
             "propagate": False,
         },
+        # Its debug line is the whole address, query string and TMDB's key with it,
+        # and a worker started with ``-l debug`` would otherwise write it down.
+        "urllib3.connectionpool": {"level": "INFO"},
     },
 }
 
@@ -444,6 +447,9 @@ if REGISTRATION_MODE not in REGISTRATION_MODES:
     raise ImproperlyConfigured(f"REGISTRATION_MODE must be one of {', '.join(REGISTRATION_MODES)}")
 FEDI_INBOX_MAX_BODY = env.int("FEDI_INBOX_MAX_BODY", default=64 * 1024)
 FEDI_INBOX_RATELIMIT = env.int("FEDI_INBOX_RATELIMIT", default=30)
+# Accounts on other servers a visitor who is not signed in may have discovered or
+# their outbox read, per address and hour (fedi.views.remote_profile).
+FEDI_DISCOVER_RATELIMIT = env.int("FEDI_DISCOVER_RATELIMIT", default=30)
 # Signed GETs per minute from one address: what a peer reading its followers' posts spends.
 FEDI_SIGNED_GET_RATELIMIT = env.int("FEDI_SIGNED_GET_RATELIMIT", default=300)
 FEDI_ACTOR_CACHE_TTL = env.int("FEDI_ACTOR_CACHE_TTL", default=3600)
@@ -488,6 +494,13 @@ else:
 
 CELERY_TASK_ALWAYS_EAGER = env.bool("CELERY_TASK_ALWAYS_EAGER", default=DJANGO_ENV == "test")
 
+# The queue of what reads from a peer on this server's own initiative, so that a slow
+# peer cannot make the inbox and deliveries wait; docs/deployment.md §4 has its worker.
+# Unset, those reads stay on the default queue: named with no worker on it, they would
+# pile up unserved.
+CELERY_PEER_READS_QUEUE = env("CELERY_PEER_READS_QUEUE", default="")
+CELERY_TASK_ROUTES = ("moviebuff.celery.route_peer_reads",)
+
 # What runs on a clock, which needs `celery beat` beside the worker to run at
 # all — see docs/deployment.md §4. A farewell is carried by a single retry
 # chain, so a broker that drops the message strands a `Delete` nobody will ever
@@ -531,5 +544,16 @@ CELERY_BEAT_SCHEDULE = {
     "forget-expired-cache-entries": {
         "task": "moviebuff.tasks.forget_expired_cache_entries",
         "schedule": crontab(minute=17),
+    },
+    # A list is published once it has been still for 50 s (lists.services.QUIET), so
+    # 50 to 80 s after its last change.
+    "publish-quiet-lists": {
+        "task": "lists.tasks.publish_quiet_lists",
+        "schedule": 30,
+    },
+    # A peer's list is read a minute after it last changed (fedi.services.remote_lists.READ_DELAY).
+    "read-peer-lists": {
+        "task": "fedi.tasks.read_peer_lists",
+        "schedule": 60,
     },
 }

@@ -26,13 +26,13 @@ what it was.
 {% endcomment %}
 {% with d=card.details %}
 {% if card.kind == 'episode' and d.season_number %}
-    <a class="activity-chip" href="{{ card.href }}">
+    <a class="activity-chip"{% if card.href %} href="{{ card.href }}"{% endif %}>
         <i class="bi bi-tv" aria-hidden="true"></i>
         <span>{{ d.episode_code }}</span>
         {% if d.episode_name %}<span>{{ d.episode_name }}</span>{% endif %}
     </a>
 {% elif card.kind == 'season' and d.season_number %}
-    <a class="activity-chip" href="{{ card.href }}">
+    <a class="activity-chip"{% if card.href %} href="{{ card.href }}"{% endif %}>
         <i class="bi bi-collection-play" aria-hidden="true"></i>
         <span>{% blocktranslate with number=d.season_number %}Season {{ number }}{% endblocktranslate %}</span>
         {% comment %}Counted with the name the rest of the site counts episodes

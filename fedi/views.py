@@ -4,6 +4,7 @@ import re
 from datetime import timedelta
 from functools import wraps
 from math import ceil
+from typing import NamedTuple
 from urllib.parse import urlparse
 
 from django.conf import settings
@@ -32,6 +33,7 @@ from fedi.audience import (
     OPEN_VISIBILITIES,
     PUBLIC_AUDIENCE,
     Visibility,
+    addressed,
     audience_of,
     reach_of,
 )
@@ -62,12 +64,12 @@ from fedi.selectors import (
     under_a_post_about_a_title,
 )
 from fedi.services.addressing import recipients
-from fedi.services.blocks import unseen_by
+from fedi.services.blocks import reads_nothing_of, unseen_by
 from fedi.services.domains import is_suspended
 from fedi.services.notes import as_first_sight
 from fedi.services.webfinger import discover_actor
 from fedi.sse import event_stream
-from fedi.swr import schedule_revalidation
+from fedi.swr import schedule_list_checks, schedule_revalidation
 from moviebuff.logs import log_evt
 from moviebuff.pagination import (
     merge_newest_first,
@@ -81,11 +83,10 @@ from moviebuff.shelves import (
     read_shelf,
     shelf_view,
 )
-from moviebuff.throttle import WINDOW, client_address, within_budget
+from moviebuff.throttle import client_address, within_budget
 from moviebuff.visibility import (
     FOR_A_FOLLOWER,
     follows_from_afar,
-    may_fetch_ours,
     may_read_ours,
     readable,
 )
@@ -105,7 +106,13 @@ from .cards import (
 )
 from .forms import FollowAnswerForm, FollowerForm, ReplyDeleteForm, ReplyForm
 from .hashtags import hashtag_key
-from .keys import signer_of
+from .list_cards import (
+    how_far_read,
+    list_previews,
+    peer_lists,
+    preview_works,
+    readable_peer_lists,
+)
 from .models import (
     FediActivity,
     FediFollower,
@@ -129,8 +136,17 @@ from .services.replies import AnswerTooWide, local_note_activity, post_reply, wi
 from .services.standings import shelf_items
 from .services.threads import ask_for_thread, thread_walking
 from .services.tv import WIRE_TO_SHELF_STATE
+from .serving import (
+    as2,
+    page_number,
+    reader_for,
+    refused,
+    shaped_by_signer,
+    signed_reads_budgeted,
+    signer_for,
+)
 from .shelves import peer_shelves
-from .spoilers import guard
+from .spoilers import folded_marks, guard
 from .tasks import (
     _queue,
     process_inbox_activity,
@@ -138,9 +154,12 @@ from .tasks import (
 )
 from .utils import (
     absolute_url,
+    address_in,
+    costing_only_the_note,
     is_activitypub_media_type,
     normalize_ap_id,
     parse_signature_header,
+    read_each_note,
     sanitize_remote_html,
     wants_activitypub,
 )
@@ -149,6 +168,7 @@ from .utils_remote import (
     is_local_iri,
     local_movie_id,
     local_movie_id_in,
+    peer_link,
 )
 
 PAGE_SIZE = 10
@@ -268,91 +288,137 @@ def _remote_stream(viewer, *, authors=None, reader=None, widely=False, **narrowi
     )
 
 
-def _feed_cards(request, rows) -> list:
-    """Draw one screenful of a feed, whichever table each row came from."""
-    movie_ids = []
-    note_ids = []
-    notes = []
-    note_movies: dict[str, int] = {}
-    for act in rows:
-        obj = act["payload"].get("object", {})
-        notes.append(obj)
+class _PageOfNotes(NamedTuple):
+    """What a page of cards reads off its notes, for all of them at once."""
+
+    movies: dict
+    note_movies: dict[str, int]
+    reply_counts: dict[str, int]
+    threads: dict
+    reactions: dict
+    answered: dict
+    lists: dict
+
+    def card_fields(self, sender: str, note_id: str) -> dict:
+        """Return what one note's card takes from the page."""
+        mid = self.note_movies.get(note_id)
+        return {
+            "movie": self.movies.get(mid) if mid else None,
+            "replies": self.reply_counts.get(note_id, 0),
+            "thread": self.threads.get(note_id),
+            "reactions": self.reactions.get(note_id),
+            "answering": self.answered.get(note_id),
+            "list_preview": self.lists.get((sender, note_id)),
+        }
+
+
+def _film_id_of(obj: dict) -> int | None:
+    with costing_only_the_note(obj):
         movie = ensure_movie_from_note(obj)
+        return movie.id if movie else _movie_id_from_links(obj)
+    return None
+
+
+def _read_page_of_notes(
+    request, posts: list[tuple[str, dict]], *, threads: bool = True
+) -> _PageOfNotes:
+    """Read what the ``(sender, note)`` pairs of a page need, each note costing only itself."""
+    note_ids = []
+    note_movies: dict[str, int] = {}
+    for _sender_id, obj in posts:
         # Keyed the way the tables are — see ``note_id_of`` in fedi/models.py —
         # rather than as the peer spelled it, or nothing counted under a NeoDB
         # post would ever find its card.
-        note_id = normalize_ap_id(obj.get("id") or "")
-        if movie:
-            movie_ids.append(movie.id)
-            note_movies[note_id] = movie.id
-        else:
-            mid = _movie_id_from_links(obj)
-            if mid:
-                movie_ids.append(mid)
-                note_movies[note_id] = mid
+        note_id = address_in(obj.get("id"))
+        mid = _film_id_of(obj)
+        if mid:
+            note_movies[note_id] = mid
         if note_id:
             note_ids.append(note_id)
-    movies = Movie.objects.in_bulk(movie_ids)
-    reply_counts = {
-        r["parent_note_id"]: r["c"]
-        for r in FediReply.objects.readable_by(actor_of(request.user))
-        .filter(parent_note_id__in=note_ids, deleted_at__isnull=True)
-        .values("parent_note_id")
-        .annotate(c=Count("id"))
-    }
+    reader = actor_of(request.user)
     viewer = acting_actor(request)
-    threads = replies_under(note_ids, viewer, reader=actor_of(request.user))
-    reactions = reactions_for(note_ids, viewer)
-    answered = answering(notes, reader=request.user)
-    activities = []
-    for act in rows:
-        obj = act["payload"].get("object", {})
-        note_id = normalize_ap_id(obj.get("id") or "")
-        mid = note_movies.get(note_id)
-        # A post of ours is at home under its own id; a peer's is drawn on a
-        # page of this server's own, and that is the address the card carries.
-        local_url = ""
-        shared_by = None
-        if "actor__user__username" in act:
-            author = local_author(
+    return _PageOfNotes(
+        movies=Movie.objects.in_bulk(note_movies.values()),
+        note_movies=note_movies,
+        reply_counts={
+            r["parent_note_id"]: r["c"]
+            for r in FediReply.objects.readable_by(reader)
+            .filter(parent_note_id__in=note_ids, deleted_at__isnull=True)
+            .values("parent_note_id")
+            .annotate(c=Count("id"))
+        },
+        threads=read_each_note(lambda ids: replies_under(ids, viewer, reader=reader), note_ids)
+        if threads
+        else {},
+        reactions=read_each_note(lambda ids: reactions_for(ids, viewer), note_ids),
+        answered=read_each_note(
+            lambda notes: answering(notes, reader=request.user), [obj for _, obj in posts]
+        ),
+        lists=read_each_note(list_previews, posts),
+    )
+
+
+def _who_wrote(act: dict) -> tuple[dict, dict | None]:
+    """Return the byline of a feed row, and who passed it on."""
+    if "actor__user__username" in act:
+        return (
+            local_author(
                 act["actor__user__username"],
                 display_name=act.get("actor__user__userprofile__display_name") or "",
                 avatar=act.get("actor__user__userprofile__avatar_url") or "",
-            )
-            visibility = act["visibility"]
-        else:
-            author = remote_author(
-                act.get("remote_actor__id"),
-                act.get("remote_actor__username"),
-                display_name=act.get("remote_actor__display_name") or "",
-                avatar=act.get("remote_actor__avatar_url") or "",
-            )
-            visibility = reach_of(act["audience"], listed=act["listed"])
-            local_url = reverse("remote_note", args=[act["id"]])
-            if act.get("shared_by__id"):
-                shared_by = remote_author(
-                    act["shared_by__id"],
-                    act["shared_by__username"],
-                    display_name=act.get("shared_by__display_name") or "",
-                    avatar=act.get("shared_by__avatar_url") or "",
-                )
-        activities.append(
-            build_card(
-                obj,
-                movie=movies.get(mid) if mid else None,
-                created=act["at"],
-                replies=reply_counts.get(note_id, 0),
-                thread=threads.get(note_id),
-                visibility=visibility,
-                author=author,
-                local_url=local_url,
-                reactions=reactions.get(note_id),
-                shared_by=shared_by,
-                answering=answered.get(note_id),
-            )
+            ),
+            None,
         )
+    author = remote_author(
+        act.get("remote_actor__id"),
+        act.get("remote_actor__username"),
+        display_name=act.get("remote_actor__display_name") or "",
+        avatar=act.get("remote_actor__avatar_url") or "",
+    )
+    if not act.get("shared_by__id"):
+        return author, None
+    return author, remote_author(
+        act["shared_by__id"],
+        act["shared_by__username"],
+        display_name=act.get("shared_by__display_name") or "",
+        avatar=act.get("shared_by__avatar_url") or "",
+    )
+
+
+def _feed_cards(request, rows) -> list:
+    """Draw one screenful of a feed, whichever table each row came from."""
+    posts = [(_sender(act), act["payload"].get("object", {})) for act in rows]
+    page = _read_page_of_notes(request, posts)
+    activities = []
+    for act, (sender, obj) in zip(rows, posts, strict=True):
+        # A post of ours is at home under its own id; a peer's is drawn on a
+        # page of this server's own, and that is the address the card carries.
+        ours = "actor__user__username" in act
+        author, shared_by = {}, None
+        with costing_only_the_note(obj):
+            author, shared_by = _who_wrote(act)
+        card = build_card(
+            obj,
+            **page.card_fields(sender, address_in(obj.get("id"))),
+            created=act["at"],
+            visibility=act["visibility"]
+            if ours
+            else reach_of(act["audience"], listed=act["listed"]),
+            author=author,
+            local_url="" if ours else reverse("remote_note", args=[act["id"]]),
+            shared_by=shared_by,
+        )
+        # The reader's own post: the feed is not where it is taken down, and
+        # nobody reports their own.
+        card["mine"] = act.get("actor__user__username") == request.user.get_username()
+        activities.append(card)
     guard(activities, request.user)
     return activities
+
+
+def _sender(act: dict) -> str:
+    """Return the peer a feed row came from, or ``""`` for one of ours."""
+    return "" if "actor__user__username" in act else act["remote_actor__id"]
 
 
 def _feed_response(request, streams, scope, **extra):
@@ -483,6 +549,12 @@ def tag_timeline(request, name):
     return _feed_response(request, streams, "tag", tag=key)
 
 
+DISCOVER_WINDOW_S = 3600
+TOO_MANY_LOOKED_UP = gettext_lazy(
+    "Too many accounts on other servers were looked up from here. Sign in, or try again in an hour."
+)
+
+
 def remote_profile(request, actor_host, username):
     """Render a profile page for a remote ActivityPub actor.
 
@@ -498,8 +570,12 @@ def remote_profile(request, actor_host, username):
     if not settings.ACTIVITYPUB_ENABLED or is_suspended(f"https://{actor_host}/"):
         raise Http404
 
+    walk_allowed = None
     remote_actor = _cached_remote_actor(actor_host, username)
     if remote_actor is None:
+        walk_allowed = may_discover(request)
+        if not walk_allowed:
+            return too_many_looked_up(request)
         actor_id, actor_data, _display, _avatar = discover_actor(username, actor_host)
         defaults = actor_defaults(actor_id, actor_data)
         # The page has to print something under the avatar, and an account that
@@ -510,7 +586,9 @@ def remote_profile(request, actor_host, username):
     if is_suspended(remote_actor.id):
         raise Http404
     schedule_revalidation([(remote_actor.id, FediRemoteState.ACTOR)])
-    if sync_is_due(remote_actor):
+    if sync_is_due(remote_actor) and (
+        walk_allowed if walk_allowed is not None else may_discover(request)
+    ):
         # Both the profile and the outbox are a network walk, and neither one
         # happens inline.
         _queue(sync_remote_actor_task, remote_actor.id)
@@ -555,12 +633,52 @@ def remote_profile(request, actor_host, username):
     if about_titles_only:
         answered = answered.filter(under_a_post_about_a_title())
     counts["activity"] += answered.count()
+    if shelved:
+        counts["lists"] = readable_peer_lists(remote_actor, request.user).count()
 
+    if tab == "lists":
+        page_obj, next_page_url = page_of(
+            request, peer_lists(remote_actor, request.user), POSTERS_PER_PAGE
+        )
+        schedule_list_checks(page_obj)
+        for row in page_obj:
+            row.description_html = folded_marks(row.description)
+            row.posters = preview_works(row)
+            _reading, row.unreadable = how_far_read(row)
+        response = _peer_tab_page(
+            request,
+            remote_actor,
+            actor_host,
+            username,
+            "fedi/components/remote_list_rows.html",
+            {"page_obj": page_obj, "next_page_url": next_page_url, "active_tab": tab},
+            counts=counts,
+            controls=controls,
+        )
+        # Unlisted is kept out of search engines on its author's page, and this
+        # page mirrors theirs.
+        if any(row.visibility != PUBLIC_AUDIENCE for row in page_obj):
+            response["X-Robots-Tag"] = "noindex"
+        return response
     on_shelf = desired_action and remote_actor.publishes_entries
     shelf = shelf_view(request, tab) if on_shelf else None
     if on_shelf and shelf["view"] == POSTERS:
-        return _peer_shelf_page(
-            request, remote_actor, actor_host, username, shelves[tab], tab, counts, controls
+        shown, shelf = read_shelf(request, tab, shelves[tab])
+        page_obj, next_page_url = page_of(request, shown, POSTERS_PER_PAGE)
+        return _peer_tab_page(
+            request,
+            remote_actor,
+            actor_host,
+            username,
+            "users/components/poster_card_list.html",
+            {
+                "page_obj": page_obj,
+                "next_page_url": next_page_url,
+                "active_tab": tab,
+                "shelf": shelf,
+            },
+            counts=counts,
+            controls=controls,
         )
 
     rows = notes.filter(action=desired_action) if desired_action else notes
@@ -590,72 +708,33 @@ def remote_profile(request, actor_host, username):
         TIMELINE_PAGE_SIZE,
     )
 
-    movie_ids = []
-    note_ids = []
-    note_movies: dict[str, int] = {}
-    for act in page_obj.object_list:
-        obj = act["payload"].get("object", {})
-        movie = ensure_movie_from_note(obj)
-        # Keyed the way the tables are — see ``note_id_of`` in fedi/models.py —
-        # rather than as the peer spelled it, or nothing counted under a NeoDB
-        # post would ever find its card.
-        note_id = normalize_ap_id(obj.get("id") or "")
-        if movie:
-            movie_ids.append(movie.id)
-            note_movies[note_id] = movie.id
-        else:
-            mid = _movie_id_from_links(obj)
-            if mid:
-                movie_ids.append(mid)
-                note_movies[note_id] = mid
-        if note_id:
-            note_ids.append(note_id)
-
-    movies = Movie.objects.in_bulk(movie_ids)
-    reply_counts = {
-        r["parent_note_id"]: r["c"]
-        for r in FediReply.objects.readable_by(actor_of(request.user))
-        .filter(parent_note_id__in=note_ids, deleted_at__isnull=True)
-        .values("parent_note_id")
-        .annotate(c=Count("id"))
-    }
-
-    viewer = acting_actor(request)
-    threads = replies_under(note_ids, viewer, reader=actor_of(request.user))
-    reactions = reactions_for(note_ids, viewer)
-    answered = answering(
-        (act["payload"].get("object", {}) for act in page_obj.object_list), reader=request.user
-    )
-    author = remote_author(
-        remote_actor.id,
-        remote_actor.username,
-        display_name=remote_actor.display_name,
-        avatar=remote_actor.avatar_url,
-    )
-    activities = []
-    for act in page_obj.object_list:
-        obj = act["payload"].get("object", {})
-        note_id = normalize_ap_id(obj.get("id") or "")
-        mid = note_movies.get(note_id)
-        activities.append(
-            build_card(
-                obj,
-                movie=movies.get(mid) if mid else None,
-                created=act["at"],
-                replies=reply_counts.get(note_id, 0),
-                thread=threads.get(note_id),
-                visibility=reach_of(act["audience"], listed=act["listed"]),
-                author=author,
-                local_url=act.get("local_url")
-                or (reverse("remote_note", args=[act["id"]]) if act.get("id") else ""),
-                reactions=reactions.get(note_id),
-                answering=answered.get(note_id),
-            )
+    objs = [act["payload"].get("object", {}) for act in page_obj.object_list]
+    page = _read_page_of_notes(request, [(remote_actor.id, obj) for obj in objs])
+    author = {}
+    with costing_only_the_note({"id": remote_actor.id}):
+        author = remote_author(
+            remote_actor.id,
+            remote_actor.username,
+            display_name=remote_actor.display_name,
+            avatar=remote_actor.avatar_url,
         )
+    activities = [
+        build_card(
+            obj,
+            **page.card_fields(remote_actor.id, address_in(obj.get("id"))),
+            created=act["at"],
+            visibility=reach_of(act["audience"], listed=act["listed"]),
+            author=author,
+            local_url=act.get("local_url")
+            or (reverse("remote_note", args=[act["id"]]) if act.get("id") else ""),
+        )
+        for act, obj in zip(page_obj.object_list, objs, strict=True)
+    ]
     guard(activities, request.user)
 
     context = {
         "remote_actor": remote_actor,
+        **_peer_links(remote_actor),
         "summary_html": mark_safe(remote_actor.summary),
         "activities": activities,
         "page_obj": page_obj,
@@ -666,13 +745,19 @@ def remote_profile(request, actor_host, username):
         **_reading_state(remote_actor),
         "follow": _remote_follow_panel(request, actor_host, username, actor_id=remote_actor.id),
         "controls": controls,
+        "show_lists": shelved,
     }
-    return paged_render(
+    response = paged_render(
         request,
         "fedi/remote_profile.html",
         "moviebuff/partials/activity_feed.html",
         context,
     )
+    # A post its author kept off the timelines is kept out of search engines on
+    # its own page here, and drawn on this one it would be indexed all the same.
+    if any(card["visibility"] != PUBLIC_AUDIENCE for card in activities):
+        response["X-Robots-Tag"] = "noindex"
+    return response
 
 
 def _reading_state(remote_actor):
@@ -691,31 +776,41 @@ def _reading_state(remote_actor):
     }
 
 
-def _peer_shelf_page(request, remote_actor, actor_host, username, cards, tab, counts, controls):
-    """Draw one of a peer's shelves as the grid a member's own page draws.
+def _peer_links(remote_actor) -> dict:
+    """What a peer's profile links to, off columns that also hold what predates the check."""
+    return {
+        "avatar_link": peer_link(remote_actor.avatar_url),
+        "profile_link": peer_link(remote_actor.profile_url),
+    }
+
+
+def _peer_tab_page(
+    request, remote_actor, actor_host, username, fragment, tab_context, *, counts, controls
+):
+    """Draw one of a peer's shelves, or their lists, as a member's own page draws it.
 
     The same include, the same controls and the same paging as a local page: a
     grid of posters is a grid of posters whoever's account it belongs to, and
     the two used to be two different pages for no reason a reader would know.
+    Reached only for an account whose entries this server reads, with no block
+    between, which is the account that can hold lists here.
     """
-    shown, shelf = read_shelf(request, tab, cards)
-    page_obj, next_page_url = page_of(request, shown, POSTERS_PER_PAGE)
     return paged_render(
         request,
         "fedi/remote_profile.html",
-        "users/components/poster_card_list.html",
+        fragment,
         {
             "remote_actor": remote_actor,
+            **_peer_links(remote_actor),
             "summary_html": mark_safe(remote_actor.summary),
             "activities": [],
-            "page_obj": page_obj,
-            "next_page_url": next_page_url,
-            "active_tab": tab,
-            "shelf": shelf,
+            "shelf": None,
+            **tab_context,
             "counts": counts,
             **_reading_state(remote_actor),
             "follow": _remote_follow_panel(request, actor_host, username, actor_id=remote_actor.id),
             "controls": controls,
+            "show_lists": True,
         },
     )
 
@@ -742,6 +837,47 @@ def _remote_follow_panel(request, actor_host, username, *, actor_id):
         unfollow_url=reverse("unfollow_remote", args=[actor_host, username]),
         state_url=reverse("follow_state_remote", args=[actor_host, username]),
         handle=f"@{username}@{actor_host}",
+    )
+
+
+def may_discover(request) -> bool:
+    """Whether this visitor may have an account discovered here, or its outbox walked.
+
+    A member may. Anyone else, within a budget per address: each account read
+    may have hundreds of lists kept and read here, minting accounts costs their
+    server nothing, and looking one up holds a web worker on that server.
+    """
+    return request.user.is_authenticated or within_budget(
+        "fedi:discover",
+        client_address(request),
+        settings.FEDI_DISCOVER_RATELIMIT,
+        window=DISCOVER_WINDOW_S,
+    )
+
+
+def may_walk_a_thread(request) -> bool:
+    """Whether opening a post may send a worker after its conversation for this visitor.
+
+    A member may. Anyone else, within a budget per address, and one of its own: a
+    visitor reading posts should still be able to look an account up. Past it, the
+    post is drawn with what this server holds.
+    """
+    return request.user.is_authenticated or within_budget(
+        "fedi:thread-walk",
+        client_address(request),
+        settings.FEDI_DISCOVER_RATELIMIT,
+        window=DISCOVER_WINDOW_S,
+    )
+
+
+def too_many_looked_up(request):
+    """Answer a visitor past that budget."""
+    messages.error(request, TOO_MANY_LOOKED_UP)
+    return render(
+        request,
+        "moviebuff/search_results.html",
+        {"query": "", "active_type": "all"},
+        status=429,
     )
 
 
@@ -1234,78 +1370,7 @@ def actor(request, username):
     return response
 
 
-def _page_number(asked: str) -> int:
-    """Return the collection page asked for, or answer that there is no such page."""
-    try:
-        page = int(asked)
-    except ValueError:
-        raise Http404 from None
-    if page < 1:
-        raise Http404
-    return page
-
-
-def _as2(data, *, signer) -> JsonResponse:
-    """Answer in ActivityStreams, saying that who signed the request shapes the answer.
-
-    Read for one account, it is that account's: no cache on the way may hand it
-    to whoever asks next.
-    """
-    response = JsonResponse(data, content_type="application/activity+json")
-    patch_vary_headers(response, ["Accept", "Signature"])
-    if signer:
-        response["Cache-Control"] = "private, no-store"
-    return response
-
-
-class _BudgetSpent(Exception):
-    """A reader signing its GETs has asked for more than its budget this minute."""
-
-
-def _signed_reads_budgeted(view):
-    """Answer ``429`` to a reader that signs past its budget, the way the inbox does."""
-
-    @wraps(view)
-    def budgeted(request, *args, **kwargs):
-        try:
-            return view(request, *args, **kwargs)
-        except _BudgetSpent:
-            response = HttpResponse(status=429)
-            response["Retry-After"] = str(WINDOW)
-            return response
-
-    return budgeted
-
-
-def _signer_for(request) -> str | None:
-    """Return who signed the request, out of their budget.
-
-    A signature costs a lookup and a check to read, and an unsigned GET costs
-    neither, so it is the reads that take one which are counted.
-    """
-    if "Signature" in request.headers and not within_budget(
-        "fedi:signed-get", client_address(request), settings.FEDI_SIGNED_GET_RATELIMIT
-    ):
-        raise _BudgetSpent
-    return signer_of(request)
-
-
-def _reader_of(request, act) -> str | None:
-    """Return who ``act`` is read for, when it takes a signer to read it.
-
-    An open post takes none, so no signature is read and nothing is spent: a
-    public object is never refused for the signature it came with. Anybody else
-    asking for a closed one is answered as though it did not exist.
-    """
-    if act.visibility in OPEN_VISIBILITIES:
-        return None
-    signer = _signer_for(request)
-    if not may_fetch_ours(signer, act):
-        raise Http404
-    return signer
-
-
-@_signed_reads_budgeted
+@signed_reads_budgeted
 def outbox(request, username):
     """Return a paginated outbox for a local user."""
     if not settings.ACTIVITYPUB_ENABLED:
@@ -1328,9 +1393,16 @@ def outbox(request, username):
         raise Http404
 
     actor = user.fediactor
-    signer = _signer_for(request)
+    signer = signer_for(request)
+    # Empty rather than missing, as Mastodon answers a reader the account blocks.
+    kept_out = reads_nothing_of(actor, signer)
+    if kept_out:
+        shown = ()
     # Never what was written for the accounts it names: they were sent it.
-    shown = FOR_A_FOLLOWER if signer and follows_from_afar(signer, actor) else OPEN_VISIBILITIES
+    elif signer and follows_from_afar(signer, actor):
+        shown = FOR_A_FOLLOWER
+    else:
+        shown = OPEN_VISIBILITIES
     activities = actor.activities.filter(deleted_at__isnull=True, visibility__in=shown).order_by(
         "-created_at"
     )
@@ -1339,7 +1411,7 @@ def outbox(request, username):
     page = request.GET.get("page")
 
     if page:
-        page = _page_number(page)
+        page = page_number(page)
         last_page = max(1, ceil(total / PAGE_SIZE)) if total else 1
         start = (page - 1) * PAGE_SIZE
         end = start + PAGE_SIZE
@@ -1355,7 +1427,7 @@ def outbox(request, username):
             data["next"] = f"{outbox_url}?page={page + 1}"
         if page > 1:
             data["prev"] = f"{outbox_url}?page={page - 1}"
-        return _as2(data, signer=signer)
+        return as2(data, signer=signer or kept_out)
 
     last_page = max(1, ceil(total / PAGE_SIZE)) if total else 1
     data = {
@@ -1366,7 +1438,7 @@ def outbox(request, username):
         "first": f"{outbox_url}?page=1",
         "last": f"{outbox_url}?page={last_page}",
     }
-    return _as2(data, signer=signer)
+    return as2(data, signer=signer or kept_out)
 
 
 def _wants_collection_json(request) -> bool:
@@ -1527,8 +1599,11 @@ def shelf(request, username, shelf):
     user = get_object_or_404(get_user_model(), username=username)
     profile = getattr(user, "userprofile", None)
     # A member who publishes nothing has no public standing either: the shelf is
-    # served empty rather than made a way around their own setting.
-    items = shelf_items(user, shelf_state) if profile and profile.fedi_enabled else []
+    # served empty rather than made a way around their own setting. So does one
+    # whose reader is kept from them, or the outbox it empties is read off here.
+    kept_out = bool(profile and profile.fedi_enabled) and refused(request, user.fediactor)
+    published = profile and profile.fedi_enabled and not kept_out
+    items = shelf_items(user, shelf_state) if published else []
     url = absolute_url(reverse("shelf", args=[username, shelf]))
     data = {
         "@context": ["https://www.w3.org/ns/activitystreams"],
@@ -1539,8 +1614,7 @@ def shelf(request, username, shelf):
         "orderedItems": items,
     }
     response = JsonResponse(data, content_type="application/activity+json")
-    response["Vary"] = "Accept"
-    return response
+    return shaped_by_signer(response, refused=kept_out)
 
 
 def followers(request, username):
@@ -1564,11 +1638,14 @@ def followers(request, username):
     actor = user.fediactor
     followers_url = absolute_url(reverse("followers", args=[username]))
     followers_qs = actor.followers.filter(state=FediFollower.ACCEPTED).order_by("-created_at")
+    kept_out = refused(request, actor)
+    if kept_out:
+        followers_qs = followers_qs.none()
     total = followers_qs.count()
     page = request.GET.get("page")
 
     if page:
-        page = _page_number(page)
+        page = page_number(page)
         last_page = max(1, ceil(total / PAGE_SIZE)) if total else 1
         start = (page - 1) * PAGE_SIZE
         end = start + PAGE_SIZE
@@ -1585,8 +1662,7 @@ def followers(request, username):
         if page > 1:
             data["prev"] = f"{followers_url}?page={page - 1}"
         response = JsonResponse(data, content_type="application/activity+json")
-        response["Vary"] = "Accept"
-        return response
+        return shaped_by_signer(response, refused=kept_out)
 
     last_page = max(1, ceil(total / PAGE_SIZE)) if total else 1
     data = {
@@ -1598,8 +1674,7 @@ def followers(request, username):
         "last": f"{followers_url}?page={last_page}",
     }
     response = JsonResponse(data, content_type="application/activity+json")
-    response["Vary"] = "Accept"
-    return response
+    return shaped_by_signer(response, refused=kept_out)
 
 
 def following(request, username):
@@ -1623,11 +1698,14 @@ def following(request, username):
     actor = user.fediactor
     following_url = absolute_url(reverse("following", args=[username]))
     following_qs = actor.following.filter(state=FediFollowing.ACCEPTED).order_by("-created_at")
+    kept_out = refused(request, actor)
+    if kept_out:
+        following_qs = following_qs.none()
     total = following_qs.count()
     page = request.GET.get("page")
 
     if page:
-        page = _page_number(page)
+        page = page_number(page)
         last_page = max(1, ceil(total / PAGE_SIZE)) if total else 1
         start = (page - 1) * PAGE_SIZE
         end = start + PAGE_SIZE
@@ -1644,8 +1722,7 @@ def following(request, username):
         if page > 1:
             data["prev"] = f"{following_url}?page={page - 1}"
         response = JsonResponse(data, content_type="application/activity+json")
-        response["Vary"] = "Accept"
-        return response
+        return shaped_by_signer(response, refused=kept_out)
 
     last_page = max(1, ceil(total / PAGE_SIZE)) if total else 1
     data = {
@@ -1657,11 +1734,10 @@ def following(request, username):
         "last": f"{following_url}?page={last_page}",
     }
     response = JsonResponse(data, content_type="application/activity+json")
-    response["Vary"] = "Accept"
-    return response
+    return shaped_by_signer(response, refused=kept_out)
 
 
-@_signed_reads_budgeted
+@signed_reads_budgeted
 def activity(request, activity_id):
     """Return a single Activity by its AP ID."""
     if not settings.ACTIVITYPUB_ENABLED:
@@ -1679,10 +1755,15 @@ def activity(request, activity_id):
 
     # What was written for fewer than everyone answers its readers, and to
     # anybody else as though it did not exist — gone included.
-    signer = _reader_of(request, activity)
+    signer = reader_for(
+        request,
+        actor=activity.actor,
+        visibility=activity.visibility,
+        named=addressed(activity.payload),
+    )
     if activity.deleted_at:
         return HttpResponse(status=410)
-    return _as2(activity.payload, signer=signer)
+    return as2(activity.payload, signer=signer)
 
 
 def acting_actor(request):
@@ -2018,7 +2099,9 @@ def _thread_page(note_id: str, viewer, pages: int, *, reader) -> tuple[list, int
     everywhere it is filled — nothing here fetches more than sixty answers to a
     post — so this is a page of a list, not a window on a table.
     """
-    rows = flatten_thread(_reply_tree(note_id, viewer, reader=reader))
+    rows = []
+    with costing_only_the_note(note_id):
+        rows = flatten_thread(_reply_tree(note_id, viewer, reader=reader))
     shown = rows[: THREAD_PAGE_SIZE * pages]
     return shown, pages + 1 if len(rows) > len(shown) else 0
 
@@ -2034,22 +2117,31 @@ def _answered_card(obj: dict, reader):
     no card; drawing the post the whole thread hangs from instead would put one
     author above a line naming another.
     """
-    target = answered_id(obj)
-    if not target or FediReply.objects.filter(ap_id=target).exists():
-        return None
-    held = posts_held([target], reader=reader).get(target)
-    if not held:
-        return None
-    note = held["note"]
-    # Looked up and never created: the page is drawing context, and a post
-    # somebody answered is not a reason to take a film into the catalogue.
-    movie_id = _movie_id_from_links(note)
-    return build_card(
-        note,
-        movie=Movie.objects.filter(id=movie_id).first() if movie_id else None,
-        author=held["author"],
-        local_url=held["href"] if not is_local_iri(target) else "",
-    )
+    with costing_only_the_note(obj):
+        target = answered_id(obj)
+        if not target or FediReply.objects.filter(ap_id=target).exists():
+            return None
+        held = posts_held([target], reader=reader).get(target)
+        if not held:
+            return None
+        note = held["note"]
+        # Looked up and never created: the page is drawing context, and a post
+        # somebody answered is not a reason to take a film into the catalogue.
+        movie_id = _movie_id_from_links(note)
+        return build_card(
+            note,
+            movie=Movie.objects.filter(id=movie_id).first() if movie_id else None,
+            author=held["author"],
+            visibility=held["visibility"],
+            local_url=held["href"] if not is_local_iri(target) else "",
+            list_preview=list_previews([(held["by"], note)]).get((held["by"], target)),
+        )
+    return None
+
+
+def _kept_off(card: dict | None) -> bool:
+    """Whether a card drawn on a page is of a post kept from search engines."""
+    return card is not None and card["visibility"] != PUBLIC_AUDIENCE
 
 
 def remote_note(request, activity_id):
@@ -2085,31 +2177,27 @@ def remote_note(request, activity_id):
 
     obj = act.payload.get("object") or {}
     # The column, not the payload: it is the spelling every count is filed under.
-    note_id = act.object_id or normalize_ap_id(obj.get("id") or "")
-    ask_for_thread(note_id)
-    movie = ensure_movie_from_note(obj)
-    if not movie:
-        mid = _movie_id_from_links(obj)
-        movie = Movie.objects.filter(id=mid).first() if mid else None
+    note_id = act.object_id or address_in(obj.get("id"))
+    ask_for_thread(note_id, may_walk=lambda: may_walk_a_thread(request))
 
     peer = act.remote_actor
-    card = build_card(
-        obj,
-        movie=movie,
-        created=act.created_at,
-        replies=FediReply.objects.readable_by(actor_of(request.user))
-        .filter(parent_note_id=note_id, deleted_at__isnull=True)
-        .count(),
-        visibility=reach_of(act.audience, listed=act.listed),
-        author=remote_author(
+    author = {}
+    with costing_only_the_note(obj):
+        author = remote_author(
             peer.id,
             peer.username,
             display_name=peer.display_name,
             avatar=peer.avatar_url,
+        )
+    card = build_card(
+        obj,
+        **_read_page_of_notes(request, [(peer.id, obj)], threads=False).card_fields(
+            peer.id, note_id
         ),
+        created=act.created_at,
+        visibility=reach_of(act.audience, listed=act.listed),
+        author=author,
         local_url=reverse("remote_note", args=[act.id]),
-        reactions=reactions_for([note_id], acting_actor(request)).get(note_id),
-        answering=answering([obj], reader=request.user).get(note_id),
     )
     rows, next_page = _thread_page(
         note_id, acting_actor(request), _thread_asked_for(request), reader=actor_of(request.user)
@@ -2132,12 +2220,13 @@ def remote_note(request, activity_id):
     )
     # Kept off the timelines by its author is kept out of search engines too:
     # pages here are numbered in sequence, and counting through them is easy.
-    if not act.listed:
+    # So is the post it answers, drawn above it.
+    if not act.listed or _kept_off(answered_card):
         response["X-Robots-Tag"] = "noindex"
     return response
 
 
-@_signed_reads_budgeted
+@signed_reads_budgeted
 def note_object(request, note_uuid):
     """Render a Note by its canonical object ID."""
     if not settings.ACTIVITYPUB_ENABLED:
@@ -2155,14 +2244,17 @@ def note_object(request, note_uuid):
     # on a page, whoever is signed in; as a document, whoever signed the request.
     obj = act.payload.get("object", {})
     if wants_activitypub(request):
-        return _as2(note_document(obj), signer=_reader_of(request, act))
+        signer = reader_for(
+            request, actor=act.actor, visibility=act.visibility, named=addressed(act.payload)
+        )
+        return as2(note_document(obj), signer=signer)
     if not may_read_ours(request.user, act):
         raise Http404
 
     # A post of ours holds only the answers that were addressed here, and an
     # answer to one of those was addressed to whoever wrote it. Opening the page
     # is what asks for the rest — see :mod:`fedi.services.threads`.
-    ask_for_thread(note_id)
+    ask_for_thread(note_id, may_walk=lambda: may_walk_a_thread(request))
     movie = ensure_movie_from_note(obj)
     if not movie:
         mid = _movie_id_from_links(obj)
@@ -2192,6 +2284,7 @@ def note_object(request, note_uuid):
             reactions=reactions_for([note_id], acting_actor(request)).get(note_id),
             answering=answering([obj], reader=request.user).get(note_id),
             thread=rows,
+            list_preview=list_previews([("", obj)]).get(("", note_id)),
         ),
         "note_id": note_id,
         "owner": owner,
@@ -2204,14 +2297,15 @@ def note_object(request, note_uuid):
 
     response = render(request, "fedi/note.html", context)
     response["Vary"] = "Accept"
-    # Kept off the timelines, or kept to a few, is kept out of search engines.
-    if act.visibility != Visibility.PUBLIC:
+    # Kept off the timelines, or kept to a few, is kept out of search engines,
+    # and so is the post it answers, drawn above it.
+    if act.visibility != Visibility.PUBLIC or _kept_off(context["answered_card"]):
         response["X-Robots-Tag"] = "noindex"
     return response
 
 
 def _note_reader(request, note_id: str) -> str | None:
-    """Return who the post of ours at ``note_id`` is read for, as :func:`_reader_of` does.
+    """Return who the post of ours at ``note_id`` is read for, as :func:`reader_for` decides.
 
     What a note's collections are served for: a collection is no more open than
     the post it hangs from.
@@ -2219,10 +2313,12 @@ def _note_reader(request, note_id: str) -> str | None:
     act = local_note_activity(note_id)
     if act is None:
         raise Http404
-    return _reader_of(request, act)
+    return reader_for(
+        request, actor=act.actor, visibility=act.visibility, named=addressed(act.payload)
+    )
 
 
-@_signed_reads_budgeted
+@signed_reads_budgeted
 def note_likes(request, note_uuid):
     """Return the ``likes`` Collection for a local Note.
 
@@ -2247,10 +2343,10 @@ def note_likes(request, note_uuid):
         "totalItems": likes_qs.count(),
         "items": [like.raw for like in likes_qs],
     }
-    return _as2(data, signer=signer)
+    return as2(data, signer=signer)
 
 
-@_signed_reads_budgeted
+@signed_reads_budgeted
 def note_shares(request, note_uuid):
     """Return the ``shares`` Collection for a local Note.
 
@@ -2282,10 +2378,10 @@ def note_shares(request, note_uuid):
         "totalItems": len(shares),
         "items": shares,
     }
-    return _as2(data, signer=signer)
+    return as2(data, signer=signer)
 
 
-@_signed_reads_budgeted
+@signed_reads_budgeted
 def note_replies(request, note_uuid):
     """Return the ``replies`` Collection for a local Note.
 
@@ -2320,7 +2416,7 @@ def note_replies(request, note_uuid):
         "totalItems": len(answers),
         "items": list(answers),
     }
-    return _as2(data, signer=signer)
+    return as2(data, signer=signer)
 
 
 def note(request, activity_id):

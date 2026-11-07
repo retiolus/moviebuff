@@ -15,7 +15,7 @@ from django.contrib.auth.base_user import AbstractBaseUser
 from django.contrib.auth.models import AnonymousUser
 from django.db.models import Count, Exists, F, Max, Q, QuerySet, Window
 from django.db.models.functions import RowNumber
-from django.urls import reverse
+from django.urls import NoReverseMatch, reverse
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import pgettext_lazy
@@ -44,6 +44,7 @@ from fedi.models import (
     FediReaction,
     FediRemoteActivity,
     FediRemoteActor,
+    FediRemoteList,
     FediReply,
     FediShare,
     out_of_sight,
@@ -54,7 +55,7 @@ from fedi.services.domains import is_suspended
 from fedi.spoilers import content_warning
 from fedi.utils import absolute_url, normalize_ap_id, same_actor
 from fedi.utils_actor import actor_of
-from fedi.utils_remote import address_spellings, is_local_iri
+from fedi.utils_remote import address_spellings, is_local_iri, peer_link, remote_profile_url
 from moviebuff.visibility import may_read_ours, readable
 
 # How long a pending request keeps refreshing itself before the page gives up
@@ -226,7 +227,9 @@ def posts_held(
     """Return what this server holds about each of those posts that ``reader`` may read.
 
     ``note`` is the post as its author wrote it, ``author`` how a card names
-    them, and ``href`` the page this server opens it on. Read for a whole page
+    them, ``href`` the page this server opens it on, ``by`` the peer who sent
+    it, ``""`` for one of ours, and ``visibility`` who it is for, in the four
+    degrees a card is labelled with. Read for a whole page
     of notes at once, and shared with whoever else needs to point at a post —
     an answer, for one, has no page of its own and is read at an anchor on the
     page of what it answers.
@@ -259,6 +262,8 @@ def posts_held(
             "remote_actor__username",
             "remote_actor__display_name",
             "remote_actor__avatar_url",
+            "audience",
+            "listed",
         )
     ):
         held[row["object_id"]] = {
@@ -271,6 +276,8 @@ def posts_held(
             ),
             # A peer's post is read on the page this server minted for it.
             "href": reverse("remote_note", args=[row["id"]]),
+            "by": row["remote_actor__id"],
+            "visibility": reach_of(row["audience"], listed=row["listed"]),
         }
     ours = FediActivity.objects.filter(
         readable(reader, owner="actor__user"),
@@ -286,6 +293,7 @@ def posts_held(
         "actor__user__username",
         "actor__user__userprofile__display_name",
         "actor__user__userprofile__avatar_url",
+        "visibility",
     ):
         held[row["object_id"]] = {
             "note": (row["payload"] or {}).get("object") or {},
@@ -296,6 +304,8 @@ def posts_held(
             ),
             # A post of ours is at home under its own address.
             "href": row["object_id"],
+            "by": "",
+            "visibility": row["visibility"],
         }
     return held
 
@@ -359,7 +369,10 @@ def follow_offer(
             return None
         args = [host, username]
         names = ("follow_remote", "unfollow_remote", "follow_state_remote")
-    follow_url, unfollow_url, state_url = (reverse(name, args=args) for name in names)
+    try:
+        follow_url, unfollow_url, state_url = (reverse(name, args=args) for name in names)
+    except NoReverseMatch:
+        return None
     return follow_panel(
         viewer,
         actor_id,
@@ -645,13 +658,14 @@ def _describe_one(row, local_actor, remote_actor) -> dict:
     return {
         "actor_id": actor_id,
         "is_local": False,
-        # An IRI with no name in it cannot be turned back into a follow URL.
-        "actionable": bool(username and host),
+        # An IRI with no name in it cannot be turned back into a follow URL, and
+        # neither can a name no address can hold. Removing them needs neither.
+        "actionable": bool(username and host and remote_profile_url(host, username)),
         "username": username,
         "host": host,
         "handle": f"@{username}@{host}" if username and host else actor_id,
         "display_name": display_name or actor_id,
-        "avatar_url": avatar_url,
+        "avatar_url": peer_link(avatar_url),
         "approves": bool(getattr(remote_actor, "approves_followers", False)),
     }
 
@@ -768,7 +782,7 @@ def reply_author(reply) -> dict:
     return {
         **author,
         "name": author.get("name") or name,
-        "url": author.get("url") or reply.author_profile_url,
+        "url": author.get("url") or peer_link(reply.author_profile_url),
     }
 
 
@@ -879,7 +893,7 @@ def strip_replies(replies, viewer_actor=None) -> None:
         # and what a card in a feed sends whoever wants to answer it.
         reply.permalink = f"{page}#reply-{reply.id}" if page else ""
         # Ours was published here, so there is no elsewhere to offer.
-        reply.origin_url = "" if is_local_iri(reply.ap_id) else reply.ap_id
+        reply.origin_url = "" if is_local_iri(reply.ap_id) else peer_link(reply.ap_id)
         # Where a preview is being drawn there is no thread to be a level of.
         # :func:`flatten_thread` says otherwise for the pages that have one.
         reply.level = 1
@@ -1244,12 +1258,14 @@ def may_read_post(user: AbstractBaseUser | AnonymousUser | None, post: FediRemot
 
 
 def readable_posts(
-    qs: QuerySet[FediRemoteActivity], user: AbstractBaseUser | AnonymousUser | None
-) -> QuerySet[FediRemoteActivity]:
-    """Narrow ``qs``, peers' posts, to the ones ``user`` may read.
+    qs: QuerySet[FediRemoteActivity] | QuerySet[FediRemoteList],
+    user: AbstractBaseUser | AnonymousUser | None,
+) -> QuerySet[FediRemoteActivity] | QuerySet[FediRemoteList]:
+    """Narrow ``qs``, peers' posts or the lists they carry, to the ones ``user`` may read.
 
     Held here is not readable by all: a post reaches this server for whoever
     follows its author or is named in it, and is stored once for all of them.
+    A list is read by the rule the post carrying it is.
     Narrow after picking a note's standing post (:func:`newest_per_note`), not
     before — or an edit that narrowed a post leaves the version it replaced
     standing in its place. ``user`` may be ``None``: nobody in particular. None

@@ -190,3 +190,32 @@ class IncomingReplyTests(TestCase):
         )
 
         self.assertIsNone(FediReply.objects.get().deleted_at)
+
+    def test_an_answer_minted_on_another_server_is_not_kept(self):
+        activity = self.reply_activity(
+            "https://neodb.social/@someone@mamot.example/posts/1/", NOTE_ID
+        )
+
+        self.deliver(activity)
+
+        self.assertFalse(FediReply.objects.exists())
+
+    def test_an_answer_written_under_another_name_is_not_kept(self):
+        activity = self.reply_activity("https://mamot.example/notes/1", NOTE_ID)
+        activity["object"]["attributedTo"] = "https://mamot.example/users/nosy"
+
+        self.deliver(activity)
+
+        self.assertFalse(FediReply.objects.exists())
+
+    def test_an_answer_naming_anothers_answer_leaves_it_as_it_was(self):
+        self.deliver(self.reply_activity("https://mamot.example/notes/1", NOTE_ID))
+        other = "https://mamot.example/users/nosy"
+        taken = self.reply_activity("https://mamot.example/notes/1", NOTE_ID, "mine now", "Update")
+        taken["actor"] = taken["object"]["attributedTo"] = other
+
+        self.deliver(taken, signer=actor_doc(other, "nosy", "Nosy"))
+
+        reply = FediReply.objects.get()
+        self.assertEqual((reply.author_actor_id, reply.edit_count), (STRANGER, 0))
+        self.assertIn("C VRAI.", reply.content_html)

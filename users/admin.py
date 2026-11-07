@@ -9,7 +9,7 @@ from django_otp.plugins.otp_static.models import StaticDevice
 from django_otp.plugins.otp_totp.models import TOTPDevice
 
 from .models import SignUpRequest, UserProfile
-from .services import NameTaken, accept, turn_down
+from .services import NameTaken, accept, erase_account, turn_down
 
 
 @admin.register(UserProfile)
@@ -122,6 +122,13 @@ class OwnAccountGuardedUserAdmin(auth_admin.UserAdmin):
         if obj is not None and obj.pk == request.user.pk:
             return False
         return super().has_delete_permission(request, obj)
+
+    def delete_model(self, request, obj):
+        erase_account(obj)
+
+    def delete_queryset(self, request, queryset):
+        for user in queryset:
+            erase_account(user)
 
 
 # Imported first so that its registration of the user model is already made

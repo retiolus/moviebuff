@@ -4,6 +4,7 @@ import json
 import uuid
 from unittest.mock import patch
 
+import bleach
 from django.contrib.auth.models import Permission
 from django.core.cache import cache
 from django.test import RequestFactory, TestCase, override_settings
@@ -13,6 +14,7 @@ from django.utils import timezone
 from fedi.admin import mark_resolved
 from fedi.models import (
     FediActivity,
+    FediInboxActivity,
     FediInstanceActor,
     FediReaction,
     FediRemoteActivity,
@@ -23,15 +25,17 @@ from fedi.models import (
 from fedi.services.addressing import recipients
 from fedi.services.blocks import block
 from fedi.services.reactions import put_reaction
-from fedi.services.reports import file_report, resolve
+from fedi.services.reports import FLAG_ADDRESS_MAX, file_report, resolve, take_report
 from fedi.tasks import send_to_actor
 from fedi.tests.fakes import A_SIGNATURE
+from fedi.tests.test_peer_markup_bound import MOST_PARSED
 from fedi.views import shared_inbox
 from fedi.views_reports import REPORTS_PER_HOUR
 from notifications.tests.harness import AP_CT, a_member, a_peer, a_post, deliver
 
 CAROL = "https://peer.example/users/carol"
 PEER_SERVER = "https://peer.example/actor"
+NO_ADDRESS = ("https://[", {"a": 1}, {"id": 5})
 
 
 def a_peer_post(author=CAROL, *, note_id=None):
@@ -166,6 +170,45 @@ class AFlagFromAnotherServerTests(TestCase):
         self.assertEqual(report.sent_by, PEER_SERVER)
         self.assertEqual(report.comment, "Harassing people")
         self.assertIsNone(report.reporter)
+
+    def test_a_flag_naming_what_is_no_address_is_refused_once(self):
+        for number, shape in enumerate(NO_ADDRESS):
+            with self.subTest(shape=shape):
+                flag = self.flag(shape, flag_id=f"https://peer.example/flags/{number}")
+
+                deliver(flag, to="alice", signed_by=self.server)
+
+                received = FediInboxActivity.objects.latest("pk")
+                self.assertEqual(received.status, FediInboxActivity.PROCESSED)
+                self.assertEqual(received.retry_count, 0)
+                self.assertFalse(FediReport.objects.exists())
+
+    def test_what_is_no_address_takes_nothing_from_the_address_beside_it(self):
+        note_id = a_post(self.alice)
+
+        deliver(self.flag(*NO_ADDRESS, note_id), to="alice", signed_by=self.server)
+
+        report = FediReport.objects.get()
+        self.assertEqual(report.account, self.alice.fediactor.actor_id)
+        self.assertEqual(report.posts, [note_id])
+
+    def test_a_flag_whose_address_a_database_cannot_hold_is_refused_once(self):
+        long_address = "https://peer.example/" + "x" * FLAG_ADDRESS_MAX
+        ours = self.alice.fediactor.actor_id
+
+        self.assertIsNone(take_report(self.flag(ours, flag_id=long_address), PEER_SERVER))
+        self.assertIsNone(take_report(self.flag(ours), long_address))
+        self.assertFalse(FediReport.objects.exists())
+
+    def test_the_words_of_a_flag_are_parsed_only_so_far(self):
+        flag = self.flag(self.alice.fediactor.actor_id)
+        flag["content"] = ("<a " + " ".join(f"a{n}=1" for n in range(40_000)))[:231_892] + ">"
+
+        with patch("fedi.utils.bleach.clean", wraps=bleach.clean) as cleaned:
+            take_report(flag, PEER_SERVER)
+
+        self.assertTrue(FediReport.objects.filter(ap_id=flag["id"]).exists())
+        self.assertLessEqual(max(len(call.args[0]) for call in cleaned.call_args_list), MOST_PARSED)
 
     def test_a_flag_naming_only_a_post_reports_its_author(self):
         note_id = a_post(self.alice)

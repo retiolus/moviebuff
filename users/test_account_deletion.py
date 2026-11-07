@@ -17,13 +17,18 @@ from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
 from django.utils import timezone
 
 from fedi.models import FediActivity, FediActor, FediFarewell, FediFollower
+from lists.models import List
 from movies.models import Movie, Watched, Watchlist
 from tv import services as tv_services
 from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch, TvWatchSession
+from users.services import erase_account
 
 User = get_user_model()
 
@@ -122,6 +127,58 @@ class ErasingAnAccountTests(TestCase):
         series.assert_not_called()
         withdrawals.assert_not_called()
         self.assertEqual(FediFarewell.objects.count(), 1)
+
+
+class ErasingWhileTheSweepPublishesTests(TestCase):
+    """The erasure holds the member's lists before it reads what to delete.
+
+    The race itself needs two connections and row locks: see
+    ``lists.tests.test_list_locking``.
+    """
+
+    def setUp(self):
+        cache.clear()
+        self.user = a_member("keeper")
+        List.objects.create(owner=self.user, title="Comfort", visibility="public")
+
+    def test_the_lists_are_held_before_the_posts_are_read(self):
+        with (
+            nothing_leaves(),
+            self.captureOnCommitCallbacks(execute=True),
+            CaptureQueriesContext(connection) as queries,
+        ):
+            erase_account(self.user)
+
+        statements = [query["sql"] for query in queries]
+        held = next(i for i, sql in enumerate(statements) if 'FROM "lists_list" ' in sql)
+        read = next(i for i, sql in enumerate(statements) if 'FROM "fedi_fediactivity"' in sql)
+        self.assertLess(held, read)
+        self.assertFalse(User.objects.filter(pk=self.user.pk).exists())
+
+    def test_the_admin_erases_through_the_same_door(self):
+        root = User.objects.create_superuser("root", password="pass-for-tests")
+        self.client.force_login(root)
+        other = a_member("other")
+        meta = User._meta
+
+        with patch("users.admin.erase_account", wraps=erase_account) as erased, nothing_leaves():
+            with self.captureOnCommitCallbacks(execute=True):
+                self.client.post(
+                    reverse(f"admin:{meta.app_label}_{meta.model_name}_delete", args=[other.pk]),
+                    {"post": "yes"},
+                )
+                self.client.post(
+                    reverse(f"admin:{meta.app_label}_{meta.model_name}_changelist"),
+                    {
+                        "action": "delete_selected",
+                        "_selected_action": [self.user.pk],
+                        "post": "yes",
+                    },
+                )
+
+        erased_names = [call.args[0].username for call in erased.call_args_list]
+        self.assertEqual(erased_names, ["other", "keeper"])
+        self.assertFalse(User.objects.filter(username__in=erased_names).exists())
 
 
 class TakingOneRowBackTests(TestCase):

@@ -11,18 +11,21 @@ from django.core.exceptions import PermissionDenied
 from django.http import Http404, QueryDict
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils.cache import patch_vary_headers
 from django.utils.html import escape, format_html
 from django.utils.safestring import SafeString, mark_safe
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
+from fedi.serving import signed_reads_budgeted
+from fedi.utils import wants_activitypub
 from moviebuff.pagination import page_of, paged_render
-from moviebuff.shelves import LIST, POSITION, read_shelf
+from moviebuff.shelves import LIST, LIST_ROWS_PER_PAGE, POSITION, read_shelf
 from movies.models import Movie
 from tv.models import TvShow
 
 from .forms import NEW_LIST, EditorListForm, ListForm, NoteForm, PickListForm, RoleForm, ShareForm
-from .models import NOTE_MAX_LENGTH, List, ListEntry, ListMember
+from .models import NOTE_MAX_LENGTH, List, ListEntry, ListMember, Visibility
 from .selectors import (
     can_edit,
     can_manage,
@@ -30,6 +33,7 @@ from .selectors import (
     list_cards,
     lists_editable_by,
     lists_holding,
+    post_address,
     role_of,
 )
 from .services import (
@@ -44,10 +48,7 @@ from .services import (
     member_remove,
     member_share,
 )
-
-# Rows, not posters: a row is a line tall, and a list read in order is read
-# best without being cut every dozen entries.
-ENTRIES_PER_PAGE = 100
+from .views_activitypub import list_as_activitystreams
 
 WORKS = {"movie": Movie, "show": TvShow}
 
@@ -97,17 +98,21 @@ def _back_to_entry(request, entry: ListEntry):
     if reading:
         return redirect(f"{url}?{reading.urlencode()}#entry-{entry.pk}")
     before = ListEntry.objects.filter(list_id=entry.list_id, position__lt=entry.position).count()
-    page = before // ENTRIES_PER_PAGE + 1
+    page = before // LIST_ROWS_PER_PAGE + 1
     query = f"?page={page}" if page > 1 else ""
     return redirect(f"{url}{query}#entry-{entry.pk}")
 
 
+@signed_reads_budgeted
 def list_detail(request, list_id):
+    # Before _list_for, whose rule asks who is signed in here: another server is nobody here.
+    if wants_activitypub(request):
+        return list_as_activitystreams(request, list_id)
     lst = _list_for(request, list_id)
     cards, shelf = read_shelf(request, LIST, list_cards(lst, request.user))
-    page_obj, next_page_url = page_of(request, cards, ENTRIES_PER_PAGE)
+    page_obj, next_page_url = page_of(request, cards, LIST_ROWS_PER_PAGE)
     editable = can_edit(lst, request.user)
-    return paged_render(
+    response = paged_render(
         request,
         "lists/detail.html",
         "lists/components/entry_rows.html",
@@ -126,8 +131,28 @@ def list_detail(request, list_id):
             "shelf": shelf,
             "page_obj": page_obj,
             "next_page_url": next_page_url,
+            "post_url": post_address(lst, request.user),
         },
     )
+    # One address, two answers: no cache may hand a reader the one written for a server.
+    patch_vary_headers(response, ["Accept"])
+    # Unlisted promises to keep a list out of discovery, and the rest are not for
+    # crawlers either: list ids are numbered in sequence, so counting through them
+    # is easy.
+    if lst.visibility != Visibility.PUBLIC:
+        response["X-Robots-Tag"] = "noindex"
+    return response
+
+
+def _own_lists(request) -> str:
+    """Return the reader's Lists tab: where they land once the list they were on is gone."""
+    return f"{reverse('actor', args=[request.user.username])}?tab=lists"
+
+
+def _gone(request, to: str):
+    """Say the list was deleted while the page was open, and go where something is left."""
+    messages.error(request, _("That list was deleted in the meantime."))
+    return redirect(to)
 
 
 @login_required
@@ -136,12 +161,15 @@ def list_edit(request, list_id):
     form_class = ListForm if can_manage(lst, request.user) else EditorListForm
     form = form_class(request.POST or None, instance=lst)
     if request.method == "POST" and form.is_valid():
-        list_update(
-            lst=lst,
-            title=form.cleaned_data["title"],
-            description=form.cleaned_data["description"],
-            visibility=form.cleaned_data.get("visibility"),
-        )
+        try:
+            list_update(
+                lst=lst,
+                title=form.cleaned_data["title"],
+                description=form.cleaned_data["description"],
+                visibility=form.cleaned_data.get("visibility"),
+            )
+        except List.DoesNotExist:
+            return _gone(request, _own_lists(request))
         messages.success(request, _("List saved."))
         return redirect(lst)
     return render(request, "lists/edit.html", {"lst": lst, "form": form})
@@ -154,7 +182,7 @@ def list_remove(request, list_id):
     title = lst.title
     list_delete(lst=lst)
     messages.success(request, _("“%(name)s” deleted.") % {"name": title})
-    return redirect(f"{reverse('actor', args=[request.user.username])}?tab=lists")
+    return redirect(_own_lists(request))
 
 
 @login_required
@@ -162,9 +190,12 @@ def list_share(request, list_id):
     lst = _list_for(request, list_id, allowed=can_manage)
     form = ShareForm(request.POST or None, lst=lst)
     if request.method == "POST" and form.is_valid():
-        member, created = member_share(
-            lst=lst, user=form.cleaned_data["handle"], role=form.cleaned_data["role"]
-        )
+        try:
+            member, created = member_share(
+                lst=lst, user=form.cleaned_data["handle"], role=form.cleaned_data["role"]
+            )
+        except List.DoesNotExist:
+            return _gone(request, _own_lists(request))
         name = member.user.username
         if created:
             messages.success(
@@ -193,6 +224,8 @@ def list_member_role(request, list_id, member_id):
     if form.is_valid():
         try:
             member_share(lst=lst, user=member.user, role=form.cleaned_data["role"])
+        except List.DoesNotExist:
+            return _gone(request, _own_lists(request))
         except ListError:
             messages.error(request, _("That access could not be given."))
         else:
@@ -214,7 +247,7 @@ def list_member_remove(request, list_id, member_id):
     member_remove(member=member)
     if leaving:
         messages.success(request, _("You left “%(name)s”.") % {"name": lst.title})
-        return redirect(f"{reverse('actor', args=[request.user.username])}?tab=lists")
+        return redirect(_own_lists(request))
     messages.success(request, _("@%(name)s removed.") % {"name": member.user.username})
     return redirect("list_share", list_id=lst.pk)
 
@@ -246,8 +279,13 @@ def entry_delete(request, list_id, entry_id):
 @require_POST
 def entry_reorder(request, list_id, entry_id):
     entry = _entry_for(request, list_id, entry_id)
-    entry_move(entry=entry, direction=request.POST.get("direction", ""))
-    entry.refresh_from_db(fields=["position"])
+    try:
+        entry.position = entry_move(entry=entry, direction=request.POST.get("direction", ""))
+    except List.DoesNotExist:
+        return _gone(request, _own_lists(request))
+    except ListEntry.DoesNotExist:
+        messages.error(request, _("That title was taken off the list in the meantime."))
+        return redirect("list_detail", list_id=list_id)
     return _back_to_entry(request, entry)
 
 
@@ -282,8 +320,9 @@ def list_add(request, kind, work_id):
                 title=form.cleaned_data["title"].strip(),
                 description=form.cleaned_data["description"],
                 visibility=form.cleaned_data["visibility"],
+                first_work=work,
+                by=request.user,
             )
-            entry_add(lst=lst, work=work, by=request.user)
             messages.success(
                 request,
                 _linked(
@@ -294,7 +333,10 @@ def list_add(request, kind, work_id):
             )
         else:
             lst = form.chosen_list()
-            entry_add(lst=lst, work=work, by=request.user)
+            try:
+                entry_add(lst=lst, work=work, by=request.user)
+            except List.DoesNotExist:
+                return _gone(request, request.path)
             messages.success(
                 request,
                 _linked(_("Added to “%(name)s”."), name=(lst.title, lst.get_absolute_url())),

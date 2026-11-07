@@ -73,6 +73,23 @@ class PostOrderTests(TestCase):
         stored = FediRemoteActivity.objects.get()
         self.assertLessEqual(stored.published_at, timezone.now())
 
+    def test_a_post_dated_where_no_database_could_give_it_back_is_dated_on_arrival(self):
+        for moment in (
+            "0001-01-01T00:00:00+15:00",
+            "9999-12-31T23:59:59-15:00",
+            "2026-02-30T10:00:00+00:00",
+        ):
+            with self.subTest(moment):
+                FediRemoteActivity.objects.all().delete()
+                post = note("odd")
+                post["object"]["published"] = moment
+
+                record_remote_activity(PEER, post)
+
+                stored = FediRemoteActivity.objects.get()
+                self.assertGreaterEqual(stored.published_at, self.now)
+                self.assertIsNone(stored.marked_at)
+
     def test_a_post_that_says_no_time_is_dated_when_it_reached_us(self):
         record_remote_activity(PEER, note("silent"))
 

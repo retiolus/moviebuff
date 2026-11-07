@@ -37,7 +37,7 @@
           <label class="list-pick-label" for="{{ radio.id_for_label }}">
             {% if lst %}
               <span class="fw-semibold text-truncate">{{ lst.title }}</span>
-              {% include 'lists/components/visibility.html' with visibility=lst.visibility %}
+              {% include 'moviebuff/components/list_visibility.html' with visibility=lst.visibility %}
               {% if lst.owner_id != request.user.pk %}<span class="small text-secondary">{% blocktranslate with name=lst.owner.username %}By @{{ name }}{% endblocktranslate %}</span>{% endif %}
             {% else %}
               <span class="fw-semibold"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>{{ radio.choice_label }}</span>

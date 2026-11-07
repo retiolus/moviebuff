@@ -28,6 +28,7 @@ from fedi.utils import (
     same_actor,
     save_activity,
 )
+from fedi.utils_remote import display_name_in, peer_link
 from moviebuff.logs import log_evt
 
 # The parts of a profile another server keeps its own copy of. Changing one of
@@ -101,16 +102,10 @@ def icon_url(document: dict) -> str:
     reader that only knows the first shows no picture for the other two.
     """
     icon = document.get("icon")
-    if isinstance(icon, dict):
-        return icon.get("url") or ""
-    if isinstance(icon, str):
-        return icon
-    if isinstance(icon, list):
-        for entry in icon:
-            if isinstance(entry, dict) and entry.get("url"):
-                return entry["url"]
-            if isinstance(entry, str) and entry:
-                return entry
+    for entry in icon if isinstance(icon, list) else [icon]:
+        address = peer_link(entry.get("url") if isinstance(entry, dict) else entry)
+        if address:
+            return address
     return ""
 
 
@@ -135,7 +130,7 @@ def refresh_follower_records(actor_id: str, document: dict) -> int:
     delivery.
     """
     values = {
-        "display_name": document.get("name") or document.get("preferredUsername") or "",
+        "display_name": display_name_in(document),
         "avatar_url": icon_url(document),
         "inbox": document.get("inbox") or "",
         "shared_inbox": (document.get("endpoints") or {}).get("sharedInbox", "")

@@ -11,6 +11,7 @@ from django.db.models import Q
 from django.urls import reverse
 
 from fedi.models import FediRemoteActor
+from fedi.utils_remote import remote_profile_url
 
 from .models import SignUpRequest
 
@@ -65,7 +66,7 @@ def accounts_named(words, *, limit=3) -> list[dict]:
             {
                 "name": actor.display_name or actor.username,
                 "handle": f"@{actor.username}@{actor.host}",
-                "url": reverse("remote_profile", args=[actor.host, actor.username]),
+                "url": remote_profile_url(actor.host, actor.username),
             }
             for actor in elsewhere
         ]

@@ -7,26 +7,40 @@
 from __future__ import annotations
 
 import hashlib
+import json
+import logging
 import time
-from datetime import UTC
 from typing import TypedDict
 
 import requests
 from django.conf import settings
 from django.core.cache import cache
 from django.utils import timezone
-from django.utils.dateparse import parse_datetime
 
 from fedi import remote_state
-from fedi.audience import carrying_addressing
-from fedi.models import FediRemoteState, FediReply
+from fedi.audience import PUBLIC_AUDIENCE, as_fetched, carrying_addressing
+from fedi.models import FediRemoteActivity, FediRemoteList, FediRemoteState, FediReply
+from fedi.services.host_budget import HOST_BUDGET
 from fedi.services.profiles import refresh_follower_records
 from fedi.services.readers import reading_again
+from fedi.services.remote_lists import LIST_CHECK_EVERY, followed_here, forget_carried_list
+from fedi.services.remote_sync import record_remote_activity
 from fedi.services.replies import forget_notifications_of
 from fedi.sse import broadcast
-from fedi.utils import checked_addresses, normalize_ap_id, signed_get
+from fedi.utils import (
+    FETCH_BODY_SECONDS,
+    FETCH_MAX_BYTES,
+    checked_addresses,
+    holds_unstorable_text,
+    normalize_ap_id,
+    peer_moment,
+    read_capped,
+    signed_get,
+)
 from fedi.views import _sanitize_html
 from moviebuff.logs import log_evt
+
+logger = logging.getLogger(__name__)
 
 AcceptHeader = (
     'application/ld+json; profile="https://www.w3.org/ns/activitystreams"'
@@ -43,37 +57,16 @@ class FetchResult(TypedDict, total=False):
     not_modified: bool
 
 
-HOST_BUDGET_TOKENS = getattr(settings, "FEDI_HOST_BUDGET_TOKENS", 50)
-HOST_BUDGET_WINDOW = getattr(settings, "FEDI_HOST_BUDGET_WINDOW", 300)
 LOCK_TTL = getattr(settings, "FEDI_REFRESH_LOCK_TTL", 60)
+_LIST_CHECK_SECONDS = int(LIST_CHECK_EVERY.total_seconds())
 
 
-class HostBudget:
-    def __init__(self, capacity: int, window: int):
-        self.capacity = capacity
-        self.window = window
-        self.rate = capacity / window if window else capacity
-
-    def consume(self, host: str) -> tuple[bool, float, float]:
-        key = f"fedi:hb:{host}"
-        now = time.monotonic()
-        tokens, last = cache.get(key, (self.capacity, now))
-        tokens = min(self.capacity, tokens + (now - last) * self.rate)
-        if tokens >= 1:
-            tokens -= 1
-            cache.set(key, (tokens, now), timeout=self.window or None)
-            return True, 0.0, tokens
-        wait = (1 - tokens) / self.rate if self.rate else self.window
-        cache.set(key, (tokens, now), timeout=self.window or None)
-        return False, wait, tokens
-
-
-_HOST_BUDGET = HostBudget(HOST_BUDGET_TOKENS, HOST_BUDGET_WINDOW)
+def _lock_key(iri: str) -> str:
+    return "fedi:lock:" + hashlib.sha1(iri.encode("utf-8")).hexdigest()
 
 
 def _acquire_lock(iri: str, ttl: int = LOCK_TTL) -> bool:
-    key = "fedi:lock:" + hashlib.sha1(iri.encode("utf-8")).hexdigest()
-    return cache.add(key, 1, ttl)
+    return cache.add(_lock_key(iri), 1, ttl)
 
 
 def _http_get_ap(
@@ -92,6 +85,11 @@ def _http_get_ap(
     checked on the day they arrived, and this reads them back weeks later: a name
     is only public at the moment somebody looks, and the refresher is the one
     caller that looks a second time.
+
+    Read as every other peer's document is: streamed, capped as it is decoded,
+    and the whole exchange over within ``timeout`` and ``FETCH_BODY_SECONDS``.
+    A body past the cap is no document, and neither is one holding text no
+    database here can store.
     """
     headers = {
         "Accept": AcceptHeader,
@@ -108,8 +106,23 @@ def _http_get_ap(
         return 0, None, None
 
     try:
-        resp = signed_get(url, headers=headers, timeout=timeout, addresses=addresses, signer=signer)
-    except Exception as exc:  # pragma: no cover
+        resp = signed_get(
+            url,
+            headers=headers,
+            timeout=timeout,
+            addresses=addresses,
+            signer=signer,
+            stream=True,
+            within=timeout + FETCH_BODY_SECONDS,
+        )
+        try:
+            answered = 200 <= resp.status_code < 300
+            body = b""
+            if answered:
+                body = read_capped(resp, FETCH_MAX_BYTES, seconds=FETCH_BODY_SECONDS)
+        finally:
+            resp.close()
+    except Exception as exc:
         log_evt(
             "refresh.http.error",
             level="WARNING",
@@ -118,10 +131,19 @@ def _http_get_ap(
             error_msg=str(exc),
         )
         return 0, None, None
-
+    if not answered:
+        return resp.status_code, None, resp
+    if len(body) > FETCH_MAX_BYTES:
+        log_evt("refresh.http.too_large", level="WARNING", target_url=url)
+        return resp.status_code, None, resp
     try:
-        data = resp.json() if (200 <= resp.status_code < 300) else None
-    except Exception:
+        data = json.loads(body)
+    except (ValueError, RecursionError):
+        # Nested deeper than the parser recurses, a body raises RecursionError.
+        log_evt("refresh.http.unreadable", level="WARNING", target_url=url)
+        data = None
+    if holds_unstorable_text(data):
+        log_evt("refresh.http.unstorable", level="WARNING", target_url=url)
         data = None
     return resp.status_code, data, resp
 
@@ -236,6 +258,10 @@ def refresh_reply(iri: str, *, budget_remaining: float | None = None) -> FetchRe
         )
         return {"ok": False, "status": status, "reason": "rate-limited"}
 
+    # Words that are no text are no post, and the copy held is better than none.
+    if isinstance(data, dict) and not isinstance(data.get("content") or "", str):
+        data = None
+
     # Other errors
     if not (200 <= status < 300) or data is None:
         delay = remote_state.mark_error(state, now=now)
@@ -280,21 +306,18 @@ def refresh_reply(iri: str, *, budget_remaining: float | None = None) -> FetchRe
 
     # Parse fields we care about
     new_html = _sanitize_html(data.get("content", "")) if isinstance(data, dict) else ""
-    updated_remote = None
-    if isinstance(data, dict) and data.get("updated"):
-        updated_remote = parse_datetime(data.get("updated"))
-        if updated_remote and updated_remote.tzinfo is None:
-            # Assume UTC if server forgot tz
-            updated_remote = updated_remote.replace(tzinfo=UTC)
+    updated_remote = peer_moment(data.get("updated")) if isinstance(data, dict) else None
 
     # Decide if changed
     changed = False
     # Prefer explicit "updated" when available
     if updated_remote and (reply.updated_remote is None or updated_remote > reply.updated_remote):
         changed = True
-    # Otherwise diff content
+    # Otherwise diff content, the peer's as well as what it draws as: the same words can
+    # draw differently under this server's own limits, and that is nobody's edit.
     elif new_html and new_html != reply.content_html:
-        changed = True
+        held = reply.raw.get("content") if isinstance(reply.raw, dict) else None
+        changed = held is None or held != data.get("content")
 
     if changed:
         # Keep last version snapshot
@@ -475,8 +498,125 @@ def refresh_actor(actor_iri: str, *, budget_remaining: float | None = None) -> F
 
 
 # ------------------------------
+# A peer's list nobody here follows
+# ------------------------------
+
+
+def refresh_list_note(iri: str, *, budget_remaining: float | None = None) -> FetchResult:
+    """Ask whether the post carrying a peer's list still stands, its author followed by nobody here.
+
+    Their server tells its followers when the post is taken down or narrowed,
+    and nobody else: a list read off an outbox, or kept after the last follow
+    went, would otherwise be shown here as it was for good. Asked as this
+    server, and whatever the answer, not again for ``LIST_CHECK_EVERY``. Gone —
+    a 404, a 410 or a Tombstone — the list and its post are forgotten; still
+    there, the post is kept as it now reads, so a narrowed one narrows the list.
+
+    Only a public list is asked about: one kept for fewer than everyone is
+    refused to this server whether it stands or not, and its ``Delete`` reaches
+    the members it is for.
+    """
+    iri = normalize_ap_id(iri)
+    row = FediRemoteList.objects.filter(note_id=iri).first()
+    if row is None or row.audience != PUBLIC_AUDIENCE or followed_here([row.remote_actor_id]):
+        # Nothing left to ask about, nothing its answer could tell, or a follower
+        # here whom its Delete reaches.
+        FediRemoteState.objects.filter(ap_id=iri, kind=FediRemoteState.NOTE).delete()
+        return {"ok": True, "status": 0, "reason": "not-refetchable"}
+    state = remote_state.get_or_create(iri, FediRemoteState.NOTE)
+    # Written before asking, so that an answer that brings its worker down is not
+    # asked for again at the next page drawn, nor by the next sweep.
+    asked = timezone.now()
+    state.last_checked_at, state.next_retry_at = asked, asked + LIST_CHECK_EVERY
+    state.save(update_fields=["last_checked_at", "next_retry_at", "updated_at"])
+    # Asked as its server minted it: NeoDB's ends in a slash, and the bare one is
+    # a redirect.
+    minted = (
+        FediRemoteActivity.objects.filter(remote_actor_id=row.remote_actor_id, object_id=iri)
+        .values_list("payload__object__id", flat=True)
+        .first()
+    )
+    status, data, resp = _http_get_ap(minted if isinstance(minted, str) else iri)
+    now = timezone.now()
+    if status in (404, 410) or (
+        200 <= status < 300 and isinstance(data, dict) and data.get("type") == "Tombstone"
+    ):
+        forget_carried_list(row)
+        remote_state.mark_success(state, now=now)
+        log_evt("list.refresh.gone", note_id=iri, host=state.host, status=status)
+        return {"ok": True, "status": status, "deleted": True}
+    note = as_fetched(data, getattr(resp, "signed_by", None))
+    if (
+        not 200 <= status < 300
+        or not isinstance(note, dict)
+        or note.get("type") != "Note"
+        or not isinstance(note.get("id"), str)
+        or normalize_ap_id(note["id"]) != iri
+    ):
+        remote_state.mark_error(state, now=now, backoff_seconds=_LIST_CHECK_SECONDS)
+        log_evt(
+            "list.refresh.result",
+            note_id=iri,
+            host=state.host,
+            status=status,
+            ok=False,
+            budget_remaining=budget_remaining,
+        )
+        return {"ok": False, "status": status, "reason": "http-error"}
+    record_remote_activity(
+        row.remote_actor_id,
+        {"id": note["id"], "type": "Update", "actor": row.remote_actor_id, "object": note},
+        chase_answers=False,
+    )
+    remote_state.mark_success(state, now=now)
+    log_evt(
+        "list.refresh.result",
+        note_id=iri,
+        host=state.host,
+        status=status,
+        budget_remaining=budget_remaining,
+    )
+    return {"ok": True, "status": status}
+
+
+# ------------------------------
 # Batch helpers
 # ------------------------------
+
+
+def _read_again(kind: str, iri: str, *, budget_remaining: float | None = None) -> FetchResult:
+    """Read one row again; whatever its answer sets off costs that row and nothing else.
+
+    Past here an error would end the batch: nothing behind the row would be read,
+    and the row, not marked, would come first in the next one too. So any failure,
+    whatever raised it, is the row's own, and the row is backed off.
+    """
+    try:
+        if kind == FediRemoteState.ACTOR:
+            return refresh_actor(iri, budget_remaining=budget_remaining)
+        if kind == FediRemoteState.NOTE:
+            return refresh_list_note(iri, budget_remaining=budget_remaining)
+        return refresh_reply(iri, budget_remaining=budget_remaining)
+    except Exception:
+        logger.exception("Reading %s %.200r again failed", kind, iri)
+        _back_off(kind, iri)
+        return {"ok": False, "status": 0, "reason": "failed"}
+
+
+def _back_off(kind: str, iri: str) -> None:
+    """Mark a row that failed, as the database now has it.
+
+    The refresh held its own copy, which may carry changes it never saved, and it
+    may have deleted the row. A list check keeps its own pace.
+    """
+    backoff = _LIST_CHECK_SECONDS if kind == FediRemoteState.NOTE else None
+    try:
+        for state in FediRemoteState.objects.filter(
+            ap_id__in=[iri, normalize_ap_id(iri)], kind=kind
+        ):
+            remote_state.mark_error(state, now=timezone.now(), backoff_seconds=backoff)
+    except Exception:
+        logger.exception("Backing off %s %.200r failed", kind, iri)
 
 
 def refresh_recent_replies(limit: int = 200, days: int = 30) -> dict:
@@ -495,7 +635,7 @@ def refresh_recent_replies(limit: int = 200, days: int = 30) -> dict:
     deleted = 0
     errors = 0
     for reply in qs[:limit]:
-        res = refresh_reply(reply.ap_id)
+        res = _read_again(FediRemoteState.REPLY, reply.ap_id)
         count += 1
         if res.get("deleted"):
             deleted += 1
@@ -528,15 +668,30 @@ def refresh_remote_batch(limit: int = 100, hard_ttl_days: int = 30) -> dict:
         if needed <= 0:
             break
         states.extend(list(qs[:needed]))
+    return refresh_states(states)
 
+
+def refresh_states(states: list[FediRemoteState]) -> dict:
+    """Read each of these again, as far as its lock and its host's budget allow.
+
+    A row its host's budget turns away is named in ``throttled_ids``, with the
+    seconds until the budget has room in ``retry_in``, and its lock is let go:
+    the lock says a row was read a moment ago, and this one was not.
+    """
+    now = timezone.now()
     processed = throttled = updated = deleted = errors = 0
+    throttled_ids: list[int] = []
+    retry_in = 0
     for state in states:
         if not _acquire_lock(state.ap_id):
             continue
-        allowed, wait, tokens = _HOST_BUDGET.consume(state.host)
+        allowed, wait, tokens = HOST_BUDGET.consume(state.host)
         if not allowed:
+            cache.delete(_lock_key(state.ap_id))
             state.next_retry_at = now + timezone.timedelta(seconds=int(wait) + 1)
             state.save(update_fields=["next_retry_at", "updated_at"])
+            throttled_ids.append(state.pk)
+            retry_in = max(retry_in, int(wait) + 1)
             log_evt(
                 "refresh.throttled",
                 ap_id=state.ap_id,
@@ -547,15 +702,7 @@ def refresh_remote_batch(limit: int = 100, hard_ttl_days: int = 30) -> dict:
             )
             throttled += 1
             continue
-        # Called with the budget, and nothing catches a refusal to take it. What
-        # stood here caught TypeError and dialled again without it — but both of
-        # them take it, so the only TypeError that fallback could ever catch was
-        # one raised *inside* the refresh: the peer was then dialled a second
-        # time, off budget, and the error went unseen.
-        if state.kind == FediRemoteState.ACTOR:
-            res = refresh_actor(state.ap_id, budget_remaining=tokens)
-        else:
-            res = refresh_reply(state.ap_id, budget_remaining=tokens)
+        res = _read_again(state.kind, state.ap_id, budget_remaining=tokens)
         processed += 1
         if res.get("deleted"):
             deleted += 1
@@ -566,6 +713,8 @@ def refresh_remote_batch(limit: int = 100, hard_ttl_days: int = 30) -> dict:
     return {
         "processed": processed,
         "throttled": throttled,
+        "throttled_ids": throttled_ids,
+        "retry_in": retry_in,
         "updated": updated,
         "deleted": deleted,
         "errors": errors,

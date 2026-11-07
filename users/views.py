@@ -26,7 +26,8 @@ from django.views.decorators.http import require_POST
 
 from fedi.actors.services import accept_every_request
 from fedi.audience import Visibility, addressed_as, standing_for
-from fedi.cards import build_card, local_author
+from fedi.cards import LIST, build_card, local_author
+from fedi.list_cards import list_previews
 from fedi.models import (
     FediActivity,
     FediFollower,
@@ -43,6 +44,7 @@ from fedi.selectors import (
     replies_under,
 )
 from fedi.services.domains import is_suspended
+from fedi.services.notes import tell_who_reacted
 from fedi.services.replies import withdraw_reply
 from fedi.services.webfinger import ServerUnreachable, discover_actor
 from fedi.spoilers import guard
@@ -51,8 +53,10 @@ from fedi.utils_actor import actor_of
 from fedi.utils_remote import (
     local_movie_id,
     local_movie_id_in,
+    peer_link,
+    remote_profile_url,
 )
-from fedi.views import TIMELINE_PAGE_SIZE, acting_actor
+from fedi.views import TIMELINE_PAGE_SIZE, acting_actor, may_discover, too_many_looked_up
 from lists.selectors import lists_on_profile, lists_shared_with
 from moviebuff.calendar import AGENDA, agenda, entries, month_grid, reading, window
 from moviebuff.calendar_freshness import queue_warm
@@ -275,12 +279,12 @@ def search_profiles(request, query=None):
                 continue
             if data["host"].lower() == (local_domain or "").lower():
                 continue
-            local_url = reverse("remote_profile", args=[data["host"], data["username"]])
+            local_url = remote_profile_url(data["host"], data["username"])
             results.append(
                 {
                     "username": data["username"],
                     "display_name": data["display_name"],
-                    "avatar_url": data["avatar_url"],
+                    "avatar_url": peer_link(data["avatar_url"]),
                     "description": data["display_name"],
                     # No count, because this server has no way to know one. What
                     # stood here was how many rows here name that account, and
@@ -298,6 +302,8 @@ def search_profiles(request, query=None):
     # Discover remote actor via WebFinger when no local data exist
     unreachable = ""
     if not results and username and host:
+        if not may_discover(request):
+            return too_many_looked_up(request)
         try:
             actor_id, actor_data, display_name, avatar_url = discover_actor(username, host)
         except ServerUnreachable:
@@ -325,7 +331,7 @@ def search_profiles(request, query=None):
                     "display_name": display_name or username,
                     "avatar_url": avatar_url,
                     "description": display_name or "",
-                    "url": reverse("remote_profile", args=[discovered_host, username]),
+                    "url": remote_profile_url(discovered_host, username),
                     "handle": f"@{username}@{discovered_host}",
                     "is_local": False,
                 }
@@ -536,6 +542,7 @@ def _activity_page(request, actor, *, visible, shelf: str = ""):
     viewer = acting_actor(request)
     threads = replies_under(note_ids, viewer, reader=actor_of(request.user))
     reactions = reactions_for(note_ids, viewer)
+    lists = list_previews(("", act["payload"].get("object", {})) for act in page_obj.object_list)
     activities = []
     for act in page_obj.object_list:
         obj = act["payload"].get("object", {})
@@ -550,6 +557,7 @@ def _activity_page(request, actor, *, visible, shelf: str = ""):
                 visibility=act["visibility"],
                 author=author,
                 reactions=reactions.get(obj.get("id")),
+                list_preview=lists.get(("", normalize_ap_id(obj.get("id") or ""))),
             )
         )
     guard(activities, request.user)
@@ -581,12 +589,17 @@ def user_profile(request, username):
     # it does not go and ask the database the same question over again.
     known_counts = {}
 
+    # Who may read each list or card the page draws. Unlisted promises to keep
+    # them out of search engines, and a profile is open to them.
+    drawn = ()
+
     if tab in SHELF_TABS and shelf_view(request, tab)["view"] == ACTIVITY:
         shelf = shelf_view(request, tab)
         fragment = "moviebuff/partials/activity_feed.html"
         page_obj, next_page_url, activities = _activity_page(
             request, actor, visible=visible, shelf=tab
         )
+        drawn = (act["visibility"] for act in page_obj.object_list)
     elif tab in SHELF_TABS:
         read = _SHELF_READERS[tab]
         cards, shelf = read_shelf(request, tab, read(user, visible))
@@ -606,12 +619,14 @@ def user_profile(request, username):
         if is_owner and not page_obj.has_previous():
             shared_lists = list(lists_shared_with(user))
         known_counts["lists"] = page_obj.paginator.count + len(shared_lists)
+        drawn = (lst.visibility for lst in page_obj.object_list)
     else:
         fragment = "moviebuff/partials/activity_feed.html"
         page_obj, next_page_url, activities = _activity_page(request, actor, visible=visible)
         # The paginator has just counted the rows it is showing a slice of, and
         # counting them is all the number above the tab is.
         known_counts["activity"] = page_obj.paginator.count
+        drawn = (act["visibility"] for act in page_obj.object_list)
     delete_activity_url = reverse("delete_activity", args=[user.username]) if is_owner else None
 
     follow = follow_panel(
@@ -623,7 +638,7 @@ def user_profile(request, username):
         handle=f"@{user.username}",
     )
 
-    return paged_render(
+    response = paged_render(
         request,
         "users/user_profile.html",
         fragment,
@@ -652,6 +667,9 @@ def user_profile(request, username):
             "follow_counts": follow_counts(actor, include_pending=is_owner),
         },
     )
+    if any(visibility != Visibility.PUBLIC for visibility in drawn):
+        response["X-Robots-Tag"] = "noindex"
+    return response
 
 
 def _calendar_page(request, user):
@@ -707,7 +725,12 @@ def delete_activity(request, username):
         return HttpResponseRedirect(request.META.get("HTTP_REFERER", "/"))
 
     qs = actor.activities.filter(payload__object__id=note_id, type__in=["Create", "Update"])
-    # The Delete is said to whoever the post was for, and to nobody else.
+    # A list's post stands while the list does: deleting the list is what takes it down.
+    if qs.filter(action=LIST).exists():
+        messages.error(request, _("This post is a list's: delete the list to take it down."))
+        return HttpResponseRedirect(request.META.get("HTTP_REFERER", "/"))
+    # The Delete is said to whoever the post was for and whoever reacted to it,
+    # and to nobody else.
     standing = qs.order_by("-created_at").values_list("visibility", flat=True).first()
     visibility = standing_for(standing or "")
     qs.update(deleted_at=timezone.now())
@@ -741,6 +764,10 @@ def delete_activity(request, username):
     )
 
     enqueue_fanout(delete_act)
+    # Only for a post of theirs: the reactions on somebody else's are not
+    # this member's to send anything about.
+    if standing is not None:
+        tell_who_reacted(delete_act, note_id)
 
     messages.success(request, _("Activity deleted and federated."))
     return HttpResponseRedirect(request.META.get("HTTP_REFERER", "/"))

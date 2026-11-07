@@ -9,7 +9,11 @@ from django.urls import reverse
 from django.utils import timezone
 
 from moviebuff.shelves import (
+    POSITION,
     RATING,
+    RECENT,
+    REMOTE_LIST,
+    SEEN,
     TMDB_RATING,
     WATCHED,
     WATCHLIST,
@@ -61,6 +65,17 @@ class ArrangementTests(TestCase):
 
         self.assertNotIn(RATING, offered)
         self.assertEqual(self.read("sort=rating", WATCHLIST)["sort"], "recent")
+
+    def test_a_peers_list_offers_no_recently_added(self):
+        how = self.read("sort=recent", REMOTE_LIST)
+        offered = [option["key"] for option in how["options"]]
+
+        self.assertNotIn(RECENT, offered)
+        self.assertEqual(how["sort"], POSITION)
+        self.assertEqual(offered[0], POSITION)
+        # Nobody signed in has a grade or a viewing to bring to it.
+        self.assertNotIn(SEEN, offered)
+        self.assertNotIn(RATING, offered)
 
 
 class ArrangeTests(TestCase):

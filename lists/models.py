@@ -8,9 +8,11 @@ in an addressed activity.
 """
 
 from django.conf import settings
+from django.core.validators import MaxLengthValidator
 from django.db import models
 from django.db.models import Q
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from fedi.audience import DIRECT_AUDIENCE, FOLLOWERS_AUDIENCE, PUBLIC_AUDIENCE
@@ -19,6 +21,9 @@ from tv.models import TvShow
 
 TITLE_MAX_LENGTH = 255
 NOTE_MAX_LENGTH = 1000
+# A description travels twice in the post a list is published in, as the Note's text and as
+# the collection's brief, and NeoDB refuses an inbox body over 50 KiB.
+DESCRIPTION_MAX_LENGTH = 2000
 
 
 class Visibility(models.TextChoices):
@@ -45,12 +50,37 @@ class List(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="lists"
     )
     title = models.CharField(max_length=TITLE_MAX_LENGTH)
-    description = models.TextField(blank=True, default="")
+    # A TextField's max_length reaches its form field only; the validator is what full_clean checks.
+    description = models.TextField(
+        blank=True,
+        default="",
+        max_length=DESCRIPTION_MAX_LENGTH,
+        validators=[MaxLengthValidator(DESCRIPTION_MAX_LENGTH)],
+    )
     visibility = models.CharField(
         max_length=10, choices=Visibility.choices, default=Visibility.PUBLIC
     )
     created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
+    # When what the list says last changed: its name, what it is for, who reads it, what is on
+    # it, in what order, with what notes. Moved by lists.services and by nothing else, because
+    # it is the `updated` a peer keeps or drops its copy by.
+    updated_at = models.DateTimeField(default=timezone.now)
+    # The post the list is published in, while it stands; see fedi.services.list_notes.
+    fedi_note_uuid = models.UUIDField(null=True, blank=True, editable=False)
+    activity = models.ForeignKey(
+        "fedi.FediActivity",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+        editable=False,
+    )
+    # The updated_at that post was last written from: behind it while a change waits.
+    note_updated_at = models.DateTimeField(null=True, blank=True, editable=False)
+    # Whether the list's first post is news: set by every change (lists.services). Not for a
+    # list that existed before lists federated and has not changed since, nor for a row
+    # written by code that predates the column.
+    news = models.BooleanField(default=True, db_default=False, editable=False)
 
     class Meta:
         ordering = ["title", "pk"]

@@ -1,9 +1,7 @@
 {% extends 'moviebuff/base.html' %}
-{% load i18n static trail %}
+{% load i18n lists_tags trail %}
 
 {% block page_title %}{{ lst.title }}{% endblock %}
-
-{% block head_extra %}<link href="{% static 'lists/lists.css' %}" rel="stylesheet">{% endblock %}
 
 {% block breadcrumb %}
 {% translate "Lists" as lists_label %}
@@ -19,9 +17,10 @@
     <div class="me-auto min-w-0">
       <h1 class="h3 mb-2">{{ lst.title }}</h1>
       <p class="small text-secondary d-flex flex-wrap align-items-center gap-2 mb-0">
-        {% include 'lists/components/visibility.html' with visibility=lst.visibility %}
+        {% include 'moviebuff/components/list_visibility.html' with visibility=lst.visibility %}
         <span>{% blocktranslate with url=owner_url name=lst.owner.username %}By <a href="{{ url }}">@{{ name }}</a>{% endblocktranslate %}</span>
         <span>{% blocktranslate count counter=shelf.holds %}{{ counter }} title{% plural %}{{ counter }} titles{% endblocktranslate %}</span>
+        {% if post_url %}<a href="{{ post_url }}">{% translate "Replies and reactions" %}</a>{% endif %}
         {% if can_manage and lst.members.all %}
         <a href="{% url 'list_share' lst.pk %}">{% blocktranslate count counter=lst.members.all|length %}Shared with {{ counter }} account{% plural %}Shared with {{ counter }} accounts{% endblocktranslate %}</a>
         {% elif role == 'editor' %}
@@ -64,7 +63,7 @@
     {% endif %}
   </div>
   {% if lst.description %}
-  <p class="text-secondary mt-3 mb-0 list-description">{{ lst.description|linebreaksbr }}</p>
+  <div class="text-secondary mt-3 mb-0 list-description">{{ lst.description|folded|linebreaksbr }}</div>
   {% endif %}
 </header>
 

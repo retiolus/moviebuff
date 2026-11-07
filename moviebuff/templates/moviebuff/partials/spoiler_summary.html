@@ -2,7 +2,7 @@
 {% comment %}
 The line folded words are read behind. Takes `spoiler`, as `fedi.spoilers.guard`
 puts it on a card — the episode the reader is at, the last season they finished,
-or neither when they have not started — and `warning`, the line the author put over their own words.
+neither when they have not started, or that the post could not be placed — and `warning`, the line the author put over their own words.
 
 The author's words come first: they know what they wrote. Otherwise it says how
 far the reader got, so they can tell at a glance whether the post is one episode
@@ -16,6 +16,8 @@ ahead or a whole season.
         {% blocktranslate with at=spoiler.at trimmed %}Spoiler — you are at {{ at }}{% endblocktranslate %}
     {% elif spoiler.season %}
         {% blocktranslate with season=spoiler.season trimmed %}Spoiler — you have seen up to season {{ season }}{% endblocktranslate %}
+    {% elif spoiler.unplaced %}
+        {% translate "This post may give something away" %}
     {% else %}
         {% translate "Spoiler — you have not started this series" %}
     {% endif %}

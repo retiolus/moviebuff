@@ -12,6 +12,7 @@ from django.utils import timezone
 from fedi.audience import OPEN_VISIBILITIES, PUBLIC_AUDIENCE
 from fedi.services.blocks import unseen_by
 from fedi.services.tv import episode_code
+from moviebuff.catalogues import SOURCE_PEER
 from moviebuff.shelf_rows import asks_before_retracting
 from moviebuff.visibility import narrowed, readable
 
@@ -47,7 +48,7 @@ class Positional:
     episode_number: int
 
 
-def resolve_subject(provider=None, value=None, *, positional=None):
+def resolve_subject(provider=None, value=None, *, positional=None, believe_peers: bool = True):
     """Return the canonical TV subject an external reference names, or ``None``.
 
     Certainty first: an external id resolves an exact object, so it is tried
@@ -55,13 +56,14 @@ def resolve_subject(provider=None, value=None, *, positional=None):
     canonical TMDB anchors are matched on the rows themselves; every other id is
     read from :class:`~tv.models.TvExternalId`. Only when no id resolves does
     ``positional`` fall back to matching a source's own numbers, and then the
-    canonical numbers.
+    canonical numbers. ``believe_peers`` off leaves out an id only another
+    server paired, first claim standing.
 
     Pure database work: it never reaches the network. A caller that first has to
     fetch and ingest an unknown subject does that off the request cycle, on
     Celery, and calls this once the rows exist.
     """
-    subject = _from_external_id(provider, value)
+    subject = _from_external_id(provider, value, believe_peers=believe_peers)
     if subject is not None:
         return subject
     if positional is not None:
@@ -69,7 +71,7 @@ def resolve_subject(provider=None, value=None, *, positional=None):
     return None
 
 
-def _from_external_id(provider, value):
+def _from_external_id(provider, value, *, believe_peers=True):
     if not provider or value in (None, ""):
         return None
     value = str(value)
@@ -77,11 +79,10 @@ def _from_external_id(provider, value):
         return _by_int(TvShow.objects, "tmdb_id", value)
     if provider == PROVIDER_TMDB_EPISODE:
         return _by_int(TvEpisode.objects, "tmdb_episode_id", value)
-    external = (
-        TvExternalId.objects.filter(provider=provider, value=value)
-        .select_related("show", "season", "episode")
-        .first()
-    )
+    externals = TvExternalId.objects.filter(provider=provider, value=value)
+    if not believe_peers:
+        externals = externals.exclude(source=SOURCE_PEER)
+    external = externals.select_related("show", "season", "episode").first()
     return external.subject if external is not None else None
 
 

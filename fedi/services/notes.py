@@ -21,9 +21,18 @@ from django.db import models, transaction
 from django.urls import reverse
 from django.utils import timezone
 
-from fedi.audience import addressed_as, standing_for
-from fedi.models import FediActivity
-from fedi.utils import AP_CONTEXT, absolute_url, ap_actor, enqueue_fanout
+from fedi.audience import Visibility, addressed_as, standing_for
+from fedi.models import FediActivity, FediFollower, FediLike, FediReply, FediShare
+from fedi.services.domains import is_suspended
+from fedi.utils import (
+    AP_CONTEXT,
+    absolute_url,
+    actor_spellings,
+    ap_actor,
+    enqueue_fanout,
+    normalize_ap_id,
+)
+from fedi.utils_remote import is_local_iri
 
 
 def note_document(note: dict) -> dict:
@@ -90,19 +99,27 @@ def as_first_sight(payload: dict) -> dict:
     naming a post it has never seen with ``by_ap(create=False)``, catches the
     ``DoesNotExist`` and moves on, so the note is dropped without a word. Mastodon
     does the same, and neither is being difficult — an update to nothing is not an
-    edit, and the object carries its own ``updated`` for whoever wants the edit.
+    edit.
 
-    So the outbox and the catch-up a new follower is sent both say ``Create``, and
-    ``Update`` is kept for the live delivery that has a copy to correct. Anything
-    that is not an edit of a note — a boost, a like, a farewell — is handed back
-    untouched.
+    So the outbox, the catch-up a new follower is sent and a delivery to a follower
+    no send has reached yet all say ``Create``, and ``Update`` is kept for the live
+    delivery that has a copy to correct. The edit's
+    ``updated`` goes too, from the note and from the activity: Mastodon marks a new
+    status "Edited" whenever its ``updated`` differs from its ``published``, and a
+    reader seeing a post for the first time has seen no edit. The pieces the note
+    carries keep theirs, which is where a catalogue peer compares two entries.
+    Anything that is not an edit of a note — a boost, a like, a farewell — is handed
+    back untouched.
     """
     if not isinstance(payload, dict) or payload.get("type") != "Update":
         return payload
     obj = payload.get("object")
     if not isinstance(obj, dict) or obj.get("type") != "Note":
         return payload
-    return {**payload, "type": "Create"}
+    first_sight = {key: value for key, value in payload.items() if key != "updated"}
+    first_sight["type"] = "Create"
+    first_sight["object"] = {key: value for key, value in obj.items() if key != "updated"}
+    return first_sight
 
 
 def start_over_if_moved(user: AbstractBaseUser, row: models.Model) -> None:
@@ -126,8 +143,9 @@ def start_over_if_moved(user: AbstractBaseUser, row: models.Model) -> None:
 def withdraw_note(user: AbstractBaseUser, act: FediActivity | None, note_id: str) -> None:
     """Rewrite the row a note was published in into its ``Delete``, and send it.
 
-    Addressed as the note was, and sent to whoever it was sent to: a withdrawal
-    reaching wider than the post would tell the others it had existed. Read
+    Addressed as the note was, and sent to whoever it was sent to and whoever
+    reacted to it (:func:`tell_who_reacted`): a withdrawal reaching wider than
+    the post would tell the others it had existed. Read
     against ``fedi_enabled`` alone, and not against the switch the note went out
     under — those say what a member wants published, and a withdrawal is not a
     publication: gated on them, a note would stand on every server holding it.
@@ -157,6 +175,51 @@ def withdraw_note(user: AbstractBaseUser, act: FediActivity | None, note_id: str
     notify.forget_post(note_id)
     if publish:
         transaction.on_commit(lambda: enqueue_fanout(act))
+        tell_who_reacted(act, note_id)
+
+
+def tell_who_reacted(act: FediActivity, note_id: str) -> None:
+    """Send the withdrawal ``act`` to every account elsewhere that liked, boosted or answered.
+
+    The fanout reaches the followers, and a reaction reaches further: Takahe
+    fetches and keeps the post a ``Like`` or an ``Announce`` names, so a server
+    holds a copy because one of its accounts reacted, whether or not anybody
+    there follows the author. Mastodon's own ``Delete`` goes to them too
+    (``StatusReachFinder``). It tells them nothing they did not know: they saw
+    the post. Left out: this server's accounts, which read the table the post
+    was taken from; followers the fanout reaches; suspended servers.
+    """
+    note = normalize_ap_id(note_id or "")
+    if not note:
+        return
+    reactors = {
+        *FediLike.objects.filter(parent_note_id=note).values_list("actor_id", flat=True),
+        *FediShare.objects.filter(parent_note_id=note).values_list("actor_id", flat=True),
+        *FediReply.objects.filter(parent_note_id=note).values_list("author_actor_id", flat=True),
+    }
+    reached = set()
+    # A post for the accounts it names is fanned out to no follower at all.
+    if act.visibility != Visibility.DIRECT:
+        for follower in act.actor.followers.filter(state=FediFollower.ACCEPTED).values_list(
+            "remote_actor_id", flat=True
+        ):
+            reached |= actor_spellings(follower)
+    targets = {}
+    for reactor in sorted(reactors):
+        if not reactor or reactor in reached or is_local_iri(reactor) or is_suspended(reactor):
+            continue
+        targets.setdefault(reactor.rstrip("/"), reactor)
+    if not targets:
+        return
+    from fedi.tasks import _queue, send_to_actor
+
+    actor_id, payload = act.actor_id, act.payload
+
+    def tell():
+        for target in targets.values():
+            _queue(send_to_actor, actor_id, target, payload)
+
+    transaction.on_commit(tell)
 
 
 def forget_note(row: models.Model) -> None:

@@ -1,0 +1,5 @@
+{% comment %}One slice of a peer's lists, for the Lists tab of their page.{% endcomment %}
+{% for remote_list in page_obj %}
+{% include 'fedi/components/remote_list_row.html' %}
+{% endfor %}
+{% include 'moviebuff/partials/page_sentinel.html' %}

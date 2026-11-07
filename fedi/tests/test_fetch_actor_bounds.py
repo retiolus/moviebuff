@@ -3,12 +3,13 @@
 What answers there speaks for its host, so it has to be served as an actor too.
 """
 
+import json
 import socket
 from unittest.mock import Mock, patch
 
 from django.test import TestCase, override_settings
 
-from fedi.tests.fakes import a_redirect_to, actor_response, resolving_publicly
+from fedi.tests.fakes import ServedBody, a_redirect_to, actor_response, resolving_publicly
 from fedi.utils import FETCH_MAX_BYTES, MAX_REDIRECTS, HttpSignatureError, fetch_actor
 
 PEER = "https://peer.example/users/bob"
@@ -123,7 +124,7 @@ class FetchActorBoundsTests(TestCase):
         endless.status_code = 200
         endless.headers = {"Content-Type": "application/activity+json"}
         endless.raise_for_status.return_value = None
-        endless.raw.read.return_value = b"x" * (FETCH_MAX_BYTES + 1)
+        endless.raw = ServedBody(b"x" * (FETCH_MAX_BYTES * 2))
         with resolving_publicly(), patch("fedi.utils.dialling.get") as get:
             get.return_value = endless
 
@@ -171,7 +172,7 @@ class FetchActorBoundsTests(TestCase):
                 with self.assertRaises(HttpSignatureError):
                     fetch_actor(PEER)
 
-                get.return_value.raw.read.assert_not_called()
+                self.assertEqual(get.return_value.raw.read1(), json.dumps(actor).encode())
 
     def test_a_document_that_is_not_an_actor_does_not_speak_for_its_host(self):
         for kind in ("Note", "Key", None, ["Note", "Image"]):

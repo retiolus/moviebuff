@@ -1,4 +1,4 @@
-from django.contrib import admin
+from django.contrib import admin, messages
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
 
@@ -173,16 +173,25 @@ class HasErrorsFilter(admin.SimpleListFilter):
 
 @admin.action(description=_("Refresh now"))
 def refresh_now(modeladmin, request, queryset):
-    from fedi.services.refresher import refresh_actor, refresh_reply
+    from fedi.swr import revalidate_now
 
-    count = 0
-    for state in queryset:
-        if state.kind == FediRemoteState.ACTOR:
-            refresh_actor(state.ap_id)
-        else:
-            refresh_reply(state.ap_id)
-        count += 1
-    modeladmin.message_user(request, f"{count} états rafraîchis")
+    picked = list(queryset.values_list("pk", flat=True))
+    if not revalidate_now(picked):
+        modeladmin.message_user(
+            request,
+            _("Nothing was asked for: the task queue did not answer. Try again in a moment."),
+            level=messages.ERROR,
+        )
+        return
+    modeladmin.message_user(
+        request,
+        ngettext(
+            "%(count)d copy asked to be read again.",
+            "%(count)d copies asked to be read again.",
+            len(picked),
+        )
+        % {"count": len(picked)},
+    )
 
 
 @admin.register(FediRemoteState)

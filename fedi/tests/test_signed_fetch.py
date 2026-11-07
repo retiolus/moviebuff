@@ -5,7 +5,6 @@ the domain's own name, and its key is what a peer checks our fetches against.
 """
 
 import base64
-import json
 from unittest.mock import Mock, patch
 
 from cryptography.hazmat.primitives.serialization import load_pem_public_key
@@ -127,11 +126,12 @@ class SignedFetchTests(TestCase):
         server = FediInstanceActor.current().actor_id
         served = actor_response(self.bare_post())
         served.headers = {"Content-Type": "application/activity+json"}
-        served.content = json.dumps({"orderedItems": [self.bare_post()]}).encode()
+        page = actor_response({"orderedItems": [self.bare_post()]})
+        page.headers = {"Content-Type": "application/activity+json"}
         with (
             patch("fedi.utils.checked_addresses", return_value=[A_PUBLIC_ADDRESS]),
             patch("fedi.services.collections.checked_addresses", return_value=[A_PUBLIC_ADDRESS]),
-            patch("fedi.utils.dialling.get", return_value=served),
+            patch("fedi.utils.dialling.get", side_effect=[served, page]),
         ):
             fetched = fetch_ap_object("https://peer.example/notes/1")
             page = fetch_page(

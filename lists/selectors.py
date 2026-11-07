@@ -4,17 +4,32 @@ Every rule about access lives here, so the list page, the profile tab and the
 picker on a film cannot disagree about what somebody is allowed to see.
 """
 
-from django.db.models import Count, Exists, OuterRef, Prefetch, Q, QuerySet
+from collections.abc import Iterable
+from datetime import datetime, timedelta
+
+from django.db.models import Count, Exists, F, OuterRef, Prefetch, Q, QuerySet
+from django.urls import Resolver404, resolve, reverse
+from django.utils.text import normalize_newlines
 
 from fedi.models import FediFollowing, out_of_sight
 from fedi.services.blocks import kept_apart
-from moviebuff.shelves import movie_card, show_card, show_length
+from fedi.services.list_notes import ListedWork, ListHeader
+from fedi.utils import absolute_url
+from moviebuff.shelves import movie_card, show_card, show_length, what_the_reader_made_of
 from moviebuff.visibility import follows
 from movies.models import Movie
-from movies.selectors import watched_movies
-from tv.selectors import episode_totals, member_ratings, watched_shows, watching_shows
+from tv.models import TvShow
+from tv.selectors import episode_totals
 
-from .models import OPEN_VISIBILITIES, List, ListEntry, ListMember, Role, Visibility
+from .models import (
+    DESCRIPTION_MAX_LENGTH,
+    OPEN_VISIBILITIES,
+    List,
+    ListEntry,
+    ListMember,
+    Role,
+    Visibility,
+)
 
 OWNER = "owner"
 
@@ -42,6 +57,23 @@ def role_of(lst: List, user) -> str | None:
     if member is None or blocked_between(user, lst.owner):
         return None
     return member.role
+
+
+def post_address(lst: List, reader) -> str | None:
+    """Return where the post ``lst`` stands in is read, if it stands and ``reader`` may read it.
+
+    The post is addressed by the list's visibility, so whoever may read the list
+    does not always read it: a list for followers shared with somebody who does
+    not follow its owner, a private list shared with anybody.
+    """
+    if lst.fedi_note_uuid is None or lst.activity_id is None:
+        return None
+    if lst.visibility not in OPEN_VISIBILITIES:
+        own = reader.is_authenticated and reader.pk == lst.owner_id
+        follower = lst.visibility == Visibility.FOLLOWERS and follows(reader, lst.owner)
+        if not own and not follower:
+            return None
+    return reverse("note_object", args=[lst.fedi_note_uuid])
 
 
 def blocked_between(user, other) -> bool:
@@ -104,17 +136,42 @@ def _readable_by(viewer) -> Q:
     return readable | Q(owner=viewer)
 
 
+def _preview_entries() -> Prefetch:
+    return Prefetch(
+        "entries",
+        # Sliced inside the prefetch, so a list of two hundred titles is not
+        # read in full to draw six posters.
+        queryset=ListEntry.objects.select_related("movie", "show")[:PREVIEW_SIZE],
+        to_attr="preview_entries",
+    )
+
+
 def _with_previews(lists: QuerySet) -> QuerySet:
     """Count each list's entries and fetch the few a row draws, in two queries."""
     return lists.annotate(entry_count=Count("entries", distinct=True)).prefetch_related(
-        Prefetch(
-            "entries",
-            # Sliced inside the prefetch, so a list of two hundred titles is not
-            # read in full to draw six posters.
-            queryset=ListEntry.objects.select_related("movie", "show")[:PREVIEW_SIZE],
-            to_attr="preview_entries",
-        )
+        _preview_entries()
     )
+
+
+def first_works(paths: Iterable[str]) -> dict[str, list[Movie | TvShow]]:
+    """Return the first works on each list whose page is at one of ``paths``, in its order.
+
+    What a card drawing the list's post shows: unknown paths are left out.
+    """
+    by_id = {}
+    for path in paths:
+        try:
+            match = resolve(path)
+        except Resolver404:
+            continue
+        if match.url_name == "list_detail":
+            by_id[match.kwargs["list_id"]] = path
+    if not by_id:
+        return {}
+    rows = List.objects.filter(pk__in=by_id).prefetch_related(_preview_entries())
+    return {
+        by_id[row.pk]: [entry.movie or entry.show for entry in row.preview_entries] for row in rows
+    }
 
 
 def lists_on_profile(owner, viewer) -> QuerySet:
@@ -154,23 +211,6 @@ def entries_of(lst: List) -> QuerySet:
     return lst.entries.select_related("movie", "show", "added_by")
 
 
-def _what_the_reader_made_of(reader, movie_ids, show_ids) -> tuple[dict, dict]:
-    """Map each title to when ``reader`` last saw it, and to the grade they gave it."""
-    seen, graded = {}, {}
-    if not reader.is_authenticated:
-        return seen, graded
-    for viewing in watched_movies(reader).filter(movie_id__in=movie_ids):
-        seen[("movie", viewing.movie_id)] = viewing.watched_date
-        graded[("movie", viewing.movie_id)] = viewing.rating
-    wanted = set(show_ids)
-    for show, when in (*watched_shows(reader), *watching_shows(reader)):
-        if show.id in wanted:
-            seen[("tv", show.id)] = when
-    for show_id, grade in member_ratings(reader, show_ids).items():
-        graded[("tv", show_id)] = grade
-    return seen, graded
-
-
 def list_cards(lst: List, reader) -> list[dict]:
     """Return a list's entries as shelf cards, in the order its editors chose.
 
@@ -182,7 +222,7 @@ def list_cards(lst: List, reader) -> list[dict]:
     entries = list(entries_of(lst))
     movie_ids = [entry.movie_id for entry in entries if entry.movie_id]
     show_ids = [entry.show_id for entry in entries if entry.show_id]
-    seen, graded = _what_the_reader_made_of(reader, movie_ids, show_ids)
+    seen, graded = what_the_reader_made_of(reader, movie_ids, show_ids)
     episodes = episode_totals(show_ids)
     cards = []
     for rank, entry in enumerate(entries, start=1):
@@ -200,3 +240,59 @@ def list_cards(lst: List, reader) -> list[dict]:
         card.update(entry=entry, rank=rank, seen=seen.get(key))
         cards.append(card)
     return cards
+
+
+def list_header(lst: List) -> ListHeader:
+    """Return what ``lst`` says about itself, as the post it is published in carries it.
+
+    A description written before the cap is cut to it here, so what goes out
+    always fits whatever the row holds.
+    """
+    return ListHeader(
+        url=absolute_url(lst.get_absolute_url()),
+        items_url=absolute_url(reverse("list_items", args=[lst.pk])),
+        title=lst.title,
+        description=normalize_newlines(lst.description).strip()[:DESCRIPTION_MAX_LENGTH],
+        visibility=lst.visibility,
+        created_at=lst.created_at,
+        updated_at=lst.updated_at,
+    )
+
+
+def listed_works(lst: List, *, start: int = 0, stop: int | None = None) -> list[ListedWork]:
+    """Return the titles of ``lst`` from ``start`` to ``stop``, in the order its editors chose.
+
+    Each is named by the address its catalogue document is served at, which the
+    ids alone spell: nothing is joined.
+    """
+    rows = lst.entries.order_by("position", "pk").values_list("movie_id", "show_id", "note")
+    return [
+        ListedWork(
+            url=absolute_url(
+                reverse("movie_details", args=[movie_id])
+                if movie_id
+                else reverse("tv_show", args=[show_id])
+            ),
+            note=normalize_newlines(note).strip(),
+        )
+        for movie_id, show_id, note in rows[start:stop]
+    ]
+
+
+def lists_due(*, now: datetime, quiet: timedelta, limit: int | None = None) -> list[int]:
+    """Return the ids of the lists whose post is behind them and that have been still for ``quiet``.
+
+    Oldest change first, so a sweep cut at ``limit`` leaves the newest for the next one.
+    Only an active owner with an identity publishes; the others are left until they can.
+    """
+    due = (
+        List.objects.filter(
+            owner__is_active=True,
+            owner__fediactor__isnull=False,
+            updated_at__lte=now - quiet,
+        )
+        .filter(Q(note_updated_at__isnull=True) | Q(updated_at__gt=F("note_updated_at")))
+        .order_by("updated_at", "pk")
+        .values_list("pk", flat=True)
+    )
+    return list(due[:limit])

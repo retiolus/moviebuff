@@ -7,6 +7,7 @@ search page reported the second as the first: it told a reader the account does
 not exist, on the word of a server that had not spoken.
 """
 
+import json
 from unittest.mock import Mock, patch
 
 import requests
@@ -14,7 +15,7 @@ from django.http import Http404
 from django.test import TestCase
 
 from fedi.services.webfinger import ServerUnreachable, discover_actor
-from fedi.tests.fakes import resolving_publicly
+from fedi.tests.fakes import ServedBody, resolving_publicly
 
 ACTOR = "https://peer.example/users/alice"
 FOUND = {"links": [{"rel": "self", "type": "application/activity+json", "href": ACTOR}]}
@@ -24,7 +25,7 @@ def answered(status=200, payload=None):
     """A WebFinger response the way :func:`discover_actor` reads one."""
     response = Mock()
     response.status_code = status
-    response.json.return_value = {} if payload is None else payload
+    response.raw = ServedBody(json.dumps({} if payload is None else payload).encode())
     return response
 
 

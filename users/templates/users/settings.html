@@ -149,6 +149,9 @@
       <input class="form-check-input" type="checkbox" id="id_fedi_rating_review" name="fedi_rating_review" {% if profile.fedi_rating_review %}checked{% endif %}>
       <label class="form-check-label" for="id_fedi_rating_review">{% translate "My ratings and reviews" %}</label>
     </div>
+    {% if profile.fedi_enabled %}
+    <p class="text-body-secondary small mb-0">{% translate "Your lists go by their own visibility: a public, unlisted or followers-only list is sent to your followers' servers; a private one stays here." %}</p>
+    {% endif %}
   </fieldset>
 
   {# The warning said what was being sent out even while nothing was. #}

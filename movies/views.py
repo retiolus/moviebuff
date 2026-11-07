@@ -1,7 +1,7 @@
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.http import Http404, JsonResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import formats, timezone
@@ -14,6 +14,7 @@ from fedi.selectors import NO_STRIP, note_address, strips_for
 from fedi.services.movies import movie_ap_object
 from fedi.utils import absolute_url, wants_activitypub
 from fedi.utils_actor import actor_of
+from fedi.utils_remote import peer_link, remote_profile_url
 from fedi.views import acting_actor
 from moviebuff.facts import movie_facts
 from moviebuff.pagination import REVIEWS_PER_PAGE, opening_slice, page_of, paged_render
@@ -54,6 +55,14 @@ def movie_details(request, movie_id):
     # dereferencing an identifier must not set off a call to TMDB.
     if settings.ACTIVITYPUB_ENABLED and wants_activitypub(request):
         response = JsonResponse(movie_ap_object(movie), content_type="application/activity+json")
+        response["Vary"] = "Accept"
+        return response
+
+    # A HEAD only asks whether the address stands: NeoDB sends one before it reads
+    # a title it was handed, as many times as a list holds titles. Answered from
+    # the row, so it sets off no TMDB refresh.
+    if request.method == "HEAD":
+        response = HttpResponse()
         response["Vary"] = "Accept"
         return response
 
@@ -289,16 +298,14 @@ def _remote_review_rows(entries, strips):
             "actor_id": entry.remote_actor.id,
             "handle": f"@{entry.remote_actor.username}@{entry.remote_actor.host}",
             "display_name": entry.remote_actor.display_name or entry.remote_actor.username,
-            "avatar_url": entry.remote_actor.avatar_url,
-            "profile_url": reverse(
-                "remote_profile", args=[entry.remote_actor.host, entry.remote_actor.username]
-            ),
+            "avatar_url": peer_link(entry.remote_actor.avatar_url),
+            "profile_url": remote_profile_url(entry.remote_actor.host, entry.remote_actor.username),
             "rating": entry.rating,
             "review": entry.review,
             # A peer only tells us when it was watched if it says so; the date the
             # note was published stands in, rather than showing nothing.
             "date": entry.watched_date or entry.published,
-            "origin_url": entry.url or entry.ap_id,
+            "origin_url": peer_link(entry.url) or peer_link(entry.ap_id),
             **strips.get(entry.ap_id, NO_STRIP),
         }
         for entry in entries

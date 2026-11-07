@@ -144,7 +144,7 @@ its signature is verified. Stop it and the site keeps serving pages while
 federation stops dead, without an error anywhere: rows pile up in
 `fedi_fedidelivery` and `fedi_fediinboxactivity` and nothing is logged.
 
-**Run `celery beat` too.** Seven things here are on a clock rather than on a
+**Run `celery beat` too.** Nine things here are on a clock rather than on a
 trigger, and one of them is the only thing standing behind an actor deletion:
 
 ```bash
@@ -163,14 +163,19 @@ than once a day, never expires a sign-up.
 
 What it carries is the sweep in `fedi.tasks.sweep_farewells`, every ten minutes;
 once a day `users.tasks.expire_unanswered_sign_ups`, which drops the sign-ups no
-moderator answered in thirty days; every night at 04:37 (`TIME_ZONE`)
+moderator answered in thirty days; and every night at 04:37 (`TIME_ZONE`)
 `moviebuff.tasks.warm_calendar`, the release calendar's pass over 200 titles
 (§8); at 04:53 `moderation.tasks.anonymise_old_moderation_log`, which strips
 by whom and to whom from moderation log lines older than three years; at 05:07
 `moviebuff.tasks.clear_expired_sessions`, Django's `clearsessions`; and every
 hour `users.tasks.forget_wrong_codes`, which deletes wrong two-step codes older
 than a day, and `moviebuff.tasks.forget_expired_cache_entries`, which deletes the
-file cache's expired entries, the per-address counters among them.
+file cache's expired entries, the per-address counters among them; and every 30
+seconds `lists.tasks.publish_quiet_lists`, which publishes each list that has
+been still for 50 seconds since it changed: without beat, no list is published;
+and every minute `fedi.tasks.read_peer_lists`, which hands a worker each list of
+another server's whose titles are owed: without beat, such a list is kept with
+none of the titles it names by reference, and none matched to a film or series.
 When a member is erased, the `Delete` that tells other servers is signed in
 advance and queued once, because the key that signs it is destroyed with the
 account — and a queued task is a message a broker can lose. Without beat, a
@@ -179,6 +184,81 @@ nothing will ever send and nothing will ever clear: the peer goes on showing the
 posts of somebody who asked to be forgotten. Whether anything is ticking shows
 in the admin under **Fedi farewells**: on a healthy server that list is empty or
 nearly so, and a row still there an hour after it was written means it is not.
+
+An account is erased from the admin (**Users**, delete) or, from a shell, with
+`users.services.erase_account(user)` — never a bare `user.delete()`: the service
+holds the member's lists still first, so a list the sweep publishes during the
+erasure cannot make the database refuse it and roll the whole erasure back.
+
+**Give reads from other servers a worker of their own.** One worker can run
+everything, and a development machine or a small server may leave it at that. But
+reading a peer's lists, outbox, conversations and posts is set off by what peers
+publish and strangers open, and takes as long as that peer makes it take: on the
+worker the inbox and the deliveries wait for, enough hostile sites hold every process
+in turn, however each is bounded. A second worker takes those reads off it.
+
+The tasks are named in `moviebuff.celery.PEER_READS`; they go to the queue
+`CELERY_PEER_READS_QUEUE` names. Unset, the default, they stay on the default queue,
+so a server with no second worker keeps reading. **Set it only once the worker is
+running**: messages sent to a queue nobody consumes wait there, and nothing says so.
+The unit, `moviebuff-peer-reads.service`, one process, which is another Django's worth
+of memory (`%%h` is systemd's way of handing Celery its `%h`):
+
+```ini
+[Unit]
+Description=MovieBuff worker for reads from other servers
+After=redis-server.service
+
+[Service]
+User=moviebuff
+WorkingDirectory=/home/moviebuff/moviebuff
+ExecStart=/home/moviebuff/moviebuff/venv/bin/celery -A moviebuff worker -l info --concurrency 1 --prefetch-multiplier 1 -Q peer-reads -n peer-reads@%%h
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
+```
+
+No `-B` on it, even where the main worker has it: one beat only. In this order, on
+a server already running the release that brings the setting:
+
+```bash
+sudo systemctl enable --now moviebuff-peer-reads
+venv/bin/celery -A moviebuff inspect active_queues   # peer-reads@… on peer-reads, celery@… on celery
+echo 'CELERY_PEER_READS_QUEUE=peer-reads' >> .env
+sudo systemctl restart moviebuff moviebuff-worker moviebuff-peer-reads
+sudo systemctl restart moviebuff-beat   # when beat runs as its own unit
+```
+
+Those restarted are what send these tasks, beat among them since the sweep of owed
+lists is one, and each reads the setting as it starts; a read already queued is run
+where it is. To undo it, take the line out and restart the same ones, then leave the
+second worker up until
+`venv/bin/celery -A moviebuff inspect scheduled` shows nothing on it and
+`redis-cli -n 0 llen peer-reads` says 0 (a retry goes back to the queue it came
+from), and only then disable it.
+
+What this leaves exposed:
+
+- **Reads wait behind reads.** On one process, an honest server's list, outbox or
+  conversation waits behind whatever hostile sites queued first. The sweep that hands
+  out list reads waits in the same queue, so it claims no more until those it queued
+  have run, and each site gets one read per turn: with lists owed on each of 30 sites
+  answering as slowly as they may, 160 seconds a read, a turn lasts about 80 minutes,
+  and a list arriving just after a sweep waits for most of one and then its own. A
+  site with many lists owed takes a turn each time, for as long as it owes them.
+  Simulated, not run on a worker under load: 8 sites of 60 lists, about 20 minutes; 30
+  sites of 60, about 2 hours and a quarter. Nothing is lost, it is read late, and the
+  backlog is only there. `--concurrency` shortens that wait; it costs memory and takes
+  nothing from the inbox.
+- **The inbox and deliveries do reads of their own**, on the default queue, because
+  their work depends on the answer: checking a signature reads the sender's actor when
+  its key is not held (30 seconds at most), a boost reads the post boosted and a post
+  about a title not held here reads the document its tag names (25 seconds each), and
+  a delivery reads the follower's actor when it has no inbox for it and posts within
+  30 seconds. A sender who keeps these slow, from enough addresses to get past
+  `FEDI_INBOX_RATELIMIT`, still holds that worker for as long as each lasts. Moving
+  those reads off the inbox is another change; this queue does not make it.
 
 Behind a reverse proxy, serve `STATIC_ROOT` at `/static/` and pass `Host`,
 `X-Forwarded-Proto` and `X-Forwarded-For` through — federation URLs are built
@@ -265,6 +345,7 @@ busy enough to reach it.
 
 ```bash
 systemctl status moviebuff moviebuff-worker           # both active
+systemctl status moviebuff-peer-reads                 # when CELERY_PEER_READS_QUEUE is set
 curl -s https://example.com/nodeinfo/2.0 | head -c 200   # JSON naming MovieBuff
 curl -so /dev/null -w '%{http_code}\n' https://example.com/manifest.webmanifest
 ```
@@ -290,6 +371,7 @@ venv/bin/python manage.py collectstatic --noinput
 venv/bin/python manage.py compilemessages --ignore=venv
 sudo systemctl restart moviebuff moviebuff-worker
 sudo systemctl restart moviebuff-beat   # when beat runs as its own unit
+sudo systemctl restart moviebuff-peer-reads   # when CELERY_PEER_READS_QUEUE is set
 ```
 
 Beat reads its schedule once, when it starts: a release that adds an entry to
@@ -303,8 +385,8 @@ already there, so their servers can read posts for followers by a signed GET
 venv/bin/python manage.py remember_follower_keys
 ```
 
-- **Restart both services.** The worker holds its own copy of the code; leaving
-  it on the previous release is how a new activity type ends up unhandled.
+- **Restart every worker.** Each holds its own copy of the code; leaving one on
+  the previous release is how a new activity type ends up unhandled.
 - **`collectstatic` plus the restart are what invalidate the app's cache.** The
   service worker names its cache after a digest of the precached files, computed
   once per process when `DEBUG=False`. Collect without restarting and readers
@@ -351,10 +433,11 @@ curl -s https://<host>/jellyfin/MovieBuff_<version>.zip | md5sum
 
 ## 8. Maintenance
 
-The beat schedule holds seven entries, the farewell sweep, the expiry of
+The beat schedule holds nine entries, the farewell sweep, the expiry of
 unanswered sign-ups, the release calendar's nightly pass, the moderation log's
-retention and the deletion of old wrong two-step codes, ended sessions and
-expired cache entries, all in §4, and nothing else here runs on a timer of its own.
+retention, the deletion of old wrong two-step codes, ended sessions and
+expired cache entries, the publication of lists and the reading of other
+servers' lists, all in §4, and nothing else here runs on a timer of its own.
 Without beat, unanswered sign-ups are never dropped: each keeps its name taken
 and its applicant's address until a moderator answers it in the admin. The
 farewell sweep can also be run by hand — after a worker was down, say, or to see
@@ -406,8 +489,9 @@ venv/bin/python manage.py prune_remote_posts
 A post goes when nobody here follows its author (or has asked to), no member
 liked, shared or answered it, no account somebody follows passed it on, no kept
 post answers it however far up, and it came in more than `--days` ago (90 by
-default). Its reviews on a title's page and the lines of its thread go with it.
-The dry run prints how many would go, by author, and deletes nothing.
+default). Its reviews on a title's page, the list it carried with that list's
+titles, and the lines of its thread go with it. The dry run prints how many
+posts would go, by author, and deletes nothing.
 
 One TMDB request per film and up to three per series, stamped as it goes, so an
 interrupted run carries on rather than starting over. `--dry-run` says what is

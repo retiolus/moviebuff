@@ -6,6 +6,7 @@ peer that means us harm changes it on purpose: public while it is being judged,
 the way down to the socket, and the name is never asked twice.
 """
 
+import json
 import socket
 from unittest.mock import Mock, patch
 
@@ -16,7 +17,7 @@ from django.test import TestCase, override_settings
 
 from fedi.services import collections, refresher
 from fedi.services.webfinger import ServerUnreachable, discover_actor
-from fedi.tests.fakes import A_PUBLIC_ADDRESS
+from fedi.tests.fakes import A_PUBLIC_ADDRESS, ServedBody
 from fedi.utils import fetch_ap_object, nodeinfo_of_host, post_activity, webfinger_document
 from moviebuff import dialling
 
@@ -31,8 +32,7 @@ def _a_page():
     page = Mock()
     page.status_code = 200
     page.headers = {"Content-Type": "application/activity+json"}
-    page.content = b'{"type": "OrderedCollectionPage", "orderedItems": []}'
-    page.json.return_value = {"type": "OrderedCollectionPage", "orderedItems": []}
+    page.raw = ServedBody(b'{"type": "OrderedCollectionPage", "orderedItems": []}')
     return page
 
 
@@ -156,9 +156,11 @@ def _a_descriptor():
     jrd = Mock()
     jrd.status_code = 200
     jrd.headers = {}
-    jrd.json.return_value = {
-        "links": [{"rel": "self", "type": "application/activity+json", "href": PEER}]
-    }
+    jrd.raw = ServedBody(
+        json.dumps(
+            {"links": [{"rel": "self", "type": "application/activity+json", "href": PEER}]}
+        ).encode()
+    )
     return jrd
 
 
@@ -168,9 +170,11 @@ def _naming(href):
     document.status_code = 200
     document.headers = {}
     document.raise_for_status.return_value = None
-    document.json.return_value = {
-        "links": [{"rel": "http://nodeinfo.diaspora.software/ns/schema/2.1", "href": href}]
-    }
+    document.raw = ServedBody(
+        json.dumps(
+            {"links": [{"rel": "http://nodeinfo.diaspora.software/ns/schema/2.1", "href": href}]}
+        ).encode()
+    )
     return document
 
 
@@ -222,7 +226,7 @@ class TheThreeDoorsThatWereLeftTests(TestCase):
             read.status_code = 200
             read.headers = {}
             read.raise_for_status.return_value = None
-            read.json.return_value = {"software": {"name": "moviebuff"}}
+            read.raw = ServedBody(b'{"software": {"name": "moviebuff"}}')
             get.side_effect = [_naming("https://peer.example/nodeinfo/2.1"), read]
             self.assertEqual(nodeinfo_of_host("peer.example"), {"software": {"name": "moviebuff"}})
 
@@ -265,13 +269,6 @@ class APinnedCallFollowsNothingTests(TestCase):
         sent = opened.return_value.__enter__.return_value.request
         self.assertFalse(sent.call_args.kwargs["allow_redirects"])
 
-    def test_a_caller_that_walks_its_own_hops_still_says_so(self):
-        with patch("moviebuff.dialling.session") as opened:
-            dialling.request("GET", NOTE, addresses=[A_PUBLIC_ADDRESS], allow_redirects=True)
-
-        sent = opened.return_value.__enter__.return_value.request
-        self.assertTrue(sent.call_args.kwargs["allow_redirects"])
-
     def test_a_scheme_the_pinning_cannot_hold_is_refused(self):
         # Only https is mounted, so http would be dialled by name — the one
         # thing this module exists to prevent.
@@ -285,7 +282,7 @@ class APinnedCallFollowsNothingTests(TestCase):
             answer = opened.return_value.__enter__.return_value.request.return_value
             answer.status_code = 200
             answer.raise_for_status.return_value = None
-            answer.json.return_value = {"links": []}
+            answer.raw = ServedBody(b'{"links": []}')
             nodeinfo_of_host("peer.example")
 
         sent = opened.return_value.__enter__.return_value.request

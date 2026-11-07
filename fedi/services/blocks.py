@@ -28,6 +28,7 @@ from fedi.models import (
     off_the_blocked_domains,
     out_of_sight,
 )
+from fedi.services.domains import is_suspended
 from fedi.utils import AP_CONTEXT, actor_spellings, ap_actor, same_actor
 from fedi.utils_actor import actor_of
 from fedi.utils_remote import is_local_iri
@@ -79,6 +80,20 @@ def kept_apart(actor, other_id: str) -> bool:
 def kept_from(actor, other_id: str) -> bool:
     """Return whether ``actor`` is not to be shown that account: kept apart, or muted."""
     return _between(actor, other_id, muted_too=True)
+
+
+def reads_nothing_of(actor, reader: str | None) -> bool:
+    """Whether a peer reading as ``reader`` is refused everything ``actor`` publishes.
+
+    A block either way, or the reader's server suspended, open posts included —
+    Mastodon refuses a verified signed fetch by an account its author blocks; a
+    block here keeps the two apart whichever side made it. A read nobody signed is not asked,
+    and still reads what is open: a block keeps an account's server from fetching
+    on its behalf, not the open web.
+    """
+    if not reader:
+        return False
+    return is_suspended(reader) or kept_apart(actor, reader)
 
 
 def _between(actor, other_id: str, *, muted_too: bool) -> bool:
