@@ -26,6 +26,7 @@ page.
 {% endblock %}
 
 {% block content %}
+{% include 'fedi/components/limited_banner.html' with address=remote_list.remote_actor_id %}
 {% if remote_list.warning %}
 <details class="activity-spoiler"{% if shelf.asked or page_obj.number > 1 %} open{% endif %}>
   {% include 'moviebuff/partials/spoiler_summary.html' with warning=remote_list.warning %}

@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-07 19:01+0100\n"
+"POT-Creation-Date: 2026-11-07 21:26+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -1007,6 +1007,63 @@ msgstr "Une réponse vide ne dit rien. Écrivez quelque chose."
 msgid "There is no such account here."
 msgstr "Ce compte est inconnu ici."
 
+#: fedi/forms.py moderation/templates/moderation/reports.html
+msgid "Server"
+msgstr "Serveur"
+
+#: fedi/forms.py
+msgid "What it does"
+msgstr "Ce qu'il fait"
+
+#: fedi/forms.py
+msgid "Refuse its reports"
+msgstr "Refuser ses signalements"
+
+#: fedi/forms.py
+msgid "Public comment"
+msgstr "Commentaire public"
+
+#: fedi/forms.py
+msgid "Hide part of its name on the About page"
+msgstr "Masquer une partie de son nom sur la page À propos"
+
+#: fedi/forms.py
+msgid "Note for the moderators"
+msgstr "Note pour les modérateurs"
+
+#: fedi/forms.py
+msgid "Its name, or any address on it. Its subdomains are blocked with it."
+msgstr ""
+"Son nom, ou n'importe quelle adresse chez lui. Ses sous-domaines sont "
+"bloqués avec lui."
+
+#: fedi/forms.py
+msgid ""
+"Suspend: nothing comes in from it or goes out to it, and every follow across "
+"is cut. Limit: kept off the feeds of whoever does not follow its accounts, "
+"and a follow from it waits for an answer. Neither: only what is ticked below."
+msgstr ""
+"Suspendre : rien n'en vient ni n'y part, et tous les abonnements entre les "
+"deux sont coupés. Limiter : tenu hors des fils de qui ne suit pas ses "
+"comptes, et un abonnement venu de lui attend une réponse. Aucun : seulement "
+"ce qui est coché ci-dessous."
+
+#: fedi/forms.py
+msgid "Reports its moderators send here are dropped."
+msgstr "Les signalements que ses modérateurs envoient ici sont ignorés."
+
+#: fedi/forms.py
+msgid "Shown beside its name on the About page."
+msgstr "Affiché à côté de son nom sur la page À propos."
+
+#: fedi/forms.py
+msgid "Only this server's moderators read it."
+msgstr "Seuls les modérateurs de ce serveur la lisent."
+
+#: fedi/forms.py
+msgid "A block that neither suspends nor limits must refuse its reports."
+msgstr "Un blocage qui ne suspend ni ne limite doit refuser ses signalements."
+
 #: fedi/forms.py
 msgid "That is not a server's name."
 msgstr "Ce n'est pas un nom de serveur."
@@ -1019,6 +1076,10 @@ msgstr "C'est ce serveur-ci."
 msgid "This server is under that domain."
 msgstr "Ce serveur fait partie de ce domaine."
 
+#: fedi/forms.py
+msgid "This server is already blocked: change its block instead."
+msgstr "Ce serveur est déjà bloqué : modifiez plutôt son blocage."
+
 #: fedi/models.py
 msgid "Suspend"
 msgstr "Suspendre"
@@ -1026,6 +1087,11 @@ msgstr "Suspendre"
 #: fedi/models.py
 msgid "Limit"
 msgstr "Limiter"
+
+#: fedi/models.py
+msgctxt "domain block severity"
+msgid "Neither"
+msgstr "Aucun"
 
 #: fedi/models.py
 msgctxt "report origin"
@@ -1108,6 +1174,12 @@ msgstr "Leur serveur n'a pas répondu."
 #: fedi/selectors.py
 msgid "Their server would not take the request."
 msgstr "Leur serveur a refusé la demande."
+
+#: fedi/selectors.py
+msgid "This server's moderators have stopped deliveries to theirs for now."
+msgstr ""
+"Les modérateurs de ce serveur ont arrêté les livraisons vers le sien pour "
+"l'instant."
 
 #: fedi/selectors.py moviebuff/templates/moviebuff/partials/reach.html
 msgctxt "who may read a post"
@@ -1279,6 +1351,14 @@ msgstr "Retirer %(who)s de vos abonnés"
 msgctxt "a follower"
 msgid "Remove"
 msgstr "Retirer"
+
+#: fedi/templates/fedi/components/limited_banner.html
+msgid ""
+"This server's moderators limit the server this comes from: what it posts is "
+"kept off the feeds of whoever does not follow its accounts."
+msgstr ""
+"Les modérateurs de ce serveur limitent le serveur d'où ceci vient : ce qu'il "
+"publie est tenu hors des fils de qui ne suit pas ses comptes."
 
 #: fedi/templates/fedi/components/remote_list_row.html
 #: fedi/templates/fedi/remote_list.html
@@ -4093,10 +4173,6 @@ msgstr "Sur ce serveur"
 #: moderation/templates/moderation/reports.html
 msgid "On other servers"
 msgstr "Sur d'autres serveurs"
-
-#: moderation/templates/moderation/reports.html
-msgid "Server"
-msgstr "Serveur"
 
 #: moderation/templates/moderation/reports.html
 msgid "Words"

@@ -47,6 +47,7 @@ STAYS_ON_THE_DEFAULT_QUEUE = {
     "moviebuff.tasks.warm_calendar_for",
     "notifications.tasks.deliver_push",
     # Nobody else's server.
+    "fedi.tasks.purge_suspended_domain",
     "fedi.tasks.report_not_passed_on",
     "fedi.tasks.report_passed_on",
     "lists.tasks.publish_quiet_lists",

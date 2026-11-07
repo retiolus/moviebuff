@@ -8,15 +8,24 @@ is in the database, so no reader is handed a list from before it.
 from __future__ import annotations
 
 from django.db import transaction
+from django.db.models import Q
+from django.utils import timezone
 
 from fedi.models import (
     FediActor,
     FediDomainBlock,
     FediFollower,
     FediFollowing,
+    FediLike,
+    FediRemoteActor,
     FediRemoteList,
+    FediRemoteState,
+    FediReply,
+    FediServer,
+    FediShare,
     addressed_on,
     domain_block_of,
+    domains_kept_away,
     forget_domain_blocks,
     nearest_block,
     server_of,
@@ -56,17 +65,32 @@ def unheard_by(actor: FediActor | None, address: str) -> bool:
 
 
 @transaction.atomic
-def block_domain(*, domain: str, severity: str, reason: str = "") -> FediDomainBlock:
-    """Suspend or limit ``domain`` and the domains under it.
+def block_domain(
+    *,
+    domain: str,
+    severity: str,
+    reason: str = "",
+    public_comment: str = "",
+    obfuscate: bool = False,
+    reject_reports: bool = False,
+) -> FediDomainBlock:
+    """Suspend, limit or refuse the reports of ``domain`` and the domains under it.
 
     Suspending cuts every follow across, both ways, without a word to the other
     side: nothing would be delivered to it anyway, and nothing it sends is read.
     """
     # By the block that kept it, its own or a parent's, and by the table: the cached
     # blocks are forgotten only once a change is committed.
-    was = nearest_block(domain, dict(FediDomainBlock.objects.values_list("domain", "severity")))
+    was = nearest_block(domain, domains_kept_away())
     block, _ = FediDomainBlock.objects.update_or_create(
-        domain=domain, defaults={"severity": severity, "reason": reason}
+        domain=domain,
+        defaults={
+            "severity": severity,
+            "reason": reason,
+            "public_comment": public_comment,
+            "obfuscate": obfuscate,
+            "reject_reports": reject_reports,
+        },
     )
     cut = 0
     if severity == SUSPEND:
@@ -95,3 +119,85 @@ def unblock_domain(domain: str) -> bool:
             schedule_reads(owing_titles(lists))
         log_evt("domain.unblocked", domain=domain)
     return bool(removed)
+
+
+# Accounts forgotten per pass: each one is a handful of queries, and a large
+# server has thousands.
+PURGE_BATCH = 200
+
+
+def _under(domain: str, field: str) -> Q:
+    return Q(**{field: domain}) | Q(**{f"{field}__endswith": f".{domain}"})
+
+
+def purgeable_hosts(domain: str) -> list[str]:
+    """The servers under ``domain`` its suspension applies to: none a narrower block lets off.
+
+    A block on a subdomain is the nearest one for it, so a server limited under
+    a suspended domain is limited, and is not purged with it.
+    """
+    names = {domain}
+    for model, field in (
+        (FediRemoteActor, "server"),
+        (FediReply, "author_server"),
+        (FediRemoteState, "host"),
+        (FediServer, "host"),
+    ):
+        names |= set(
+            model.objects.filter(_under(domain, field))
+            .order_by()
+            .values_list(field, flat=True)
+            .distinct()
+        )
+    return sorted(name for name in names if domain_block_of(name) == SUSPEND)
+
+
+def purge_domain(domain: str) -> dict:
+    """Forget what a suspended domain left here: its accounts and everything they sent.
+
+    Each account goes the way one whose own server deleted it goes
+    (:func:`fedi.services.profiles.forget_remote_actor`): the account with its
+    posts, reviews and lists, and its answers tombstoned rather than deleted, so
+    that our members' answers under them stay. Kept: reports and the copies
+    they hold, and what our members decided about those accounts — blocks,
+    mutes, reactions. Only while the suspension stands, and only for the servers
+    under it no narrower block lets off (:func:`purgeable_hosts`).
+    """
+    from fedi.services.profiles import forget_remote_actor, forget_the_person_behind
+    from notifications.models import Notification
+
+    if not FediDomainBlock.objects.filter(domain=domain, severity=SUSPEND).exists():
+        log_evt("domain.purge.skipped", domain=domain)
+        return {}
+    hosts = purgeable_hosts(domain)
+    accounts = 0
+    while ids := list(
+        FediRemoteActor.objects.filter(server__in=hosts).values_list("id", flat=True)[:PURGE_BATCH]
+    ):
+        for actor_id in ids:
+            forget_remote_actor(actor_id)
+            accounts += 1
+    # What accounts this server never kept a row for left: answers, reactions
+    # and the notifications they raised.
+    strays = set(
+        FediReply.objects.filter(author_server__in=hosts, deleted_at__isnull=True)
+        .values_list("author_actor_id", flat=True)
+        .distinct()
+    )
+    for model in (FediLike, FediShare, Notification):
+        strays |= set(
+            model.objects.filter(addressed_on(hosts, "actor_id"))
+            .order_by()
+            .values_list("actor_id", flat=True)
+            .distinct()
+        )
+    for actor_id in strays:
+        forget_the_person_behind(actor_id)
+    # Kept by the name as it was read, which is not always spelled as above.
+    states = FediRemoteState.objects.filter(
+        Q(host__in=hosts) | addressed_on(hosts, "ap_id")
+    ).delete()[0]
+    FediServer.objects.filter(host__in=hosts).update(purged_at=timezone.now())
+    purged = {"accounts": accounts, "strays": len(strays), "states": states}
+    log_evt("domain.purged", domain=domain, hosts=len(hosts), **purged)
+    return purged

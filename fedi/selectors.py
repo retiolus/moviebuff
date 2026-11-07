@@ -409,6 +409,9 @@ FOLLOW_TROUBLE = {
     FediFollowing.NO_SUCH_ACCOUNT: _("Their server says it has no account by that name."),
     FediFollowing.SERVER_SILENT: _("Their server has not answered."),
     FediFollowing.SERVER_REFUSED: _("Their server would not take the request."),
+    FediFollowing.DELIVERY_STOPPED: _(
+        "This server's moderators have stopped deliveries to theirs for now."
+    ),
 }
 
 

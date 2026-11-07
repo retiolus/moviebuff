@@ -18,6 +18,7 @@ opposite orders, with the counts on this page only.
 {% endblock %}
 
 {% block content %}
+{% include 'fedi/components/limited_banner.html' with address=remote_actor.id %}
 <header class="d-flex flex-wrap align-items-center gap-3 mb-3">
     {% if avatar_link %}
     <img src="{{ avatar_link }}" alt="" class="rounded-circle app-avatar" width="64" height="64">

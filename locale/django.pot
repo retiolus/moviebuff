@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-07 19:01+0100\n"
+"POT-Creation-Date: 2026-11-07 21:26+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -902,6 +902,57 @@ msgstr ""
 msgid "There is no such account here."
 msgstr ""
 
+#: fedi/forms.py moderation/templates/moderation/reports.html
+msgid "Server"
+msgstr ""
+
+#: fedi/forms.py
+msgid "What it does"
+msgstr ""
+
+#: fedi/forms.py
+msgid "Refuse its reports"
+msgstr ""
+
+#: fedi/forms.py
+msgid "Public comment"
+msgstr ""
+
+#: fedi/forms.py
+msgid "Hide part of its name on the About page"
+msgstr ""
+
+#: fedi/forms.py
+msgid "Note for the moderators"
+msgstr ""
+
+#: fedi/forms.py
+msgid "Its name, or any address on it. Its subdomains are blocked with it."
+msgstr ""
+
+#: fedi/forms.py
+msgid ""
+"Suspend: nothing comes in from it or goes out to it, and every follow across "
+"is cut. Limit: kept off the feeds of whoever does not follow its accounts, "
+"and a follow from it waits for an answer. Neither: only what is ticked below."
+msgstr ""
+
+#: fedi/forms.py
+msgid "Reports its moderators send here are dropped."
+msgstr ""
+
+#: fedi/forms.py
+msgid "Shown beside its name on the About page."
+msgstr ""
+
+#: fedi/forms.py
+msgid "Only this server's moderators read it."
+msgstr ""
+
+#: fedi/forms.py
+msgid "A block that neither suspends nor limits must refuse its reports."
+msgstr ""
+
 #: fedi/forms.py
 msgid "That is not a server's name."
 msgstr ""
@@ -914,12 +965,21 @@ msgstr ""
 msgid "This server is under that domain."
 msgstr ""
 
+#: fedi/forms.py
+msgid "This server is already blocked: change its block instead."
+msgstr ""
+
 #: fedi/models.py
 msgid "Suspend"
 msgstr ""
 
 #: fedi/models.py
 msgid "Limit"
+msgstr ""
+
+#: fedi/models.py
+msgctxt "domain block severity"
+msgid "Neither"
 msgstr ""
 
 #: fedi/models.py
@@ -1002,6 +1062,10 @@ msgstr ""
 
 #: fedi/selectors.py
 msgid "Their server would not take the request."
+msgstr ""
+
+#: fedi/selectors.py
+msgid "This server's moderators have stopped deliveries to theirs for now."
 msgstr ""
 
 #: fedi/selectors.py moviebuff/templates/moviebuff/partials/reach.html
@@ -1155,6 +1219,12 @@ msgstr ""
 #: fedi/templates/fedi/components/follow_rows.html
 msgctxt "a follower"
 msgid "Remove"
+msgstr ""
+
+#: fedi/templates/fedi/components/limited_banner.html
+msgid ""
+"This server's moderators limit the server this comes from: what it posts is "
+"kept off the feeds of whoever does not follow its accounts."
 msgstr ""
 
 #: fedi/templates/fedi/components/remote_list_row.html
@@ -3771,10 +3841,6 @@ msgstr ""
 
 #: moderation/templates/moderation/reports.html
 msgid "On other servers"
-msgstr ""
-
-#: moderation/templates/moderation/reports.html
-msgid "Server"
 msgstr ""
 
 #: moderation/templates/moderation/reports.html

@@ -40,6 +40,8 @@ from fedi.models import (
     ForwardState,
     ReportCategory,
     ReportOrigin,
+    refuses_reports_from,
+    server_of,
 )
 from fedi.services.blocks import kept_from
 from fedi.services.reactions import (
@@ -237,6 +239,9 @@ def take_report(activity: dict, sender: str) -> FediReport | None:
     if len(ap_id) > NOTE_ID_MAX or len(sender) > NOTE_ID_MAX:
         # Kept, it would fail on every try; refused, it is refused once.
         log_evt("report.received.too_long", sent_by=sender[:200])
+        return None
+    if refuses_reports_from(server_of(sender)):
+        log_evt("report.received.refused", sent_by=sender)
         return None
     named = activity.get("object")
     named = named if isinstance(named, list) else [named]

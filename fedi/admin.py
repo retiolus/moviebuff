@@ -2,7 +2,6 @@ from django.contrib import admin, messages
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
 
-from .forms import DomainBlockForm
 from .models import (
     FediActivity,
     FediActor,
@@ -15,6 +14,7 @@ from .models import (
     FediRemoteState,
     FediReply,
     FediReport,
+    FediServer,
     FediShare,
 )
 
@@ -243,33 +243,22 @@ class FediReportAdmin(ViewOnlyAdmin):
 
 
 @admin.register(FediDomainBlock)
-class FediDomainBlockAdmin(admin.ModelAdmin):
-    """Servers suspended or limited.
+class FediDomainBlockAdmin(ViewOnlyAdmin):
+    """Servers suspended, limited or refused reports from, to read.
 
-    Saving and deleting go through the service, which cuts the follows a
-    suspension ends and has every reader read the new list at once.
+    Blocked and changed in the moderation area, where each change is logged and
+    the follows a suspension ends are cut; nothing here changes one.
     """
 
-    form = DomainBlockForm
-    list_display = ("domain", "severity", "created_at")
-    list_filter = ("severity",)
-    search_fields = ("domain", "reason")
+    list_display = ("domain", "severity", "reject_reports", "obfuscate", "created_at")
+    list_filter = ("severity", "reject_reports")
+    search_fields = ("domain", "reason", "public_comment")
 
-    def save_model(self, request, obj, form, change):
-        from fedi.services.domains import block_domain, unblock_domain
 
-        if change and "domain" in form.changed_data:
-            unblock_domain(form.initial["domain"])
-        saved = block_domain(domain=obj.domain, severity=obj.severity, reason=obj.reason)
-        obj.pk = saved.pk
+@admin.register(FediServer)
+class FediServerAdmin(ViewOnlyAdmin):
+    """Other servers as this one knows them, to read."""
 
-    def delete_model(self, request, obj):
-        from fedi.services.domains import unblock_domain
-
-        unblock_domain(obj.domain)
-
-    def delete_queryset(self, request, queryset):
-        from fedi.services.domains import unblock_domain
-
-        for block in queryset:
-            unblock_domain(block.domain)
+    list_display = ("host", "software", "version", "last_seen_at", "delivery_paused_at")
+    list_filter = ("paused_by_hand",)
+    search_fields = ("host", "software")

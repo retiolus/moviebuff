@@ -121,13 +121,67 @@ HOST_NAME = re.compile(
 
 
 class DomainBlockForm(forms.ModelForm):
-    """A server to suspend or limit, written however a moderator pastes it."""
+    """A server to suspend, limit or refuse the reports of, written however a moderator pastes it.
+
+    The domain is fixed once a block exists: a block is changed in place, and
+    another domain is another block.
+    """
 
     class Meta:
         model = FediDomainBlock
-        fields = ["domain", "severity", "reason"]
+        fields = ["domain", "severity", "reject_reports", "public_comment", "obfuscate", "reason"]
+        labels = {
+            "domain": _("Server"),
+            "severity": _("What it does"),
+            "reject_reports": _("Refuse its reports"),
+            "public_comment": _("Public comment"),
+            "obfuscate": _("Hide part of its name on the About page"),
+            "reason": _("Note for the moderators"),
+        }
+        help_texts = {
+            "domain": _("Its name, or any address on it. Its subdomains are blocked with it."),
+            "severity": _(
+                "Suspend: nothing comes in from it or goes out to it, and every follow across "
+                "is cut. Limit: kept off the feeds of whoever does not follow its accounts, "
+                "and a follow from it waits for an answer. Neither: only what is ticked below."
+            ),
+            "reject_reports": _("Reports its moderators send here are dropped."),
+            "public_comment": _("Shown beside its name on the About page."),
+            "reason": _("Only this server's moderators read it."),
+        }
+        widgets = {
+            "domain": forms.TextInput(attrs={"class": "form-control", "autocomplete": "off"}),
+            "severity": forms.RadioSelect(attrs={"class": "form-check-input"}),
+            "reject_reports": forms.CheckboxInput(attrs={"class": "form-check-input"}),
+            "public_comment": forms.Textarea(attrs={"class": "form-control", "rows": 2}),
+            "obfuscate": forms.CheckboxInput(attrs={"class": "form-check-input"}),
+            "reason": forms.Textarea(attrs={"class": "form-control", "rows": 3}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.already_blocked = None
+        if self.instance.pk:
+            self.fields["domain"].disabled = True
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get("severity") == FediDomainBlock.Severity.NOOP and not cleaned.get(
+            "reject_reports"
+        ):
+            self.add_error(
+                "severity", _("A block that neither suspends nor limits must refuse its reports.")
+            )
+        return cleaned
+
+    def validate_unique(self):
+        # The one unique field is the domain, which clean_domain checks with a
+        # way to the block that has it; the service saves by domain either way.
+        pass
 
     def clean_domain(self) -> str:
+        if self.instance.pk:
+            return self.instance.domain
         typed = self.cleaned_data["domain"].strip().lower()
         # Shared block lists write a domain and its subdomains as "*.domain",
         # which is what a block here already covers.
@@ -147,4 +201,9 @@ class DomainBlockForm(forms.ModelForm):
         # A block covers the servers under a domain, and this one may be one.
         if here.endswith(f".{host}"):
             raise forms.ValidationError(_("This server is under that domain."))
+        self.already_blocked = FediDomainBlock.objects.filter(domain=host).first()
+        if self.already_blocked is not None:
+            raise forms.ValidationError(
+                _("This server is already blocked: change its block instead.")
+            )
         return host

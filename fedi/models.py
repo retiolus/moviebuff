@@ -177,6 +177,8 @@ class FediFollowing(models.Model):
     NO_SUCH_ACCOUNT = "no_such_account"
     SERVER_SILENT = "server_silent"
     SERVER_REFUSED = "server_refused"
+    # Deliveries to that server are stopped here (fedi.services.servers).
+    DELIVERY_STOPPED = "delivery_stopped"
 
     # A reason also has to carry whether anything further is going to happen
     # about it. The page promised "it will be retried" under every failure,
@@ -1279,33 +1281,102 @@ class FediMute(models.Model):
 
 
 class FediDomainBlock(models.Model):
-    """A whole server this one stops dealing with, or keeps at a distance.
+    """A whole server this one stops dealing with, keeps at a distance, or hears no report from.
 
     Its subdomains go with it. Suspended, nothing comes in from it or goes out to
     it, and the follows across are cut. Limited, it is kept off the feeds of
     strangers: a member reads it only where they follow one of its accounts,
-    and a follow from it is a request for its member to answer.
+    and a follow from it is a request for its member to answer. With neither,
+    a block only carries what it refuses, its reports.
     """
 
     class Severity(models.TextChoices):
         SUSPEND = "suspend", _("Suspend")
         LIMIT = "limit", _("Limit")
+        NOOP = "noop", pgettext_lazy("domain block severity", "Neither")
 
     domain = models.CharField(max_length=253, unique=True)
     severity = models.CharField(max_length=10, choices=Severity.choices)
     # For the moderators: nobody else is shown it.
     reason = models.TextField(blank=True)
+    # What the About page says of it, for anybody to read.
+    public_comment = models.TextField(blank=True)
+    # The About page shows the name half hidden, so that naming a server one
+    # keeps away is not also pointing everybody to it.
+    obfuscate = models.BooleanField(default=False)
+    # Its Flags are dropped on arrival.
+    reject_reports = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ["domain"]
+        constraints = [
+            models.CheckConstraint(
+                condition=~models.Q(severity="noop") | models.Q(reject_reports=True),
+                name="fedi_domain_block_does_something",
+            ),
+        ]
 
     def __str__(self) -> str:
         return f"{self.domain} ({self.severity})"
 
+    @property
+    def public_domain(self) -> str:
+        """The name as the About page writes it: whole, or its middle hidden.
+
+        Mastodon's way, so that a reader comparing lists sees the same thing: a
+        quarter of the letters kept at each end, the dots kept everywhere.
+        """
+        if not self.obfuscate:
+            return self.domain
+        length = len(self.domain)
+        shown = length // 4
+        return "".join(
+            "*" if shown < i < length - shown and letter != "." else letter
+            for i, letter in enumerate(self.domain)
+        )
+
+
+class FediServer(models.Model):
+    """What this server knows of another one: when it was seen, what it runs, whether it answers.
+
+    One row per server name spelled as :func:`server_of` spells it. Deliveries
+    stop once it has failed on enough distinct days, and start again when it
+    answers one, or when it sends something here that checks out.
+    """
+
+    host = models.CharField(max_length=253, unique=True)
+    first_seen_at = models.DateTimeField(default=timezone.now)
+    # When it last sent something here that checked out, to the hour.
+    last_seen_at = models.DateTimeField(null=True, blank=True)
+    # What its NodeInfo says it runs, as last read.
+    software = models.CharField(max_length=64, blank=True)
+    version = models.CharField(max_length=64, blank=True)
+    software_read_at = models.DateTimeField(null=True, blank=True)
+    # The days, ``YYYY-MM-DD``, on which a delivery to it failed since the last
+    # one that went through.
+    failure_days = models.JSONField(default=list, blank=True)
+    delivery_paused_at = models.DateTimeField(null=True, blank=True)
+    # Paused by a moderator rather than by its failures: only a moderator lifts it.
+    paused_by_hand = models.BooleanField(default=False)
+    purged_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["host"]
+        indexes = [models.Index(fields=["delivery_paused_at"])]
+
+    def __str__(self) -> str:
+        return self.host
+
+    @property
+    def delivery_paused(self) -> bool:
+        return self.delivery_paused_at is not None
+
 
 DOMAIN_BLOCKS_KEY = "fedi:domain-blocks"
 SERVERS_KEPT_KEY = "fedi:servers-kept"
+REPORTS_REFUSED_KEY = "fedi:reports-refused"
 # Forgetting the list on every change is what makes a block bite at once; this
 # bounds how long a copy read just before a change, and written back after it,
 # or a process the forgetting does not reach, can go on serving the old one.
@@ -1353,6 +1424,15 @@ def server_of(address: str) -> str:
     return host_name(host or "")
 
 
+def domains_kept_away() -> dict[str, str]:
+    """Map every domain a block keeps away to how far, as the table says now."""
+    return dict(
+        FediDomainBlock.objects.exclude(severity=FediDomainBlock.Severity.NOOP).values_list(
+            "domain", "severity"
+        )
+    )
+
+
 def domain_blocks() -> dict[str, str]:
     """Map every blocked domain to how far it is kept, read once and held in the cache.
 
@@ -1361,13 +1441,35 @@ def domain_blocks() -> dict[str, str]:
     """
     known = cache.get(DOMAIN_BLOCKS_KEY)
     if known is None:
-        known = dict(FediDomainBlock.objects.values_list("domain", "severity"))
+        known = domains_kept_away()
         cache.set(DOMAIN_BLOCKS_KEY, known, DOMAIN_BLOCKS_TTL)
     return known
 
 
+def domains_refusing_reports() -> frozenset[str]:
+    """The blocked domains whose reports are dropped, read once and held in the cache."""
+    known = cache.get(REPORTS_REFUSED_KEY)
+    if known is None:
+        known = frozenset(
+            FediDomainBlock.objects.filter(reject_reports=True).values_list("domain", flat=True)
+        )
+        cache.set(REPORTS_REFUSED_KEY, known, DOMAIN_BLOCKS_TTL)
+    return known
+
+
+def refuses_reports_from(host: str) -> bool:
+    """Whether a host's reports are dropped, through its own block or its parent domain's."""
+    host = host_name(host)
+    refused = domains_refusing_reports()
+    while host:
+        if host in refused:
+            return True
+        host = host.partition(".")[2]
+    return False
+
+
 def forget_domain_blocks() -> None:
-    cache.delete_many([DOMAIN_BLOCKS_KEY, SERVERS_KEPT_KEY])
+    cache.delete_many([DOMAIN_BLOCKS_KEY, SERVERS_KEPT_KEY, REPORTS_REFUSED_KEY])
 
 
 def nearest_block(host: str, blocks: Mapping[str, str]) -> str | None:

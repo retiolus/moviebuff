@@ -52,6 +52,7 @@ from .services.remote_lists import READ_TIME_LIMIT
 from .services.remote_sync import delivered_blind, forget_remote_object, record_remote_activity
 from .services.replies import forget_reply, ingest_reply
 from .services.reports import take_report
+from .services.servers import delivery_paused, heard_from
 from .services.standings import absorb_removal
 from .utils import (
     AP_CONTEXT,
@@ -257,6 +258,7 @@ def process_inbox_activity(self, inbox_activity_id):
             signed_actor.get("id") or "",
             (signed_actor.get("publicKey") or {}).get("publicKeyPem") or "",
         )
+        heard_from(key_id)
     except HttpSignatureError as exc:
         rec.status = FediInboxActivity.FAILED
         rec.last_error = str(exc)
@@ -895,6 +897,10 @@ def send_follow(self, following_id):
     target_inbox = inbox_for(document)
     if not target_inbox:
         return _fail_follow(following, FediFollowing.SERVER_REFUSED)
+    if delivery_paused(target_inbox):
+        # The fetch just above lifted a pause its failures earned; one that
+        # stands was made by a moderator, and retrying will not lift it.
+        return _fail_follow(following, FediFollowing.DELIVERY_STOPPED)
     if not remember_addressed(following.actor, target_inbox, document):
         return False
 
@@ -1065,6 +1071,14 @@ def report_not_passed_on(request, exc, traceback, report_pk):
     from fedi.services.reports import record_passed_on
 
     record_passed_on(report_pk, delivered=False)
+
+
+@shared_task(**KILLED_MEANS_UNDONE)
+def purge_suspended_domain(domain):
+    """Forget what a suspended domain left here, out of band: it may be a great deal."""
+    from fedi.services.domains import purge_domain
+
+    return purge_domain(domain)
 
 
 # How many stretches of one account's outbox a single visit may set off. At the
