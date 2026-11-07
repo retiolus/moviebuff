@@ -23,6 +23,7 @@ from fedi.audience import (
     addressees_of,
     audience_of,
     is_listed,
+    reach_of,
 )
 from fedi.hashtags import HASHTAGS_MAX, filed_under
 from fedi.utils_remote import _local_host
@@ -879,6 +880,16 @@ class FediRemoteList(models.Model):
 
     def __str__(self) -> str:
         return self.name or self.list_id
+
+    def get_absolute_url(self) -> str:
+        return reverse(
+            "remote_list", args=[self.remote_actor.host, self.remote_actor.username, self.pk]
+        )
+
+    @property
+    def visibility(self) -> str:
+        """Who may read it, in the four degrees a list of ours is labelled with."""
+        return reach_of(self.audience, listed=self.listed)
 
 
 class ListItemUnmatched(models.TextChoices):

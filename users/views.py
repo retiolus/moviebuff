@@ -540,7 +540,7 @@ def _activity_page(request, actor, *, visible, shelf: str = ""):
     viewer = acting_actor(request)
     threads = replies_under(note_ids, viewer, reader=actor_of(request.user))
     reactions = reactions_for(note_ids, viewer)
-    lists = list_previews(act["payload"].get("object", {}) for act in page_obj.object_list)
+    lists = list_previews(("", act["payload"].get("object", {})) for act in page_obj.object_list)
     activities = []
     for act in page_obj.object_list:
         obj = act["payload"].get("object", {})
@@ -555,7 +555,7 @@ def _activity_page(request, actor, *, visible, shelf: str = ""):
                 visibility=act["visibility"],
                 author=author,
                 reactions=reactions.get(obj.get("id")),
-                list_preview=lists.get(normalize_ap_id(obj.get("id") or "")),
+                list_preview=lists.get(("", normalize_ap_id(obj.get("id") or ""))),
             )
         )
     guard(activities, request.user)

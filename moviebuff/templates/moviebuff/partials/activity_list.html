@@ -22,6 +22,7 @@ put over the post folds all of it: the name is the author's words.
         {% if card.reading %}{% translate "Still reading this list from its server." %}
         {% else %}{% blocktranslate count counter=card.count %}{{ counter }} title{% plural %}{{ counter }} titles{% endblocktranslate %}{% endif %}
     </p>
+    {% include 'moviebuff/components/list_left_elsewhere.html' with left_out=card.left_out unreadable=card.unreadable host=card.host class="activity-facts text-secondary" %}
     {% if card.posters %}
     <ul class="activity-list-posters list-unstyled">
         {% for poster in card.posters %}

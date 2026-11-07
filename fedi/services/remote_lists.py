@@ -435,13 +435,19 @@ def _state_of(row: FediRemoteList) -> tuple:
     return row.updated, row.audience, row.listed, row.addressees
 
 
+def _walk_behind(row: FediRemoteList) -> bool:
+    """Whether the titles held of ``row`` are older than its pages, or none were read."""
+    return bool(row.items_url and (row.items_updated is None or row.items_updated < row.updated))
+
+
 def walk_owed(row: FediRemoteList) -> bool:
     """Whether the titles of ``row`` are still to be read off its pages."""
-    return bool(
-        row.items_url
-        and (row.items_updated is None or row.items_updated < row.updated)
-        and row.items_tries < REMOTE_LIST_READ_TRIES
-    )
+    return _walk_behind(row) and row.items_tries < REMOTE_LIST_READ_TRIES
+
+
+def walk_given_up(row: FediRemoteList) -> bool:
+    """Whether the pages of ``row`` could not be read, every try spent."""
+    return _walk_behind(row) and row.items_tries >= REMOTE_LIST_READ_TRIES
 
 
 def titles_owed(row: FediRemoteList) -> bool:

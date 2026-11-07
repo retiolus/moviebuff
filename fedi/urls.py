@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views, views_blocks, views_reports
+from . import views, views_blocks, views_lists, views_reports
 
 urlpatterns = [
     path(".well-known/webfinger", views.webfinger, name="webfinger"),
@@ -25,6 +25,11 @@ urlpatterns = [
         "remote/<str:actor_host>/<str:username>/follow-state",
         views.follow_state_remote,
         name="follow_state_remote",
+    ),
+    path(
+        "remote/<str:actor_host>/<str:username>/lists/<int:remote_list_id>",
+        views_lists.remote_list,
+        name="remote_list",
     ),
     path("user/<str:username>/", views.actor, name="user_profile_legacy"),
     path("accounts/block", views_blocks.block_account, name="block_account"),

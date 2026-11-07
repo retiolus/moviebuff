@@ -228,6 +228,25 @@ class ReadingAListTests(ListPagesTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertNotIn("X-Robots-Tag", response)
 
+    def test_the_marks_of_a_spoiler_fold_it_here_as_on_every_peer(self):
+        folded = '<details class="spoiler"><summary>Spoiler</summary>{}</details>'
+        self.lst.description = "Endings. >!She is alive!<"
+        self.lst.save()
+        entry = self.add(self.movie)
+        entry.note = "Watch for >!Rosebud!<"
+        entry.save()
+        self.client.force_login(self.owner)
+
+        page = self.client.get(self.lst.get_absolute_url())
+        tab = self.client.get(reverse("actor", args=["owner"]) + "?tab=lists")
+
+        self.assertContains(page, folded.format("She is alive"), html=True)
+        self.assertContains(page, folded.format("Rosebud"), html=True)
+        self.assertContains(tab, folded.format("She is alive"), html=True)
+        self.assertNotContains(page, "&gt;!She")
+        # The note's own field keeps what was typed, for its editors to change.
+        self.assertContains(page, "Watch for &gt;!Rosebud!&lt;</textarea>")
+
     def test_a_viewer_gets_no_way_to_change_it(self):
         self.add(self.movie)
         self.client.force_login(self.viewer)

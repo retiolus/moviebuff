@@ -13,13 +13,19 @@ the conversation under it.
 Only for a reader who asked to be spared (see ``UserProfile.hides_spoilers``),
 only on a series they are watching or mean to watch (see :mod:`tv.spoilers`),
 and never over their own posts.
+
+And what a peer's author folded inside their own words, in a list's notes and
+description: see :func:`folded_marks`.
 """
 
 from __future__ import annotations
 
 from html import unescape
 
+from django.utils.html import escape, format_html, format_html_join
+from django.utils.safestring import SafeString
 from django.utils.text import Truncator
+from django.utils.translation import gettext as _
 
 from fedi.services.pieces import markup_stripped
 from fedi.utils import costing_only_the_note
@@ -35,6 +41,35 @@ from .services.tv import (
 
 # How much of a warning is drawn. It is a line above folded words, not a post.
 WARNING_CHARS = 200
+
+# NeoDB's marks around words that give something away, in a note and in a
+# collection's description: its authors use them to hide an ending.
+FOLD_OPENS, FOLD_CLOSES = ">!", "!<"
+
+
+def folded_marks(text: str) -> SafeString:
+    """Return ``text`` escaped, each stretch between NeoDB's marks folded under "Spoiler".
+
+    Read as NeoDB reads the marks: one left open folds the rest of the text, so
+    a slip of the author's never shows what they meant to hide. A fold opens
+    without a script and is reached by keyboard.
+    """
+    pieces = []
+    rest = text
+    while True:
+        shown, opened, rest = rest.partition(FOLD_OPENS)
+        pieces.append(escape(shown))
+        if not opened:
+            break
+        hidden, _closed, rest = rest.partition(FOLD_CLOSES)
+        pieces.append(
+            format_html(
+                '<details class="spoiler"><summary>{}</summary>{}</details>',
+                _("Spoiler"),
+                hidden,
+            )
+        )
+    return format_html_join("", "{}", ((piece,) for piece in pieces))
 
 
 def content_warning(obj) -> str:

@@ -333,7 +333,7 @@ def previews_for(rows, reader: AbstractBaseUser | AnonymousUser | None) -> dict[
     about = _about(rows)
     objs = _posts(about.values(), reader=reader)
     movies = _movies(objs)
-    lists = list_previews(objs.values())
+    lists = list_previews(("", obj) for obj in objs.values())
     pages = post_pages(objs)
     previews = {}
     for row in rows:
@@ -345,7 +345,7 @@ def previews_for(rows, reader: AbstractBaseUser | AnonymousUser | None) -> dict[
         if obj is None:
             previews[row.pk] = {**NO_PREVIEW, "words": words, "href": row.subject_url}
             continue
-        card = build_card(obj, movie=movies.get(note_id), list_preview=lists.get(note_id))
+        card = build_card(obj, movie=movies.get(note_id), list_preview=lists.get(("", note_id)))
         previews[row.pk] = {
             "poster": card["poster"],
             "title": card["title"],

@@ -44,6 +44,7 @@ from fedi.models import (
     FediReaction,
     FediRemoteActivity,
     FediRemoteActor,
+    FediRemoteList,
     FediReply,
     FediShare,
     out_of_sight,
@@ -226,7 +227,9 @@ def posts_held(
     """Return what this server holds about each of those posts that ``reader`` may read.
 
     ``note`` is the post as its author wrote it, ``author`` how a card names
-    them, and ``href`` the page this server opens it on. Read for a whole page
+    them, ``href`` the page this server opens it on, ``by`` the peer who sent
+    it, ``""`` for one of ours, and ``visibility`` who it is for, in the four
+    degrees a card is labelled with. Read for a whole page
     of notes at once, and shared with whoever else needs to point at a post —
     an answer, for one, has no page of its own and is read at an anchor on the
     page of what it answers.
@@ -273,6 +276,7 @@ def posts_held(
             ),
             # A peer's post is read on the page this server minted for it.
             "href": reverse("remote_note", args=[row["id"]]),
+            "by": row["remote_actor__id"],
             "visibility": reach_of(row["audience"], listed=row["listed"]),
         }
     ours = FediActivity.objects.filter(
@@ -300,6 +304,7 @@ def posts_held(
             ),
             # A post of ours is at home under its own address.
             "href": row["object_id"],
+            "by": "",
             "visibility": row["visibility"],
         }
     return held
@@ -1253,12 +1258,14 @@ def may_read_post(user: AbstractBaseUser | AnonymousUser | None, post: FediRemot
 
 
 def readable_posts(
-    qs: QuerySet[FediRemoteActivity], user: AbstractBaseUser | AnonymousUser | None
-) -> QuerySet[FediRemoteActivity]:
-    """Narrow ``qs``, peers' posts, to the ones ``user`` may read.
+    qs: QuerySet[FediRemoteActivity] | QuerySet[FediRemoteList],
+    user: AbstractBaseUser | AnonymousUser | None,
+) -> QuerySet[FediRemoteActivity] | QuerySet[FediRemoteList]:
+    """Narrow ``qs``, peers' posts or the lists they carry, to the ones ``user`` may read.
 
     Held here is not readable by all: a post reaches this server for whoever
     follows its author or is named in it, and is stored once for all of them.
+    A list is read by the rule the post carrying it is.
     Narrow after picking a note's standing post (:func:`newest_per_note`), not
     before — or an edit that narrowed a post leaves the version it replaced
     standing in its place. ``user`` may be ``None``: nobody in particular. None

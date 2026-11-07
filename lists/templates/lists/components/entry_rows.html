@@ -1,4 +1,4 @@
-{% load i18n %}
+{% load i18n lists_tags %}
 {% comment %}
 One slice of a list, a row per work, read the way the controls above asked.
 The number is the work's place on the list — the order its editors chose —
@@ -10,7 +10,7 @@ it needs a script.
 {% for card in page_obj %}
 {% with entry=card.entry work=card.entry.work %}
 <li id="entry-{{ entry.pk }}" class="list-entry" data-item-key="entry-{{ entry.pk }}">
-  {% include 'moviebuff/components/list_entry_line.html' with note=entry.note added_by=entry.added_by owner_id=lst.owner_id tools='lists/components/entry_note_form.html' %}
+  {% include 'moviebuff/components/list_entry_line.html' with note=entry.note|folded added_by=entry.added_by owner_id=lst.owner_id tools='lists/components/entry_note_form.html' %}
   {% if can_edit %}
   <div class="list-entry-acts">
     {% if can_reorder %}

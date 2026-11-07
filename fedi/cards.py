@@ -501,11 +501,10 @@ def build_card(
     """
     envelope = list_envelope_in(obj)
     if envelope:
-        if list_preview is not None or is_local_iri(obj.get("id")):
+        if list_preview is not None:
             return {
                 **_list_card(
                     obj,
-                    envelope,
                     preview=list_preview,
                     created=created,
                     replies=replies,
@@ -761,7 +760,6 @@ def list_count(envelope: dict) -> int:
 
 def _list_card(
     obj: dict,
-    envelope: dict,
     *,
     preview,
     created,
@@ -772,27 +770,22 @@ def _list_card(
     local_url,
     reactions,
 ) -> dict:
-    """Return a card for a post carrying a list: its name, its count, its first posters.
-
-    Without a preview, which only one of ours may lack, it is drawn from the
-    envelope alone: the name and the count, and no posters.
-    """
-    name = envelope.get("name")
-    title = name if isinstance(name, str) else ""
-    if preview is None:
-        href, count, posters, reading = our_list_href(envelope), list_count(envelope), (), False
-    else:
-        href, count, posters, reading = (
-            preview.href,
-            preview.count,
-            preview.posters,
-            preview.reading,
-        )
+    """Return a card for a post carrying a list: its name, its count, its first posters."""
+    title, href, count, posters, reading = (
+        preview.name,
+        preview.href,
+        preview.count,
+        preview.posters,
+        preview.reading,
+    )
+    warning = content_warning(obj)
     return {
         "action": LIST,
         "state": "",
         "kind": LIST,
-        "headline": title,
+        # The name is its author's words, and a warning they put over the post
+        # covers it: a page's title and trail would draw it outside the fold.
+        "headline": "" if warning else title,
         "title": title,
         "year": None,
         "details": dict(NO_DETAILS),
@@ -800,12 +793,17 @@ def _list_card(
         "count": count,
         "posters": posters,
         "reading": reading,
+        # What a peer's list holds besides films and whole series, which a
+        # count of titles alone would pass off as an empty or short list.
+        "left_out": preview.left_out,
+        "unreadable": preview.unreadable,
+        "host": preview.host,
         "poster": posters[0]["url"] if posters else "",
         "rating": None,
         "review": "",
         "watched_date": None,
         "content_html": "",
-        "warning": content_warning(obj),
+        "warning": warning,
         **note_addresses(obj, local_url),
         **NO_REACTIONS,
         **(reactions or {}),

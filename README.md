@@ -73,8 +73,8 @@ ordinary post — it travels, and it stays yours.
   the reader's own grade and last viewing. Who may see it is one of the Fediverse's
   four degrees: public, unlisted (anyone with the link or on its owner's page, and
   their followers in their feed; kept off This server and Every server, and its
-  page and its owner's Lists and Activity tabs out of search engines; a reply to
-  it names it to signed-in members only), followers
+  page and its owner's Lists and Activity tabs out of search engines, here and on
+  another MovieBuff server; a reply to it names it to signed-in members only), followers
   only, or private. Its owner shares it with other accounts on this server, each of whom
   can view it whatever its visibility or also edit it — its titles, their order,
   the notes, its name and description. Who reads it, who is on it and whether it
@@ -87,7 +87,14 @@ ordinary post — it travels, and it stays yours.
   server. Lists made
   before lists federated are written without being announced, and leave at their
   next change. An unlisted list is public on a NeoDB server, on the page of each
-  title it holds too.
+  title it holds too. Lists of accounts elsewhere are read on their page here,
+  under Lists, with the same controls; one whose post carries a content warning is
+  folded behind it there, titles and notes with it, and its name kept out of its
+  page's title. That includes
+  NeoDB collections, of which
+  only films and whole series come across; the rest is counted. A list from an
+  account nobody here follows is checked with its server at most once a day while
+  it is shown, and goes once its author has taken it down.
 - **Follow anyone, anywhere.** Follows, likes, boosts and replies cross server
   boundaries. Reviews from accounts you follow appear on the local page of the
   film they are about, beside the ones written here.

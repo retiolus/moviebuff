@@ -11,6 +11,7 @@ from django.db import DataError
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
+from fedi.list_cards import what_was_read
 from fedi.models import (
     FediFollowing,
     FediRemoteActor,
@@ -475,6 +476,28 @@ class APeersListsTitlesAreReadTests(TestCase):
         self.assertEqual(result.outcome, "read")
         self.assertEqual(len(self.pages_asked()), REMOTE_LIST_MAX_PAGES)
         self.assertEqual(row.items.count(), REMOTE_LIST_MAX_PAGES)
+
+    def test_a_walk_stopped_at_a_cap_says_so(self):
+        row = self.absorb(totalItems=5000)
+
+        self.read_endless(row)
+        row.items.update(unmatched=ListItemUnmatched.OTHER)
+
+        row.refresh_from_db()
+        self.assertTrue(row.items_capped)
+        self.assertTrue(what_was_read(row)["capped"])
+
+    def test_a_list_walked_to_its_end_short_of_its_total_claims_no_cap(self):
+        row = self.absorb(totalItems=3)
+        self.pages([item(work(1)), item(work(2)), item("http://remote.example/movies/3")])
+
+        with patch(f"{READING}.REMOTE_LIST_RESOLVE_PER_RUN", 0):
+            self.assertEqual(self.read(row).outcome, "read")
+        row.items.update(unmatched=ListItemUnmatched.OTHER)
+
+        row.refresh_from_db()
+        read = what_was_read(row)
+        self.assertEqual((read["capped"], read["unreadable"]), (False, 1))
 
     def test_a_walk_stops_at_its_item_cap(self):
         row = self.absorb()

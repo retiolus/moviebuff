@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 from django.core.cache import cache
 from django.test import TestCase, override_settings
+from django.urls import reverse
 from django.utils import timezone
 
 from fedi.audience import FOLLOWERS_AUDIENCE, PUBLIC_AUDIENCE
@@ -22,6 +23,7 @@ from fedi.models import (
 from fedi.services import refresher
 from fedi.services.remote_lists import LIST_CHECK_EVERY
 from fedi.services.remote_sync import record_remote_activity
+from fedi.swr import schedule_list_checks
 from fedi.tests.peer_lists import BOB, item, list_post, note_url, work
 from notifications.tests.harness import a_member
 
@@ -156,3 +158,99 @@ class AskingAfterAListNobodyFollowsTests(TestCase):
             refresher.refresh_states([state])
 
         self.assertFalse(FediRemoteList.objects.exists())
+
+
+@override_settings(
+    ACTIVITYPUB_ENABLED=True,
+    ACTIVITYPUB_DOMAIN="https://example.com",
+    ROOT_URLCONF="moviebuff.urls",
+)
+class DrawingAListNobodyFollowsTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
+        FediRemoteActor.objects.create(
+            id=BOB,
+            username="bob",
+            host="remote.example",
+            is_moviebuff=True,
+            last_synced_at=timezone.now(),
+            outbox_complete=True,
+        )
+        record_remote_activity(BOB, list_post(items=[item(work(1))]))
+        self.row = FediRemoteList.objects.get()
+        self.profile = reverse("remote_profile", args=["remote.example", "bob"])
+
+    def draw(self, url):
+        with (
+            patch("fedi.tasks._queue"),
+            patch("socket.getaddrinfo", side_effect=AssertionError("resolved a host")) as resolved,
+        ):
+            self.assertEqual(self.client.get(url).status_code, 200)
+        resolved.assert_not_called()
+
+    def asked(self):
+        return FediRemoteState.objects.filter(
+            ap_id=note_url(), kind=FediRemoteState.NOTE, next_retry_at__isnull=False
+        ).exists()
+
+    def test_each_place_a_list_is_drawn_asks_after_it_for_a_worker(self):
+        places = {
+            "its page": self.row.get_absolute_url(),
+            "the Lists tab": f"{self.profile}?tab=lists",
+            "a card": self.profile,
+        }
+        for place, url in places.items():
+            with self.subTest(place):
+                FediRemoteState.objects.all().delete()
+                cache.clear()
+
+                self.draw(url)
+
+                self.assertTrue(self.asked())
+
+    def test_a_list_asked_about_within_the_day_is_not_asked_again(self):
+        FediRemoteState.objects.create(
+            ap_id=note_url(),
+            kind=FediRemoteState.NOTE,
+            host="remote.example",
+            last_checked_at=timezone.now() - timedelta(hours=1),
+        )
+
+        self.draw(self.row.get_absolute_url())
+
+        self.assertFalse(self.asked())
+
+    def test_a_list_asked_about_a_day_ago_is_asked_again(self):
+        then = timezone.now() - LIST_CHECK_EVERY - timedelta(minutes=1)
+        FediRemoteState.objects.create(
+            ap_id=note_url(),
+            kind=FediRemoteState.NOTE,
+            host="remote.example",
+            last_checked_at=then,
+            last_success_at=then,
+        )
+
+        self.draw(self.row.get_absolute_url())
+
+        self.assertTrue(self.asked())
+
+    def test_a_list_kept_for_fewer_than_everyone_is_not_asked_about(self):
+        self.row.audience = FOLLOWERS_AUDIENCE
+
+        schedule_list_checks([self.row])
+
+        self.assertFalse(FediRemoteState.objects.filter(kind=FediRemoteState.NOTE).exists())
+
+    def test_a_list_whose_author_somebody_follows_is_not_asked_about(self):
+        FediFollowing.objects.create(
+            actor=a_member("alice").fediactor,
+            remote_actor_id=f"{BOB}/",
+            state=FediFollowing.ACCEPTED,
+            follow_ap_id="https://example.com/users/alice/follows/bob",
+        )
+
+        self.draw(self.row.get_absolute_url())
+        self.draw(f"{self.profile}?tab=lists")
+
+        self.assertFalse(FediRemoteState.objects.filter(kind=FediRemoteState.NOTE).exists())

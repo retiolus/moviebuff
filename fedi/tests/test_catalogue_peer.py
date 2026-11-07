@@ -245,7 +245,9 @@ class CataloguePeerPageTests(TestCase):
 
         counts = self.page().context["counts"]
 
-        self.assertEqual(counts, {"activity": 2, "watching": 0, "watched": 1, "watchlist": 1})
+        self.assertEqual(
+            counts, {"activity": 2, "watching": 0, "watched": 1, "watchlist": 1, "lists": 0}
+        )
         for tab in ("activity", "watching", "watched", "watchlist"):
             with self.subTest(tab=tab):
                 url = reverse("remote_profile", args=["catalogue.example", "bob"])

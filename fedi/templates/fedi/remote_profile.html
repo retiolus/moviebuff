@@ -76,11 +76,25 @@ opposite orders, with the counts on this page only.
 {% comment %}Both passed by name: the include carries the page's whole context,
 so a tab left out by an undefined variable is one that appears the day somebody
 adds a variable of that name.{% endcomment %}
-{% include 'moviebuff/components/profile_tabs.html' with show_lists=False show_calendar=False %}
+{% include 'moviebuff/components/profile_tabs.html' with show_lists=show_lists show_calendar=False %}
 
 <div id="tab-panel">
 
-{% if shelf.view == 'posters' %}
+{% if active_tab == 'lists' %}
+<div data-infinite-list>
+  {% if not page_obj.object_list %}
+  <p class="text-secondary py-3">
+    {% if never_synced %}
+      {% translate "Fetching this account's posts from its server. Reload in a moment." %}
+    {% else %}
+      {% translate "This account has no lists we can see." %}
+    {% endif %}
+  </p>
+  {% endif %}
+  {% include 'fedi/components/remote_list_rows.html' %}
+</div>
+
+{% elif shelf.view == 'posters' %}
 {% comment %}A peer's shelves are drawn by the same include a member's are: one
 grid of posters, whoever's account it is. What is behind them differs — rows
 here, entries that reached us there — and nothing about that is the reader's

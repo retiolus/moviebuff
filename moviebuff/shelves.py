@@ -42,6 +42,9 @@ WATCHLIST = "watchlist"
 # A list somebody made, read with the same controls as a shelf. Not a tab of a
 # profile, so nothing about it is kept in a ``tab`` of the address.
 LIST = "list"
+# A peer's list, read here off the post that carries it. It says nothing of when
+# a title was put on it, so it cannot be read by that.
+REMOTE_LIST = "remote_list"
 PROFILE_SHELVES = (WATCHED, WATCHING, WATCHLIST)
 
 # How many posters a screenful of shelf is, wherever the shelf is drawn.
@@ -147,16 +150,18 @@ def _offered(shelf, *, signed_in=False):
     """
     if shelf == WATCHLIST:
         return (RECENT, TITLE, RELEASED, TMDB_RATING, LENGTH)
+    mine = (RATING, SEEN) if signed_in else ()
     if shelf == LIST:
-        mine = (RATING, SEEN) if signed_in else ()
         return (POSITION, RECENT, TITLE, RELEASED, *mine, TMDB_RATING, LENGTH)
+    if shelf == REMOTE_LIST:
+        return (POSITION, TITLE, RELEASED, *mine, TMDB_RATING, LENGTH)
     return (RECENT, TITLE, RELEASED, RATING, TMDB_RATING, LENGTH)
 
 
 def _label(shelf, key):
     if key == RECENT:
         return _SHELF_ORDER_LABELS[shelf]
-    if shelf == LIST and key in _LIST_LABELS:
+    if shelf in (LIST, REMOTE_LIST) and key in _LIST_LABELS:
         return _LIST_LABELS[key]
     return _LABELS[key]
 

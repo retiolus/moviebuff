@@ -1,5 +1,5 @@
 {% extends 'moviebuff/base.html' %}
-{% load i18n trail %}
+{% load i18n lists_tags trail %}
 
 {% block page_title %}{{ lst.title }}{% endblock %}
 
@@ -63,7 +63,7 @@
     {% endif %}
   </div>
   {% if lst.description %}
-  <p class="text-secondary mt-3 mb-0 list-description">{{ lst.description|linebreaksbr }}</p>
+  <div class="text-secondary mt-3 mb-0 list-description">{{ lst.description|folded|linebreaksbr }}</div>
   {% endif %}
 </header>
 

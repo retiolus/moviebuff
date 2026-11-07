@@ -559,7 +559,22 @@ made, so one its worker is stopped in counts too. A read starts no request past
 two minutes, walk and look-ups together, what is left coming a minute later, and
 one that outlives three minutes is stopped; it holds its list from the moment it starts rather than
 from when it was queued, so that no list is ever read twice at once. Only films and whole series are kept; anything
-else on the list is counted (`fedi.services.remote_list_reading`).
+else on the list is counted (`fedi.services.remote_list_reading`). What was read
+is shown on the account's page here, under Lists, each list read like a shelf
+and drawn from what is held, never fetched as it is read (`fedi/views_lists.py`);
+what was left out, what could not be read and what is still being read are
+counted on the list's page.
+
+A public list whose author nobody here follows is asked after, since no `Delete`
+of theirs reaches this server: drawing it — its page, the Lists tab, a card — has a
+worker read its post again, signed as this server, within the host's budget and
+at most once a day whatever the answer (`fedi.swr.schedule_list_checks`,
+`fedi.services.refresher.refresh_list_note`). A `404`, a `410` or a `Tombstone`
+forgets the list and its post; a post still there is kept as it now reads, so a
+narrowed one narrows the list. Any other answer, a `401` or a `403` included,
+leaves it as it is until the next day. A list kept for fewer than everyone is
+never asked after: its server refuses this one whether it stands or not, and its
+`Delete` reaches the members it is for.
 
 Posts are ordered by **when the note says it was written**, capped at the moment
 they arrived here — an outbox is served newest first, so ordering by arrival turns
@@ -601,7 +616,9 @@ an account's history upside down.
   stored**, which keeps a username's case: a followers-only list, or entry, of an
   account whose username has a capital is shown to its owner alone on NeoDB.
 - **A withdrawal reaches followers and the accounts that reacted**, and no server
-  that holds a copy only because somebody there follows a booster.
+  that holds a copy only because somebody there follows a booster or read the
+  author's outbox. A MovieBuff server asks after a list it holds that way once a
+  day while it is shown; any other server keeps its copy as it was.
 - **With federation off for a member**, a narrowing or a deletion of a list sends
   nothing; copies already sent stay.
 - **A followed NeoDB account's older collections arrive when they next change.**
@@ -613,5 +630,9 @@ an account's history upside down.
 - **A followers-only or private list's post links to a page Mastodon's reader
   cannot open**: its `url` and the link in `content` answer 404 to anybody not
   signed in here who may read it.
+- **A limited server's lists open as its posts do on its accounts' pages**: the
+  Lists tab and a list's page answer whoever the list is addressed to, followed
+  or not, as a limited server's posts open by direct link. The limit keeps its
+  posts off the feeds and the tag pages, not off these two.
 - Interoperability with a running NeoDB instance has been exercised by hand, not
   by a test suite.

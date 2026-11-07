@@ -183,7 +183,7 @@ class AListCardTests(TestCase):
         obj = self.note_of(lst.activity)
         self.assertNotIn("orderedItems", obj["relatedWith"][0])
 
-        card = build_card(obj, list_preview=list_previews([obj]).get(obj["id"]))
+        card = build_card(obj, list_preview=list_previews([("", obj)]).get(("", obj["id"])))
 
         self.assertEqual(card["kind"], "list")
         self.assertEqual(card["title"], "Films for a rainy day")
@@ -210,12 +210,31 @@ class AListCardTests(TestCase):
         obj = self.note_of(act)
         self.assertEqual(len(obj["relatedWith"][0]["orderedItems"]), 3)
 
-        card = build_card(obj, list_preview=list_previews([obj]).get(obj["id"]))
+        card = build_card(obj, list_preview=list_previews([("", obj)]).get(("", obj["id"])))
 
         self.assertEqual(card["count"], 3)
         self.assertEqual(card["posters"], ())
         self.assertEqual(card["poster"], "")
         self.assertNotIn("activity-list-posters", self.home_of(self.bob))
+
+    def test_a_peers_list_this_server_does_not_hold_is_drawn_as_its_text(self):
+        (film,) = self.films(1)
+        obj = {
+            "id": "https://peer.example/notes/1",
+            "type": "Note",
+            "content": f'<p>Desert films</p><p><a href="{film.get_absolute_url()}">Dune</a></p>',
+            "relatedWith": [
+                {"id": "https://peer.example/collection/1", "type": "Shelf", "name": "Desert"}
+            ],
+        }
+
+        peer = "https://peer.example/users/pat"
+        preview = list_previews([(peer, obj)]).get((peer, obj["id"]))
+
+        card = build_card(obj, movie=film, list_preview=preview)
+
+        self.assertEqual((card["kind"], card["title"], card["poster"]), ("", "", ""))
+        self.assertIn("Desert films", card["content_html"])
 
     def test_an_answer_to_our_lists_post_hangs_from_the_list(self):
         act, _ = self.publish(self.header())
@@ -326,7 +345,7 @@ class AListCardTests(TestCase):
             without = self.feed_queries()
 
         with self.assertNumQueries(0):
-            self.assertEqual(list_previews(notes), {})
+            self.assertEqual(list_previews(("", note) for note in notes), {})
         self.assertEqual(self.feed_queries(), without)
 
     def test_a_feed_page_of_our_list_cards_costs_a_fixed_number_of_queries(self):

@@ -975,6 +975,18 @@ button.activity-action:hover { color: var(--mb-ink-strong); }
     white-space: pre-line;
 }
 
+/* What a peer's author folded in a list's note or description, shown on asking.
+   The line is a control and looks like one. */
+details.spoiler > summary {
+    width: fit-content;
+    color: var(--mb-link);
+    cursor: pointer;
+}
+details.spoiler > summary:focus-visible {
+    outline: 2px solid var(--mb-accent);
+    outline-offset: 2px;
+}
+
 .list-entry-acts {
     grid-area: acts;
     display: flex;

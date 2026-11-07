@@ -3,8 +3,9 @@
 What a row of a list says about one work, whoever may change the list and
 whichever server it is on: its place, its poster, what it is, what the list is
 being read by, and the note that came with it. Takes a shelf `card` carrying
-`rank` and `seen`, and the `note`; `added_by` is named when it is not
-`owner_id`. The ways to change the row are the caller's: `tools`, when given, is
+`rank` and `seen`, and the `note`, which may be markup already made safe — a
+peer's note, folded where its author folded it; `added_by` is named when it is
+not `owner_id`. The ways to change the row are the caller's: `tools`, when given, is
 a template drawn under the note.
 {% endcomment %}
 <span class="list-entry-rank">{{ card.rank }}</span>
@@ -27,6 +28,6 @@ a template drawn under the note.
     {% elif shelf.sort == 'seen' and card.seen %} · {% blocktranslate with day=card.seen|date:"DATE_FORMAT" %}seen {{ day }}{% endblocktranslate %}{% endif %}
     {% if added_by and added_by.pk != owner_id %} · {% blocktranslate with name=added_by.username %}added by @{{ name }}{% endblocktranslate %}{% endif %}
   </div>
-  {% if note %}<p class="list-entry-note small">{{ note }}</p>{% endif %}
+  {% if note %}<div class="list-entry-note small">{{ note }}</div>{% endif %}
   {% if tools %}{% include tools %}{% endif %}
 </div>

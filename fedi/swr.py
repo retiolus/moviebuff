@@ -9,8 +9,10 @@ from django.core.cache import cache
 from django.utils import timezone
 
 from fedi import remote_state
-from fedi.models import FediRemoteState
+from fedi.audience import PUBLIC_AUDIENCE
+from fedi.models import FediRemoteList, FediRemoteState
 from fedi.services.host_budget import HOST_BUDGET
+from fedi.services.remote_lists import LIST_CHECK_EVERY, followed_here
 from moviebuff.logs import log_evt
 
 PER_REQUEST_LIMIT = getattr(settings, "FEDI_SWR_PER_REQUEST_LIMIT", 20)
@@ -76,6 +78,42 @@ def schedule_revalidation(items: Iterable[tuple[str, str]]) -> None:
         log_evt("swr.schedule", iri=iri, reason="stale")
     if scheduled:
         _sweep_soon()
+
+
+# The longest address a remote copy's state can hold.
+_STATE_ID_MAX = FediRemoteState._meta.get_field("ap_id").max_length
+
+
+def schedule_list_checks(lists: Iterable[FediRemoteList]) -> None:
+    """Have a worker ask after the peers' lists drawn here whose author nobody here follows.
+
+    No ``Delete`` of theirs reaches this server, so a list they took down or
+    narrowed is otherwise drawn as it was for good — see
+    :func:`fedi.services.refresher.refresh_list_note`. Each is asked about once
+    every ``LIST_CHECK_EVERY`` at most, whatever it was answered, and only a
+    public one: the rest are refused to this server whether they stand or not.
+    """
+    rows = [
+        row
+        for row in lists
+        if row.audience == PUBLIC_AUDIENCE and len(row.note_id) <= _STATE_ID_MAX
+    ]
+    if not rows:
+        return
+    followed = followed_here({row.remote_actor_id for row in rows})
+    unfollowed = [row.note_id for row in rows if row.remote_actor_id not in followed]
+    if not unfollowed:
+        return
+    asked = set(
+        FediRemoteState.objects.filter(
+            kind=FediRemoteState.NOTE,
+            ap_id__in=unfollowed,
+            last_checked_at__gt=timezone.now() - LIST_CHECK_EVERY,
+        ).values_list("ap_id", flat=True)
+    )
+    schedule_revalidation(
+        (note_id, FediRemoteState.NOTE) for note_id in unfollowed if note_id not in asked
+    )
 
 
 def revalidate_now(state_ids: list[int]) -> bool:

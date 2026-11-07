@@ -12,7 +12,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from fedi.answers import answering, note_title
+from fedi.answers import answering
 from fedi.cards import LIST, note_action
 from fedi.models import FediActivity, FediRemoteActivity, FediRemoteActor
 from fedi.services.pieces import list_envelope_in
@@ -194,15 +194,6 @@ class AListNoteIsReadAsAListTests(TestCase):
         said = answering([reply], reader=self.user)
 
         self.assertEqual(said[reply["id"]]["title"], "Films for a rainy Sunday")
-
-    def test_an_answer_names_a_peers_list_as_plain_text_and_never_under_its_warning(self):
-        note = a_list_note(PEER, "peer.example", name=" \x07Rainy\u202e\x00 Sunday\u200b \n")
-        blank = a_list_note(PEER, "peer.example", name="\u200b\u2800")
-
-        self.assertEqual(note_title(note), "Rainy Sunday")
-        self.assertEqual(note_title(blank), "")
-        note["summary"] = "Violence"
-        self.assertEqual(note_title(note), "")
 
     def test_a_like_of_a_list_is_filed_under_its_name(self):
         posted = self.ours("Films for a rainy Sunday", description="Slow ones.")

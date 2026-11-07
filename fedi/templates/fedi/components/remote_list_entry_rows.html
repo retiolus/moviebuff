@@ -1,0 +1,15 @@
+{% comment %}
+One slice of a peer's list, a row per work, read the way the controls above
+asked. The number is the work's place on the list, counted over the titles this
+server could show; the note is the peer's, folded where its author folded it.
+Nothing here changes the list: it is the peer's to change. Under a warning the
+marker waits to be seen: htmx's revealed takes one with no box for one on screen,
+which is what a closed fold can leave it, and would read the rest of the list
+behind the fold.
+{% endcomment %}
+{% for card in page_obj %}
+<li class="list-entry" data-item-key="{{ card.key }}">
+  {% include 'moviebuff/components/list_entry_line.html' with note=card.note added_by=None tools=None %}
+</li>
+{% endfor %}
+{% include 'moviebuff/partials/page_sentinel.html' with sentinel_tag="li" sentinel_trigger=remote_list.warning|yesno:"intersect once,revealed" %}

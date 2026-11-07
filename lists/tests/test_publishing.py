@@ -13,15 +13,18 @@ from celery.app.task import Task
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
+from django.db import connection
 from django.db.models import F
 from django.test import TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
 from django.utils import timezone
 
 from fedi import tasks as fedi_tasks
-from fedi.models import FediActivity, FediDelivery, FediFollower
+from fedi.models import FediActivity, FediDelivery, FediFollower, FediFollowing
 from fedi.services import list_notes
 from fedi.utils import ap_time
-from lists.models import List
+from lists.models import List, ListMember, Role
 from lists.selectors import lists_due
 from lists.services import (
     CHANGING,
@@ -443,3 +446,69 @@ class SweepTests(ListsOnTheWire):
             list_delete(lst=lst)
 
         queued.assert_not_called()
+
+
+class PostLinkTests(ListsOnTheWire):
+    """The list page's link to the post carrying the list, where its replies and reactions are."""
+
+    def setUp(self):
+        super().setUp()
+        self.bob = a_member("bob")
+        FediFollowing.objects.create(
+            actor=self.bob.fediactor,
+            remote_actor_id=self.alice.fediactor.actor_id,
+            state=FediFollowing.ACCEPTED,
+        )
+
+    def published(self, visibility="public"):
+        lst = self.made(visibility=visibility)
+        self.publish(lst)
+        return self.row(lst)
+
+    def page(self, lst, user=None):
+        if user is None:
+            self.client.logout()
+        else:
+            self.client.force_login(user)
+        response = self.client.get(reverse("list_detail", args=[lst.pk]))
+        self.assertEqual(response.status_code, 200)
+        return response.content.decode()
+
+    def page_queries(self, lst):
+        with CaptureQueriesContext(connection) as queries:
+            body = self.page(lst)
+        return body, len(queries)
+
+    def test_the_list_page_links_to_its_post_while_it_stands_at_no_extra_query(self):
+        unpublished = self.made(title="Not yet")
+        lst = self.published()
+        link = f'href="{reverse("note_object", args=[lst.fedi_note_uuid])}"'
+        self.page_queries(lst)
+
+        body, published = self.page_queries(lst)
+        bare, unannounced = self.page_queries(unpublished)
+
+        self.assertIn(link, body)
+        self.assertIn("Replies and reactions", body)
+        self.assertNotIn("Replies and reactions", bare)
+        self.assertEqual(published, unannounced)
+        list_update(lst=lst, title=lst.title, description="", visibility="unlisted")
+        self.assertNotIn("Replies and reactions", self.page(lst))
+        gone = self.published()
+        FediActivity.objects.filter(pk=gone.activity_id).delete()
+        self.assertNotIn("Replies and reactions", self.page(gone))
+
+    def test_the_link_to_a_followers_lists_post_is_offered_to_who_may_read_it(self):
+        carol = a_member("carol")
+        for visibility, readers, kept_out in (
+            ("followers", (self.alice, self.bob), (carol,)),
+            ("direct", (self.alice,), (self.bob, carol)),
+        ):
+            with self.subTest(visibility):
+                lst = self.published(visibility)
+                for member in (self.bob, carol):
+                    ListMember.objects.create(list=lst, user=member, role=Role.VIEWER)
+                for reader in readers:
+                    self.assertIn("Replies and reactions", self.page(lst, reader), reader)
+                for reader in kept_out:
+                    self.assertNotIn("Replies and reactions", self.page(lst, reader), reader)

@@ -1,4 +1,4 @@
-{% load i18n %}
+{% load i18n lists_tags %}
 {% comment %}
 One list as a row: what it is called, who reads it, what its maker said it was
 for, and the first few works on it — enough to tell two lists apart without
@@ -14,7 +14,7 @@ profile's own.
       </h2>
       {% if show_owner %}<p class="small text-secondary mb-1">{% blocktranslate with name=lst.owner.username %}By @{{ name }}{% endblocktranslate %}</p>{% endif %}
       {% if lst.description %}
-      <p class="text-secondary small mb-0">{{ lst.description|truncatewords:40 }}</p>
+      <div class="text-secondary small mb-0">{{ lst.description|folded|truncatewords_html:40 }}</div>
       {% endif %}
     </div>
     {% include 'moviebuff/components/list_visibility.html' with visibility=lst.visibility %}

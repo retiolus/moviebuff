@@ -69,7 +69,7 @@ from fedi.services.domains import is_suspended
 from fedi.services.notes import as_first_sight
 from fedi.services.webfinger import discover_actor
 from fedi.sse import event_stream
-from fedi.swr import schedule_revalidation
+from fedi.swr import schedule_list_checks, schedule_revalidation
 from moviebuff.logs import log_evt
 from moviebuff.pagination import (
     merge_newest_first,
@@ -106,7 +106,13 @@ from .cards import (
 )
 from .forms import FollowAnswerForm, FollowerForm, ReplyDeleteForm, ReplyForm
 from .hashtags import hashtag_key
-from .list_cards import list_previews
+from .list_cards import (
+    how_far_read,
+    list_previews,
+    peer_lists,
+    preview_works,
+    readable_peer_lists,
+)
 from .models import (
     FediActivity,
     FediFollower,
@@ -140,7 +146,7 @@ from .serving import (
     signer_for,
 )
 from .shelves import peer_shelves
-from .spoilers import guard
+from .spoilers import folded_marks, guard
 from .tasks import (
     _queue,
     process_inbox_activity,
@@ -293,7 +299,7 @@ class _PageOfNotes(NamedTuple):
     answered: dict
     lists: dict
 
-    def card_fields(self, note_id: str) -> dict:
+    def card_fields(self, sender: str, note_id: str) -> dict:
         """Return what one note's card takes from the page."""
         mid = self.note_movies.get(note_id)
         return {
@@ -302,7 +308,7 @@ class _PageOfNotes(NamedTuple):
             "thread": self.threads.get(note_id),
             "reactions": self.reactions.get(note_id),
             "answering": self.answered.get(note_id),
-            "list_preview": self.lists.get(note_id),
+            "list_preview": self.lists.get((sender, note_id)),
         }
 
 
@@ -313,11 +319,13 @@ def _film_id_of(obj: dict) -> int | None:
     return None
 
 
-def _read_page_of_notes(request, notes: list[dict], *, threads: bool = True) -> _PageOfNotes:
-    """Read what the notes of a page need, each note costing only itself."""
+def _read_page_of_notes(
+    request, posts: list[tuple[str, dict]], *, threads: bool = True
+) -> _PageOfNotes:
+    """Read what the ``(sender, note)`` pairs of a page need, each note costing only itself."""
     note_ids = []
     note_movies: dict[str, int] = {}
-    for obj in notes:
+    for _sender_id, obj in posts:
         # Keyed the way the tables are — see ``note_id_of`` in fedi/models.py —
         # rather than as the peer spelled it, or nothing counted under a NeoDB
         # post would ever find its card.
@@ -343,8 +351,10 @@ def _read_page_of_notes(request, notes: list[dict], *, threads: bool = True) -> 
         if threads
         else {},
         reactions=read_each_note(lambda ids: reactions_for(ids, viewer), note_ids),
-        answered=read_each_note(lambda notes: answering(notes, reader=request.user), notes),
-        lists=read_each_note(list_previews, notes),
+        answered=read_each_note(
+            lambda notes: answering(notes, reader=request.user), [obj for _, obj in posts]
+        ),
+        lists=read_each_note(list_previews, posts),
     )
 
 
@@ -377,10 +387,10 @@ def _who_wrote(act: dict) -> tuple[dict, dict | None]:
 
 def _feed_cards(request, rows) -> list:
     """Draw one screenful of a feed, whichever table each row came from."""
-    notes = [act["payload"].get("object", {}) for act in rows]
-    page = _read_page_of_notes(request, notes)
+    posts = [(_sender(act), act["payload"].get("object", {})) for act in rows]
+    page = _read_page_of_notes(request, posts)
     activities = []
-    for act, obj in zip(rows, notes, strict=True):
+    for act, (sender, obj) in zip(rows, posts, strict=True):
         # A post of ours is at home under its own id; a peer's is drawn on a
         # page of this server's own, and that is the address the card carries.
         ours = "actor__user__username" in act
@@ -389,7 +399,7 @@ def _feed_cards(request, rows) -> list:
             author, shared_by = _who_wrote(act)
         card = build_card(
             obj,
-            **page.card_fields(address_in(obj.get("id"))),
+            **page.card_fields(sender, address_in(obj.get("id"))),
             created=act["at"],
             visibility=act["visibility"]
             if ours
@@ -404,6 +414,11 @@ def _feed_cards(request, rows) -> list:
         activities.append(card)
     guard(activities, request.user)
     return activities
+
+
+def _sender(act: dict) -> str:
+    """Return the peer a feed row came from, or ``""`` for one of ours."""
+    return "" if "actor__user__username" in act else act["remote_actor__id"]
 
 
 def _feed_response(request, streams, scope, **extra):
@@ -618,12 +633,52 @@ def remote_profile(request, actor_host, username):
     if about_titles_only:
         answered = answered.filter(under_a_post_about_a_title())
     counts["activity"] += answered.count()
+    if shelved:
+        counts["lists"] = readable_peer_lists(remote_actor, request.user).count()
 
+    if tab == "lists":
+        page_obj, next_page_url = page_of(
+            request, peer_lists(remote_actor, request.user), POSTERS_PER_PAGE
+        )
+        schedule_list_checks(page_obj)
+        for row in page_obj:
+            row.description_html = folded_marks(row.description)
+            row.posters = preview_works(row)
+            _reading, row.unreadable = how_far_read(row)
+        response = _peer_tab_page(
+            request,
+            remote_actor,
+            actor_host,
+            username,
+            "fedi/components/remote_list_rows.html",
+            {"page_obj": page_obj, "next_page_url": next_page_url, "active_tab": tab},
+            counts=counts,
+            controls=controls,
+        )
+        # Unlisted is kept out of search engines on its author's page, and this
+        # page mirrors theirs.
+        if any(row.visibility != PUBLIC_AUDIENCE for row in page_obj):
+            response["X-Robots-Tag"] = "noindex"
+        return response
     on_shelf = desired_action and remote_actor.publishes_entries
     shelf = shelf_view(request, tab) if on_shelf else None
     if on_shelf and shelf["view"] == POSTERS:
-        return _peer_shelf_page(
-            request, remote_actor, actor_host, username, shelves[tab], tab, counts, controls
+        shown, shelf = read_shelf(request, tab, shelves[tab])
+        page_obj, next_page_url = page_of(request, shown, POSTERS_PER_PAGE)
+        return _peer_tab_page(
+            request,
+            remote_actor,
+            actor_host,
+            username,
+            "users/components/poster_card_list.html",
+            {
+                "page_obj": page_obj,
+                "next_page_url": next_page_url,
+                "active_tab": tab,
+                "shelf": shelf,
+            },
+            counts=counts,
+            controls=controls,
         )
 
     rows = notes.filter(action=desired_action) if desired_action else notes
@@ -654,7 +709,7 @@ def remote_profile(request, actor_host, username):
     )
 
     objs = [act["payload"].get("object", {}) for act in page_obj.object_list]
-    page = _read_page_of_notes(request, objs)
+    page = _read_page_of_notes(request, [(remote_actor.id, obj) for obj in objs])
     author = {}
     with costing_only_the_note({"id": remote_actor.id}):
         author = remote_author(
@@ -666,7 +721,7 @@ def remote_profile(request, actor_host, username):
     activities = [
         build_card(
             obj,
-            **page.card_fields(address_in(obj.get("id"))),
+            **page.card_fields(remote_actor.id, address_in(obj.get("id"))),
             created=act["at"],
             visibility=reach_of(act["audience"], listed=act["listed"]),
             author=author,
@@ -690,6 +745,7 @@ def remote_profile(request, actor_host, username):
         **_reading_state(remote_actor),
         "follow": _remote_follow_panel(request, actor_host, username, actor_id=remote_actor.id),
         "controls": controls,
+        "show_lists": shelved,
     }
     response = paged_render(
         request,
@@ -728,32 +784,33 @@ def _peer_links(remote_actor) -> dict:
     }
 
 
-def _peer_shelf_page(request, remote_actor, actor_host, username, cards, tab, counts, controls):
-    """Draw one of a peer's shelves as the grid a member's own page draws.
+def _peer_tab_page(
+    request, remote_actor, actor_host, username, fragment, tab_context, *, counts, controls
+):
+    """Draw one of a peer's shelves, or their lists, as a member's own page draws it.
 
     The same include, the same controls and the same paging as a local page: a
     grid of posters is a grid of posters whoever's account it belongs to, and
     the two used to be two different pages for no reason a reader would know.
+    Reached only for an account whose entries this server reads, with no block
+    between, which is the account that can hold lists here.
     """
-    shown, shelf = read_shelf(request, tab, cards)
-    page_obj, next_page_url = page_of(request, shown, POSTERS_PER_PAGE)
     return paged_render(
         request,
         "fedi/remote_profile.html",
-        "users/components/poster_card_list.html",
+        fragment,
         {
             "remote_actor": remote_actor,
             **_peer_links(remote_actor),
             "summary_html": mark_safe(remote_actor.summary),
             "activities": [],
-            "page_obj": page_obj,
-            "next_page_url": next_page_url,
-            "active_tab": tab,
-            "shelf": shelf,
+            "shelf": None,
+            **tab_context,
             "counts": counts,
             **_reading_state(remote_actor),
             "follow": _remote_follow_panel(request, actor_host, username, actor_id=remote_actor.id),
             "controls": controls,
+            "show_lists": True,
         },
     )
 
@@ -2077,6 +2134,7 @@ def _answered_card(obj: dict, reader):
             author=held["author"],
             visibility=held["visibility"],
             local_url=held["href"] if not is_local_iri(target) else "",
+            list_preview=list_previews([(held["by"], note)]).get((held["by"], target)),
         )
     return None
 
@@ -2133,7 +2191,9 @@ def remote_note(request, activity_id):
         )
     card = build_card(
         obj,
-        **_read_page_of_notes(request, [obj], threads=False).card_fields(note_id),
+        **_read_page_of_notes(request, [(peer.id, obj)], threads=False).card_fields(
+            peer.id, note_id
+        ),
         created=act.created_at,
         visibility=reach_of(act.audience, listed=act.listed),
         author=author,
@@ -2224,7 +2284,7 @@ def note_object(request, note_uuid):
             reactions=reactions_for([note_id], acting_actor(request)).get(note_id),
             answering=answering([obj], reader=request.user).get(note_id),
             thread=rows,
-            list_preview=list_previews([obj]).get(note_id),
+            list_preview=list_previews([("", obj)]).get(("", note_id)),
         ),
         "note_id": note_id,
         "owner": owner,

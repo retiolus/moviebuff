@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-06 20:16+0100\n"
+"POT-Creation-Date: 2026-11-07 10:09+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -702,6 +702,10 @@ msgctxt "who may read a post"
 msgid "Mentioned accounts only"
 msgstr ""
 
+#: fedi/spoilers.py
+msgid "Spoiler"
+msgstr ""
+
 #: fedi/templates/fedi/block_confirm.html
 #, python-format
 msgid "Block %(handle)s?"
@@ -844,6 +848,18 @@ msgctxt "a follower"
 msgid "Remove"
 msgstr ""
 
+#: fedi/templates/fedi/components/remote_list_row.html
+#: fedi/templates/fedi/remote_list.html
+#: imports/templates/imports/components/settings_panel.html
+#: lists/templates/lists/components/list_row.html
+#: lists/templates/lists/detail.html
+#: moviebuff/templates/moviebuff/partials/activity_list.html
+#, python-format
+msgid "%(counter)s title"
+msgid_plural "%(counter)s titles"
+msgstr[0] ""
+msgstr[1] ""
+
 #: fedi/templates/fedi/feed.html
 #: moviebuff/templates/moviebuff/components/rating_scopes.html
 msgid "This server"
@@ -970,6 +986,71 @@ msgstr ""
 msgid "Sign in to reply"
 msgstr ""
 
+#: fedi/templates/fedi/remote_list.html
+#, python-format
+msgid "A list by @%(name)s"
+msgstr ""
+
+#: fedi/templates/fedi/remote_list.html lists/templates/lists/detail.html
+#: moviebuff/templates/moviebuff/components/profile_tabs.html
+msgid "Lists"
+msgstr ""
+
+#: fedi/templates/fedi/remote_list.html lists/templates/lists/detail.html
+#, python-format
+msgid "By <a href=\"%(url)s\">@%(name)s</a>"
+msgstr ""
+
+#: fedi/templates/fedi/remote_list.html
+msgid "Open the original list"
+msgstr ""
+
+#: fedi/templates/fedi/remote_list.html lists/templates/lists/detail.html
+msgid "Replies and reactions"
+msgstr ""
+
+#: fedi/templates/fedi/remote_list.html
+#: moviebuff/templates/moviebuff/components/list_left_elsewhere.html
+#, python-format
+msgid ""
+"%(counter)s other item on this list is not a film or a whole series and "
+"stays on %(host)s."
+msgid_plural ""
+"%(counter)s other items on this list are not films or whole series and stay "
+"on %(host)s."
+msgstr[0] ""
+msgstr[1] ""
+
+#: fedi/templates/fedi/remote_list.html
+#: moviebuff/templates/moviebuff/components/list_left_elsewhere.html
+#, python-format
+msgid "%(counter)s title could not be read from %(host)s."
+msgid_plural "%(counter)s titles could not be read from %(host)s."
+msgstr[0] ""
+msgstr[1] ""
+
+#: fedi/templates/fedi/remote_list.html
+msgid "Still reading this list from its server. Reload in a moment."
+msgstr ""
+
+#: fedi/templates/fedi/remote_list.html
+#, python-format
+msgid ""
+"This list holds %(counter)s item on its server; the first %(kept)s were read."
+msgid_plural ""
+"This list holds %(counter)s items on its server; the first %(kept)s were "
+"read."
+msgstr[0] ""
+msgstr[1] ""
+
+#: fedi/templates/fedi/remote_list.html lists/templates/lists/detail.html
+msgid "Nothing on this list matches."
+msgstr ""
+
+#: fedi/templates/fedi/remote_list.html lists/templates/lists/detail.html
+msgid "Show the whole list"
+msgstr ""
+
 #: fedi/templates/fedi/remote_profile.html moviebuff/navigation.py
 msgid "Feed"
 msgstr ""
@@ -1007,6 +1088,14 @@ msgid ""
 msgstr ""
 
 #: fedi/templates/fedi/remote_profile.html
+msgid "Fetching this account's posts from its server. Reload in a moment."
+msgstr ""
+
+#: fedi/templates/fedi/remote_profile.html
+msgid "This account has no lists we can see."
+msgstr ""
+
+#: fedi/templates/fedi/remote_profile.html
 #: users/templates/users/user_profile.html
 msgid "Nothing on this shelf matches."
 msgstr ""
@@ -1014,10 +1103,6 @@ msgstr ""
 #: fedi/templates/fedi/remote_profile.html
 #: users/templates/users/user_profile.html
 msgid "Show the whole shelf"
-msgstr ""
-
-#: fedi/templates/fedi/remote_profile.html
-msgid "Fetching this account's posts from its server. Reload in a moment."
 msgstr ""
 
 #: fedi/templates/fedi/remote_profile.html
@@ -1463,16 +1548,6 @@ msgid "An import is waiting for you"
 msgstr ""
 
 #: imports/templates/imports/components/settings_panel.html
-#: lists/templates/lists/components/list_row.html
-#: lists/templates/lists/detail.html
-#: moviebuff/templates/moviebuff/partials/activity_list.html
-#, python-format
-msgid "%(counter)s title"
-msgid_plural "%(counter)s titles"
-msgstr[0] ""
-msgstr[1] ""
-
-#: imports/templates/imports/components/settings_panel.html
 msgid "See how it is going"
 msgstr ""
 
@@ -1888,20 +1963,6 @@ msgid "Take it off %(name)s"
 msgstr ""
 
 #: lists/templates/lists/detail.html
-#: moviebuff/templates/moviebuff/components/profile_tabs.html
-msgid "Lists"
-msgstr ""
-
-#: lists/templates/lists/detail.html
-#, python-format
-msgid "By <a href=\"%(url)s\">@%(name)s</a>"
-msgstr ""
-
-#: lists/templates/lists/detail.html
-msgid "Replies and reactions"
-msgstr ""
-
-#: lists/templates/lists/detail.html
 #, python-format
 msgid "Shared with %(counter)s account"
 msgid_plural "Shared with %(counter)s accounts"
@@ -1940,14 +2001,6 @@ msgstr ""
 
 #: lists/templates/lists/detail.html
 msgid "Leave this list"
-msgstr ""
-
-#: lists/templates/lists/detail.html
-msgid "Nothing on this list matches."
-msgstr ""
-
-#: lists/templates/lists/detail.html
-msgid "Show the whole list"
 msgstr ""
 
 #: lists/templates/lists/detail.html
