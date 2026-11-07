@@ -538,13 +538,18 @@ through NodeInfo has its outbox read, because only those posts can be understood
 as entries. Any other actor still keeps a profile (display name, handle, avatar,
 bio reduced to an allowlist) and can be followed like any other.
 
+Every such read, of a list, an outbox, a conversation or a post, can have a worker of
+its own (`CELERY_PEER_READS_QUEUE`, see `docs/deployment.md` §4), so that a server
+answering slowly does not make the inbox and deliveries wait behind it.
+
 A list's titles are read by a worker, never as the post arrives: a minute after
 the list last changed, `celery beat` hands it to a worker
 (`fedi.tasks.read_peer_lists`), so a burst of changes is read once, and no site —
 a registered name and every host below it, in any spelling of it (a dot on the
 end, capitals, Unicode or punycode) — has more than one of its lists being read
 at a time, queued or running, for as long as a claim lasts: ten minutes, after which
-a read still waiting behind other work can be joined by another. Of one account, 500 lists and 20 000 titles are kept at most, of one
+a read still waiting behind other work can be joined by another, the sweep waiting in
+the same queue as the reads it hands out so that this is the exception. Of one account, 500 lists and 20 000 titles are kept at most, of one
 site 5000 lists and 100 000 titles, and a list beyond is kept as a post. Inline titles
 are taken as they come; a list naming its pages is walked under the same rules as
 an outbox, with 20 pages and 1000 titles at most, every page on the

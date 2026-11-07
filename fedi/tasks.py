@@ -1048,7 +1048,7 @@ def send_to_actor(self, actor_id, target_actor_id, payload):
 MAX_SYNC_CHAIN = 25
 # What one task reading a peer may hold its worker for, past every read's own
 # bound: a server answering each page just inside it would otherwise hold one for
-# half an hour a stretch, in the one queue the inbox and deliveries wait in.
+# half an hour a stretch.
 OUTBOX_STRETCH_TIME_LIMIT = 10 * 60
 POST_READ_TIME_LIMIT = 5 * 60
 

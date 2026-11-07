@@ -185,6 +185,76 @@ An account is erased from the admin (**Users**, delete) or, from a shell, with
 holds the member's lists still first, so a list the sweep publishes during the
 erasure cannot make the database refuse it and roll the whole erasure back.
 
+**Give reads from other servers a worker of their own.** One worker can run
+everything, and a development machine or a small server may leave it at that. But
+reading a peer's lists, outbox, conversations and posts is set off by what peers
+publish and strangers open, and takes as long as that peer makes it take: on the
+worker the inbox and the deliveries wait for, enough hostile sites hold every process
+in turn, however each is bounded. A second worker takes those reads off it.
+
+The tasks are named in `moviebuff.celery.PEER_READS`; they go to the queue
+`CELERY_PEER_READS_QUEUE` names. Unset, the default, they stay on the default queue,
+so a server with no second worker keeps reading. **Set it only once the worker is
+running**: messages sent to a queue nobody consumes wait there, and nothing says so.
+The unit, `moviebuff-peer-reads.service`, one process, which is another Django's worth
+of memory (`%%h` is systemd's way of handing Celery its `%h`):
+
+```ini
+[Unit]
+Description=MovieBuff worker for reads from other servers
+After=redis-server.service
+
+[Service]
+User=moviebuff
+WorkingDirectory=/home/moviebuff/moviebuff
+ExecStart=/home/moviebuff/moviebuff/venv/bin/celery -A moviebuff worker -l info --concurrency 1 --prefetch-multiplier 1 -Q peer-reads -n peer-reads@%%h
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
+```
+
+No `-B` on it, even where the main worker has it: one beat only. In this order, on
+a server already running the release that brings the setting:
+
+```bash
+sudo systemctl enable --now moviebuff-peer-reads
+venv/bin/celery -A moviebuff inspect active_queues   # peer-reads@… on peer-reads, celery@… on celery
+echo 'CELERY_PEER_READS_QUEUE=peer-reads' >> .env
+sudo systemctl restart moviebuff moviebuff-worker moviebuff-peer-reads
+sudo systemctl restart moviebuff-beat   # when beat runs as its own unit
+```
+
+Those restarted are what send these tasks, beat among them since the sweep of owed
+lists is one, and each reads the setting as it starts; a read already queued is run
+where it is. To undo it, take the line out and restart the same ones, then leave the
+second worker up until
+`venv/bin/celery -A moviebuff inspect scheduled` shows nothing on it and
+`redis-cli -n 0 llen peer-reads` says 0 (a retry goes back to the queue it came
+from), and only then disable it.
+
+What this leaves exposed:
+
+- **Reads wait behind reads.** On one process, an honest server's list, outbox or
+  conversation waits behind whatever hostile sites queued first. The sweep that hands
+  out list reads waits in the same queue, so it claims no more until those it queued
+  have run, and each site gets one read per turn: with lists owed on each of 30 sites
+  answering as slowly as they may, 160 seconds a read, a turn lasts about 80 minutes,
+  and a list arriving just after a sweep waits for most of one and then its own. A
+  site with many lists owed takes a turn each time, for as long as it owes them.
+  Simulated, not run on a worker under load: 8 sites of 60 lists, about 20 minutes; 30
+  sites of 60, about 2 hours and a quarter. Nothing is lost, it is read late, and the
+  backlog is only there. `--concurrency` shortens that wait; it costs memory and takes
+  nothing from the inbox.
+- **The inbox and deliveries do reads of their own**, on the default queue, because
+  their work depends on the answer: checking a signature reads the sender's actor when
+  its key is not held (30 seconds at most), a boost reads the post boosted and a post
+  about a title not held here reads the document its tag names (25 seconds each), and
+  a delivery reads the follower's actor when it has no inbox for it and posts within
+  30 seconds. A sender who keeps these slow, from enough addresses to get past
+  `FEDI_INBOX_RATELIMIT`, still holds that worker for as long as each lasts. Moving
+  those reads off the inbox is another change; this queue does not make it.
+
 Behind a reverse proxy, serve `STATIC_ROOT` at `/static/` and pass `Host`,
 `X-Forwarded-Proto` and `X-Forwarded-For` through — federation URLs are built
 from what the proxy reports, and the rate limits count what it forwards.
@@ -270,6 +340,7 @@ busy enough to reach it.
 
 ```bash
 systemctl status moviebuff moviebuff-worker           # both active
+systemctl status moviebuff-peer-reads                 # when CELERY_PEER_READS_QUEUE is set
 curl -s https://example.com/nodeinfo/2.0 | head -c 200   # JSON naming MovieBuff
 curl -so /dev/null -w '%{http_code}\n' https://example.com/manifest.webmanifest
 ```
@@ -295,6 +366,7 @@ venv/bin/python manage.py collectstatic --noinput
 venv/bin/python manage.py compilemessages --ignore=venv
 sudo systemctl restart moviebuff moviebuff-worker
 sudo systemctl restart moviebuff-beat   # when beat runs as its own unit
+sudo systemctl restart moviebuff-peer-reads   # when CELERY_PEER_READS_QUEUE is set
 ```
 
 Beat reads its schedule once, when it starts: a release that adds an entry to
@@ -308,8 +380,8 @@ already there, so their servers can read posts for followers by a signed GET
 venv/bin/python manage.py remember_follower_keys
 ```
 
-- **Restart both services.** The worker holds its own copy of the code; leaving
-  it on the previous release is how a new activity type ends up unhandled.
+- **Restart every worker.** Each holds its own copy of the code; leaving one on
+  the previous release is how a new activity type ends up unhandled.
 - **`collectstatic` plus the restart are what invalidate the app's cache.** The
   service worker names its cache after a digest of the precached files, computed
   once per process when `DEBUG=False`. Collect without restarting and readers

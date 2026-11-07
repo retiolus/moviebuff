@@ -240,8 +240,7 @@ def chase_answered_note(obj: dict, *, height: int = 1, named_from: str = "") -> 
     answers would otherwise stay contextless for good, and the check above costs
     nothing once the post is in. Not more than once an hour, though, nor past a site's
     share: a page of an outbox holds thousands of notes, each of which can answer
-    something, and every one would otherwise be a place in the queue the inbox and
-    deliveries wait in.
+    something, and every one would otherwise be a place in a worker's queue.
 
     ``height`` is how far above the answer that came in the post asked for sits:
     1 for the post it answers, 2 for the one that post answers, and so on.

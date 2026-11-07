@@ -482,6 +482,13 @@ else:
 
 CELERY_TASK_ALWAYS_EAGER = env.bool("CELERY_TASK_ALWAYS_EAGER", default=DJANGO_ENV == "test")
 
+# The queue of what reads from a peer on this server's own initiative, so that a slow
+# peer cannot make the inbox and deliveries wait; docs/deployment.md §4 has its worker.
+# Unset, those reads stay on the default queue: named with no worker on it, they would
+# pile up unserved.
+CELERY_PEER_READS_QUEUE = env("CELERY_PEER_READS_QUEUE", default="")
+CELERY_TASK_ROUTES = ("moviebuff.celery.route_peer_reads",)
+
 # What runs on a clock, which needs `celery beat` beside the worker to run at
 # all — see docs/deployment.md §4. A farewell is carried by a single retry
 # chain, so a broker that drops the message strands a `Delete` nobody will ever
