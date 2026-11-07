@@ -182,6 +182,20 @@ class MoviePageTests(TestCase):
         self.assertNotContains(response, reverse("edit_watched", args=[entry.id]))
         self.assertNotContains(response, reverse("remove_watched", args=[entry.id]))
 
+    def test_another_member_s_review_offers_to_report_it(self):
+        other = User.objects.create_user("other", password="pass-for-tests")
+        ensure_activitypub_identity(other)
+        entry = Watched.objects.create(
+            user=other, movie=self.movie, watched_date=timezone.now(), review="Theirs."
+        )
+        entry.refresh_from_db()
+        self.client.force_login(self.user)
+
+        response = self.client.get(self.url)
+
+        self.assertTrue(entry.ap_object_id)
+        self.assertContains(response, f"{reverse('report_account')}?post=")
+
     def test_a_peer_s_review_is_kept_apart_from_the_members(self):
         # Two kinds of row read as one kind here and as two on a series' page.
         # A review written elsewhere carries a handle, is answerable elsewhere and

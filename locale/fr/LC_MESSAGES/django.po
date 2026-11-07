@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-07 17:16+0100\n"
+"POT-Creation-Date: 2026-11-07 19:01+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -1192,6 +1192,8 @@ msgid "Block…"
 msgstr "Bloquer…"
 
 #: fedi/templates/fedi/components/account_controls.html
+#: fedi/templates/fedi/remote_list.html
+#: lists/templates/lists/components/report_link.html
 #: moviebuff/templates/moviebuff/partials/activity_menu.html
 msgid "Report…"
 msgstr "Signaler…"
