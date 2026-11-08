@@ -1,5 +1,6 @@
 """What a title's genres are, where they come from, and filling in the old ones."""
 
+import time
 from io import StringIO
 from unittest.mock import Mock, patch
 
@@ -53,7 +54,7 @@ class CapturedFromTmdbTests(TestCase):
             tmdb_vote_average=7.7,
             tmdb_vote_count=10,
             imdb_id="tt0443706",
-            last_updated=2**31,
+            last_updated=int(time.time()),
         )
         connector = Mock()
         connector.get_movie_details.return_value = MOVIE_PAYLOAD
