@@ -1,0 +1,52 @@
+{% extends 'moviebuff/base.html' %}
+{% load i18n static %}
+
+{% block page_title %}{% blocktranslate with title=subject_name %}Cast and crew of {{ title }}{% endblocktranslate %}{% endblock %}
+
+{% block breadcrumb %}
+{% translate "Cast and crew" as here %}
+{% include 'moviebuff/components/breadcrumb.html' with crumbs=trail current=here %}
+{% endblock %}
+
+{% block head_extra %}<link href="{% static 'people/people.css' %}" rel="stylesheet">{% endblock %}
+
+{% block content %}
+<div class="container-lg">
+  <h1 class="h3 mb-4">
+    {% blocktranslate with title=subject_name %}Cast and crew of {{ title }}{% endblocktranslate %}
+  </h1>
+
+  {% if not credits %}
+    <p class="text-secondary">{% translate "Nobody is credited on this yet." %}</p>
+  {% endif %}
+
+  <div class="row g-4 g-lg-5">
+    {% if credits.rows %}
+      <section class="col-12 col-lg-6" aria-labelledby="full-cast-title">
+        {% for row in credits.rows %}
+          <h2 {% if forloop.first %}id="full-cast-title" {% endif %}class="section-label mb-2{% if not forloop.first %} mt-4{% endif %}">{{ row.label }} ({{ row.credits|length }})</h2>
+          <ul class="credits-roster list-unstyled">
+            {% for credit in row.credits %}
+              <li>{% include 'people/components/credit_row.html' %}</li>
+            {% endfor %}
+          </ul>
+        {% endfor %}
+      </section>
+    {% endif %}
+
+    {% if credits.departments %}
+      <section class="col-12 col-lg-6" aria-labelledby="full-crew-title">
+        <h2 id="full-crew-title" class="section-label mb-2">{% translate "Crew" %} ({{ credits.crew_count }})</h2>
+        {% for department in credits.departments %}
+          <h3 class="credits-department">{{ department.label }}</h3>
+          <ul class="credits-roster list-unstyled">
+            {% for credit in department.credits %}
+              <li>{% include 'people/components/credit_row.html' %}</li>
+            {% endfor %}
+          </ul>
+        {% endfor %}
+      </section>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

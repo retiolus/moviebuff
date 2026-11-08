@@ -256,6 +256,13 @@ def tv_episode(request, episode_id):
     )
     if _wants_ap(request):
         return _ap_document(episode, "episode")
+    # An episode's credits come with its season: one read before they were asked
+    # for is read once more, which is what an episode opened straight from a
+    # link, its season never visited since, needs to show them.
+    show = episode.season.show
+    if not episode.season.credits_read and show.tmdb_id:
+        ensure_season(show, episode.season.season_number)
+        episode.refresh_from_db()
     episode.still_url = tmdb_poster_url(episode.tmdb_still_path, size="w300")
     circle = _circle(request, episode)
     return render(

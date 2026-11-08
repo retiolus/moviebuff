@@ -1,0 +1,63 @@
+{% load i18n %}
+{% comment %}
+A title's cast and crew, kept short: the page is about the title, and the
+reviews come after this. Reads `credits` from people_tags' `subject_credits`.
+
+The head of the cast in one row of portraits that slides sideways at every
+width, the next one cut at the edge so a thumb knows to slide; then the crafts a
+reader looks for, one line each. Everything else is on the page of the title's
+full credits, one link away, rather than unfolding here.
+{% endcomment %}
+{% if credits.says_more_than_its_byline %}
+{% url 'subject_credits' credits.kind credits.subject_id as full_credits_url %}
+<section class="credits mt-5" aria-labelledby="credits-title">
+  <div class="credits-head section-label mb-3">
+    <h2 id="credits-title" class="credits-title">{% translate "Cast and crew" %}</h2>
+    <a href="{{ full_credits_url }}" class="credits-all">{% blocktranslate count counter=credits.total %}See all ({{ counter }}){% plural %}See all ({{ counter }}){% endblocktranslate %}</a>
+  </div>
+
+  {% for row in credits.rows %}
+    {% comment %}A row says what it is only beside another: an episode's season
+    cast and its guests.{% endcomment %}
+    {% if credits.rows|length > 1 %}<h3 class="credits-heading">{{ row.label }}</h3>{% endif %}
+    <ul class="credits-cast list-unstyled" aria-label="{{ row.label }}">
+      {% for credit in row.shown %}
+        <li class="credits-cast-member">
+          <a href="{{ credit.person.get_absolute_url }}" class="credits-cast-link">
+            {% if credit.person.portrait_url %}
+              <img src="{{ credit.person.portrait_url }}" class="credits-portrait" alt="" loading="lazy">
+            {% else %}
+              <span class="credits-portrait credits-portrait-blank" aria-hidden="true"><i class="bi bi-person"></i></span>
+            {% endif %}
+            <span class="credits-name">{{ credit.person.name }}</span>
+          </a>
+          {% if credit.character %}<span class="credits-character">{{ credit.character }}</span>{% endif %}
+          {% if credit.episode_count %}
+            <span class="credits-episodes">{% blocktranslate count counter=credit.episode_count %}{{ counter }} episode{% plural %}{{ counter }} episodes{% endblocktranslate %}</span>
+          {% endif %}
+        </li>
+      {% endfor %}
+      {% if row.left %}
+        <li class="credits-cast-member">
+          <a href="{{ full_credits_url }}" class="credits-cast-link">
+            <span class="credits-portrait credits-portrait-more" aria-hidden="true">+{{ row.left }}</span>
+            <span class="credits-name">{% translate "Full cast" %}</span>
+          </a>
+        </li>
+      {% endif %}
+    </ul>
+  {% endfor %}
+
+  {% if credits.crafts %}
+    <dl class="credits-crafts">
+      {% for craft in credits.crafts %}
+        <dt data-craft="{{ craft.key }}">{{ craft.label }}</dt>
+        <dd>
+          {% for named in craft.names %}<a href="{{ named.person.get_absolute_url }}">{{ named.person.name }}</a>{% if named.jobs %} <span class="credits-aside">({{ named.jobs|join:", " }})</span>{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}{% if craft.more > 0 %}
+            <a href="{{ full_credits_url }}" class="credits-aside">{% blocktranslate count counter=craft.more %}and {{ counter }} more{% plural %}and {{ counter }} more{% endblocktranslate %}</a>{% endif %}
+        </dd>
+      {% endfor %}
+    </dl>
+  {% endif %}
+</section>
+{% endif %}

@@ -1,0 +1,13 @@
+{% load i18n people_tags %}
+{% comment %}One person on a title's full credits: who, and the part or the job.{% endcomment %}
+<a href="{{ credit.person.get_absolute_url }}" class="credits-roster-person">
+  {% if credit.person.portrait_url %}
+    <img src="{{ credit.person.portrait_url }}" class="credits-portrait credits-portrait-small" alt="" loading="lazy">
+  {% else %}
+    <span class="credits-portrait credits-portrait-small credits-portrait-blank" aria-hidden="true"><i class="bi bi-person"></i></span>
+  {% endif %}
+  <span class="credits-roster-text">
+    <span class="credits-name">{{ credit.person.name }}</span>
+    <span class="credits-aside">{% if credit.role == 'crew' or credit.role == 'creator' %}{{ credit|job }}{% else %}{{ credit.character }}{% endif %}{% if credit.episode_count %}{% if credit.character or credit.job %} · {% endif %}{% blocktranslate count counter=credit.episode_count %}{{ counter }} episode{% plural %}{{ counter }} episodes{% endblocktranslate %}{% endif %}</span>
+  </span>
+</a>

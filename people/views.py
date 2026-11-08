@@ -1,9 +1,13 @@
 import datetime
 
+from django.http import Http404
 from django.shortcuts import get_object_or_404, render
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import get_language
+from django.utils.translation import gettext as _
 
+from fedi.services.tv import episode_code
 from fedi.utils import absolute_url
 from moviebuff.ratings import person_links
 from moviebuff.search import may_search
@@ -12,6 +16,7 @@ from moviebuff.throttle import client_address
 from .crafts import department_label
 from .filmography import cached_page, read_page, sections_of, seen_by
 from .models import Person
+from .selectors import SUBJECTS, credits_of
 
 # How many trades the head of a person's page counts, beside their whole tally.
 TRADES_COUNTED = 3
@@ -70,3 +75,40 @@ def _date(page, key):
         return datetime.date.fromisoformat((page or {}).get(key) or "")
     except ValueError:
         return None
+
+
+def subject_credits(request, kind, subject_id):
+    """Everyone credited on a film, a series, a season or an episode."""
+    if kind not in SUBJECTS:
+        raise Http404
+    subject = get_object_or_404(SUBJECTS[kind], pk=subject_id)
+    trail = _trail(kind, subject)
+    return render(
+        request,
+        "people/credits.html",
+        {
+            "subject": subject,
+            "trail": trail,
+            # An episode's own step is only its code: the page says whose it is.
+            "subject_name": " · ".join(step["label"] for step in trail[1:]),
+            "credits": credits_of(subject),
+        },
+    )
+
+
+def _trail(kind, subject) -> list[dict]:
+    """The pages above a title's full credits, from the search down to the title."""
+    if kind in ("movie", "show"):
+        steps = [(subject.get_absolute_url(), subject.display_title)]
+    else:
+        season = subject if kind == "season" else subject.season
+        steps = [
+            (season.show.get_absolute_url(), season.show.display_title),
+            (season.get_absolute_url(), season.label),
+        ]
+        if kind == "episode":
+            code = episode_code(season.season_number, subject.episode_number)
+            steps.append((subject.get_absolute_url(), code))
+    return [
+        {"url": url, "label": label} for url, label in [(reverse("search"), _("Search")), *steps]
+    ]

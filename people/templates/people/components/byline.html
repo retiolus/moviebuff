@@ -1,0 +1,10 @@
+{% comment %}
+Who directed a film or an episode, or created a series, under its title. Reads
+`credits` from people_tags' `subject_credits`.
+{% endcomment %}
+{% if credits.byline %}
+  <p class="credits-byline">
+    {{ credits.byline_label }}
+    {% for person in credits.byline %}<a href="{{ person.get_absolute_url }}">{{ person.name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}
+  </p>
+{% endif %}

@@ -51,6 +51,17 @@ ordinary post — it travels, and it stays yours.
   show somebody finished. The shelf that viewing files the series on says the same
   thing: an evening spent on a run still going puts it among what somebody is
   watching, on their page here exactly as on their page at home.
+- **Who made it.** A film, a series, a season and an episode each say who
+  directed or created them, under their title, then who is in them — the head of
+  the cast in one row of portraits that slides sideways — and who wrote, scored,
+  shot and cut them; everyone else, by department, is on the title's full credits
+  at `/people/credits/<kind>/<id>/`. A series counts how many episodes each of
+  them was in. TMDB answers it in the call the page already makes, so it costs
+  nothing more. Every name opens the person's page at `/people/<id>/`, numbered
+  here rather than by TMDB: who they are, and everything
+  they worked on, by trade — acting, directing, writing… and appearances as
+  themselves apart — drawn as a shelf is, with what the reader has watched or is
+  watching marked on it and counted.
 - **A calendar of what is coming.** A tab on your own library, and the one
   reading of your shelves rather than another shelf: the episodes of the series
   you are in the middle of and the films you are waiting for, as an agenda of

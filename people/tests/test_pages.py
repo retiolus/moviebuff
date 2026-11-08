@@ -1,4 +1,4 @@
-"""A person's own page."""
+"""Credits on a title's page, and a person's own page."""
 
 from datetime import date
 from unittest.mock import Mock, patch
@@ -7,11 +7,147 @@ import requests
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import TestCase
+from django.urls import reverse
 from django.utils import timezone
 
 from movies.models import Movie, Watched
 from people.filmography import PAGE_CACHE_KEY, WORKS_SHOWN
-from people.models import Person
+from people.models import Credit, Person
+from tv.models import TvEpisode, TvSeason, TvShow
+
+
+def credit(person, role=Credit.Role.CREW, **fields):
+    return Credit.objects.create(person=person, role=role, **fields)
+
+
+class CreditsOnTitlePagesTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.movie = Movie.objects.create(title="Fight Club", overview="")
+        cls.fincher = Person.objects.create(tmdb_id=7467, name="David Fincher")
+        cls.norton = Person.objects.create(tmdb_id=819, name="Edward Norton")
+        cls.palahniuk = Person.objects.create(tmdb_id=7468, name="Chuck Palahniuk")
+        cls.uhls = Person.objects.create(tmdb_id=7469, name="Jim Uhls")
+        credit(cls.fincher, movie=cls.movie, job="Director", department="Directing")
+        credit(cls.norton, Credit.Role.CAST, movie=cls.movie, character="Narrator")
+        credit(cls.palahniuk, movie=cls.movie, job="Novel", department="Writing", order=1)
+        credit(cls.uhls, movie=cls.movie, job="Screenplay", department="Writing", order=2)
+
+        cls.show = TvShow.objects.create(title="Severance")
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=1, credits_read=True)
+        cls.episode = TvEpisode.objects.create(season=cls.season, episode_number=1)
+        credit(
+            Person.objects.create(tmdb_id=1, name="Dan Erickson"),
+            Credit.Role.CREATOR,
+            show=cls.show,
+            job="Creator",
+            department="Creator",
+        )
+        credit(cls.norton, Credit.Role.CAST, show=cls.show, character="Mark", episode_count=19)
+        for number in range(8):
+            writer = Person.objects.create(tmdb_id=100 + number, name=f"Writer {number}")
+            credit(writer, show=cls.show, job="Writer", department="Writing", episode_count=1)
+        credit(cls.norton, Credit.Role.GUEST, episode=cls.episode, character="Petey")
+
+    def page(self, url):
+        with patch("movies.views.refresh_movie"), patch("tv.views.ensure_show"):
+            return self.client.get(url)
+
+    def test_a_film_says_who_directed_it_under_its_title_and_links_to_them(self):
+        response = self.page(self.movie.get_absolute_url())
+        self.assertContains(response, "Directed by")
+        self.assertContains(response, f'href="{self.fincher.get_absolute_url()}"')
+        self.assertContains(response, "Narrator")
+        # Said under the title, so not said again among the crafts.
+        self.assertNotContains(response, 'data-craft="directing"')
+
+    def test_writing_credits_say_which_job_each_name_did(self):
+        response = self.page(self.movie.get_absolute_url())
+        self.assertContains(response, 'Chuck Palahniuk</a> <span class="credits-aside">(Novel)')
+        self.assertContains(response, 'Jim Uhls</a> <span class="credits-aside">(Screenplay)')
+
+    def test_a_series_says_who_created_it_and_how_many_episodes_each_was_in(self):
+        response = self.page(self.show.get_absolute_url())
+        self.assertContains(response, "Created by")
+        self.assertContains(response, "Dan Erickson")
+        self.assertContains(response, "19 episodes")
+        self.assertContains(response, "and 5 more")
+
+    def test_a_season_has_no_byline(self):
+        response = self.page(self.season.get_absolute_url())
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, "credits-byline")
+
+    def test_an_episode_names_its_guests(self):
+        response = self.page(self.episode.get_absolute_url())
+        self.assertContains(response, "Guest stars")
+        self.assertContains(response, "Petey")
+
+    def test_an_episode_shows_its_season_cast_before_its_guests(self):
+        regular = Person.objects.create(tmdb_id=2, name="Adam Scott")
+        credit(regular, Credit.Role.CAST, season=self.season, character="Mark S.")
+        body = self.page(self.episode.get_absolute_url()).content.decode()
+
+        self.assertLess(body.index("Season cast"), body.index("Guest stars"))
+        self.assertLess(body.index("Mark S."), body.index("Petey"))
+
+    def test_a_film_credited_with_its_director_alone_has_no_empty_section(self):
+        lone = Movie.objects.create(title="Stub", overview="")
+        credit(self.fincher, movie=lone, job="Director", department="Directing")
+        response = self.page(lone.get_absolute_url())
+
+        self.assertContains(response, "Directed by")
+        self.assertNotContains(response, "Cast and crew")
+
+    def test_a_title_page_reads_its_credits_in_one_query(self):
+        from people.selectors import credits_of
+
+        with self.assertNumQueries(1):
+            credits_of(self.movie)
+        with self.assertNumQueries(2):
+            credits_of(self.episode)
+
+    def test_a_page_shows_the_head_of_a_long_cast_and_links_to_the_rest(self):
+        for number in range(15):
+            actor = Person.objects.create(tmdb_id=500 + number, name=f"Actor {number}")
+            credit(actor, Credit.Role.CAST, movie=self.movie, order=number + 1)
+        response = self.page(self.movie.get_absolute_url())
+        full = reverse("subject_credits", args=["movie", self.movie.pk])
+
+        self.assertContains(response, "Actor 10")
+        self.assertNotContains(response, "Actor 11")
+        self.assertContains(response, "+4")
+        self.assertContains(response, f'href="{full}"', count=2)
+
+    def test_the_full_credits_name_everyone_on_the_title(self):
+        for number in range(15):
+            actor = Person.objects.create(tmdb_id=500 + number, name=f"Actor {number}")
+            credit(actor, Credit.Role.CAST, movie=self.movie, order=number + 1)
+        response = self.client.get(reverse("subject_credits", args=["movie", self.movie.pk]))
+
+        self.assertContains(response, "Cast and crew of Fight Club")
+        self.assertContains(response, "Actor 14")
+        self.assertContains(response, "Novel")
+        self.assertContains(response, "David Fincher")
+
+    def test_an_episode_s_full_credits_lead_back_through_its_series_and_season(self):
+        response = self.client.get(reverse("subject_credits", args=["episode", self.episode.pk]))
+
+        self.assertContains(response, f'href="{self.show.get_absolute_url()}"')
+        self.assertContains(response, f'href="{self.season.get_absolute_url()}"')
+        self.assertContains(response, "Petey")
+
+    def test_full_credits_of_something_that_is_not_a_title_are_not_found(self):
+        response = self.client.get(reverse("subject_credits", args=["person", 1]))
+        self.assertEqual(response.status_code, 404)
+
+    def test_an_episode_whose_season_was_read_before_credits_reads_it_again(self):
+        TvShow.objects.filter(pk=self.show.pk).update(tmdb_id=95396)
+        TvSeason.objects.filter(pk=self.season.pk).update(credits_read=False)
+        with patch("tv.views.ensure_season") as ensure:
+            self.client.get(self.episode.get_absolute_url())
+        ensure.assert_called_once()
+
 
 BEN_STILLER = {
     "name": "Ben Stiller",

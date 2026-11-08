@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-07 11:40+0100\n"
+"POT-Creation-Date: 2026-11-08 17:55+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1395,6 +1395,8 @@ msgstr ""
 #: imports/templates/imports/components/item_row.html
 #: moviebuff/templates/moviebuff/components/log_history.html
 #: moviebuff/templates/moviebuff/partials/activity_details.html
+#: people/templates/people/components/credit_row.html
+#: people/templates/people/components/credits.html
 #: tv/templates/tv/components/season_row.html
 #: tv/templates/tv/season_detail.html tv/templates/tv/show_detail.html
 #, python-format
@@ -1498,9 +1500,9 @@ msgstr ""
 #: movies/templates/movies/add_to_watched.html
 #: movies/templates/movies/movie_details.html
 #: movies/templates/movies/movie_reviews.html
-#: people/templates/people/person.html tv/templates/tv/episode_detail.html
-#: tv/templates/tv/season_detail.html tv/templates/tv/show_detail.html
-#: tv/views.py users/templates/users/home.html
+#: people/templates/people/person.html people/views.py
+#: tv/templates/tv/episode_detail.html tv/templates/tv/season_detail.html
+#: tv/templates/tv/show_detail.html tv/views.py users/templates/users/home.html
 msgid "Search"
 msgstr ""
 
@@ -3684,7 +3686,7 @@ msgstr ""
 msgid "Lighting"
 msgstr ""
 
-#: people/crafts.py people/models.py
+#: people/crafts.py people/models.py people/templates/people/credits.html
 msgid "Crew"
 msgstr ""
 
@@ -3852,7 +3854,7 @@ msgstr ""
 msgid "Gaffer"
 msgstr ""
 
-#: people/models.py
+#: people/models.py people/selectors.py
 msgid "Cast"
 msgstr ""
 
@@ -3862,6 +3864,54 @@ msgstr ""
 
 #: people/models.py
 msgid "Creator"
+msgstr ""
+
+#: people/selectors.py
+msgid "Created by"
+msgstr ""
+
+#: people/selectors.py
+msgid "Directed by"
+msgstr ""
+
+#: people/selectors.py
+msgid "Season cast"
+msgstr ""
+
+#: people/selectors.py
+msgid "Guest stars"
+msgstr ""
+
+#: people/templates/people/components/credits.html
+#: people/templates/people/credits.html
+msgid "Cast and crew"
+msgstr ""
+
+#: people/templates/people/components/credits.html
+#, python-format
+msgid "See all (%(counter)s)"
+msgid_plural "See all (%(counter)s)"
+msgstr[0] ""
+msgstr[1] ""
+
+#: people/templates/people/components/credits.html
+msgid "Full cast"
+msgstr ""
+
+#: people/templates/people/components/credits.html
+#, python-format
+msgid "and %(counter)s more"
+msgid_plural "and %(counter)s more"
+msgstr[0] ""
+msgstr[1] ""
+
+#: people/templates/people/credits.html
+#, python-format
+msgid "Cast and crew of %(title)s"
+msgstr ""
+
+#: people/templates/people/credits.html
+msgid "Nobody is credited on this yet."
 msgstr ""
 
 #: people/templates/people/person.html

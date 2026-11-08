@@ -1,5 +1,5 @@
 {% extends 'moviebuff/base.html' %}
-{% load i18n static trail %}
+{% load i18n people_tags static trail %}
 
 {% block page_title %}{{ show.display_title }} · {{ episode_code }}{% endblock %}
 
@@ -10,9 +10,10 @@
 {% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current=episode_code %}
 {% endblock %}
 
-{% block head_extra %}<link href="{% static 'tv/tv.css' %}" rel="stylesheet">{% endblock %}
+{% block head_extra %}<link href="{% static 'tv/tv.css' %}" rel="stylesheet"><link href="{% static 'people/people.css' %}" rel="stylesheet">{% endblock %}
 
 {% block content %}
+{% subject_credits episode as credits %}
 <div class="tv-page container-lg">
   <div class="row g-4 g-lg-5">
 
@@ -23,6 +24,7 @@
         <span class="tv-episode-tag text-secondary">{{ episode_code }}</span>
         {% if episode.display_name %}{{ episode.display_name }}{% else %}{% blocktranslate with number=episode.episode_number %}Episode {{ number }}{% endblocktranslate %}{% endif %}
       </h1>
+      {% include 'people/components/byline.html' %}
 
       {% if episode.still_url %}
         <div class="ratio ratio-16x9 mb-4">
@@ -39,6 +41,8 @@
       </ul>
 
       {% include 'moviebuff/components/more_at.html' %}
+
+      {% include 'people/components/credits.html' %}
 
       {% comment %}The reader's own review, when they wrote one, leads
       this list rather than standing in a section of its own above it —
