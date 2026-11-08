@@ -3,7 +3,8 @@
 Everything that can be done to a post but is not a reaction to it. Takes `menu`
 — anything carrying a `permalink` and an `origin_url`, which a card and an
 answer both do — `is_permalink` (the reader is already on the page this would
-offer), `edit_url` where the post is a review with a form behind it, and, when
+offer), `edit_url` where the post is a review with a form behind it, `list_href`
+where it carries the reader's own list, which is taken down there, and, when
 it is theirs to take back, one of `delete_url` (with either
 `delete_field`/`delete_value` naming what goes, or `delete_by_address` where the
 address does) and `delete_href`, plus the `confirm` to ask first. `report_post`
@@ -24,7 +25,7 @@ and `<details>` is the one control that does. The shape is `.menu-disclosure` in
 because the control it hangs from is the last thing on a card.
 {% endcomment %}
 {% if report_post and user.is_authenticated and not delete_url and not delete_href %}{% firstof report_post as reportable %}{% endif %}
-{% if menu.permalink or menu.origin_url or edit_url or delete_url or delete_href or reportable %}
+{% if menu.permalink or menu.origin_url or edit_url or list_href or delete_url or delete_href or reportable %}
 <details class="menu-disclosure menu-disclosure-up">
     {% translate "More" context "post menu" as more_label %}
     <summary class="menu-toggle-dots{% if small %} menu-toggle-dots-sm{% endif %}" aria-label="{{ more_label }}" title="{{ more_label }}">
@@ -62,6 +63,11 @@ because the control it hangs from is the last thing on a card.
         {% if edit_url %}
             <a class="dropdown-item" href="{{ edit_url }}">
                 <i class="bi bi-pencil" aria-hidden="true"></i> {% translate "Edit" %}
+            </a>
+        {% endif %}
+        {% if list_href %}
+            <a class="dropdown-item" href="{{ list_href }}">
+                <i class="bi bi-list-ul" aria-hidden="true"></i> {% translate "Open the list" %}
             </a>
         {% endif %}
         {% if reportable %}

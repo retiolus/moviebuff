@@ -1,0 +1,13 @@
+{% load i18n %}
+{% comment %}Saying something about a row of a list, for its editors, under what the row already says.{% endcomment %}
+{% if can_edit %}
+<details class="mt-1">
+  <summary class="small text-secondary">{% if entry.note %}{% translate "Edit the note" %}{% else %}{% translate "Add a note" %}{% endif %}</summary>
+  <form method="post" action="{% url 'list_entry_note' lst.pk entry.pk %}" class="mt-2">
+    {% csrf_token %}<input type="hidden" name="reading" value="{{ request.GET.urlencode }}">
+    <label class="visually-hidden" for="note-{{ entry.pk }}">{% blocktranslate with title=work.display_title %}Note about {{ title }}{% endblocktranslate %}</label>
+    <textarea id="note-{{ entry.pk }}" name="note" class="form-control form-control-sm" rows="2" maxlength="1000">{{ entry.note }}</textarea>
+    <button type="submit" class="btn btn-sm btn-outline-secondary mt-2">{% translate "Save the note" %}</button>
+  </form>
+</details>
+{% endif %}

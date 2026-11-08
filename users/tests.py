@@ -4,6 +4,7 @@ from unittest.mock import Mock, patch
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.http import Http404
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -405,9 +406,7 @@ class ProfileSearchTests(TestCase):
             "name": "Alice",
             "icon": {"url": "https://remote.example/alice.jpg"},
         }
-        jrd_resp = Mock()
-        jrd_resp.status_code = 200
-        jrd_resp.json.return_value = jrd
+        jrd_resp = actor_response(jrd)
         actor_resp = actor_response(actor)
 
         def side_effect(url, *args, **kwargs):
@@ -548,6 +547,26 @@ class UserActivityTabTests(TestCase):
         self.assertContains(resp, "hello content")
         self.assertContains(resp, "activity-card")
 
+    def test_an_unlisted_card_keeps_the_activity_tab_out_of_search_engines(self):
+        self.assertNotIn("X-Robots-Tag", self.client.get(self.url + "?tab=activity"))
+        FediActivity.objects.update(visibility="unlisted")
+
+        resp = self.client.get(self.url + "?tab=activity")
+
+        self.assertContains(resp, "hello content")
+        self.assertEqual(resp["X-Robots-Tag"], "noindex")
+
+    def test_an_unlisted_card_keeps_a_shelfs_activity_view_out_of_search_engines(self):
+        url = self.url + "?tab=watched&view=activity"
+        FediActivity.objects.update(action="watched")
+        self.assertNotIn("X-Robots-Tag", self.client.get(url))
+        FediActivity.objects.update(visibility="unlisted")
+
+        resp = self.client.get(url)
+
+        self.assertContains(resp, "hello content")
+        self.assertEqual(resp["X-Robots-Tag"], "noindex")
+
     def test_activity_tab_shows_delete_for_owner(self):
         self.client.login(username="dave", password="pwd")
         resp = self.client.get(self.url + "?tab=activity")
@@ -655,6 +674,21 @@ class TheFederationPanelSaysWhatItDecidesTests(TestCase):
         self.assertIn("What leaves this server", body)
         self.assertIn("None of these hides anything here", body)
 
+    def test_lists_are_said_to_leave_only_while_posting_is_on(self):
+        sent = "list is sent to your followers"
+        profile = self.user.userprofile
+        profile.fedi_enabled = False
+        profile.save()
+
+        body = self.client.get(reverse("settings"), {"tab": "federation"}).content.decode()
+        self.assertNotIn(sent, body)
+        self.assertIn("Nothing you do here leaves this server", body)
+
+        profile.fedi_enabled = True
+        profile.save()
+        body = self.client.get(reverse("settings"), {"tab": "federation"}).content.decode()
+        self.assertIn(sent, body)
+
     def test_who_may_follow_and_who_may_read_each_point_at_the_other(self):
         federation = self.client.get(reverse("settings"), {"tab": "federation"}).content.decode()
         privacy = self.client.get(reverse("settings"), {"tab": "privacy"}).content.decode()
@@ -663,3 +697,67 @@ class TheFederationPanelSaysWhatItDecidesTests(TestCase):
         self.assertIn('id="id_default_visibility"', privacy)
         self.assertIn('href="/settings/?tab=federation#id_approves_followers"', privacy)
         self.assertIn('id="id_approves_followers"', federation)
+
+
+def _found_on_its_server(username, host):
+    return f"https://{host}/users/{username}", {"type": "Person"}, username, ""
+
+
+@override_settings(
+    ACTIVITYPUB_ENABLED=True,
+    ACTIVITYPUB_DOMAIN="https://example.com",
+    ROOT_URLCONF="moviebuff.urls",
+    FEDI_DISCOVER_RATELIMIT=2,
+)
+class SearchDiscoveryBudgetTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
+
+    def search(self, handle, client=None):
+        return (client or self.client).get(reverse("search"), {"q": handle})
+
+    @patch("users.views.discover_actor", side_effect=_found_on_its_server)
+    def test_a_visitor_past_the_budget_asks_no_server_and_keeps_no_account(self, discover):
+        answers = [self.search(f"@u{n}@s{n}.example").status_code for n in range(4)]
+
+        self.assertEqual(answers, [200, 200, 429, 429])
+        self.assertEqual(discover.call_count, 2)
+        self.assertEqual(FediRemoteActor.objects.count(), 2)
+        self.assertContains(self.search("@u9@s9.example"), "try again in an hour", status_code=429)
+
+    @patch("users.views.discover_actor", side_effect=_found_on_its_server)
+    def test_a_member_discovers_whatever_the_budget(self, discover):
+        self.client.force_login(get_user_model().objects.create_user("alice", password="x"))
+
+        answers = [self.search(f"@u{n}@s{n}.example").status_code for n in range(4)]
+
+        self.assertEqual(answers, [200, 200, 200, 200])
+        self.assertEqual(discover.call_count, 4)
+
+    @patch("users.views.discover_actor", side_effect=_found_on_its_server)
+    def test_an_account_somebody_here_follows_spends_nothing(self, discover):
+        alice = get_user_model().objects.create_user("alice", password="x")
+        FediFollowing.objects.create(
+            actor=alice.fediactor,
+            remote_actor_id="https://known.example/users/bob",
+            state=FediFollowing.ACCEPTED,
+        )
+
+        for _ in range(4):
+            self.assertEqual(self.search("@bob@known.example").status_code, 200)
+
+        discover.assert_not_called()
+        self.assertEqual(self.search("@u1@s1.example").status_code, 200)
+        self.assertEqual(discover.call_count, 1)
+
+    @override_settings(FEDI_DISCOVER_RATELIMIT=1)
+    @patch("fedi.views.discover_actor", side_effect=_found_on_its_server)
+    @patch("users.views.discover_actor", side_effect=_found_on_its_server)
+    def test_a_search_and_a_profile_spend_one_budget(self, searched, visited):
+        self.assertEqual(self.search("@u1@s1.example").status_code, 200)
+
+        page = self.client.get(reverse("remote_profile", args=["s2.example", "u2"]))
+
+        self.assertEqual(page.status_code, 429)
+        visited.assert_not_called()

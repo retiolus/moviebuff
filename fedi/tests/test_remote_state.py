@@ -28,6 +28,7 @@ from fedi import remote_state
 from fedi.models import FediFollower, FediFollowing, FediRemoteState, FediReply
 from fedi.services import refresher
 from fedi.utils import normalize_ap_id
+from fedi.utils_remote import PEER_MARKUP_MAX_CHARS
 
 REMOTE_ACTOR = "https://remote.example/users/a"
 
@@ -121,6 +122,41 @@ class RefreshReplyTransitionTests(TestCase):
         fetch.assert_called_once()
         reply.refresh_from_db()
         self.assertEqual(reply.audience, "followers")
+
+    def stored_past_what_is_drawn(self, said):
+        return FediReply.objects.create(
+            parent_note_id="https://example.com/notes/1",
+            ap_id="https://remote.example/notes/42",
+            author_actor_id=REMOTE_ACTOR,
+            published=timezone.now() - timedelta(days=1),
+            content_html=said,
+            raw={"content": said},
+        )
+
+    def test_a_refresh_counts_no_edit_its_peer_did_not_make(self):
+        said = "<p>" + "x" * (PEER_MARKUP_MAX_CHARS + 1) + "</p>"
+        reply = self.stored_past_what_is_drawn(said)
+
+        with patch.object(refresher, "_http_get_ap", _fake_get(200, {"content": said}, {})):
+            result = refresher.refresh_reply(reply.ap_id)
+
+        self.assertNotIn("updated", result)
+        reply.refresh_from_db()
+        self.assertEqual(reply.content_html, said)
+        self.assertEqual(reply.edit_count, 0)
+
+    def test_a_refresh_counts_an_edit_its_peer_made(self):
+        said = "<p>" + "x" * (PEER_MARKUP_MAX_CHARS + 1) + "</p>"
+        reply = self.stored_past_what_is_drawn(said)
+        edited = {"content": "<p>edited</p>"}
+
+        with patch.object(refresher, "_http_get_ap", _fake_get(200, edited, {})):
+            result = refresher.refresh_reply(reply.ap_id)
+
+        self.assertTrue(result["updated"])
+        reply.refresh_from_db()
+        self.assertEqual(reply.content_html, "<p>edited</p>")
+        self.assertEqual(reply.edit_count, 1)
 
     def test_refresh_reply_transitions(self):
         reply = FediReply.objects.create(

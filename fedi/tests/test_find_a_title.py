@@ -13,6 +13,7 @@ a film or a series comes back with a page, however many identifiers it carries.
 
 from unittest.mock import patch
 
+import requests
 from django.test import TestCase, override_settings
 
 from fedi.services.links import FETCH_RATELIMIT, may_ask, page_for_address
@@ -82,6 +83,8 @@ class FindATitleByItsLinkTests(TestCase):
             patch("fedi.services.movies.TMDbConnector") as connector,
         ):
             connector.return_value.get_movie_details.return_value = {
+                "id": 22,
+                "title": TITLE,
                 "release_date": "2003-07-09",
                 "poster_path": "/pirates.jpg",
             }
@@ -90,6 +93,19 @@ class FindATitleByItsLinkTests(TestCase):
         catalogued = Movie.objects.get(tmdb_id=22)
         self.assertEqual(page, f"/movies/details/{catalogued.id}/")
         self.assertEqual(catalogued.title, TITLE)
+
+    def test_a_film_tmdb_cannot_answer_for_opens_nothing_rather_than_failing(self):
+        self.movie.delete()
+
+        for address in (WORK, "https://www.themoviedb.org/movie/22"):
+            with (
+                self.subTest(address),
+                patch("fedi.services.movies.TMDbConnector") as connector,
+            ):
+                connector.return_value.get_movie_details.side_effect = requests.Timeout("slow")
+                page, _fetch = self.ask(address, document=catalogue_entry())
+                self.assertIsNone(page)
+        self.assertFalse(Movie.objects.exists())
 
     def test_a_catalogue_number_in_the_address_needs_nobody_asked(self):
         for address in (

@@ -1,12 +1,14 @@
 """Find the title an imported entry names, cataloguing it when it is missing.
 
-Four ways in, tried in order of how much they prove:
+Five ways in, tried in order of how much they prove:
 
 1. **An identifier already paired here.** Certain, and free: the pairing was
    established once and every import after the first reads it back. Certain of
    the number, that is, and not of which shelf it belongs on — so what the entry
    calls itself decides which catalogue the number is put to, and for a number a
-   catalogue keeps two of it decides the only one it is put to at all.
+   catalogue keeps two of it decides the only one it is put to at all. A pairing
+   only another server made is not one of them: the first server to claim a
+   number keeps it until a better source says otherwise, so it waits for step 4.
 2. **TMDB's own number, handed over by the source.** A media server's library
    carries the numbers TMDB catalogues by, and such a number does not suggest a
    title — it names one. So it is brought straight in rather than turned back
@@ -16,7 +18,8 @@ Four ways in, tried in order of how much they prove:
    title search could recover — the same anime is romanised three ways and cut
    into cours nobody else numbers alike — so the table is what turns it into a
    TMDB anchor, and the pairing it gives is filed so step 1 answers next time.
-4. **The title, asked of TMDB.** All a Letterboxd export leaves to go on. A
+4. **A pairing only another server made.** Offered, never ticked.
+5. **The title, asked of TMDB.** All a Letterboxd export leaves to go on. A
    title and a year that match exactly, and match one film, is as good as an
    identifier. Anything less is a guess, and a guess is handed to the member
    rather than acted on. Both catalogues are asked, because a source is not
@@ -149,6 +152,8 @@ class Matcher:
         if found is None:
             found = self._by_mapping(entry)
         if found is None:
+            found = self._on_a_peers_word(entry)
+        if found is None:
             found = self._by_title(entry)
         return self._down_to_the_season(entry, found)
 
@@ -205,7 +210,7 @@ class Matcher:
 
     # --- 1. An identifier already paired with a title here --------------------
 
-    def _by_known_id(self, entry) -> Match | None:
+    def _by_known_id(self, entry, *, believe_peers: bool = False) -> Match | None:
         """Answer from a number this catalogue has already paired with a title.
 
         The entry's own kind decides which shelf is looked on first, and for a
@@ -224,7 +229,7 @@ class Matcher:
         """
         for provider, value in (entry.ids or {}).items():
             for is_movie in _shelves_for(entry, provider):
-                found = _paired(provider, value, is_movie=is_movie)
+                found = _paired(provider, value, is_movie=is_movie, believe_peers=believe_peers)
                 if found is not None:
                     return found
         return None
@@ -240,7 +245,7 @@ class Matcher:
         catalogue both sides are reading — so there is nothing left to establish,
         and bringing the film or the show in is the whole of the work.
 
-        The kind the entry declares is believed, unlike at step 4, because the
+        The kind the entry declares is believed, unlike at step 5, because the
         same number means one film and one unrelated series. A source carrying
         TMDB numbers read them off TMDB itself and knows which of the two shelves
         it took them from; guessing again here would only lose that.
@@ -324,6 +329,27 @@ class Matcher:
             episode_offset=mapping.episode_offset,
         )
 
+    # --- 4. A pairing only another server made --------------------------------
+
+    def _on_a_peers_word(self, entry) -> Match | None:
+        """Offer the title another server paired with one of the entry's numbers.
+
+        A peer's pairing is filed on its word alone, and the first to claim a
+        number keeps it until a better source says otherwise — so it may be
+        right, and is offered, but never ticked.
+        """
+        found = self._by_known_id(entry, believe_peers=True)
+        if found is None:
+            return None
+        return replace(
+            found,
+            certain=False,
+            note=_(
+                "Only another server pairs this title with the number your list "
+                "gives. Check it is the right title."
+            ),
+        )
+
     def _mappings(self) -> dict:
         """Return the correspondence table indexed by MyAnimeList number."""
         if not self._mapping_read:
@@ -331,7 +357,7 @@ class Matcher:
             self._mapping = _mapping_by_mal_id(AnimeListsConnector().fetch())
         return self._mapping or {}
 
-    # --- 4. The title, asked of TMDB ------------------------------------------
+    # --- 5. The title, asked of TMDB ------------------------------------------
 
     def _by_title(self, entry) -> Match:
         """Look the title up, in the catalogue the source named and in the other.
@@ -420,12 +446,12 @@ def _shelves_for(entry, provider) -> tuple[bool, ...]:
     return (own, not own)
 
 
-def _paired(provider, value, *, is_movie) -> Match | None:
+def _paired(provider, value, *, is_movie, believe_peers) -> Match | None:
     """Return what one catalogue has already filed under this number, if anything."""
     if is_movie:
-        movie = resolve_movie(provider, value)
+        movie = resolve_movie(provider, value, believe_peers=believe_peers)
         return Match(movie=movie, certain=True) if movie is not None else None
-    subject = resolve_subject(provider, value)
+    subject = resolve_subject(provider, value, believe_peers=believe_peers)
     return _tv_match(subject, certain=True) if subject is not None else None
 
 

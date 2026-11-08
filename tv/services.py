@@ -464,6 +464,16 @@ def _show_is_stale(show):
     )
 
 
+def ingesting_connector():
+    """Return a connector for filing a peer's entry, where no answer is not "no".
+
+    Its reads raise :class:`~connectors.tmdb_connector.TmdbUnavailable`, which
+    :func:`_fetch` lets through, on everything but TMDB's 404, which stays what it
+    is to any other caller: nothing there.
+    """
+    return TMDbConnector(api_key=settings.TMDB_API_KEY, raises_unavailable=True)
+
+
 def _fetch(call, connector):
     """Run one TMDB read, returning ``None`` rather than failing the request.
 

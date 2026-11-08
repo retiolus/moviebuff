@@ -1,4 +1,4 @@
-"""Sign-ups on a server that approves them: asked for, then made or turned down.
+"""Accounts made and erased: sign-ups asked for, then made or turned down, and erasure.
 
 An account a moderator has not accepted is a :class:`~users.models.SignUpRequest`
 and nothing else, so accepting one is the moment it is made, with the password
@@ -15,6 +15,7 @@ from django.contrib.auth.hashers import make_password
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
+from lists.services import hold_lists_of
 from moviebuff.logs import log_evt
 
 from .models import SIGN_UP_KEPT_FOR, SignUpRequest
@@ -84,3 +85,17 @@ def turn_down(asked: SignUpRequest) -> None:
     """Refuse a sign-up. Nothing of it was ever made, so nothing else goes."""
     asked.delete()
     log_evt("sign_up.turned_down", username=asked.username)
+
+
+@transaction.atomic
+def erase_account(user: AbstractBaseUser) -> None:
+    """Delete ``user`` and all that is theirs: the one way to erase an account, admin or shell.
+
+    Their lists are held still first. Deleting reads the account's posts before it
+    deletes them, and a list the sweep published in between would be a post it does
+    not know: the database refuses to delete the account, and the whole erasure
+    rolls back. A publication under way finishes first; one after waits, then finds
+    the list gone.
+    """
+    hold_lists_of(user)
+    user.delete()

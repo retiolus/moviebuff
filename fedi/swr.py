@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import hashlib
 import random
-import time
 from collections.abc import Iterable
 
 from django.conf import settings
@@ -10,7 +9,10 @@ from django.core.cache import cache
 from django.utils import timezone
 
 from fedi import remote_state
-from fedi.models import FediRemoteState
+from fedi.audience import PUBLIC_AUDIENCE
+from fedi.models import FediRemoteList, FediRemoteState
+from fedi.services.host_budget import HOST_BUDGET
+from fedi.services.remote_lists import LIST_CHECK_EVERY, followed_here
 from moviebuff.logs import log_evt
 
 PER_REQUEST_LIMIT = getattr(settings, "FEDI_SWR_PER_REQUEST_LIMIT", 20)
@@ -27,16 +29,7 @@ def _is_locked(iri: str) -> bool:
 
 
 def _has_budget(host: str) -> bool:
-    from fedi.services import refresher
-
-    key = f"fedi:hb:{host}"
-    now = time.monotonic()
-    tokens, last = cache.get(key, (refresher._HOST_BUDGET.capacity, now))
-    tokens = min(
-        refresher._HOST_BUDGET.capacity,
-        tokens + (now - last) * refresher._HOST_BUDGET.rate,
-    )
-    return tokens >= 1
+    return HOST_BUDGET.has_room(host)
 
 
 def _is_stale(state: FediRemoteState, now) -> bool:
@@ -85,6 +78,64 @@ def schedule_revalidation(items: Iterable[tuple[str, str]]) -> None:
         log_evt("swr.schedule", iri=iri, reason="stale")
     if scheduled:
         _sweep_soon()
+
+
+# The longest address a remote copy's state can hold.
+_STATE_ID_MAX = FediRemoteState._meta.get_field("ap_id").max_length
+
+
+def schedule_list_checks(lists: Iterable[FediRemoteList]) -> None:
+    """Have a worker ask after the peers' lists drawn here whose author nobody here follows.
+
+    No ``Delete`` of theirs reaches this server, so a list they took down or
+    narrowed is otherwise drawn as it was for good — see
+    :func:`fedi.services.refresher.refresh_list_note`. Each is asked about once
+    every ``LIST_CHECK_EVERY`` at most, whatever it was answered, and only a
+    public one: the rest are refused to this server whether they stand or not.
+    """
+    rows = [
+        row
+        for row in lists
+        if row.audience == PUBLIC_AUDIENCE and len(row.note_id) <= _STATE_ID_MAX
+    ]
+    if not rows:
+        return
+    followed = followed_here({row.remote_actor_id for row in rows})
+    unfollowed = [row.note_id for row in rows if row.remote_actor_id not in followed]
+    if not unfollowed:
+        return
+    asked = set(
+        FediRemoteState.objects.filter(
+            kind=FediRemoteState.NOTE,
+            ap_id__in=unfollowed,
+            last_checked_at__gt=timezone.now() - LIST_CHECK_EVERY,
+        ).values_list("ap_id", flat=True)
+    )
+    schedule_revalidation(
+        (note_id, FediRemoteState.NOTE) for note_id in unfollowed if note_id not in asked
+    )
+
+
+def revalidate_now(state_ids: list[int]) -> bool:
+    """Have a worker read these copies again now, rather than when they fall due.
+
+    For somebody looking at a row that has failed for a week: its backoff would
+    otherwise put the next attempt further off with every failure. The worker
+    reads exactly these rows, so a backlog of others already due cannot take
+    their place, under the same per-row lock and host budget as any other
+    refresh: a row read in the last minute is not read twice, and a host's
+    rows past its budget wait for it. Answers whether the work reached the
+    queue, which is all that tells the person who asked that anything will
+    happen.
+    """
+    from fedi.tasks import _queue, refresh_remote_states
+
+    if not state_ids:
+        return True
+    queued = _queue(refresh_remote_states, state_ids)
+    if queued:
+        log_evt("swr.revalidate.asked", count=len(state_ids))
+    return queued
 
 
 def _sweep_soon() -> None:

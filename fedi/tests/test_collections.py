@@ -1,12 +1,29 @@
 """A remote collection is hostile input; the walk has to stay bounded."""
 
+import gzip
+import io
 import json
+import time
+import tracemalloc
 from unittest.mock import patch
 
+import requests
+import urllib3
 from django.test import TestCase, override_settings
 
-from fedi.services.collections import collection_items, collection_pages, fetch_page
-from fedi.tests.fakes import A_PUBLIC_ADDRESS
+from fedi.services.collections import (
+    MAX_BODY_BYTES,
+    collection_items,
+    collection_pages,
+    fetch_page,
+)
+from fedi.tests.fakes import (
+    A_PUBLIC_ADDRESS,
+    Dripping,
+    HeaderDrip,
+    ServedBody,
+    streamed_answer,
+)
 
 AP_CT = "application/activity+json"
 
@@ -16,7 +33,22 @@ class FakeResponse:
         self.status_code = status
         self.headers = {"Content-Type": content_type}
         self.signed_by = None
-        self.content = payload if isinstance(payload, bytes) else json.dumps(payload).encode()
+        body = payload if isinstance(payload, bytes) else json.dumps(payload).encode()
+        self.raw = ServedBody(body)
+
+    def close(self):
+        pass
+
+
+class DrippingResponse(FakeResponse):
+    def __init__(self, payload, clock):
+        super().__init__(payload)
+        self.raw = Dripping(self.raw, clock)
+
+    @property
+    def content(self):
+        """All of the body, the way `requests` reads one it was not asked to stream."""
+        return self.raw.read()
 
 
 @override_settings(ACTIVITYPUB_USER_AGENT="MovieBuff")
@@ -126,6 +158,57 @@ class CollectionWalkTests(TestCase):
         ):
             self.assertIsNone(fetch_page("https://remote.example/outbox"))
 
+    def test_a_small_compressed_page_is_never_inflated_past_the_cap(self):
+        inflated = 32 * MAX_BODY_BYTES
+        squeezed = gzip.compress(b'{"orderedItems": ["' + b"x" * inflated + b'"]}')
+        answer = requests.Response()
+        answer.status_code = 200
+        answer.headers["Content-Type"] = AP_CT
+        answer.raw = urllib3.HTTPResponse(
+            body=io.BytesIO(squeezed),
+            headers={"Content-Encoding": "gzip"},
+            status=200,
+            preload_content=False,
+        )
+        answer.signed_by = None
+
+        tracemalloc.start()
+        try:
+            with patch("fedi.services.collections.signed_get", return_value=answer):
+                self.assertIsNone(fetch_page("https://remote.example/outbox"))
+            _now, peak = tracemalloc.get_traced_memory()
+        finally:
+            tracemalloc.stop()
+
+        self.assertLess(peak, 4 * MAX_BODY_BYTES)
+
+    def test_a_page_nested_past_what_json_can_read_gives_nothing(self):
+        answer = streamed_answer(b"[" * 20_000)
+        with patch("fedi.services.collections.signed_get", return_value=answer):
+            self.assertIsNone(fetch_page("https://remote.example/outbox"))
+
+    def test_a_page_sent_a_little_at_a_time_is_given_up(self):
+        clock = Dripping.clock()
+        answer = DrippingResponse({"orderedItems": []}, clock)
+
+        with (
+            patch("fedi.services.collections.signed_get", return_value=answer),
+            patch("fedi.utils.time", monotonic=clock),
+        ):
+            self.assertIsNone(fetch_page("https://remote.example/outbox"))
+
+    def test_a_page_whose_headers_drip_is_given_up_with_its_deadline(self):
+        with (
+            HeaderDrip(seconds=4, body=b'{"orderedItems": []}') as peer,
+            patch("fedi.services.collections.checked_addresses", return_value=["127.0.0.1"]),
+            patch("fedi.services.collections.TIMEOUT_S", 0.5),
+            patch("fedi.services.collections.BODY_SECONDS", 0.5),
+        ):
+            started = time.monotonic()
+            self.assertIsNone(fetch_page(peer.url("/outbox?page=1"), signed=False))
+
+        self.assertLess(time.monotonic() - started, 3)
+
     def test_a_collection_that_points_at_itself_terminates(self):
         page = {
             "type": "OrderedCollectionPage",
@@ -232,3 +315,26 @@ class CollectionWalkTests(TestCase):
         with patch("fedi.services.collections.signed_get", self._pages(pages)):
             items = collection_items("https://remote.example/outbox")
         self.assertEqual([i["id"] for i in items], ["a"])
+
+    def test_a_walk_can_be_made_without_a_signature(self):
+        asked = []
+
+        def fake_get(url, **kwargs):
+            asked.append(kwargs["signed"])
+            return FakeResponse(
+                {"type": "OrderedCollectionPage", "orderedItems": [], "next": f"{url}2"}
+                if not url.endswith("2")
+                else {"type": "OrderedCollectionPage", "orderedItems": []}
+            )
+
+        with patch("fedi.services.collections.signed_get", fake_get):
+            pages = list(
+                collection_pages(
+                    "https://remote.example/lists/7/items?page=1",
+                    reference_uri="https://remote.example/users/bob",
+                    signed=False,
+                )
+            )
+
+        self.assertEqual(len(pages), 2)
+        self.assertEqual(asked, [False, False])

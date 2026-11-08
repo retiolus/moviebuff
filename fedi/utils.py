@@ -4,15 +4,20 @@ import hashlib
 import ipaddress
 import json
 import logging
+import re
 import socket
 import time
 import uuid
+from collections.abc import Callable, Iterable, Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from email.utils import formatdate, parsedate_to_datetime
 from urllib.parse import urlencode, urljoin, urlparse, urlunparse
 
 import bleach
 import requests
+import urllib3
 from cryptography.exceptions import InvalidSignature, UnsupportedAlgorithm
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
@@ -26,6 +31,7 @@ from django.core.exceptions import ImproperlyConfigured
 from django.db import IntegrityError, transaction
 from django.http import HttpRequest
 from django.urls import reverse
+from django.utils.dateparse import parse_datetime
 from django.utils.http import parse_header_parameters
 
 from moviebuff import dialling
@@ -40,9 +46,20 @@ from .models import (
     FediDomainBlock,
     FediFollower,
     FediInstanceActor,
+    FediReach,
     FediRemoteKey,
     domain_block_of,
+    server_of,
 )
+from .services.host_budget import HOST_BUDGET, HostBudget, authority_of, budget_for
+from .utils_remote import (
+    PEER_MARKUP_MOST_DRAWN,
+    holds_too_much_in_tags,
+    markup_within_reach,
+    peer_link,
+)
+
+logger = logging.getLogger(__name__)
 
 AS_NAMESPACE = "https://www.w3.org/ns/activitystreams"
 AP_MEDIA_TYPE = f'application/ld+json; profile="{AS_NAMESPACE}"'
@@ -97,6 +114,10 @@ AP_CONTEXT = [
         "value": "moviebuff:value",
         "best": "moviebuff:best",
         "worst": "moviebuff:worst",
+        # A list, in the words NeoDB carries one in.
+        "Shelf": "moviebuff:Shelf",
+        "ShelfItem": "moviebuff:ShelfItem",
+        "commentText": "moviebuff:commentText",
     },
 ]
 
@@ -130,6 +151,11 @@ def actor_spellings(actor_id: str) -> set[str]:
     return {bare, f"{bare}/"}
 
 
+def holds(activity: FediActivity, remote_actor_id: str) -> bool:
+    """Whether a send of ``activity`` ever landed on ``remote_actor_id``'s server."""
+    return activity.reaches.filter(server=server_of(remote_actor_id)).exists()
+
+
 def absolute_url(path: str) -> str:
     """Return an absolute HTTPS URL for ``path`` using ``ACTIVITYPUB_DOMAIN``.
 
@@ -150,6 +176,59 @@ def absolute_url(path: str) -> str:
     return f"{origin}{path}"
 
 
+# The years a moment a peer wrote is kept within. PostgreSQL stores a moment past
+# 9999 in UTC that no Python datetime can be read back as, and every page drawing
+# the row would fail on it.
+STORABLE_YEARS = (1900, 9998)
+
+
+# What no column here can hold: a NUL, and a UTF-16 surrogate standing alone,
+# which JSON can spell and UTF-8 cannot.
+_UNSTORABLE = re.compile("[\x00\ud800-\udfff]")
+
+
+def holds_unstorable_text(payload) -> bool:
+    """Whether anything in ``payload``, keys included, is text no database here stores."""
+    left = [payload]
+    while left:
+        value = left.pop()
+        if isinstance(value, str):
+            if _UNSTORABLE.search(value):
+                return True
+        elif isinstance(value, dict):
+            left.extend(value.keys())
+            left.extend(value.values())
+        elif isinstance(value, list):
+            left.extend(value)
+    return False
+
+
+def storable(moment: datetime) -> datetime | None:
+    """Return an aware ``moment`` in UTC, or ``None`` when no database would give it back."""
+    try:
+        moment = moment.astimezone(UTC)
+    except OverflowError:
+        return None
+    return moment if STORABLE_YEARS[0] <= moment.year <= STORABLE_YEARS[1] else None
+
+
+def peer_moment(value) -> datetime | None:
+    """Return the moment a peer wrote as one a database gives back, or ``None``.
+
+    A moment without an offset is read as UTC. One that cannot be (``2026-02-30``)
+    is no moment at all rather than an error escaping its caller.
+    """
+    if not isinstance(value, str):
+        return None
+    try:
+        moment = parse_datetime(value)
+    except ValueError:
+        return None
+    if moment is None:
+        return None
+    return storable(moment if moment.tzinfo is not None else moment.replace(tzinfo=UTC))
+
+
 def normalize_ap_id(ap_id: str) -> str:
     """Normalize ActivityPub IDs for comparison.
 
@@ -160,6 +239,52 @@ def normalize_ap_id(ap_id: str) -> str:
     netloc = parsed.netloc.lower()
     path = parsed.path.rstrip("/")
     return urlunparse((parsed.scheme, netloc, path, parsed.params, parsed.query, parsed.fragment))
+
+
+def address_in(value) -> str:
+    """Return what a peer's field holds as a normalized address, or ``""`` if it holds none."""
+    if not isinstance(value, str):
+        return ""
+    try:
+        return normalize_ap_id(value)
+    except ValueError:
+        return ""
+
+
+def _minted(note) -> object:
+    return note.get("id") if isinstance(note, dict) else note
+
+
+@contextmanager
+def costing_only_the_note(note) -> Iterator[None]:
+    """Keep what a stranger put in a post from taking down the page reading it.
+
+    A note is whatever shape its server gave it, and it comes back on every page
+    holding it for as long as it is on them: a feed anyone may open, a profile,
+    the post itself. Whatever raises in here costs that step on that note.
+    """
+    try:
+        yield
+    except Exception:
+        logger.exception("Could not read the post %.200r", _minted(note))
+
+
+def read_each_note(read: Callable[[list], dict], notes: Iterable) -> dict:
+    """Read a page of notes at once, and failing that one by one, losing only what raises.
+
+    What is read at once is a query or two where one at a time is a query or two
+    per card, so the second way is kept for a page that has a note it needs.
+    """
+    notes = list(notes)
+    try:
+        return read(notes)
+    except Exception:
+        logger.exception("Could not read a page of %d posts at once", len(notes))
+    found: dict = {}
+    for note in notes:
+        with costing_only_the_note(note):
+            found.update(read([note]))
+    return found
 
 
 def same_host_path(url_a: str, url_b: str) -> bool:
@@ -176,6 +301,43 @@ def same_host_path(url_a: str, url_b: str) -> bool:
     path_a = parsed_a.path.rstrip("/").lower()
     path_b = parsed_b.path.rstrip("/").lower()
     return host_a == host_b and path_a == path_b
+
+
+def written_by(sender_id: str, obj) -> bool:
+    """Whether a post is its sender's own: minted on their server and attributed to them.
+
+    A signature says who sent an activity, not whose post it carries. A post
+    naming another's address would take that post's place here, and the entry,
+    the list or the answer filed under the address with it. Mastodon and Takahē
+    refuse the same shape.
+    """
+    if not isinstance(obj, dict):
+        return True
+    note_id = obj.get("id")
+    if note_id and not isinstance(note_id, str):
+        return False
+    try:
+        if note_id and (
+            not peer_link(note_id) or urlparse(note_id).hostname != urlparse(sender_id).hostname
+        ):
+            return False
+        sender = normalize_ap_id(sender_id)
+        authors = {normalize_ap_id(author) for author in _ids_named(obj.get("attributedTo"))}
+    except ValueError:
+        return False
+    return not authors or sender in authors
+
+
+def _ids_named(value) -> list[str]:
+    """Return the ids a field names, bare, as an object, or as a list of either."""
+    values = value if isinstance(value, list) else [value]
+    named = []
+    for item in values:
+        if isinstance(item, dict):
+            item = item.get("id")
+        if isinstance(item, str) and item:
+            named.append(item)
+    return named
 
 
 EVENT_TTLS = {
@@ -333,19 +495,38 @@ def _nodeinfo_href(links) -> str:
     return found.get("2.1") or found.get("2.0", "")
 
 
-def _dialled_get(url: str, *, headers: dict, timeout: float) -> requests.Response:
-    """GET ``url`` at an address it has been checked at, or refuse to ask.
+def _dialled_document(url: str, *, headers: dict, timeout: float):
+    """GET ``url`` at an address it has been checked at, and return the JSON it answers.
 
     The short way to the rule for a caller with no redirects to walk: judge the
     name, then dial what was judged rather than ask the name again on the way
     out (:mod:`moviebuff.dialling`). A url whose addresses cannot all be checked
     is not fetched at all, and says so the way a fetch says anything — by
     raising, so a caller that already handles an unreachable peer handles this.
+
+    Read as every other peer's document is, capped as it is decoded
+    (:func:`read_capped`): a body past the cap raises :class:`ValueError`, as
+    one that is not JSON does.
     """
     addresses = checked_addresses(url)
     if not addresses:
         raise requests.exceptions.InvalidURL(f"Refusing to fetch {url}")
-    return dialling.get(url, addresses, headers=headers, timeout=timeout)
+    response = dialling.get(
+        url,
+        addresses,
+        headers=headers,
+        timeout=timeout,
+        within=timeout + FETCH_BODY_SECONDS,
+        stream=True,
+    )
+    try:
+        response.raise_for_status()
+        body = read_capped(response, FETCH_MAX_BYTES, seconds=FETCH_BODY_SECONDS)
+    finally:
+        response.close()
+    if len(body) > FETCH_MAX_BYTES:
+        raise ValueError(f"{url} answered more than {FETCH_MAX_BYTES} bytes")
+    return json.loads(body)
 
 
 def nodeinfo_of_host(host: str, endpoint: str = "") -> dict:
@@ -369,20 +550,17 @@ def nodeinfo_of_host(host: str, endpoint: str = "") -> dict:
     try:
         if not endpoint:
             well_known = f"https://{host}/.well-known/nodeinfo"
-            resp = _dialled_get(well_known, headers=headers, timeout=3)
-            resp.raise_for_status()
-            endpoint = _nodeinfo_href(resp.json().get("links"))
+            found = _dialled_document(well_known, headers=headers, timeout=3)
+            endpoint = _nodeinfo_href(found.get("links") if isinstance(found, dict) else None)
         if endpoint:
             # The second hop is an address the peer wrote, in its own document or
             # in its actor, and it is the reason this function is on the list of
             # doors out of here. It is checked on its own terms — scheme and
             # every address it resolves to — rather than on the strength of the
             # host that named it.
-            resp = _dialled_get(endpoint, headers=headers, timeout=3)
-            resp.raise_for_status()
-            read = resp.json()
+            read = _dialled_document(endpoint, headers=headers, timeout=3)
             document = read if isinstance(read, dict) else {}
-    except (requests.RequestException, ValueError, KeyError):
+    except (requests.RequestException, ValueError, KeyError, RecursionError):
         document = {}
     cache.set(cache_key, document, MOVIEBUFF_HOST_TTL)
     return document
@@ -427,6 +605,7 @@ def signed_get(
     addresses: list[str] | None = None,
     signer: FediActor | FediInstanceActor | None = None,
     signed: bool = True,
+    within: float | None = None,
     **kwargs,
 ):
     """GET ``url``, signed by ``signer`` or, for nobody in particular, by the server itself.
@@ -442,25 +621,30 @@ def signed_get(
     answers at the moment of dialling — see :mod:`moviebuff.dialling`. Without them
     the name is resolved again by ``requests``, which is all an address this
     server wrote itself needs, and not enough for one out of a payload.
+
+    ``within`` bounds a pinned exchange as a whole, headers and body, in seconds
+    (:func:`moviebuff.dialling.request`).
     """
     headers = dict(headers or {})
     signing = signed and settings.FEDI_SIGNED_FETCH_ENABLED
     if signing:
         signer = signer or FediInstanceActor.current()
         headers.update(build_signed_headers(signer, url, b"", method="get")[0])
-    response = _plain_get(url, headers, timeout, addresses, **kwargs)
+    response = _plain_get(url, headers, timeout, addresses, within, **kwargs)
     if signing and response.status_code == 401 and urlparse(url).query:
         # Some servers check a signature against the path alone, query left off.
         response.close()
         headers.update(build_signed_headers(signer, url, b"", method="get", query=False)[0])
-        response = _plain_get(url, headers, timeout, addresses, **kwargs)
+        response = _plain_get(url, headers, timeout, addresses, within, **kwargs)
     response.signed_by = signer.actor_id if signing else None
     return response
 
 
-def _plain_get(url, headers, timeout, addresses, **kwargs):
+def _plain_get(url, headers, timeout, addresses, within, **kwargs):
     if addresses:
-        return dialling.get(url, addresses, headers=headers, timeout=timeout, **kwargs)
+        return dialling.get(
+            url, addresses, headers=headers, timeout=timeout, within=within, **kwargs
+        )
     return requests.get(url, headers=headers, timeout=timeout, **kwargs)
 
 
@@ -468,6 +652,34 @@ def _plain_get(url, headers, timeout, addresses, **kwargs):
 # as a peer's, so what a fetch may reach and bring back is bounded.
 FETCH_TIMEOUT_S = 5.0
 FETCH_MAX_BYTES = 256 * 1024
+# A timeout bounds each read from the socket, not the body: a peer sending a
+# byte at a time would otherwise hold a worker for as long as it pleased. The
+# whole exchange, headers included, gets the timeout and this on top.
+FETCH_BODY_SECONDS = 20.0
+
+
+def read_capped(response, limit: int, *, seconds: float) -> bytes:
+    """Return the decoded body of a streamed ``response``, up to ``limit + 1`` bytes.
+
+    Decoded as it arrives and only so far, so that a small compressed body is
+    never inflated past what is kept; and read for ``seconds`` at most, which
+    raises :class:`requests.Timeout`. An answer cut short or that does not
+    decode raises a :class:`requests.RequestException` too.
+    """
+    deadline = time.monotonic() + seconds
+    body = bytearray()
+    try:
+        while len(body) <= limit:
+            if time.monotonic() > deadline:
+                raise requests.Timeout(f"The body took more than {seconds} s")
+            chunk = response.raw.read1(limit + 1 - len(body), decode_content=True)
+            if not chunk:
+                break
+            body += chunk
+    except urllib3.exceptions.HTTPError as exc:
+        raise requests.RequestException(str(exc)) from exc
+    return bytes(body)
+
 
 # An actor is fetched on the critical path of verifying an inbound signature, and
 # a peer under load is slower than one serving a note, so this one keeps the
@@ -500,6 +712,8 @@ def _follow_to_the_document(
     across_hosts: bool = False,
     signed: bool = True,
     signer=None,
+    raise_unavailable: bool = False,
+    reads: HostBudget = HOST_BUDGET,
 ):
     """Dial ``url``, walk any redirect it answers, and return ``(response, url)``.
 
@@ -524,9 +738,13 @@ def _follow_to_the_document(
     split-domain setup works). The hop is still not taken on trust — the new host
     is checked in its own right and dialled at its own addresses, because nothing
     the first host said about the second is worth anything.
+
+    The whole walk, the document's headers and body included, is over within
+    ``timeout`` and ``FETCH_BODY_SECONDS``.
     """
     stayed_with = urlparse(url).hostname
     walked = set()
+    ends = time.monotonic() + timeout + FETCH_BODY_SECONDS
     for _ in range(MAX_REDIRECTS + 1):
         if url in walked:
             raise requests.TooManyRedirects(f"Redirect loop at {url}")
@@ -540,6 +758,7 @@ def _follow_to_the_document(
             addresses=addresses,
             signed=signed,
             signer=signer,
+            within=max(ends - time.monotonic(), 0),
         )
         if response.status_code not in REDIRECT_STATUSES:
             return response, url
@@ -559,13 +778,15 @@ def _follow_to_the_document(
             if not addresses:
                 raise requests.exceptions.InvalidURL(f"Refusing to follow {url} to {moved_to}")
             stayed_with = urlparse(moved_to).hostname
-        elif not is_public_https_url(moved_to):
+        elif not checked_addresses(moved_to, raise_unavailable=raise_unavailable, reads=reads):
             raise requests.exceptions.InvalidURL(f"Refusing to follow {url} to {moved_to}")
         url = moved_to
     raise requests.TooManyRedirects(f"More than {MAX_REDIRECTS} redirects from {url}")
 
 
-def checked_addresses(url: str) -> list[str]:
+def checked_addresses(
+    url: str, *, raise_unavailable: bool = False, reads: HostBudget = HOST_BUDGET
+) -> list[str]:
     """Return the addresses ``url`` may be dialled at, or none when it is refused.
 
     Every address the name resolves to has to be public: one A record pointing
@@ -581,6 +802,10 @@ def checked_addresses(url: str) -> list[str]:
 
     A server the moderators suspended is refused here too, which is what keeps
     every fetch and every delivery away from it (:class:`FediDomainBlock`).
+
+    ``raise_unavailable`` raises :class:`PeerUnavailable` when the resolver could
+    not say for now, leaving the address alone in ``reads``. A name it says does not
+    exist is refused like any other.
     """
     if "\\" in url:
         # requests ends the host at a backslash and urlparse does not: the host
@@ -599,7 +824,11 @@ def checked_addresses(url: str) -> list[str]:
         return []
     try:
         infos = socket.getaddrinfo(host, port or 443, proto=socket.IPPROTO_TCP)
-    except (socket.gaierror, UnicodeError, ValueError):
+    except socket.gaierror as exc:
+        if raise_unavailable and exc.errno == socket.EAI_AGAIN:
+            raise _left_alone(reads, authority_of(url), "resolver") from exc
+        return []
+    except (UnicodeError, ValueError):
         return []
     if not infos:
         return []
@@ -621,27 +850,116 @@ def is_public_https_url(url: str) -> bool:
     return bool(checked_addresses(url))
 
 
-def fetch_ap_object(url: str, *, signer: FediActor | None = None) -> dict | None:
+# It did answer, with a walk that goes nowhere or an address nobody can dial.
+_ANSWERED_AFTER_ALL = (requests.TooManyRedirects, requests.exceptions.InvalidURL)
+
+
+class PeerUnavailable(Exception):
+    """A server could not say what stands at an address: down, failing, or slowing us.
+
+    Not an answer about the address, so whoever asked keeps the question open
+    rather than recording that nothing stands there. ``asked_nothing`` says no
+    request went out to find this out.
+    """
+
+    def __init__(self, reason: str = "", *, asked_nothing: bool = False):
+        super().__init__(reason)
+        self.asked_nothing = asked_nothing
+
+
+def _left_alone(reads: HostBudget, authority: str, reason: str) -> PeerUnavailable:
+    """Return the failure to raise, with nothing asked of ``authority`` for a while."""
+    reads.hold(authority)
+    return PeerUnavailable(reason)
+
+
+def _seconds_asked_for(response) -> int:
+    """Return how long a ``Retry-After`` wants, in either of its spellings (RFC 9110 §10.2.3)."""
+    value = (response.headers.get("Retry-After") or "").strip()
+    try:
+        if value.isdigit():
+            return int(value)
+        return int(parsedate_to_datetime(value).timestamp() - time.time())
+    except (TypeError, ValueError, OverflowError, OSError):
+        return 0
+
+
+def _not_answering_for_now(status: int) -> bool:
+    """Whether a status asks to be asked later, or is a server failing as a whole.
+
+    Any 5xx, not only the standard ones: a proxy in front of a server that is down
+    says so in numbers of its own (Cloudflare's 520 to 530).
+    """
+    return status in (408, 425, 429) or status >= 500
+
+
+def _says_leave_the_server_alone(status: int) -> bool:
+    """Whether a status is about the server, and not only about what was asked of it.
+
+    A 500 can come from one path. A gateway's answer means nothing is behind it.
+    """
+    return status == 429 or status >= 502
+
+
+def _host_in(url: str) -> str:
+    try:
+        return urlparse(url).hostname or ""
+    except ValueError:
+        return ""
+
+
+def fetch_ap_object(
+    url: str,
+    *,
+    signer: FediActor | None = None,
+    raise_unavailable: bool = False,
+    named_from: str = "",
+) -> dict | None:
     """Fetch an ActivityStreams object a remote payload pointed at.
 
     Asked as ``signer`` when given — a member the object is for — and as the
     server otherwise.
 
+    ``raise_unavailable`` raises :class:`PeerUnavailable` for a failure that says
+    nothing about the document, a resolver that could not say among them; otherwise
+    every failure gives ``None``. What a server answered itself (a 404, a refusal, a
+    document that does not parse) stays ``None``, as does an address this server will
+    not dial. It is for a read one peer's words set off, as many times as a page of
+    them has notes, so it also draws on a budget, by the request and by the time its
+    answer took, and an address that could not answer is not asked again for a while:
+    while either stands it raises the same way with no request made. ``named_from`` is
+    the address of those words, and what it draws on is
+    :func:`~fedi.services.host_budget.budget_for`'s to say: nobody's naming spends what
+    another site's own accounts need.
+
     A redirect names a second address the check above never saw, so the chain is
     walked one hop at a time and each address checked in its turn — see
     :func:`_follow_to_the_document`.
     """
-    addresses = checked_addresses(url)
+    host, authority = _host_in(url), authority_of(url)
+    reads = budget_for(url, named_from)
+    if raise_unavailable and reads.is_held(authority):
+        raise PeerUnavailable("held", asked_nothing=True)
+    addresses = checked_addresses(url, raise_unavailable=raise_unavailable, reads=reads)
     if not addresses:
         log_evt("remote.object.refused", target_url=url)
         return None
+    if raise_unavailable and not reads.consume(host)[0]:
+        raise PeerUnavailable("budget", asked_nothing=True)
+    started = time.monotonic()
     headers = {
         "Accept": AP_ACCEPT,
         "User-Agent": settings.ACTIVITYPUB_USER_AGENT,
     }
     try:
         response, url = _follow_to_the_document(
-            url, headers=headers, timeout=FETCH_TIMEOUT_S, addresses=addresses, signer=signer
+            url,
+            headers=headers,
+            timeout=FETCH_TIMEOUT_S,
+            addresses=addresses,
+            signer=signer,
+            raise_unavailable=raise_unavailable,
+            reads=reads,
         )
         # Read as a stream, so the connection stays ours until it is given back.
         # Left open it is not returned to the pool and not closed either, and a
@@ -649,19 +967,28 @@ def fetch_ap_object(url: str, *, signer: FediActor | None = None) -> dict | None
         try:
             if response.status_code != 200:
                 log_evt("remote.object.failed", target_url=url, status=response.status_code)
+                if raise_unavailable and _not_answering_for_now(response.status_code):
+                    if _says_leave_the_server_alone(response.status_code):
+                        reads.hold(authority, asked=_seconds_asked_for(response))
+                    raise PeerUnavailable(f"HTTP {response.status_code}")
                 return None
-            body = response.raw.read(FETCH_MAX_BYTES + 1, decode_content=True)
+            body = read_capped(response, FETCH_MAX_BYTES, seconds=FETCH_BODY_SECONDS)
         finally:
             response.close()
     except (requests.RequestException, OSError) as exc:
         log_evt("remote.object.failed", target_url=url, error_message=str(exc))
+        if raise_unavailable and not isinstance(exc, _ANSWERED_AFTER_ALL):
+            raise _left_alone(reads, authority, type(exc).__name__) from exc
         return None
+    finally:
+        if raise_unavailable:
+            reads.charge(host, time.monotonic() - started)
     if len(body) > FETCH_MAX_BYTES:
         log_evt("remote.object.too_large", target_url=url)
         return None
     try:
         data = json.loads(body)
-    except ValueError:
+    except (ValueError, RecursionError):
         log_evt("remote.object.unreadable", target_url=url)
         return None
     return as_fetched(data, response.signed_by) if isinstance(data, dict) else None
@@ -709,9 +1036,8 @@ def webfinger_document(host: str, resource: str, *, timeout: float = 10.0) -> tu
     which is what both callers already turn into their own way of saying the
     server could not be asked.
 
-    What comes back is read whole, as it was before this: how much a peer may
-    hand back is a separate question from where it is dialled, and it is open
-    here as it is on every other document this server reads.
+    What comes back is read as every other peer's document is, capped as it is
+    decoded (:func:`read_capped`); a body past the cap is no document.
     """
     url = f"https://{host}/.well-known/webfinger?{urlencode({'resource': resource})}"
     addresses = checked_addresses(url)
@@ -734,12 +1060,15 @@ def webfinger_document(host: str, resource: str, *, timeout: float = 10.0) -> tu
     try:
         if status != 200:
             return status, {}
-        try:
-            document = response.json()
-        except ValueError:
-            return status, {}
+        body = read_capped(response, FETCH_MAX_BYTES, seconds=FETCH_BODY_SECONDS)
     finally:
         response.close()
+    if len(body) > FETCH_MAX_BYTES:
+        return status, {}
+    try:
+        document = json.loads(body)
+    except (ValueError, RecursionError):
+        return status, {}
     return status, document if isinstance(document, dict) else {}
 
 
@@ -810,7 +1139,7 @@ def fetch_actor(actor_id: str) -> dict:
                     content_type=content_type,
                 )
                 raise HttpSignatureError(f"Not served as an actor: {actor_id}", status=status)
-            body = response.raw.read(FETCH_MAX_BYTES + 1, decode_content=True)
+            body = read_capped(response, FETCH_MAX_BYTES, seconds=FETCH_BODY_SECONDS)
         finally:
             response.close()
     except (requests.RequestException, OSError) as exc:
@@ -834,7 +1163,7 @@ def fetch_actor(actor_id: str) -> dict:
         raise HttpSignatureError(f"Actor document too large: {actor_id}", status=status)
     try:
         data = json.loads(body)
-    except ValueError as exc:
+    except (ValueError, RecursionError) as exc:
         log_evt("actor.fetch.unreadable", remote_actor=actor_id, target_url=actor_id)
         raise HttpSignatureError(f"Unreadable actor {actor_id}", status=status) from exc
     if not isinstance(data, dict):
@@ -861,9 +1190,15 @@ REMOTE_ALLOWED_ATTRS = {
 }
 
 
-def sanitize_remote_html(html: str) -> str:
+def sanitize_remote_html(html) -> str:
     """Return remote HTML reduced to the allowlist. Remote markup is user input."""
-    return bleach.clean(html or "", tags=REMOTE_ALLOWED_TAGS, attributes=REMOTE_ALLOWED_ATTRS)
+    kept = markup_within_reach(html if isinstance(html, str) else "")
+    if not holds_too_much_in_tags(kept):
+        drawn = bleach.clean(kept, tags=REMOTE_ALLOWED_TAGS, attributes=REMOTE_ALLOWED_ATTRS)
+        if len(drawn) <= PEER_MARKUP_MOST_DRAWN:
+            return drawn
+    # Words alone have nothing to rebuild: at most 4 characters for each one kept.
+    return bleach.clean(kept, tags=set(), strip=True)
 
 
 def inbox_for(actor_data: dict) -> str:
@@ -1229,7 +1564,37 @@ def _sign(actor, signed_string: str) -> str:
     ).decode()
 
 
-def _dialled_post(url: str, *, body: bytes, headers: dict) -> requests.Response:
+# How long a peer has to take a delivery and say how it went, and how much of what
+# it says is kept. A timeout bounds each read from the socket, not the exchange.
+DELIVERY_TIMEOUT_S = 10
+DELIVERY_SECONDS = DELIVERY_TIMEOUT_S + FETCH_BODY_SECONDS
+REFUSAL_MAX_BYTES = 2048
+REFUSAL_SECONDS = 5.0
+
+
+@dataclass(frozen=True)
+class DeliveryAnswer:
+    """How a peer answered a delivery, and no more of it than is ever read.
+
+    ``text`` says why it refused, in a bounded piece; a peer's answer to a delivery
+    it took is nobody's business here, so that one is never read at all.
+    """
+
+    status_code: int
+    text: str = ""
+
+
+def _refusal(response) -> str:
+    """Return the start of what a peer said refusing a delivery, in what a column stores."""
+    try:
+        said = read_capped(response, REFUSAL_MAX_BYTES, seconds=REFUSAL_SECONDS)
+    except (requests.RequestException, OSError):
+        # The status arrived, and it is what the delivery is judged on.
+        return ""
+    return said[:REFUSAL_MAX_BYTES].decode("utf-8", "replace").replace("\x00", "")
+
+
+def _dialled_post(url: str, *, body: bytes, headers: dict) -> DeliveryAnswer:
     """POST ``body`` to an address ``url`` has been checked at, following nothing.
 
     The delivery door, and the only one of these that writes: what goes through
@@ -1241,28 +1606,57 @@ def _dialled_post(url: str, *, body: bytes, headers: dict) -> requests.Response:
 
     An inbox comes out of a peer's own actor document, which is exactly the kind
     of address that should never be dialled by name.
+
+    Anyone whose server signs a Follow gets answered through here, so what comes
+    back is streamed and the exchange bounded as a whole: read whole, a small
+    compressed answer inflates until the worker is killed, and the message
+    goes back on the queue to kill the next one.
     """
     addresses = checked_addresses(url)
     if not addresses:
         raise requests.exceptions.InvalidURL(f"Refusing to deliver to {url}")
-    return dialling.request(
+    response = dialling.request(
         "POST",
         url,
         addresses=addresses,
         data=body,
         headers=headers,
-        timeout=10,
+        timeout=DELIVERY_TIMEOUT_S,
+        within=DELIVERY_SECONDS,
         allow_redirects=False,
+        stream=True,
     )
+    try:
+        status = response.status_code
+        return DeliveryAnswer(status, "" if 200 <= status < 300 else _refusal(response))
+    finally:
+        response.close()
+
+
+def wire_body(activity: dict) -> bytes:
+    """Return the bytes an activity is delivered as.
+
+    Shared with what measures an activity before storing it, so the measure
+    can never drift from what is sent.
+    """
+    return json.dumps(activity).encode()
+
+
+def ap_time(moment: datetime) -> str:
+    """Return a moment as a list activity writes it, always to the microsecond.
+
+    A bare ``isoformat()`` drops the fraction when the microsecond is zero, and
+    the size a list's post is measured at relies on every date having one width.
+    """
+    return moment.isoformat(timespec="microseconds")
 
 
 def post_activity(actor, url: str, activity: dict):
     """Send ``activity`` to ``url`` signed as ``actor``.
 
-    Returns the :class:`requests.Response` object so callers can inspect
-    the status code and body.
+    Returns the :class:`DeliveryAnswer`, or ``None`` when no answer came.
     """
-    body = json.dumps(activity).encode()
+    body = wire_body(activity)
     headers, _ = build_signed_headers(actor, url, body)
     logger = logging.getLogger("fedi.http")
     logger.debug(
@@ -1421,6 +1815,22 @@ def enqueue_fanout(activity: FediActivity) -> int:
     if activity.visibility == Visibility.DIRECT:
         return 0
     followers = activity.actor.followers.filter(state=FediFollower.ACCEPTED)
+    # A send that landed is ``sent``, and a worker still running code older
+    # than ``FediReach`` wrote only that: counted before the reset below, or the
+    # follower holding the post would get this edit as a Create and drop it.
+    landed = {
+        server_of(remote_actor_id)
+        for remote_actor_id in activity.deliveries.filter(status=FediDelivery.SENT).values_list(
+            "follower__remote_actor_id", flat=True
+        )
+    }
+    FediReach.objects.bulk_create(
+        [
+            FediReach(activity=activity, server=server)
+            for server in landed - set(activity.reaches.values_list("server", flat=True))
+        ],
+        ignore_conflicts=True,
+    )
     created = 0
     log_evt("fanout.start", ap_id=activity.ap_id, followers=followers.count())
     local_domain = urlparse(settings.ACTIVITYPUB_DOMAIN).hostname
@@ -1434,9 +1844,10 @@ def enqueue_fanout(activity: FediActivity) -> int:
                 log_evt("fanout.enqueue.error", follower_id=f.id, error=str(exc))
         else:
             # An edit fans its activity out again, and the row for the pair is
-            # already there. It is reset rather than joined by a twin: what it
-            # records is whether this note has reached this follower, and the
-            # send about to happen is what now answers that.
+            # already there. It is reset rather than joined by a twin: its status
+            # says how the latest send went, and the send about to happen is what
+            # answers that now. Whether it ever landed is kept apart, in
+            # ``FediReach``.
             delivery, _ = FediDelivery.objects.update_or_create(
                 activity=activity,
                 follower=f,

@@ -71,13 +71,30 @@ ordinary post — it travels, and it stays yours.
   optional note saying why it is there, and is read with the controls a shelf
   is — by decade and genre, by name, release date, length, the TMDB grade, and
   the reader's own grade and last viewing. Who may see it is one of the Fediverse's
-  four degrees: public, unlisted (anyone with the link and on its owner's page,
-  kept out of discovery), followers only, or private. Its owner shares it with
-  other accounts on this server, each of whom can view it whatever its
-  visibility or also edit it — its titles, their order, the notes, its name and
-  description. Who reads it, who is on it and whether it exists stay the
-  owner's. Lists are not federated yet; their shape is NeoDB's collection (an
-  ordered run of works, a note on each), so they can be.
+  four degrees: public, unlisted (anyone with the link or on its owner's page, and
+  their followers in their feed; kept off This server and Every server, and its
+  page and its owner's Lists and Activity tabs out of search engines, here and on
+  another MovieBuff server; a reply to it names it to signed-in members only), followers
+  only, or private. Its owner shares it with other accounts on this server, each of whom
+  can view it whatever its visibility or also edit it — its titles, their order,
+  the notes, its name and description. Who reads it, who is on it and whether it
+  exists stay the owner's. A list is published to the Fediverse as a post, by its
+  visibility: its name, what it is for and a link, carrying the list in NeoDB's
+  own shape (a `Shelf` of `ShelfItem`s), so a NeoDB server keeps a copy that
+  follows its edits. Changes go out about a minute after the last one. Adding,
+  taking off, moving or annotating a title never reads as an edit, on Mastodon or
+  on NeoDB; a rename or a new description does. A private list stays on this
+  server. Lists made
+  before lists federated are written without being announced, and leave at their
+  next change. An unlisted list is public on a NeoDB server, on the page of each
+  title it holds too. Lists of accounts elsewhere are read on their page here,
+  under Lists, with the same controls; one whose post carries a content warning is
+  folded behind it there, titles and notes with it, and its name kept out of its
+  page's title. That includes
+  NeoDB collections, of which
+  only films and whole series come across; the rest is counted. A list from an
+  account nobody here follows is checked with its server at most once a day while
+  it is shown, and goes once its author has taken it down.
 - **Follow anyone, anywhere.** Follows, likes, boosts and replies cross server
   boundaries. Reviews from accounts you follow appear on the local page of the
   film they are about, beside the ones written here.
@@ -122,8 +139,9 @@ ordinary post — it travels, and it stays yours.
   arrived without its thread: the answers were written to an audience that did
   not include this server. Opening a post asks for the rest of the conversation
   and walks the `replies` collections under it — out of band, once every fifteen
-  minutes per post, and under caps on depth, pages and how much one page view
-  may bring in. The page does not wait for it: it says the conversation is being
+  minutes per post, and under caps on depth, pages, four minutes of a worker and
+  how much one page view may bring in, each read from a budget of the server it
+  asks. The page does not wait for it: it says the conversation is being
   fetched and puts the answers in as they arrive, holding off while you write. A post of your own is walked too: its own answers were addressed
   here, but what somebody said back to one of those was not. Every answer is
   fetched from the server that published it rather than believed from the
@@ -153,7 +171,8 @@ ordinary post — it travels, and it stays yours.
   closed, encrypted to that browser and to nothing else.
 - **Bring your history with you.** Letterboxd, MyAnimeList and Jellyfin exports
   are read into a proposal you review before anything is written, and an import
-  fills gaps rather than overwriting what you already logged.
+  fills gaps rather than overwriting what you already logged. A title matched
+  only on another server's word is offered unticked.
 - **Wire up your media server.** A Jellyfin plugin of our own — it lives in
   `jellyfin-plugin/` and is served by the site — reports what you watch there as
   you watch it. One install for the server, then each member binds their own
@@ -190,8 +209,12 @@ ways: `Create` / `Update` / `Delete`, `Follow` / `Accept` / `Reject` / `Undo`,
 to every server following it — signed before it goes, since the key goes with
 it. Every fetch this server makes is signed, by its own actor at `/actor`
 (`acct:<domain>@<domain>`, whose `/actor/outbox` is always empty) unless it is
-made for one member; a GET signed by an account a post is for reads it, checked
-against a key already held, never fetched while the request waits.
+made for one member, but for WebFinger, NodeInfo and a public list's titles,
+which are asked unsigned; a GET signed by an account a post is for reads it,
+checked against a key already held, never fetched while the request waits. One that
+verifiably comes from an account kept apart from a member — a block either way —
+or from a suspended server reads nothing of theirs: not their posts, their
+outbox, their shelves, their lists or their follow lists.
 
 Every entry — a viewing, its grade and review, a place on the watchlist, films
 and series alike — and every answer has one of four visibilities, Mastodon's own:
@@ -252,7 +275,7 @@ peer's post is on a public feed only when its author put it there — the public
 collection in `to`. An unlisted one (public in `cc` only) is read by anyone
 holding its address, under the title it is about and in the thread it belongs
 to, but on no feed of strangers and no tag page, and its page asks search
-engines not to index it.
+engines not to index it, as does its author's page here while it draws it.
 
 Outside the feeds too, what a peer wrote is shown to whoever it was written
 for: a post, an answer, a viewing or a review written for its author's followers

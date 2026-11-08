@@ -16,7 +16,7 @@ from fedi.cards import build_card, note_action, note_movie
 from fedi.services.movies import WATCHED, ensure_movie_from_note
 from fedi.services.pieces import mark_in
 from fedi.services.tv import ensure_subject_from_note
-from fedi.tests.fakes import resolving_publicly
+from fedi.tests.fakes import ServedBody, resolving_publicly
 from fedi.utils import AP_ACCEPT, fetch_ap_object
 from movies.models import Movie, MovieAlias
 from tv.models import TvEpisode, TvSeason, TvShow
@@ -143,9 +143,7 @@ class NeodbMarkTests(TestCase):
 
         self.assertEqual(found, self.movie)
 
-    def test_a_film_nobody_here_holds_is_catalogued_with_a_title(self):
-        # It used to arrive titleless: the document says ``title`` where this
-        # server reads ``name``, and a film with no title draws as a blank card.
+    def test_a_film_nobody_here_holds_is_catalogued_as_tmdb_describes_it(self):
         self.movie.delete()
 
         with (
@@ -153,6 +151,8 @@ class NeodbMarkTests(TestCase):
             patch("fedi.services.movies.TMDbConnector") as connector,
         ):
             connector.return_value.get_movie_details.return_value = {
+                "id": 22,
+                "title": TITLE,
                 "release_date": "2003-07-09",
                 "poster_path": "/pirates.jpg",
             }
@@ -160,8 +160,6 @@ class NeodbMarkTests(TestCase):
 
         self.assertEqual(found.title, TITLE)
         self.assertEqual(found.tmdb_id, 22)
-        # And what the catalogue could not say, TMDB fills in, so the film has
-        # a page here rather than a name and nothing else.
         self.assertEqual(found.tmdb_poster_path, "/pirates.jpg")
 
     def test_a_book_is_not_a_film_however_it_is_catalogued(self):
@@ -192,7 +190,7 @@ class CatalogueFetchTests(TestCase):
             patch("fedi.utils.signed_get") as get,
         ):
             get.return_value.status_code = 200
-            get.return_value.raw.read.return_value = b"{}"
+            get.return_value.raw = ServedBody(b"{}")
             fetch_ap_object(WORK)
 
         asked = get.call_args.kwargs["headers"]["Accept"]

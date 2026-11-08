@@ -19,7 +19,7 @@ from django.utils import timezone
 
 from fedi.models import FediRemoteActivity, FediRemoteActor
 from fedi.services.remote_sync import sync_remote_actor
-from fedi.tests.fakes import resolving_publicly
+from fedi.tests.fakes import actor_response, resolving_publicly
 from fedi.utils import advertises_catalogue, nodeinfo_of_host
 from movies.models import Movie
 
@@ -135,14 +135,7 @@ class CatalogueDetectionTests(TestCase):
         self.addCleanup(resolver.stop)
 
     def _resp(self, payload):
-        class Response:
-            def raise_for_status(self):
-                return None
-
-            def json(self):
-                return payload
-
-        return Response()
+        return actor_response(payload)
 
     def test_the_protocol_is_what_says_it(self):
         self.assertTrue(advertises_catalogue({"protocols": ["activitypub", "neodb"]}))
@@ -252,7 +245,9 @@ class CataloguePeerPageTests(TestCase):
 
         counts = self.page().context["counts"]
 
-        self.assertEqual(counts, {"activity": 2, "watching": 0, "watched": 1, "watchlist": 1})
+        self.assertEqual(
+            counts, {"activity": 2, "watching": 0, "watched": 1, "watchlist": 1, "lists": 0}
+        )
         for tab in ("activity", "watching", "watched", "watchlist"):
             with self.subTest(tab=tab):
                 url = reverse("remote_profile", args=["catalogue.example", "bob"])

@@ -1,9 +1,12 @@
 from django.urls import path
 
-from . import views
+from . import views, views_activitypub
 
 urlpatterns = [
     path("<int:list_id>/", views.list_detail, name="list_detail"),
+    # No trailing slash, so the address answers as written: the servers that read it
+    # follow no redirect.
+    path("<int:list_id>/items", views_activitypub.list_items, name="list_items"),
     path("<int:list_id>/edit/", views.list_edit, name="list_edit"),
     path("<int:list_id>/delete/", views.list_remove, name="list_delete"),
     path("<int:list_id>/share/", views.list_share, name="list_share"),

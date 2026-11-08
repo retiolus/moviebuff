@@ -17,12 +17,14 @@ from __future__ import annotations
 
 import re
 from datetime import UTC, datetime, time
+from functools import wraps
+from typing import TYPE_CHECKING
 from urllib.parse import urlparse
 
 from django.urls import reverse
-from django.utils import timezone
-from django.utils.dateparse import parse_date, parse_datetime
+from django.utils.dateparse import parse_date
 from django.utils.safestring import mark_safe
+from django.utils.translation import gettext as _
 
 from .audience import shown_as
 from .services.movies import (
@@ -37,7 +39,7 @@ from .services.movies import (
     review_of,
     watched_date_of,
 )
-from .services.pieces import mark_in, tag_image, tags_in
+from .services.pieces import list_envelope_in, mark_in, tag_image, tags_in
 from .services.tv import (
     SPELLED_OUT_SPANS,
     WIRE_COMPLETE,
@@ -57,11 +59,16 @@ from .services.tv import (
     watched_spans_of,
 )
 from .spoilers import content_warning
-from .utils import normalize_ap_id, sanitize_remote_html
-from .utils_remote import is_local_iri, localize_movie_links
+from .utils import costing_only_the_note, normalize_ap_id, peer_moment, sanitize_remote_html
+from .utils_remote import is_local_iri, localize_movie_links, peer_link, remote_profile_url
+
+if TYPE_CHECKING:
+    from .list_cards import ListPreview
 
 # What a note that records nothing we understand is: a note, and only that.
 NOTE = "note"
+# A post carrying a list, which puts nothing on any shelf.
+LIST = "list"
 
 # Notes written before ``ACTION_FIELD`` say it only in the sentence they carry,
 # and a note is rewritten only when its grade or its text changes — so the whole
@@ -71,8 +78,8 @@ NOTE = "note"
 _LEGACY_DATE = re.compile(r"\bon (\d{4}-\d{2}-\d{2})\.")
 
 
-def _first_line(content: str | None) -> str:
-    return (content or "").split("<br>", 1)[0]
+def _first_line(content) -> str:
+    return content.split("<br>", 1)[0] if isinstance(content, str) else ""
 
 
 # Where a shelf standing puts a title on the page of whoever posted it. A show
@@ -111,7 +118,7 @@ def tv_standing(obj: dict) -> str:
 
 
 def note_action(obj: dict) -> str:
-    """Return what the note records: a viewing, a watchlist entry, or neither.
+    """Return what the note records: a viewing, a watchlist entry, a list, or neither.
 
     A TV entry says its standing outright, in a field of its own, and is read
     there rather than out of its sentence: "Want to watch Severance" contains
@@ -122,7 +129,12 @@ def note_action(obj: dict) -> str:
     decides which — see :func:`tv_standing`. An evening spent on episode three
     of a run still going puts the series among the things under way, exactly as
     ticking that episode off here does.
+
+    A list is read first: its post opens on the list's title, and "Movies I
+    watched" would otherwise file a list as a viewing.
     """
+    if list_envelope_in(obj):
+        return LIST
     if is_tv_note(obj):
         return _SHELF_ACTIONS.get(tv_standing(obj), NOTE)
     declared = obj.get(ACTION_FIELD)
@@ -148,7 +160,10 @@ def note_watched_date(obj: dict):
     if day is not None:
         return day
     match = _LEGACY_DATE.search(_first_line(obj.get("content")))
-    return parse_date(match.group(1)) if match else None
+    try:
+        return parse_date(match.group(1)) if match else None
+    except ValueError:
+        return None
 
 
 def note_moment(obj: dict):
@@ -161,11 +176,7 @@ def note_moment(obj: dict):
     day = note_watched_date(obj)
     if day is not None:
         return datetime.combine(day, time.min, tzinfo=UTC)
-    published = obj.get("published")
-    posted = parse_datetime(published) if isinstance(published, str) else None
-    if posted is None:
-        return None
-    return posted if timezone.is_aware(posted) else timezone.make_aware(posted, UTC)
+    return peer_moment(obj.get("published"))
 
 
 def note_published(obj: dict, received=None):
@@ -180,12 +191,9 @@ def note_published(obj: dict, received=None):
     likes, and a claim to have been written tomorrow is one this server has
     already disproved by holding it today.
     """
-    published = obj.get("published")
-    written = parse_datetime(published) if isinstance(published, str) else None
+    written = peer_moment(obj.get("published"))
     if written is None:
         return received
-    if timezone.is_naive(written):
-        written = timezone.make_aware(written, UTC)
     if received is not None and written > received:
         return received
     return written
@@ -347,12 +355,16 @@ def note_addresses(obj: dict, local_url: str = "") -> dict:
     note_id = normalize_ap_id(minted)
     if is_local_iri(note_id):
         return {"note_id": note_id, "permalink": note_id, "origin_url": ""}
-    url = obj.get("url")
     return {
         "note_id": note_id,
         "permalink": local_url,
-        "origin_url": (url if isinstance(url, str) and url else minted),
+        "origin_url": peer_link(obj.get("url")) or peer_link(minted),
     }
+
+
+def _peer_address(obj: dict, tag_href: str, note_id: str) -> str:
+    """Return where a card about a title this server does not hold can lead."""
+    return peer_link(tag_href) or peer_link(obj.get("url")) or peer_link(note_id)
 
 
 def _attachment_url(obj: dict) -> str:
@@ -364,6 +376,11 @@ def _attachment_url(obj: dict) -> str:
             url = first.get("url")
             return url if isinstance(url, str) else ""
     return ""
+
+
+def _peer_poster(obj: dict) -> str:
+    """Return the picture a note attaches, or the cover it hangs on the work it names."""
+    return peer_link(_attachment_url(obj)) or peer_link(tag_image(obj))
 
 
 def _display_label(subject, level, show) -> str:
@@ -382,6 +399,67 @@ def _display_label(subject, level, show) -> str:
     return f"{label} — {subject.display_name}" if subject.display_name else label
 
 
+def _unreadable_card(
+    obj,
+    *,
+    created=None,
+    replies: int = 0,
+    thread=None,
+    visibility: str = "",
+    author: dict | None = None,
+    local_url: str = "",
+    reactions: dict | None = None,
+    shared_by: dict | None = None,
+    answering: dict | None = None,
+    **_rest,
+) -> dict:
+    """Return the card of a post nothing could be read off: who wrote it, and that much."""
+    minted = obj.get("id") if isinstance(obj, dict) else None
+    return {
+        "action": NOTE,
+        "state": "",
+        "kind": "",
+        "headline": "",
+        "title": "",
+        "year": None,
+        "details": dict(NO_DETAILS),
+        "href": "",
+        "poster": "",
+        "rating": None,
+        "review": "",
+        "watched_date": None,
+        "content_html": _("This post could not be shown here."),
+        "warning": "",
+        # No address of its own, so nothing can be done to it from here.
+        "note_id": "",
+        "permalink": local_url,
+        "origin_url": peer_link(minted),
+        **NO_REACTIONS,
+        **(reactions or {}),
+        "replies": replies,
+        "thread": thread or [],
+        "created": created,
+        "visibility": (visibility or "").lower(),
+        "author": author or {},
+        "local_href": "",
+        "shared_by": shared_by or {},
+        "answering": answering or {},
+    }
+
+
+def _costing_only_the_card(draw):
+    """Draw what a post's shape lets through, and what is left of the card otherwise."""
+
+    @wraps(draw)
+    def card(obj, **asked):
+        with costing_only_the_note(obj):
+            return draw(obj, **asked)
+        return _unreadable_card(obj, **asked)
+
+    return card
+
+
+@_costing_only_the_card
 def build_card(
     obj: dict,
     *,
@@ -395,6 +473,7 @@ def build_card(
     reactions: dict | None = None,
     shared_by: dict | None = None,
     answering: dict | None = None,
+    list_preview: ListPreview | None = None,
 ) -> dict:
     """Return everything a card needs, read from the note's fields.
 
@@ -414,7 +493,33 @@ def build_card(
     reads it — who was answered, what the conversation was about, and where it
     is read. Above the card for the same reason: a reply is not about the post
     it answers, it hangs from it.
+
+    ``list_preview`` is what :func:`fedi.list_cards.list_previews` found of the
+    list the note carries. A post carrying a list is drawn as the list when it is
+    one of ours or this server holds the list; a peer's that it does not hold is
+    drawn as the post it is, from its text.
     """
+    envelope = list_envelope_in(obj)
+    if envelope:
+        if list_preview is not None:
+            return {
+                **_list_card(
+                    obj,
+                    preview=list_preview,
+                    created=created,
+                    replies=replies,
+                    thread=thread,
+                    visibility=visibility,
+                    author=author,
+                    local_url=local_url,
+                    reactions=reactions,
+                ),
+                "shared_by": shared_by or {},
+                "answering": answering or {},
+            }
+        # A film its description links to is not what the post is about.
+        movie = None
+
     if movie is None and is_tv_note(obj):
         return {
             **_tv_card(
@@ -457,7 +562,7 @@ def build_card(
         headline = title = tag_name
         year = None
         details = dict(NO_DETAILS)
-        href = tag_href or obj.get("url") or note_id
+        href = _peer_address(obj, tag_href, note_id)
 
     rating = rating_of(obj)
     review = note_review(obj)
@@ -487,7 +592,7 @@ def build_card(
         "href": href,
         # A peer of ours attaches the poster to the post; a catalogue hangs it
         # on the work its ``tag`` names and attaches nothing.
-        "poster": movie.poster_url_small if movie else (_attachment_url(obj) or tag_image(obj)),
+        "poster": movie.poster_url_small if movie else _peer_poster(obj),
         "rating": rating,
         "review": review,
         "watched_date": watched_date,
@@ -559,7 +664,7 @@ def _tv_card(
             "episode_number": said["episode_number"],
             "episode_code": episode_code(said["season_number"], said["episode_number"]),
         }
-        href = tag_href or obj.get("url") or note_id
+        href = _peer_address(obj, tag_href, note_id)
         local_href = ""
         # A series this server does not hold has no page here for its name to
         # open; the one address the note gives serves for both.
@@ -567,7 +672,7 @@ def _tv_card(
         show_id = None
         # As a film's card does it: a catalogue hangs the cover on the work its
         # ``tag`` names rather than attaching it to the post.
-        poster = _attachment_url(obj) or tag_image(obj)
+        poster = _peer_poster(obj)
 
     # Which episodes the sitting covered, read off the note rather than off the
     # subject. Three evenings on season one are three notes about the same
@@ -638,6 +743,81 @@ def _tv_card(
     }
 
 
+def our_list_href(envelope: dict) -> str:
+    """Return the path of one of our lists from the envelope its post carries, or ``""``.
+
+    Only ever an address of this server's: no link a peer supplied becomes a card's.
+    """
+    href = envelope.get("href")
+    return urlparse(href).path if isinstance(href, str) and is_local_iri(href) else ""
+
+
+def list_count(envelope: dict) -> int:
+    """Return how many titles a list's envelope says it holds."""
+    total = envelope.get("totalItems")
+    return total if isinstance(total, int) and total >= 0 else 0
+
+
+def _list_card(
+    obj: dict,
+    *,
+    preview,
+    created,
+    replies,
+    thread,
+    visibility,
+    author,
+    local_url,
+    reactions,
+) -> dict:
+    """Return a card for a post carrying a list: its name, its count, its first posters."""
+    title, href, count, posters, reading = (
+        preview.name,
+        preview.href,
+        preview.count,
+        preview.posters,
+        preview.reading,
+    )
+    warning = content_warning(obj)
+    return {
+        "action": LIST,
+        "state": "",
+        "kind": LIST,
+        # The name is its author's words, and a warning they put over the post
+        # covers it: a page's title and trail would draw it outside the fold.
+        "headline": "" if warning else title,
+        "title": title,
+        "year": None,
+        "details": dict(NO_DETAILS),
+        "href": href,
+        "count": count,
+        "posters": posters,
+        "reading": reading,
+        # What a peer's list holds besides films and whole series, which a
+        # count of titles alone would pass off as an empty or short list.
+        "left_out": preview.left_out,
+        "unreadable": preview.unreadable,
+        "host": preview.host,
+        "poster": posters[0]["url"] if posters else "",
+        "rating": None,
+        "review": "",
+        "watched_date": None,
+        "content_html": "",
+        "warning": warning,
+        **note_addresses(obj, local_url),
+        **NO_REACTIONS,
+        **(reactions or {}),
+        "replies": replies,
+        "thread": thread or [],
+        # Dated by the list, as the post is: no edit brings it back up.
+        "created": note_published(obj, created),
+        "visibility": shown_as(visibility, obj, ours=is_local_iri(obj.get("id"))),
+        "author": author or {},
+        # The trail of the post's own page steps through the list.
+        "local_href": href,
+    }
+
+
 def local_author(username: str, *, display_name: str = "", avatar: str = "") -> dict:
     """Return how a card names one of this server's own accounts."""
     if not username:
@@ -673,7 +853,7 @@ def remote_author(
         "handle": f"@{username}@{host}" if host else f"@{username}",
         "name": display_name or username,
         # Their page on this server, so reading a peer never leaves the site.
-        "url": reverse("remote_profile", args=[host, username]) if host else "",
-        "avatar": avatar or "",
+        "url": remote_profile_url(host, username) if host else "",
+        "avatar": peer_link(avatar),
         "is_local": False,
     }

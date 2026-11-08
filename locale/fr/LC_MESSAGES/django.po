@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-07 13:37+0100\n"
+"POT-Creation-Date: 2026-11-07 19:33+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -918,6 +918,20 @@ msgid "Refresh now"
 msgstr "Rafraîchir maintenant"
 
 #: fedi/admin.py
+msgid ""
+"Nothing was asked for: the task queue did not answer. Try again in a moment."
+msgstr ""
+"Rien n'a été demandé : la file des tâches n'a pas répondu. Réessayez dans un "
+"instant."
+
+#: fedi/admin.py
+#, python-format
+msgid "%(count)d copy asked to be read again."
+msgid_plural "%(count)d copies asked to be read again."
+msgstr[0] "Relecture demandée pour %(count)d copie."
+msgstr[1] "Relecture demandée pour %(count)d copies."
+
+#: fedi/admin.py
 msgid "status"
 msgstr "état"
 
@@ -959,6 +973,10 @@ msgstr "Abonnés seulement"
 msgctxt "who may read a post"
 msgid "Only me"
 msgstr "Moi seul"
+
+#: fedi/cards.py
+msgid "This post could not be shown here."
+msgstr "Cette publication ne peut pas être affichée ici."
 
 #: fedi/forms.py moviebuff/templates/moviebuff/partials/activity_compose.html
 #: moviebuff/visibility.py
@@ -1030,6 +1048,10 @@ msgstr "Leur serveur a refusé la demande."
 msgctxt "who may read a post"
 msgid "Mentioned accounts only"
 msgstr "Comptes mentionnés seulement"
+
+#: fedi/spoilers.py
+msgid "Spoiler"
+msgstr "Spoiler"
 
 #: fedi/templates/fedi/block_confirm.html
 #, python-format
@@ -1191,6 +1213,18 @@ msgctxt "a follower"
 msgid "Remove"
 msgstr "Retirer"
 
+#: fedi/templates/fedi/components/remote_list_row.html
+#: fedi/templates/fedi/remote_list.html
+#: imports/templates/imports/components/settings_panel.html
+#: lists/templates/lists/components/list_row.html
+#: lists/templates/lists/detail.html
+#: moviebuff/templates/moviebuff/partials/activity_list.html
+#, python-format
+msgid "%(counter)s title"
+msgid_plural "%(counter)s titles"
+msgstr[0] "%(counter)s titre"
+msgstr[1] "%(counter)s titres"
+
 #: fedi/templates/fedi/feed.html
 #: moviebuff/templates/moviebuff/components/rating_scopes.html
 msgid "This server"
@@ -1320,6 +1354,81 @@ msgstr "Activez la fédération dans vos réglages pour répondre."
 msgid "Sign in to reply"
 msgstr "Connectez-vous pour répondre"
 
+#: fedi/templates/fedi/remote_list.html
+#, python-format
+msgid "A list by @%(name)s"
+msgstr "Une liste de @%(name)s"
+
+#: fedi/templates/fedi/remote_list.html lists/templates/lists/detail.html
+#: moviebuff/templates/moviebuff/components/profile_tabs.html
+msgid "Lists"
+msgstr "Listes"
+
+#: fedi/templates/fedi/remote_list.html lists/templates/lists/detail.html
+#, python-format
+msgid "By <a href=\"%(url)s\">@%(name)s</a>"
+msgstr "Par <a href=\"%(url)s\">@%(name)s</a>"
+
+#: fedi/templates/fedi/remote_list.html
+msgid "Open the original list"
+msgstr "Ouvrir la liste d'origine"
+
+#: fedi/templates/fedi/remote_list.html lists/templates/lists/detail.html
+msgid "Replies and reactions"
+msgstr "Réponses et réactions"
+
+#: fedi/templates/fedi/remote_list.html
+#: moviebuff/templates/moviebuff/components/list_left_elsewhere.html
+#, python-format
+msgid ""
+"%(counter)s other item on this list is not a film or a whole series and "
+"stays on %(host)s."
+msgid_plural ""
+"%(counter)s other items on this list are not films or whole series and stay "
+"on %(host)s."
+msgstr[0] ""
+"%(counter)s autre élément de cette liste n'est ni un film ni une série "
+"entière et reste sur %(host)s."
+msgstr[1] ""
+"%(counter)s autres éléments de cette liste ne sont ni des films ni des "
+"séries entières et restent sur %(host)s."
+
+#: fedi/templates/fedi/remote_list.html
+#: moviebuff/templates/moviebuff/components/list_left_elsewhere.html
+#, python-format
+msgid "%(counter)s title could not be read from %(host)s."
+msgid_plural "%(counter)s titles could not be read from %(host)s."
+msgstr[0] "%(counter)s titre n'a pas pu être lu depuis %(host)s."
+msgstr[1] "%(counter)s titres n'ont pas pu être lus depuis %(host)s."
+
+#: fedi/templates/fedi/remote_list.html
+msgid "Still reading this list from its server. Reload in a moment."
+msgstr ""
+"Cette liste est encore en cours de lecture depuis son serveur. Rechargez "
+"dans un instant."
+
+#: fedi/templates/fedi/remote_list.html
+#, python-format
+msgid ""
+"This list holds %(counter)s item on its server; the first %(kept)s were read."
+msgid_plural ""
+"This list holds %(counter)s items on its server; the first %(kept)s were "
+"read."
+msgstr[0] ""
+"Cette liste compte %(counter)s élément sur son serveur ; les %(kept)s "
+"premiers ont été lus."
+msgstr[1] ""
+"Cette liste compte %(counter)s éléments sur son serveur ; les %(kept)s "
+"premiers ont été lus."
+
+#: fedi/templates/fedi/remote_list.html lists/templates/lists/detail.html
+msgid "Nothing on this list matches."
+msgstr "Rien ne correspond dans cette liste."
+
+#: fedi/templates/fedi/remote_list.html lists/templates/lists/detail.html
+msgid "Show the whole list"
+msgstr "Afficher toute la liste"
+
 #: fedi/templates/fedi/remote_profile.html moviebuff/navigation.py
 msgid "Feed"
 msgstr "Fil"
@@ -1370,6 +1479,16 @@ msgstr ""
 "Rechargez dans un instant pour voir la suite."
 
 #: fedi/templates/fedi/remote_profile.html
+msgid "Fetching this account's posts from its server. Reload in a moment."
+msgstr ""
+"Récupération des publications de ce compte depuis son serveur. Rechargez "
+"dans un instant."
+
+#: fedi/templates/fedi/remote_profile.html
+msgid "This account has no lists we can see."
+msgstr "Ce compte n'a aucune liste visible d'ici."
+
+#: fedi/templates/fedi/remote_profile.html
 #: users/templates/users/user_profile.html
 msgid "Nothing on this shelf matches."
 msgstr "Rien ne correspond sur cette étagère."
@@ -1378,12 +1497,6 @@ msgstr "Rien ne correspond sur cette étagère."
 #: users/templates/users/user_profile.html
 msgid "Show the whole shelf"
 msgstr "Afficher toute l'étagère"
-
-#: fedi/templates/fedi/remote_profile.html
-msgid "Fetching this account's posts from its server. Reload in a moment."
-msgstr ""
-"Récupération des publications de ce compte depuis son serveur. Rechargez "
-"dans un instant."
 
 #: fedi/templates/fedi/remote_profile.html
 msgid "This account has no series under way that we can see."
@@ -1473,6 +1586,14 @@ msgid "An answer can't reach more people than the post it answers."
 msgstr ""
 "Une réponse ne peut pas toucher plus de monde que la publication à laquelle "
 "elle répond."
+
+#: fedi/views.py
+msgid ""
+"Too many accounts on other servers were looked up from here. Sign in, or try "
+"again in an hour."
+msgstr ""
+"Trop de comptes d’autres serveurs ont été recherchés depuis ici. Connectez-"
+"vous, ou réessayez dans une heure."
 
 #: fedi/views.py
 #, python-format
@@ -1618,6 +1739,14 @@ msgstr ""
 "une série, ou l'inverse. Vérifiez que c'est le bon titre."
 
 #: imports/matching.py
+msgid ""
+"Only another server pairs this title with the number your list gives. Check "
+"it is the right title."
+msgstr ""
+"Seul un autre serveur associe ce titre au numéro que donne votre liste. "
+"Vérifiez que c'est le bon titre."
+
+#: imports/matching.py
 msgid "TMDB could not be reached while looking this up."
 msgstr "TMDB n'a pas répondu pendant la recherche."
 
@@ -1750,7 +1879,7 @@ msgstr "Ce serveur n'a pas pu lancer le travail. Réessayez dans un instant."
 
 #: imports/templates/imports/components/find_result_rows.html
 #: imports/templates/imports/components/half.html
-#: lists/templates/lists/components/entry_rows.html
+#: moviebuff/templates/moviebuff/components/list_entry_line.html
 #: moviebuff/templates/moviebuff/components/search_result_rows.html
 #: moviebuff/templates/moviebuff/components/search_suggestions.html
 #: moviebuff/templates/moviebuff/search_results.html
@@ -1759,7 +1888,7 @@ msgid "Series"
 msgstr "Séries"
 
 #: imports/templates/imports/components/find_result_rows.html
-#: lists/templates/lists/components/entry_rows.html
+#: moviebuff/templates/moviebuff/components/list_entry_line.html
 #: moviebuff/templates/moviebuff/components/search_result_rows.html
 #: moviebuff/templates/moviebuff/components/search_suggestions.html
 #: users/templates/users/components/poster_card_list.html
@@ -1851,15 +1980,6 @@ msgstr ""
 #: imports/templates/imports/components/settings_panel.html
 msgid "An import is waiting for you"
 msgstr "Un import vous attend"
-
-#: imports/templates/imports/components/settings_panel.html
-#: lists/templates/lists/components/list_row.html
-#: lists/templates/lists/detail.html
-#, python-format
-msgid "%(counter)s title"
-msgid_plural "%(counter)s titles"
-msgstr[0] "%(counter)s titre"
-msgstr[1] "%(counter)s titres"
 
 #: imports/templates/imports/components/settings_panel.html
 msgid "See how it is going"
@@ -2082,8 +2202,14 @@ msgid "Anyone, on your profile and wherever lists are shown."
 msgstr "Tout le monde, sur votre profil et partout où les listes apparaissent."
 
 #: lists/forms.py
-msgid "Anyone with the link and on your profile, never in discovery."
-msgstr "Quiconque a le lien, et sur votre profil, jamais dans la découverte."
+msgid ""
+"Anyone with the link or on your profile, and your followers in their feed. "
+"Kept off This server and Every server, and out of search engines. NeoDB "
+"shows it as public."
+msgstr ""
+"Quiconque a le lien ou passe par votre profil, et vos abonnés dans leur fil. "
+"Absente de « Ce serveur » et de « Tous les serveurs », et des moteurs de "
+"recherche. NeoDB l'affiche comme publique."
 
 #: lists/forms.py
 msgid "The accounts that follow you."
@@ -2104,6 +2230,14 @@ msgstr "Nom"
 #: lists/forms.py
 msgid "What it is for"
 msgstr "À quoi elle sert"
+
+#: lists/forms.py
+msgid ""
+"Changing it takes the list's post down, with its replies and reactions, and "
+"publishes it again."
+msgstr ""
+"La changer retire la publication de la liste, avec ses réponses et ses "
+"réactions, puis la publie de nouveau."
 
 #: lists/forms.py
 msgid "Put it on"
@@ -2163,19 +2297,23 @@ msgstr "Impossible de donner à @%(name)s une place sur vos listes."
 msgid "Note"
 msgstr "Note"
 
-#: lists/models.py lists/templates/lists/components/visibility.html
+#: lists/models.py
+#: moviebuff/templates/moviebuff/components/list_visibility.html
 msgid "Public"
 msgstr "Publique"
 
-#: lists/models.py lists/templates/lists/components/visibility.html
+#: lists/models.py
+#: moviebuff/templates/moviebuff/components/list_visibility.html
 msgid "Unlisted"
 msgstr "Non répertoriée"
 
-#: lists/models.py lists/templates/lists/components/visibility.html
+#: lists/models.py
+#: moviebuff/templates/moviebuff/components/list_visibility.html
 msgid "Followers only"
 msgstr "Abonnés seulement"
 
-#: lists/models.py lists/templates/lists/components/visibility.html
+#: lists/models.py
+#: moviebuff/templates/moviebuff/components/list_visibility.html
 msgid "Private"
 msgstr "Privée"
 
@@ -2210,30 +2348,20 @@ msgstr "Par @%(name)s"
 msgid "Add"
 msgstr "Ajouter"
 
-#: lists/templates/lists/components/entry_rows.html
-#, python-format
-msgid "seen %(day)s"
-msgstr "vu le %(day)s"
-
-#: lists/templates/lists/components/entry_rows.html
-#, python-format
-msgid "added by @%(name)s"
-msgstr "ajouté par @%(name)s"
-
-#: lists/templates/lists/components/entry_rows.html
+#: lists/templates/lists/components/entry_note_form.html
 msgid "Edit the note"
 msgstr "Modifier la note"
 
-#: lists/templates/lists/components/entry_rows.html
+#: lists/templates/lists/components/entry_note_form.html
 msgid "Add a note"
 msgstr "Ajouter une note"
 
-#: lists/templates/lists/components/entry_rows.html
+#: lists/templates/lists/components/entry_note_form.html
 #, python-format
 msgid "Note about %(title)s"
 msgstr "Note sur %(title)s"
 
-#: lists/templates/lists/components/entry_rows.html
+#: lists/templates/lists/components/entry_note_form.html
 msgid "Save the note"
 msgstr "Enregistrer la note"
 
@@ -2282,16 +2410,6 @@ msgid "Take it off %(name)s"
 msgstr "Retirer de %(name)s"
 
 #: lists/templates/lists/detail.html
-#: moviebuff/templates/moviebuff/components/profile_tabs.html
-msgid "Lists"
-msgstr "Listes"
-
-#: lists/templates/lists/detail.html
-#, python-format
-msgid "By <a href=\"%(url)s\">@%(name)s</a>"
-msgstr "Par <a href=\"%(url)s\">@%(name)s</a>"
-
-#: lists/templates/lists/detail.html
 #, python-format
 msgid "Shared with %(counter)s account"
 msgid_plural "Shared with %(counter)s accounts"
@@ -2331,14 +2449,6 @@ msgstr "Supprimer"
 #: lists/templates/lists/detail.html
 msgid "Leave this list"
 msgstr "Quitter cette liste"
-
-#: lists/templates/lists/detail.html
-msgid "Nothing on this list matches."
-msgstr "Rien ne correspond dans cette liste."
-
-#: lists/templates/lists/detail.html
-msgid "Show the whole list"
-msgstr "Afficher toute la liste"
 
 #: lists/templates/lists/detail.html
 msgid "Nothing on this list yet."
@@ -2407,6 +2517,10 @@ msgid "Nobody yet."
 msgstr "Personne pour l’instant."
 
 #: lists/views.py
+msgid "That list was deleted in the meantime."
+msgstr "Cette liste a été supprimée entre-temps."
+
+#: lists/views.py
 msgid "List saved."
 msgstr "Liste enregistrée."
 
@@ -2443,6 +2557,10 @@ msgstr "@%(name)s retiré."
 #, python-format
 msgid "“%(title)s” taken off the list."
 msgstr "« %(title)s » retiré de la liste."
+
+#: lists/views.py
+msgid "That title was taken off the list in the meantime."
+msgstr "Ce titre a été retiré de la liste entre-temps."
 
 #: lists/views.py
 #, python-format
@@ -2906,6 +3024,16 @@ msgstr "Installer l'application"
 msgid "Language"
 msgstr "Langue"
 
+#: moviebuff/templates/moviebuff/components/list_entry_line.html
+#, python-format
+msgid "seen %(day)s"
+msgstr "vu le %(day)s"
+
+#: moviebuff/templates/moviebuff/components/list_entry_line.html
+#, python-format
+msgid "added by @%(name)s"
+msgstr "ajouté par @%(name)s"
+
 #: moviebuff/templates/moviebuff/components/log_history.html
 msgid "History"
 msgstr "Historique"
@@ -3223,6 +3351,10 @@ msgstr "<a href=\"%(url)s\">%(name)s</a> a partagé"
 msgid "watched %(day)s"
 msgstr "vu le %(day)s"
 
+#: moviebuff/templates/moviebuff/partials/activity_list.html
+msgid "Still reading this list from its server."
+msgstr "Cette liste est encore en cours de lecture depuis son serveur."
+
 #: moviebuff/templates/moviebuff/partials/activity_menu.html
 msgctxt "post menu"
 msgid "More"
@@ -3240,6 +3372,10 @@ msgstr "Lien copié"
 #: moviebuff/templates/moviebuff/partials/activity_menu.html
 msgid "Copy link"
 msgstr "Copier le lien"
+
+#: moviebuff/templates/moviebuff/partials/activity_menu.html
+msgid "Open the list"
+msgstr "Ouvrir la liste"
 
 #: moviebuff/templates/moviebuff/partials/activity_replies.html
 msgid ""
@@ -3352,6 +3488,11 @@ msgctxt "what somebody did"
 msgid "gave up on a series"
 msgstr "a abandonné une série"
 
+#: moviebuff/templates/moviebuff/partials/activity_verb.html
+msgctxt "what somebody did"
+msgid "created a list"
+msgstr "a créé une liste"
+
 #: moviebuff/templates/moviebuff/partials/page_sentinel.html
 msgid "Could not load the rest of the list."
 msgstr "Impossible de charger la suite de la liste."
@@ -3387,6 +3528,10 @@ msgstr "Spoiler — vous en êtes à %(at)s"
 #, python-format
 msgid "Spoiler — you have seen up to season %(season)s"
 msgstr "Spoiler — vous avez vu jusqu'à la saison %(season)s"
+
+#: moviebuff/templates/moviebuff/partials/spoiler_summary.html
+msgid "This post may give something away"
+msgstr "Ce message en dit peut-être trop"
 
 #: moviebuff/templates/moviebuff/partials/spoiler_summary.html
 msgid "Spoiler — you have not started this series"
@@ -4893,6 +5038,15 @@ msgstr "Mes notes et mes critiques"
 
 #: users/templates/users/settings.html
 msgid ""
+"Your lists go by their own visibility: a public, unlisted or followers-only "
+"list is sent to your followers' servers; a private one stays here."
+msgstr ""
+"Vos listes suivent leur propre visibilité : une liste publique, non "
+"répertoriée ou réservée aux abonnés est envoyée aux serveurs de vos "
+"abonnés ; une liste privée reste ici."
+
+#: users/templates/users/settings.html
+msgid ""
 "What you switch on above leaves this server, and cannot be taken back from "
 "the servers that received it."
 msgstr ""
@@ -5035,6 +5189,11 @@ msgstr ""
 #: users/views.py
 msgid "Activity deleted and federated."
 msgstr "Activité supprimée, et la suppression a été fédérée."
+
+#: users/views.py
+msgid "This post is a list's: delete the list to take it down."
+msgstr ""
+"Cette publication est celle d'une liste : supprimez la liste pour la retirer."
 
 #: users/views.py
 msgid "Activity deleted."

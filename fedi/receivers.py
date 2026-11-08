@@ -1,10 +1,21 @@
 """What has to follow a write in ``fedi`` without the writer knowing of it."""
 
 from django.db import transaction
-from django.db.models.signals import post_save
+from django.db.models.signals import post_save, pre_delete
 from django.dispatch import receiver
 
-from .models import FediRemoteActor, FediReply, domain_block_of, forget_domain_blocks, kept_servers
+from movies.models import Movie
+from tv.models import TvShow
+
+from .models import (
+    FediRemoteActor,
+    FediRemoteList,
+    FediReply,
+    domain_block_of,
+    forget_domain_blocks,
+    kept_servers,
+)
+from .services.remote_lists import schedule_reads
 
 
 def _first_seen(server: str) -> None:
@@ -27,3 +38,15 @@ def _account_held(sender, instance, created, **kwargs):
 def _answer_held(sender, instance, created, **kwargs):
     if created:
         _first_seen(instance.author_server)
+
+
+# A peer's title that named the work is pending again once it is gone, and
+# nothing else would have its list read: the list itself did not change.
+@receiver(pre_delete, sender=Movie)
+def _film_leaves_peers_lists(sender, instance, **kwargs):
+    schedule_reads(FediRemoteList.objects.filter(items__movie=instance))
+
+
+@receiver(pre_delete, sender=TvShow)
+def _series_leaves_peers_lists(sender, instance, **kwargs):
+    schedule_reads(FediRemoteList.objects.filter(items__show=instance))

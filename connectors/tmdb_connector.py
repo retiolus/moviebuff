@@ -1,3 +1,6 @@
+import functools
+
+import requests
 import tmdbsimple as tmdb
 
 # TMDB is a third party on the far side of the internet, and a request that never
@@ -6,8 +9,72 @@ CONNECT_TIMEOUT = 3.05
 READ_TIMEOUT = 10
 
 
+class TmdbUnavailable(Exception):
+    """TMDB could not say whether it knows a title: unreachable, failing, or refusing us.
+
+    Not an answer about the title, so whoever asked keeps the question open
+    rather than recording that the title is unknown.
+    """
+
+
+def knows_no_such_title(error: Exception) -> bool:
+    """Whether a failed read is TMDB answering that it holds no such thing."""
+    response = getattr(error, "response", None)
+    return response is not None and response.status_code == 404
+
+
+def why_tmdb_failed(error: Exception) -> str:
+    """Say what went wrong in words that quote nothing a ``requests`` error holds."""
+    response = getattr(error, "response", None)
+    return f"HTTP {response.status_code}" if response is not None else type(error).__name__
+
+
+def _forget_the_key(error: requests.RequestException) -> None:
+    """Leave nothing of a TMDB request's address on the error it raised.
+
+    tmdbsimple sends the key in the query string. ``requests`` quotes the address
+    in its text, keeps it on the request and the response, and chains what urllib3
+    said about it; past here, an error is logged, retried by Celery, stored on an
+    import job and shown to a member. The class and the status stay: they are
+    what a caller decides by.
+    """
+    status = error.response.status_code if error.response is not None else None
+    error.args = (f"TMDB: {why_tmdb_failed(error)}",)
+    error.__cause__ = None
+    error.__context__ = None
+    error.request = None
+    if status:
+        error.response = requests.Response()
+        error.response.status_code = status
+
+
+def _keeps_its_key(cls):
+    """Guard every read of ``cls``, so a read added later cannot be the one that leaks."""
+
+    def guarded(read):
+        @functools.wraps(read)
+        def call(self, *args, **kwargs):
+            try:
+                return read(self, *args, **kwargs)
+            except requests.RequestException as error:
+                _forget_the_key(error)
+                if self.raises_unavailable and not knows_no_such_title(error):
+                    raise TmdbUnavailable(why_tmdb_failed(error)) from None
+                raise
+
+        return call
+
+    for name, read in list(vars(cls).items()):
+        if not name.startswith("_") and callable(read):
+            setattr(cls, name, guarded(read))
+    return cls
+
+
+@_keeps_its_key
 class TMDbConnector:
-    def __init__(self, api_key):
+    def __init__(self, api_key, *, raises_unavailable=False):
+        """``raises_unavailable`` tells a TMDB that could not answer from one that said no."""
+        self.raises_unavailable = raises_unavailable
         tmdb.API_KEY = api_key
         tmdb.REQUESTS_TIMEOUT = (CONNECT_TIMEOUT, READ_TIMEOUT)
 
@@ -29,6 +96,12 @@ class TMDbConnector:
         if append:
             return movie.info(append_to_response=append)
         return movie.info()
+
+    def find_movie_by_imdb(self, imdb_id):
+        """Return the TMDB number of the film IMDb numbers ``imdb_id``, or ``None``."""
+        found = tmdb.Find(imdb_id).info(external_source="imdb_id")
+        films = found.get("movie_results") or []
+        return films[0].get("id") if films else None
 
     def search_tv(self, query, year=None):
         search = tmdb.Search()
