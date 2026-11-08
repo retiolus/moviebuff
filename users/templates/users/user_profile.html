@@ -22,7 +22,7 @@ opened in place replaces the panel and leaves this head as it was.{% endcomment 
   {% if profile_user.userprofile.avatar_url %}
   <img class="rounded-circle app-avatar" src="{{ profile_user.userprofile.avatar_url }}" alt="" width="64" height="64">
   {% else %}
-  <i class="bi bi-person-circle text-body-secondary" style="font-size:4rem;line-height:1" aria-hidden="true"></i>
+  <i class="bi bi-person-circle text-body-secondary app-avatar-blank-lg" aria-hidden="true"></i>
   {% endif %}
   <div class="me-auto min-w-0">
     {% comment %}The name a member chose leads, and the handle stays under it:
@@ -48,7 +48,7 @@ opened in place replaces the panel and leaves this head as it was.{% endcomment 
 {% if profile_user.userprofile.summary or profile_user.userprofile.website %}
 <div class="mb-3">
   {% if profile_user.userprofile.summary %}
-  <p class="mb-1" style="white-space:pre-line">{{ profile_user.userprofile.summary }}</p>
+  <p class="mb-1 text-pre-line">{{ profile_user.userprofile.summary }}</p>
   {% endif %}
   {% if profile_user.userprofile.website %}
   {# rel=me is what lets the site at the other end vouch for this one. #}

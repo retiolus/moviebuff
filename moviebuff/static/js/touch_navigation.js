@@ -208,6 +208,10 @@
         if (HTMLScriptElement.supports && HTMLScriptElement.supports('speculationrules')) {
             hint = document.createElement('script');
             hint.type = 'speculationrules';
+            /* An inline script to the page's Content-Security-Policy, refused
+               without the nonce its own head scripts carry. */
+            var nonced = document.querySelector('script[nonce]');
+            hint.nonce = nonced ? nonced.nonce : '';
             hint.textContent = JSON.stringify({ prefetch: [{ urls: [href] }] });
         } else {
             hint = document.createElement('link');

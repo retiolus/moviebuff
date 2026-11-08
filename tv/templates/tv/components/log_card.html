@@ -153,10 +153,8 @@ flags `_retract_flags` works out: `watchlist_asks`, `progress_asks`,
             <span class="text-secondary">{% translate "Progress" %}</span>
             <span>{% blocktranslate %}{{ progress_watched }} of {{ progress_total }} episodes{% endblocktranslate %}</span>
           </div>
-          <div class="progress" role="progressbar" aria-label="{% translate 'Episodes watched' %}"
-               aria-valuenow="{{ progress_watched }}" aria-valuemin="0" aria-valuemax="{{ progress_total }}">
-            <div class="progress-bar" style="width: {% widthratio progress_watched progress_total 100 %}%"></div>
-          </div>
+          <progress class="progress tv-progress" value="{{ progress_watched }}" max="{{ progress_total }}"
+                    aria-label="{% translate 'Episodes watched' %}"></progress>
         </div>
       {% endif %}
 

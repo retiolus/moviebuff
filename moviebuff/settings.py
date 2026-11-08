@@ -165,6 +165,8 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    # Ahead of everything that can answer with a page, so none goes out without it.
+    "moviebuff.middleware.ContentSecurityPolicyMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     # Between the session and CommonMiddleware, as the locale docs require: what
     # comes after it — CommonMiddleware's redirects included — already runs under
@@ -204,6 +206,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "moviebuff.context_processors.navigation",
+                "moviebuff.context_processors.csp_nonce",
             ],
         },
     },
@@ -356,6 +359,9 @@ FRONTEND_ASSETS = {
 
 AUTO_FETCH_ASSETS = env.bool("AUTO_FETCH_ASSETS", default=True)
 LOG_REQUESTS = env.bool("LOG_REQUESTS", default=False)
+# The page policy, only reported in the browser's console rather than enforced:
+# for trying it on a server whose templates or proxy add something it refuses.
+CSP_REPORT_ONLY = env.bool("CSP_REPORT_ONLY", default=False)
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/3.2/ref/settings/#default-auto-field

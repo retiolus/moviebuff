@@ -10,6 +10,11 @@ and without it the page stays light.{% endcomment %}{% with appearance=user.user
     <title>{% block page_title %}{% endblock %}{% block title_suffix %} · MovieBuff{% endblock %}</title>
     {% block seo_metadata %}{% endblock %}
     {% pwa_head user.userprofile.appearance|default:"auto" %}
+    {% comment %}Both would otherwise run into the page's Content-Security-Policy:
+    htmx evaluates handlers written in attributes and filters in a trigger with
+    Function, and writes its indicator styles, which nothing here uses, into an
+    inline style element.{% endcomment %}
+    <meta name="htmx-config" content='{"allowEval": false, "includeIndicatorStyles": false}'>
     <link href="{% static 'vendor/bootstrap/bootstrap.min.css' %}" rel="stylesheet">
     <link href="{% static 'vendor/bootstrap-icons/bootstrap-icons.css' %}" rel="stylesheet">
     <link href="{% static 'css/themes/moviebuff.css' %}" rel="stylesheet">
@@ -18,14 +23,14 @@ and without it the page stays light.{% endcomment %}{% with appearance=user.user
     {% comment %}Said here and not once the page has been drawn: what this hides
     is a control that would otherwise appear and be taken away again in front of
     the reader.{% endcomment %}
-    <script>document.documentElement.setAttribute('data-scripted', '');</script>
+    <script nonce="{{ csp_nonce }}">document.documentElement.setAttribute('data-scripted', '');</script>
     {% comment %}Before the body is drawn, or a dark reader sees the page flash
     white first. The bar colour the browser paints around the page is read back
     from the theme, so it changes with the scheme and with the theme itself.
     The manifest is swapped too: an installed app takes the colour of the strip
     under the page from it, the next time Chrome compares it with its own copy.
     {% endcomment %}
-    <script>
+    <script nonce="{{ csp_nonce }}">
         (function (root) {
             var dark = window.matchMedia('(prefers-color-scheme: dark)');
             var bar = document.querySelector('meta[name="theme-color"]');
@@ -50,7 +55,7 @@ and without it the page stays light.{% endcomment %}{% with appearance=user.user
     the last one opened it (js/touch_navigation.js). Here because the browser
     asks before drawing, and a deferred script is not there yet to answer.
     {% endcomment %}
-    <script>
+    <script nonce="{{ csp_nonce }}">
         window.addEventListener('pagereveal', function (event) {
             var swipe = null;
             try {
@@ -108,7 +113,7 @@ and without it the page stays light.{% endcomment %}{% with appearance=user.user
     {% block badge_poll %}
     <span class="visually-hidden" aria-hidden="true"
           hx-get="{% url 'notification_count' %}"
-          hx-trigger="every 45s [document.visibilityState === 'visible']"
+          hx-trigger="every 45s" data-poll="visible"
           hx-swap="none"></span>
     {% endblock %}
     {% endif %}
@@ -142,12 +147,7 @@ and without it the page stays light.{% endcomment %}{% with appearance=user.user
     <script src="{% static 'js/byline_fit.js' %}" defer></script>
     <script src="{% static 'js/post_menu.js' %}" defer></script>
     <script src="{% static 'js/touch_navigation.js' %}" defer></script>
-    <script>
-        document.querySelectorAll('.toast').forEach(toastEl => {
-            const t = new bootstrap.Toast(toastEl);
-            t.show();
-        });
-    </script>
+    <script src="{% static 'js/declared_behaviour.js' %}" defer></script>
     {% block scripts %}{% endblock %}
     {% push_script %}
     {% pwa_prompts %}

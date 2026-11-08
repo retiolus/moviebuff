@@ -139,7 +139,7 @@ class OfflinePageTests(SimpleTestCase):
         response = self.client.get(reverse("offline"))
         self.assertEqual(response.status_code, 200)
         body = response.content.decode()
-        self.assertIn("<style>", body)
+        self.assertIn("<style nonce=", body)
         # It must not depend on the shell it replaces.
         self.assertNotIn("bootstrap.min.css", body)
 

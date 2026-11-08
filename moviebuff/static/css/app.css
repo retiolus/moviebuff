@@ -1286,6 +1286,14 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
 
 .app-avatar { object-fit: cover; }
 
+/* The icon standing in for an account with no picture, at the picture's size. */
+.app-avatar-blank-lg { font-size: 4rem; line-height: 1; }
+.app-avatar-blank-md { font-size: 3rem; line-height: 1; }
+
+.app-narrow { max-width: 42rem; }
+
+.text-pre-line { white-space: pre-line; }
+
 /* Hidden until a keyboard reaches it, and then over everything, including the
    fixed bar it is offering to skip. */
 .app-skip-link {

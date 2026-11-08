@@ -336,6 +336,21 @@ themselves, which is to say a budget refills early. Raise the ceiling, or give
 the production cache the Redis already running for Celery, if the instance is
 busy enough to reach it.
 
+**Every page carries a Content-Security-Policy**, sent by the application with a
+nonce drawn for each request; JSON and ActivityPub answers go without. A script or
+a style runs only if the server wrote it into the page with that nonce, so an
+inline handler, a `javascript:` address or a script slipped into a peer's post or a
+profile runs nothing. Images may come from any `https` host — TMDB's posters,
+peers' avatars — and from `data:`; scripts, styles, fonts, requests, the service
+worker, the manifest and form targets from this origin only, and no page may be
+framed. Two consequences for the proxy: it must not add a `Content-Security-Policy`
+of its own, since a browser enforces both and the stricter one refuses the nonced
+scripts, and nothing it injects into pages — an analytics snippet, say — will run.
+`CSP_REPORT_ONLY=True` sends the same policy as
+`Content-Security-Policy-Report-Only`: nothing is refused, and what would have been
+is reported in the browser's console, for trying a server whose proxy or templates
+add something. Nothing collects those reports server-side.
+
 ## 5. Checks
 
 ```bash

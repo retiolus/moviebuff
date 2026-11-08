@@ -213,3 +213,24 @@
     background: var(--mb-surface-hover);
 }
 
+
+/* A native bar dressed as Bootstrap's: its value is its fill, so no width has to
+   be written into the page, where the Content-Security-Policy refuses it. */
+.tv-progress {
+    display: block;
+    width: 100%;
+    border: 0;
+    appearance: none;
+}
+
+.tv-progress::-webkit-progress-bar {
+    background-color: var(--bs-progress-bg);
+}
+
+.tv-progress::-webkit-progress-value {
+    background-color: var(--bs-progress-bar-bg);
+}
+
+.tv-progress::-moz-progress-bar {
+    background-color: var(--bs-progress-bar-bg);
+}

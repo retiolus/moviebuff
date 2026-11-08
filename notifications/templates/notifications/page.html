@@ -46,7 +46,7 @@ page that polls twice. In the panel, so that a filter opened in place brings the
 poll that asks after it.{% endcomment %}
 <span class="visually-hidden" aria-hidden="true"
       hx-get="{% url 'notification_count' %}?on=list&amp;kind={{ chosen }}"
-      hx-trigger="every 45s [document.visibilityState === 'visible']"
+      hx-trigger="every 45s" data-poll="visible"
       hx-swap="none"></span>
 
 {% if not lines %}

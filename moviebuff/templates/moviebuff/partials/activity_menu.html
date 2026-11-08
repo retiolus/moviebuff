@@ -87,12 +87,11 @@ because the control it hangs from is the last thing on a card.
             </a>
         {% elif delete_url and delete_value or delete_url and delete_by_address %}
             <div class="dropdown-divider"></div>
-            <form method="post" action="{{ delete_url }}">
+            <form method="post" action="{{ delete_url }}" data-confirm="{{ confirm }}">
                 {% csrf_token %}
                 {% if delete_value %}<input type="hidden" name="{{ delete_field }}" value="{{ delete_value }}">{% endif %}
                 {% if here %}<input type="hidden" name="next" value="{{ here }}">{% endif %}
-                {# An apostrophe is ordinary in French and would close the JS string. #}
-                <button type="submit" class="dropdown-item text-danger" onclick="return confirm('{{ confirm|escapejs }}');">
+                <button type="submit" class="dropdown-item text-danger">
                     <i class="bi bi-trash" aria-hidden="true"></i> {% translate "Delete" %}
                 </button>
             </form>

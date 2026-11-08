@@ -165,8 +165,8 @@ class ReadingByASignedGetTests(TestCase):
         refused = self.get(self.note_path(self.kept), CAROL)
 
         self.assertEqual(refused.status_code, 404)
-        # The same page, bar the token every page draws afresh.
-        token = re.compile(rb'value="[^"]*"')
+        # The same page, bar the token and the nonce every page draws afresh.
+        token = re.compile(rb'(value|nonce)="[^"]*"')
         self.assertEqual(token.sub(b"", refused.content), token.sub(b"", unknown.content))
 
     def test_a_note_s_collections_open_as_far_as_the_note(self):

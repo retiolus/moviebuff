@@ -43,7 +43,7 @@
       </a>
       {% translate "Delete this list? The movies and series stay on the site." as confirm_delete %}
       <form method="post" action="{% url 'list_delete' lst.pk %}"
-            onsubmit="return confirm('{{ confirm_delete|escapejs }}');">
+            data-confirm="{{ confirm_delete }}">
         {% csrf_token %}
         <button type="submit" class="btn btn-sm btn-outline-danger">
           <i class="bi bi-trash me-1" aria-hidden="true"></i>{% translate "Delete" %}

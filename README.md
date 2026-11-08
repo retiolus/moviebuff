@@ -305,7 +305,9 @@ The wire format, the verbs and the identity rules are in
 
 Django 5.2 on Python 3.11 or later, server-rendered templates with a little HTMX,
 PostgreSQL, and a Celery worker on Redis for everything that leaves the machine.
-TMDB is the only catalogue source.
+TMDB is the only catalogue source. Every page is sent a Content-Security-Policy
+keyed to a nonce of its own, so a script the server did not write into the page
+does not run ([docs/deployment.md](docs/deployment.md), §4).
 
 ## Documentation
 

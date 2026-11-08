@@ -22,7 +22,7 @@ opposite orders, with the counts on this page only.
     {% if avatar_link %}
     <img src="{{ avatar_link }}" alt="" class="rounded-circle app-avatar" width="64" height="64">
     {% else %}
-    <i class="bi bi-person-circle text-body-secondary" style="font-size:4rem;line-height:1" aria-hidden="true"></i>
+    <i class="bi bi-person-circle text-body-secondary app-avatar-blank-lg" aria-hidden="true"></i>
     {% endif %}
     <div class="me-auto min-w-0">
       <h1 class="h3 mb-1">{{ remote_actor.display_name|default:remote_actor.username }}</h1>

@@ -245,13 +245,13 @@ which a member with a mistyped address cannot answer from their own shelves.
 <div class="d-flex flex-wrap gap-2 border-top pt-3 mt-4">
   {% translate "Change the address? Your server stops being heard until you have given it the new one." as confirm_regenerate %}
   <form method="post" action="{% url 'connection_regenerate' row.connection.pk %}"
-        onsubmit="return confirm('{{ confirm_regenerate|escapejs }}');">
+        data-confirm="{{ confirm_regenerate }}">
     {% csrf_token %}
     <button type="submit" class="btn btn-outline-secondary btn-sm">{% translate "Change the address" %}</button>
   </form>
   {% translate "Disconnect this media server? What it already wrote here stays." as confirm_delete %}
   <form method="post" action="{% url 'connection_delete' row.connection.pk %}"
-        onsubmit="return confirm('{{ confirm_delete|escapejs }}');">
+        data-confirm="{{ confirm_delete }}">
     {% csrf_token %}
     <button type="submit" class="btn btn-outline-danger btn-sm">{% translate "Disconnect" %}</button>
   </form>
