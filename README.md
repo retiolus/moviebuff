@@ -391,6 +391,11 @@ Development happens on [Codeberg](https://codeberg.org/retiolus/moviebuff) —
 issues and patches there. The codebase, its comments and the source strings are
 English; other languages live in `locale/`.
 
+The tests and a development server run on PostgreSQL, as production does:
+`make db` starts the one `env/.env.dev` names, in Docker and reachable from this
+machine only, and `make test` runs the suite against it (`make test TESTS=fedi`
+for one app).
+
 ## License
 
 GNU General Public License v3 — see [LICENSE](LICENSE).
