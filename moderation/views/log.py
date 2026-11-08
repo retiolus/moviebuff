@@ -1,9 +1,14 @@
 """The moderation log: who did what, newest first."""
 
+from django.utils import timezone
+from django.utils.dateparse import parse_datetime
+from django.utils.formats import date_format
 from django.utils.translation import gettext as _
+from django.utils.translation import ngettext
 
 from fedi.models import FediDomainBlock, ReportCategory, ReportOutcome
 from moviebuff.pagination import page_of, paged_render
+from users.models import RegistrationMode
 
 from ..access import can, staff_required
 from ..forms import InstanceForm
@@ -18,6 +23,8 @@ ABOUT_A_MEMBER = {
     ModerationAction.Kind.ROLE_GRANTED,
     ModerationAction.Kind.ROLE_REVOKED,
     ModerationAction.Kind.TWO_FACTOR_OFF,
+    ModerationAction.Kind.SIGN_UP_ACCEPTED,
+    ModerationAction.Kind.INVITE_REVOKED,
 }
 
 
@@ -78,6 +85,12 @@ def _changes(line: ModerationAction) -> list[str]:
             said.append(_("Rules cited changed"))
     elif line.kind in (ModerationAction.Kind.DOMAIN_BLOCKED, ModerationAction.Kind.DOMAIN_CHANGED):
         said.extend(_block_changes(data))
+    elif line.kind == ModerationAction.Kind.INVITE_REVOKED and data.get("why") == "role":
+        said.append(_("Its maker may no longer invite"))
+    elif line.kind == ModerationAction.Kind.SIGN_UP_SETTINGS_CHANGED:
+        said.extend(_sign_up_changes(data))
+    elif line.kind == ModerationAction.Kind.INVITE_CREATED:
+        said.extend(_invite_terms(data))
     elif line.kind == ModerationAction.Kind.INSTANCE_CHANGED and data.get("fields"):
         labels = InstanceForm.base_fields
         said.append(
@@ -87,6 +100,43 @@ def _changes(line: ModerationAction) -> list[str]:
                     str(labels[name].label) if name in labels else name for name in data["fields"]
                 )
             }
+        )
+    return said
+
+
+def _sign_up_changes(data: dict) -> list[str]:
+    modes = dict(RegistrationMode.choices)
+    default = _("as the server's configuration says")
+    said = []
+    if isinstance(data.get("mode"), list):
+        old, new = (modes.get(side, default) if side else default for side in data["mode"])
+        said.append(_("Who can sign up: %(old)s → %(new)s") % {"old": old, "new": new})
+    required = data.get("reason_required")
+    if isinstance(required, list):
+        said.append(
+            _("Applicants must say why they want to join")
+            if required[1]
+            else _("Applicants may leave out why they want to join")
+        )
+    if "closed_message" in data:
+        said.append(_("Message while sign-ups are closed changed"))
+    return said
+
+
+def _invite_terms(data: dict) -> list[str]:
+    said = []
+    if data.get("expires_at"):
+        when = parse_datetime(data["expires_at"])
+        if when is not None:
+            said.append(
+                _("Until %(when)s")
+                % {"when": date_format(timezone.localtime(when), "DATETIME_FORMAT")}
+            )
+    if data.get("max_uses"):
+        count = data["max_uses"]
+        said.append(
+            ngettext("At most %(count)d account", "At most %(count)d accounts", count)
+            % {"count": count}
         )
     return said
 

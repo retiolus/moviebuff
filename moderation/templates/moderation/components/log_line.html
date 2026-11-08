@@ -61,6 +61,22 @@ its target is gone; once its retention has passed it has neither, and says so.{%
         {% blocktranslate trimmed %}<strong>{{ by }}</strong> stopped deliveries to <strong>{{ target }}</strong>.{% endblocktranslate %}
     {% elif line.kind == "server.delivery_restarted" %}
         {% blocktranslate trimmed %}<strong>{{ by }}</strong> restarted deliveries to <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "sign_up.accepted" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> accepted the sign-up of <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "sign_up.refused" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> turned down the sign-up of <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "sign_up.dropped" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> deleted the sign-up of <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "sign_up.settings_changed" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> changed how people sign up.{% endblocktranslate %}
+    {% elif line.kind == "sign_up.email_domain_blocked" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> refused sign-ups from the e-mail provider <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "sign_up.email_domain_unblocked" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> took sign-ups from the e-mail provider <strong>{{ target }}</strong> again.{% endblocktranslate %}
+    {% elif line.kind == "invite.created" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> made an invitation.{% endblocktranslate %}
+    {% elif line.kind == "invite.revoked" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> withdrew an invitation made by <strong>{{ target }}</strong>.{% endblocktranslate %}
     {% elif line.kind == "report.forwarded" %}
         {% blocktranslate trimmed %}<strong>{{ by }}</strong> sent a report on <strong>{{ target }}</strong> on to its server.{% endblocktranslate %}
     {% endif %}

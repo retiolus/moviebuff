@@ -1,15 +1,13 @@
-from django.contrib import admin, messages
+from django.contrib import admin
 from django.contrib.admin.utils import unquote
 from django.contrib.auth import admin as auth_admin
 from django.contrib.auth import get_user_model
 from django.shortcuts import redirect
-from django.utils.translation import gettext_lazy as _
-from django.utils.translation import ngettext
 from django_otp.plugins.otp_static.models import StaticDevice
 from django_otp.plugins.otp_totp.models import TOTPDevice
 
 from .models import SignUpRequest, UserProfile
-from .services import NameTaken, accept, erase_account, turn_down
+from .services import erase_account
 
 
 @admin.register(UserProfile)
@@ -31,54 +29,35 @@ class UserProfileAdmin(admin.ModelAdmin):
     )
 
 
-@admin.action(description=_("Accept"), permissions=["change"])
-def accept_sign_ups(modeladmin, request, queryset):
-    made = 0
-    for asked in queryset:
-        try:
-            member = accept(asked)
-        except NameTaken:
-            modeladmin.message_user(
-                request,
-                _("%(name)s is taken now: that request was left as it is.") % {"name": asked},
-                level=messages.WARNING,
-            )
-            continue
-        made += member is not None
-    modeladmin.message_user(
-        request,
-        ngettext("%(count)d account made.", "%(count)d accounts made.", made) % {"count": made},
-    )
-
-
-@admin.action(description=_("Turn down"), permissions=["delete"])
-def turn_down_sign_ups(modeladmin, request, queryset):
-    count = 0
-    for asked in queryset:
-        turn_down(asked)
-        count += 1
-    modeladmin.message_user(
-        request,
-        ngettext("%(count)d request turned down.", "%(count)d requests turned down.", count)
-        % {"count": count},
-    )
-
-
 @admin.register(SignUpRequest)
 class SignUpRequestAdmin(admin.ModelAdmin):
-    """Sign-ups waiting for a moderator, on a server that approves them.
+    """Sign-ups, to read: they are answered at /moderation/sign-ups/, and logged there.
 
-    Answered only by the two actions: an account is made by accepting, never
-    typed in here, and the password is nobody's to read.
+    The password is nobody's to read, and a link's secret is never kept.
     """
 
-    list_display = ("username", "email", "note", "created_at")
+    list_display = ("username", "email", "note", "created_at", "refused_at")
     search_fields = ("username", "email", "note")
-    readonly_fields = ("username", "email", "note", "created_at")
-    exclude = ("password",)
-    actions = [accept_sign_ups, turn_down_sign_ups]
+    fields = (
+        "username",
+        "email",
+        "note",
+        "language",
+        "needs_approval",
+        "email_confirmed_at",
+        "refused_at",
+        "refusal_reason",
+        "created_at",
+    )
+    readonly_fields = fields
 
     def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
         return False
 
 

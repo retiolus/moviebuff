@@ -30,7 +30,7 @@ from fedi.utils import absolute_url, normalize_ap_id
 from fedi.utils_remote import address_spellings, is_local_iri, peer_link
 from lists.models import List
 from moviebuff.mail import can_send
-from users.models import SignUpRequest
+from users.selectors_sign_ups import waiting_for_moderators
 
 from .access import capabilities_of
 from .models import (
@@ -58,7 +58,7 @@ def waiting_for(user) -> list[dict]:
             {"key": "reports", "count": FediReport.objects.filter(resolved_at__isnull=True).count()}
         )
     if Capability.MANAGE_SIGN_UPS in held:
-        waiting.append({"key": "sign_ups", "count": SignUpRequest.objects.count()})
+        waiting.append({"key": "sign_ups", "count": waiting_for_moderators().count()})
     return waiting
 
 
@@ -67,6 +67,9 @@ LOG_GROUPS = {
     "roles": [kind for kind in ModerationAction.Kind.values if kind.startswith("role.")],
     "accounts": [kind for kind in ModerationAction.Kind.values if kind.startswith("account.")],
     "reports": [kind for kind in ModerationAction.Kind.values if kind.startswith("report.")],
+    "sign_ups": [
+        kind for kind in ModerationAction.Kind.values if kind.startswith(("sign_up.", "invite."))
+    ],
     "servers": [
         kind for kind in ModerationAction.Kind.values if kind.startswith(("domain.", "server."))
     ],

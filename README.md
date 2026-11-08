@@ -189,19 +189,43 @@ ordinary post — it travels, and it stays yours.
   and touching the lit entry of the bottom bar scrolls back to the top. Pages
   and tabs slide or fade on a touch screen only; with a mouse they open at once.
 - **English and French**, chosen per account.
-- **Sign-ups the server chooses.** `REGISTRATION_MODE` is `open`, `approval`
-  (the default: an applicant says why they want to join, and the account is made
-  only when a moderator accepts it in Django admin › Sign-up requests) or
-  `closed`; NodeInfo's `openRegistrations` says the same. Signing up shows the
-  rules and asks to agree to them and to the terms, keeping when it was done;
-  names that would pass for the server or its staff (`admin`, `support`…) are
-  refused. One address sends five
-  sign-ups an hour at most (see `TRUSTED_PROXIES` in
-  [docs/deployment.md](docs/deployment.md), or every visitor is one address), and
-  a request nobody answers is dropped after thirty days, its name free again.
+- **Sign-ups the server chooses.** The staff set the mode under `/moderation/`
+  › Settings: `open`, `approval` (an applicant says why they want to join — the
+  staff may require it — and the account is made only when a moderator accepts
+  it under `/moderation/` › Sign-ups) or `closed`, with a message of their own on
+  the sign-up page. Until they do, `REGISTRATION_MODE` from the environment
+  decides, `approval` by default; nothing switches it on its own. NodeInfo's
+  `openRegistrations` follows the mode. On a server that sends e-mail, the
+  applicant first confirms their address through a link that works for a day,
+  sent again on demand; one address is sent three links an hour and ten a day
+  at most, however many sign-ups name it. A request whose link ran out no longer
+  holds its name and is deleted within the hour. A request that needed no
+  moderator still needs none at confirmation only if its invitation stands, or
+  sign-ups are still open, and its provider was not blocked meanwhile; otherwise
+  it waits for a moderator. Without e-mail, nothing is asked and nothing is held
+  up. A moderator accepts or turns down each request, or many at once, with a
+  reason for whoever is turned down: the applicant is written to, and told again
+  at the sign-in page for thirty days by giving their password, during which the
+  name stays held. A moderator may also delete a request in any state, writing
+  to nobody. A request nobody answers is dropped after thirty days, its name
+  free again. Signing up shows the rules and asks to agree
+  to them and to the terms, keeping when it was done; names that would pass for
+  the server or its staff (`admin`, `support`…) are refused, and so are
+  addresses from an e-mail provider the moderators blocked, with the domains
+  under it. One address sends five sign-ups an hour at most (see
+  `TRUSTED_PROXIES` in [docs/deployment.md](docs/deployment.md), or every
+  visitor is one address).
+- **Invitations.** Whoever holds a role with "Invite people" makes links at
+  `/moderation/invites/` that last from half an hour to forever and make from
+  one account to any number, at `/invite/<code>/`. An invitation makes the
+  account without a moderator, whatever the mode, closed included, and the
+  account keeps who invited it. Whoever answers sign-ups sees every invitation
+  and may withdraw any; an inviter withdraws their own. An inviter's open
+  invitations are withdrawn when a change of role takes the right to invite from
+  them, and deleted with their account.
 - **A moderation area with roles.** `/moderation/` opens for the staff only —
   anyone else is answered `404` there — on what is waiting (open reports,
-  sign-up requests), the moderation log and the roles. Roles are Mastodon's:
+  sign-up requests to answer), the moderation log and the roles. Roles are Mastodon's:
   named, ranked, each granting permissions; whoever manages them changes only
   the roles ranked below their own, and hands out only what they hold.
   Superusers stand above every role. The log keeps who did what to whom for

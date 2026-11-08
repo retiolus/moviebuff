@@ -4,12 +4,13 @@ from django import forms
 from django.contrib.auth.forms import AuthenticationForm, PasswordChangeForm, UserCreationForm
 from django.contrib.auth.models import User
 from django.utils import timezone
+from django.utils.formats import date_format
 from django.utils.translation import gettext_lazy as _
 
 from fedi.models import FediInstanceActor
 
 from .models import SIGN_UP_NOTE_MAX, SignUpRequest, UserProfile, get_or_create_profile
-from .selectors import waiting
+from .selectors_sign_ups import blocked_email_domain, live_sign_ups, sign_up_standing
 from .two_factor import (
     has_two_factor,
     obstacle,
@@ -158,7 +159,7 @@ class RegisterForm(UserCreationForm):
             )
         # A name somebody has asked for and is waiting on is not free either.
         taken = spelled == FediInstanceActor.username() or (
-            username and SignUpRequest.objects.filter(username__iexact=username).exists()
+            username and live_sign_ups().filter(username__iexact=username).exists()
         )
         if username and taken:
             raise forms.ValidationError(
@@ -166,11 +167,23 @@ class RegisterForm(UserCreationForm):
             )
         return username
 
-    def __init__(self, *args, asks_why: bool = False, **kwargs):
-        """``asks_why`` on a server where a moderator accepts each account."""
+    def clean_email(self):
+        email = self.cleaned_data["email"]
+        if blocked_email_domain(email):
+            raise forms.ValidationError(
+                _("Accounts with an address from this provider are not taken here."),
+                code="blocked_domain",
+            )
+        return email
+
+    def __init__(self, *args, asks_why: bool = False, why_required: bool = False, **kwargs):
+        """``asks_why`` on a server where a moderator accepts each account; ``why_required``
+        when its moderators want an answer."""
         super().__init__(*args, **kwargs)
         if not asks_why:
             del self.fields["note"]
+        elif why_required:
+            self.fields["note"].required = True
         # Apply Bootstrap classes to widgets
         for name, field in self.fields.items():
             if name == "agree":
@@ -193,17 +206,22 @@ class RegisterForm(UserCreationForm):
 
 
 class LoginForm(AuthenticationForm):
+    # The sign-up these name and password are, when they are not an account yet.
+    sign_up = None
+
     def clean(self):
         try:
             return super().clean()
         except forms.ValidationError:
             # Only with the right password: a stranger typing the name learns
             # nothing they would not learn from a wrong one.
-            if waiting(self.cleaned_data.get("username"), self.cleaned_data.get("password")):
-                raise forms.ValidationError(
-                    _("Your account is waiting for a moderator to accept it."), code="waiting"
-                ) from None
-            raise
+            asked = sign_up_standing(
+                self.cleaned_data.get("username"), self.cleaned_data.get("password")
+            )
+            if asked is None:
+                raise
+            self.sign_up = asked
+            raise forms.ValidationError(_sign_up_said(asked), code="sign_up") from None
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -213,6 +231,21 @@ class LoginForm(AuthenticationForm):
             field.widget.attrs["class"] = (css + " form-control").strip()
             if not field.widget.attrs.get("placeholder"):
                 field.widget.attrs["placeholder"] = field.label
+
+
+def _sign_up_said(asked: SignUpRequest) -> str:
+    """What the sign-in page tells the applicant of where their request stands."""
+    if asked.awaits_address:
+        return _("Confirm your e-mail address first, with the link we sent to it.")
+    if not asked.is_refused:
+        return _("Your account is waiting for a moderator to accept it.")
+    on = date_format(timezone.localtime(asked.refused_at), "DATE_FORMAT")
+    if asked.refusal_reason:
+        return _("A moderator turned your request down on %(date)s: %(reason)s") % {
+            "date": on,
+            "reason": asked.refusal_reason,
+        }
+    return _("A moderator turned your request down on %(date)s.") % {"date": on}
 
 
 def _code_field(label, *, inputmode: str = "text") -> forms.CharField:

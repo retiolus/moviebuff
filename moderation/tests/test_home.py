@@ -55,12 +55,11 @@ class WaitingTests(TestCase):
         self.client.force_login(mod)
         page = self.client.get(reverse("moderation_home"))
         self.assertContains(page, reverse("moderation_reports"))
-        self.assertNotContains(page, reverse("admin:users_signuprequest_changelist"))
+        self.assertNotContains(page, reverse("moderation_sign_ups"))
 
         self.client.force_login(a_superuser())
         self.assertContains(
-            self.client.get(reverse("moderation_home")),
-            reverse("admin:users_signuprequest_changelist"),
+            self.client.get(reverse("moderation_home")), reverse("moderation_sign_ups")
         )
 
     def test_the_page_costs_the_same_however_much_is_waiting(self):

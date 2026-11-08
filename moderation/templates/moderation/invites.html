@@ -1,0 +1,27 @@
+{% extends 'moviebuff/base.html' %}
+{% load static i18n %}
+
+{% comment %}Invitations: each link makes accounts without a moderator, whatever the
+server's mode, until it runs out of uses or time, or is withdrawn.{% endcomment %}
+
+{% block page_title %}{% translate "Invitations" %}{% endblock %}
+{% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}
+
+{% block content %}
+{% include 'moderation/components/sections.html' %}
+<div id="tab-panel">
+<h2 class="h5 mb-3">{% translate "Invitations" %}</h2>
+{% if form %}
+<form method="post" class="row g-2 align-items-end mb-4" novalidate>
+  {% csrf_token %}
+  <div class="col-6 col-md-4">{% include 'moderation/components/field.html' with field=form.expires_in %}</div>
+  <div class="col-6 col-md-4">{% include 'moderation/components/field.html' with field=form.max_uses %}</div>
+  <div class="col-12 col-md-4 mb-3"><button class="btn btn-outline-primary" type="submit">{% translate "Make an invitation" %}</button></div>
+</form>
+{% endif %}
+{% if not rows %}<p class="text-secondary">{% translate "No invitation yet." %}</p>{% endif %}
+<ul class="list-unstyled mod-servers">
+  {% include 'moderation/partials/invite_rows.html' %}
+</ul>
+</div>
+{% endblock %}

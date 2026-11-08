@@ -40,15 +40,37 @@ class Appearance(models.TextChoices):
 SIGN_UP_NOTE_MAX = 500
 # How long a sign-up nobody answers is kept (see users.services.expire_sign_ups).
 SIGN_UP_KEPT_FOR = timedelta(days=30)
+# How long the link that confirms an applicant's address works. A request whose
+# address is not confirmed by then is dropped, and its name freed.
+CONFIRM_WITHIN = timedelta(hours=24)
+# How long a turned-down request is kept, so that whoever has its password is
+# told at the sign-in page that it was turned down, and why.
+REFUSAL_SHOWN_FOR = timedelta(days=30)
+# How much a moderator may say of why a request was turned down, or of why
+# sign-ups are closed.
+REFUSAL_REASON_MAX = 1000
+CLOSED_MESSAGE_MAX = 1000
+
+
+class RegistrationMode(models.TextChoices):
+    OPEN = "open", _("Open: anybody can make an account")
+    APPROVAL = "approval", _("On approval: a moderator accepts each account")
+    CLOSED = "closed", _("Closed: nobody can sign up, except with an invitation")
 
 
 class SignUpRequest(models.Model):
-    """An account asked for and not made yet, waiting for a moderator.
+    """An account asked for and not made yet.
 
     Nothing of it exists outside this row — no member, no profile, no actor — so
-    an account that is never accepted was never findable from anywhere. The
-    password is kept the way Django keeps one, hashed, and becomes the member's
-    when the account is made.
+    an account that is never made was never findable from anywhere. The password
+    is kept the way Django keeps one, hashed, and becomes the member's when the
+    account is made.
+
+    A request waits for its applicant to confirm their address while it carries
+    a confirmation link (``confirm_token_hash``), which it only does on a server
+    that can send e-mail; then for a moderator, if ``needs_approval``; then the
+    account is made. A request a moderator turned down stays a while, holding its
+    name, so its applicant can learn why.
     """
 
     username = models.CharField(_("username"), max_length=150, unique=True)
@@ -58,15 +80,132 @@ class SignUpRequest(models.Model):
     # When the applicant agreed to the server's rules and terms, carried to the
     # account once it is made.
     terms_accepted_at = models.DateTimeField(_("agreed to the terms on"), null=True, blank=True)
+    # What the applicant read the form in, which is what they are written to in.
+    language = models.CharField(max_length=10, blank=True)
+    # Decided when the request is made: a server switched to open sign-ups since
+    # still has a moderator answer what was asked of one.
+    needs_approval = models.BooleanField(default=True)
+    invite = models.ForeignKey(
+        "Invite", null=True, blank=True, on_delete=models.SET_NULL, related_name="sign_ups"
+    )
+    # A SHA-256 of the link's secret, so that reading the table gives no link.
+    confirm_token_hash = models.CharField(max_length=64, blank=True)
+    confirm_sent_at = models.DateTimeField(null=True, blank=True)
+    email_confirmed_at = models.DateTimeField(_("address confirmed on"), null=True, blank=True)
+    refused_at = models.DateTimeField(_("turned down on"), null=True, blank=True)
+    refusal_reason = models.TextField(max_length=REFUSAL_REASON_MAX, blank=True)
     created_at = models.DateTimeField(_("asked on"), auto_now_add=True)
 
     class Meta:
         ordering = ["created_at", "pk"]
         verbose_name = _("sign-up request")
         verbose_name_plural = _("sign-up requests")
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(refused_at__isnull=False) | models.Q(refusal_reason=""),
+                name="users_sign_up_reason_only_when_refused",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(confirm_token_hash="") | models.Q(confirm_sent_at__isnull=False),
+                name="users_sign_up_link_has_a_date",
+            ),
+        ]
 
     def __str__(self) -> str:
         return self.username
+
+    @property
+    def awaits_address(self) -> bool:
+        return bool(self.confirm_token_hash)
+
+    @property
+    def is_refused(self) -> bool:
+        return self.refused_at is not None
+
+
+class Invite(models.Model):
+    """A link that makes an account without a moderator, whatever the server's mode.
+
+    Its code is the secret: whoever has the link may use it, until it runs out of
+    uses or of time, or is revoked. A use is spent when the account is asked for.
+    """
+
+    code = models.CharField(max_length=32, unique=True)
+    # An invitation goes with the account that made it: a link should not open
+    # the server in the name of somebody no longer on it.
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="invites"
+    )
+    # Shown to whoever follows the link, and to the moderators.
+    created_by_label = models.CharField(max_length=150, blank=True)
+    created_at = models.DateTimeField(default=timezone.now)
+    expires_at = models.DateTimeField(null=True, blank=True)
+    max_uses = models.PositiveIntegerField(null=True, blank=True)
+    uses = models.PositiveIntegerField(default=0)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(max_uses__isnull=True) | models.Q(max_uses__gte=1),
+                name="users_invite_allows_a_use",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"Invite by {self.created_by_label} on {self.created_at:%Y-%m-%d}"
+
+    def usable(self, now=None) -> bool:
+        now = now or timezone.now()
+        return (
+            self.revoked_at is None
+            and (self.expires_at is None or self.expires_at > now)
+            and (self.max_uses is None or self.uses < self.max_uses)
+        )
+
+
+class EmailDomainBlock(models.Model):
+    """A provider of e-mail addresses nobody may sign up with, its subdomains included."""
+
+    domain = models.CharField(max_length=253, unique=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="email_domain_blocks",
+    )
+    created_by_label = models.CharField(max_length=150, blank=True)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["domain"]
+
+    def __str__(self) -> str:
+        return self.domain
+
+
+class SignUpSettings(models.Model):
+    """How people sign up here, as the moderators set it: one row, or none.
+
+    Without the row, or with ``mode`` blank, the mode is ``REGISTRATION_MODE``
+    from the environment, which stays the default and never changes on its own.
+    """
+
+    mode = models.CharField(max_length=10, choices=RegistrationMode.choices, blank=True)
+    reason_required = models.BooleanField(default=False)
+    # Shown on the sign-up page while sign-ups are closed, in the server's language.
+    closed_message = models.TextField(max_length=CLOSED_MESSAGE_MAX, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(pk=1), name="users_sign_up_settings_is_one"),
+        ]
+
+    def __str__(self) -> str:
+        return "Sign-up settings"
 
 
 class WrongAppCode(models.Model):
@@ -94,6 +233,14 @@ class UserProfile(models.Model):
     # When the member agreed to the server's rules and terms at sign-up. Empty for
     # an account made before sign-up asked for it, or made by hand.
     terms_accepted_at = models.DateTimeField(null=True, blank=True)
+    # Who made the invitation the account was made with, as Mastodon keeps it.
+    invited_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="invited_profiles",
+    )
     # Empty means "whatever the browser asks for", which is what a member who has
     # never opened the setting gets. Storing the resolved language instead would
     # freeze today's header into a choice they never made. The choices are a

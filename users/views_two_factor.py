@@ -46,6 +46,7 @@ from .two_factor import (
     why_refused,
     within_tries,
 )
+from .views_sign_up import remember_pending
 
 PENDING = "two_factor_pending"
 # Long enough to find the phone and open the app, short enough that a password
@@ -60,6 +61,15 @@ class LoginView(auth_views.LoginView):
 
     template_name = "users/login.html"
     authentication_form = LoginForm
+
+    def form_invalid(self, form):
+        asked = form.sign_up
+        waiting_for_address = asked is not None and asked.awaits_address
+        response = self.render_to_response(
+            self.get_context_data(form=form, send_link_again=waiting_for_address)
+        )
+        # The password was given, so this browser may have the link sent again.
+        return remember_pending(response, asked) if waiting_for_address else response
 
     def form_valid(self, form):
         user = form.get_user()

@@ -1,0 +1,5 @@
+{% load i18n %}{% autoescape off %}{% blocktranslate with server=server username=username %}A moderator of {{ server }} accepted your account, {{ username }}.{% endblocktranslate %}
+
+{% translate "Sign in with the name and password you chose:" %}
+{{ link }}
+{% endautoescape %}

@@ -540,9 +540,10 @@ CELERY_BEAT_SCHEDULE = {
         "task": "fedi.tasks.sweep_farewells",
         "schedule": 600,
     },
+    # Hourly, so that a request whose link ran out a day ago is gone within the hour.
     "expire-sign-ups": {
         "task": "users.tasks.expire_unanswered_sign_ups",
-        "schedule": 24 * 3600,
+        "schedule": crontab(minute=37),
     },
     "warm-calendar": {
         "task": "moviebuff.tasks.warm_calendar",

@@ -2,13 +2,17 @@ from django.contrib.auth import views as auth_views
 from django.urls import path
 from django.views.generic.base import RedirectView
 
-from . import views, views_two_factor
+from . import views, views_sign_up, views_two_factor
 from .forms import PasswordChangeWithCodeForm
 from .views import logout_view
 
 urlpatterns = [
     path("", views.home, name="home"),
-    path("register/", views.register, name="register"),
+    path("register/", views_sign_up.register, name="register"),
+    path("register/sent/", views_sign_up.sign_up_sent, name="sign_up_sent"),
+    path("register/send-again/", views_sign_up.sign_up_send_again, name="sign_up_send_again"),
+    path("register/confirm/<str:token>/", views_sign_up.sign_up_confirm, name="sign_up_confirm"),
+    path("invite/<str:code>/", views_sign_up.invite, name="invite"),
     path("login/", views_two_factor.LoginView.as_view(), name="login"),
     path("login/verify/", views_two_factor.login_verify, name="login_verify"),
     path(

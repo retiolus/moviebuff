@@ -10,12 +10,22 @@
       <div class="card shadow-sm">
         <div class="card-body p-4">
           <h1 id="register-title" class="h4 mb-3">{% translate "Create your account" %}</h1>
+          {% if invite_spent %}
+          <div class="alert alert-warning" role="alert">{% translate "This invitation can no longer be used: it ran out, expired or was withdrawn." %}</div>
+          {% endif %}
           {% if closed %}
+          {% comment %}The moderators' own words, in the server's language, when they wrote some.{% endcomment %}
+          {% if closed_message %}<div class="mb-3">{{ closed_message|linebreaks }}</div>{% endif %}
           <p class="mb-0">{% translate "This server isn't taking new accounts. You can still follow its members from an account on any other server of the Fediverse." %}</p>
           {% else %}
           <p class="text-muted small mb-4">{% blocktranslate trimmed %}Join MovieBuff to track, rate, and share what you watch.{% endblocktranslate %}</p>
-          {% if approval %}
+          {% if invite %}
+          <p class="small mb-4">{% blocktranslate trimmed with name=invite.created_by_label %}You were invited by {{ name }}: your account is made without waiting for a moderator.{% endblocktranslate %}</p>
+          {% elif approval %}
           <p class="small mb-4">{% translate "A moderator accepts each new account here. Once yours is accepted, you sign in with the name and password you choose below." %}</p>
+          {% endif %}
+          {% if confirms %}
+          <p class="small mb-4">{% translate "We will send a link to your e-mail address: follow it to confirm the address is yours." %}</p>
           {% endif %}
 
           {% if form.non_field_errors %}
@@ -26,6 +36,7 @@
 
           <form method="post" novalidate>
             {% csrf_token %}
+            {% if invite %}<input type="hidden" name="invite" value="{{ invite.code }}">{% endif %}
 
             {% for field in form %}{% if field.name != "agree" %}
               <div class="mb-3">

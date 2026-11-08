@@ -1,6 +1,17 @@
 from django.urls import path
 
-from .views import announcements, home, log, reports, roles, server, servers
+from .views import (
+    announcements,
+    home,
+    invites,
+    log,
+    reports,
+    roles,
+    server,
+    servers,
+    settings,
+    sign_ups,
+)
 
 urlpatterns = [
     path("", home.moderation_home, name="moderation_home"),
@@ -33,6 +44,27 @@ urlpatterns = [
         reports.moderation_report_forward,
         name="moderation_report_forward",
     ),
+    path("sign-ups/", sign_ups.moderation_sign_ups, name="moderation_sign_ups"),
+    path(
+        "sign-ups/answer/", sign_ups.moderation_sign_ups_answer, name="moderation_sign_ups_answer"
+    ),
+    path(
+        "sign-ups/email-domains/",
+        sign_ups.moderation_email_domains,
+        name="moderation_email_domains",
+    ),
+    path(
+        "sign-ups/email-domains/remove/",
+        sign_ups.moderation_email_domain_remove,
+        name="moderation_email_domain_remove",
+    ),
+    path("invites/", invites.moderation_invites, name="moderation_invites"),
+    path(
+        "invites/<int:invite_id>/withdraw/",
+        invites.moderation_invite_withdraw,
+        name="moderation_invite_withdraw",
+    ),
+    path("settings/", settings.moderation_settings, name="moderation_settings"),
     path("roles/", roles.moderation_roles, name="moderation_roles"),
     path("roles/new/", roles.moderation_role_new, name="moderation_role_new"),
     path("roles/<int:role_id>/", roles.moderation_role, name="moderation_role"),

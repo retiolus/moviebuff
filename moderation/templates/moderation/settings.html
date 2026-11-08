@@ -1,0 +1,26 @@
+{% extends 'moviebuff/base.html' %}
+{% load static i18n %}
+
+{% comment %}How people sign up here. The mode saved here outranks REGISTRATION_MODE
+from the environment, which stays the default and never changes on its own.{% endcomment %}
+
+{% block page_title %}{% translate "Settings" %}{% endblock %}
+{% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}
+
+{% block content %}
+{% include 'moderation/components/sections.html' %}
+<div id="tab-panel">
+<h2 class="h5 mb-3">{% translate "Sign-ups" %}</h2>
+<form method="post" class="mod-form" novalidate>
+  {% csrf_token %}
+  {% include 'moderation/components/field.html' with field=form.mode %}
+  <div class="form-check mb-3">
+    {{ form.reason_required }}
+    <label class="form-check-label" for="{{ form.reason_required.id_for_label }}">{{ form.reason_required.label }}</label>
+    <p class="form-text mb-0" id="{{ form.reason_required.auto_id }}_helptext">{{ form.reason_required.help_text }}</p>
+  </div>
+  {% include 'moderation/components/field.html' with field=form.closed_message %}
+  <button class="btn btn-primary" type="submit">{% translate "Save" %}</button>
+</form>
+</div>
+{% endblock %}

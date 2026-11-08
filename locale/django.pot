@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-08 15:06+0100\n"
+"POT-Creation-Date: 2026-11-08 17:01+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -346,6 +346,7 @@ msgstr ""
 #: moderation/templates/moderation/report.html
 #: moderation/templates/moderation/role_form.html
 #: moderation/templates/moderation/rule_form.html
+#: moderation/templates/moderation/settings.html
 #: movies/templates/movies/components/log_form.html
 #: notifications/templates/notifications/settings_panel.html
 #: tv/templates/tv/components/log_form.html
@@ -734,7 +735,7 @@ msgstr ""
 msgid "That link was already gone."
 msgstr ""
 
-#: connections/views.py users/views.py
+#: connections/views.py moderation/views/settings.py users/views.py
 msgid "Settings saved."
 msgstr ""
 
@@ -1124,6 +1125,7 @@ msgid ""
 msgstr ""
 
 #: fedi/templates/fedi/components/account_controls.html fedi/views_blocks.py
+#: moderation/templates/moderation/partials/email_domain_rows.html
 #: moderation/templates/moderation/server.html
 #: moderation/templates/moderation/server_unblock.html
 msgid "Unblock"
@@ -2342,7 +2344,7 @@ msgstr ""
 msgid "Delete this list? The movies and series stay on the site."
 msgstr ""
 
-#: lists/templates/lists/detail.html
+#: lists/templates/lists/detail.html moderation/forms_sign_ups.py
 #: moderation/templates/moderation/role_delete.html
 #: moviebuff/templates/moviebuff/partials/activity_menu.html
 #: movies/templates/movies/components/log_history_actions.html
@@ -2395,6 +2397,7 @@ msgid "What @%(name)s can do"
 msgstr ""
 
 #: lists/templates/lists/share.html moderation/templates/moderation/server.html
+#: moderation/templates/moderation/sign_ups.html
 #: moviebuff/templates/moviebuff/components/calendar_controls.html
 #: moviebuff/templates/moviebuff/components/language_switcher.html
 msgid "Change"
@@ -2771,6 +2774,111 @@ msgstr ""
 msgid "Category"
 msgstr ""
 
+#: moderation/forms_sign_ups.py
+#: moderation/templates/moderation/partials/sign_up_rows.html
+msgid "Accept"
+msgstr ""
+
+#: moderation/forms_sign_ups.py
+#: moderation/templates/moderation/partials/sign_up_rows.html
+msgid "Turn down"
+msgstr ""
+
+#: moderation/forms_sign_ups.py
+#: moderation/templates/moderation/partials/sign_up_rows.html
+msgid "Why, for the applicant"
+msgstr ""
+
+#: moderation/forms_sign_ups.py
+msgid "Optional. Sent to whoever is turned down, and shown when they sign in."
+msgstr ""
+
+#: moderation/forms_sign_ups.py
+msgid "Tick at least one request."
+msgstr ""
+
+#: moderation/forms_sign_ups.py
+#, python-format
+msgid "Answer at most %(count)d requests at once."
+msgstr ""
+
+#: moderation/forms_sign_ups.py
+msgid "Provider"
+msgstr ""
+
+#: moderation/forms_sign_ups.py
+msgid "Its domain, such as example.com. The domains under it are blocked too."
+msgstr ""
+
+#: moderation/forms_sign_ups.py
+msgid "That is not a domain name."
+msgstr ""
+
+#: moderation/forms_sign_ups.py
+msgid "30 minutes"
+msgstr ""
+
+#: moderation/forms_sign_ups.py
+msgid "1 hour"
+msgstr ""
+
+#: moderation/forms_sign_ups.py
+msgid "6 hours"
+msgstr ""
+
+#: moderation/forms_sign_ups.py
+msgid "12 hours"
+msgstr ""
+
+#: moderation/forms_sign_ups.py
+msgid "1 day"
+msgstr ""
+
+#: moderation/forms_sign_ups.py
+msgid "1 week"
+msgstr ""
+
+#: moderation/forms_sign_ups.py
+msgid "Never"
+msgstr ""
+
+#: moderation/forms_sign_ups.py
+msgid "No limit"
+msgstr ""
+
+#: moderation/forms_sign_ups.py
+msgid "Expires after"
+msgstr ""
+
+#: moderation/forms_sign_ups.py
+msgid "How many accounts it may make"
+msgstr ""
+
+#: moderation/forms_sign_ups.py
+msgid "Who can sign up"
+msgstr ""
+
+#: moderation/forms_sign_ups.py moderation/views/log.py
+msgid "Applicants must say why they want to join"
+msgstr ""
+
+#: moderation/forms_sign_ups.py
+msgid "Only when a moderator accepts each account."
+msgstr ""
+
+#: moderation/forms_sign_ups.py
+msgid "Message while sign-ups are closed"
+msgstr ""
+
+#: moderation/forms_sign_ups.py
+msgid "Shown on the sign-up page. Write it in this server's language."
+msgstr ""
+
+#: moderation/forms_sign_ups.py
+#, python-format
+msgid "As the server's configuration says (%(mode)s)"
+msgstr ""
+
 #: moderation/models.py
 msgid "Administrator"
 msgstr ""
@@ -2805,6 +2913,10 @@ msgstr ""
 
 #: moderation/models.py
 msgid "Answer sign-up requests"
+msgstr ""
+
+#: moderation/models.py
+msgid "Invite people"
 msgstr ""
 
 #: moderation/models.py
@@ -2937,7 +3049,41 @@ msgstr ""
 msgid "Deliveries restarted"
 msgstr ""
 
-#: moderation/sections.py moderation/templates/moderation/home.html
+#: moderation/models.py
+msgid "Sign-up accepted"
+msgstr ""
+
+#: moderation/models.py
+msgid "Sign-up turned down"
+msgstr ""
+
+#: moderation/models.py
+msgid "Sign-up deleted"
+msgstr ""
+
+#: moderation/models.py
+msgid "Sign-up settings changed"
+msgstr ""
+
+#: moderation/models.py
+msgid "E-mail provider blocked"
+msgstr ""
+
+#: moderation/models.py
+msgid "E-mail provider unblocked"
+msgstr ""
+
+#: moderation/models.py
+msgid "Invitation made"
+msgstr ""
+
+#: moderation/models.py
+msgid "Invitation withdrawn"
+msgstr ""
+
+#: moderation/sections.py
+#: moderation/templates/moderation/components/sign_ups_nav.html
+#: moderation/templates/moderation/home.html
 msgid "Waiting"
 msgstr ""
 
@@ -2945,6 +3091,16 @@ msgstr ""
 #: moderation/templates/moderation/report.html
 #: moderation/templates/moderation/reports.html
 msgid "Reports"
+msgstr ""
+
+#: moderation/sections.py moderation/templates/moderation/email_domains.html
+#: moderation/templates/moderation/settings.html
+#: moderation/templates/moderation/sign_ups.html
+msgid "Sign-ups"
+msgstr ""
+
+#: moderation/sections.py moderation/templates/moderation/invites.html
+msgid "Invitations"
 msgstr ""
 
 #: moderation/sections.py moderation/templates/moderation/blocks.html
@@ -2985,6 +3141,14 @@ msgstr ""
 #: moderation/templates/moderation/components/announcements.html
 #: moderation/templates/moderation/public/about.html
 msgid "Announcements"
+msgstr ""
+
+#: moderation/sections.py moderation/templates/moderation/settings.html
+#: moviebuff/templates/moviebuff/components/nav.html
+#: users/templates/registration/password_change_form.html
+#: users/templates/users/components/two_factor_crumbs.html
+#: users/templates/users/settings.html users/templates/users/user_profile.html
+msgid "Settings"
 msgstr ""
 
 #: moderation/services/reports.py
@@ -3288,6 +3452,56 @@ msgstr ""
 #: moderation/templates/moderation/components/log_line.html
 #, python-format
 msgid ""
+"<strong>%(by)s</strong> accepted the sign-up of <strong>%(target)s</strong>."
+msgstr ""
+
+#: moderation/templates/moderation/components/log_line.html
+#, python-format
+msgid ""
+"<strong>%(by)s</strong> turned down the sign-up of <strong>%(target)s</"
+"strong>."
+msgstr ""
+
+#: moderation/templates/moderation/components/log_line.html
+#, python-format
+msgid ""
+"<strong>%(by)s</strong> deleted the sign-up of <strong>%(target)s</strong>."
+msgstr ""
+
+#: moderation/templates/moderation/components/log_line.html
+#, python-format
+msgid "<strong>%(by)s</strong> changed how people sign up."
+msgstr ""
+
+#: moderation/templates/moderation/components/log_line.html
+#, python-format
+msgid ""
+"<strong>%(by)s</strong> refused sign-ups from the e-mail provider "
+"<strong>%(target)s</strong>."
+msgstr ""
+
+#: moderation/templates/moderation/components/log_line.html
+#, python-format
+msgid ""
+"<strong>%(by)s</strong> took sign-ups from the e-mail provider "
+"<strong>%(target)s</strong> again."
+msgstr ""
+
+#: moderation/templates/moderation/components/log_line.html
+#, python-format
+msgid "<strong>%(by)s</strong> made an invitation."
+msgstr ""
+
+#: moderation/templates/moderation/components/log_line.html
+#, python-format
+msgid ""
+"<strong>%(by)s</strong> withdrew an invitation made by <strong>%(target)s</"
+"strong>."
+msgstr ""
+
+#: moderation/templates/moderation/components/log_line.html
+#, python-format
+msgid ""
 "<strong>%(by)s</strong> sent a report on <strong>%(target)s</strong> on to "
 "its server."
 msgstr ""
@@ -3340,6 +3554,27 @@ msgstr ""
 #: moderation/templates/moderation/components/servers_nav.html
 #: moderation/templates/moderation/server_block.html
 msgid "Block a server"
+msgstr ""
+
+#: moderation/templates/moderation/components/sign_ups_nav.html
+msgid "Address not confirmed"
+msgstr ""
+
+#: moderation/templates/moderation/components/sign_ups_nav.html
+msgid "Turned down"
+msgstr ""
+
+#: moderation/templates/moderation/components/sign_ups_nav.html
+#: moderation/templates/moderation/email_domains.html
+msgid "Blocked e-mail providers"
+msgstr ""
+
+#: moderation/templates/moderation/email_domains.html
+msgid "Block this provider"
+msgstr ""
+
+#: moderation/templates/moderation/email_domains.html
+msgid "No e-mail provider is blocked."
 msgstr ""
 
 #: moderation/templates/moderation/home.html
@@ -3398,6 +3633,14 @@ msgid ""
 "private link only. EMAIL_HOST in the server's environment turns it on."
 msgstr ""
 
+#: moderation/templates/moderation/invites.html
+msgid "Make an invitation"
+msgstr ""
+
+#: moderation/templates/moderation/invites.html
+msgid "No invitation yet."
+msgstr ""
+
 #: moderation/templates/moderation/log.html
 msgid "Moderation log"
 msgstr ""
@@ -3413,6 +3656,10 @@ msgstr ""
 #: moderation/templates/moderation/log.html
 #: moviebuff/templates/moviebuff/search_results.html
 msgid "Accounts"
+msgstr ""
+
+#: moderation/templates/moderation/log.html
+msgid "Sign-ups and invitations"
 msgstr ""
 
 #: moderation/templates/moderation/log.html
@@ -3511,6 +3758,62 @@ msgstr ""
 msgid "End it now"
 msgstr ""
 
+#: moderation/templates/moderation/partials/email_domain_rows.html
+#: moderation/templates/moderation/partials/invite_rows.html
+#: moderation/templates/moderation/server.html moderation/views/log.py
+#: moderation/views/reports.py
+msgid "somebody"
+msgstr ""
+
+#: moderation/templates/moderation/partials/email_domain_rows.html
+#, python-format
+msgid "by %(by)s, %(when)s"
+msgstr ""
+
+#: moderation/templates/moderation/partials/invite_rows.html
+msgid "Invitation link"
+msgstr ""
+
+#: moderation/templates/moderation/partials/invite_rows.html
+msgid "Withdrawn"
+msgstr ""
+
+#: moderation/templates/moderation/partials/invite_rows.html
+msgid "Used up"
+msgstr ""
+
+#: moderation/templates/moderation/partials/invite_rows.html
+msgid "Expired"
+msgstr ""
+
+#: moderation/templates/moderation/partials/invite_rows.html
+msgid "Withdraw"
+msgstr ""
+
+#: moderation/templates/moderation/partials/invite_rows.html
+#, python-format
+msgid "Made by %(by)s, %(when)s"
+msgstr ""
+
+#: moderation/templates/moderation/partials/invite_rows.html
+#, python-format
+msgid "Used: %(used)s / %(limit)s"
+msgstr ""
+
+#: moderation/templates/moderation/partials/invite_rows.html
+#, python-format
+msgid "Used: %(used)s, no limit"
+msgstr ""
+
+#: moderation/templates/moderation/partials/invite_rows.html
+#, python-format
+msgid "until %(when)s"
+msgstr ""
+
+#: moderation/templates/moderation/partials/invite_rows.html
+msgid "never expires"
+msgstr ""
+
 #: moderation/templates/moderation/partials/report_rows.html
 #, python-format
 msgid "Tick report #%(number)s"
@@ -3558,6 +3861,42 @@ msgstr[1] ""
 #: moderation/templates/moderation/server.html
 #, python-format
 msgid "heard from %(when)s ago"
+msgstr ""
+
+#: moderation/templates/moderation/partials/sign_up_rows.html
+#, python-format
+msgid "Tick the request of %(name)s"
+msgstr ""
+
+#: moderation/templates/moderation/partials/sign_up_rows.html
+msgid "address not confirmed yet"
+msgstr ""
+
+#: moderation/templates/moderation/partials/sign_up_rows.html
+msgid "address confirmed"
+msgstr ""
+
+#: moderation/templates/moderation/partials/sign_up_rows.html
+msgid "address not checked"
+msgstr ""
+
+#: moderation/templates/moderation/partials/sign_up_rows.html
+#, python-format
+msgid "invited by %(name)s"
+msgstr ""
+
+#: moderation/templates/moderation/partials/sign_up_rows.html
+msgid "A member already uses this address"
+msgstr ""
+
+#: moderation/templates/moderation/partials/sign_up_rows.html
+#, python-format
+msgid "Its provider, %(domain)s, was blocked after it asked"
+msgstr ""
+
+#: moderation/templates/moderation/partials/sign_up_rows.html
+#, python-format
+msgid "Turned down on %(when)s."
 msgstr ""
 
 #: moderation/templates/moderation/public/about.html
@@ -4337,11 +4676,6 @@ msgstr ""
 msgid "Stop deliveries"
 msgstr ""
 
-#: moderation/templates/moderation/server.html moderation/views/log.py
-#: moderation/views/reports.py
-msgid "somebody"
-msgstr ""
-
 #: moderation/templates/moderation/server_block.html
 #, python-format
 msgid "Block on %(domain)s"
@@ -4415,6 +4749,70 @@ msgstr ""
 msgid "No server matches."
 msgstr ""
 
+#: moderation/templates/moderation/sign_ups.html
+msgid "Sign-ups are open: accounts are made without a moderator."
+msgstr ""
+
+#: moderation/templates/moderation/sign_ups.html
+msgid "Sign-ups are on approval: a moderator accepts each account."
+msgstr ""
+
+#: moderation/templates/moderation/sign_ups.html
+msgid "Sign-ups are closed: only an invitation makes an account."
+msgstr ""
+
+#: moderation/templates/moderation/sign_ups.html
+#, python-format
+msgid ""
+"%(counter)s more request waits for its applicant to confirm their address."
+msgid_plural ""
+"%(counter)s more requests wait for their applicants to confirm their "
+"addresses."
+msgstr[0] ""
+msgstr[1] ""
+
+#: moderation/templates/moderation/sign_ups.html
+msgid "See them"
+msgstr ""
+
+#: moderation/templates/moderation/sign_ups.html
+msgid ""
+"Each becomes an account, or a request to answer here, once its applicant "
+"follows the link; if not, it is dropped a day after the last link."
+msgstr ""
+
+#: moderation/templates/moderation/sign_ups.html
+msgid "No request is waiting."
+msgstr ""
+
+#: moderation/templates/moderation/sign_ups.html
+msgid "No request is waiting for its address."
+msgstr ""
+
+#: moderation/templates/moderation/sign_ups.html
+msgid "No request was turned down in the last thirty days."
+msgstr ""
+
+#: moderation/templates/moderation/sign_ups.html
+msgid "Answer the ticked requests"
+msgstr ""
+
+#: moderation/templates/moderation/sign_ups.html
+msgid "Accept them"
+msgstr ""
+
+#: moderation/templates/moderation/sign_ups.html
+msgid "Turn them down"
+msgstr ""
+
+#: moderation/templates/moderation/sign_ups.html
+msgid "Delete them, writing to nobody"
+msgstr ""
+
+#: moderation/templates/moderation/sign_ups.html
+msgid "This server sends no e-mail: applicants learn the answer by signing in."
+msgstr ""
+
 #: moderation/views/announcements.py
 msgid "Announcement published."
 msgstr ""
@@ -4425,6 +4823,18 @@ msgstr ""
 
 #: moderation/views/announcements.py
 msgid "Announcement ended."
+msgstr ""
+
+#: moderation/views/invites.py
+msgid "Invitation made. Copy its link and hand it out."
+msgstr ""
+
+#: moderation/views/invites.py
+msgid "Invitation withdrawn: its link makes no more accounts."
+msgstr ""
+
+#: moderation/views/invites.py
+msgid "That invitation was withdrawn already."
 msgstr ""
 
 #: moderation/views/log.py
@@ -4482,9 +4892,42 @@ msgid "Rules cited changed"
 msgstr ""
 
 #: moderation/views/log.py
+msgid "Its maker may no longer invite"
+msgstr ""
+
+#: moderation/views/log.py
 #, python-format
 msgid "Changed: %(list)s"
 msgstr ""
+
+#: moderation/views/log.py
+msgid "as the server's configuration says"
+msgstr ""
+
+#: moderation/views/log.py
+#, python-format
+msgid "Who can sign up: %(old)s → %(new)s"
+msgstr ""
+
+#: moderation/views/log.py
+msgid "Applicants may leave out why they want to join"
+msgstr ""
+
+#: moderation/views/log.py
+msgid "Message while sign-ups are closed changed"
+msgstr ""
+
+#: moderation/views/log.py
+#, python-format
+msgid "Until %(when)s"
+msgstr ""
+
+#: moderation/views/log.py
+#, python-format
+msgid "At most %(count)d account"
+msgid_plural "At most %(count)d accounts"
+msgstr[0] ""
+msgstr[1] ""
 
 #: moderation/views/log.py
 #, python-format
@@ -4681,6 +5124,64 @@ msgstr ""
 #: moderation/views/servers.py
 #, python-format
 msgid "Deliveries to %(host)s were not stopped."
+msgstr ""
+
+#: moderation/views/settings.py
+msgid "Nothing changed."
+msgstr ""
+
+#: moderation/views/sign_ups.py
+#, python-format
+msgid "%(count)d request deleted."
+msgid_plural "%(count)d requests deleted."
+msgstr[0] ""
+msgstr[1] ""
+
+#: moderation/views/sign_ups.py
+#, python-format
+msgid "%(count)d account made."
+msgid_plural "%(count)d accounts made."
+msgstr[0] ""
+msgstr[1] ""
+
+#: moderation/views/sign_ups.py
+#, python-format
+msgid "%(name)s is taken now: that request was left as it is."
+msgstr ""
+
+#: moderation/views/sign_ups.py
+#, python-format
+msgid "%(count)d request turned down."
+msgid_plural "%(count)d requests turned down."
+msgstr[0] ""
+msgstr[1] ""
+
+#: moderation/views/sign_ups.py
+msgid "Those requests were gone already."
+msgstr ""
+
+#: moderation/views/sign_ups.py
+msgid "Those requests were answered already."
+msgstr ""
+
+#: moderation/views/sign_ups.py
+#, python-format
+msgid "%(domain)s was blocked already."
+msgstr ""
+
+#: moderation/views/sign_ups.py
+#, python-format
+msgid "Sign-ups from %(domain)s are refused now."
+msgstr ""
+
+#: moderation/views/sign_ups.py
+#, python-format
+msgid "Sign-ups from %(domain)s are taken again."
+msgstr ""
+
+#: moderation/views/sign_ups.py
+#, python-format
+msgid "%(domain)s was not blocked."
 msgstr ""
 
 #: moviebuff/calendar.py
@@ -5185,13 +5686,6 @@ msgstr ""
 
 #: moviebuff/templates/moviebuff/components/nav.html
 msgid "Your account"
-msgstr ""
-
-#: moviebuff/templates/moviebuff/components/nav.html
-#: users/templates/registration/password_change_form.html
-#: users/templates/users/components/two_factor_crumbs.html
-#: users/templates/users/settings.html users/templates/users/user_profile.html
-msgid "Settings"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/components/nav.html
@@ -6007,6 +6501,8 @@ msgstr ""
 #: movies/templates/movies/movie_details.html
 #: tv/templates/tv/components/log_card.html users/templates/users/login.html
 #: users/templates/users/register.html
+#: users/templates/users/sign_up_confirm.html
+#: users/templates/users/sign_up_sent.html
 msgid "Log in"
 msgstr ""
 
@@ -6557,33 +7053,6 @@ msgstr ""
 msgid "Marked as a spoiler by its author"
 msgstr ""
 
-#: users/admin.py
-msgid "Accept"
-msgstr ""
-
-#: users/admin.py
-#, python-format
-msgid "%(name)s is taken now: that request was left as it is."
-msgstr ""
-
-#: users/admin.py
-#, python-format
-msgid "%(count)d account made."
-msgid_plural "%(count)d accounts made."
-msgstr[0] ""
-msgstr[1] ""
-
-#: users/admin.py
-msgid "Turn down"
-msgstr ""
-
-#: users/admin.py
-#, python-format
-msgid "%(count)d request turned down."
-msgid_plural "%(count)d requests turned down."
-msgstr[0] ""
-msgstr[1] ""
-
 #: users/forms.py
 msgid "Display name"
 msgstr ""
@@ -6652,7 +7121,25 @@ msgid "That name is kept for the server and its staff. Pick another one."
 msgstr ""
 
 #: users/forms.py
+msgid "Accounts with an address from this provider are not taken here."
+msgstr ""
+
+#: users/forms.py
+msgid "Confirm your e-mail address first, with the link we sent to it."
+msgstr ""
+
+#: users/forms.py
 msgid "Your account is waiting for a moderator to accept it."
+msgstr ""
+
+#: users/forms.py
+#, python-format
+msgid "A moderator turned your request down on %(date)s: %(reason)s"
+msgstr ""
+
+#: users/forms.py
+#, python-format
+msgid "A moderator turned your request down on %(date)s."
 msgstr ""
 
 #: users/forms.py
@@ -6692,6 +7179,18 @@ msgid "Dark"
 msgstr ""
 
 #: users/models.py
+msgid "Open: anybody can make an account"
+msgstr ""
+
+#: users/models.py
+msgid "On approval: a moderator accepts each account"
+msgstr ""
+
+#: users/models.py
+msgid "Closed: nobody can sign up, except with an invitation"
+msgstr ""
+
+#: users/models.py
 msgid "username"
 msgstr ""
 
@@ -6705,6 +7204,14 @@ msgstr ""
 
 #: users/models.py
 msgid "agreed to the terms on"
+msgstr ""
+
+#: users/models.py
+msgid "address confirmed on"
+msgstr ""
+
+#: users/models.py
+msgid "turned down on"
 msgstr ""
 
 #: users/models.py
@@ -6890,11 +7397,15 @@ msgstr ""
 msgid "Sign in to continue to MovieBuff."
 msgstr ""
 
+#: users/templates/users/login.html users/templates/users/sign_up_sent.html
+msgid "Send the link again"
+msgstr ""
+
 #: users/templates/users/login.html
 msgid "Don't have an account?"
 msgstr ""
 
-#: users/templates/users/login.html
+#: users/templates/users/login.html users/templates/users/sign_up_confirm.html
 msgid "Create one"
 msgstr ""
 
@@ -6912,6 +7423,75 @@ msgstr ""
 msgid ""
 "Lost your phone and your backup codes? Ask whoever runs this server to turn "
 "two-step sign-in off for your account."
+msgstr ""
+
+#: users/templates/users/mail/accepted.txt
+#, python-format
+msgid "A moderator of %(server)s accepted your account, %(username)s."
+msgstr ""
+
+#: users/templates/users/mail/accepted.txt
+msgid "Sign in with the name and password you chose:"
+msgstr ""
+
+#: users/templates/users/mail/accepted_subject.txt
+#, python-format
+msgid "Your account on %(server)s is ready"
+msgstr ""
+
+#: users/templates/users/mail/confirm.txt
+#, python-format
+msgid ""
+"Somebody, probably you, asked for an account on %(server)s with this address."
+msgstr ""
+
+#: users/templates/users/mail/confirm.txt
+msgid "Follow this link to confirm the address is yours:"
+msgstr ""
+
+#: users/templates/users/mail/confirm.txt
+#, python-format
+msgid "It works for %(hours)s hour."
+msgid_plural "It works for %(hours)s hours."
+msgstr[0] ""
+msgstr[1] ""
+
+#: users/templates/users/mail/confirm.txt
+msgid ""
+"If you did not ask for it, do nothing: the request is dropped once the link "
+"runs out."
+msgstr ""
+
+#: users/templates/users/mail/confirm_subject.txt
+#, python-format
+msgid "Confirm your address for %(server)s"
+msgstr ""
+
+#: users/templates/users/mail/refused.txt
+#, python-format
+msgid ""
+"A moderator of %(server)s turned down your request for the account "
+"%(username)s."
+msgstr ""
+
+#: users/templates/users/mail/refused.txt
+msgid "What they wrote:"
+msgstr ""
+
+#: users/templates/users/mail/refused.txt
+#, python-format
+msgid ""
+"The name is held for %(days)s day; then it is free again, and you may ask "
+"once more."
+msgid_plural ""
+"The name is held for %(days)s days; then it is free again, and you may ask "
+"once more."
+msgstr[0] ""
+msgstr[1] ""
+
+#: users/templates/users/mail/refused_subject.txt
+#, python-format
+msgid "Your request to join %(server)s"
 msgstr ""
 
 #: users/templates/users/profile_search_results.html
@@ -6959,6 +7539,11 @@ msgstr ""
 
 #: users/templates/users/register.html
 msgid ""
+"This invitation can no longer be used: it ran out, expired or was withdrawn."
+msgstr ""
+
+#: users/templates/users/register.html
+msgid ""
 "This server isn't taking new accounts. You can still follow its members from "
 "an account on any other server of the Fediverse."
 msgstr ""
@@ -6968,9 +7553,22 @@ msgid "Join MovieBuff to track, rate, and share what you watch."
 msgstr ""
 
 #: users/templates/users/register.html
+#, python-format
+msgid ""
+"You were invited by %(name)s: your account is made without waiting for a "
+"moderator."
+msgstr ""
+
+#: users/templates/users/register.html
 msgid ""
 "A moderator accepts each new account here. Once yours is accepted, you sign "
 "in with the name and password you choose below."
+msgstr ""
+
+#: users/templates/users/register.html
+msgid ""
+"We will send a link to your e-mail address: follow it to confirm the address "
+"is yours."
 msgstr ""
 
 #: users/templates/users/register.html
@@ -7152,6 +7750,49 @@ msgid ""
 "Followers only is for, turn on <a href=\"%(federation_url)s\">Approve new "
 "followers</a> in Federation. What you already watched, rated, reviewed or "
 "added keeps its own."
+msgstr ""
+
+#: users/templates/users/sign_up_confirm.html
+#: users/templates/users/sign_up_sent.html
+msgid "Confirm your address"
+msgstr ""
+
+#: users/templates/users/sign_up_confirm.html
+msgid "One click, and the address this link came to is confirmed as yours."
+msgstr ""
+
+#: users/templates/users/sign_up_confirm.html
+msgid "Confirm my address"
+msgstr ""
+
+#: users/templates/users/sign_up_confirm.html
+msgid ""
+"This link does not work: it ran out, a newer one replaced it, or it was used "
+"already. Sign in to have a new one sent, or sign up again."
+msgstr ""
+
+#: users/templates/users/sign_up_sent.html
+#, python-format
+msgid ""
+"We sent a link to <strong>%(address)s</strong>. Follow it to confirm the "
+"address is yours."
+msgstr ""
+
+#: users/templates/users/sign_up_sent.html
+#, python-format
+msgid ""
+"The link works for %(hours)s hour. Nothing came? Look in your spam folder, "
+"or have it sent again."
+msgid_plural ""
+"The link works for %(hours)s hours. Nothing came? Look in your spam folder, "
+"or have it sent again."
+msgstr[0] ""
+msgstr[1] ""
+
+#: users/templates/users/sign_up_sent.html
+msgid ""
+"No link is waiting to be confirmed from this browser. If you followed it "
+"already, sign in."
 msgstr ""
 
 #: users/templates/users/two_factor_codes.html
@@ -7340,14 +7981,6 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: users/views.py
-msgid "That is a lot of sign-ups from one place in an hour. Try again later."
-msgstr ""
-
-#: users/views.py
-msgid "Thank you. You can sign in as soon as a moderator accepts your account."
-msgstr ""
-
-#: users/views.py
 msgid "Activity deleted and federated."
 msgstr ""
 
@@ -7373,6 +8006,58 @@ msgid "%(count)d follow request accepted."
 msgid_plural "%(count)d follow requests accepted."
 msgstr[0] ""
 msgstr[1] ""
+
+#: users/views_sign_up.py
+msgid "That is a lot of sign-ups from one place in an hour. Try again later."
+msgstr ""
+
+#: users/views_sign_up.py
+msgid "This invitation ran out just now. Ask for another one."
+msgstr ""
+
+#: users/views_sign_up.py
+msgid "Your account is ready. Sign in to start."
+msgstr ""
+
+#: users/views_sign_up.py
+msgid ""
+"Too many links went to this address lately: none was sent now. Have it sent "
+"again later."
+msgstr ""
+
+#: users/views_sign_up.py
+msgid "Thank you. You can sign in as soon as a moderator accepts your account."
+msgstr ""
+
+#: users/views_sign_up.py
+msgid "There is no link waiting to be sent again. Sign up or sign in."
+msgstr ""
+
+#: users/views_sign_up.py
+msgid "A link was sent several times already. Try again in an hour."
+msgstr ""
+
+#: users/views_sign_up.py
+msgid "A new link is on its way. The ones sent before no longer work."
+msgstr ""
+
+#: users/views_sign_up.py
+msgid "No link could be sent. Sign up again in a moment."
+msgstr ""
+
+#: users/views_sign_up.py
+msgid "That name was taken meanwhile. Sign up again with another one."
+msgstr ""
+
+#: users/views_sign_up.py
+msgid "Your address is confirmed and your account is ready. Sign in to start."
+msgstr ""
+
+#: users/views_sign_up.py
+msgid ""
+"Your address is confirmed. You can sign in as soon as a moderator accepts "
+"your account."
+msgstr ""
 
 #: users/views_two_factor.py
 msgid "Sign in again: the code was not given in time."

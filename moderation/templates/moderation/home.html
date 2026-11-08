@@ -28,8 +28,8 @@ arrives: this page is where it is seen.
         </span>
         {% if queue.key == "reports" %}
             <a class="mod-waiting-link" href="{% url 'moderation_reports' %}">{% translate "Open" %}</a>
-        {% elif queue.key == "sign_ups" and admin_site %}
-            <a class="mod-waiting-link" href="{% url 'admin:users_signuprequest_changelist' %}">{% translate "Open" %}</a>
+        {% elif queue.key == "sign_ups" %}
+            <a class="mod-waiting-link" href="{% url 'moderation_sign_ups' %}">{% translate "Open" %}</a>
         {% endif %}
     </li>
     {% endfor %}

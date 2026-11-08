@@ -1,0 +1,13 @@
+{% load i18n %}
+{% for row in rows %}
+<li class="d-flex flex-wrap align-items-center gap-2 py-2 border-bottom">
+  <span class="fw-semibold text-break">{{ row.domain }}</span>
+  <span class="small text-secondary">{% blocktranslate trimmed with by=row.created_by_label|default:_("somebody") when=row.created_at|date:"DATE_FORMAT" %}by {{ by }}, {{ when }}{% endblocktranslate %}</span>
+  <form method="post" action="{% url 'moderation_email_domain_remove' %}" class="ms-auto">
+    {% csrf_token %}
+    <input type="hidden" name="domain" value="{{ row.domain }}">
+    <button class="btn btn-sm btn-outline-secondary" type="submit">{% translate "Unblock" %}</button>
+  </form>
+</li>
+{% endfor %}
+{% include 'moviebuff/partials/page_sentinel.html' with sentinel_tag='li' %}

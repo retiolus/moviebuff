@@ -95,9 +95,13 @@ remove the line. No account may be called after the server's own domain, which
 is the name its actor answers to in WebFinger.
 
 E-mail is optional. With `EMAIL_HOST` set, the server writes through that mail
-server, out of band from the Celery worker: today the receipt and the answer to
-a notice sent from `/about/report/`. With it empty nothing is sent, the log says
-`mail.not_configured`, and the same words are read at the notice's private link.
+server, out of band from the Celery worker: the link that confirms a new
+account's address, the answer to a sign-up, and the receipt and the answer to a
+notice sent from `/about/report/`. With it empty nothing is sent, the log says
+`mail.not_configured`, the same words are read at the notice's private link and
+at the sign-in page, and sign-ups ask for no confirmation. One address is sent
+three confirmation links an hour and ten a day at most, however many sign-ups
+name it.
 Use port 587 with `EMAIL_USE_TLS=True`, or 465 with `EMAIL_USE_SSL=True` and
 `EMAIL_USE_TLS=False`; the server refuses to start with both on. The sender is
 `DEFAULT_FROM_EMAIL`, by default `noreply@` the host of `ACTIVITYPUB_DOMAIN`:
@@ -163,13 +167,14 @@ directory, `After=redis-server.service` — or, on a single-node install, by add
 running no extra unit. Exactly one beat may run at a time: two of them tick the
 same schedule twice. Keep the `-s`, and keep its file out of a code directory
 that is replaced: without it beat writes `celerybeat-schedule` into the working
-directory. A beat that starts without its file starts each daily entry's clock
+directory. A beat that starts without its file starts each interval's clock
 again, so one that loses it at every restart, on a server restarted more often
-than once a day, never expires a sign-up.
+than its longest interval, never runs that entry.
 
 What it carries is the sweep in `fedi.tasks.sweep_farewells`, every ten minutes;
-once a day `users.tasks.expire_unanswered_sign_ups`, which drops the sign-ups no
-moderator answered in thirty days; and every night at 04:37 (`TIME_ZONE`)
+every hour, at 37 minutes past, `users.tasks.expire_unanswered_sign_ups`, which
+drops the sign-ups whose link ran out a day ago, those no moderator answered in
+thirty days, and those turned down thirty days ago; and every night at 04:37 (`TIME_ZONE`)
 `moviebuff.tasks.warm_calendar`, the release calendar's pass over 200 titles
 (§8); at 04:53 `moderation.tasks.anonymise_old_moderation_log`, which strips
 by whom and to whom from moderation log lines older than three years; at 05:07
@@ -443,12 +448,14 @@ curl -s https://<host>/jellyfin/MovieBuff_<version>.zip | md5sum
 ## 8. Maintenance
 
 The beat schedule holds ten entries, the farewell sweep, the expiry of
-unanswered sign-ups, the release calendar's nightly pass, the moderation log's
+sign-ups, the release calendar's nightly pass, the moderation log's
 retention, the ageing of closed reports, the deletion of old wrong two-step codes, ended sessions and
 expired cache entries, the publication of lists and the reading of other
 servers' lists, all in §4, and nothing else here runs on a timer of its own.
-Without beat, unanswered sign-ups are never dropped: each keeps its name taken
-and its applicant's address until a moderator answers it in the admin. The
+Without beat, sign-ups past their time are never deleted: each stops holding its
+name and leaves every page, but its applicant's address stays in the table until
+the task runs, by beat or by hand
+(`python manage.py shell -c "from users.services import expire_sign_ups; expire_sign_ups()"`). The
 farewell sweep can also be run by hand — after a worker was down, say, or to see
 what is waiting:
 

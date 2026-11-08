@@ -15,6 +15,7 @@ from django.utils.translation import gettext as _
 from ..access import capabilities_of, forget_standing, position_of
 from ..models import LOWEST_POSITION, Capability, ModerationAction, Role, StaffMember
 from .log import record
+from .sign_ups import withdraw_invites_of_the_uninvited
 
 
 class RoleRefused(Exception):
@@ -125,6 +126,9 @@ def role_update(*, by, role: Role, name: str, position: int, permissions: list[s
             target_ref=f"role:{role.pk}",
             data=changes,
         )
+    if "permissions" in changes:
+        holders = [membership.user for membership in role.holders.select_related("user")]
+        withdraw_invites_of_the_uninvited(by=by, users=holders)
     return role
 
 
@@ -134,7 +138,8 @@ def role_delete(*, by, role: Role) -> int:
     role = _locked(role)
     _may_manage_roles(by)
     _within(by, role)
-    holders = list(role.holders.select_related("user").values_list("user__username", flat=True))
+    members = [membership.user for membership in role.holders.select_related("user")]
+    holders = [member.get_username() for member in members]
     record(
         by=by,
         kind=ModerationAction.Kind.ROLE_DELETED,
@@ -143,6 +148,7 @@ def role_delete(*, by, role: Role) -> int:
         data={"holders": holders, "permissions": role.permissions},
     )
     role.delete()
+    withdraw_invites_of_the_uninvited(by=by, users=members)
     return len(holders)
 
 
@@ -193,6 +199,7 @@ def role_grant(*, by, user, role: Role) -> StaffMember:
         target_ref=f"user:{user.pk}",
         data={"role": role.name, "previous": previous},
     )
+    withdraw_invites_of_the_uninvited(by=by, users=[user])
     return membership
 
 
@@ -212,4 +219,5 @@ def role_revoke(*, by, user) -> bool:
         target_ref=f"user:{user.pk}",
         data={"role": name},
     )
+    withdraw_invites_of_the_uninvited(by=by, users=[user])
     return True

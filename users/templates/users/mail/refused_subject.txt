@@ -1,0 +1,1 @@
+{% load i18n %}{% blocktranslate with server=server %}Your request to join {{ server }}{% endblocktranslate %}

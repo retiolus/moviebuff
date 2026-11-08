@@ -34,6 +34,7 @@ class Capability(models.TextChoices):
     MANAGE_APPEALS = "manage_appeals", _("Answer appeals")
     MANAGE_FEDERATION = "manage_federation", _("Moderate other servers and their accounts")
     MANAGE_SIGN_UPS = "manage_sign_ups", _("Answer sign-up requests")
+    INVITE_USERS = "invite_users", _("Invite people")
     MANAGE_RULES = "manage_rules", _("Edit the rules and the About page")
     MANAGE_ANNOUNCEMENTS = "manage_announcements", _("Publish announcements")
     MANAGE_TAXONOMIES = "manage_taxonomies", _("Hide hashtags")
@@ -245,6 +246,14 @@ class ActionKind(models.TextChoices):
     DOMAIN_PURGED = "domain.purged", _("Server purged")
     DELIVERY_STOPPED = "server.delivery_stopped", _("Deliveries stopped")
     DELIVERY_RESTARTED = "server.delivery_restarted", _("Deliveries restarted")
+    SIGN_UP_ACCEPTED = "sign_up.accepted", _("Sign-up accepted")
+    SIGN_UP_REFUSED = "sign_up.refused", _("Sign-up turned down")
+    SIGN_UP_DROPPED = "sign_up.dropped", _("Sign-up deleted")
+    SIGN_UP_SETTINGS_CHANGED = "sign_up.settings_changed", _("Sign-up settings changed")
+    EMAIL_DOMAIN_BLOCKED = "sign_up.email_domain_blocked", _("E-mail provider blocked")
+    EMAIL_DOMAIN_UNBLOCKED = "sign_up.email_domain_unblocked", _("E-mail provider unblocked")
+    INVITE_CREATED = "invite.created", _("Invitation made")
+    INVITE_REVOKED = "invite.revoked", _("Invitation withdrawn")
 
 
 class ModerationAction(models.Model):

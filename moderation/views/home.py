@@ -32,6 +32,5 @@ def moderation_home(request):
             "missing": what_is_missing(instance_info())
             if can(request.user, Capability.MANAGE_RULES)
             else [],
-            "admin_site": request.user.is_staff,
         },
     )

@@ -10,6 +10,20 @@ from .models import Capability
 SECTIONS = [
     ("home", _("Waiting"), "moderation_home", "bi-inbox", Capability.VIEW_DASHBOARD),
     ("reports", _("Reports"), "moderation_reports", "bi-flag", Capability.MANAGE_REPORTS),
+    (
+        "sign_ups",
+        _("Sign-ups"),
+        "moderation_sign_ups",
+        "bi-person-plus",
+        Capability.MANAGE_SIGN_UPS,
+    ),
+    (
+        "invites",
+        _("Invitations"),
+        "moderation_invites",
+        "bi-envelope-paper",
+        (Capability.INVITE_USERS, Capability.MANAGE_SIGN_UPS),
+    ),
     ("servers", _("Servers"), "moderation_servers", "bi-hdd-network", Capability.MANAGE_FEDERATION),
     (
         "log",
@@ -34,10 +48,12 @@ SECTIONS = [
         "bi-megaphone",
         Capability.MANAGE_ANNOUNCEMENTS,
     ),
+    ("settings", _("Settings"), "moderation_settings", "bi-sliders", Capability.MANAGE_SETTINGS),
 ]
 
 
 def sections_for(user, current: str) -> list[dict]:
+    """The tabs ``user`` may open; a tab naming several capabilities opens to any of them."""
     held = capabilities_of(user)
     return [
         {
@@ -47,8 +63,8 @@ def sections_for(user, current: str) -> list[dict]:
             "icon": icon,
             "current": key == current,
         }
-        for key, label, url_name, icon, capability in SECTIONS
-        if capability in held
+        for key, label, url_name, icon, needs in SECTIONS
+        if held & (set(needs) if isinstance(needs, tuple) else {needs})
     ]
 
 

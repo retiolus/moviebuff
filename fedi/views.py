@@ -91,7 +91,8 @@ from moviebuff.visibility import (
     readable,
 )
 from movies.models import Movie
-from users.models import get_or_create_profile
+from users.models import RegistrationMode, get_or_create_profile
+from users.selectors_sign_ups import registration_mode
 
 from .actors.document import actor_document, instance_actor_document
 from .answers import answered_id, answering
@@ -1123,7 +1124,7 @@ def _nodeinfo_document(version):
         # node legible to every other reader.
         "protocols": ["activitypub", "neodb"],
         "services": {"inbound": [], "outbound": []},
-        "openRegistrations": settings.REGISTRATION_MODE != "closed",
+        "openRegistrations": registration_mode() != RegistrationMode.CLOSED,
         "usage": {
             "users": {
                 "total": User.objects.count(),

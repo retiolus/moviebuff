@@ -57,8 +57,8 @@ def position_of(user) -> int:
     return _standing(user)[1]
 
 
-def staff_required(capability: str):
-    """Let a view through for whoever holds ``capability``; 404 or 403 for anyone else."""
+def staff_required(*capabilities: str):
+    """Let a view through for whoever holds one of ``capabilities``; 404 or 403 for anyone else."""
 
     def decorate(view):
         @wraps(view)
@@ -66,7 +66,7 @@ def staff_required(capability: str):
             held = capabilities_of(request.user)
             if not held:
                 raise Http404
-            if capability not in held:
+            if not held.intersection(capabilities):
                 raise PermissionDenied
             return view(request, *args, **kwargs)
 
