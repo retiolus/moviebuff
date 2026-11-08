@@ -49,10 +49,23 @@ its target is gone; once its retention has passed it has neither, and says so.{%
         {% blocktranslate trimmed %}<strong>{{ by }}</strong> reopened a report on <strong>{{ target }}</strong>.{% endblocktranslate %}
     {% elif line.kind == "report.changed" %}
         {% blocktranslate trimmed %}<strong>{{ by }}</strong> changed what a report on <strong>{{ target }}</strong> is about.{% endblocktranslate %}
+    {% elif line.kind == "domain.blocked" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> blocked <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "domain.changed" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> changed the block on <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "domain.unblocked" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> unblocked <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "domain.purged" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> purged what <strong>{{ target }}</strong> left here.{% endblocktranslate %}
+    {% elif line.kind == "server.delivery_stopped" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> stopped deliveries to <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "server.delivery_restarted" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> restarted deliveries to <strong>{{ target }}</strong>.{% endblocktranslate %}
     {% elif line.kind == "report.forwarded" %}
         {% blocktranslate trimmed %}<strong>{{ by }}</strong> sent a report on <strong>{{ target }}</strong> on to its server.{% endblocktranslate %}
     {% endif %}
     {% endwith %}
+    {% if line.server_host and may_open_servers %}<a class="small ms-1" href="{% url 'moderation_server' line.server_host %}">{% translate "Server page" %}</a>{% endif %}
     {% if line.report_id and may_open_reports %}<a class="small ms-1" href="{% url 'moderation_report' line.report_id %}">{% blocktranslate with number=line.report_id %}Report #{{ number }}{% endblocktranslate %}</a>{% endif %}
     </p>
     {% if line.changes %}

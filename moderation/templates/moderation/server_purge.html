@@ -1,0 +1,20 @@
+{% extends 'moviebuff/base.html' %}
+{% load i18n %}
+
+{% block page_title %}{% blocktranslate with domain=domain_block.domain %}Purge {{ domain }}{% endblocktranslate %}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+<div class="col-12 col-md-8 col-lg-6">
+<h1 class="h4 mb-3">{% blocktranslate with domain=domain_block.domain %}Purge {{ domain }}{% endblocktranslate %}</h1>
+<p>{% blocktranslate trimmed count counter=figures.accounts %}This forgets the {{ counter }} account this server holds of it, with its posts, reviews and lists. Its answers are emptied rather than deleted, so that our members' answers under them stay.{% plural %}This forgets the {{ counter }} accounts this server holds of it, with their posts, reviews and lists. Their answers are emptied rather than deleted, so that our members' answers under them stay.{% endblocktranslate %}</p>
+<p>{% translate "Kept: the reports about its accounts and the copies they hold, and what our members decided about them — blocks, mutes, likes and boosts." %}</p>
+<p class="fw-semibold">{% translate "It cannot be undone." %}</p>
+<form method="post">
+  {% csrf_token %}
+  <button class="btn btn-danger" type="submit">{% translate "Purge" %}</button>
+  <a class="btn btn-link" href="{% url 'moderation_server' domain_block.domain %}">{% translate "Cancel" %}</a>
+</form>
+</div>
+</div>
+{% endblock %}

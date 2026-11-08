@@ -15,7 +15,7 @@ from django.db.models.functions import Lower
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
-from fedi.models import FediReport
+from fedi.models import FediReport, FediServer
 
 ROLE_NAME_MAX_LENGTH = 64
 LOWEST_POSITION = 1
@@ -239,6 +239,12 @@ class ActionKind(models.TextChoices):
     REPORT_REOPENED = "report.reopened", _("Report reopened")
     REPORT_CHANGED = "report.changed", _("Report recategorised")
     REPORT_FORWARDED = "report.forwarded", _("Report sent on")
+    DOMAIN_BLOCKED = "domain.blocked", _("Server blocked")
+    DOMAIN_CHANGED = "domain.changed", _("Server block changed")
+    DOMAIN_UNBLOCKED = "domain.unblocked", _("Server unblocked")
+    DOMAIN_PURGED = "domain.purged", _("Server purged")
+    DELIVERY_STOPPED = "server.delivery_stopped", _("Deliveries stopped")
+    DELIVERY_RESTARTED = "server.delivery_restarted", _("Deliveries restarted")
 
 
 class ModerationAction(models.Model):
@@ -346,3 +352,25 @@ class Notice(models.Model):
 
     def __str__(self):
         return f"Notice #{self.report_id}"
+
+
+class ServerNote(models.Model):
+    """What a moderator wrote about another server for the others: never shown to anybody else."""
+
+    server = models.ForeignKey(FediServer, on_delete=models.CASCADE, related_name="notes")
+    by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="server_notes",
+    )
+    by_label = models.CharField(max_length=150, blank=True)
+    text = models.TextField(max_length=REPORT_NOTE_MAX)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+
+    def __str__(self):
+        return f"Note on {self.server_id} by {self.by_label}"

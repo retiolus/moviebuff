@@ -2,7 +2,7 @@
 
 from django.utils.translation import gettext as _
 
-from fedi.models import ReportCategory, ReportOutcome
+from fedi.models import FediDomainBlock, ReportCategory, ReportOutcome
 from moviebuff.pagination import page_of, paged_render
 
 from ..access import can, staff_required
@@ -76,6 +76,8 @@ def _changes(line: ModerationAction) -> list[str]:
             )
         if "rules" in data:
             said.append(_("Rules cited changed"))
+    elif line.kind in (ModerationAction.Kind.DOMAIN_BLOCKED, ModerationAction.Kind.DOMAIN_CHANGED):
+        said.extend(_block_changes(data))
     elif line.kind == ModerationAction.Kind.INSTANCE_CHANGED and data.get("fields"):
         labels = InstanceForm.base_fields
         said.append(
@@ -86,6 +88,37 @@ def _changes(line: ModerationAction) -> list[str]:
                 )
             }
         )
+    return said
+
+
+def _block_changes(data: dict) -> list[str]:
+    severities = dict(FediDomainBlock.Severity.choices)
+    said = []
+    severity = data.get("severity")
+    if isinstance(severity, list):
+        old, new = severity
+        said.append(
+            _("What it does: %(old)s → %(new)s")
+            % {"old": severities.get(old, old), "new": severities.get(new, new)}
+        )
+    elif severity:
+        said.append(_("What it does: %(new)s") % {"new": severities.get(severity, severity)})
+    reports = data.get("reject_reports")
+    if reports is True or (isinstance(reports, list) and reports[1]):
+        said.append(_("Its reports are refused"))
+    elif isinstance(reports, list):
+        said.append(_("Its reports are taken again"))
+    if "public_comment" in data:
+        said.append(_("Public comment changed"))
+    hidden = data.get("obfuscate")
+    if isinstance(hidden, list):
+        said.append(
+            _("Name hidden on the About page")
+            if hidden[1]
+            else _("Name shown in full on the About page")
+        )
+    if "reason" in data:
+        said.append(_("Note for the moderators changed"))
     return said
 
 
@@ -102,6 +135,7 @@ def shown(line: ModerationAction) -> ModerationAction:
     line.changes = _changes(line)
     kind, _sep, pk = line.target_ref.partition(":")
     line.report_id = int(pk) if kind == "report" and pk.isdigit() else None
+    line.server_host = pk if kind in ("domain", "server") else ""
     outcome = (line.data or {}).get("outcome", "")
     line.outcome_shown = dict(ReportOutcome.choices).get(outcome, "")
     return line
@@ -126,5 +160,6 @@ def moderation_log(request):
             "group": group,
             "by": by,
             "may_open_reports": can(request.user, Capability.MANAGE_REPORTS),
+            "may_open_servers": can(request.user, Capability.MANAGE_FEDERATION),
         },
     )

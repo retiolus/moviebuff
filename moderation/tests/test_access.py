@@ -14,6 +14,7 @@ READ_PAGES = [
     ("moderation_roles", [], Capability.MANAGE_ROLES),
     ("moderation_role_new", [], Capability.MANAGE_ROLES),
     ("moderation_reports", [], Capability.MANAGE_REPORTS),
+    ("moderation_servers", [], Capability.MANAGE_FEDERATION),
 ]
 
 

@@ -310,12 +310,26 @@ inbox or the shared one, lands in the same queue — and so does one about an
 answer written to one of ours from elsewhere, which Mastodon passes on to the
 server it answered.
 
-A moderator can keep a whole server away, its subdomains with it (Django admin ›
-Domain blocks). Suspended, its deliveries are refused with a `403` before
+A moderator can keep a whole server away, its subdomains with it, from
+`/moderation/servers/`. Suspended, its deliveries are refused with a `403` before
 anything is kept, nothing is fetched from it or sent to it, the follows across
-are cut, and what it sent is shown nowhere. Limited, it is off the feed of every
-server and the tag pages, its accounts are read only by members who follow
-them, and a follow from it waits for the member to accept it.
+are cut, and what it sent is shown nowhere; a purge then forgets its accounts,
+their posts, reviews and lists, empties their answers, and keeps the reports and
+what our members decided about them. Limited, it is off the feed of every server
+and the tag pages, its posts reach a member's feed, answers and title pages only
+if they follow the account, a follow from it waits for the member to accept it,
+and its profile, post and list pages open with a banner saying so. A block may
+also refuse the server's reports, alone or beside either, carry a public comment,
+and have its name half hidden: the About page lists every suspended or limited
+server with its comment, NodeInfo nothing.
+
+Every server this one has met has a record there: when it was first and last
+heard from, what its NodeInfo says it runs, how much is held of it, the
+moderators' notes, and how deliveries to it fare. Deliveries stop once it has
+failed on seven distinct days, as Mastodon's do, and start again on their own as
+soon as one goes through or it sends something that checks out; a moderator may
+also stop and restart them by hand. A failure is no answer, a `5xx`, `401`,
+`408` or `429`: any other refusal says the server is there.
 
 An entry's note ends on hashtags (`#Movie`, `#TV`, `#Watched`, `#Rated`), declared
 in its `tag` array and linked to `/tags/<word>` here. That page lists what is

@@ -1,0 +1,36 @@
+{% extends 'moviebuff/base.html' %}
+{% load static i18n %}
+
+{% comment %}The servers this one knows, those it holds the most accounts of first,
+with what is kept from them and whether deliveries to them get through.{% endcomment %}
+
+{% block page_title %}{% translate "Servers" %}{% endblock %}
+{% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}
+
+{% block content %}
+{% include 'moderation/components/sections.html' %}
+<div id="tab-panel">
+<h2 class="h5 mb-3">{% translate "Servers" %}</h2>
+{% include 'moderation/components/servers_nav.html' with blocks_view=False %}
+<form class="row g-2 align-items-end mb-3" method="get" action="{% url 'moderation_servers' %}">
+  <div class="col-6 col-md-3">
+    <label class="form-label" for="servers-state">{% translate "Which" %}</label>
+    <select class="form-select" id="servers-state" name="state">
+      <option value="">{% translate "All" %}</option>
+      <option value="blocked"{% if state == "blocked" %} selected{% endif %}>{% translate "Blocked" %}</option>
+      <option value="failing"{% if state == "failing" %} selected{% endif %}>{% translate "Deliveries failing" %}</option>
+      <option value="paused"{% if state == "paused" %} selected{% endif %}>{% translate "Deliveries stopped" %}</option>
+    </select>
+  </div>
+  <div class="col-6 col-md-4">
+    <label class="form-label" for="servers-words">{% translate "Name or software" %}</label>
+    <input class="form-control" id="servers-words" name="q" value="{{ words }}" autocomplete="off">
+  </div>
+  <div class="col-12 col-md-2 d-grid"><button class="btn btn-outline-secondary" type="submit">{% translate "Show" %}</button></div>
+</form>
+{% if not rows %}<p class="text-secondary">{% translate "No server matches." %}</p>{% endif %}
+<ul class="list-unstyled mod-servers">
+  {% include 'moderation/partials/server_rows.html' %}
+</ul>
+</div>
+{% endblock %}

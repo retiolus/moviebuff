@@ -1,0 +1,19 @@
+{% extends 'moviebuff/base.html' %}
+{% load static i18n %}
+
+{% comment %}Every block, by its domain: what it does, and what the About page says of it.{% endcomment %}
+
+{% block page_title %}{% translate "Blocks" %}{% endblock %}
+{% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}
+
+{% block content %}
+{% include 'moderation/components/sections.html' %}
+<div id="tab-panel">
+<h2 class="h5 mb-3">{% translate "Servers" %}</h2>
+{% include 'moderation/components/servers_nav.html' with blocks_view=True %}
+{% if not rows %}<p class="text-secondary">{% translate "No server is blocked." %}</p>{% endif %}
+<ul class="list-unstyled mod-servers">
+  {% include 'moderation/partials/block_rows.html' %}
+</ul>
+</div>
+{% endblock %}

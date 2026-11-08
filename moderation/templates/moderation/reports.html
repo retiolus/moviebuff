@@ -52,9 +52,11 @@ account; several can be closed at once with the same outcome.{% endcomment %}
     <input class="form-control" id="reports-words" name="q" value="{{ filters.words }}" autocomplete="off">
   </div>
   {% if filters.account %}<input type="hidden" name="account" value="{{ filters.account }}">{% endif %}
+  {% if filters.sender %}<input type="hidden" name="from" value="{{ filters.sender }}">{% endif %}
   <div class="col-12 d-flex gap-2">
     <button class="btn btn-outline-secondary" type="submit">{% translate "Show" %}</button>
     {% if filters.account %}<a class="btn btn-link" href="{% url 'moderation_reports' %}">{% blocktranslate with account=filters.account %}Every account, not only {{ account }}{% endblocktranslate %}</a>{% endif %}
+    {% if filters.sender %}<a class="btn btn-link" href="{% url 'moderation_reports' %}">{% blocktranslate with server=filters.sender %}Only reports sent from {{ server }}: show them all{% endblocktranslate %}</a>{% endif %}
   </div>
 </form>
 

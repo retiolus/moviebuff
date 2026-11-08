@@ -10,6 +10,7 @@ from .models import Capability
 SECTIONS = [
     ("home", _("Waiting"), "moderation_home", "bi-inbox", Capability.VIEW_DASHBOARD),
     ("reports", _("Reports"), "moderation_reports", "bi-flag", Capability.MANAGE_REPORTS),
+    ("servers", _("Servers"), "moderation_servers", "bi-hdd-network", Capability.MANAGE_FEDERATION),
     (
         "log",
         pgettext_lazy("moderation", "Log"),

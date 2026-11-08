@@ -113,6 +113,17 @@
     padding: 0;
 }
 
+.mod-servers {
+    margin: 0;
+    padding: 0;
+}
+
+.mod-server {
+    padding: 0.6rem 0;
+    border-bottom: 1px solid var(--mb-border);
+    overflow-wrap: anywhere;
+}
+
 .mod-reports {
     margin: 0;
     padding: 0;

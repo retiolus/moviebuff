@@ -61,6 +61,7 @@ def _filters(request) -> dict:
         "server": typed("server").lower().removeprefix("https://").strip("/"),
         "account": typed("account"),
         "words": typed("q"),
+        "sender": typed("from").lower().removeprefix("https://").strip("/"),
     }
 
 

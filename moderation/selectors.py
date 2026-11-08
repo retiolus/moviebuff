@@ -67,6 +67,9 @@ LOG_GROUPS = {
     "roles": [kind for kind in ModerationAction.Kind.values if kind.startswith("role.")],
     "accounts": [kind for kind in ModerationAction.Kind.values if kind.startswith("account.")],
     "reports": [kind for kind in ModerationAction.Kind.values if kind.startswith("report.")],
+    "servers": [
+        kind for kind in ModerationAction.Kind.values if kind.startswith(("domain.", "server."))
+    ],
     "server": [
         kind
         for kind in ModerationAction.Kind.values
@@ -209,6 +212,7 @@ def report_queue(
     server: str = "",
     account: str = "",
     words: str = "",
+    sender: str = "",
 ):
     """Return the reports, narrowed, oldest first while open and newest first once closed.
 
@@ -236,6 +240,8 @@ def report_queue(
         reports = reports.filter(account__istartswith=f"https://{server}/")
     if account:
         reports = reports.filter(account=account)
+    if sender:
+        reports = reports.filter(sent_by__istartswith=f"https://{sender}/")
     if words:
         reports = reports.filter(
             Q(comment__icontains=words)

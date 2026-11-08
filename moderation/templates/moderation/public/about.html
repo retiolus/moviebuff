@@ -61,6 +61,20 @@ and how moderation works here — which a host owes its users in plain words
   {% endif %}
 </section>
 
+<section class="mb-4" aria-labelledby="moderated-title">
+  <h2 class="h5" id="moderated-title">{% translate "Moderated servers" %}</h2>
+  {% if moderated %}
+  <p class="small text-secondary">{% translate "Suspended: nothing is exchanged with them. Limited: kept off the feeds of whoever does not follow their accounts, and a follow from them waits for an answer." %}</p>
+  <ul class="list-unstyled mb-0">
+    {% for domain_block in moderated %}
+    <li class="mb-2 text-break"><span class="fw-semibold">{{ domain_block.public_domain }}</span> · {% if domain_block.severity == "suspend" %}{% translate "Suspended" %}{% else %}{% translate "Limited" %}{% endif %}{% if domain_block.public_comment %}<div class="small">{{ domain_block.public_comment }}</div>{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="text-secondary mb-0">{% translate "This server keeps no other server away." %}</p>
+  {% endif %}
+</section>
+
 {% include 'moderation/components/public_links.html' %}
 </div>
 </div>

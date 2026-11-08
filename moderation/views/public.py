@@ -15,6 +15,7 @@ from ..selectors import (
     instance_info,
     running_announcements,
 )
+from ..selectors_servers import moderated_servers
 from ..services.instance import announcement_dismiss
 
 
@@ -35,6 +36,7 @@ def about(request):
             "rules": active_rules(),
             "contact": contact,
             "announcements": running_announcements(),
+            "moderated": list(moderated_servers()),
         },
     )
 
