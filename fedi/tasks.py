@@ -37,7 +37,7 @@ from .models import (
 )
 from .services.blocks import kept_apart, lift_block, record_block
 from .services.boosts import forget_boost, ingest_boost
-from .services.domains import LIMIT, kept_away
+from .services.domains import LIMIT, is_suspended, kept_away
 from .services.farewell import pick_up_the_stranded, remember_addressed
 from .services.mentions import speaks_to
 from .services.notes import as_first_sight
@@ -307,6 +307,15 @@ def process_inbox_activity(self, inbox_activity_id):
             signer=signer_id,
         )
         return False
+
+    # An account suspended on its own: its server is not, so its deliveries pass
+    # the door whenever its key is not named after it, and are dropped here.
+    if is_suspended(signer_id):
+        rec.status = FediInboxActivity.PROCESSED
+        rec.last_error = ""
+        rec.save(update_fields=["status", "last_error"])
+        log_evt("inbox.account.suspended", inbox_activity_id=rec.id, type=activity_type)
+        return True
 
     try:
         if activity_type == "Accept":
@@ -874,6 +883,9 @@ def send_follow(self, following_id):
         return False
 
     target = following.remote_actor_id
+    if is_suspended(target):
+        log_evt("follow.send.suspended", following_id=following.id)
+        return False
     log_evt("follow.send.attempt", following_id=following.id, remote_actor=target)
     try:
         document = fetch_actor(target)
@@ -1017,6 +1029,11 @@ def send_to_actor(self, actor_id, target_actor_id, payload):
             return False
 
     kind = payload.get("type", "") if isinstance(payload, dict) else ""
+    # Nothing a member does reaches a suspended account. A report passed on by
+    # this server is for the moderators of the account's own server, and goes.
+    if actor_id is not None and is_suspended(target_actor_id):
+        log_evt("direct.send.suspended", ap_type=kind)
+        return False
     log_evt("direct.send.attempt", ap_type=kind, remote_actor=target_actor_id)
     try:
         document = fetch_actor(target_actor_id)

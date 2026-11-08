@@ -254,6 +254,12 @@ class ActionKind(models.TextChoices):
     EMAIL_DOMAIN_UNBLOCKED = "sign_up.email_domain_unblocked", _("E-mail provider unblocked")
     INVITE_CREATED = "invite.created", _("Invitation made")
     INVITE_REVOKED = "invite.revoked", _("Invitation withdrawn")
+    ACCOUNT_LIMITED = "account.limited", _("Account limited")
+    ACCOUNT_SUSPENDED = "account.suspended", _("Account suspended")
+    ACCOUNT_UNBLOCKED = "account.unblocked", _("Account let back")
+    ACCOUNT_PURGED = "account.purged", _("Account purged")
+    POST_REMOVED = "post.removed", _("Post removed")
+    POST_RESTORED = "post.restored", _("Post restored")
 
 
 class ModerationAction(models.Model):
@@ -383,3 +389,31 @@ class ServerNote(models.Model):
 
     def __str__(self):
         return f"Note on {self.server_id} by {self.by_label}"
+
+
+class AccountNote(models.Model):
+    """What a moderator wrote about an account for the others: never shown to anybody else.
+
+    Keyed by the account's address, bare, not by its row: a purge deletes that row
+    and the note stays.
+    """
+
+    # A text field: a host such as ``my_host.example``, which other servers use and
+    # Django's URL check refuses, is still an account somebody may write about.
+    actor_id = models.CharField(max_length=500, db_index=True)
+    by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="account_notes",
+    )
+    by_label = models.CharField(max_length=150, blank=True)
+    text = models.TextField(max_length=REPORT_NOTE_MAX)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+
+    def __str__(self):
+        return f"Note on {self.actor_id} by {self.by_label}"

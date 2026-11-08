@@ -24,10 +24,12 @@ from fedi.models import (
     FediDomainBlock,
     FediReply,
     addressed_on,
+    blocked_accounts,
     domain_blocks,
     out_of_sight,
 )
 from fedi.selectors import post_pages
+from fedi.services.accounts import removed_notes
 from fedi.utils_actor import actor_of
 from fedi.utils_remote import local_movie_id, local_movie_id_in
 from moviebuff.visibility import readable
@@ -109,6 +111,7 @@ def heard_by(user):
 
     A mute, a block either way or a suspension made after a line was written
     takes it away as surely as one made before, which kept it from being written.
+    So does a moderator removing the answer or the mention a line is about.
     """
     rows = Notification.objects.filter(recipient=user)
     actor = actor_of(user)
@@ -123,7 +126,9 @@ def heard_by(user):
     ]
     if suspended:
         rows = rows.exclude(addressed_on(suspended, "actor_id"))
-    return rows
+    if accounts := blocked_accounts(FediDomainBlock.Severity.SUSPEND):
+        rows = rows.exclude(actor_id__in=accounts)
+    return rows.exclude(ap_id__in=removed_notes())
 
 
 def group_stream(user, kinds=()):

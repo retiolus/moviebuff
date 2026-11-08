@@ -17,7 +17,7 @@ BLOCK_FIELDS = ("severity", "reason", "public_comment", "obfuscate", "reject_rep
 
 
 class PurgeRefused(Exception):
-    """A purge asked of a domain that is not suspended: only a suspension earns one."""
+    """A purge asked of a domain or account that is not suspended: only a suspension earns one."""
 
 
 def _may_handle(by) -> None:

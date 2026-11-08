@@ -36,6 +36,7 @@ from tv.selectors import episode_totals, remote_ratings
 from .audience import PUBLIC_AUDIENCE
 from .models import FediRemoteActivity
 from .selectors import newest_per_note
+from .services.accounts import without_removed
 from .services.pieces import as_int, list_envelope_in
 from .utils_remote import local_movie, local_movie_id, local_movie_id_in
 
@@ -99,10 +100,12 @@ def _entries(remote_actor, audiences):
     """Return one row per entry the peer posted about a title this server holds."""
     rows = (
         newest_per_note(
-            FediRemoteActivity.objects.filter(
-                remote_actor=remote_actor,
-                type__in=["Create", "Update"],
-                payload__object__type="Note",
+            without_removed(
+                FediRemoteActivity.objects.filter(
+                    remote_actor=remote_actor,
+                    type__in=["Create", "Update"],
+                    payload__object__type="Note",
+                )
             )
         )
         .filter(audience__in=audiences, action__in=[WATCHED, WATCHING, WATCHLIST])

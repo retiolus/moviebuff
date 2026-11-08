@@ -1,6 +1,7 @@
 from django.urls import path
 
 from .views import (
+    accounts,
     announcements,
     home,
     invites,
@@ -43,6 +44,11 @@ urlpatterns = [
         "reports/<int:report_id>/forward/",
         reports.moderation_report_forward,
         name="moderation_report_forward",
+    ),
+    path(
+        "reports/<int:report_id>/account/",
+        reports.moderation_report_account,
+        name="moderation_report_account",
     ),
     path("sign-ups/", sign_ups.moderation_sign_ups, name="moderation_sign_ups"),
     path(
@@ -104,6 +110,37 @@ urlpatterns = [
         "servers/<str:host>/note/",
         servers.moderation_server_note,
         name="moderation_server_note",
+    ),
+    path("accounts/", accounts.moderation_accounts, name="moderation_accounts"),
+    path(
+        "accounts/remote/",
+        accounts.moderation_remote_account,
+        name="moderation_remote_account",
+    ),
+    path(
+        "accounts/remote/block/",
+        accounts.moderation_remote_account_block,
+        name="moderation_remote_account_block",
+    ),
+    path(
+        "accounts/remote/unblock/",
+        accounts.moderation_remote_account_unblock,
+        name="moderation_remote_account_unblock",
+    ),
+    path(
+        "accounts/remote/purge/",
+        accounts.moderation_remote_account_purge,
+        name="moderation_remote_account_purge",
+    ),
+    path(
+        "accounts/remote/post/",
+        accounts.moderation_remote_account_post,
+        name="moderation_remote_account_post",
+    ),
+    path(
+        "accounts/remote/note/",
+        accounts.moderation_remote_account_note,
+        name="moderation_remote_account_note",
     ),
     path("rules/", server.moderation_rules, name="moderation_rules"),
     path("rules/<int:rule_id>/", server.moderation_rule, name="moderation_rule"),

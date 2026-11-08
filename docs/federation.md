@@ -370,9 +370,9 @@ keys of followers from before. It has to cover `(request-target)`, `host` and
 query and without. Anything short of that reads as an unsigned GET, answered with
 what anybody may read: a post kept from its reader is a 404 exactly like a post
 that does not exist, a public one is refused only to a verified signature from
-an account kept apart from its author (a block either way) or on a suspended
-server, and a post taken down answers `410` only to who could read it. That
-account's signed reads of the outbox, the shelves and the follow collections
+an account kept apart from its author (a block either way), suspended, or on a
+suspended server, and a post taken down answers `410` only to who could read
+it. That account's signed reads of the outbox, the shelves and the follow collections
 come back empty. A signature that only names such an account's key, without
 holding, is answered as an unsigned GET, headers included: refusing on the name
 would let anyone learn whom a member blocked by naming accounts until one was
@@ -426,6 +426,16 @@ and the tag pages, present on a title's page and in its thread.
   stopped following — until it has been refused three times, a day apart at
   least, over a week (`fedi.remote_state.count_refusal`); a `410` or a
   `Tombstone` says it is gone at once.
+- An account the moderators suspended on its own is read as one on a suspended
+  server: its deliveries are dropped once the signer is known (with a `403` at
+  the door when its key is named after it), nothing is fetched from it, stored
+  of it or sent to it — but a report this server passes on, which is for the
+  moderators of its server — and nothing it posted is shown. A limited one is
+  read as one on a limited server (`fedi.models.FediAccountBlock`).
+- A post or answer a moderator removed (`fedi.models.FediRemovedPost`) stays held
+  and out of sight: no feed, page, review or count reads it, a delivery or a walk
+  of its thread that brings it again changes nothing, and an answer keeps its
+  place in its thread, said to be removed. Its server is told nothing.
 
 ## Verbs
 
@@ -650,6 +660,7 @@ an account's history upside down.
 - **A limited server's lists open as its posts do on its accounts' pages**: the
   Lists tab and a list's page answer whoever the list is addressed to, followed
   or not, as a limited server's posts open by direct link. The limit keeps its
-  posts off the feeds and the tag pages, not off these two.
+  posts off the feeds and the tag pages, not off these two. A limited account is
+  read the same way.
 - Interoperability with a running NeoDB instance has been exercised by hand, not
   by a test suite.

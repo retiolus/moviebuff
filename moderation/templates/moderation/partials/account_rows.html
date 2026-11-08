@@ -1,0 +1,14 @@
+{% load i18n %}
+{% for account in rows %}
+<li class="mod-server">
+  <div class="d-flex flex-wrap align-items-baseline gap-2">
+    <a class="fw-semibold" href="{% url 'moderation_remote_account' %}?id={{ account.address|urlencode }}">{{ account.handle }}</a>
+    {% if account.severity == "suspend" %}<span class="badge text-bg-danger">{% translate "Suspended" %}</span>{% elif account.severity == "limit" %}<span class="badge text-bg-warning">{% translate "Limited" %}</span>{% endif %}
+    {% if account.purged %}<span class="badge text-bg-secondary">{% translate "Purged" %}</span>{% endif %}
+  </div>
+  <p class="small text-secondary mb-0">
+    {% if account.name %}{{ account.name }} · {% endif %}{{ account.server }}
+  </p>
+</li>
+{% endfor %}
+{% include 'moviebuff/partials/page_sentinel.html' with sentinel_tag='li' %}

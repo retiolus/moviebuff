@@ -39,7 +39,7 @@ empty for it, which drops it rather than sending the trail off-site.{% endcommen
 {% endblock %}
 
 {% block content %}
-{% include 'fedi/components/limited_banner.html' with address=note_id %}
+{% include 'fedi/components/limited_banner.html' with address=author_id|default:note_id %}
 {% if request.user.is_authenticated and owner and request.user == owner and note_id %}
   {% url 'delete_activity' owner.username as delete_url %}
 {% endif %}

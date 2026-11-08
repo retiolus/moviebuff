@@ -17,6 +17,7 @@ from __future__ import annotations
 from urllib.parse import urlparse
 
 from fedi.models import FediBoost, FediFollowing, FediRemoteActivity, FediRemoteActor
+from fedi.services.domains import is_suspended
 from fedi.services.movies import MOVIE_TYPE
 from fedi.services.remote_sync import record_remote_activity, remote_actor_for
 from fedi.services.tv import is_tv_note
@@ -90,6 +91,8 @@ def ingest_boost(activity: dict, booster_actor_id: str) -> FediBoost | None:
     if is_local_iri(note_id):
         # One of ours: the boost is a reaction to it and is already counted there.
         return None
+    if is_suspended(booster_actor_id):
+        return None
     if not _followed(booster_actor_id):
         # A stranger's reading list is not a feed anybody here asked for.
         return None
@@ -109,6 +112,9 @@ def ingest_boost(activity: dict, booster_actor_id: str) -> FediBoost | None:
     author_id = _author_of(note)
     if not author_id or urlparse(author_id).hostname != urlparse(note_id).hostname:
         log_evt("boost.author.mismatch", remote_actor=booster_actor_id, object_id=note_id)
+        return None
+    if is_suspended(author_id):
+        log_evt("boost.author.suspended", remote_actor=booster_actor_id, object_id=note_id)
         return None
     if same_actor(author_id, booster_actor_id) or _followed(author_id):
         # Their own posts already arrive, and arrive attributed to them. A

@@ -63,6 +63,7 @@ from fedi.selectors import (
     strip_replies,
     under_a_post_about_a_title,
 )
+from fedi.services.accounts import without_removed
 from fedi.services.addressing import recipients
 from fedi.services.blocks import reads_nothing_of, unseen_by
 from fedi.services.domains import is_suspended
@@ -257,11 +258,14 @@ def _remote_stream(viewer, *, authors=None, reader=None, widely=False, **narrowi
     ``authors`` is applied before, since an edit never changes who wrote a post.
     Given a ``reader``, only what they may read is kept (:func:`readable_posts`).
     Whatever the feed, nothing by an account kept from ``viewer`` is; a feed of
-    strangers is ``widely``, and keeps out every server the moderators limited.
+    strangers is ``widely``, and keeps out every server and account the
+    moderators limited. Never a post a moderator removed.
     """
     posts = unseen_by(
-        FediRemoteActivity.objects.filter(
-            type__in=["Create", "Update"], payload__object__type="Note"
+        without_removed(
+            FediRemoteActivity.objects.filter(
+                type__in=["Create", "Update"], payload__object__type="Note"
+            )
         ),
         viewer,
         "remote_actor__id",
@@ -578,6 +582,8 @@ def remote_profile(request, actor_host, username):
         if not walk_allowed:
             return too_many_looked_up(request)
         actor_id, actor_data, _display, _avatar = discover_actor(username, actor_host)
+        if is_suspended(actor_id):
+            raise Http404
         defaults = actor_defaults(actor_id, actor_data)
         # The page has to print something under the avatar, and an account that
         # names itself nothing is still reachable by its handle.
@@ -612,10 +618,12 @@ def remote_profile(request, actor_host, username):
     # page is not that member.
     audiences = audiences_readable_by(request.user, remote_actor.id)
     notes = newest_per_note(
-        FediRemoteActivity.objects.filter(
-            remote_actor=remote_actor,
-            type__in=["Create", "Update"],
-            payload__object__type="Note",
+        without_removed(
+            FediRemoteActivity.objects.filter(
+                remote_actor=remote_actor,
+                type__in=["Create", "Update"],
+                payload__object__type="Note",
+            )
         )
     ).filter(audience__in=audiences, **({"about_a_title": True} if about_titles_only else {}))
     # A peer's shelves are what their entries came to, so each tab counts the
@@ -1003,7 +1011,11 @@ def follow_remote(request, actor_host, username):
     never waits on the remote server.
     """
 
+    if is_suspended(f"https://{actor_host}/"):
+        raise Http404
     actor_id = _resolve_remote_actor(actor_host, username)
+    if is_suspended(actor_id):
+        raise Http404
     sent = create_following(request.user.fediactor, actor_id)
     panel = _remote_follow_panel(request, actor_host, username, actor_id=actor_id)
     if sent is None:
@@ -2050,10 +2062,11 @@ def _reply_tree(note_id: str, viewer, *, reader) -> list:
     Flat in the database and a tree on the page: a reply names the one it
     answers, and the page has to nest them. A reply whose parent is missing —
     it was taken down, or never reached us — is shown at the root rather than
-    dropped, because it is still something somebody said about this post.
+    dropped, because it is still something somebody said about this post. One a
+    moderator removed is kept in its place and drawn as removed.
     """
     replies = list(
-        FediReply.objects.readable_by(reader)
+        FediReply.objects.readable_by(reader, removed_too=True)
         .filter(parent_note_id=note_id, deleted_at__isnull=True)
         .select_related("parent_reply")
         .order_by("published", "id")
@@ -2216,6 +2229,7 @@ def remote_note(request, activity_id):
         {
             "card": card,
             "note_id": note_id,
+            "author_id": peer.id,
             "answered_card": answered_card,
         },
     )
@@ -2462,9 +2476,11 @@ def _inbox_refusal(request):
         # sender trying the newer one first falls back on a 401, and never on
         # a delivery taken and then dropped.
         return HttpResponse(status=401)
-    if is_suspended(key_id):
-        # Nothing from a server the moderators suspended is read, and a 4xx is
-        # what tells a sender not to try again.
+    # The key's fragment off, so a key named after its account (Mastodon's are)
+    # finds that account's own suspension too.
+    if is_suspended(key_id.split("#", 1)[0]):
+        # Nothing from a server or an account the moderators suspended is read,
+        # and a 4xx is what tells a sender not to try again.
         return HttpResponse(status=403)
     try:
         json.loads(request.body)

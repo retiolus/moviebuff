@@ -25,6 +25,7 @@ SECTIONS = [
         (Capability.INVITE_USERS, Capability.MANAGE_SIGN_UPS),
     ),
     ("servers", _("Servers"), "moderation_servers", "bi-hdd-network", Capability.MANAGE_FEDERATION),
+    ("accounts", _("Accounts"), "moderation_accounts", "bi-people", Capability.MANAGE_FEDERATION),
     (
         "log",
         pgettext_lazy("moderation", "Log"),

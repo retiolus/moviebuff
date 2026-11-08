@@ -23,6 +23,7 @@ from fedi.models import (
     FediReply,
     FediServer,
     FediShare,
+    account_block_of,
     addressed_on,
     domain_block_of,
     domains_kept_away,
@@ -38,8 +39,14 @@ LIMIT = FediDomainBlock.Severity.LIMIT
 
 
 def kept_away(address: str) -> str | None:
-    """Return how far the server holding ``address`` is kept, or ``None``."""
-    return domain_block_of(server_of(address))
+    """Return how far ``address`` is kept, by its server's block or its own, or ``None``.
+
+    The further of the two: an account suspended on a limited server is suspended.
+    """
+    kept = {domain_block_of(server_of(address)), account_block_of(address)}
+    if SUSPEND in kept:
+        return SUSPEND
+    return LIMIT if LIMIT in kept else None
 
 
 def is_suspended(address: str) -> bool:

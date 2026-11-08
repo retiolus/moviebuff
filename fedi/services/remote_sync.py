@@ -172,6 +172,9 @@ def _store(
     filing nobody is left to wait on, and a note already waited on is not read, or
     a document failing for good would stop every note after it on each pass.
     """
+    if is_suspended(remote_actor.id):
+        log_evt("remote.record.refused", remote_actor=remote_actor.id, reason="suspended")
+        return False
     # An outbox is not a licence to publish under someone else's name.
     if not peer_link(ap_id) or urlparse(ap_id).hostname != remote_actor.host:
         return False
@@ -539,6 +542,9 @@ def sync_remote_actor(actor_id: str) -> dict:
         "read_outbox": False,
         "more": False,
     }
+    if is_suspended(actor_id):
+        log_evt("remote.sync.suspended", remote_actor=actor_id)
+        return result
 
     try:
         data = fetch_actor(actor_id)
@@ -669,7 +675,12 @@ def sync_remote_actor(actor_id: str) -> dict:
 
 
 def remote_actor_for(actor_id: str) -> FediRemoteActor | None:
-    """Return the row for a peer's account, reading their profile if it is new."""
+    """Return the row for a peer's account, reading their profile if it is new.
+
+    None for a suspended account: nothing of it is stored here.
+    """
+    if is_suspended(actor_id):
+        return None
     remote_actor = FediRemoteActor.objects.filter(id=actor_id).first()
     if remote_actor is not None:
         return remote_actor

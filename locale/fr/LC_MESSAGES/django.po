@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-08 17:01+0100\n"
+"POT-Creation-Date: 2026-11-08 20:36+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -375,6 +375,7 @@ msgstr ""
 #: connections/templates/connections/components/connection.html
 #: lists/templates/lists/edit.html
 #: moderation/templates/moderation/about_form.html
+#: moderation/templates/moderation/account_block.html
 #: moderation/templates/moderation/announcement_form.html
 #: moderation/templates/moderation/report.html
 #: moderation/templates/moderation/role_form.html
@@ -1008,7 +1009,8 @@ msgstr "Une réponse vide ne dit rien. Écrivez quelque chose."
 msgid "There is no such account here."
 msgstr "Ce compte est inconnu ici."
 
-#: fedi/forms.py moderation/templates/moderation/reports.html
+#: fedi/forms.py moderation/templates/moderation/accounts.html
+#: moderation/templates/moderation/reports.html
 msgid "Server"
 msgstr "Serveur"
 
@@ -1028,7 +1030,8 @@ msgstr "Commentaire public"
 msgid "Hide part of its name on the About page"
 msgstr "Masquer une partie de son nom sur la page À propos"
 
-#: fedi/forms.py
+#: fedi/forms.py moderation/forms_accounts.py
+#: moderation/templates/moderation/report.html
 msgid "Note for the moderators"
 msgstr "Note pour les modérateurs"
 
@@ -1081,11 +1084,11 @@ msgstr "Ce serveur fait partie de ce domaine."
 msgid "This server is already blocked: change its block instead."
 msgstr "Ce serveur est déjà bloqué : modifiez plutôt son blocage."
 
-#: fedi/models.py
+#: fedi/models.py moderation/templates/moderation/account.html
 msgid "Suspend"
 msgstr "Suspendre"
 
-#: fedi/models.py
+#: fedi/models.py moderation/templates/moderation/account.html
 msgid "Limit"
 msgstr "Limiter"
 
@@ -1356,6 +1359,14 @@ msgstr "Retirer %(who)s de vos abonnés"
 msgctxt "a follower"
 msgid "Remove"
 msgstr "Retirer"
+
+#: fedi/templates/fedi/components/limited_banner.html
+msgid ""
+"This server's moderators limit this account: what it posts is kept off the "
+"feeds of whoever does not follow it."
+msgstr ""
+"Les modérateurs de ce serveur limitent ce compte : ce qu'il publie "
+"n'apparaît pas dans le fil de qui ne le suit pas."
 
 #: fedi/templates/fedi/components/limited_banner.html
 msgid ""
@@ -2447,6 +2458,9 @@ msgid "Add"
 msgstr "Ajouter"
 
 #: lists/templates/lists/add.html lists/templates/lists/edit.html
+#: moderation/templates/moderation/account_block.html
+#: moderation/templates/moderation/account_purge.html
+#: moderation/templates/moderation/account_unblock.html
 #: moderation/templates/moderation/announcement_form.html
 #: moderation/templates/moderation/report_form.html
 #: moderation/templates/moderation/rule_form.html
@@ -2623,6 +2637,7 @@ msgid "Change"
 msgstr "Changer"
 
 #: lists/templates/lists/share.html
+#: moderation/templates/moderation/components/account_post.html
 #: notifications/templates/notifications/settings_panel.html
 msgid "Remove"
 msgstr "Retirer"
@@ -2702,7 +2717,9 @@ msgstr "Ajouté à « %(name)s »."
 msgid "Taken off “%(name)s”."
 msgstr "Retiré de « %(name)s »."
 
-#: moderation/apps.py moderation/templates/moderation/announcement_form.html
+#: moderation/apps.py moderation/templates/moderation/account.html
+#: moderation/templates/moderation/account_block.html
+#: moderation/templates/moderation/announcement_form.html
 #: moderation/templates/moderation/components/sections.html
 #: moderation/templates/moderation/home.html
 #: moderation/templates/moderation/report.html
@@ -2870,6 +2887,27 @@ msgstr ""
 #: moderation/forms.py
 msgid "It can't end before it starts."
 msgstr "Elle ne peut pas finir avant de commencer."
+
+#: moderation/forms_accounts.py
+msgid "What to do"
+msgstr "Que faire"
+
+#: moderation/forms_accounts.py
+msgid "Limit: kept off the feeds of strangers, its follows become requests"
+msgstr ""
+"Limiter : tenu à l'écart du fil des personnes qui ne le suivent pas, ses "
+"abonnements deviennent des demandes"
+
+#: moderation/forms_accounts.py
+msgid ""
+"Suspend: nothing comes in from it or goes out to it, its follows are cut"
+msgstr ""
+"Suspendre : plus rien n'arrive de lui ni ne part vers lui, ses abonnements "
+"sont coupés"
+
+#: moderation/forms_accounts.py moderation/templates/moderation/report.html
+msgid "Optional. Nobody else is shown it."
+msgstr "Facultatif. Personne d'autre ne le voit."
 
 #: moderation/forms_reports.py
 msgid "Advertising, scams, or the same thing posted over and over."
@@ -3326,6 +3364,30 @@ msgstr "Invitation créée"
 msgid "Invitation withdrawn"
 msgstr "Invitation retirée"
 
+#: moderation/models.py
+msgid "Account limited"
+msgstr "Compte limité"
+
+#: moderation/models.py
+msgid "Account suspended"
+msgstr "Compte suspendu"
+
+#: moderation/models.py
+msgid "Account let back"
+msgstr "Compte réadmis"
+
+#: moderation/models.py
+msgid "Account purged"
+msgstr "Compte purgé"
+
+#: moderation/models.py
+msgid "Post removed"
+msgstr "Publication retirée"
+
+#: moderation/models.py
+msgid "Post restored"
+msgstr "Publication rétablie"
+
 #: moderation/sections.py
 #: moderation/templates/moderation/components/sign_ups_nav.html
 #: moderation/templates/moderation/home.html
@@ -3355,6 +3417,14 @@ msgstr "Invitations"
 #: moderation/templates/moderation/servers.html
 msgid "Servers"
 msgstr "Serveurs"
+
+#: moderation/sections.py moderation/templates/moderation/account.html
+#: moderation/templates/moderation/account_block.html
+#: moderation/templates/moderation/accounts.html
+#: moderation/templates/moderation/log.html
+#: moviebuff/templates/moviebuff/search_results.html
+msgid "Accounts"
+msgstr "Comptes"
 
 #: moderation/sections.py moderation/templates/moderation/log.html
 msgctxt "moderation"
@@ -3489,6 +3559,245 @@ msgstr ""
 msgid "Start from MovieBuff's draft"
 msgstr "Partir du brouillon de MovieBuff"
 
+#: moderation/templates/moderation/account.html
+msgid "Its page here"
+msgstr "Sa page ici"
+
+#: moderation/templates/moderation/account.html
+msgid "This server holds no account of it any more."
+msgstr "Ce serveur ne détient plus ce compte."
+
+#: moderation/templates/moderation/account.html
+msgid "How it is kept"
+msgstr "Comment il est tenu"
+
+#: moderation/templates/moderation/account.html
+#: moderation/templates/moderation/accounts.html
+#: moderation/templates/moderation/components/block_badges.html
+#: moderation/templates/moderation/partials/account_rows.html
+#: moderation/templates/moderation/public/about.html
+#: moderation/templatetags/moderation_servers.py
+msgid "Suspended"
+msgstr "Suspendu"
+
+#: moderation/templates/moderation/account.html
+#: moderation/templates/moderation/accounts.html
+#: moderation/templates/moderation/components/block_badges.html
+#: moderation/templates/moderation/partials/account_rows.html
+#: moderation/templates/moderation/public/about.html
+#: moderation/templatetags/moderation_servers.py
+msgid "Limited"
+msgstr "Limité"
+
+#: moderation/templates/moderation/account.html
+#: moderation/templates/moderation/partials/account_rows.html
+msgid "Purged"
+msgstr "Purgé"
+
+#: moderation/templates/moderation/account.html
+#, python-format
+msgid "since %(when)s"
+msgstr "depuis le %(when)s"
+
+#: moderation/templates/moderation/account.html
+msgid "Not limited, not suspended."
+msgstr "Ni limité, ni suspendu."
+
+#: moderation/templates/moderation/account.html
+msgid "Change the note"
+msgstr "Modifier la note"
+
+#: moderation/templates/moderation/account.html
+msgid "Let back"
+msgstr "Réadmettre"
+
+#: moderation/templates/moderation/account.html
+#: moderation/templates/moderation/account_purge.html
+#: moderation/templates/moderation/server.html
+#: moderation/templates/moderation/server_purge.html
+msgid "Purge"
+msgstr "Purger"
+
+#: moderation/templates/moderation/account.html
+#: moderation/templates/moderation/server.html
+msgid "What this server holds of it"
+msgstr "Ce que ce serveur en garde"
+
+#: moderation/templates/moderation/account.html
+#: moderation/templates/moderation/server.html
+msgid "Posts held"
+msgstr "Publications gardées"
+
+#: moderation/templates/moderation/account.html
+#: moderation/templates/moderation/server.html
+msgid "Answers held"
+msgstr "Réponses gardées"
+
+#: moderation/templates/moderation/account.html
+#: moderation/templates/moderation/server.html
+msgid "Followed by members here"
+msgstr "Suivis par des membres d'ici"
+
+#: moderation/templates/moderation/account.html
+#: moderation/templates/moderation/server.html
+msgid "Following members here"
+msgstr "Abonnés à des membres d'ici"
+
+#: moderation/templates/moderation/account.html
+msgid "Reports about it"
+msgstr "Signalements le visant"
+
+#: moderation/templates/moderation/account.html
+msgid "Open reports"
+msgstr "Signalements ouverts"
+
+#: moderation/templates/moderation/account.html
+msgid "Latest posts"
+msgstr "Dernières publications"
+
+#: moderation/templates/moderation/account.html
+msgid "None held here."
+msgstr "Aucune détenue ici."
+
+#: moderation/templates/moderation/account.html
+msgid "Latest answers"
+msgstr "Dernières réponses"
+
+#: moderation/templates/moderation/account.html
+msgid "Removed"
+msgstr "Retirées"
+
+#: moderation/templates/moderation/account.html
+#: moderation/templates/moderation/report.html
+#: moderation/templates/moderation/server.html
+msgid "Notes"
+msgstr "Notes"
+
+#: moderation/templates/moderation/account.html
+#: moderation/templates/moderation/partials/email_domain_rows.html
+#: moderation/templates/moderation/partials/invite_rows.html
+#: moderation/templates/moderation/server.html moderation/views/log.py
+#: moderation/views/reports.py
+msgid "somebody"
+msgstr "quelqu’un"
+
+#: moderation/templates/moderation/account.html
+#: moderation/templates/moderation/report.html
+#: moderation/templates/moderation/server.html
+#, python-format
+msgid "%(by)s, %(when)s"
+msgstr "%(by)s, %(when)s"
+
+#: moderation/templates/moderation/account.html
+#: moderation/templates/moderation/announcements.html
+#: moderation/templates/moderation/report.html
+#: moderation/templates/moderation/server.html
+msgid "None yet."
+msgstr "Aucune pour l’instant."
+
+#: moderation/templates/moderation/account.html
+#: moderation/templates/moderation/report.html
+#: moderation/templates/moderation/server.html
+msgid "Add the note"
+msgstr "Ajouter la note"
+
+#: moderation/templates/moderation/account.html
+#: moderation/templates/moderation/report.html
+#: moderation/templates/moderation/server.html
+msgid "What was done"
+msgstr "Ce qui a été fait"
+
+#: moderation/templates/moderation/account_block.html
+#, python-format
+msgid "Keep %(handle)s away"
+msgstr "Tenir %(handle)s à l'écart"
+
+#: moderation/templates/moderation/account_block.html
+msgid "Limit or suspend"
+msgstr "Limiter ou suspendre"
+
+#: moderation/templates/moderation/account_purge.html
+#, python-format
+msgid "Purge %(handle)s"
+msgstr "Purger %(handle)s"
+
+#: moderation/templates/moderation/account_purge.html
+#, python-format
+msgid ""
+"This forgets the account this server holds, with its %(posts)s posts held, "
+"its reviews and lists, and the posts a moderator removed. Its %(answers)s "
+"answers are emptied rather than deleted, so that our members' answers under "
+"them stay."
+msgstr ""
+"Ceci oublie le compte que détient ce serveur, avec ses %(posts)s "
+"publications détenues, ses critiques et ses listes, et les publications "
+"retirées par un modérateur. Ses %(answers)s réponses sont vidées plutôt que "
+"supprimées, pour que les réponses de nos membres en dessous restent."
+
+#: moderation/templates/moderation/account_purge.html
+msgid ""
+"Kept: its block, the reports about it and the copies they hold, and what our "
+"members decided about it — blocks, mutes, likes and boosts."
+msgstr ""
+"Sont conservés : son blocage, les signalements le visant et les copies "
+"qu'ils contiennent, et ce que nos membres ont décidé à son sujet — blocages, "
+"masquages, j'aime et partages."
+
+#: moderation/templates/moderation/account_purge.html
+#: moderation/templates/moderation/server_purge.html
+msgid "It cannot be undone."
+msgstr "C'est irréversible."
+
+#: moderation/templates/moderation/account_unblock.html
+#, python-format
+msgid "Let %(handle)s back"
+msgstr "Réadmettre %(handle)s"
+
+#: moderation/templates/moderation/account_unblock.html
+msgid ""
+"This server deals with the account again from now on. The follows a "
+"suspension cut stay cut, and what a purge forgot stays forgotten."
+msgstr ""
+"Ce serveur traite de nouveau avec ce compte à partir de maintenant. Les "
+"abonnements coupés par une suspension le restent, et ce qu'une purge a "
+"oublié reste oublié."
+
+#: moderation/templates/moderation/account_unblock.html
+msgid "Let it back"
+msgstr "Le réadmettre"
+
+#: moderation/templates/moderation/accounts.html
+msgid "Accounts of other servers"
+msgstr "Comptes d'autres serveurs"
+
+#: moderation/templates/moderation/accounts.html
+#: moderation/templates/moderation/servers.html
+msgid "Which"
+msgstr "Lesquels"
+
+#: moderation/templates/moderation/accounts.html
+#: moderation/templates/moderation/reports.html
+#: moderation/templates/moderation/servers.html
+#: moviebuff/templates/moviebuff/search_results.html
+msgid "All"
+msgstr "Tous"
+
+#: moderation/templates/moderation/accounts.html
+msgid "Name or address"
+msgstr "Nom ou adresse"
+
+#: moderation/templates/moderation/accounts.html
+#: moderation/templates/moderation/log.html
+#: moderation/templates/moderation/reports.html
+#: moderation/templates/moderation/servers.html
+#: moviebuff/templates/moviebuff/partials/spoiler_summary.html
+msgid "Show"
+msgstr "Afficher"
+
+#: moderation/templates/moderation/accounts.html
+msgid "No account matches."
+msgstr "Aucun compte ne correspond."
+
 #: moderation/templates/moderation/announcement_form.html
 msgid "Edit an announcement"
 msgstr "Modifier une annonce"
@@ -3505,12 +3814,6 @@ msgstr "Publier"
 msgid "All announcements"
 msgstr "Toutes les annonces"
 
-#: moderation/templates/moderation/announcements.html
-#: moderation/templates/moderation/report.html
-#: moderation/templates/moderation/server.html
-msgid "None yet."
-msgstr "Aucune pour l’instant."
-
 #: moderation/templates/moderation/blocks.html
 #: moderation/templates/moderation/components/servers_nav.html
 msgid "Blocks"
@@ -3520,21 +3823,29 @@ msgstr "Blocages"
 msgid "No server is blocked."
 msgstr "Aucun serveur n'est bloqué."
 
+#: moderation/templates/moderation/components/account_post.html
+#: moderation/templates/moderation/report.html
+msgid "Open where it was posted"
+msgstr "Ouvrir là où elle a été publiée"
+
+#: moderation/templates/moderation/components/account_post.html
+#: moderation/templates/moderation/report.html
+#: moderation/templates/moderation/report_form.html
+#, python-format
+msgid "Warning: %(warning)s"
+msgstr "Avertissement : %(warning)s"
+
+#: moderation/templates/moderation/components/account_post.html
+msgid "Nothing of it is held here."
+msgstr "Rien de lui n'est détenu ici."
+
+#: moderation/templates/moderation/components/account_post.html
+msgid "Restore"
+msgstr "Rétablir"
+
 #: moderation/templates/moderation/components/announcements.html
 msgid "Close this announcement"
 msgstr "Fermer cette annonce"
-
-#: moderation/templates/moderation/components/block_badges.html
-#: moderation/templates/moderation/public/about.html
-#: moderation/templatetags/moderation_servers.py
-msgid "Suspended"
-msgstr "Suspendu"
-
-#: moderation/templates/moderation/components/block_badges.html
-#: moderation/templates/moderation/public/about.html
-#: moderation/templatetags/moderation_servers.py
-msgid "Limited"
-msgstr "Limité"
 
 #: moderation/templates/moderation/components/block_badges.html
 #: moderation/templatetags/moderation_servers.py
@@ -3795,6 +4106,35 @@ msgstr ""
 
 #: moderation/templates/moderation/components/log_line.html
 #, python-format
+msgid "<strong>%(by)s</strong> limited <strong>%(target)s</strong>."
+msgstr "<strong>%(by)s</strong> a limité <strong>%(target)s</strong>."
+
+#: moderation/templates/moderation/components/log_line.html
+#, python-format
+msgid "<strong>%(by)s</strong> suspended <strong>%(target)s</strong>."
+msgstr "<strong>%(by)s</strong> a suspendu <strong>%(target)s</strong>."
+
+#: moderation/templates/moderation/components/log_line.html
+#, python-format
+msgid "<strong>%(by)s</strong> let <strong>%(target)s</strong> back."
+msgstr "<strong>%(by)s</strong> a réadmis <strong>%(target)s</strong>."
+
+#: moderation/templates/moderation/components/log_line.html
+#, python-format
+msgid "<strong>%(by)s</strong> removed a post of <strong>%(target)s</strong>."
+msgstr ""
+"<strong>%(by)s</strong> a retiré une publication de <strong>%(target)s</"
+"strong>."
+
+#: moderation/templates/moderation/components/log_line.html
+#, python-format
+msgid "<strong>%(by)s</strong> restored a post of <strong>%(target)s</strong>."
+msgstr ""
+"<strong>%(by)s</strong> a rétabli une publication de <strong>%(target)s</"
+"strong>."
+
+#: moderation/templates/moderation/components/log_line.html
+#, python-format
 msgid ""
 "<strong>%(by)s</strong> sent a report on <strong>%(target)s</strong> on to "
 "its server."
@@ -3805,6 +4145,10 @@ msgstr ""
 #: moderation/templates/moderation/components/log_line.html
 msgid "Server page"
 msgstr "Page du serveur"
+
+#: moderation/templates/moderation/components/log_line.html
+msgid "Account page"
+msgstr "Fiche du compte"
 
 #: moderation/templates/moderation/components/log_line.html
 #: moderation/templates/moderation/report.html
@@ -3956,11 +4300,6 @@ msgid "Everything"
 msgstr "Tout"
 
 #: moderation/templates/moderation/log.html
-#: moviebuff/templates/moviebuff/search_results.html
-msgid "Accounts"
-msgstr "Comptes"
-
-#: moderation/templates/moderation/log.html
 msgid "Sign-ups and invitations"
 msgstr "Inscriptions et invitations"
 
@@ -3971,13 +4310,6 @@ msgstr "Règles, page À propos et annonces"
 #: moderation/templates/moderation/log.html
 msgid "By"
 msgstr "Par"
-
-#: moderation/templates/moderation/log.html
-#: moderation/templates/moderation/reports.html
-#: moderation/templates/moderation/servers.html
-#: moviebuff/templates/moviebuff/partials/spoiler_summary.html
-msgid "Show"
-msgstr "Afficher"
 
 #: moderation/templates/moderation/log.html
 msgid "Nothing matches."
@@ -4064,13 +4396,6 @@ msgstr "En cours"
 #: moderation/templates/moderation/partials/announcement_rows.html
 msgid "End it now"
 msgstr "Y mettre fin maintenant"
-
-#: moderation/templates/moderation/partials/email_domain_rows.html
-#: moderation/templates/moderation/partials/invite_rows.html
-#: moderation/templates/moderation/server.html moderation/views/log.py
-#: moderation/views/reports.py
-msgid "somebody"
-msgstr "quelqu’un"
 
 #: moderation/templates/moderation/partials/email_domain_rows.html
 #, python-format
@@ -4435,6 +4760,10 @@ msgid "Their page here"
 msgstr "Sa page ici"
 
 #: moderation/templates/moderation/report.html
+msgid "Moderate this account"
+msgstr "Modérer ce compte"
+
+#: moderation/templates/moderation/report.html
 #, python-format
 msgid "%(counter)s other open report"
 msgid_plural "%(counter)s other open reports"
@@ -4514,16 +4843,6 @@ msgid "%(address)s: this server never held it."
 msgstr "%(address)s : ce serveur ne l'a jamais eue."
 
 #: moderation/templates/moderation/report.html
-msgid "Open where it was posted"
-msgstr "Ouvrir là où elle a été publiée"
-
-#: moderation/templates/moderation/report.html
-#: moderation/templates/moderation/report_form.html
-#, python-format
-msgid "Warning: %(warning)s"
-msgstr "Avertissement : %(warning)s"
-
-#: moderation/templates/moderation/report.html
 msgid "The report names the account, no post of it."
 msgstr "Le signalement vise le compte, aucune de ses publications."
 
@@ -4536,8 +4855,43 @@ msgstr ""
 "ou gardées au-delà de leur durée de conservation."
 
 #: moderation/templates/moderation/report.html
+msgid "What to do about the account"
+msgstr "Que faire de ce compte"
+
+#: moderation/templates/moderation/report.html
+msgid "It is suspended."
+msgstr "Il est suspendu."
+
+#: moderation/templates/moderation/report.html
+msgid "It is limited."
+msgstr "Il est limité."
+
+#: moderation/templates/moderation/report.html
+msgid "Limit it"
+msgstr "Le limiter"
+
+#: moderation/templates/moderation/report.html
+msgid "Suspend it"
+msgstr "Le suspendre"
+
+#: moderation/templates/moderation/report.html
+#, python-format
+msgid "Remove the reported post held here"
+msgid_plural "Remove the %(counter)s reported posts held here"
+msgstr[0] "Retirer la publication signalée conservée ici"
+msgstr[1] "Retirer les %(counter)s publications signalées conservées ici"
+
+#: moderation/templates/moderation/report.html
 msgid "What to do with it"
 msgstr "Que faire"
+
+#: moderation/templates/moderation/report.html
+msgid ""
+"An action was taken on this account. You can close the report as “Action "
+"taken” below."
+msgstr ""
+"Une action a été prise sur ce compte. Vous pouvez clore le signalement comme "
+"« Action prise » ci-dessous."
 
 #: moderation/templates/moderation/report.html
 #, python-format
@@ -4594,27 +4948,6 @@ msgstr ""
 "serveur. Les mots restent ici : qui les a écrits n'a pas demandé qu'ils "
 "partent."
 
-#: moderation/templates/moderation/report.html
-#: moderation/templates/moderation/server.html
-msgid "Notes"
-msgstr "Notes"
-
-#: moderation/templates/moderation/report.html
-#: moderation/templates/moderation/server.html
-#, python-format
-msgid "%(by)s, %(when)s"
-msgstr "%(by)s, %(when)s"
-
-#: moderation/templates/moderation/report.html
-#: moderation/templates/moderation/server.html
-msgid "Add the note"
-msgstr "Ajouter la note"
-
-#: moderation/templates/moderation/report.html
-#: moderation/templates/moderation/server.html
-msgid "What was done"
-msgstr "Ce qui a été fait"
-
 #: moderation/templates/moderation/report_form.html
 #, python-format
 msgid "Report %(handle)s"
@@ -4668,12 +5001,6 @@ msgstr "Envoyer le signalement"
 #: moderation/templates/moderation/reports.html moviebuff/facts.py
 msgid "Status"
 msgstr "Statut"
-
-#: moderation/templates/moderation/reports.html
-#: moderation/templates/moderation/servers.html
-#: moviebuff/templates/moviebuff/search_results.html
-msgid "All"
-msgstr "Tous"
 
 #: moderation/templates/moderation/reports.html
 msgid "From"
@@ -4948,28 +5275,8 @@ msgid "purged on %(when)s"
 msgstr "purgé le %(when)s"
 
 #: moderation/templates/moderation/server.html
-msgid "What this server holds of it"
-msgstr "Ce que ce serveur en garde"
-
-#: moderation/templates/moderation/server.html
 msgid "Accounts known"
 msgstr "Comptes connus"
-
-#: moderation/templates/moderation/server.html
-msgid "Followed by members here"
-msgstr "Suivis par des membres d'ici"
-
-#: moderation/templates/moderation/server.html
-msgid "Following members here"
-msgstr "Abonnés à des membres d'ici"
-
-#: moderation/templates/moderation/server.html
-msgid "Posts held"
-msgstr "Publications gardées"
-
-#: moderation/templates/moderation/server.html
-msgid "Answers held"
-msgstr "Réponses gardées"
 
 #: moderation/templates/moderation/server.html
 msgid "Reports about its accounts"
@@ -4991,11 +5298,6 @@ msgstr "(un blocage plus proche s'applique)"
 #: moderation/templates/moderation/server.html
 msgid "Public comment:"
 msgstr "Commentaire public :"
-
-#: moderation/templates/moderation/server.html
-#: moderation/templates/moderation/server_purge.html
-msgid "Purge"
-msgstr "Purger"
 
 #: moderation/templates/moderation/server.html
 msgid "Not blocked."
@@ -5104,10 +5406,6 @@ msgstr ""
 "contiennent, et ce que nos membres ont décidé à leur sujet — blocages, "
 "masquages, mentions j'aime et partages."
 
-#: moderation/templates/moderation/server_purge.html
-msgid "It cannot be undone."
-msgstr "C'est irréversible."
-
 #: moderation/templates/moderation/server_unblock.html
 #, python-format
 msgid "Unblock %(domain)s"
@@ -5120,10 +5418,6 @@ msgid ""
 msgstr ""
 "Ce serveur traite de nouveau avec lui dès maintenant. Les abonnements qu'une "
 "suspension a coupés restent coupés, et ce qu'une purge a oublié reste oublié."
-
-#: moderation/templates/moderation/servers.html
-msgid "Which"
-msgstr "Lesquels"
 
 #: moderation/templates/moderation/servers.html
 msgid "Deliveries failing"
@@ -5209,6 +5503,62 @@ msgid "This server sends no e-mail: applicants learn the answer by signing in."
 msgstr ""
 "Ce serveur n'envoie pas d'e-mail : les candidats découvrent la réponse en se "
 "connectant."
+
+#: moderation/views/accounts.py
+#, python-format
+msgid "Saved: %(handle)s is kept away."
+msgstr "Enregistré : %(handle)s est tenu à l'écart."
+
+#: moderation/views/accounts.py moderation/views/reports.py
+msgid "Nothing changed: it was already kept that way."
+msgstr "Rien n'a changé : il était déjà tenu ainsi."
+
+#: moderation/views/accounts.py
+#, python-format
+msgid "%(handle)s is let back. The follows a suspension cut stay cut."
+msgstr ""
+"%(handle)s est réadmis. Les abonnements coupés par une suspension le restent."
+
+#: moderation/views/accounts.py
+msgid "It was not kept away."
+msgstr "Il n'était pas tenu à l'écart."
+
+#: moderation/views/accounts.py
+msgid "Only a suspended account can be purged."
+msgstr "Seul un compte suspendu peut être purgé."
+
+#: moderation/views/accounts.py
+#, python-format
+msgid ""
+"What %(handle)s left here is being forgotten. It may take a few minutes."
+msgstr ""
+"Ce que %(handle)s a laissé ici est en train d'être oublié. Cela peut prendre "
+"quelques minutes."
+
+#: moderation/views/accounts.py
+msgid "This server holds no such post of that account."
+msgstr "Ce serveur ne détient pas cette publication de ce compte."
+
+#: moderation/views/accounts.py
+msgid "The post is out of sight for everybody here."
+msgstr "La publication n'est plus visible pour personne ici."
+
+#: moderation/views/accounts.py
+msgid "That post was already out of sight."
+msgstr "Cette publication était déjà hors de vue."
+
+#: moderation/views/accounts.py
+msgid "The post can be seen again."
+msgstr "La publication est de nouveau visible."
+
+#: moderation/views/accounts.py
+msgid "That post was not removed."
+msgstr "Cette publication n'était pas retirée."
+
+#: moderation/views/accounts.py moderation/views/reports.py
+#: moderation/views/servers.py
+msgid "Note added."
+msgstr "Note ajoutée."
 
 #: moderation/views/announcements.py
 msgid "Announcement published."
@@ -5298,6 +5648,20 @@ msgid "Changed: %(list)s"
 msgstr "Modifié : %(list)s"
 
 #: moderation/views/log.py
+#, python-format
+msgid "What it does: %(old)s → %(new)s"
+msgstr "Ce qu'il fait : %(old)s → %(new)s"
+
+#: moderation/views/log.py
+#, python-format
+msgid "What it does: %(new)s"
+msgstr "Ce qu'il fait : %(new)s"
+
+#: moderation/views/log.py
+msgid "Note for the moderators changed"
+msgstr "Note pour les modérateurs modifiée"
+
+#: moderation/views/log.py
 msgid "as the server's configuration says"
 msgstr "selon la configuration du serveur"
 
@@ -5327,16 +5691,6 @@ msgstr[0] "%(count)d compte au plus"
 msgstr[1] "%(count)d comptes au plus"
 
 #: moderation/views/log.py
-#, python-format
-msgid "What it does: %(old)s → %(new)s"
-msgstr "Ce qu'il fait : %(old)s → %(new)s"
-
-#: moderation/views/log.py
-#, python-format
-msgid "What it does: %(new)s"
-msgstr "Ce qu'il fait : %(new)s"
-
-#: moderation/views/log.py
 msgid "Its reports are refused"
 msgstr "Ses signalements sont refusés"
 
@@ -5355,10 +5709,6 @@ msgstr "Nom masqué sur la page À propos"
 #: moderation/views/log.py
 msgid "Name shown in full on the About page"
 msgstr "Nom affiché en entier sur la page À propos"
-
-#: moderation/views/log.py
-msgid "Note for the moderators changed"
-msgstr "Note pour les modérateurs modifiée"
 
 #: moderation/views/notices.py
 msgid "That is a lot of tries in an hour. Try again later."
@@ -5426,10 +5776,6 @@ msgstr "Un signalement clos garde sa catégorie. Rouvrez-le d'abord."
 msgid "Category saved."
 msgstr "Catégorie enregistrée."
 
-#: moderation/views/reports.py moderation/views/servers.py
-msgid "Note added."
-msgstr "Note ajoutée."
-
 #: moderation/views/reports.py
 msgid "The report is on its way to that server."
 msgstr "Le signalement est en route vers ce serveur."
@@ -5437,6 +5783,28 @@ msgstr "Le signalement est en route vers ce serveur."
 #: moderation/views/reports.py
 msgid "That report was already sent on, or has nowhere to go."
 msgstr "Ce signalement a déjà été transmis, ou n'a nulle part où aller."
+
+#: moderation/views/reports.py
+#, python-format
+msgid "%(count)d post is out of sight for everybody here."
+msgid_plural "%(count)d posts are out of sight for everybody here."
+msgstr[0] "%(count)d publication n'est plus visible pour personne ici."
+msgstr[1] "%(count)d publications ne sont plus visibles pour personne ici."
+
+#: moderation/views/reports.py
+msgid ""
+"None of the posts it names is held here, or they were already out of sight."
+msgstr ""
+"Aucune des publications qu'il désigne n'est détenue ici, ou elles étaient "
+"déjà hors de vue."
+
+#: moderation/views/reports.py
+msgid "The note is too long."
+msgstr "La note est trop longue."
+
+#: moderation/views/reports.py
+msgid "Done: the account is kept away."
+msgstr "C'est fait : le compte est tenu à l'écart."
 
 #: moderation/views/roles.py
 #, python-format
@@ -6407,6 +6775,10 @@ msgstr "Personne n’a encore répondu."
 #: moviebuff/templates/moviebuff/partials/activity_replies.html
 msgid "See more replies"
 msgstr "Voir plus de réponses"
+
+#: moviebuff/templates/moviebuff/partials/activity_reply.html
+msgid "This answer was removed by this server's moderators."
+msgstr "Cette réponse a été retirée par les modérateurs de ce serveur."
 
 #: moviebuff/templates/moviebuff/partials/activity_reply.html
 msgid "Edited"

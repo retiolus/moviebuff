@@ -40,6 +40,7 @@ from .cards import local_author, note_movie, remote_author
 from .models import FediActivity, FediRemoteActivity, FediRemoteActor, FediReply
 from .selectors import posts_held
 from .services.addressing import PUBLIC, account_named, addressed_in
+from .services.domains import is_suspended
 from .services.host_budget import site_at
 from .services.pieces import list_envelope_in, list_name, tags_in
 from .services.tv import is_tv_note, tv_reference
@@ -350,8 +351,12 @@ def writer_of(actor_id: str):
 
     A thread is mostly strangers, so this is reached for accounts nobody here
     follows. It keeps a profile and nothing else: knowing who wrote the words
-    under a post is not following them.
+    under a post is not following them. None for a suspended account, whose words
+    are not kept here at all.
     """
+    if is_suspended(actor_id):
+        log_evt("answer.post.writer.suspended", remote_actor=actor_id)
+        return None
     known = FediRemoteActor.objects.filter(id=actor_id).first()
     if known is not None:
         return known

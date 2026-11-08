@@ -77,11 +77,24 @@ its target is gone; once its retention has passed it has neither, and says so.{%
         {% blocktranslate trimmed %}<strong>{{ by }}</strong> made an invitation.{% endblocktranslate %}
     {% elif line.kind == "invite.revoked" %}
         {% blocktranslate trimmed %}<strong>{{ by }}</strong> withdrew an invitation made by <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "account.limited" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> limited <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "account.suspended" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> suspended <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "account.unblocked" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> let <strong>{{ target }}</strong> back.{% endblocktranslate %}
+    {% elif line.kind == "account.purged" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> purged what <strong>{{ target }}</strong> left here.{% endblocktranslate %}
+    {% elif line.kind == "post.removed" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> removed a post of <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "post.restored" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> restored a post of <strong>{{ target }}</strong>.{% endblocktranslate %}
     {% elif line.kind == "report.forwarded" %}
         {% blocktranslate trimmed %}<strong>{{ by }}</strong> sent a report on <strong>{{ target }}</strong> on to its server.{% endblocktranslate %}
     {% endif %}
     {% endwith %}
     {% if line.server_host and may_open_servers %}<a class="small ms-1" href="{% url 'moderation_server' line.server_host %}">{% translate "Server page" %}</a>{% endif %}
+    {% if line.account_id and may_open_servers %}<a class="small ms-1" href="{% url 'moderation_remote_account' %}?id={{ line.account_id|urlencode }}">{% translate "Account page" %}</a>{% endif %}
     {% if line.report_id and may_open_reports %}<a class="small ms-1" href="{% url 'moderation_report' line.report_id %}">{% blocktranslate with number=line.report_id %}Report #{{ number }}{% endblocktranslate %}</a>{% endif %}
     </p>
     {% if line.changes %}

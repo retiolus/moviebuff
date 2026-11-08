@@ -50,6 +50,7 @@ from fedi.models import (
     FediRemoteReview,
 )
 from fedi.selectors import newest_per_note
+from fedi.services.accounts import without_removed
 from fedi.services.tv import WIRE_STATE_DISPLAY, episode_code
 from moviebuff.shelves import WATCHED, WATCHING, WATCHLIST
 from moviebuff.visibility import FOR_A_FOLLOWER
@@ -295,8 +296,12 @@ def _on_film(movie, by_user, ids):
 
     said = set()
     for row in (
-        FediRemoteReview.objects.filter(
-            movie=movie, remote_actor_id__in=ids, audience__in=_FOR_A_FOLLOWER
+        without_removed(
+            FediRemoteReview.objects.filter(
+                movie=movie, remote_actor_id__in=ids, audience__in=_FOR_A_FOLLOWER
+            ),
+            "ap_id",
+            as_minted=True,
         )
         .order_by(F("published").desc(nulls_last=True), "-pk")
         .values("remote_actor_id", "rating", "review", "watched_date", "published", "url", "ap_id")
@@ -353,8 +358,12 @@ def _on_series(subject, by_user, ids):
 
     said = set()
     for row in (
-        FediRemoteTvReview.objects.filter(
-            remote_actor_id__in=ids, audience__in=_FOR_A_FOLLOWER, **{field: subject}
+        without_removed(
+            FediRemoteTvReview.objects.filter(
+                remote_actor_id__in=ids, audience__in=_FOR_A_FOLLOWER, **{field: subject}
+            ),
+            "ap_id",
+            as_minted=True,
         )
         .order_by(F("published").desc(nulls_last=True), "-pk")
         .values(
@@ -407,8 +416,12 @@ def _gave_up(standing, subject, ids):
     # carried one — sorts behind every dated one, and of two entries naming the
     # same instant the row stored last settles it.
     latest = (
-        FediRemoteTvReview.objects.filter(
-            remote_actor_id__in=ids, audience__in=_FOR_A_FOLLOWER, **under
+        without_removed(
+            FediRemoteTvReview.objects.filter(
+                remote_actor_id__in=ids, audience__in=_FOR_A_FOLLOWER, **under
+            ),
+            "ap_id",
+            as_minted=True,
         )
         .exclude(stands="")
         .annotate(
@@ -455,10 +468,12 @@ def _peer_entries(standing, entries, ids):
     """
     rows = (
         newest_per_note(
-            entries.filter(
-                remote_actor_id__in=ids,
-                type__in=["Create", "Update"],
-                payload__object__type="Note",
+            without_removed(
+                entries.filter(
+                    remote_actor_id__in=ids,
+                    type__in=["Create", "Update"],
+                    payload__object__type="Note",
+                )
             )
         )
         .filter(action__in=(WATCHED, WATCHING, WATCHLIST), audience__in=_FOR_A_FOLLOWER)
@@ -511,8 +526,12 @@ def _reached(standing, subject, by_user, ids):
         .annotate(reached=Max(_PACKED))
     )
     remote = (
-        FediRemoteTvReview.objects.filter(
-            remote_actor_id__in=ids, audience__in=_FOR_A_FOLLOWER, **under
+        without_removed(
+            FediRemoteTvReview.objects.filter(
+                remote_actor_id__in=ids, audience__in=_FOR_A_FOLLOWER, **under
+            ),
+            "ap_id",
+            as_minted=True,
         )
         .values("remote_actor_id")
         .annotate(reached=Max(_PACKED))

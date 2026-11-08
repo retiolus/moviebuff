@@ -6,7 +6,7 @@ from django.utils.formats import date_format
 from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 
-from fedi.models import FediDomainBlock, ReportCategory, ReportOutcome
+from fedi.models import FediAccountBlock, FediDomainBlock, ReportCategory, ReportOutcome
 from moviebuff.pagination import page_of, paged_render
 from users.models import RegistrationMode
 
@@ -85,6 +85,11 @@ def _changes(line: ModerationAction) -> list[str]:
             said.append(_("Rules cited changed"))
     elif line.kind in (ModerationAction.Kind.DOMAIN_BLOCKED, ModerationAction.Kind.DOMAIN_CHANGED):
         said.extend(_block_changes(data))
+    elif line.kind in (
+        ModerationAction.Kind.ACCOUNT_LIMITED,
+        ModerationAction.Kind.ACCOUNT_SUSPENDED,
+    ):
+        said.extend(_account_block_changes(data))
     elif line.kind == ModerationAction.Kind.INVITE_REVOKED and data.get("why") == "role":
         said.append(_("Its maker may no longer invite"))
     elif line.kind == ModerationAction.Kind.SIGN_UP_SETTINGS_CHANGED:
@@ -101,6 +106,24 @@ def _changes(line: ModerationAction) -> list[str]:
                 )
             }
         )
+    return said
+
+
+def _account_block_changes(data: dict) -> list[str]:
+    severities = dict(FediAccountBlock.Severity.choices)
+    said = []
+    severity = data.get("severity")
+    if isinstance(severity, list):
+        old, new = severity
+        if old != new:
+            said.append(
+                _("What it does: %(old)s → %(new)s")
+                % {"old": severities.get(old, old), "new": severities.get(new, new)}
+            )
+    elif severity:
+        said.append(_("What it does: %(new)s") % {"new": severities.get(severity, severity)})
+    if data.get("reason_changed"):
+        said.append(_("Note for the moderators changed"))
     return said
 
 
@@ -184,8 +207,12 @@ def shown(line: ModerationAction) -> ModerationAction:
         line.target_shown = line.target_label
     line.changes = _changes(line)
     kind, _sep, pk = line.target_ref.partition(":")
-    line.report_id = int(pk) if kind == "report" and pk.isdigit() else None
+    # An action taken from a report names it in its data.
+    asked = pk if kind == "report" else (line.data or {}).get("report")
+    line.report_id = int(asked) if str(asked).isdigit() else None
     line.server_host = pk if kind in ("domain", "server") else ""
+    # A post's line names its account in its data: its own ref is the post.
+    line.account_id = {"account": pk, "post": (line.data or {}).get("account", "")}.get(kind, "")
     outcome = (line.data or {}).get("outcome", "")
     line.outcome_shown = dict(ReportOutcome.choices).get(outcome, "")
     return line

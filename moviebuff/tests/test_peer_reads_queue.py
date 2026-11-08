@@ -54,6 +54,7 @@ STAYS_ON_THE_DEFAULT_QUEUE = {
     "moderation.tasks.age_old_reports",
     "moderation.tasks.anonymise_old_moderation_log",
     "moderation.tasks.notice_mailed",
+    "moderation.tasks.purge_remote_account",
     "moviebuff.tasks.clear_expired_sessions",
     "moviebuff.tasks.forget_expired_cache_entries",
     "moviebuff.tasks.send_mail",

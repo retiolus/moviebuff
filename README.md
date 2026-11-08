@@ -345,7 +345,11 @@ if they follow the account, a follow from it waits for the member to accept it,
 and its profile, post and list pages open with a banner saying so. A block may
 also refuse the server's reports, alone or beside either, carry a public comment,
 and have its name half hidden: the About page lists every suspended or limited
-server with its comment, NodeInfo nothing.
+server with its comment, NodeInfo nothing. One account of a server otherwise
+dealt with may be suspended or limited the same way, alone; and one post or
+answer may be removed: out of sight for everybody here, whatever arrives of it
+later, an answer keeping its place in its thread said to be removed, and nothing
+sent to its server.
 
 Every server this one has met has a record there: when it was first and last
 heard from, what its NodeInfo says it runs, how much is held of it, the

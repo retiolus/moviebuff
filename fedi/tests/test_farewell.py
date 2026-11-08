@@ -216,7 +216,8 @@ class SayingGoodbyeTests(TestCase):
 
     def test_a_server_the_moderators_suspended_is_told_nothing(self):
         self.answer_directly(self.actor.id, "https://elsewhere.example/users/zoe")
-        block_domain(domain="elsewhere.example", severity=SUSPEND)
+        with self.captureOnCommitCallbacks(execute=True):
+            block_domain(domain="elsewhere.example", severity=SUSPEND)
 
         self.assertEqual(say_goodbye(self.user), 0)
 

@@ -10,6 +10,7 @@ from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from fedi.audience import OPEN_VISIBILITIES, PUBLIC_AUDIENCE
+from fedi.services.accounts import without_removed
 from fedi.services.blocks import unseen_by
 from fedi.services.tv import episode_code
 from moviebuff.catalogues import SOURCE_PEER
@@ -718,7 +719,11 @@ def remote_rating(subject):
             # Public grades only, and none from a server kept away, as on a
             # film's page.
             unseen_by(
-                FediRemoteTvReview.objects.filter(audience=PUBLIC_AUDIENCE),
+                without_removed(
+                    FediRemoteTvReview.objects.filter(audience=PUBLIC_AUDIENCE),
+                    "ap_id",
+                    as_minted=True,
+                ),
                 None,
                 "remote_actor__id",
                 widely=True,
@@ -1054,12 +1059,16 @@ def remote_reviews(subject, *, viewer):
     reached this server, from accounts someone here follows, filed against the
     canonical subject — and only what was written. An entry carrying nothing but a
     grade weighs on :func:`remote_rating`, which is where a page says grades.
-    None by an account kept from ``viewer``.
+    None by an account kept from ``viewer``, nor read off a post a moderator removed.
     """
     return (
         unseen_by(
-            FediRemoteTvReview.objects.filter(
-                audience=PUBLIC_AUDIENCE, **{subject_field(subject): subject}
+            without_removed(
+                FediRemoteTvReview.objects.filter(
+                    audience=PUBLIC_AUDIENCE, **{subject_field(subject): subject}
+                ),
+                "ap_id",
+                as_minted=True,
             ),
             viewer,
             "remote_actor__id",
@@ -1081,10 +1090,14 @@ def remote_ratings(actor, show_ids):
     if not show_ids:
         return {}
     rows = _graded_rows(
-        FediRemoteTvReview.objects.filter(remote_actor=actor, audience=PUBLIC_AUDIENCE).filter(
-            Q(show_id__in=show_ids)
-            | Q(season__show_id__in=show_ids)
-            | Q(episode__season__show_id__in=show_ids)
+        without_removed(
+            FediRemoteTvReview.objects.filter(remote_actor=actor, audience=PUBLIC_AUDIENCE).filter(
+                Q(show_id__in=show_ids)
+                | Q(season__show_id__in=show_ids)
+                | Q(episode__season__show_id__in=show_ids)
+            ),
+            "ap_id",
+            as_minted=True,
         ),
         grader="remote_actor_id",
         recency=("published", "pk"),

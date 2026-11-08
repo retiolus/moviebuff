@@ -57,6 +57,7 @@ from ..utils import (
 )
 from ..utils_remote import account_name, display_name_in, is_local_iri, peer_link
 from .blocks import kept_apart
+from .domains import is_suspended
 from .farewell import remember_reactor
 from .notes import note_collections
 
@@ -201,7 +202,7 @@ def ingest_reply(obj: dict, *, author: dict) -> FediReply | None:
     """
     ap_id = address_in(obj.get("id"))
     in_reply_to = address_in(obj.get("inReplyTo"))
-    if not ap_id or not in_reply_to:
+    if not ap_id or not in_reply_to or is_suspended(author.get("id") or ""):
         return None
     if _not_theirs(ap_id, author.get("id") or "", obj):
         return None
@@ -306,7 +307,9 @@ def keep_answer_in_thread(remote_actor, obj: dict) -> FediReply | None:
     """
     ap_id = address_in(obj.get("id"))
     in_reply_to = address_in(obj.get("inReplyTo"))
-    if not ap_id or not in_reply_to or _not_theirs(ap_id, remote_actor.id, obj):
+    if not ap_id or not in_reply_to or is_suspended(remote_actor.id):
+        return None
+    if _not_theirs(ap_id, remote_actor.id, obj):
         return None
 
     above = FediReply.objects.filter(ap_id=in_reply_to).first()

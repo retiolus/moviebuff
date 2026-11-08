@@ -310,6 +310,9 @@ def search_profiles(request, query=None):
             actor_id = None
         except Http404:
             actor_id = None
+        # Found, but out of reach here: not kept, and not offered.
+        if actor_id and is_suspended(actor_id):
+            actor_id = None
         if actor_id:
             discovered_host = urlparse(actor_id).hostname or host
             FediRemoteActor.objects.update_or_create(

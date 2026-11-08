@@ -1,0 +1,307 @@
+"""What the accounts pages read: the accounts of other servers this one knows, kept or not."""
+
+from dataclasses import dataclass
+
+from django.db.models import CharField, F, Func, OuterRef, Q, Subquery, Value
+from django.utils.html import strip_tags
+
+from fedi.models import (
+    FediAccountBlock,
+    FediFollower,
+    FediFollowing,
+    FediRemoteActivity,
+    FediRemoteActor,
+    FediRemovedPost,
+    FediReply,
+    FediReport,
+    FediServer,
+    server_of,
+)
+from fedi.selectors import described_account, newest_per_note
+from fedi.services.accounts import bare
+from fedi.utils import actor_spellings, normalize_ap_id
+from fedi.utils_remote import peer_link
+
+from .models import AccountNote, ModerationAction
+from .selectors_servers import blocks_covering
+
+ACCOUNT_STATES = ("limited", "suspended")
+STATE_SEVERITY = {
+    "limited": FediAccountBlock.Severity.LIMIT,
+    "suspended": FediAccountBlock.Severity.SUSPEND,
+}
+# The kinds whose target is a post, which say whose in their data.
+POST_KINDS = (ModerationAction.Kind.POST_REMOVED, ModerationAction.Kind.POST_RESTORED)
+RECENT = 20
+SNIPPET = 240
+
+
+def _bare(field) -> Func:
+    """``field`` without its trailing slash, as a block keeps an address."""
+    return Func(field, Value("/"), function="RTRIM", output_field=CharField())
+
+
+def _actor_of_block(field: str):
+    """A subquery reading ``field`` of the account row a block is about, if this server has one."""
+    row = FediRemoteActor.objects.annotate(bare_id=_bare(F("id"))).filter(
+        bare_id=OuterRef("actor_id")
+    )
+    return Subquery(row.values(field)[:1])
+
+
+def _typed_account(words: str) -> Q:
+    name, _, host = words.lstrip("@").partition("@")
+    found = (
+        Q(username__icontains=words)
+        | Q(display_name__icontains=words)
+        | Q(id__icontains=words)
+        | Q(host__icontains=words)
+    )
+    if host:
+        found |= Q(username__icontains=name, host__icontains=host)
+    return found
+
+
+def account_list(*, state: str = "", words: str = "", server: str = ""):
+    """Return the accounts of other servers: all those held, or those kept away.
+
+    Kept away, the blocks are the rows, so that an account purged, which has no
+    row of its own any more, is still there.
+    """
+    if state in STATE_SEVERITY:
+        blocks = FediAccountBlock.objects.filter(severity=STATE_SEVERITY[state]).annotate(
+            shown_username=_actor_of_block("username"),
+            shown_name=_actor_of_block("display_name"),
+            shown_host=_actor_of_block("host"),
+            shown_avatar=_actor_of_block("avatar_url"),
+        )
+        if server:
+            blocks = blocks.filter(actor_id__istartswith=f"https://{server}/")
+        if words:
+            blocks = blocks.filter(
+                Q(handle__icontains=words)
+                | Q(actor_id__icontains=words)
+                | Q(shown_username__icontains=words)
+                | Q(shown_name__icontains=words)
+            )
+        return blocks
+    held = FediRemoteActor.objects.annotate(
+        kept=Subquery(
+            FediAccountBlock.objects.filter(actor_id=_bare(OuterRef("id"))).values("severity")[:1]
+        )
+    )
+    if server:
+        held = held.filter(server=server)
+    if words:
+        held = held.filter(_typed_account(words))
+    return held
+
+
+def account_rows(rows) -> list[dict]:
+    """Say, for each row of :func:`account_list`, what a line of the list shows."""
+    shown = []
+    for row in rows:
+        if isinstance(row, FediAccountBlock):
+            username, host = row.shown_username, row.shown_host
+            handle = f"@{username}@{host}" if username and host else row.handle
+            shown.append(
+                {
+                    "address": row.actor_id,
+                    "handle": handle or row.actor_id,
+                    "name": row.shown_name or "",
+                    "avatar": peer_link(row.shown_avatar or ""),
+                    "server": server_of(row.actor_id),
+                    "severity": row.severity,
+                    "purged": row.purged_at is not None,
+                }
+            )
+        else:
+            shown.append(
+                {
+                    "address": bare(row.id),
+                    "handle": f"@{row.username}@{row.host}",
+                    "name": row.display_name,
+                    "avatar": peer_link(row.avatar_url),
+                    "server": row.server,
+                    "severity": row.kept,
+                    "purged": False,
+                }
+            )
+    return shown
+
+
+@dataclass
+class Account:
+    """One account of another server, by its address, with what this server holds of it."""
+
+    address: str
+    actor: FediRemoteActor | None
+    block: FediAccountBlock | None
+
+    @property
+    def spellings(self) -> set[str]:
+        return actor_spellings(self.address)
+
+    @property
+    def server(self) -> str:
+        return self.actor.server if self.actor else server_of(self.address)
+
+
+def account_known(address: str) -> bool:
+    """Whether this server holds, blocks, was reported or logged anything about ``address``."""
+    spellings = actor_spellings(address)
+    return (
+        FediRemoteActor.objects.filter(id__in=spellings).exists()
+        or FediAccountBlock.objects.filter(actor_id=bare(address)).exists()
+        or FediReport.objects.filter(account__in=spellings).exists()
+        or account_history(address).exists()
+    )
+
+
+def account_of(address: str) -> Account:
+    address = bare(address)
+    return Account(
+        address=address,
+        actor=FediRemoteActor.objects.filter(id__in=actor_spellings(address)).first(),
+        block=FediAccountBlock.objects.filter(actor_id=address).first(),
+    )
+
+
+def account_handle(account: Account) -> str:
+    """``@name@host`` as the account is known now, or as it was when it was blocked."""
+    if account.actor is not None:
+        return f"@{account.actor.username}@{account.actor.host}"
+    if account.block is not None and account.block.handle:
+        return account.block.handle
+    return described_account(account.address)["handle"]
+
+
+def server_has_page(host: str) -> bool:
+    return bool(host) and (
+        FediServer.objects.filter(host=host).exists() or bool(blocks_covering(host))
+    )
+
+
+def account_figures(account: Account) -> dict:
+    """How much of the account this server holds, and how far it is tied to it."""
+    spellings = account.spellings
+    return {
+        "posts": newest_per_note(
+            FediRemoteActivity.objects.filter(remote_actor_id__in=spellings)
+        ).count(),
+        "answers": FediReply.objects.filter(
+            author_actor_id__in=spellings, deleted_at__isnull=True
+        ).count(),
+        "followed_by_members": FediFollowing.objects.filter(remote_actor_id__in=spellings).count(),
+        "following_members": FediFollower.objects.filter(remote_actor_id__in=spellings).count(),
+        "reports_about": FediReport.objects.filter(account__in=spellings).count(),
+    }
+
+
+def open_reports_about(account: Account):
+    return FediReport.objects.filter(account__in=account.spellings, resolved_at__isnull=True)
+
+
+def _text(html: str) -> str:
+    return " ".join(strip_tags(html or "").split())[:SNIPPET]
+
+
+def recent_posts(account: Account) -> list[dict]:
+    """The account's latest posts held here, those not removed, each as ``note_id``, ``text``…"""
+    rows = newest_per_note(
+        FediRemoteActivity.objects.filter(remote_actor_id__in=account.spellings).exclude(
+            object_id__in=FediRemovedPost.objects.values("note_id")
+        )
+    ).order_by("-created_at", "-pk")[:RECENT]
+    posts = []
+    for row in rows:
+        note = row.payload.get("object") if isinstance(row.payload, dict) else None
+        note = note if isinstance(note, dict) else {}
+        url = note.get("url")
+        posts.append(
+            {
+                "note_id": row.object_id,
+                "text": _text(note.get("content") or note.get("name") or ""),
+                "warning": _text(note.get("summary") or ""),
+                "when": row.published_at or row.created_at,
+                "url": peer_link(url) if isinstance(url, str) else peer_link(row.object_id),
+            }
+        )
+    return posts
+
+
+def recent_answers(account: Account) -> list[dict]:
+    """The account's latest answers held here, those not removed."""
+    rows = (
+        FediReply.objects.filter(author_actor_id__in=account.spellings, deleted_at__isnull=True)
+        .exclude(ap_id__in=FediRemovedPost.objects.values("note_id"))
+        .order_by("-published", "-pk")[:RECENT]
+    )
+    return [
+        {
+            "note_id": row.ap_id,
+            "text": _text(row.content_html),
+            "warning": "",
+            "when": row.published,
+            "url": peer_link(row.ap_id),
+        }
+        for row in rows
+    ]
+
+
+def removed_posts(account: Account) -> list[dict]:
+    """The posts and answers of the account a moderator removed, with what is held of them."""
+    removed = list(FediRemovedPost.objects.filter(author_id=account.address))
+    ids = [row.note_id for row in removed]
+    texts = {
+        row.object_id: _text(((row.payload or {}).get("object") or {}).get("content") or "")
+        for row in newest_per_note(FediRemoteActivity.objects.filter(object_id__in=ids))
+        if isinstance((row.payload or {}).get("object"), dict)
+    }
+    texts.update(
+        {
+            row.ap_id: _text(row.content_html)
+            for row in FediReply.objects.filter(ap_id__in=ids).only("ap_id", "content_html")
+        }
+    )
+    return [
+        {
+            "note_id": row.note_id,
+            "text": texts.get(row.note_id, ""),
+            "when": row.removed_at,
+            "url": peer_link(row.note_id),
+        }
+        for row in removed
+    ]
+
+
+def held_notes(address: str, note_ids) -> list[str]:
+    """Those of ``note_ids`` that are posts or answers of the account held here, in order.
+
+    Spelled as they are held, which a report does not do: it keeps each id as its
+    server minted it, NeoDB's with a trailing slash.
+    """
+    ids = list(dict.fromkeys(normalize_ap_id(note_id) for note_id in note_ids))
+    spellings = actor_spellings(address)
+    held = set(
+        FediRemoteActivity.objects.filter(
+            remote_actor_id__in=spellings, object_id__in=ids
+        ).values_list("object_id", flat=True)
+    ) | set(
+        FediReply.objects.filter(
+            author_actor_id__in=spellings, ap_id__in=ids, deleted_at__isnull=True
+        ).values_list("ap_id", flat=True)
+    )
+    return [note_id for note_id in ids if note_id in held]
+
+
+def account_notes(address: str):
+    return AccountNote.objects.filter(actor_id=bare(address))
+
+
+def account_history(address: str):
+    """What the staff did about the account and its posts, oldest first."""
+    address = bare(address)
+    return ModerationAction.objects.filter(
+        Q(target_ref=f"account:{address}") | Q(kind__in=POST_KINDS, data__account=address)
+    ).order_by("created_at", "pk")

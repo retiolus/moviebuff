@@ -9,7 +9,7 @@ from django.contrib.auth import get_user_model
 from django.db.models import Q
 from django.urls import reverse
 
-from fedi.models import FediRemoteActor
+from fedi.models import FediAccountBlock, FediRemoteActor, blocked_accounts, suspended_servers
 from fedi.utils_remote import remote_profile_url
 
 # How short a search can be before it stops naming anyone in particular: two
@@ -29,8 +29,9 @@ def accounts_named(words, *, limit=3) -> list[dict]:
     Offered unasked, beside the titles a search found, so members are held to
     more than the ``@`` search holds them to: active, and letting themselves be
     found (``fedi_discoverable``). An account elsewhere is shown as its page
-    here already shows it to anyone. Each is a dict of ``name``, ``handle`` and
-    ``url``.
+    here already shows it to anyone, so never one suspended, on its own or with
+    its server, which has no page here. Each is a dict of ``name``, ``handle``
+    and ``url``.
     """
     words = " ".join((words or "").split())
     if len(words) < NAME_MIN_LENGTH:
@@ -57,6 +58,8 @@ def accounts_named(words, *, limit=3) -> list[dict]:
                 Q(username__icontains=words) | Q(display_name__icontains=words)
             )
             .exclude(host="")
+            .exclude(server__in=suspended_servers())
+            .exclude(id__in=blocked_accounts(FediAccountBlock.Severity.SUSPEND))
             .order_by("username", "host")[: limit - len(found)]
         )
         found += [

@@ -1048,16 +1048,20 @@ class FediReplyQuerySet(models.QuerySet):
             | models.Q(parent_reply__author_actor_id__in=FediActor.objects.values("actor_id"))
         )
 
-    def readable_by(self, actor=None):
+    def readable_by(self, actor=None, *, removed_too=False):
         """The answers ``actor`` may read — everyone's, when there is no actor.
 
         Public answers to anyone. Beyond those, an account reads what it wrote,
         what names it, and what was written for the followers of an account it
         follows — and none of what an account it is kept from wrote
-        (:func:`out_of_sight`), nor what a server kept away sent
+        (:func:`out_of_sight`), nor what a server or an account kept away sent
         (:func:`off_the_blocked_domains`). Nobody reads, under a post, an answer
         from an account its author blocked (:func:`apart_from_the_thread`).
         ``actor`` is this server's :class:`FediActor` for the reader.
+
+        Nor an answer a moderator removed (:class:`FediRemovedPost`), unless
+        ``removed_too``: a thread keeps its place, drawn as removed, so the
+        answers under it keep theirs (:func:`fedi.selectors.strip_replies`).
         """
         readable = models.Q(audience=PUBLIC_AUDIENCE)
         if actor is not None:
@@ -1073,6 +1077,10 @@ class FediReplyQuerySet(models.QuerySet):
         else:
             readable_here = self.filter(readable)
         readable_here = readable_here.exclude(apart_from_the_thread())
+        if not removed_too:
+            readable_here = readable_here.exclude(
+                ap_id__in=FediRemovedPost.objects.values("note_id")
+            )
         blocked = off_the_blocked_domains(actor, "author_actor_id")
         return readable_here if blocked is None else readable_here.exclude(blocked)
 
@@ -1374,8 +1382,64 @@ class FediServer(models.Model):
         return self.delivery_paused_at is not None
 
 
+class FediAccountBlock(models.Model):
+    """One account of another server this one stops dealing with, or keeps at a distance.
+
+    What a domain block does, for one account. Suspended, nothing comes in from
+    it or goes out to it, the follows across are cut without a word, and what it
+    posted is out of sight until a moderator purges it. Limited, it is kept off
+    the feeds of strangers, and a follow from it is a request for its member to
+    answer. Keyed by the account's address rather than its row here, which a
+    purge deletes and the next visit makes again.
+    """
+
+    class Severity(models.TextChoices):
+        SUSPEND = "suspend", _("Suspend")
+        LIMIT = "limit", _("Limit")
+
+    # Without its trailing slash: :func:`fedi.utils.actor_spellings` finds both.
+    actor_id = models.URLField(max_length=500, unique=True)
+    # ``@name@host`` as it was known when blocked, for pages after a purge.
+    handle = models.CharField(max_length=255, blank=True)
+    severity = models.CharField(max_length=10, choices=Severity.choices)
+    # For the moderators: nobody else is shown it.
+    reason = models.TextField(blank=True)
+    purged_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-updated_at", "-pk"]
+
+    def __str__(self) -> str:
+        return f"{self.handle or self.actor_id} ({self.severity})"
+
+
+class FediRemovedPost(models.Model):
+    """A post or answer of another server's account, put out of sight by a moderator.
+
+    Kept beside the post rather than on its row, which a new delivery or a walk
+    of its thread writes again: whatever arrives, it stays out of sight until a
+    moderator restores it, or a purge of its author takes both. An answer leaves
+    its place in the thread, said to be removed, so the answers under it keep
+    theirs. Nothing is sent to its server.
+    """
+
+    # Spelled as ``FediRemoteActivity.object_id`` and ``FediReply.ap_id`` are.
+    note_id = models.CharField(max_length=NOTE_ID_MAX, unique=True)
+    author_id = models.URLField(max_length=500, db_index=True)
+    removed_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-removed_at", "-pk"]
+
+    def __str__(self) -> str:
+        return self.note_id
+
+
 DOMAIN_BLOCKS_KEY = "fedi:domain-blocks"
 SERVERS_KEPT_KEY = "fedi:servers-kept"
+ACCOUNT_BLOCKS_KEY = "fedi:account-blocks"
 REPORTS_REFUSED_KEY = "fedi:reports-refused"
 # Forgetting the list on every change is what makes a block bite at once; this
 # bounds how long a copy read just before a change, and written back after it,
@@ -1472,6 +1536,38 @@ def forget_domain_blocks() -> None:
     cache.delete_many([DOMAIN_BLOCKS_KEY, SERVERS_KEPT_KEY, REPORTS_REFUSED_KEY])
 
 
+def account_blocks() -> dict[str, str]:
+    """Map every blocked account's address, bare, to how far it is kept, held in the cache.
+
+    Asked wherever :func:`domain_blocks` is; whatever changes a block forgets it
+    (:func:`forget_account_blocks`).
+    """
+    known = cache.get(ACCOUNT_BLOCKS_KEY)
+    if known is None:
+        known = dict(FediAccountBlock.objects.values_list("actor_id", "severity"))
+        cache.set(ACCOUNT_BLOCKS_KEY, known, DOMAIN_BLOCKS_TTL)
+    return known
+
+
+def forget_account_blocks() -> None:
+    cache.delete(ACCOUNT_BLOCKS_KEY)
+
+
+def account_block_of(address: str) -> str | None:
+    """Return how far the account at ``address`` is kept by a block on it alone, or ``None``."""
+    return account_blocks().get((address or "").rstrip("/"))
+
+
+def blocked_accounts(severity: str) -> list[str]:
+    """Every spelling of the addresses of the accounts kept that far, for a query's ``__in``."""
+    return [
+        spelling
+        for address, kept in account_blocks().items()
+        if kept == severity
+        for spelling in (address, f"{address}/")
+    ]
+
+
 def nearest_block(host: str, blocks: Mapping[str, str]) -> str | None:
     """Return how far ``blocks`` keep a host, through its own block or its parent domain's."""
     host = host_name(host)
@@ -1558,29 +1654,39 @@ def suspended_servers() -> list[str]:
 
 
 def off_the_blocked_domains(actor: FediActor | None, field: str, *, widely: bool = False):
-    """Match the rows whose ``field`` names an account a reader is not shown for its server.
+    """Match the rows whose ``field`` names an account a moderator's block keeps from a reader.
 
-    Anything on a suspended domain; on a limited one, anything by an account
-    ``actor`` does not follow, or everything when the page is a feed of
-    strangers (``widely``). ``None`` when nothing is blocked, so a page pays
-    nothing for a list that is empty. ``field`` is one of
-    :data:`SERVER_OF_ACCOUNT`, which says where the server's name is kept.
+    Anything on a suspended domain, or by a suspended account; on a limited
+    domain, or by a limited account, anything by an account ``actor`` does not
+    follow, or everything when the page is a feed of strangers (``widely``).
+    ``None`` when nothing is blocked, so a page pays nothing for lists that are
+    empty. ``field`` is one of :data:`SERVER_OF_ACCOUNT`, which says where the
+    server's name is kept.
     """
     if field not in SERVER_OF_ACCOUNT:
         raise ValueError(f"No column names the server of {field!r}: add it to SERVER_OF_ACCOUNT.")
     server = SERVER_OF_ACCOUNT[field]
-    kept = kept_servers() if server else {}
-    if not kept:
+    if not server:
         return None
-    suspended = suspended_servers()
-    limited = [name for name, s in kept.items() if s == FediDomainBlock.Severity.LIMIT]
-    matched = models.Q(**{f"{server}__in": suspended})
-    if limited:
-        distant = models.Q(**{f"{server}__in": limited})
+    suspend, limit = FediDomainBlock.Severity.SUSPEND, FediDomainBlock.Severity.LIMIT
+    kept = kept_servers()
+    servers_gone = [name for name, severity in kept.items() if severity == suspend]
+    servers_far = [name for name, severity in kept.items() if severity == limit]
+    accounts_gone = blocked_accounts(suspend)
+    accounts_far = blocked_accounts(limit)
+    if not (servers_gone or servers_far or accounts_gone or accounts_far):
+        return None
+    matched = models.Q(**{f"{server}__in": servers_gone}) | models.Q(
+        **{f"{field}__in": accounts_gone}
+    )
+    if servers_far or accounts_far:
+        far = models.Q(**{f"{server}__in": servers_far}) | models.Q(
+            **{f"{field}__in": accounts_far}
+        )
         if actor is not None and not widely:
             followed = actor.following.filter(state=FediFollowing.ACCEPTED)
-            distant &= ~models.Q(**{f"{field}__in": followed.values("remote_actor_id")})
-        matched |= distant
+            far &= ~models.Q(**{f"{field}__in": followed.values("remote_actor_id")})
+        matched |= far
     return matched
 
 

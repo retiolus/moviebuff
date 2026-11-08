@@ -1,0 +1,20 @@
+{% extends 'moviebuff/base.html' %}
+{% load i18n %}
+
+{% block page_title %}{% blocktranslate %}Purge {{ handle }}{% endblocktranslate %}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+<div class="col-12 col-md-8 col-lg-6">
+<h1 class="h4 mb-3 text-break">{% blocktranslate %}Purge {{ handle }}{% endblocktranslate %}</h1>
+<p>{% blocktranslate trimmed with posts=figures.posts answers=figures.answers %}This forgets the account this server holds, with its {{ posts }} posts held, its reviews and lists, and the posts a moderator removed. Its {{ answers }} answers are emptied rather than deleted, so that our members' answers under them stay.{% endblocktranslate %}</p>
+<p>{% translate "Kept: its block, the reports about it and the copies they hold, and what our members decided about it — blocks, mutes, likes and boosts." %}</p>
+<p class="fw-semibold">{% translate "It cannot be undone." %}</p>
+<form method="post">
+  {% csrf_token %}
+  <button class="btn btn-danger" type="submit">{% translate "Purge" %}</button>
+  <a class="btn btn-link" href="{% url 'moderation_remote_account' %}?id={{ account.address|urlencode }}">{% translate "Cancel" %}</a>
+</form>
+</div>
+</div>
+{% endblock %}

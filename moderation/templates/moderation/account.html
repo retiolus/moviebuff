@@ -1,0 +1,115 @@
+{% extends 'moviebuff/base.html' %}
+{% load static i18n trail %}
+
+{% comment %}One account of another server: who it is, whether it is kept away, what
+this server holds of it, the reports about it and its latest posts, with what a
+moderator can do about each.{% endcomment %}
+
+{% block page_title %}{{ handle }}{% endblock %}
+{% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}
+
+{% block breadcrumb %}
+{% url 'moderation_home' as home_url %}{% translate "Moderation" as home_label %}
+{% url 'moderation_accounts' as accounts_url %}{% translate "Accounts" as accounts_label %}
+{% crumbs home_url home_label accounts_url accounts_label as ancestors %}
+{% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current=handle %}
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+<div class="col-12 col-lg-9">
+<div class="d-flex gap-3 align-items-start mb-3">
+  {% if avatar %}<img class="mod-report-avatar rounded" src="{{ avatar }}" alt="" width="48" height="48" loading="lazy" referrerpolicy="no-referrer">{% endif %}
+  <div>
+    <h1 class="h4 mb-0 text-break">{{ name|default:handle }}</h1>
+    {% if name %}<p class="small text-secondary mb-0 text-break">{{ handle }}</p>{% endif %}
+    <p class="small mb-0">
+      {% if server_has_page %}<a href="{% url 'moderation_server' server %}">{{ server }}</a>{% else %}{{ server }}{% endif %}
+      {% if member_page %} · <a href="{{ member_page }}">{% translate "Its page here" %}</a>{% endif %}
+    </p>
+    {% if not account.actor %}<p class="small text-secondary mb-0">{% translate "This server holds no account of it any more." %}</p>{% endif %}
+  </div>
+</div>
+
+<section class="mod-report-section" aria-labelledby="block-title">
+  <h2 class="h6" id="block-title">{% translate "How it is kept" %}</h2>
+  {% if account.block %}
+  <p class="mb-1">
+    {% if account.block.severity == "suspend" %}<span class="badge text-bg-danger">{% translate "Suspended" %}</span>{% else %}<span class="badge text-bg-warning">{% translate "Limited" %}</span>{% endif %}
+    {% if account.block.purged_at %}<span class="badge text-bg-secondary">{% translate "Purged" %}</span>{% endif %}
+    <span class="small text-secondary">{% blocktranslate with when=account.block.updated_at|date:"DATE_FORMAT" %}since {{ when }}{% endblocktranslate %}</span>
+  </p>
+  {% if account.block.reason %}<p class="small text-secondary mb-2">{{ account.block.reason|linebreaksbr }}</p>{% endif %}
+  {% else %}
+  <p class="small text-secondary mb-2">{% translate "Not limited, not suspended." %}</p>
+  {% endif %}
+  <div class="d-flex flex-wrap gap-2">
+    {% if account.block.severity != "limit" %}<a class="btn btn-sm btn-outline-warning" href="{% url 'moderation_remote_account_block' %}?id={{ account.address|urlencode }}&amp;severity=limit">{% translate "Limit" %}…</a>{% endif %}
+    {% if account.block.severity != "suspend" %}<a class="btn btn-sm btn-outline-danger" href="{% url 'moderation_remote_account_block' %}?id={{ account.address|urlencode }}&amp;severity=suspend">{% translate "Suspend" %}…</a>{% endif %}
+    {% if account.block %}
+    <a class="btn btn-sm btn-outline-secondary" href="{% url 'moderation_remote_account_block' %}?id={{ account.address|urlencode }}">{% translate "Change the note" %}</a>
+    <a class="btn btn-sm btn-outline-secondary" href="{% url 'moderation_remote_account_unblock' %}?id={{ account.address|urlencode }}">{% translate "Let back" %}…</a>
+    {% endif %}
+    {% if account.block.severity == "suspend" %}<a class="btn btn-sm btn-outline-danger" href="{% url 'moderation_remote_account_purge' %}?id={{ account.address|urlencode }}">{% translate "Purge" %}…</a>{% endif %}
+  </div>
+</section>
+
+<section class="mod-report-section" aria-labelledby="held-title">
+  <h2 class="h6" id="held-title">{% translate "What this server holds of it" %}</h2>
+  <dl class="row small mb-0 mod-figures">
+    <dt class="col-8 col-sm-5">{% translate "Posts held" %}</dt><dd class="col-4 col-sm-7">{{ figures.posts }}</dd>
+    <dt class="col-8 col-sm-5">{% translate "Answers held" %}</dt><dd class="col-4 col-sm-7">{{ figures.answers }}</dd>
+    <dt class="col-8 col-sm-5">{% translate "Followed by members here" %}</dt><dd class="col-4 col-sm-7">{{ figures.followed_by_members }}</dd>
+    <dt class="col-8 col-sm-5">{% translate "Following members here" %}</dt><dd class="col-4 col-sm-7">{{ figures.following_members }}</dd>
+    <dt class="col-8 col-sm-5">{% translate "Reports about it" %}</dt><dd class="col-4 col-sm-7">{% if figures.reports_about and may_open_reports %}<a href="{% url 'moderation_reports' %}?state=all&amp;account={{ account.address|urlencode }}">{{ figures.reports_about }}</a>{% else %}{{ figures.reports_about }}{% endif %}</dd>
+  </dl>
+</section>
+
+{% if open_reports %}
+<section class="mod-report-section" aria-labelledby="reports-title">
+  <h2 class="h6" id="reports-title">{% translate "Open reports" %}</h2>
+  <ul class="small mb-0">
+    {% for report in open_reports %}
+    <li>{% if may_open_reports %}<a href="{% url 'moderation_report' report.pk %}">#{{ report.pk }}</a>{% else %}#{{ report.pk }}{% endif %} · <time datetime="{{ report.created_at|date:'c' }}">{{ report.created_at|date:"DATETIME_FORMAT" }}</time> · {{ report.get_category_display }}</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<section class="mod-report-section" aria-labelledby="posts-title" id="posts">
+  <h2 class="h6" id="posts-title">{% translate "Latest posts" %}</h2>
+  {% for post in posts %}{% include 'moderation/components/account_post.html' with action="remove" %}{% empty %}<p class="small text-secondary">{% translate "None held here." %}</p>{% endfor %}
+  <h2 class="h6 mt-3" id="answers-title">{% translate "Latest answers" %}</h2>
+  {% for post in answers %}{% include 'moderation/components/account_post.html' with action="remove" %}{% empty %}<p class="small text-secondary">{% translate "None held here." %}</p>{% endfor %}
+  {% if removed %}
+  <h2 class="h6 mt-3" id="removed-title">{% translate "Removed" %}</h2>
+  {% for post in removed %}{% include 'moderation/components/account_post.html' with action="restore" %}{% endfor %}
+  {% endif %}
+</section>
+
+<section class="mod-report-section" aria-labelledby="notes-title" id="notes">
+  <h2 class="h6" id="notes-title">{% translate "Notes" %}</h2>
+  {% for note in notes %}
+  <div class="mod-report-note">
+    <p class="small text-secondary mb-0">{% blocktranslate trimmed with by=note.by_label|default:_("somebody") when=note.created_at|date:"DATETIME_FORMAT" %}{{ by }}, {{ when }}{% endblocktranslate %}</p>
+    <p class="mb-0">{{ note.text|linebreaksbr }}</p>
+  </div>
+  {% empty %}
+  <p class="small text-secondary">{% translate "None yet." %}</p>
+  {% endfor %}
+  <form method="post" action="{% url 'moderation_remote_account_note' %}?id={{ account.address|urlencode }}" class="mt-2" novalidate>
+    {% csrf_token %}
+    {% include 'moderation/components/field.html' with field=note_form.text %}
+    <button class="btn btn-sm btn-outline-secondary" type="submit">{% translate "Add the note" %}</button>
+  </form>
+</section>
+
+{% if history %}
+<section class="mod-report-section" aria-labelledby="history-title">
+  <h2 class="h6" id="history-title">{% translate "What was done" %}</h2>
+  <ul class="list-unstyled mod-log">{% for line in history %}{% include 'moderation/components/log_line.html' %}{% endfor %}</ul>
+</section>
+{% endif %}
+</div>
+</div>
+{% endblock %}

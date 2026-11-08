@@ -20,6 +20,7 @@ from django.utils import timezone
 from fedi import remote_state
 from fedi.audience import PUBLIC_AUDIENCE, as_fetched, carrying_addressing
 from fedi.models import FediRemoteActivity, FediRemoteList, FediRemoteState, FediReply
+from fedi.services.domains import is_suspended
 from fedi.services.host_budget import HOST_BUDGET
 from fedi.services.profiles import refresh_follower_records
 from fedi.services.readers import reading_again
@@ -165,7 +166,13 @@ def refresh_reply(iri: str, *, budget_remaining: float | None = None) -> FetchRe
         reply = FediReply.objects.get(ap_id=iri)
     except FediReply.DoesNotExist:
         return {"ok": False, "status": 404, "reason": "local-not-found"}
-    readable, member = reading_again(reply)
+    # A withdrawn or emptied answer is not asked again, nor anything of an account
+    # this server stopped dealing with: its words would come back.
+    readable, member = (
+        (False, None)
+        if reply.deleted_at is not None or is_suspended(reply.author_actor_id)
+        else reading_again(reply)
+    )
     if not readable:
         # Nothing to ask, so nothing left scheduled to ask it.
         FediRemoteState.objects.filter(ap_id=iri, kind=FediRemoteState.REPLY).delete()
@@ -389,6 +396,9 @@ def refresh_actor(actor_iri: str, *, budget_remaining: float | None = None) -> F
     Currently updates matching FediFollower rows (display name, avatar, inboxes).
     """
     actor_iri = normalize_ap_id(actor_iri)
+    if is_suspended(actor_iri):
+        FediRemoteState.objects.filter(ap_id=actor_iri, kind=FediRemoteState.ACTOR).delete()
+        return {"ok": True, "status": 0, "reason": "suspended"}
     state = remote_state.get_or_create(actor_iri, FediRemoteState.ACTOR)
     etag = state.etag or None
     lastmod = state.last_modified or None
@@ -518,7 +528,12 @@ def refresh_list_note(iri: str, *, budget_remaining: float | None = None) -> Fet
     """
     iri = normalize_ap_id(iri)
     row = FediRemoteList.objects.filter(note_id=iri).first()
-    if row is None or row.audience != PUBLIC_AUDIENCE or followed_here([row.remote_actor_id]):
+    if (
+        row is None
+        or row.audience != PUBLIC_AUDIENCE
+        or followed_here([row.remote_actor_id])
+        or is_suspended(row.remote_actor_id)
+    ):
         # Nothing left to ask about, nothing its answer could tell, or a follower
         # here whom its Delete reaches.
         FediRemoteState.objects.filter(ap_id=iri, kind=FediRemoteState.NOTE).delete()

@@ -24,3 +24,11 @@ def notice_mailed(sent, notice_pk, kind) -> None:
 def age_old_reports() -> dict:
     """Forget the copies of posts, then the names, of reports closed long enough ago."""
     return age_reports()
+
+
+@shared_task
+def purge_remote_account(actor_id: str) -> bool:
+    """Forget a suspended account of another server and what it left here."""
+    from fedi.services.accounts import purge_account
+
+    return purge_account(actor_id)

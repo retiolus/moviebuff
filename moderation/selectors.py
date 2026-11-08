@@ -26,7 +26,7 @@ from fedi.models import (
     ReportOrigin,
 )
 from fedi.services.reactions import held_post, known_post, minted_id
-from fedi.utils import absolute_url, normalize_ap_id
+from fedi.utils import absolute_url, actor_spellings, normalize_ap_id
 from fedi.utils_remote import address_spellings, is_local_iri, peer_link
 from lists.models import List
 from moviebuff.mail import can_send
@@ -65,7 +65,9 @@ def waiting_for(user) -> list[dict]:
 # The groups the log can be narrowed to, each the kinds it covers.
 LOG_GROUPS = {
     "roles": [kind for kind in ModerationAction.Kind.values if kind.startswith("role.")],
-    "accounts": [kind for kind in ModerationAction.Kind.values if kind.startswith("account.")],
+    "accounts": [
+        kind for kind in ModerationAction.Kind.values if kind.startswith(("account.", "post."))
+    ],
     "reports": [kind for kind in ModerationAction.Kind.values if kind.startswith("report.")],
     "sign_ups": [
         kind for kind in ModerationAction.Kind.values if kind.startswith(("sign_up.", "invite."))
@@ -242,7 +244,7 @@ def report_queue(
     if server:
         reports = reports.filter(account__istartswith=f"https://{server}/")
     if account:
-        reports = reports.filter(account=account)
+        reports = reports.filter(account__in=actor_spellings(account))
     if sender:
         reports = reports.filter(sent_by__istartswith=f"https://{sender}/")
     if words:
@@ -294,11 +296,20 @@ def snapshots_as_drawn(report: FediReport) -> list[FediReportedPost]:
     return snapshots
 
 
+# What a moderator does about an account from a report's page, and says so in the line's data.
+ACTIONS_FROM_A_REPORT = (
+    ModerationAction.Kind.ACCOUNT_LIMITED,
+    ModerationAction.Kind.ACCOUNT_SUSPENDED,
+    ModerationAction.Kind.POST_REMOVED,
+)
+
+
 def report_history(report: FediReport):
     """Return what the staff did with ``report``, oldest first."""
-    return ModerationAction.objects.filter(target_ref=f"report:{report.pk}").order_by(
-        "created_at", "pk"
-    )
+    return ModerationAction.objects.filter(
+        Q(target_ref=f"report:{report.pk}")
+        | Q(kind__in=ACTIONS_FROM_A_REPORT, data__report=report.pk)
+    ).order_by("created_at", "pk")
 
 
 def open_reports_on(report: FediReport) -> int:

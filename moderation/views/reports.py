@@ -1,20 +1,22 @@
 """Reports, for whoever handles them: the queue, one report, and what is done with it."""
 
 from django.contrib import messages
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 from django.views.decorators.http import require_POST
 
-from fedi.models import FediReport, ReportCategory, ReportOrigin, ReportOutcome
+from fedi.models import FediAccountBlock, FediReport, ReportCategory, ReportOrigin, ReportOutcome
 from fedi.selectors import described_account
 from fedi.utils_remote import is_local_iri
 from fedi.views_blocks import page_of as account_page
 from moviebuff.mail import can_send
 from moviebuff.pagination import page_of, paged_render
 
-from ..access import staff_required
+from ..access import can, staff_required
+from ..forms_accounts import AccountBlockForm
 from ..forms_reports import BulkCloseForm, CloseForm, NoteForm, RecategoriseForm
 from ..models import Capability
 from ..sections import sections_for
@@ -27,6 +29,8 @@ from ..selectors import (
     report_queue,
     snapshots_as_drawn,
 )
+from ..selectors_accounts import account_of, held_notes
+from ..services.remote_accounts import account_block, report_posts_remove
 from ..services.reports import (
     report_close,
     report_forward,
@@ -122,6 +126,10 @@ def _report_page(request, report, *, close_form=None, note_form=None, category_f
     lines = [shown(line) for line in report_history(report)]
     snapshots = snapshots_as_drawn(report)
     copied = {snapshot.note_id for snapshot in snapshots}
+    remote = bool(report.account) and not is_local_iri(report.account)
+    held = account_of(report.account) if remote else None
+    # Asked for by the redirect that follows an action taken from this page.
+    acted = report.is_open and request.GET.get("acted") == "1"
     status = 400 if any(f is not None and f.errors for f in (close_form, note_form)) else 200
     if category_form is not None and category_form.errors:
         status = 400
@@ -133,7 +141,12 @@ def _report_page(request, report, *, close_form=None, note_form=None, category_f
             "who": who,
             "account_copy": account_as_drawn(report),
             "account_page": account_page(who) if who and who.get("actionable") else "",
-            "may_forward": bool(report.account) and not is_local_iri(report.account),
+            "may_forward": remote,
+            "may_moderate": remote and can(request.user, Capability.MANAGE_FEDERATION),
+            "account_block": held.block if held else None,
+            "held_reported": len(held_notes(held.address, report.posts)) if held else 0,
+            "acted": acted,
+            "may_open_servers": can(request.user, Capability.MANAGE_FEDERATION),
             "others_open": open_reports_on(report),
             "snapshots": snapshots,
             # Named by the report with no copy: reported before copies were
@@ -144,7 +157,8 @@ def _report_page(request, report, *, close_form=None, note_form=None, category_f
             "notice": getattr(report, "notice", None),
             "mail_on": can_send(),
             "history": lines,
-            "close_form": close_form or CloseForm(),
+            "close_form": close_form
+            or CloseForm(initial={"outcome": ReportOutcome.ACTION_TAKEN} if acted else None),
             "note_form": note_form or NoteForm(),
             "category_form": category_form or _category_form(report),
         },
@@ -233,4 +247,47 @@ def moderation_report_forward(request, report_id):
         messages.success(request, _("The report is on its way to that server."))
     else:
         messages.info(request, _("That report was already sent on, or has nowhere to go."))
+    return redirect("moderation_report", report_id=report.pk)
+
+
+@staff_required(Capability.MANAGE_REPORTS)
+@require_POST
+def moderation_report_account(request, report_id):
+    """Limit or suspend the reported account, or remove the posts the report names.
+
+    The report is left open: the page offers to close it as acted on.
+    """
+    report = _report(report_id)
+    if not report.account or is_local_iri(report.account):
+        raise Http404
+    action = request.POST.get("action")
+    if action == "remove_posts":
+        done = report_posts_remove(by=request.user, report=report)
+        said = ngettext(
+            "%(count)d post is out of sight for everybody here.",
+            "%(count)d posts are out of sight for everybody here.",
+            done,
+        ) % {"count": done}
+        nothing = _("None of the posts it names is held here, or they were already out of sight.")
+    elif action in FediAccountBlock.Severity.values:
+        form = AccountBlockForm({"severity": action, "reason": request.POST.get("reason", "")})
+        if not form.is_valid():
+            messages.error(request, _("The note is too long."))
+            return redirect("moderation_report", report_id=report.pk)
+        # The note box on a report starts empty: left so, it keeps the block's note.
+        done = account_block(
+            by=request.user,
+            actor_id=report.account,
+            report=report,
+            severity=form.cleaned_data["severity"],
+            reason=form.cleaned_data["reason"] or None,
+        )
+        said = _("Done: the account is kept away.")
+        nothing = _("Nothing changed: it was already kept that way.")
+    else:
+        raise Http404
+    if done:
+        messages.success(request, said)
+        return redirect(reverse("moderation_report", args=[report.pk]) + "?acted=1")
+    messages.info(request, nothing)
     return redirect("moderation_report", report_id=report.pk)

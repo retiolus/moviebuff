@@ -28,7 +28,7 @@ deliveries to it get through, the moderators' notes and what was done about it.{
 <section class="mod-report-section" aria-labelledby="held-title">
   <h2 class="h6" id="held-title">{% translate "What this server holds of it" %}</h2>
   <dl class="row small mb-0 mod-figures">
-    <dt class="col-8 col-sm-5">{% translate "Accounts known" %}</dt><dd class="col-4 col-sm-7">{{ figures.accounts }}</dd>
+    <dt class="col-8 col-sm-5">{% translate "Accounts known" %}</dt><dd class="col-4 col-sm-7">{% if figures.accounts %}<a href="{% url 'moderation_accounts' %}?server={{ host|urlencode }}">{{ figures.accounts }}</a>{% else %}{{ figures.accounts }}{% endif %}</dd>
     <dt class="col-8 col-sm-5">{% translate "Followed by members here" %}</dt><dd class="col-4 col-sm-7">{{ figures.followed_by_members }}</dd>
     <dt class="col-8 col-sm-5">{% translate "Following members here" %}</dt><dd class="col-4 col-sm-7">{{ figures.following_members }}</dd>
     <dt class="col-8 col-sm-5">{% translate "Posts held" %}</dt><dd class="col-4 col-sm-7">{{ figures.posts }}</dd>
