@@ -15,6 +15,8 @@ urllib3==2.8.0
 bleach==6.4.0
 celery==5.3.6
 redis==5.0.1
+# Celery's transport, pinned: kombu 5.7 refuses redis 5.0.1 and stops the worker and beat.
+kombu==5.5.4
 psycopg[binary]==3.2.9
 # Web Push: pywebpush signs and encrypts, py-vapid mints the key's token and
 # http-ece does RFC 8291. aiohttp is pywebpush's own and nothing here calls it.
@@ -22,3 +24,5 @@ pywebpush==2.4.0
 py-vapid==1.9.4
 http-ece==1.2.1
 aiohttp==3.14.4
+# aiohttp's own, pinned at the release that fixes PYSEC-2026-4244.
+multidict==6.9.1
