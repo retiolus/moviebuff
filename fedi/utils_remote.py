@@ -13,7 +13,7 @@ MOVIE_PATH = re.compile(r"^/movies/details/(?P<id>\d+)/?$")
 
 _HREF = re.compile(r'href="([^"]*)"')
 
-# Past it an address names no row, and SQLite refuses to be asked.
+# Past it an address names no row, and the database refuses to be asked.
 _LARGEST_ROW_ID = 2**63 - 1
 
 # A host and a path with nothing in front of them is still an address to whoever

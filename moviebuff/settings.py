@@ -222,21 +222,24 @@ WSGI_APPLICATION = "moviebuff.wsgi.application"
 
 
 # Database
-# https://docs.djangoproject.com/en/3.2/ref/settings/#databases
+# https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 
-# Production names its database. A default there would be a SQLite file inside
-# the code directory: served without a word if the line were forgotten, and gone
-# with the next upgrade that replaces that directory.
-if DJANGO_ENV == "production":
-    DATABASES = {"default": env.db("DATABASE_URL")}
-else:
-    DATABASES = {
-        "default": env.db("DATABASE_URL", default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}"),
-    }
-
-if DATABASES["default"]["ENGINE"] == "django.db.backends.sqlite3":
-    DATABASES["default"].setdefault("OPTIONS", {})
-    DATABASES["default"]["OPTIONS"]["timeout"] = 20
+# Every environment names its database, and it is PostgreSQL, the one production
+# runs: a suite passing on another engine says nothing of what production refuses
+# (a NUL in a query, a year past 9999, an order nobody asked for).
+database_url = env.str("DATABASE_URL", default="")
+if not database_url:
+    raise ImproperlyConfigured(
+        "DATABASE_URL is not set: name a PostgreSQL database, as "
+        "postgres://user:password@host:5432/name. For development and the tests, "
+        "`make db` starts the one env/.env.dev names."
+    )
+DATABASES = {"default": env.db_url_config(database_url)}
+if DATABASES["default"]["ENGINE"] != "django.db.backends.postgresql":
+    raise ImproperlyConfigured(
+        f"DATABASE_URL names a {DATABASES['default']['ENGINE']} database: "
+        "MovieBuff runs on PostgreSQL only."
+    )
 
 
 # Password validation

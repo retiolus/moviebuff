@@ -17,7 +17,7 @@ import requests
 from django.conf import settings
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.core.cache import cache
-from django.db import IntegrityError, connection, transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Count, Max
 from django.utils import timezone
 
@@ -1076,14 +1076,10 @@ def _open_run(user, series):
 
     The hold is what makes the read worth anything: without it two ticks landing
     together read the same run and settle over each other, and the note ends up
-    counting whichever of them the database happened to answer second. SQLite has
-    no row locks and no second writer to defend against — one process, one
-    connection — so it reads plainly there.
+    counting whichever of them the database happened to answer second.
     """
     runs = TvWatchSession.objects.filter(user=user, series=series, closed_at__isnull=True)
-    if connection.features.has_select_for_update:
-        runs = runs.select_for_update()
-    return runs.order_by("-last_tick_at").first()
+    return runs.select_for_update().order_by("-last_tick_at").first()
 
 
 def settle_watch_session(session, when):

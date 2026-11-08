@@ -1,6 +1,6 @@
-"""What production settings make of the environment they are given.
+"""What settings make of the environment they are given.
 
-Production refuses to start without being told which database to use, and a
+No environment starts without being told which PostgreSQL database to use, and a
 directory left blank in a templated ``.env`` stays where it would be unset.
 Settings are read once per interpreter, so each case builds them in a child of
 its own. The child never reads a ``.env``: one beside the checkout would hand
@@ -32,6 +32,8 @@ print(conf.CACHES["default"].get("LOCATION", ""))
 print(conf.JELLYFIN_PLUGIN_DIR)
 """
 
+ENVIRONMENTS = ("production", "development", "test")
+
 PRODUCTION = {
     "DJANGO_ENV": "production",
     "SECRET_KEY": "test",
@@ -56,23 +58,29 @@ class ProductionSettingsTests(SimpleTestCase):
         )
         return result.returncode, result.stdout.decode() + result.stderr.decode()
 
-    def test_production_without_a_database_url_refuses_to_start(self):
-        code, told = self._settings()
+    def test_no_environment_starts_without_a_database_url(self):
+        for environment in ENVIRONMENTS:
+            with self.subTest(environment):
+                code, told = self._settings(DJANGO_ENV=environment)
 
-        self.assertEqual(code, 3, told)
-        self.assertIn("DATABASE_URL", told)
+                self.assertEqual(code, 3, told)
+                self.assertIn("DATABASE_URL", told)
+
+    def test_no_environment_starts_on_another_engine(self):
+        for environment in ENVIRONMENTS:
+            with self.subTest(environment):
+                code, told = self._settings(
+                    DJANGO_ENV=environment, DATABASE_URL="sqlite:///db.sqlite3"
+                )
+
+                self.assertEqual(code, 3, told)
+                self.assertIn("PostgreSQL", told)
 
     def test_production_uses_the_database_it_is_given(self):
         code, told = self._settings(DATABASE_URL="postgres://user:pass@localhost:5432/db")
 
         self.assertEqual(code, 0, told)
         self.assertIn("postgresql", told)
-
-    def test_development_still_falls_back_to_sqlite(self):
-        code, told = self._settings(DJANGO_ENV="development")
-
-        self.assertEqual(code, 0, told)
-        self.assertIn("sqlite3", told)
 
     def test_a_directory_left_blank_stays_in_its_default_place(self):
         code, told = self._settings(

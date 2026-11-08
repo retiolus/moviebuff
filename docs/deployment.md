@@ -13,7 +13,7 @@ site, and are not repeated.
   is never built and the interface silently serves English, with no error.
 - **Redis**, which is not optional: MovieBuff refuses to start without
   `CELERY_BROKER_URL`.
-- **PostgreSQL** in production. SQLite is the development default.
+- **PostgreSQL**, the only database MovieBuff runs on.
 - A **TMDB API key** — the catalogue has no other source.
 
 ```bash
@@ -35,7 +35,8 @@ cp env/.env.prod .env
 Set at least `SECRET_KEY`, `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`,
 `STATIC_ROOT`, `TMDB_API_KEY`, `DOMAIN_NAME`, `ACTIVITYPUB_DOMAIN`,
 `DATABASE_URL` and `CELERY_BROKER_URL`; production refuses to start if either
-of the last two is missing, rather than fall back to SQLite or to no broker.
+of the last two is missing, rather than fall back to no broker. `DATABASE_URL`
+names a PostgreSQL database everywhere, and nothing starts without it.
 `env/.env.example` describes every variable. `env/.env.dev` is for a
 development machine and carries no `CELERY_BROKER_URL`: add one before running
 anything but the tests from it.
@@ -115,14 +116,7 @@ venv/bin/python manage.py collectstatic --noinput
 venv/bin/python manage.py compilemessages --ignore=venv
 ```
 
-Run `migrate` **first**: `createsuperuser` needs its tables. Separately, on
-PostgreSQL the project refuses to start while a `db.sqlite3` is still sitting
-in the code directory (§9 says what to do with one): `moviebuff/apps.py` checks
-at every start-up and raises `ImproperlyConfigured`, so a server switched to
-PostgreSQL before its rows were copied across does not come up on an empty
-database. The check exempts itself only for `migrate` and
-`migrate_sqlite_to_postgres`. An installation that never had SQLite has nothing
-to do.
+Run `migrate` **first**: `createsuperuser` needs its tables.
 
 `fetch_frontend_assets` downloads Bootstrap, Bootstrap Icons and htmx into
 `static/vendor/`, each checked against a pinned SHA-256, so nothing reaches the
@@ -542,22 +536,3 @@ venv/bin/python manage.py disable_two_factor <username>
 
 Their password alone signs them in again, and the moderation log records that it
 was done from the command line.
-
-## 9. Migrating an existing SQLite database to PostgreSQL
-
-Only for an installation that already ran on SQLite. Point `DATABASE_URL` at
-PostgreSQL, apply the migrations there, then transfer:
-
-```bash
-venv/bin/python manage.py migrate
-venv/bin/python manage.py migrate_sqlite_to_postgres
-```
-
-The second command applies any pending migration on the SQLite side first, then
-copies the rows across, declaring the `sqlite_source` alias for the length of its
-own run — that alias is not in the settings and cannot be used from anywhere
-else. It ends by renaming `db.sqlite3` to `db.bak` and printing `Backup at …`.
-That rename is what lets the project start: as long as `db.sqlite3` exists, it
-will not start on PostgreSQL. `db.bak` is a backup and nothing else — keep it
-until the PostgreSQL data has been checked, then move it out of the code
-directory or delete it.

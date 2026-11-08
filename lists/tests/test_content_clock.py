@@ -260,7 +260,7 @@ class ContentClockTests(TestCase):
         self.assertTrue(Collector(using="default").can_fast_delete(ListEntry.objects.all()))
 
     def test_every_write_locks_the_list_before_it_writes_an_entry(self):
-        """The order that keeps two editors from deadlocking, checked where SQLite runs too."""
+        """The order that keeps two editors from deadlocking, read off one connection."""
         first, second = self.on(self.film), self.on(self.series)
         writes = (
             ("note", lambda: entry_set_note(entry=first, note="Yes."), "UPDATE"),

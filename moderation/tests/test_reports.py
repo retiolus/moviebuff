@@ -447,14 +447,7 @@ class ReportPageTests(ReportsTestCase):
         self.assertContains(page, "from peer.example")
 
 
-class ReportOfAPostPastAnyDatabaseOnPostgresqlTests(ReportsTestCase):
-    """PostgreSQL only: it is the database that would store what it cannot give back."""
-
-    def setUp(self):
-        if connection.vendor != "postgresql":
-            self.skipTest("PostgreSQL only")
-        super().setUp()
-
+class ReportOfAPostPastAnyDatabaseTests(ReportsTestCase):
     def test_its_page_opens_and_it_can_be_closed_from_there(self):
         report = self.a_report(posts=[a_peer_post(words="Late", published=PAST_ANY_DATABASE)])
         self.client.force_login(self.handler)
