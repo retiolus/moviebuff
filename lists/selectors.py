@@ -20,7 +20,7 @@ from moviebuff.visibility import follows
 from movies.models import Movie
 from tv.models import TvShow
 from tv.selectors import episode_totals
-from users.models import Restriction
+from users.models import HIDDEN_RESTRICTIONS
 from users.selectors_restrictions import held_back_q
 
 from .models import (
@@ -35,9 +35,9 @@ from .models import (
 
 OWNER = "owner"
 
-# A suspended member is reached by nobody, through their lists as through their
-# profile: neither those who were shared one nor anyone else.
-SUSPENDED_OWNER = Q(owner__userprofile__restriction=Restriction.SUSPENDED)
+# A suspended member, or one leaving, is reached by nobody, through their lists as
+# through their profile: neither those who were shared one nor anyone else.
+SUSPENDED_OWNER = Q(owner__userprofile__restriction__in=HIDDEN_RESTRICTIONS)
 
 # How many posters a row of lists draws.
 PREVIEW_SIZE = 6

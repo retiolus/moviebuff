@@ -37,6 +37,11 @@ class Notification(models.Model):
     BOOST = "boost"
     REPLY = "reply"
     MENTION = "mention"
+    # Raised by the moderators' hand, not by another account: no actor behind them.
+    DECISION = "decision"
+    OUTCOME = "outcome"
+    APPEAL = "appeal"
+    EXPORT = "export"
     KIND_CHOICES = [
         (FOLLOW, "Follow"),
         (REQUEST, "Follow request"),
@@ -45,6 +50,10 @@ class Notification(models.Model):
         (BOOST, "Boost"),
         (REPLY, "Reply"),
         (MENTION, "Mention"),
+        (DECISION, "Moderation decision"),
+        (OUTCOME, "Report outcome"),
+        (APPEAL, "Appeal answered"),
+        (EXPORT, "Export ready"),
     ]
 
     recipient = models.ForeignKey(

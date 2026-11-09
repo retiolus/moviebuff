@@ -61,8 +61,10 @@ STAYS_ON_THE_DEFAULT_QUEUE = {
     "moviebuff.tasks.clear_expired_sessions",
     "moviebuff.tasks.forget_expired_cache_entries",
     "moviebuff.tasks.send_mail",
+    "users.tasks.build_data_export",
     "users.tasks.end_other_sessions_again",
     "users.tasks.expire_unanswered_sign_ups",
+    "users.tasks.forget_old_exports",
     "users.tasks.forget_old_origins",
     "users.tasks.forget_wrong_codes",
 }

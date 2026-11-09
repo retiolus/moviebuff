@@ -9,6 +9,7 @@ from django.utils import timezone
 from moderation.models import AccountDecision, DecisionKind
 from moderation.services.local_accounts import entry_remove, member_decide
 from movies.models import Movie, Watched
+from users.services_restrictions import leave
 
 from .harness import a_member
 from .test_accounts_local import LocalAccountsTestCase
@@ -112,3 +113,15 @@ class StandingTests(LocalAccountsTestCase):
         self.assertNotContains(self.client.get(self.elsewhere), self.standing)
         self.client.force_login(self.alice)
         self.assertNotContains(self.client.get(self.standing), "Read what was decided")
+
+    def test_a_member_leaving_is_reminded_of_the_day_and_the_moderators_are_not_named(self):
+        leave(self.alice)
+        elsewhere = reverse("data_export")
+
+        page = self.client.get(elsewhere)
+
+        self.assertContains(page, "Your account is being deleted on")
+        self.assertContains(page, reverse("account_leaving"))
+        self.assertNotContains(page, "The moderators have a message for you.")
+        self.decide_about_alice(DecisionKind.WARN)
+        self.assertContains(self.client.get(elsewhere), "The moderators have a message for you.")

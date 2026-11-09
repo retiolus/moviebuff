@@ -14,6 +14,7 @@ from django.db.models import F, Q
 from django.db.models.functions import Lower
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import pgettext_lazy
 
 from fedi.models import FediReport, FediServer
 
@@ -264,6 +265,8 @@ class ActionKind(models.TextChoices):
     ACCOUNT_FROZEN = "account.frozen", _("Account frozen")
     ACCOUNT_ERASED = "account.erased", _("Account erased")
     ENTRY_REMOVED = "entry.removed", _("Entry removed")
+    APPEAL_ACCEPTED = "appeal.accepted", _("Appeal accepted")
+    APPEAL_REJECTED = "appeal.rejected", _("Appeal turned down")
 
 
 class ModerationAction(models.Model):
@@ -475,6 +478,8 @@ class AccountDecision(models.Model):
     created_at = models.DateTimeField(default=timezone.now)
     seen_at = models.DateTimeField(null=True, blank=True)
     mailed_at = models.DateTimeField(null=True, blank=True)
+    # When an appeal against it was accepted: it no longer counts against the member.
+    overturned_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["-created_at", "-pk"]
@@ -482,3 +487,52 @@ class AccountDecision(models.Model):
 
     def __str__(self):
         return f"{self.kind} for {self.username} on {self.created_at:%Y-%m-%d}"
+
+
+# How long after a decision its member may appeal it, and how much they may say.
+APPEAL_WITHIN_DAYS = 30
+APPEAL_TEXT_MAX = 2000
+
+
+class AppealState(models.TextChoices):
+    # One appeal's state: "Turned down" is also a tab of refused sign-ups, which French
+    # words in the plural and the feminine.
+    PENDING = "pending", pgettext_lazy("appeal state", "Waiting")
+    ACCEPTED = "accepted", pgettext_lazy("appeal state", "Accepted")
+    REJECTED = "rejected", pgettext_lazy("appeal state", "Turned down")
+
+
+class Appeal(models.Model):
+    """A member's one appeal against one decision, and how the moderators answered it."""
+
+    decision = models.OneToOneField(
+        AccountDecision, on_delete=models.CASCADE, related_name="appeal"
+    )
+    text = models.TextField(max_length=APPEAL_TEXT_MAX)
+    state = models.CharField(
+        max_length=10, choices=AppealState.choices, default=AppealState.PENDING
+    )
+    created_at = models.DateTimeField(default=timezone.now)
+    answered_at = models.DateTimeField(null=True, blank=True)
+    answered_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="appeals_answered",
+    )
+    answered_by_label = models.CharField(max_length=150, blank=True)
+    # What the moderators say back, read by the member.
+    answer = models.TextField(max_length=APPEAL_TEXT_MAX, blank=True)
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(state="pending") | models.Q(answered_at__isnull=False),
+                name="moderation_appeal_answered_has_a_date",
+            ),
+        ]
+
+    def __str__(self):
+        return f"Appeal on decision {self.decision_id} ({self.state})"

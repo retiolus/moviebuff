@@ -1,0 +1,32 @@
+{% extends 'moviebuff/base.html' %}
+{% load i18n %}
+
+{% block page_title %}{% translate "Delete your account" %}{% endblock %}
+
+{% block breadcrumb %}{% translate "Delete your account" as here %}{% include 'users/components/two_factor_crumbs.html' %}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+<div class="col-12 col-md-8 col-lg-6">
+<h1 class="h4 mb-3">{% translate "Delete your account" %}</h1>
+{% if kept_back %}
+<div class="alert alert-warning" role="alert">{{ kept_back }}</div>
+<a class="btn btn-outline-secondary" href="{% url 'settings' %}?tab=security">{% translate "Back to Settings" %}</a>
+{% else %}
+<ul>
+  <li>{% translate "At once, your account is hidden as a suspended one is: nobody, here or on other servers, sees your profile, your entries, your lists or your answers any more, and nothing more of yours is sent out." %}</li>
+  <li>{% blocktranslate trimmed count days=grace_days %}After {{ days }} day, it is erased for good: your viewings, grades, reviews, watchlists, lists, answers, imports, connections, the accounts you follow and those who follow you.{% plural %}After {{ days }} days, it is erased for good: your viewings, grades, reviews, watchlists, lists, answers, imports, connections, the accounts you follow and those who follow you.{% endblocktranslate %}</li>
+  <li>{% translate "Other servers are then sent a request to delete the account and what it posted. Most do, but this server cannot make them." %}</li>
+  <li>{% translate "Until then you can change your mind: sign in, and call it off from the page you are shown. Your account comes back as it was." %}</li>
+</ul>
+{% url 'data_export' as export_url %}
+{% if export_url %}
+<p>{% blocktranslate trimmed %}Before you go, you can <a href="{{ export_url }}">take a copy of what you keep here</a>.{% endblocktranslate %}</p>
+{% endif %}
+<p>{% translate "To be sure it is you, give your password, and a code from your app or a backup code if you sign in with two steps." %}</p>
+{% translate "Delete my account" as submit_label %}
+{% include 'users/components/two_factor_fields.html' with danger=True %}
+{% endif %}
+</div>
+</div>
+{% endblock %}

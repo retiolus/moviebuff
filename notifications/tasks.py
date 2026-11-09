@@ -20,7 +20,7 @@ from django.utils import timezone
 
 from connectors import webpush
 from moviebuff.logs import log_evt
-from users.models import Restriction
+from users.models import HIDDEN_RESTRICTIONS
 
 from .models import Notification, PushDevice
 from .push import payload_for
@@ -40,6 +40,11 @@ SWITCH_FOR = {
     Notification.BOOST: "push_on_boost",
     Notification.REPLY: "push_on_reply",
     Notification.MENTION: "push_on_mention",
+    # One switch for everything the server says about the member's account.
+    Notification.DECISION: "push_on_moderation",
+    Notification.OUTCOME: "push_on_moderation",
+    Notification.APPEAL: "push_on_moderation",
+    Notification.EXPORT: "push_on_moderation",
 }
 
 
@@ -58,7 +63,7 @@ def wanted(row: Notification) -> bool:
 def _suspended(row: Notification) -> bool:
     """Say whether the notification is for a member nobody may reach."""
     profile = getattr(row.recipient, "userprofile", None)
-    return profile is not None and profile.restriction == Restriction.SUSPENDED
+    return profile is not None and profile.restriction in HIDDEN_RESTRICTIONS
 
 
 def wake_devices(notification_id: int) -> int:

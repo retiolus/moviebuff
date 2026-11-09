@@ -1,0 +1,33 @@
+{% load i18n %}
+{% comment %}What comes of a decision's appeal: the form while the member may still make one, then
+its text, its state and the moderators' answer. Takes `decision` (with `appeal_row`,
+`can_appeal` and `appeal_closes_at` set by the view), `staff`, `may_open_appeals`,
+and `appeal_max`. Plain HTML: it works without JavaScript.{% endcomment %}
+{% with appeal=decision.appeal_row %}
+{% if appeal %}
+<div class="mt-2" id="appeal-{{ appeal.pk }}">
+  <p class="small mb-1">
+    <span class="fw-semibold">{% if staff %}{% translate "Appeal" %}{% else %}{% translate "Your appeal" %}{% endif %}</span>
+    <span class="badge {% if appeal.state == 'accepted' %}text-bg-success{% elif appeal.state == 'rejected' %}text-bg-secondary{% else %}text-bg-warning{% endif %}">{{ appeal.get_state_display }}</span>
+    {% if staff and may_open_appeals %}<a href="{% url 'moderation_appeal' appeal.pk %}">{% translate "Open" %}</a>{% endif %}
+  </p>
+  {% if appeal.text %}<blockquote class="mod-report-quote mb-1">{{ appeal.text|linebreaksbr }}</blockquote>{% endif %}
+  {% if appeal.answered_at %}
+  <p class="small mb-1">{% blocktranslate with when=appeal.answered_at|date:"DATE_FORMAT" %}Answered on {{ when }}.{% endblocktranslate %}{% if staff and appeal.answered_by_label %} @{{ appeal.answered_by_label }}{% endif %}</p>
+  {% if appeal.answer %}<blockquote class="mod-report-quote mb-1">{{ appeal.answer|linebreaksbr }}</blockquote>{% endif %}
+  {% if appeal.state == "accepted" and decision.kind == "remove" and not staff %}<p class="small mb-0">{% translate "What was removed is not put back, but you may post it again." %}</p>{% endif %}
+  {% endif %}
+</div>
+{% elif decision.can_appeal and not staff %}
+<details class="mt-2">
+  <summary class="small">{% translate "Appeal this decision" %}…</summary>
+  <form method="post" action="{% url 'account_appeal' decision.pk %}" class="mt-2">
+    {% csrf_token %}
+    <p class="small text-secondary mb-2">{% blocktranslate with when=decision.appeal_closes_at|date:"DATE_FORMAT" %}You can appeal once, until {{ when }}.{% endblocktranslate %}</p>
+    <label class="form-label small" for="appeal-text-{{ decision.pk }}">{% translate "Why this decision is a mistake" %}</label>
+    <textarea class="form-control mb-2" id="appeal-text-{{ decision.pk }}" name="text" rows="4" maxlength="{{ appeal_max }}" required></textarea>
+    <button class="btn btn-sm btn-outline-primary" type="submit">{% translate "Send the appeal" %}</button>
+  </form>
+</details>
+{% endif %}
+{% endwith %}

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-09 18:41+0100\n"
+"POT-Creation-Date: 2026-11-09 20:01+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -264,7 +264,7 @@ msgstr ""
 msgid "Unresolved"
 msgstr ""
 
-#: connections/models.py
+#: connections/models.py users/templates/users/data_export.html
 msgid "Failed"
 msgstr ""
 
@@ -2038,7 +2038,7 @@ msgstr ""
 msgid "What could not be written"
 msgstr ""
 
-#: imports/templates/imports/review.html
+#: imports/templates/imports/review.html notifications/told.py
 msgid "See your account"
 msgstr ""
 
@@ -2270,6 +2270,7 @@ msgstr ""
 #: moderation/templates/moderation/account_purge.html
 #: moderation/templates/moderation/account_unblock.html
 #: moderation/templates/moderation/announcement_form.html
+#: moderation/templates/moderation/appeal.html
 #: moderation/templates/moderation/local_decide.html
 #: moderation/templates/moderation/local_erase.html
 #: moderation/templates/moderation/report_form.html
@@ -2526,6 +2527,7 @@ msgstr ""
 #: moderation/apps.py moderation/templates/moderation/account.html
 #: moderation/templates/moderation/account_block.html
 #: moderation/templates/moderation/announcement_form.html
+#: moderation/templates/moderation/appeal.html
 #: moderation/templates/moderation/components/sections.html
 #: moderation/templates/moderation/home.html
 #: moderation/templates/moderation/local_account.html
@@ -2701,8 +2703,34 @@ msgstr ""
 msgid "Optional. Nobody else is shown it."
 msgstr ""
 
-#: moderation/forms_decisions.py
+#: moderation/forms_appeals.py
+#: moderation/templates/moderation/components/decision_appeal.html
+msgid "Why this decision is a mistake"
+msgstr ""
+
+#: moderation/forms_appeals.py moderation/forms_sign_ups.py
+#: moderation/templates/moderation/appeal.html
+#: moderation/templates/moderation/partials/sign_up_rows.html
+msgid "Accept"
+msgstr ""
+
+#: moderation/forms_appeals.py moderation/forms_sign_ups.py
+#: moderation/templates/moderation/appeal.html
+#: moderation/templates/moderation/partials/sign_up_rows.html
+msgid "Turn down"
+msgstr ""
+
+#: moderation/forms_appeals.py moderation/forms_decisions.py
 msgid "What you tell them"
+msgstr ""
+
+#: moderation/forms_appeals.py
+msgid ""
+"They read it on their account page, and in an e-mail if the server can send."
+msgstr ""
+
+#: moderation/forms_appeals.py
+msgid "Say why the decision stands."
 msgstr ""
 
 #: moderation/forms_decisions.py
@@ -2854,16 +2882,6 @@ msgstr ""
 
 #: moderation/forms_reports.py
 msgid "Category"
-msgstr ""
-
-#: moderation/forms_sign_ups.py
-#: moderation/templates/moderation/partials/sign_up_rows.html
-msgid "Accept"
-msgstr ""
-
-#: moderation/forms_sign_ups.py
-#: moderation/templates/moderation/partials/sign_up_rows.html
-msgid "Turn down"
 msgstr ""
 
 #: moderation/forms_sign_ups.py
@@ -3204,6 +3222,14 @@ msgid "Entry removed"
 msgstr ""
 
 #: moderation/models.py
+msgid "Appeal accepted"
+msgstr ""
+
+#: moderation/models.py
+msgid "Appeal turned down"
+msgstr ""
+
+#: moderation/models.py
 msgid "Warning"
 msgstr ""
 
@@ -3244,7 +3270,22 @@ msgstr ""
 msgid "Restriction lifted"
 msgstr ""
 
-#: moderation/sections.py
+#: moderation/models.py
+msgctxt "appeal state"
+msgid "Waiting"
+msgstr ""
+
+#: moderation/models.py
+msgctxt "appeal state"
+msgid "Accepted"
+msgstr ""
+
+#: moderation/models.py
+msgctxt "appeal state"
+msgid "Turned down"
+msgstr ""
+
+#: moderation/sections.py moderation/templates/moderation/appeals.html
 #: moderation/templates/moderation/components/sign_ups_nav.html
 #: moderation/templates/moderation/home.html
 msgid "Waiting"
@@ -3254,6 +3295,11 @@ msgstr ""
 #: moderation/templates/moderation/report.html
 #: moderation/templates/moderation/reports.html
 msgid "Reports"
+msgstr ""
+
+#: moderation/sections.py moderation/templates/moderation/appeal.html
+#: moderation/templates/moderation/appeals.html
+msgid "Appeals"
 msgstr ""
 
 #: moderation/sections.py moderation/templates/moderation/email_domains.html
@@ -3320,7 +3366,8 @@ msgstr ""
 #: moviebuff/templates/moviebuff/components/nav.html
 #: users/templates/registration/password_change_form.html
 #: users/templates/users/components/two_factor_crumbs.html
-#: users/templates/users/settings.html users/templates/users/user_profile.html
+#: users/templates/users/data_export.html users/templates/users/settings.html
+#: users/templates/users/user_profile.html
 msgid "Settings"
 msgstr ""
 
@@ -3353,8 +3400,12 @@ msgstr ""
 msgid "List"
 msgstr ""
 
-#: moderation/selectors_members.py
+#: moderation/selectors_members.py moderation/templates/moderation/appeal.html
 msgid "Answer"
+msgstr ""
+
+#: moderation/services/appeals.py notifications/told.py
+msgid "Your appeal was accepted."
 msgstr ""
 
 #: moderation/services/local_endings.py moderation/tests/test_local_endings.py
@@ -3687,6 +3738,83 @@ msgstr ""
 msgid "All announcements"
 msgstr ""
 
+#: moderation/templates/moderation/appeal.html
+#: moderation/templates/moderation/partials/appeal_rows.html
+#, python-format
+msgid "Appeal of @%(name)s"
+msgstr ""
+
+#: moderation/templates/moderation/appeal.html
+#: moderation/templates/moderation/report.html
+msgid "Their page here"
+msgstr ""
+
+#: moderation/templates/moderation/appeal.html
+msgid "The decision"
+msgstr ""
+
+#: moderation/templates/moderation/appeal.html
+msgid "What the member says"
+msgstr ""
+
+#: moderation/templates/moderation/appeal.html
+msgid "The answer"
+msgstr ""
+
+#: moderation/templates/moderation/appeal.html
+#, python-format
+msgid "Answered on %(when)s by @%(by)s"
+msgstr ""
+
+#: moderation/templates/moderation/appeal.html
+#: moderation/templates/moderation/report.html
+msgid "No words came with it."
+msgstr ""
+
+#: moderation/templates/moderation/appeal.html
+msgid "Accepting marks the warning as overturned."
+msgstr ""
+
+#: moderation/templates/moderation/appeal.html
+msgid ""
+"Accepting marks the removal as overturned. What was removed is not put back: "
+"the member may post it again."
+msgstr ""
+
+#: moderation/templates/moderation/appeal.html
+msgid ""
+"Accepting marks the decision as overturned and, if the restriction it set is "
+"still on the account, lifts it."
+msgstr ""
+
+#: moderation/templates/moderation/appeal.html
+msgid ""
+"The member is told your answer on their account page, and by e-mail when "
+"this server sends any."
+msgstr ""
+
+#: moderation/templates/moderation/appeal.html
+msgid "This server sends no e-mail: the member reads the answer by signing in."
+msgstr ""
+
+#: moderation/templates/moderation/appeal.html
+msgid ""
+"You cannot answer this appeal: it is against your own decision, or about "
+"somebody you may not act on."
+msgstr ""
+
+#: moderation/templates/moderation/appeals.html
+msgid "Answered"
+msgstr ""
+
+#: moderation/templates/moderation/appeals.html
+msgid "No appeal is waiting."
+msgstr ""
+
+#: moderation/templates/moderation/appeals.html
+msgid "No appeal was answered yet."
+msgstr ""
+
 #: moderation/templates/moderation/blocks.html
 #: moderation/templates/moderation/components/servers_nav.html
 msgid "Blocks"
@@ -3743,6 +3871,10 @@ msgid "New"
 msgstr ""
 
 #: moderation/templates/moderation/components/decision.html
+msgid "Overturned"
+msgstr ""
+
+#: moderation/templates/moderation/components/decision.html
 #, python-format
 msgid ""
 "The account is erased on %(when)s, unless the suspension is lifted before."
@@ -3756,6 +3888,44 @@ msgstr ""
 #: moderation/templates/moderation/components/decision.html
 #, python-format
 msgid "From report #%(number)s"
+msgstr ""
+
+#: moderation/templates/moderation/components/decision_appeal.html
+msgid "Appeal"
+msgstr ""
+
+#: moderation/templates/moderation/components/decision_appeal.html
+msgid "Your appeal"
+msgstr ""
+
+#: moderation/templates/moderation/components/decision_appeal.html
+#: moderation/templates/moderation/home.html
+#: moderation/templates/moderation/report.html
+#: moderation/templates/moderation/reports.html
+msgid "Open"
+msgstr ""
+
+#: moderation/templates/moderation/components/decision_appeal.html
+#, python-format
+msgid "Answered on %(when)s."
+msgstr ""
+
+#: moderation/templates/moderation/components/decision_appeal.html
+#: moderation/templates/moderation/mail/appeal_answered.txt
+msgid "What was removed is not put back, but you may post it again."
+msgstr ""
+
+#: moderation/templates/moderation/components/decision_appeal.html
+msgid "Appeal this decision"
+msgstr ""
+
+#: moderation/templates/moderation/components/decision_appeal.html
+#, python-format
+msgid "You can appeal once, until %(when)s."
+msgstr ""
+
+#: moderation/templates/moderation/components/decision_appeal.html
+msgid "Send the appeal"
 msgstr ""
 
 #: moderation/templates/moderation/components/log_line.html
@@ -3999,6 +4169,12 @@ msgstr ""
 #: moderation/templates/moderation/components/log_line.html
 #, python-format
 msgid ""
+"The account of <strong>%(target)s</strong> was erased at their own request."
+msgstr ""
+
+#: moderation/templates/moderation/components/log_line.html
+#, python-format
+msgid ""
 "The end date set by the moderators came: the account of <strong>%(target)s</"
 "strong> was erased."
 msgstr ""
@@ -4023,6 +4199,19 @@ msgstr ""
 #: moderation/templates/moderation/components/log_line.html
 #, python-format
 msgid "<strong>%(by)s</strong> restored a post of <strong>%(target)s</strong>."
+msgstr ""
+
+#: moderation/templates/moderation/components/log_line.html
+#, python-format
+msgid ""
+"<strong>%(by)s</strong> accepted the appeal of <strong>%(target)s</strong>."
+msgstr ""
+
+#: moderation/templates/moderation/components/log_line.html
+#, python-format
+msgid ""
+"<strong>%(by)s</strong> turned down the appeal of <strong>%(target)s</"
+"strong>."
 msgstr ""
 
 #: moderation/templates/moderation/components/log_line.html
@@ -4100,6 +4289,28 @@ msgid "Blocked e-mail providers"
 msgstr ""
 
 #: moderation/templates/moderation/components/standing_banner.html
+#, python-format
+msgid "Your account is being deleted on %(when)s."
+msgstr ""
+
+#: moderation/templates/moderation/components/standing_banner.html
+msgid "Your account is being deleted."
+msgstr ""
+
+#: moderation/templates/moderation/components/standing_banner.html
+#: moderation/templates/moderation/standing.html
+msgid "Call it off, or see where it stands"
+msgstr ""
+
+#: moderation/templates/moderation/components/standing_banner.html
+msgid "The moderators have a message for you."
+msgstr ""
+
+#: moderation/templates/moderation/components/standing_banner.html
+msgid "Read what was decided"
+msgstr ""
+
+#: moderation/templates/moderation/components/standing_banner.html
 #: users/middleware.py
 msgid "Your account is suspended."
 msgstr ""
@@ -4110,14 +4321,6 @@ msgstr ""
 
 #: moderation/templates/moderation/components/standing_banner.html
 msgid "Your account is limited."
-msgstr ""
-
-#: moderation/templates/moderation/components/standing_banner.html
-msgid "The moderators have a message for you."
-msgstr ""
-
-#: moderation/templates/moderation/components/standing_banner.html
-msgid "Read what was decided"
 msgstr ""
 
 #: moderation/templates/moderation/email_domains.html
@@ -4134,17 +4337,17 @@ msgid_plural "open reports"
 msgstr[0] ""
 msgstr[1] ""
 
+#: moderation/templates/moderation/home.html
+msgid "appeal to answer"
+msgid_plural "appeals to answer"
+msgstr[0] ""
+msgstr[1] ""
+
 #: moderation/templates/moderation/home.html users/models.py
 msgid "sign-up request"
 msgid_plural "sign-up requests"
 msgstr[0] ""
 msgstr[1] ""
-
-#: moderation/templates/moderation/home.html
-#: moderation/templates/moderation/report.html
-#: moderation/templates/moderation/reports.html
-msgid "Open"
-msgstr ""
 
 #: moderation/templates/moderation/home.html
 msgid "Your role handles no queue. The tabs above are what it lets you do."
@@ -4213,6 +4416,19 @@ msgstr ""
 #: moderation/templates/moderation/local_account.html
 #, python-format
 msgid "erased on %(when)s"
+msgstr ""
+
+#: moderation/templates/moderation/local_account.html
+#: moderation/templates/moderation/local_accounts.html
+#: moderation/templates/moderation/partials/local_account_rows.html
+#: moderation/templates/moderation/standing.html users/models.py
+msgid "Leaving"
+msgstr ""
+
+#: moderation/templates/moderation/local_account.html
+msgid ""
+"The member asked for their account to be erased. It is hidden as a suspended "
+"one until then, and only they can call it off."
 msgstr ""
 
 #: moderation/templates/moderation/local_account.html
@@ -4440,9 +4656,55 @@ msgstr ""
 msgid "Nothing has been done yet."
 msgstr ""
 
+#: moderation/templates/moderation/mail/appeal_answered.txt
 #: moderation/templates/moderation/mail/decision.txt
 #, python-format
 msgid "Hello %(name)s,"
+msgstr ""
+
+#: moderation/templates/moderation/mail/appeal_answered.txt
+#, python-format
+msgid ""
+"The moderators accepted your appeal against the decision of %(when)s "
+"(%(kind)s). It no longer counts against you."
+msgstr ""
+
+#: moderation/templates/moderation/mail/appeal_answered.txt
+msgid ""
+"The restriction now on your account comes from a later decision, which this "
+"appeal was not about: it stays."
+msgstr ""
+
+#: moderation/templates/moderation/mail/appeal_answered.txt
+#, python-format
+msgid ""
+"The moderators turned down your appeal against the decision of %(when)s "
+"(%(kind)s). The decision stands."
+msgstr ""
+
+#: moderation/templates/moderation/mail/appeal_answered.txt
+#: moderation/templates/moderation/mail/decision.txt
+msgid "What the moderators say:"
+msgstr ""
+
+#: moderation/templates/moderation/mail/appeal_answered.txt
+#: moderation/templates/moderation/mail/decision.txt
+msgid "You can read this and the earlier decisions about your account here:"
+msgstr ""
+
+#: moderation/templates/moderation/mail/appeal_answered.txt
+#, python-format
+msgid "If you still disagree, you can write to %(address)s."
+msgstr ""
+
+#: moderation/templates/moderation/mail/appeal_answered_subject.txt
+#, python-format
+msgid "Your appeal on %(server)s was accepted"
+msgstr ""
+
+#: moderation/templates/moderation/mail/appeal_answered_subject.txt
+#, python-format
+msgid "Your appeal on %(server)s was turned down"
 msgstr ""
 
 #: moderation/templates/moderation/mail/decision.txt
@@ -4488,15 +4750,7 @@ msgid "This lasts until %(when)s."
 msgstr ""
 
 #: moderation/templates/moderation/mail/decision.txt
-msgid "What the moderators say:"
-msgstr ""
-
-#: moderation/templates/moderation/mail/decision.txt
 msgid "The rules concerned:"
-msgstr ""
-
-#: moderation/templates/moderation/mail/decision.txt
-msgid "You can read this and the earlier decisions about your account here:"
 msgstr ""
 
 #: moderation/templates/moderation/mail/decision.txt
@@ -4602,6 +4856,11 @@ msgstr ""
 msgid "End it now"
 msgstr ""
 
+#: moderation/templates/moderation/partials/appeal_rows.html
+#, python-format
+msgid "answered on %(when)s by @%(by)s"
+msgstr ""
+
 #: moderation/templates/moderation/partials/email_domain_rows.html
 #, python-format
 msgid "by %(by)s, %(when)s"
@@ -4620,6 +4879,7 @@ msgid "Used up"
 msgstr ""
 
 #: moderation/templates/moderation/partials/invite_rows.html
+#: users/templates/users/data_export.html
 msgid "Expired"
 msgstr ""
 
@@ -4927,10 +5187,6 @@ msgid "An account no longer named"
 msgstr ""
 
 #: moderation/templates/moderation/report.html
-msgid "Their page here"
-msgstr ""
-
-#: moderation/templates/moderation/report.html
 msgid "Moderate this account"
 msgstr ""
 
@@ -4943,10 +5199,6 @@ msgstr[1] ""
 
 #: moderation/templates/moderation/report.html
 msgid "What is wrong with it"
-msgstr ""
-
-#: moderation/templates/moderation/report.html
-msgid "No words came with it."
 msgstr ""
 
 #: moderation/templates/moderation/report.html
@@ -5636,8 +5888,8 @@ msgstr ""
 
 #: moderation/templates/moderation/standing.html
 msgid ""
-"You can read this page and sign out, nothing else. Nobody can reach your "
-"account."
+"You can read this page, take a copy of your data and sign out, nothing else. "
+"Nobody can reach your account."
 msgstr ""
 
 #: moderation/templates/moderation/standing.html
@@ -5645,6 +5897,19 @@ msgstr ""
 msgid ""
 "Your account will be erased on %(when)s, unless the moderators lift the "
 "suspension before."
+msgstr ""
+
+#: moderation/templates/moderation/standing.html
+msgid "Take a copy of your data"
+msgstr ""
+
+#: moderation/templates/moderation/standing.html
+msgid "You asked for your account to be erased. Nobody can reach it meanwhile."
+msgstr ""
+
+#: moderation/templates/moderation/standing.html
+#, python-format
+msgid "It will be erased on %(when)s, unless you call it off before."
 msgstr ""
 
 #: moderation/templates/moderation/standing.html
@@ -5730,6 +5995,24 @@ msgstr ""
 msgid "Announcement ended."
 msgstr ""
 
+#: moderation/views/appeals.py
+msgid "Somebody answered this appeal first."
+msgstr ""
+
+#: moderation/views/appeals.py
+msgid "The appeal is turned down, and the member is told."
+msgstr ""
+
+#: moderation/views/appeals.py
+msgid ""
+"The appeal is accepted, and the member is told. The restriction on the "
+"account comes from a later decision, and stays."
+msgstr ""
+
+#: moderation/views/appeals.py
+msgid "The appeal is accepted, and the member is told."
+msgstr ""
+
 #: moderation/views/invites.py
 msgid "Invitation made. Copy its link and hand it out."
 msgstr ""
@@ -5794,6 +6077,11 @@ msgstr ""
 
 #: moderation/views/log.py
 msgid "Rules cited changed"
+msgstr ""
+
+#: moderation/views/log.py
+#, python-format
+msgid "Against: %(kind)s"
 msgstr ""
 
 #: moderation/views/log.py
@@ -5910,6 +6198,12 @@ msgid "Nothing changed: the account was not restricted."
 msgstr ""
 
 #: moderation/views/members.py
+msgid ""
+"This member asked for their account to be erased: it is hidden until then, "
+"and only they can call it off. Erase it now if it must go sooner."
+msgstr ""
+
+#: moderation/views/members.py
 msgid "Removed, and the member is told which entry."
 msgstr ""
 
@@ -5922,7 +6216,7 @@ msgid "Two-step sign-in was not on."
 msgstr ""
 
 #: moderation/views/members.py
-msgid "Only a suspended account can be erased."
+msgid "Only a suspended or leaving account can be erased."
 msgstr ""
 
 #: moderation/views/members.py
@@ -6200,6 +6494,35 @@ msgstr ""
 #: moderation/views/sign_ups.py
 #, python-format
 msgid "%(domain)s was not blocked."
+msgstr ""
+
+#: moderation/views/standing.py
+msgid "That decision is not about your account."
+msgstr ""
+
+#: moderation/views/standing.py
+msgid "This decision cannot be appealed."
+msgstr ""
+
+#: moderation/views/standing.py
+msgid "This decision was already overturned."
+msgstr ""
+
+#: moderation/views/standing.py
+msgid "You already appealed this decision."
+msgstr ""
+
+#: moderation/views/standing.py
+msgid "The time to appeal this decision has passed."
+msgstr ""
+
+#: moderation/views/standing.py
+#, python-format
+msgid "Say why this decision is a mistake, in at most %(max)d characters."
+msgstr ""
+
+#: moderation/views/standing.py
+msgid "Your appeal is sent. The moderators answer it on this page."
 msgstr ""
 
 #: moviebuff/calendar.py
@@ -6861,6 +7184,119 @@ msgstr ""
 #: moviebuff/templates/moviebuff/components/watchlist_chip.html
 msgid "Add to watchlist"
 msgstr ""
+
+#: moviebuff/templates/moviebuff/export_readme.txt
+#, python-format
+msgid ""
+"Your data from %(server)s, for the account %(username)s, made on %(made_on)s."
+msgstr ""
+
+#: moviebuff/templates/moviebuff/export_readme.txt
+msgid ""
+"This archive holds what is yours here, in files you can open with any text "
+"editor or spreadsheet. Dates are written as YYYY-MM-DD, with the time and "
+"the offset from UTC when the time is known."
+msgstr ""
+
+#: moviebuff/templates/moviebuff/export_readme.txt
+msgid "What each file holds"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/export_readme.txt
+msgid ""
+"account.json: your username, e-mail address, the day you joined, your "
+"profile, and your settings, including which notifications may reach a device."
+msgstr ""
+
+#: moviebuff/templates/moviebuff/export_readme.txt
+msgid ""
+"films.json: every film viewing with its grade, review and visibility, the "
+"ones you took back included (they have a removed_at date), and your film "
+"watchlist."
+msgstr ""
+
+#: moviebuff/templates/moviebuff/export_readme.txt
+msgid ""
+"series.json: the same for series, seasons and episodes, the standings you "
+"set by hand, and your watching sessions. The standings counted from your "
+"viewings are not repeated: your viewings already say them."
+msgstr ""
+
+#: moviebuff/templates/moviebuff/export_readme.txt
+msgid ""
+"lists.json: the lists you made, with their entries, notes and who they are "
+"shared with, and the lists shared with you."
+msgstr ""
+
+#: moviebuff/templates/moviebuff/export_readme.txt
+msgid ""
+"social.json: the accounts you follow, those who follow you, those you "
+"blocked and those you muted, each by its address."
+msgstr ""
+
+#: moviebuff/templates/moviebuff/export_readme.txt
+msgid ""
+"interactions.json: the likes and boosts you put on posts, and the replies "
+"you wrote."
+msgstr ""
+
+#: moviebuff/templates/moviebuff/export_readme.txt
+msgid ""
+"connections.json: the media servers you connected, without any address or "
+"secret, and the imports you made."
+msgstr ""
+
+#: moviebuff/templates/moviebuff/export_readme.txt
+msgid ""
+"moderation.json: the decisions the moderators took about your account, with "
+"your appeal and its answer if you made one, and the reports you made."
+msgstr ""
+
+#: moviebuff/templates/moviebuff/export_readme.txt
+msgid ""
+"outbox.json: what you posted to the Fediverse, as other servers read it "
+"(ActivityPub), including what you kept to your followers or to yourself."
+msgstr ""
+
+#: moviebuff/templates/moviebuff/export_readme.txt
+msgid ""
+"letterboxd/: your films as the files Letterboxd imports (diary.csv, "
+"watched.csv, ratings.csv, reviews.csv, watchlist.csv), to take them to "
+"Letterboxd. Series are not in Letterboxd's format: they are only in "
+"series.json."
+msgstr ""
+
+#: moviebuff/templates/moviebuff/export_readme.txt
+msgid ""
+"In these files, a title or review that starts with =, + or @ has an "
+"apostrophe in front, so that a spreadsheet shows it rather than computing "
+"it. Take the apostrophe off before importing such a film, or it will not be "
+"recognised."
+msgstr ""
+
+#: moviebuff/templates/moviebuff/export_readme.txt
+msgid "What is not in it"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/export_readme.txt
+msgid ""
+"Your password, your sessions, your second-step devices and codes, your "
+"account's private key, your notification subscriptions, the secrets and "
+"addresses of your media servers, the addresses you connected from, and what "
+"the moderators wrote for themselves. None of it is yours to take elsewhere, "
+"and some of it would let someone act as you."
+msgstr ""
+
+#: moviebuff/templates/moviebuff/export_readme.txt
+#, python-format
+msgid ""
+"This archive can be fetched for %(days)s day from the moment it was ready, "
+"then it is deleted. Ask for another from Settings, once a day at most."
+msgid_plural ""
+"This archive can be fetched for %(days)s days from the moment it was ready, "
+"then it is deleted. Ask for another from Settings, once a day at most."
+msgstr[0] ""
+msgstr[1] ""
 
 #: moviebuff/templates/moviebuff/partials/activity_actions.html
 #: moviebuff/templates/moviebuff/partials/reply_actions.html
@@ -7607,6 +8043,10 @@ msgid "Follows"
 msgstr ""
 
 #: notifications/selectors.py
+msgid "From the moderators"
+msgstr ""
+
+#: notifications/selectors.py
 #, python-format
 msgid "%(first)s and %(second)s"
 msgstr ""
@@ -7640,6 +8080,10 @@ msgstr ""
 
 #: notifications/selectors.py
 msgid "Someone shares my post"
+msgstr ""
+
+#: notifications/selectors.py
+msgid "What the moderators tell me"
 msgstr ""
 
 #: notifications/templates/notifications/page.html
@@ -7797,6 +8241,68 @@ msgstr ""
 
 #: notifications/templates/notifications/settings_panel.html
 msgid "The last attempt failed"
+msgstr ""
+
+#: notifications/told.py
+msgid "The moderators warned you."
+msgstr ""
+
+#: notifications/told.py
+msgid "The moderators limited your account."
+msgstr ""
+
+#: notifications/told.py
+msgid "The moderators froze your account."
+msgstr ""
+
+#: notifications/told.py
+msgid "The moderators suspended your account."
+msgstr ""
+
+#: notifications/told.py
+msgid "The moderators lifted the restriction on your account."
+msgstr ""
+
+#: notifications/told.py
+msgid "The moderators removed one of your entries."
+msgstr ""
+
+#: notifications/told.py
+msgid "The moderators made a decision about your account."
+msgstr ""
+
+#: notifications/told.py
+msgid "A report you sent was closed: the moderators acted on it."
+msgstr ""
+
+#: notifications/told.py
+msgid ""
+"A report you sent was closed: the moderators found it breaks neither the law "
+"nor this server's rules."
+msgstr ""
+
+#: notifications/told.py
+msgid "A report you sent was closed: the moderators dealt with it."
+msgstr ""
+
+#: notifications/told.py
+msgid "Your appeal was turned down."
+msgstr ""
+
+#: notifications/told.py
+msgid "Your appeal was answered."
+msgstr ""
+
+#: notifications/told.py
+msgid "Your data export is ready to download."
+msgstr ""
+
+#: notifications/told.py
+msgid "Read why"
+msgstr ""
+
+#: notifications/told.py
+msgid "Download"
 msgstr ""
 
 #: notifications/views.py
@@ -8180,7 +8686,7 @@ msgstr ""
 msgid "Code from the app, or a backup code"
 msgstr ""
 
-#: users/forms.py users/views_two_factor.py
+#: users/forms.py users/views_leaving.py users/views_two_factor.py
 msgid "Too many tries. Wait a few minutes and try again."
 msgstr ""
 
@@ -8269,6 +8775,102 @@ msgstr ""
 msgid "Change it"
 msgstr ""
 
+#: users/templates/users/account_leave.html
+#: users/templates/users/components/security_panel.html
+msgid "Delete your account"
+msgstr ""
+
+#: users/templates/users/account_leave.html
+#: users/templates/users/data_export.html
+msgid "Back to Settings"
+msgstr ""
+
+#: users/templates/users/account_leave.html
+msgid ""
+"At once, your account is hidden as a suspended one is: nobody, here or on "
+"other servers, sees your profile, your entries, your lists or your answers "
+"any more, and nothing more of yours is sent out."
+msgstr ""
+
+#: users/templates/users/account_leave.html
+#, python-format
+msgid ""
+"After %(days)s day, it is erased for good: your viewings, grades, reviews, "
+"watchlists, lists, answers, imports, connections, the accounts you follow "
+"and those who follow you."
+msgid_plural ""
+"After %(days)s days, it is erased for good: your viewings, grades, reviews, "
+"watchlists, lists, answers, imports, connections, the accounts you follow "
+"and those who follow you."
+msgstr[0] ""
+msgstr[1] ""
+
+#: users/templates/users/account_leave.html
+msgid ""
+"Other servers are then sent a request to delete the account and what it "
+"posted. Most do, but this server cannot make them."
+msgstr ""
+
+#: users/templates/users/account_leave.html
+msgid ""
+"Until then you can change your mind: sign in, and call it off from the page "
+"you are shown. Your account comes back as it was."
+msgstr ""
+
+#: users/templates/users/account_leave.html
+#, python-format
+msgid ""
+"Before you go, you can <a href=\"%(export_url)s\">take a copy of what you "
+"keep here</a>."
+msgstr ""
+
+#: users/templates/users/account_leave.html
+msgid ""
+"To be sure it is you, give your password, and a code from your app or a "
+"backup code if you sign in with two steps."
+msgstr ""
+
+#: users/templates/users/account_leave.html
+#: users/templates/users/components/security_panel.html
+msgid "Delete my account"
+msgstr ""
+
+#: users/templates/users/account_leaving.html
+msgid "Your account is being deleted"
+msgstr ""
+
+#: users/templates/users/account_leaving.html
+msgid ""
+"You asked for your account to be deleted. It is hidden from everyone, here "
+"and on other servers."
+msgstr ""
+
+#: users/templates/users/account_leaving.html
+#, python-format
+msgid "It will be erased on %(when)s, with everything it holds."
+msgstr ""
+
+#: users/templates/users/account_leaving.html
+#, python-format
+msgid ""
+"Until then, you can still <a href=\"%(export_url)s\">take a copy of what you "
+"keep here</a>."
+msgstr ""
+
+#: users/templates/users/account_leaving.html
+msgid "Changed your mind?"
+msgstr ""
+
+#: users/templates/users/account_leaving.html
+msgid ""
+"Call it off and your account comes back as it was; other servers are told it "
+"is back."
+msgstr ""
+
+#: users/templates/users/account_leaving.html
+msgid "Keep my account"
+msgstr ""
+
 #: users/templates/users/components/calendar_entry.html
 msgid "first anywhere"
 msgstr ""
@@ -8337,6 +8939,17 @@ msgstr ""
 msgid "Turn on two-step sign-in"
 msgstr ""
 
+#: users/templates/users/components/security_panel.html
+#, python-format
+msgid ""
+"Your account is hidden at once, and erased after %(days)s day; until then "
+"you can call it off."
+msgid_plural ""
+"Your account is hidden at once, and erased after %(days)s days; until then "
+"you can call it off."
+msgstr[0] ""
+msgstr[1] ""
+
 #: users/templates/users/components/two_factor_crumbs.html
 #: users/templates/users/settings.html
 msgid "Security"
@@ -8345,6 +8958,89 @@ msgstr ""
 #: users/templates/users/components/two_factor_fields.html
 msgid "Continue"
 msgstr ""
+
+#: users/templates/users/data_export.html users/templates/users/settings.html
+msgid "Export my data"
+msgstr ""
+
+#: users/templates/users/data_export.html
+msgid ""
+"Get a copy of what is yours here, in one zip file: your account, your films "
+"and series, your lists, who you follow and who follows you, what you posted "
+"to the Fediverse, and your films as files Letterboxd can import. A README "
+"inside says what each file holds."
+msgstr ""
+
+#: users/templates/users/data_export.html
+msgid ""
+"Left out: your password, sessions, two-step codes, private keys, "
+"notification subscriptions and the secrets of your media servers."
+msgstr ""
+
+#: users/templates/users/data_export.html
+msgid "Your archive"
+msgstr ""
+
+#: users/templates/users/data_export.html
+msgid "Ready"
+msgstr ""
+
+#: users/templates/users/data_export.html
+#, python-format
+msgid ""
+"Made for you, %(size)s. You can fetch it until %(until)s, then it is deleted."
+msgstr ""
+
+#: users/templates/users/data_export.html
+msgid "Download my archive"
+msgstr ""
+
+#: users/templates/users/data_export.html
+msgid "Being prepared"
+msgstr ""
+
+#: users/templates/users/data_export.html
+msgid ""
+"It is being made. Come back to this page in a few minutes: you will also be "
+"told in your notifications when it is ready."
+msgstr ""
+
+#: users/templates/users/data_export.html
+msgid "The last archive could not be made. You can ask for it again."
+msgstr ""
+
+#: users/templates/users/data_export.html
+#, python-format
+msgid ""
+"The last archive was deleted: one is kept %(days)s day. Ask for another."
+msgid_plural ""
+"The last archive was deleted: one is kept %(days)s days. Ask for another."
+msgstr[0] ""
+msgstr[1] ""
+
+#: users/templates/users/data_export.html
+msgid "You have not asked for an archive yet."
+msgstr ""
+
+#: users/templates/users/data_export.html
+#, python-format
+msgid "One archive a day: you can ask for another after %(when)s."
+msgstr ""
+
+#: users/templates/users/data_export.html
+msgid "Prepare my archive"
+msgstr ""
+
+#: users/templates/users/data_export.html
+#, python-format
+msgid ""
+"It is made in the background, kept %(days)s day for you alone to fetch, then "
+"deleted."
+msgid_plural ""
+"It is made in the background, kept %(days)s days for you alone to fetch, "
+"then deleted."
+msgstr[0] ""
+msgstr[1] ""
 
 #: users/templates/users/home.html
 msgid "Welcome to MovieBuff"
@@ -8683,6 +9379,16 @@ msgstr ""
 msgid ""
 "What people say about an episode you have not reached yet stays folded until "
 "you open it, on the series you are watching or mean to watch."
+msgstr ""
+
+#: users/templates/users/settings.html
+msgid "Your data"
+msgstr ""
+
+#: users/templates/users/settings.html
+msgid ""
+"Get a copy of what is yours here: your films, series and lists, who you "
+"follow, what you posted, and your films for Letterboxd."
 msgstr ""
 
 #: users/templates/users/settings.html
@@ -9028,6 +9734,50 @@ msgid "%(count)d follow request accepted."
 msgid_plural "%(count)d follow requests accepted."
 msgstr[0] ""
 msgstr[1] ""
+
+#: users/views_export.py
+#, python-format
+msgid ""
+"You asked for an archive already today. You can ask again after %(when)s."
+msgstr ""
+
+#: users/views_export.py
+msgid "The archive could not be started. Try again in a few minutes."
+msgstr ""
+
+#: users/views_export.py
+msgid "Your archive is being prepared. You will be told here when it is ready."
+msgstr ""
+
+#: users/views_leaving.py
+msgid "Your account is limited by the moderators."
+msgstr ""
+
+#: users/views_leaving.py
+msgid "Your account is frozen by the moderators."
+msgstr ""
+
+#: users/views_leaving.py
+msgid "Your account is suspended by the moderators."
+msgstr ""
+
+#: users/views_leaving.py
+msgid ""
+"It cannot be deleted from here while that holds. Write to the moderators if "
+"you want it erased."
+msgstr ""
+
+#: users/views_leaving.py
+msgid "Your account is hidden, and will be erased."
+msgstr ""
+
+#: users/views_leaving.py
+msgid "Your account is back, as it was. Other servers are told it is back too."
+msgstr ""
+
+#: users/views_leaving.py
+msgid "Your account was not being deleted: nothing changed."
+msgstr ""
 
 #: users/views_sign_up.py
 msgid "That is a lot of sign-ups from one place in an hour. Try again later."

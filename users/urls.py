@@ -2,7 +2,7 @@ from django.contrib.auth import views as auth_views
 from django.urls import path
 from django.views.generic.base import RedirectView
 
-from . import views, views_sign_up, views_two_factor
+from . import views, views_export, views_leaving, views_sign_up, views_two_factor
 from .forms import PasswordChangeWithCodeForm
 from .views import logout_view
 
@@ -49,6 +49,19 @@ urlpatterns = [
     path("settings/two-factor/", views_two_factor.two_factor_enrol, name="two_factor_enrol"),
     path("settings/two-factor/codes/", views_two_factor.two_factor_codes, name="two_factor_codes"),
     path("settings/two-factor/off/", views_two_factor.two_factor_off, name="two_factor_off"),
+    path("settings/leave/", views_leaving.account_leave, name="account_leave"),
+    path("accounts/leaving/", views_leaving.account_leaving, name="account_leaving"),
+    path(
+        "accounts/leaving/cancel/",
+        views_leaving.account_leaving_cancel,
+        name="account_leaving_cancel",
+    ),
+    path("settings/export/", views_export.data_export, name="data_export"),
+    path(
+        "settings/export/<int:pk>/download/",
+        views_export.data_export_download,
+        name="data_export_download",
+    ),
     path("language/", views.set_language, name="set_language"),
     # The one switch a feed carries, next to the feed rather than in Settings:
     # it changes what is on the page being read, and is answered by it.

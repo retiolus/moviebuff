@@ -3,6 +3,7 @@ from django.urls import path
 from .views import (
     accounts,
     announcements,
+    appeals,
     home,
     invites,
     log,
@@ -56,6 +57,8 @@ urlpatterns = [
         reports.moderation_report_member,
         name="moderation_report_member",
     ),
+    path("appeals/", appeals.moderation_appeals, name="moderation_appeals"),
+    path("appeals/<int:appeal_id>/", appeals.moderation_appeal, name="moderation_appeal"),
     path("sign-ups/", sign_ups.moderation_sign_ups, name="moderation_sign_ups"),
     path(
         "sign-ups/answer/", sign_ups.moderation_sign_ups_answer, name="moderation_sign_ups_answer"

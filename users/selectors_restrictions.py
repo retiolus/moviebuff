@@ -7,11 +7,11 @@ from datetime import datetime
 from django.db.models import Q
 from django.utils import timezone
 
-from .models import Restriction, UserProfile
+from .models import HIDDEN_RESTRICTIONS, Restriction, UserProfile
 
 # Short of a suspension, a limit only narrows who sees what a member posts; these
-# two stop the member's own doing, and whatever runs in their name.
-HELD_BACK = (Restriction.FROZEN, Restriction.SUSPENDED)
+# stop the member's own doing, and whatever runs in their name.
+HELD_BACK = (Restriction.FROZEN, *HIDDEN_RESTRICTIONS)
 
 
 def restriction_in_force(
@@ -20,8 +20,8 @@ def restriction_in_force(
     """Return the restriction that holds today, ``""`` for none.
 
     A limit or a freeze whose time has passed no longer holds, though the hourly
-    sweep has not lifted it yet. A suspension is never let go by the clock: when
-    its time comes the account is erased.
+    sweep has not lifted it yet. A suspension, or a member's own leaving, is never
+    let go by the clock: when its time comes the account is erased.
     """
     if restriction in (Restriction.LIMITED, Restriction.FROZEN) and ends_at is not None:
         if ends_at <= (now or timezone.now()):
@@ -46,7 +46,7 @@ def held_back_q(prefix: str = "", *, now: datetime | None = None) -> Q:
     ``held_back_q("owner__userprofile__")``; exclude it to leave such members out.
     """
     now = now or timezone.now()
-    return Q(**{f"{prefix}restriction": Restriction.SUSPENDED}) | (
+    return Q(**{f"{prefix}restriction__in": HIDDEN_RESTRICTIONS}) | (
         Q(**{f"{prefix}restriction": Restriction.FROZEN})
         & (
             Q(**{f"{prefix}restriction_ends_at__isnull": True})

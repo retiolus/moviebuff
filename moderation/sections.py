@@ -10,6 +10,7 @@ from .models import Capability
 SECTIONS = [
     ("home", _("Waiting"), "moderation_home", "bi-inbox", Capability.VIEW_DASHBOARD),
     ("reports", _("Reports"), "moderation_reports", "bi-flag", Capability.MANAGE_REPORTS),
+    ("appeals", _("Appeals"), "moderation_appeals", "bi-chat-left-text", Capability.MANAGE_APPEALS),
     (
         "sign_ups",
         _("Sign-ups"),

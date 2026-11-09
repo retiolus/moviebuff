@@ -21,6 +21,7 @@ from django.utils.translation import ngettext
 from fedi.utils import absolute_url
 
 from .models import Notification
+from .told import TOLD_BY_THE_SERVER, said_by_the_server
 
 # Singular and plural exactly as ``notifications/partials/line.html`` writes
 # them. A push is about one thing that one person did, so the singular is what
@@ -46,6 +47,8 @@ def _language_of(user) -> str:
 
 def sentence_for(row: Notification) -> str:
     """Return what happened, in one line, in the language it will be read in."""
+    if row.kind in TOLD_BY_THE_SERVER:
+        return said_by_the_server(row.kind, row.subject_text)
     one, many = SENTENCES.get(row.kind, SENTENCES[Notification.MENTION])
     return ngettext(one, many, 1) % {"who": row.actor_name or row.actor_handle}
 
@@ -72,7 +75,8 @@ def payload_for(row: Notification) -> str:
     with translation.override(_language_of(row.recipient)):
         body = {
             "title": sentence_for(row),
-            "body": row.subject_text,
+            # What these rows keep there is a code for the title, not words.
+            "body": "" if row.kind in TOLD_BY_THE_SERVER else row.subject_text,
             "url": _where_it_leads(row),
             # One notification per event, which is what was asked for: the tag
             # is the row's own id, so nothing collapses into anything else —

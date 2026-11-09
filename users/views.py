@@ -84,7 +84,7 @@ from movies.selectors import watched_movies
 from tv.selectors import watched_shows, watching_shows, watchlist_shows
 
 from .forms import DefaultVisibilityForm, ProfileForm
-from .models import Appearance, Restriction, UserProfile, get_or_create_profile
+from .models import HIDDEN_RESTRICTIONS, Appearance, UserProfile, get_or_create_profile
 from .views_two_factor import security_panel
 
 
@@ -160,7 +160,7 @@ def search_profiles(request, query=None):
 
     # --- Local profiles ----------------------------------------------------
     if host is None or host.lower() == (local_domain or "").lower():
-        qs = User.objects.exclude(userprofile__restriction=Restriction.SUSPENDED)
+        qs = User.objects.exclude(userprofile__restriction__in=HIDDEN_RESTRICTIONS)
         if username:
             qs = qs.filter(username__icontains=username)
         for user in qs:
@@ -523,7 +523,7 @@ def user_profile(request, username):
     if tab not in PROFILE_TABS:
         tab = "activity"
     is_owner = request.user.is_authenticated and request.user == user
-    if not is_owner and get_or_create_profile(user).restriction == Restriction.SUSPENDED:
+    if not is_owner and get_or_create_profile(user).restriction in HIDDEN_RESTRICTIONS:
         raise Http404
     controls = account_controls(request.user, getattr(actor, "actor_id", ""))
     if (tab in OWNER_TABS and not is_owner) or controls["apart"]:

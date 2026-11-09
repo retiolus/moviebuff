@@ -132,7 +132,7 @@ class EndingsTests(TestCase):
             real(user)
 
         with (
-            patch("moderation.services.local_endings.erase_account", side_effect=flaky),
+            patch("moderation.services.local_accounts.erase_account", side_effect=flaky),
             self.assertLogs("moderation.services.local_endings", level="ERROR"),
         ):
             self.assertEqual(erase_due_suspensions(now=self.now), 1)

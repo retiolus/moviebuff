@@ -1,6 +1,6 @@
 {% load i18n %}
-{% comment %}The Security panel of Settings: the password, and two-step sign-in.
-Reads two_factor_on and backup_codes_left (users.views_two_factor.security_panel).
+{% comment %}The Security panel of Settings: the password, two-step sign-in, and deleting the account.
+Reads two_factor_on, backup_codes_left and grace_days (users.views_two_factor.security_panel).
 Every change is a page of its own, because each asks for the password or a code
 first, and a form is the one control that asks with scripting off.{% endcomment %}
 <section class="mb-4" aria-labelledby="password-title">
@@ -25,4 +25,10 @@ first, and a form is the one control that asks with scripting off.{% endcomment 
     {% translate "Your password alone signs you in. With two-step sign-in, somebody who learns it still can't get in without your phone." %}</p>
   <a class="btn btn-primary" href="{% url 'two_factor_enrol' %}">{% translate "Turn on two-step sign-in" %}</a>
   {% endif %}
+</section>
+
+<section class="mt-4" aria-labelledby="leave-title">
+  <h2 class="h5" id="leave-title">{% translate "Delete your account" %}</h2>
+  <p>{% blocktranslate trimmed count days=grace_days %}Your account is hidden at once, and erased after {{ days }} day; until then you can call it off.{% plural %}Your account is hidden at once, and erased after {{ days }} days; until then you can call it off.{% endblocktranslate %}</p>
+  <a class="btn btn-outline-danger" href="{% url 'account_leave' %}">{% translate "Delete my account" %}…</a>
 </section>

@@ -66,6 +66,11 @@ urlpatterns = [
     # What the moderators decided about the member, and how far they keep them back:
     # the one page a suspended member can open.
     path("accounts/standing/", standing.account_standing, name="account_standing"),
+    path(
+        "accounts/standing/appeal/<int:decision_id>/",
+        standing.account_appeal,
+        name="account_appeal",
+    ),
     # The plugin's own repository, which is the address a Jellyfin administrator
     # adds once. Two files and no more: the manifest a server reads, and the
     # archive it names.

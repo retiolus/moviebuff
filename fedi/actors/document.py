@@ -97,9 +97,10 @@ def actor_document(user, *, profile=None, actor=None) -> dict:
     """Return the ActivityStreams ``Person`` that stands for ``user``.
 
     Kept to what :data:`SUSPENDED_KEEPS` names, and saying ``suspended``, while
-    the moderators suspend them.
+    the moderators suspend them, or while they are leaving at their own request:
+    to a peer, an account on its way out is one to hide all the same.
     """
-    from users.models import Restriction, get_or_create_profile
+    from users.models import HIDDEN_RESTRICTIONS, get_or_create_profile
 
     profile = profile if profile is not None else get_or_create_profile(user)
     actor = actor if actor is not None else user.fediactor
@@ -148,7 +149,7 @@ def actor_document(user, *, profile=None, actor=None) -> dict:
         # Non-standard extension to advertise the software name as a fallback.
         "mb:software": "moviebuff",
     }
-    if profile.restriction == Restriction.SUSPENDED:
+    if profile.restriction in HIDDEN_RESTRICTIONS:
         return {
             **{name: document[name] for name in SUSPENDED_KEEPS},
             "suspended": True,

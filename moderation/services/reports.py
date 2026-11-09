@@ -3,7 +3,8 @@
 A report is closed with how it ended: action taken, or no violation found.
 Whoever sent it through the public form is told as soon as it is, at their
 private address and by e-mail when the server can send it, as the Digital
-Services Act asks (art. 16(5)). A member who reported is told nothing yet.
+Services Act asks (art. 16(5)). A member who reported is told in their
+notifications, with the outcome and nothing of what the moderators did.
 """
 
 import secrets
@@ -28,6 +29,8 @@ from fedi.services.reports import (
 from fedi.utils import absolute_url
 from moviebuff.logs import log_evt
 from moviebuff.mail import send_later
+from notifications.models import Notification
+from notifications.services import tell_member
 
 from ..access import can
 from ..models import Capability, ModerationAction, Notice, ReportNote, ServerRule
@@ -120,6 +123,7 @@ def _close(*, by, reports: list[FediReport], outcome: str) -> int:
             data={"outcome": outcome},
         )
         _tell_the_sender(report)
+        _tell_the_member(report)
         closed += 1
     return closed
 
@@ -308,6 +312,24 @@ def _tell_the_sender(report: FediReport) -> None:
     if notice is None or not notice.token:
         return
     _write_to_the_sender(notice, "decision")
+
+
+def _tell_the_member(report: FediReport) -> None:
+    """Tell the member who sent ``report`` from this server how it ended.
+
+    The closing's moment is in the key: a report reopened and closed again is
+    told again, while the same closing never is twice. A peer's Flag and a
+    public notice have no member to tell here.
+    """
+    if report.origin != ReportOrigin.MEMBER or report.reporter is None:
+        return
+    tell_member(
+        report.reporter,
+        kind=Notification.OUTCOME,
+        key=f"report:{report.pk}:{int(report.resolved_at.timestamp())}",
+        url=reverse("notifications"),
+        detail=report.outcome or "",
+    )
 
 
 def outcome_for_the_sender(report: FediReport) -> str:

@@ -1,0 +1,26 @@
+{% extends 'moviebuff/base.html' %}
+{% load static i18n %}
+
+{% comment %}The appeals members made against decisions about them: the ones waiting, oldest
+first so that whoever waited longest is answered first, or the ones answered, latest
+first.{% endcomment %}
+
+{% block page_title %}{% translate "Appeals" %}{% endblock %}
+{% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}
+
+{% block content %}
+{% include 'moderation/components/sections.html' %}
+<div id="tab-panel">
+<h2 class="h5 mb-3">{% translate "Appeals" %}</h2>
+<ul class="nav nav-pills mb-3">
+  <li class="nav-item"><a class="nav-link{% if view == "pending" %} active" aria-current="page{% endif %}" href="{% url 'moderation_appeals' %}">{% translate "Waiting" %}</a></li>
+  <li class="nav-item"><a class="nav-link{% if view == "answered" %} active" aria-current="page{% endif %}" href="{% url 'moderation_appeals' %}?state=answered">{% translate "Answered" %}</a></li>
+</ul>
+{% if not rows %}
+<p class="text-secondary">{% if view == "pending" %}{% translate "No appeal is waiting." %}{% else %}{% translate "No appeal was answered yet." %}{% endif %}</p>
+{% endif %}
+<ul class="list-unstyled mod-reports">
+  {% include 'moderation/partials/appeal_rows.html' %}
+</ul>
+</div>
+{% endblock %}

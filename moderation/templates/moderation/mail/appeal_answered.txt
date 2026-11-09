@@ -1,0 +1,15 @@
+{% load i18n %}{% autoescape off %}{% blocktranslate with name=decision.username server=server %}Hello {{ name }},{% endblocktranslate %}
+
+{% if accepted %}{% blocktranslate with kind=decision.get_kind_display when=decision.created_at|date:"DATE_FORMAT" %}The moderators accepted your appeal against the decision of {{ when }} ({{ kind }}). It no longer counts against you.{% endblocktranslate %}
+{% if removal %}{% translate "What was removed is not put back, but you may post it again." %}
+{% endif %}{% if kept %}{% translate "The restriction now on your account comes from a later decision, which this appeal was not about: it stays." %}
+{% endif %}{% else %}{% blocktranslate with kind=decision.get_kind_display when=decision.created_at|date:"DATE_FORMAT" %}The moderators turned down your appeal against the decision of {{ when }} ({{ kind }}). The decision stands.{% endblocktranslate %}
+{% endif %}{% if appeal.answer %}
+{% translate "What the moderators say:" %}
+{{ appeal.answer }}
+{% endif %}
+{% translate "You can read this and the earlier decisions about your account here:" %}
+{{ link }}
+{% if info.contact_email and not accepted %}
+{% blocktranslate with address=info.contact_email %}If you still disagree, you can write to {{ address }}.{% endblocktranslate %}
+{% endif %}{% endautoescape %}

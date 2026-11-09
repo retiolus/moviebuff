@@ -32,7 +32,12 @@ from ..selectors import (
 )
 from ..selectors_accounts import account_of, held_notes
 from ..selectors_members import entries_named, member_for_actor
-from ..services.local_accounts import may_act_on, member_decide, report_entries_remove
+from ..services.local_accounts import (
+    MemberLeaving,
+    may_act_on,
+    member_decide,
+    report_entries_remove,
+)
 from ..services.remote_accounts import account_block, report_posts_remove
 from ..services.reports import (
     report_close,
@@ -43,6 +48,7 @@ from ..services.reports import (
     reports_close,
 )
 from .log import shown
+from .members import leaving_refusal
 
 PER_PAGE = 30
 SEARCH_MAX = 200
@@ -364,15 +370,19 @@ def moderation_report_member(request, report_id):
         ) % {"count": done}
         nothing = _("None of the posts it names is an entry of theirs still standing here.")
     else:
-        done = member_decide(
-            by=request.user,
-            user=member,
-            kind=kind,
-            reason=reason,
-            rules=rules,
-            ends_at=form.ends_at,
-            report=report,
-        )
+        try:
+            done = member_decide(
+                by=request.user,
+                user=member,
+                kind=kind,
+                reason=reason,
+                rules=rules,
+                ends_at=form.ends_at,
+                report=report,
+            )
+        except MemberLeaving:
+            messages.error(request, leaving_refusal())
+            return redirect("moderation_report", report_id=report.pk)
         nothing = _("Nothing changed: the account was already kept that way.")
     if done:
         messages.success(request, said[action])

@@ -73,8 +73,9 @@ outside it or be rebuilt each time:
 - **`STATIC_ROOT`**, as an absolute path the proxy can keep pointing at: a
   relative one, like the `staticfiles` of `env/.env.prod`, follows the working
   directory, and `collectstatic` refills it either way;
-- **the file cache** production writes (`CACHE_DIR`, by default `cache/`) and
-  **the Jellyfin plugin repository** (`JELLYFIN_PLUGIN_DIR`, see §7);
+- **the file cache** production writes (`CACHE_DIR`, by default `cache/`),
+  **the Jellyfin plugin repository** (`JELLYFIN_PLUGIN_DIR`, see §7) and
+  **the archives members ask for** (`EXPORT_DIR`, see §8);
 - **beat's schedule file** (`-s`, see §4);
 - **`.env`**, which is read from the code directory only. Variables already in
   the environment win over it, so systemd's `EnvironmentFile=` can carry them
@@ -543,3 +544,14 @@ venv/bin/python manage.py disable_two_factor <username>
 
 Their password alone signs them in again, and the moderation log records that it
 was done from the command line.
+
+**The archives members ask for.** "Export my data" (Settings › Account) builds a
+zip on a worker and keeps it under `EXPORT_DIR`, by default `var/exports/` in the
+code directory. Point it at a directory **outside** anything the proxy serves and
+outside a code directory replaced on upgrade, writable by the worker that builds
+the archive and by the web process that hands it over (it is the same account on
+most installs). A file is named `<user id>-<random token>.zip` and is only ever
+sent to its owner, by a view; the daily `users.tasks.forget_old_exports` deletes
+it, with its row, seven days after it was made, so beat has to run. A member's
+archive is also deleted with their account. The directory holds personal data:
+back it up nowhere, and give it the permissions of any other private file.

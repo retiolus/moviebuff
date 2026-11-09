@@ -43,6 +43,7 @@ from .models import (
     ServerRule,
     StaffMember,
 )
+from .selectors_appeals import pending_appeal_count
 
 
 def waiting_for(user) -> list[dict]:
@@ -57,6 +58,8 @@ def waiting_for(user) -> list[dict]:
         waiting.append(
             {"key": "reports", "count": FediReport.objects.filter(resolved_at__isnull=True).count()}
         )
+    if Capability.MANAGE_APPEALS in held:
+        waiting.append({"key": "appeals", "count": pending_appeal_count()})
     if Capability.MANAGE_SIGN_UPS in held:
         waiting.append({"key": "sign_ups", "count": waiting_for_moderators().count()})
     return waiting
@@ -68,7 +71,7 @@ LOG_GROUPS = {
     "accounts": [
         kind
         for kind in ModerationAction.Kind.values
-        if kind.startswith(("account.", "post.", "entry."))
+        if kind.startswith(("account.", "post.", "entry.", "appeal."))
     ],
     "reports": [kind for kind in ModerationAction.Kind.values if kind.startswith("report.")],
     "sign_ups": [

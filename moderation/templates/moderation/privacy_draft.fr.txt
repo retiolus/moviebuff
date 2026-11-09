@@ -25,11 +25,12 @@ Durées de conservation
 - Un appareil de notification : jusqu'à ce que vous y désactiviez les notifications, que son service de notifications l'abandonne, ou que votre compte soit effacé.
 - Les messages d'un serveur multimédia : seuls les plus récents sont gardés, et tous partent avec la connexion.
 - Un import : jusqu'à ce que vous l'écartiez.
+- Une archive de vos données, si vous en demandez une : sept jours après qu'elle est prête, gardée pour vous seul, et effacée aussitôt si votre compte est supprimé.
 - Une demande d'inscription : une journée après le dernier lien envoyé pour confirmer son adresse, si elle n'est pas confirmée, et 30 jours au plus ; 30 jours si aucun modérateur n'y répond ; 30 jours après qu'un modérateur l'a refusée, pour que vous puissiez en connaître la raison en vous connectant. Chacune est effacée dans l'heure qui suit. Une demande acceptée devient le compte.
 - Les codes erronés de la connexion en deux étapes : une journée, effacés dans l'heure qui suit.
 - Les signalements et les notifications : tant qu'ils sont ouverts, tout ; les copies des publications, six mois après la clôture ; le reste, trois ans après la clôture, après quoi seuls restent leur provenance, leur catégorie, leurs dates et leur issue.
 - Le journal de modération : trois ans, après quoi qui a fait quoi à qui est effacé ; seuls restent l'acte et sa date.
-- Les décisions prises au sujet d'un membre, avec le motif donné : trois ans, après quoi seuls restent ce qui a été décidé et sa date.
+- Les décisions prises au sujet d'un membre, avec le motif donné, et le recours formé contre l'une d'elles avec sa réponse : trois ans, après quoi seuls restent ce qui a été décidé et sa date.
 - Le journal du service lui-même, qui nomme des comptes et les publications concernées : [durée de conservation du journal système].
 - Les journaux d'accès du serveur web : [durée, si le serveur web les conserve].
 L'adresse depuis laquelle votre compte a été créé, et la date, sont conservées un an dans un registre distinct, affichées nulle part et remises seulement à un juge sur réquisition (base : l'obligation légale d'un hébergeur, décret 2021-1362) ; elles sont conservées même si vous supprimez votre compte, et effacées un an après sa création. Pour limiter les abus, ce serveur compte aussi les requêtes par adresse pendant au plus une heure, dans un compteur que le serveur efface dans l'heure suivante.

@@ -98,6 +98,12 @@
   </div>
 </form>
 
+<section class="border-top pt-3 mt-4" aria-labelledby="export-title">
+  <h2 class="h6" id="export-title">{% translate "Your data" %}</h2>
+  <p class="text-body-secondary small">{% translate "Get a copy of what is yours here: your films, series and lists, who you follow, what you posted, and your films for Letterboxd." %}</p>
+  <a class="btn btn-outline-secondary" href="{% url 'data_export' %}">{% translate "Export my data" %}</a>
+</section>
+
 {% elif tab == 'federation' %}
 {% url 'settings' as settings_url %}
 <form method="post">

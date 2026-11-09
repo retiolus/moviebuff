@@ -9,7 +9,7 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
 from moviebuff.pagination import page_of, paged_render
-from users.models import SUSPENSION_GRACE, Restriction, get_or_create_profile
+from users.models import HIDDEN_RESTRICTIONS, SUSPENSION_GRACE, Restriction, get_or_create_profile
 from users.two_factor import has_two_factor
 
 from ..access import can, staff_required
@@ -35,6 +35,7 @@ from ..selectors_members import (
 )
 from ..services.local_accounts import (
     EraseRefused,
+    MemberLeaving,
     entry_remove,
     may_act_on,
     member_decide,
@@ -122,10 +123,11 @@ def _account_page(request, member, *, note_form=None):
             "entries": latest_entries(member),
             "history": [shown(line) for line in member_history(member)],
             "may_act": may_act_on(request.user, member),
-            "may_erase": restriction == Restriction.SUSPENDED
+            "may_erase": restriction in HIDDEN_RESTRICTIONS
             and may_act_on(request.user, member, Capability.DELETE_USER_DATA),
             "two_factor_on": has_two_factor(member),
             "may_open_reports": can(request.user, Capability.MANAGE_REPORTS),
+            "may_open_appeals": can(request.user, Capability.MANAGE_APPEALS),
             "staff": True,
             "unread": set(),
         },
@@ -142,6 +144,9 @@ def moderation_local_decide(request, username, kind):
     _may_act_or_refuse(request, member)
     if kind == DecisionKind.LIFT and not restriction_of(member):
         raise Http404
+    if kind != DecisionKind.WARN and restriction_of(member) == Restriction.LEAVING:
+        messages.error(request, leaving_refusal())
+        return redirect(_page_url(member))
     form = DecisionForm(request.POST if request.method == "POST" else None, kind=kind)
     if request.method == "POST" and form.is_valid():
         said = {
@@ -157,14 +162,18 @@ def moderation_local_decide(request, username, kind):
             DecisionKind.SUSPEND: _("Nothing changed: the account is already suspended."),
             DecisionKind.LIFT: _("Nothing changed: the account was not restricted."),
         }
-        decision = member_decide(
-            by=request.user,
-            user=member,
-            kind=kind,
-            reason=form.cleaned_data["reason"],
-            rules=form.cleaned_data.get("rules", ()),
-            ends_at=form.ends_at,
-        )
+        try:
+            decision = member_decide(
+                by=request.user,
+                user=member,
+                kind=kind,
+                reason=form.cleaned_data["reason"],
+                rules=form.cleaned_data.get("rules", ()),
+                ends_at=form.ends_at,
+            )
+        except MemberLeaving:
+            messages.error(request, leaving_refusal())
+            return redirect(_page_url(member))
         if decision is None:
             messages.info(request, nothing[kind])
         else:
@@ -182,6 +191,14 @@ def moderation_local_decide(request, username, kind):
             and restriction_of(member) == Restriction.LIMITED,
         },
         status=400 if form.errors else 200,
+    )
+
+
+def leaving_refusal() -> str:
+    """What a moderator is told when a decision is refused because the member is leaving."""
+    return _(
+        "This member asked for their account to be erased: it is hidden until then, and only "
+        "they can call it off. Erase it now if it must go sooner."
     )
 
 
@@ -238,17 +255,17 @@ def moderation_local_two_factor_off(request, username):
 
 @staff_required(Capability.DELETE_USER_DATA)
 def moderation_local_erase(request, username):
-    """Erase a suspended account now, rather than when the suspension runs out."""
+    """Erase a suspended or leaving account now, rather than when its time runs out."""
     member = _member(username)
     _may_act_or_refuse(request, member, Capability.DELETE_USER_DATA)
-    if restriction_of(member) != Restriction.SUSPENDED:
+    if restriction_of(member) not in HIDDEN_RESTRICTIONS:
         raise Http404
     if request.method == "POST":
         name = member.get_username()
         try:
             member_erase(by=request.user, user=member)
         except EraseRefused:
-            messages.error(request, _("Only a suspended account can be erased."))
+            messages.error(request, _("Only a suspended or leaving account can be erased."))
             return redirect(_page_url(member))
         messages.success(
             request, _("The account of %(name)s is erased, with what it posted.") % {"name": name}

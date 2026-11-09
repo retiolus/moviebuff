@@ -1,14 +1,18 @@
+import logging
 from datetime import timedelta
+from pathlib import Path
 
 import requests
 from django.conf import settings
-from django.db import models
-from django.db.models.signals import post_save, pre_delete
+from django.db import models, transaction
+from django.db.models.signals import post_delete, post_save, pre_delete
 from django.dispatch import receiver
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from fedi.audience import visibility_field
+
+logger = logging.getLogger(__name__)
 
 
 def language_choices():
@@ -70,6 +74,14 @@ class Restriction(models.TextChoices):
     LIMITED = "limited", _("Limited")
     FROZEN = "frozen", _("Frozen")
     SUSPENDED = "suspended", _("Suspended")
+    # The member asked for their account to be erased: hidden as a suspended one
+    # is until then, and only they may call it off.
+    LEAVING = "leaving", _("Leaving")
+
+
+# Out of everybody's sight, and doing nothing: what a suspension is, and what an
+# account whose member asked for its erasure is until it goes.
+HIDDEN_RESTRICTIONS = (Restriction.SUSPENDED, Restriction.LEAVING)
 
 
 # How long a suspended account is kept before it is erased: time for its member
@@ -340,6 +352,7 @@ class UserProfile(models.Model):
     push_on_like = models.BooleanField(default=False)
     push_on_boost = models.BooleanField(default=False)
     push_on_accept = models.BooleanField(default=False)
+    push_on_moderation = models.BooleanField(default=True)
 
     def __str__(self):
         return f"Profile of {self.user}"
@@ -496,3 +509,59 @@ class AccountOrigin(models.Model):
 
     def __str__(self) -> str:
         return f"Origin of {self.username}"
+
+
+# How long an archive of a member's data can be fetched, and how often one is made.
+EXPORT_KEPT_FOR = timedelta(days=7)
+EXPORT_EVERY = timedelta(days=1)
+
+
+class DataExport(models.Model):
+    """An archive of what a member keeps here, made out of band for them alone to fetch.
+
+    The file lives under ``EXPORT_DIR``, outside anything the web server serves;
+    its name holds a secret so that two archives never share one. It is deleted
+    when the link runs out, and with the account.
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="data_exports"
+    )
+    file_name = models.CharField(max_length=100, blank=True)
+    size = models.PositiveBigIntegerField(default=0)
+    created_at = models.DateTimeField(default=timezone.now)
+    ready_at = models.DateTimeField(null=True, blank=True)
+    failed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+
+    def __str__(self) -> str:
+        return f"Export of {self.user_id} on {self.created_at:%Y-%m-%d}"
+
+    @property
+    def path(self) -> Path | None:
+        """Where the archive is kept, or ``None`` while there is none to name."""
+        # Read back from the database, so a name is never trusted to stay inside the directory.
+        if not self.file_name or Path(self.file_name).name != self.file_name:
+            return None
+        return Path(settings.EXPORT_DIR) / self.file_name
+
+
+@receiver(post_delete, sender=DataExport)
+def remove_the_archive(sender, instance, **kwargs):
+    """Delete the file with its row, however the row went: expiry, or the account's erasure.
+
+    After the commit, so that a deletion rolled back does not leave a row pointing at nothing.
+    """
+    path = instance.path
+    if path is not None:
+        transaction.on_commit(lambda: _unlink(path))
+
+
+def _unlink(path: Path) -> None:
+    try:
+        path.unlink(missing_ok=True)
+    except OSError as err:
+        # Not the exception's text: it names the file, and the file's name is a secret.
+        logger.error("Could not delete an archive of a member's data (%s)", type(err).__name__)

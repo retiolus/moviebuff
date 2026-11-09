@@ -27,6 +27,7 @@ from moviebuff.logs import log_evt
 from moviebuff.throttle import within_rolling_budget
 
 from .forms import ConfirmAppForm, LoginForm, PasswordAndCodeForm, SecondStepForm
+from .models import SUSPENSION_GRACE
 from .tasks import end_other_sessions_again
 from .two_factor import (
     BACKUP_CODES_LOW,
@@ -266,4 +267,5 @@ def security_panel(user) -> dict:
         "two_factor_on": on,
         "backup_codes_left": left,
         "backup_codes_low": left < BACKUP_CODES_LOW,
+        "grace_days": SUSPENSION_GRACE.days,
     }

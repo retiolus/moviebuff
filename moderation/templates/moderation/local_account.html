@@ -30,6 +30,9 @@ their latest entries, with what a moderator can do about each.{% endcomment %}
   <h2 class="h6" id="keep-title">{% translate "How it is kept" %}</h2>
   {% if restriction == "suspended" %}
   <p class="mb-1"><span class="badge text-bg-danger">{% translate "Suspended" %}</span>{% if ends_at %} <span class="small text-secondary">{% blocktranslate with when=ends_at|date:"DATE_FORMAT" %}erased on {{ when }}{% endblocktranslate %}</span>{% endif %}</p>
+  {% elif restriction == "leaving" %}
+  <p class="mb-1"><span class="badge text-bg-secondary">{% translate "Leaving" %}</span>{% if ends_at %} <span class="small text-secondary">{% blocktranslate with when=ends_at|date:"DATE_FORMAT" %}erased on {{ when }}{% endblocktranslate %}</span>{% endif %}</p>
+  <p class="small text-secondary mb-2">{% translate "The member asked for their account to be erased. It is hidden as a suspended one until then, and only they can call it off." %}</p>
   {% elif restriction == "frozen" %}
   <p class="mb-1"><span class="badge text-bg-warning">{% translate "Frozen" %}</span>{% if ends_at %} <span class="small text-secondary">{% blocktranslate with when=ends_at|date:"DATE_FORMAT" %}until {{ when }}{% endblocktranslate %}</span>{% endif %}</p>
   {% elif restriction == "limited" %}
@@ -40,10 +43,12 @@ their latest entries, with what a moderator can do about each.{% endcomment %}
   {% if may_act %}
   <div class="d-flex flex-wrap gap-2">
     <a class="btn btn-sm btn-outline-secondary" href="{% url 'moderation_local_decide' member.username 'warn' %}">{% translate "Warn" %}…</a>
+    {% if restriction != "leaving" %}
     {% if restriction != "limited" %}<a class="btn btn-sm btn-outline-warning" href="{% url 'moderation_local_decide' member.username 'limit' %}">{% translate "Limit" %}…</a>{% endif %}
     {% if restriction != "frozen" %}<a class="btn btn-sm btn-outline-warning" href="{% url 'moderation_local_decide' member.username 'freeze' %}">{% translate "Freeze" %}…</a>{% endif %}
     {% if restriction != "suspended" %}<a class="btn btn-sm btn-outline-danger" href="{% url 'moderation_local_decide' member.username 'suspend' %}">{% translate "Suspend" %}…</a>{% endif %}
     {% if restriction %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'moderation_local_decide' member.username 'lift' %}">{% translate "Lift" %}…</a>{% endif %}
+    {% endif %}
     {% if may_erase %}<a class="btn btn-sm btn-outline-danger" href="{% url 'moderation_local_erase' member.username %}">{% translate "Erase now" %}…</a>{% endif %}
   </div>
   {% if two_factor_on %}

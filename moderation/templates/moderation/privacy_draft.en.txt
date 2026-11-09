@@ -29,11 +29,12 @@ How long it is kept
 - A notification device: until you turn notifications off there, its push service gives it up, or your account is erased.
 - A media server's messages: only the latest ones are kept, and all of them go with the connection.
 - An import: until you discard it.
+- An archive of your data, if you ask for one: seven days after it is ready, kept for you alone to fetch, and deleted at once if your account is erased.
 - A sign-up request: one day after the last link sent to confirm its address, if it is not confirmed, and 30 days at most; 30 days if no moderator answers it; 30 days after a moderator turned it down, so that you can learn why by signing in. Each is deleted within the hour after. A request accepted becomes the account.
 - Wrong two-step codes: one day, deleted within the hour after.
 - Reports and notices: while open, all of it; the copies of the posts, six months after the report is closed; the rest, three years after it is closed, after which only where it came from, its category, its dates and how it ended remain.
 - The moderation log: three years, after which who did what to whom is erased and only what was done and when remains.
-- Decisions about a member, with the reason given: three years, after which only what was decided and when remains.
+- Decisions about a member, with the reason given, and the appeal made against one with its answer: three years, after which only what was decided and when remains.
 - The service's own log, which names accounts and the posts acted on: [how long the system journal keeps it].
 - This server's web access logs: [how long, if the web server keeps them].
 The address your account was made from, and when, is kept for one year in a separate record, shown nowhere and given only to a judge on requisition (basis: the legal obligation of a host, décret 2021-1362); it is kept even if you erase your account, and deleted a year after it was made. To limit abuse, this server also counts requests per address for at most an hour, in a counter the server deletes within the following hour.

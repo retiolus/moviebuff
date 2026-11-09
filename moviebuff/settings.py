@@ -502,6 +502,12 @@ JELLYFIN_PLUGIN_DIR = Path(
     env("JELLYFIN_PLUGIN_DIR", default="") or BASE_DIR / "jellyfin-plugin" / "dist"
 )
 
+# Where the archives of a member's data wait to be fetched (users.models.DataExport).
+# Never a directory the web server serves: a file is handed over only to its owner,
+# by a view. Writable by the worker that builds it and the process that serves it.
+# See docs/deployment.md.
+EXPORT_DIR = Path(env("EXPORT_DIR", default="") or BASE_DIR / "var" / "exports")
+
 # Celery configuration
 # The suite is held to AGENTS.md §10 by the runner rather than by good manners:
 # a test that reaches the network fails naming the host it wanted. See
@@ -563,6 +569,11 @@ CELERY_BEAT_SCHEDULE = {
     "forget-old-origins": {
         "task": "users.tasks.forget_old_origins",
         "schedule": crontab(hour=5, minute=31),
+    },
+    # Daily: an archive of a member's data can be fetched for seven days, no longer.
+    "forget-old-exports": {
+        "task": "users.tasks.forget_old_exports",
+        "schedule": crontab(hour=5, minute=47),
     },
     "warm-calendar": {
         "task": "moviebuff.tasks.warm_calendar",

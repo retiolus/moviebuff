@@ -1,0 +1,1 @@
+{% load i18n %}{% if accepted %}{% blocktranslate with server=server %}Your appeal on {{ server }} was accepted{% endblocktranslate %}{% else %}{% blocktranslate with server=server %}Your appeal on {{ server }} was turned down{% endblocktranslate %}{% endif %}

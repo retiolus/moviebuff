@@ -36,6 +36,7 @@ from moviebuff.visibility import readable
 from movies.models import Movie
 
 from .models import Notification
+from .told import TOLD_BY_THE_SERVER, link_label, said_by_the_server
 
 # How many people a line names before it starts counting the rest. Three is
 # what fits beside a sentence on a phone.
@@ -78,6 +79,17 @@ FILTERS = (
         "icon": "bi-person-plus",
         "kinds": (Notification.FOLLOW, Notification.REQUEST, Notification.ACCEPT),
     },
+    {
+        "key": "moderators",
+        "label": gettext_lazy("From the moderators"),
+        "icon": "bi-shield-check",
+        "kinds": (
+            Notification.DECISION,
+            Notification.OUTCOME,
+            Notification.APPEAL,
+            Notification.EXPORT,
+        ),
+    },
 )
 
 KINDS_BY_FILTER = {entry["key"]: entry["kinds"] for entry in FILTERS}
@@ -93,6 +105,10 @@ ICONS = {
     Notification.BOOST: "bi-repeat",
     Notification.REPLY: "bi-chat-fill",
     Notification.MENTION: "bi-at",
+    Notification.DECISION: "bi-shield-exclamation",
+    Notification.OUTCOME: "bi-flag-fill",
+    Notification.APPEAL: "bi-megaphone-fill",
+    Notification.EXPORT: "bi-download",
 }
 
 
@@ -382,7 +398,9 @@ def lines_for(groups, user, *, marker=None) -> list[dict]:
     is new, since a rule at the top of a list divides nothing.
     """
     piles = faces_for(user, [group["group_key"] for group in groups])
-    newest_rows = [pile[0] for pile in piles.values() if pile]
+    newest_rows = [
+        pile[0] for pile in piles.values() if pile and pile[0].kind not in TOLD_BY_THE_SERVER
+    ]
     previews = previews_for(newest_rows, user)
     lines = []
     for group in groups:
@@ -404,6 +422,8 @@ def lines_for(groups, user, *, marker=None) -> list[dict]:
                 "preview": previews.get(newest.pk, dict(NO_PREVIEW)),
                 "subject_text": newest.subject_text,
                 "subject_url": newest.subject_url,
+                "said": said_by_the_server(newest.kind, newest.subject_text),
+                "said_link": link_label(newest.kind) if newest.subject_url else "",
             }
         )
     seen = [line for line in lines if not line["unread"]]
@@ -422,6 +442,7 @@ PUSH_SWITCHES = (
     {"field": "push_on_accept", "label": gettext_lazy("Someone accepts my follow request")},
     {"field": "push_on_like", "label": gettext_lazy("Someone likes my post")},
     {"field": "push_on_boost", "label": gettext_lazy("Someone shares my post")},
+    {"field": "push_on_moderation", "label": gettext_lazy("What the moderators tell me")},
 )
 
 PUSH_SWITCH_FIELDS = tuple(entry["field"] for entry in PUSH_SWITCHES)

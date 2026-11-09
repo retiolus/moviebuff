@@ -21,16 +21,26 @@ from fedi.utils import absolute_url
 from lists.services import list_delete
 from moviebuff.mail import send_later
 from moviebuff.shelf_rows import retract
+from notifications.models import Notification
+from notifications.services import tell_member
 from tv.models import TvWatch, TvWatchSession
 from tv.services import clear_progress, clear_watchlist, recompute_progress, taken_down
-from users.models import SUSPENSION_GRACE, Restriction, UserProfile, get_or_create_profile
+from users.models import (
+    HIDDEN_RESTRICTIONS,
+    SUSPENSION_GRACE,
+    Restriction,
+    UserProfile,
+    get_or_create_profile,
+)
 from users.services import erase_account
-from users.services_restrictions import lift, restrict
+from users.services_restrictions import MemberIsLeaving, lift, restrict
 
 from ..access import can, position_of
 from ..models import (
     AccountDecision,
     AccountNote,
+    Appeal,
+    AppealState,
     Capability,
     DecisionKind,
     ModerationAction,
@@ -63,7 +73,15 @@ LOG_KIND_OF = {
 
 
 class EraseRefused(Exception):
-    """Only a suspended account is erased by hand."""
+    """Only a suspended account, or one its member is leaving, is erased by hand."""
+
+
+class MemberLeaving(Exception):
+    """The member asked for their account to be erased: only they may call it off.
+
+    No decision but a warning is taken about them meanwhile, since any would
+    either undo what they asked or put back in sight an account they took out of it.
+    """
 
 
 def may_act_on(by, user, capability: str = Capability.MANAGE_USERS) -> bool:
@@ -82,19 +100,29 @@ def _may_act(by, user, capability: str = Capability.MANAGE_USERS) -> None:
         raise PermissionDenied
 
 
-def still_suspended(user, *, ended_by: datetime | None = None) -> bool:
-    """Hold the member's profile and say whether it still carries a suspension.
+def still_hidden(user, *, ended_by: datetime | None = None) -> str:
+    """Hold the member's profile and return the suspension or leaving it still carries, or ``""``.
 
-    With ``ended_by``, the suspension must also have run out by then. An erasure
-    cannot be undone, so it reads the row under the lock a lift takes: one that
-    committed a moment ago is seen, not erased over.
+    With ``ended_by``, it must also have run out by then. An erasure cannot be
+    undone, so it reads the row under the lock a lift takes: one that committed a
+    moment ago is seen, not erased over.
     """
     held = UserProfile.objects.select_for_update().filter(
-        user=user, restriction=Restriction.SUSPENDED
+        user=user, restriction__in=HIDDEN_RESTRICTIONS
     )
     if ended_by is not None:
         held = held.filter(restriction_ends_at__lte=ended_by)
-    return held.first() is not None
+    return held.values_list("restriction", flat=True).first() or ""
+
+
+def erase(user) -> None:
+    """Erase the account, and the appeals of it still waiting for an answer.
+
+    Those are deleted rather than turned down: no moderator answered them, the member
+    can no longer be told, and what they wrote goes with the rest of their account.
+    """
+    Appeal.objects.filter(decision__member=user, state=AppealState.PENDING).delete()
+    erase_account(user)
 
 
 def member_ref(user) -> str:
@@ -112,7 +140,7 @@ def decide(
     entry: dict | None = None,
     report=None,
 ) -> AccountDecision:
-    """Write the decision, its line in the log, and the letter that tells the member.
+    """Write the decision, its line in the log, and what tells the member of it.
 
     ``by`` is ``None`` for what the clock decides: the line and the decision then
     name nobody.
@@ -146,6 +174,13 @@ def decide(
         data=data,
     )
     _tell(decision, user)
+    tell_member(
+        user,
+        kind=Notification.DECISION,
+        key=f"decision:{decision.pk}",
+        url=reverse("account_standing"),
+        detail=decision.kind,
+    )
     return decision
 
 
@@ -193,23 +228,28 @@ def member_decide(
     """Warn, limit, freeze, suspend or let back a member. ``None`` when it would change nothing.
 
     A suspension carries the day the account is erased, which is how long the
-    member has to read why and ask for a mistake to be undone.
+    member has to read why and ask for a mistake to be undone. Raises
+    :class:`MemberLeaving` for anything but a warning about a member who asked
+    for their account to be erased.
     """
     _may_act(by, user)
-    if kind == DecisionKind.LIFT:
-        if not lift(user):
-            return None
-        rules = ()
-    elif kind == DecisionKind.SUSPEND:
-        if restriction_of(user) == Restriction.SUSPENDED:
-            return None
-        ends_at = timezone.now() + SUSPENSION_GRACE
-        restrict(user, restriction=Restriction.SUSPENDED, ends_at=ends_at)
-    elif kind in RESTRICTION_OF:
-        if not restrict(user, restriction=RESTRICTION_OF[kind], ends_at=ends_at):
-            return None
-    elif kind != DecisionKind.WARN:
-        raise ValueError(kind)
+    try:
+        if kind == DecisionKind.LIFT:
+            if not lift(user):
+                return None
+            rules = ()
+        elif kind == DecisionKind.SUSPEND:
+            if restriction_of(user) == Restriction.SUSPENDED:
+                return None
+            ends_at = timezone.now() + SUSPENSION_GRACE
+            restrict(user, restriction=Restriction.SUSPENDED, ends_at=ends_at)
+        elif kind in RESTRICTION_OF:
+            if not restrict(user, restriction=RESTRICTION_OF[kind], ends_at=ends_at):
+                return None
+        elif kind != DecisionKind.WARN:
+            raise ValueError(kind)
+    except MemberIsLeaving as leaving:
+        raise MemberLeaving(user.get_username()) from leaving
     return decide(
         by=by, user=user, kind=kind, reason=reason, rules=rules, ends_at=ends_at, report=report
     )
@@ -217,9 +257,9 @@ def member_decide(
 
 @transaction.atomic
 def member_erase(*, by, user) -> None:
-    """Erase a suspended account now, rather than when its grace runs out."""
+    """Erase a suspended or leaving account now, rather than when its grace runs out."""
     _may_act(by, user, Capability.DELETE_USER_DATA)
-    if not still_suspended(user):
+    if not still_hidden(user):
         raise EraseRefused(user.get_username())
     record(
         by=by,
@@ -227,7 +267,7 @@ def member_erase(*, by, user) -> None:
         target_label=user.get_username(),
         target_ref=member_ref(user),
     )
-    erase_account(user)
+    erase(user)
 
 
 @transaction.atomic

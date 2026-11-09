@@ -29,6 +29,7 @@ from fedi.audience import (
 )
 from fedi.hashtags import HASHTAGS_MAX, filed_under
 from fedi.utils_remote import _local_host
+from users.models import HIDDEN_RESTRICTIONS, Restriction
 
 
 def new_key_pair() -> tuple[str, str]:
@@ -1556,11 +1557,12 @@ def account_blocks() -> dict[str, str]:
 
 
 # A member of this server limited or suspended by its moderators is kept as an
-# account of another server would be (``users.models.Restriction``); a frozen one
-# still reads and is read.
+# account of another server would be (``users.models.Restriction``), and one
+# leaving at their own request as a suspended one; a frozen one still reads and
+# is read.
 _KEPT_AS = {
-    "limited": FediAccountBlock.Severity.LIMIT,
-    "suspended": FediAccountBlock.Severity.SUSPEND,
+    Restriction.LIMITED: FediAccountBlock.Severity.LIMIT,
+    **dict.fromkeys(HIDDEN_RESTRICTIONS, FediAccountBlock.Severity.SUSPEND),
 }
 
 
@@ -1568,8 +1570,8 @@ def _members_kept_back() -> dict[str, str]:
     # A limit whose time has passed no longer holds, though the hourly sweep has
     # not lifted it yet (``users.selectors_restrictions.restriction_in_force``);
     # the cache keeps it at most one more span. A suspension holds whatever the date.
-    in_force = models.Q(user__userprofile__restriction="suspended") | (
-        models.Q(user__userprofile__restriction="limited")
+    in_force = models.Q(user__userprofile__restriction__in=HIDDEN_RESTRICTIONS) | (
+        models.Q(user__userprofile__restriction=Restriction.LIMITED)
         & (
             models.Q(user__userprofile__restriction_ends_at__isnull=True)
             | models.Q(user__userprofile__restriction_ends_at__gt=timezone.now())
@@ -1582,9 +1584,12 @@ def _members_kept_back() -> dict[str, str]:
 
 
 def is_suspended_member(user) -> bool:
-    """Whether ``user``, a member of this server, is suspended by its moderators."""
+    """Whether ``user``, a member of this server, is hidden as a suspended member is.
+
+    Suspended by its moderators, or leaving at their own request.
+    """
     profile = getattr(user, "userprofile", None)
-    return getattr(profile, "restriction", "") == "suspended"
+    return getattr(profile, "restriction", "") in HIDDEN_RESTRICTIONS
 
 
 def forget_account_blocks() -> None:

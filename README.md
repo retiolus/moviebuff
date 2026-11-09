@@ -169,6 +169,10 @@ ordinary post — it travels, and it stays yours.
   not thirty. The count keeps up while a page is open, and — where the server
   has been given a key for it — a notification reaches a device with MovieBuff
   closed, encrypted to that browser and to nothing else.
+  What the moderators tell a member (a decision about their account, how a
+  report they sent ended, an appeal's answer, a finished data export) lands on
+  the same page under its own tab, with no one named, and has a push switch of
+  its own.
 - **Bring your history with you.** Letterboxd, MyAnimeList and Jellyfin exports
   are read into a proposal you review before anything is written, and an import
   fills gaps rather than overwriting what you already logged. A title matched
@@ -248,6 +252,26 @@ ordinary post — it travels, and it stays yours.
   lost phone is undone with `manage.py disable_two_factor`. Django admin keeps
   a staff member off their own password, name, standing and deletion, which a
   borrowed session would use to shut the owner out.
+- **Deleting one's account** (Settings › Security › Delete my account), with the
+  password, and a code when two-step sign-in is on. The account is hidden at once
+  exactly as a suspended one is, here and on other servers, and erased thirty days
+  later by the same hourly sweep, which sends its farewell `Delete`. Until then the
+  member, signing in, reaches only the page that calls it off, their standing, the
+  copy of their data and their security settings; calling it off puts the account
+  back and sends the whole actor document again. Only the member can call it off:
+  a moderator's lift does not, though whoever may erase accounts can erase it at
+  once. A member the moderators limit, freeze or suspend cannot delete their
+  account from here while that holds.
+- **Export my data** (Settings › Account), one archive a day, open to every
+  member, one who is leaving or whom the moderators froze or suspended included
+  (a suspended member reaches it from their standing page). A worker builds one zip and the
+  member is told in their notifications: readable JSON of what is theirs (account,
+  films, series, lists, follows, blocks, likes, replies, decisions about them and
+  their appeals), their outbox as other servers read it, Letterboxd CSV files for their
+  films, and a README. It is kept seven days under `EXPORT_DIR`, outside anything
+  served, fetched only by its owner, and deleted with the account. Never in it: the
+  password, sessions, two-step codes, private key, push subscriptions, a media server's
+  secrets, addresses, moderators' notes.
 - **Light or dark**, chosen per account or following the device, and every
   colour, corner and shadow read from one theme file another look can replace
   — see [docs/theming.md](docs/theming.md).
@@ -366,6 +390,17 @@ member offers the same decisions from its page, with the report's rules ticked,
 and removing the posts it names; the report is closed by the moderator, never by
 the decision. Nobody acts on themselves, a superuser or someone of their own rank
 or above.
+
+A member may appeal a decision once, within thirty days of it: a warning, a limit, a
+freeze, a suspension or a removal (not a lift), from the decision on
+`/accounts/standing/`, which a suspended member can do too. The appeals wait in the
+Appeals tab of `/moderation/` (own capability, counted on the Waiting page) for a
+moderator other than the one who decided, who may act on the member. Accepting
+marks the decision overturned and, if the restriction it set is still on the
+account, lifts it (a removed entry is not put back: the member may post it again);
+turning down keeps the decision. The member is told the answer by notification and
+by e-mail, the log keeps who answered, and the appeal is kept and erased with its
+decision.
 
 A limited member is kept here as a limited account of another server is: off the
 feeds and tag pages of whoever does not follow them, out of the rating figures, a

@@ -89,6 +89,8 @@ its target is gone; once its retention has passed it has neither, and says so.{%
         {% blocktranslate trimmed %}<strong>{{ by }}</strong> warned <strong>{{ target }}</strong>.{% endblocktranslate %}
     {% elif line.kind == "account.frozen" %}
         {% blocktranslate trimmed %}<strong>{{ by }}</strong> froze <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "account.erased" and line.data.leaving %}
+        {% blocktranslate trimmed %}The account of <strong>{{ target }}</strong> was erased at their own request.{% endblocktranslate %}
     {% elif line.kind == "account.erased" and line.data.automatic %}
         {% blocktranslate trimmed %}The end date set by the moderators came: the account of <strong>{{ target }}</strong> was erased.{% endblocktranslate %}
     {% elif line.kind == "account.erased" %}
@@ -101,6 +103,10 @@ its target is gone; once its retention has passed it has neither, and says so.{%
         {% blocktranslate trimmed %}<strong>{{ by }}</strong> removed a post of <strong>{{ target }}</strong>.{% endblocktranslate %}
     {% elif line.kind == "post.restored" %}
         {% blocktranslate trimmed %}<strong>{{ by }}</strong> restored a post of <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "appeal.accepted" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> accepted the appeal of <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "appeal.rejected" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> turned down the appeal of <strong>{{ target }}</strong>.{% endblocktranslate %}
     {% elif line.kind == "report.forwarded" %}
         {% blocktranslate trimmed %}<strong>{{ by }}</strong> sent a report on <strong>{{ target }}</strong> on to its server.{% endblocktranslate %}
     {% endif %}

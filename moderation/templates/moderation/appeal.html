@@ -1,0 +1,72 @@
+{% extends 'moviebuff/base.html' %}
+{% load static i18n trail %}
+
+{% comment %}One appeal: the decision it is against, the member and what they wrote. A moderator
+accepts it, which undoes the decision as far as it can be, or turns it down; the member
+is told the answer either way. Whoever made the decision, or may not act on the member,
+reads it but cannot answer it.{% endcomment %}
+
+{% block page_title %}{% blocktranslate with name=member.username %}Appeal of @{{ name }}{% endblocktranslate %}{% endblock %}
+{% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}
+
+{% block breadcrumb %}
+{% url 'moderation_home' as home_url %}{% translate "Moderation" as home_label %}
+{% url 'moderation_appeals' as appeals_url %}{% translate "Appeals" as appeals_label %}
+{% blocktranslate asvar here with name=member.username %}Appeal of @{{ name }}{% endblocktranslate %}
+{% crumbs home_url home_label appeals_url appeals_label as ancestors %}
+{% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current=here %}
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+<div class="col-12 col-lg-9">
+<h1 class="h4 mb-1 text-break">{% blocktranslate with name=member.username %}Appeal of @{{ name }}{% endblocktranslate %}</h1>
+<p class="small text-secondary mb-3">
+  <time datetime="{{ appeal.created_at|date:'c' }}">{{ appeal.created_at|date:"DATETIME_FORMAT" }}</time>
+  · <span class="badge {% if appeal.state == 'accepted' %}text-bg-success{% elif appeal.state == 'rejected' %}text-bg-secondary{% else %}text-bg-warning{% endif %}">{{ appeal.get_state_display }}</span>
+  {% if may_open_members %}· <a href="{% url 'moderation_local_account' member.username %}">{% translate "Their page here" %}</a>{% endif %}
+</p>
+
+<section class="mod-report-section" aria-labelledby="decision-title">
+  <h2 class="h6" id="decision-title">{% translate "The decision" %}</h2>
+  {% include 'moderation/components/decision.html' with hide_appeal=True %}
+</section>
+
+<section class="mod-report-section" aria-labelledby="said-title">
+  <h2 class="h6" id="said-title">{% translate "What the member says" %}</h2>
+  <blockquote class="mod-report-quote mb-0">{{ appeal.text|linebreaksbr }}</blockquote>
+</section>
+
+{% if appeal.answered_at %}
+<section class="mod-report-section" aria-labelledby="answer-title">
+  <h2 class="h6" id="answer-title">{% translate "The answer" %}</h2>
+  <p class="small text-secondary mb-1">{% blocktranslate with when=appeal.answered_at|date:"DATETIME_FORMAT" by=appeal.answered_by_label %}Answered on {{ when }} by @{{ by }}{% endblocktranslate %}</p>
+  {% if appeal.answer %}<blockquote class="mod-report-quote mb-0">{{ appeal.answer|linebreaksbr }}</blockquote>{% else %}<p class="small text-secondary mb-0">{% translate "No words came with it." %}</p>{% endif %}
+</section>
+{% elif may_answer %}
+<section class="mod-report-section" aria-labelledby="answer-title">
+  <h2 class="h6" id="answer-title">{% translate "Answer" %}</h2>
+  <p class="small">
+    {% if decision.kind == "warn" %}{% translate "Accepting marks the warning as overturned." %}
+    {% elif decision.kind == "remove" %}{% translate "Accepting marks the removal as overturned. What was removed is not put back: the member may post it again." %}
+    {% else %}{% translate "Accepting marks the decision as overturned and, if the restriction it set is still on the account, lifts it." %}{% endif %}
+    {% translate "The member is told your answer on their account page, and by e-mail when this server sends any." %}
+  </p>
+  {% if not mails %}<p class="small text-secondary">{% translate "This server sends no e-mail: the member reads the answer by signing in." %}</p>{% endif %}
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% include 'moderation/components/field.html' with field=form.answer %}
+    {% if form.non_field_errors %}<div class="invalid-feedback d-block mb-2">{{ form.non_field_errors }}</div>{% endif %}
+    <div class="d-flex flex-wrap gap-2">
+      <button class="btn btn-primary" type="submit" name="action" value="accept">{% translate "Accept" %}</button>
+      <button class="btn btn-outline-danger" type="submit" name="action" value="reject">{% translate "Turn down" %}</button>
+      <a class="btn btn-link" href="{% url 'moderation_appeals' %}">{% translate "Cancel" %}</a>
+    </div>
+  </form>
+</section>
+{% else %}
+<p class="small text-secondary">{% translate "You cannot answer this appeal: it is against your own decision, or about somebody you may not act on." %}</p>
+{% endif %}
+</div>
+</div>
+{% endblock %}

@@ -12,7 +12,7 @@ from users.models import RegistrationMode
 
 from ..access import can, staff_required
 from ..forms import InstanceForm
-from ..models import Capability, ModerationAction
+from ..models import Capability, DecisionKind, ModerationAction
 from ..sections import sections_for
 from ..selectors import LOG_GROUPS, log_lines
 
@@ -90,6 +90,13 @@ def _changes(line: ModerationAction) -> list[str]:
         ModerationAction.Kind.ACCOUNT_SUSPENDED,
     ):
         said.extend(_account_block_changes(data))
+    elif line.kind in (
+        ModerationAction.Kind.APPEAL_ACCEPTED,
+        ModerationAction.Kind.APPEAL_REJECTED,
+    ):
+        kinds = dict(DecisionKind.choices)
+        if data.get("kind") in kinds:
+            said.append(_("Against: %(kind)s") % {"kind": kinds[data["kind"]]})
     elif line.kind == ModerationAction.Kind.ENTRY_REMOVED and data.get("entry"):
         said.append(_("Removed: %(what)s") % {"what": data["entry"].get("title", "")})
     elif line.kind == ModerationAction.Kind.INVITE_REVOKED and data.get("why") == "role":

@@ -121,7 +121,7 @@ def member_figures(user) -> dict:
 
 
 def decisions_of(user):
-    return AccountDecision.objects.filter(member=user)
+    return AccountDecision.objects.filter(member=user).select_related("appeal")
 
 
 def notes_on(user):

@@ -8,18 +8,21 @@ from django.utils import translation
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
 
-from users.models import Restriction, UserProfile
+from users.models import HIDDEN_RESTRICTIONS, Restriction, UserProfile
 from users.selectors_restrictions import restriction_in_force
 
 SAFE_METHODS = ("GET", "HEAD", "OPTIONS")
 
 # What a held-back member can still do: leave, secure the account, read what the
-# moderators wrote them, and the settings that change nothing for anyone else.
-# The poll is here because every page carries it: refused, a suspended member's
-# own standing page would be sent to itself every 45 seconds.
+# moderators wrote them, take a copy of their data (it publishes nothing, and a
+# suspended account is erased within the month), and the settings that change
+# nothing for anyone else. The poll is here because every page carries it: refused,
+# a suspended member's own standing page would be sent to itself every 45 seconds.
 STILL_ALLOWED = frozenset(
     {
         "logout",
+        "data_export",
+        "data_export_download",
         "password_change",
         "password_change_done",
         "two_factor_enrol",
@@ -33,12 +36,16 @@ STILL_ALLOWED = frozenset(
         "notification_count",
         "announcement_dismiss",
         "account_standing",
+        "account_appeal",
         "service_worker",
         "manifest",
         "offline",
         "favicon",
     }
 )
+
+# A member who asked for their account to be erased can still call it off.
+STILL_ALLOWED_LEAVING = frozenset({"account_leaving", "account_leaving_cancel"})
 
 # A frozen member can still shut out and mute accounts: self-protection that
 # publishes nothing but the Block itself. A suspended member cannot.
@@ -99,7 +106,11 @@ class UserLanguageMiddleware:
 
 
 class MemberRestrictionMiddleware:
-    """Keep a frozen member from writing, and a suspended one from everything but their notice.
+    """Keep a frozen member from writing, and a hidden one from everything but their notice.
+
+    Hidden is suspended, or leaving at the member's own request; a leaving member
+    also reaches the page that calls it off. Every one of them reaches the copy of
+    their data.
 
     This is the guard on the member's own requests; what runs in their name
     without a request (imports, the media-server hook, lists, push) stands down
@@ -113,8 +124,8 @@ class MemberRestrictionMiddleware:
     def __call__(self, request):
         row = profile_columns(request)
         held = restriction_in_force(row[1], row[2]) if row else ""
-        if held in (Restriction.FROZEN, Restriction.SUSPENDED) and not self._exempt(request, held):
-            if held == Restriction.SUSPENDED:
+        if held in (Restriction.FROZEN, *HIDDEN_RESTRICTIONS) and not self._exempt(request, held):
+            if held in HIDDEN_RESTRICTIONS:
                 return self._to_standing(request)
             if request.method not in SAFE_METHODS:
                 return self._refuse_a_frozen_write(request)
@@ -125,9 +136,11 @@ class MemberRestrictionMiddleware:
         path = request.path_info
         if path.startswith(settings.STATIC_URL):
             return True
-        allowed = (
-            STILL_ALLOWED | STILL_ALLOWED_FROZEN if held == Restriction.FROZEN else STILL_ALLOWED
-        )
+        allowed = STILL_ALLOWED
+        if held == Restriction.FROZEN:
+            allowed = allowed | STILL_ALLOWED_FROZEN
+        elif held == Restriction.LEAVING:
+            allowed = allowed | STILL_ALLOWED_LEAVING
         try:
             return resolve(path).url_name in allowed
         except Resolver404:

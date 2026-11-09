@@ -7,7 +7,7 @@ from django.utils import timezone
 
 from moviebuff.logs import log_evt
 
-from ..models import AccountDecision, ModerationAction
+from ..models import AccountDecision, Appeal, ModerationAction
 
 # Long enough to answer for a decision that is contested, and no longer: past it
 # an entry keeps what was done and when, and forgets by whom and to whom.
@@ -37,7 +37,8 @@ def anonymise_old_actions(*, now=None) -> int:
     """Strip who and to whom from the lines, and from the decisions about members, past retention.
 
     A decision keeps what it was, when, and the report it came from; the member,
-    the moderator, the reason, the rules cited and the entry taken down go.
+    the moderator, the reason, the rules cited and the entry taken down go, and
+    with them what its appeal said and what the moderators answered.
     """
     days = getattr(settings, "MODERATION_LOG_RETENTION_DAYS", DEFAULT_RETENTION_DAYS)
     cutoff = (now or timezone.now()) - timedelta(days=days)
@@ -46,19 +47,21 @@ def anonymise_old_actions(*, now=None) -> int:
         .exclude(by__isnull=True, by_label="", target_label="", target_ref="", data={})
         .update(by=None, by_label="", target_label="", target_ref="", data={})
     )
-    decisions = (
-        AccountDecision.objects.filter(created_at__lt=cutoff)
-        .exclude(
-            member__isnull=True,
-            username="",
-            by__isnull=True,
-            by_label="",
-            reason="",
-            rules=[],
-            entry={},
-        )
-        .update(member=None, username="", by=None, by_label="", reason="", rules=[], entry={})
+    old = AccountDecision.objects.filter(created_at__lt=cutoff)
+    appeals = (
+        Appeal.objects.filter(decision__in=old)
+        .exclude(text="", answer="", answered_by__isnull=True, answered_by_label="")
+        .update(text="", answer="", answered_by=None, answered_by_label="")
     )
-    if count or decisions:
-        log_evt("moderation.log.anonymised", count=count, decisions=decisions)
+    decisions = old.exclude(
+        member__isnull=True,
+        username="",
+        by__isnull=True,
+        by_label="",
+        reason="",
+        rules=[],
+        entry={},
+    ).update(member=None, username="", by=None, by_label="", reason="", rules=[], entry={})
+    if count or decisions or appeals:
+        log_evt("moderation.log.anonymised", count=count, decisions=decisions, appeals=appeals)
     return count + decisions
