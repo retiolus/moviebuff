@@ -100,7 +100,7 @@ def home(request):
     # already read, and the bar reaches it in one tap from anywhere.
     if request.user.is_authenticated:
         return redirect("subscribed_timeline")
-    return render(request, "users/home.html")
+    return render(request, "users/home.html", {"dev_server_notice": settings.DEV_SERVER_NOTICE})
 
 
 def _parse_actor_handle(iri: str, username: str | None = None) -> tuple[str, str]:

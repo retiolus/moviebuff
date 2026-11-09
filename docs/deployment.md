@@ -93,6 +93,10 @@ written from an older template still says `FEDI_SIGNED_FETCH_ENABLED=False`:
 remove the line. No account may be called after the server's own domain, which
 is the name its actor answers to in WebFinger.
 
+`DEV_SERVER_NOTICE=True` puts a warning on the landing page: the server runs
+the latest development code and its data may be reset at any time. Leave it
+unset on a server people rely on; it is off by default.
+
 ## 3. Prepare the database and the assets
 
 ```bash

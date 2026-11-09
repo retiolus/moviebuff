@@ -362,6 +362,9 @@ LOG_REQUESTS = env.bool("LOG_REQUESTS", default=False)
 # The page policy, only reported in the browser's console rather than enforced:
 # for trying it on a server whose templates or proxy add something it refuses.
 CSP_REPORT_ONLY = env.bool("CSP_REPORT_ONLY", default=False)
+# The landing page warns that this server runs development code and may lose
+# its data: true only on a server that does, never on one people rely on.
+DEV_SERVER_NOTICE = env.bool("DEV_SERVER_NOTICE", default=False)
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/3.2/ref/settings/#default-auto-field

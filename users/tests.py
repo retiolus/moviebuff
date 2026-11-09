@@ -273,6 +273,13 @@ class HomeTests(TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertTemplateUsed(resp, "users/home.html")
 
+    def test_the_landing_page_makes_no_development_claim_by_default(self):
+        self.assertNotContains(self.client.get(reverse("home")), "development only")
+
+    @override_settings(DEV_SERVER_NOTICE=True)
+    def test_a_development_server_warns_its_guests(self):
+        self.assertContains(self.client.get(reverse("home")), "development only")
+
     def test_a_signed_in_member_goes_to_the_feed(self):
         # "/" is the start_url of the installed app, so this is also what
         # decides which page opens when the app is launched from a home screen.
